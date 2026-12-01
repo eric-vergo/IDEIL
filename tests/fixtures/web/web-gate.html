@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Web gate</title>
+<script>document.title = 'Web gate ready';</script></head>
+<body style="font:16px -apple-system,sans-serif;margin:24px">
+<h1>Web gate</h1>
+<p>Fixture of <code>tests/gui/web_gate.txt</code> (<code>tests/gui/app-flows.sh</code> flow <code>gate</code>): a page's
+<code>lean:</code> links and links to other sites act only after a press in the page that IDEiL recorded.</p>
+<p><a id="script" href="lean:decl/G.script">a declaration (clicked by the page's script)</a> ·
+<a id="decl" href="lean:decl/G.clicked">a declaration (clicked by the user)</a> ·
+<a id="flood" href="https://example.invalid/script">another site (clicked by the page's script)</a> ·
+<a id="ext" href="https://example.invalid/pressed">another site (clicked by the user)</a> ·
+<a id="tapped" href="lean:decl/G.tapped">a declaration (clicked right after a real press)</a></p>
+</body></html>

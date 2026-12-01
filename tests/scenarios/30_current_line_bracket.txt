@@ -1,4 +1,4 @@
-# P3: matching bracket pair. With the cursor just after `)` both brackets of the pair are
+# Matching bracket pair. With the cursor just after `)` both brackets of the pair are
 # bold with the bracket background (blue at 16 colours); the inner pair is not. A bracket
 # inside a string does not count. The cursor line number is bold.
 write $TMP/br.lean def f := (1 + (2)) * ")"\n

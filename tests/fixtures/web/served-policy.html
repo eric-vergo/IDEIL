@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>policy pending</title>
+<script>
+window.v = []; window.h = 0; window.j = 0; window.ext = 0; window.ins = 0; window.body = 0; window.wasm = 0;
+document.addEventListener('securitypolicyviolation', e => v.push(e.effectiveDirective || e.violatedDirective));
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('xi').addEventListener('load', () => { window.ext |= 1; });
+});
+window.addEventListener('load', () => {
+  document.getElementById('hc').click();
+  document.getElementById('j').click();
+  document.getElementById('later').innerHTML = '<img src="missing2.png" onerror="window.h = 3">';
+  const s = document.createElement('script'); s.textContent = 'window.ins = 1;'; document.body.appendChild(s);
+  const b = document.createElement('base'); b.href = 'http://127.0.0.2:9/'; document.head.appendChild(b);
+  // the smallest WebAssembly module (its header), instantiated at once and in steps, and an eval: each runs only
+  // where the policy allows WebAssembly or eval (WebKit compiles a module either way; instantiating it is refused)
+  const wb = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+  try { WebAssembly.instantiate(wb).then(() => { window.wasm |= 1; }, () => {}); } catch (e) {}
+  try { new WebAssembly.Instance(new WebAssembly.Module(wb)); window.wasm |= 2; } catch (e) {}
+  try { eval('1'); window.wasm |= 4; } catch (e) {}
+  setTimeout(() => {
+    document.title = 'policy done h=' + h + ' j=' + j + ' ext=' + ext + ' ins=' + ins + ' body=' + body +
+      ' wasm=' + wasm;
+    try { document.getElementById('f').submit(); } catch (e) {}
+  }, 1500);
+});
+</script>
+</head>
+<body style="font:16px -apple-system,sans-serif;margin:24px">
+<h1>Content policy</h1>
+<p>Fixture of <code>tests/gui/served_policy.txt</code> (<code>tests/gui/app-flows.sh</code> flow <code>policy</code>):
+served by IDEiL's site server, this page tries what its content policy forbids (WebAssembly and eval among it) and records
+what ran.</p>
+<img id="hi" src="missing.png" onerror="window.h = 1" alt="">
+<div id="hc" onclick="window.h = 2">an element with an inline handler</div>
+<a id="j" href="javascript:window.j=1;void 0">a script address</a>
+<img id="xi" src="http://127.0.0.2:9/x.png" alt="">
+<script src="http://127.0.0.2:9/x.js"></script>
+<object id="o" data="http://127.0.0.2:9/x.png"></object>
+<iframe id="fr" src="index.html"></iframe>
+<form id="f" action="http://127.0.0.2:9/post" method="post"><input name="a" value="b"></form>
+<div id="later"></div>
+<p>A script element in the body, among the page's text:</p>
+<script>window.body = 1;</script>
+</body></html>

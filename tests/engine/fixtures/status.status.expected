@@ -4,8 +4,8 @@
 4:1-4:36 sel 4:5-4:13 definition dropsArg warning consts=dropsArg
 5:1-5:36 sel 5:9-5:15 theorem broken error
 6:1-6:21 sel 6:5-6:10 definition plain ok consts=plain
-7:1-7:23 sel 7:1-7:8 example example accomplished
-8:1-8:19 sel 8:1-8:8 example example ok
+7:1-7:23 sel 7:1-7:8 example example accomplished unjudged=example
+8:1-8:19 sel 8:1-8:8 example example ok unjudged=example
 10:3-10:57 sel 10:7-10:13 definition isEven ok consts=isEven
 11:3-11:58 sel 11:7-11:12 definition isOdd ok consts=isOdd
 13:1-13:34 sel 13:10-13:26 instance instance : Inhabited Unit ok consts=«instInhabitedUnit_external:$URI»

@@ -1,0 +1,15 @@
+# The image tab of an image PILean generated: its bottom row names the declaration that made it
+# (the named target image.source, drawn in the tab's own area); a press on it asks the project for
+# the declaration, as a blueprint page's lean:decl link does. Run by scripts/gui-smoke.sh on copies
+# of tests/fixtures/ok.lean and tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png.
+resize 1440 900 pt
+wait 2000
+mouse press @tree:Example.divisorGraph.png
+mouse release @tree:Example.divisorGraph.png
+expect kind = image
+expect targets ~ image.source
+shot image_source.png
+mouse press @image.source
+mouse release @image.source
+expect message ~ Example.divisorGraph
+quit

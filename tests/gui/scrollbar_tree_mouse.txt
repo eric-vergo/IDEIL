@@ -1,0 +1,75 @@
+# The Explorer's scroll bar dragged in points (a folder of 200 files, no file open, a 1440 x 900
+# point window, the chrome on): the thumb grabbed at its centre follows the pointer point for point, past the root
+# folder's taller header row too (1 point steps, then 3), never back against it; the drag's points are taken
+# from the track, which does not move. The stub checks every slider (LeanTests/ScrollbarPoints.lean).
+resize 1440 900 pt
+wait 1500
+expect targets ~ scroll:tree
+expect target scroll.track:tree = 235 68 8 749
+expect target scroll:tree = 235 68 8 126
+mouse press @scroll:tree
+mouse drag @scroll.track:tree by 0 -310
+expect target scroll:tree = 235 69 8 126
+mouse drag @scroll.track:tree by 0 -309
+expect target scroll:tree = 235 70 8 126
+mouse drag @scroll.track:tree by 0 -308
+expect target scroll:tree = 235 71 8 126
+mouse drag @scroll.track:tree by 0 -307
+expect target scroll:tree = 235 72 8 126
+mouse drag @scroll.track:tree by 0 -306
+expect target scroll:tree = 235 73 8 126
+mouse drag @scroll.track:tree by 0 -305
+expect target scroll:tree = 235 74 8 126
+mouse drag @scroll.track:tree by 0 -304
+expect target scroll:tree = 235 75 8 126
+mouse drag @scroll.track:tree by 0 -303
+expect target scroll:tree = 235 76 8 126
+mouse drag @scroll.track:tree by 0 -302
+expect target scroll:tree = 235 77 8 126
+mouse drag @scroll.track:tree by 0 -301
+expect target scroll:tree = 235 78 8 126
+mouse drag @scroll.track:tree by 0 -300
+expect target scroll:tree = 235 79 8 126
+mouse drag @scroll.track:tree by 0 -299
+expect target scroll:tree = 235 80 8 126
+mouse drag @scroll.track:tree by 0 -298
+expect target scroll:tree = 235 81 8 126
+mouse drag @scroll.track:tree by 0 -297
+expect target scroll:tree = 235 82 8 126
+mouse drag @scroll.track:tree by 0 -296
+expect target scroll:tree = 235 83 8 126
+mouse drag @scroll.track:tree by 0 -295
+expect target scroll:tree = 235 84 8 126
+mouse drag @scroll.track:tree by 0 -294
+expect target scroll:tree = 235 85 8 126
+mouse drag @scroll.track:tree by 0 -293
+expect target scroll:tree = 235 86 8 126
+mouse drag @scroll.track:tree by 0 -292
+expect target scroll:tree = 235 87 8 126
+mouse drag @scroll.track:tree by 0 -291
+expect target scroll:tree = 235 88 8 126
+mouse drag @scroll.track:tree by 0 -290
+expect target scroll:tree = 235 89 8 126
+mouse drag @scroll.track:tree by 0 -289
+expect target scroll:tree = 235 90 8 126
+mouse drag @scroll.track:tree by 0 -288
+expect target scroll:tree = 235 91 8 126
+mouse drag @scroll.track:tree by 0 -287
+expect target scroll:tree = 235 92 8 126
+mouse drag @scroll.track:tree by 0 -284
+expect target scroll:tree = 235 95 8 126
+mouse drag @scroll.track:tree by 0 -281
+expect target scroll:tree = 235 98 8 126
+mouse drag @scroll.track:tree by 0 -278
+expect target scroll:tree = 235 101 8 126
+mouse drag @scroll.track:tree by 0 -275
+expect target scroll:tree = 235 104 8 126
+mouse drag @scroll.track:tree by 0 -272
+expect target scroll:tree = 235 107 8 126
+mouse drag @scroll.track:tree by 0 -269
+expect target scroll:tree = 235 110 8 126
+mouse drag @scroll.track:tree by 0 -266
+expect target scroll:tree = 235 113 8 126
+mouse release @scroll.track:tree by 0 -266
+expect target scroll:tree = 235 113 8 126
+quit

@@ -1,0 +1,30 @@
+# A folder that is not trusted: the trust prompt, Stay restricted, the tab's shield and its hover, the terminal's first line.
+resize 1100 640 pt
+wait 1500
+expect 30000 overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+wait 800
+probe overlay
+shot trust_prompt.png
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+wait 800
+key C-p
+type R.lean
+expect overlay ~ R.lean
+key Enter
+expect 30000 tab = R.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 10000 chrome ~ Restricted mode: not checked
+wait 2800
+probe chrome
+shot restricted_hover.png
+move @tree:lean-toolchain
+wait 1000
+menu Terminal New Shell
+expect 15000 screen ~ restricted mode, so this shell
+wait 3000
+probe screen
+shot restricted_terminal.png
+quit

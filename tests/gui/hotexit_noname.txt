@@ -1,0 +1,12 @@
+# Hot exit when a file's name cannot name a copy (tests/gui/app-flows.sh flow hotexit-quit, third part): `notes.lean `
+# ends in a blank. It is named once while typing; the close button asks about it instead of quitting; Discard
+# then quits.
+resize 140 40
+wait 500
+type -- not kept
+expect dirty = true
+expect 15000 message ~ No recovery copy of notes.lean : its path begins or ends with a blank
+quit
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect message ~ No recovery copy of notes.lean . 
+key C-q

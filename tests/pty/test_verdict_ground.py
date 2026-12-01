@@ -1,0 +1,877 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""A tab's double tick has ground under every name of its file and every state of its project.
+
+With the status bar hidden each Lean tab shows its file's check state after its name. These tests
+change what a tick rests on in ways the editor is not told about, with the real supervised engine:
+
+* **One file under two spellings.** The same file named twice on the command line (through a
+  symbolic link to its folder; as `/tmp/…` and `/private/tmp/…`; as `A.lean` and `a.lean` on a
+  volume that ignores case), and a session saved under one spelling opened again under the other:
+  one tab, never two; and after the file's import is rebuilt into a state that breaks it no tab
+  keeps the double tick.
+* **Quick tab switches.** Seven checked tabs and seven presses of Next Tab 35 ms apart: at rest no
+  hidden tab says "checking" and every tab shows the mark it had.
+* **A toolchain that changes.** `lean-toolchain` rewritten to another toolchain under a shown and
+  a hidden tab: neither keeps the double tick past the next round of questions about the inputs,
+  and a save of the shown tab does not bring it back.
+* **A lakefile that changes a file's result.** An option added to the lakefile makes a file that
+  was accepted an error: the shown tab is checked again by itself and shows the error, the hidden
+  one leaves the double tick.
+* **A symbolic link that is given another target.** A tab opened through a link to one checkout;
+  the link is moved to another checkout whose copy of the file has the same text and time but an
+  import that breaks it: the tab leaves the double tick by itself and shows the errors.
+* **A lakefile rewritten with its size and time kept**, and **workers that are stopped, not
+  killed**: the tick does not stand on the file's time, nor on an engine that no longer answers;
+  also while no engine of the project runs (the file closed, the lakefile rewritten so, the file
+  opened again): Lake's kept answer is used only for the same texts of the settings.
+* **A file written again with the same text.** A re-checked tab hidden, its file written again
+  with the very text it holds: shown again it has no double tick until the re-check runs again (a
+  save); a reload is a new generation, whatever its text.
+* **A file replaced by bytes that are not UTF-8.** The shown, re-checked tab leaves the double
+  tick, keeps its text as unsaved changes and says why.
+* **The shown tab's worker stopped, then another tab shown.** The tab of the stopped worker
+  never shows the double tick again, hidden or shown, no mark stays beside its declaration, and
+  the tab shown next is not held up.
+* **The lakefile of a package required by path.** An option changed there changes a file's
+  result: the hidden tab leaves the double tick, the shown one is checked again by itself.
+* **A hidden tab's worker that is killed.** With six hidden tabs, the tab whose worker was killed
+  leaves its mark within a bound that does not grow with the number of tabs.
+* **Only the tab in front shows a tick.** A checked tab that is hidden shows the neutral mark `·`;
+  shown again it holds the double tick only once its engine has confirmed it, at once when
+  nothing changed and never when its import was rebuilt into a state that breaks it.
+* **A tick covers only what con-leche judged.** A theorem beside an `unsafe` declaration, an
+  `example` or a `partial` definition (none of which goes into the export): the re-check
+  accepts what it was given, the tab shows `K∅` and never the double tick, the theorem keeps its
+  tick and the other declaration shows `∅`, never a tick. The same for an `example` Lean
+  elaborated that is not written as one: under `#guard_msgs in`, from a macro, from `run_cmd`,
+  from an `elab` command, beside a theorem from `macro_rules` (`∅` at the line of the command,
+  the counts of the status bar). A file whose declarations are all judged (a recursive
+  definition, whose compiled copy is not exported) keeps the double tick.
+
+Each test starts the real `ideil` under the pty harness. Python because the tests drive the app from
+outside as a black box through a pseudo-terminal (harness_py.py) and run the toolchain's `lake`
+beside it; Lean has no pty test stack here.
+"""
+
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, load_bound  # noqa: E402
+
+TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
+OTHER_TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
+NEXT_TAB = "<F1>Next Tab<Enter>"
+TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
+            '[[lean_lib]]\nname = "C"\n')
+MARK = r"(✓✓|–|·|✗|\?|⟳|K-|K⟳|K✗|K∅|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
+# the mark of a tab that is not in front and had no errors or warnings when it last was: only the
+# tab in front shows a tick
+SEEN = "·"
+
+
+def marks(app, names):
+    """The check mark after each tab named in `names` (`""`: none, `None`: no such tab), from one
+    reading of the tab row."""
+    app.pump()
+    row = app.row(0) + "  "
+    out = []
+    for n in names:
+        m = re.search(re.escape(n) + r"\*?((?: \S+)?)  ", row)
+        out.append(m.group(1).strip() if m else None)
+    return tuple(out)
+
+
+def tabs_named(app, name):
+    """How many tabs of the tab row are named `name`."""
+    app.pump()
+    return len(re.findall(r"(?<!\S)" + re.escape(name) + r"\*?(?: " + MARK + r")?(?=  |$)",
+                          app.row(0).rstrip()))
+
+
+def watch(app, names, secs):
+    """Every reading of `marks(app, names)` during `secs` seconds, each with the seconds since the
+    start, without repeats."""
+    seen, t0 = [], time.time()
+    while time.time() - t0 < secs:
+        st = marks(app, names)
+        if not seen or seen[-1][1] != st:
+            seen.append((round(time.time() - t0, 2), st))
+        time.sleep(0.02)
+    return seen
+
+
+def gutter(app, needle):
+    """The cells between the editor's left edge and `needle` on the first row below the tab row
+    that shows it (the declaration mark and the line number); `""` when no row does."""
+    app.pump()
+    for line in app.text().splitlines()[1:]:
+        if needle in line:
+            return line[:line.index(needle)].split("│")[-1].strip()
+    return ""
+
+
+class VerdictGroundTest(unittest.TestCase):
+    """The double tick of a Lean tab against the file, the project and the engine it rests on."""
+
+    def setUp(self):
+        """A scratch folder under `/tmp` (so a path has the two spellings `/tmp` and `/private/tmp`
+        on macOS); no app yet."""
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-ground-", dir="/tmp"))
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        self.app = None
+        self.lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+
+    def tearDown(self):
+        """Close the app and remove the folder."""
+        if self.app is not None:
+            self.app.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, rel, text, root=None):
+        """`text` into `rel` of the project (or of `root`)."""
+        path = os.path.join(root or self.proj, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def build(self, *args, root=None):
+        """The toolchain's `lake build` in the project (or `root`); its return code."""
+        r = subprocess.run([self.lake, "build"] + list(args), cwd=root or self.proj,
+                           capture_output=True, text=True, timeout=600)
+        return r.returncode
+
+    def start(self, files, env=None, cols=170):
+        """The app on `files` with the supervised engine and the status bar hidden."""
+        e = {"IDEIL_ENGINE": "supervised", "IDEIL_STATUS_BAR": "off"}
+        e.update(env or {})
+        self.app = App(files, cols=cols, rows=34, env=e)
+        return self.app
+
+    def importing_project(self):
+        """`A.lean` (`n := 1`) and `B.lean` (imports `A`, proves `n = 1`), built; B's path."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", TWO_LIBS)
+        self.write("A.lean", "def n : Nat := 1\n")
+        b = self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n")
+        # (a second file, so that the tab row is shown with one tab of B)
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        return b
+
+    def break_import(self):
+        """`A` rebuilt outside the editor so that B's theorem is false."""
+        self.write("A.lean", "def n : Nat := 2\n")
+        self.assertEqual(self.build("+A"), 0)
+
+    def no_tick_after_the_import_broke(self, name):
+        """After `break_import`: every tab named `name` leaves the double tick, the shown one shows
+        the errors, and none has it 8 s later."""
+        app = self.app
+        self.break_import()
+        app.wait_for(re.escape(name) + r" ⊗\d", timeout=40)
+        end = time.time() + 8
+        while time.time() < end:
+            self.assertNotRegex(app.row(0), re.escape(name) + r"\*? ✓✓",
+                                "a tab of the broken file keeps the double tick")
+            app.pump()
+            time.sleep(0.05)
+
+    def no_tick_until_the_error(self, name):
+        """The hidden tab `name`, whose import broke, shows no double tick for three seconds; then
+        it is shown, and from the press to its error count no reading of the tab row (every 20 ms)
+        has the double tick on it."""
+        app = self.app
+        for _, st in watch(app, [name], 3.0):
+            self.assertNotEqual(st, ("✓✓",), "a tab that is not in front shows the double tick")
+        app.send_keys(NEXT_TAB)
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, [name])[0]
+            self.assertNotEqual(mark, "✓✓", "the tab shown flashes the tick of its last visit")
+            if re.match(r"⊗\d", mark or ""):
+                return
+            time.sleep(0.02)
+        self.fail("the tab shown never showed its errors: " + app.row(0).rstrip())
+
+    def one_tab_for_two_spellings(self, first, second, name):
+        """`first` and `second` name one file: the app shows one tab for it, checked; a rebuilt
+        import that breaks it leaves no double tick on any tab."""
+        app = self.start([first, second, self.other])
+        app.wait_for(re.escape(name) + r" ✓✓", timeout=180)
+        time.sleep(1.0)
+        self.assertEqual(tabs_named(app, name), 1, "one file, one tab: " + app.row(0).rstrip())
+        # the other file shown and checked, then the first again: still one tab of it
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        self.assertEqual(marks(app, [name]), (SEEN,), app.row(0).rstrip())
+        self.assertEqual(tabs_named(app, name), 1, app.row(0).rstrip())
+        # with the file's tab hidden, then shown: no tick once its import broke, at any moment
+        self.break_import()
+        self.no_tick_until_the_error(name)
+
+    def test_one_file_through_a_symlinked_folder(self):
+        """The file named by its real path and through a symbolic link to its folder."""
+        b = self.importing_project()
+        link = os.path.join(self.tmp, "link")
+        os.symlink(self.proj, link)
+        self.one_tab_for_two_spellings(b, os.path.join(link, "B.lean"), "B.lean")
+
+    @unittest.skipUnless(os.path.realpath("/tmp") == "/private/tmp", "needs /tmp -> /private/tmp")
+    def test_one_file_as_tmp_and_private_tmp(self):
+        """The file named as `/private/tmp/…` and as `/tmp/…`."""
+        b = self.importing_project()
+        self.assertTrue(b.startswith("/private/tmp/"))
+        self.one_tab_for_two_spellings(b, b[len("/private"):], "B.lean")
+
+    def test_one_file_in_two_letter_cases(self):
+        """`B.lean` and `b.lean` on a volume that ignores case: one tab, under the first name."""
+        b = self.importing_project()
+        other = os.path.join(self.proj, "b.lean")
+        if not os.path.exists(other):
+            self.skipTest("the volume distinguishes letter case")
+        app = self.start([b, other, self.other])
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        time.sleep(1.0)
+        self.assertEqual(tabs_named(app, "B.lean") + tabs_named(app, "b.lean"), 1, app.row(0).rstrip())
+        self.no_tick_after_the_import_broke("B.lean")
+
+    @unittest.skipUnless(os.path.realpath("/tmp") == "/private/tmp", "needs /tmp -> /private/tmp")
+    def test_session_saved_under_one_spelling_opened_under_the_other(self):
+        """A session saved with the folder named `/tmp/…`, the app started again on the same file
+        named `/private/tmp/…`: the file has one tab, and no tab keeps a double tick once its
+        import broke."""
+        b = self.importing_project()
+        proj = self.proj[len("/private"):]
+        env = {"IDEIL_SESSION": os.path.join(self.tmp, "sessions")}
+        app = self.start([proj + "/A.lean", proj + "/B.lean"], env=env)
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        app.send_keys("<C-q>")
+        app.wait_exit(15)
+        self.app = None
+        app = self.start([b], env=env)
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        time.sleep(1.5)
+        self.assertEqual(tabs_named(app, "B.lean"), 1, "one file, one tab: " + app.row(0).rstrip())
+        self.assertEqual(tabs_named(app, "A.lean"), 1, app.row(0).rstrip())
+        self.no_tick_after_the_import_broke("B.lean")
+
+    def seven_checked_tabs(self):
+        """Seven files, six true and one false, each shown once until it is checked; the app, the
+        tab names, and each tab's worker pids in the order the tabs were first shown."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        files = [self.write("T%d.lean" % i, "theorem t%d : %d = %d := rfl\n" % (i, i, i)) for i in range(6)]
+        files.append(self.write("Bad.lean", "theorem bad : 1 = 2 := rfl\n"))
+        names = ["T%d.lean" % i for i in range(6)] + ["Bad.lean"]
+        app = self.start(files)
+        workers = []
+        for i in range(7):
+            app.wait_until(lambda x: marks(x, [names[i]])[0] in ("✓✓", "⊗2"),
+                           "tab %d to be checked" % i, timeout=180)
+            now = app.engine_workers()
+            workers.append([p for p in now if p not in sum(workers, [])])
+            app.send_keys(NEXT_TAB)
+            time.sleep(0.4)
+        want = self.marks_with_shown(0)
+        app.wait_until(lambda x: marks(x, names) == want, "every tab to show its mark", timeout=60)
+        return app, names, workers
+
+    def marks_with_shown(self, shown):
+        """The marks of the seven tabs at rest with tab `shown` in front: the double tick on that
+        tab when it is one of the six true files, the neutral mark on the other true files, and
+        the error count on the false one wherever it is."""
+        return tuple("✓✓" if i == shown else SEEN for i in range(6)) + ("⊗2",)
+
+    def test_quick_tab_switches_leave_no_tab_checking(self):
+        """Bursts of Next Tab with less time between the presses than a switch takes: at rest the
+        tab in front holds its double tick, every other true file's tab the neutral mark, and none
+        says "checking" with nothing checking it."""
+        app, names, _ = self.seven_checked_tabs()
+        shown = 0
+        for burst, gap in ((2, 0.0), (3, 0.0), (7, 0.035), (7, 0.1), (14, 0.035)):
+            for _ in range(burst):
+                app.send_keys("<C-PgDn>")
+                if gap:
+                    time.sleep(gap)
+            shown = (shown + burst) % 7
+            want = self.marks_with_shown(shown)
+            deadline = time.time() + 25
+            while time.time() < deadline and marks(app, names) != want:
+                time.sleep(0.1)
+            self.assertEqual(marks(app, names), want,
+                             "%d presses %d ms apart" % (burst, int(gap * 1000)))
+
+    def test_killed_worker_of_a_hidden_tab_among_many(self):
+        """Six hidden tabs; the worker of one is killed: its tab leaves the neutral mark (it says
+        that no engine stands behind it) within 2.5 s, whatever the number of hidden tabs, and no
+        other tab changes."""
+        app, names, workers = self.seven_checked_tabs()
+        for victim in (3, 5):
+            self.assertEqual(len(workers[victim]), 1, workers)
+            os.kill(workers[victim][0], signal.SIGKILL)
+            t0 = time.time()
+            while time.time() - t0 < 30 and marks(app, [names[victim]])[0] == SEEN:
+                time.sleep(0.02)
+            took = time.time() - t0
+            self.assertEqual(marks(app, [names[victim]])[0], "?", app.row(0).rstrip())
+            load_bound(self, took <= 2.5,
+                       "the hidden tab %s kept its mark %.1f s after its worker was killed" % (names[victim], took))
+        others = [n for i, n in enumerate(names) if i not in (3, 5)]
+        self.assertEqual(marks(app, others), ("✓✓",) + (SEEN,) * 3 + ("⊗2",))
+
+    def two_checked_tabs(self, a_text="def n : Nat := 1\ntheorem ta : n = 1 := rfl\n",
+                         b_text="import A\ntheorem t : n = 1 := rfl\n", lakefile=TWO_LIBS):
+        """A built project with `A.lean` and `B.lean`, both re-checked, `A` shown and `B` hidden."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", lakefile)
+        a = self.write("A.lean", a_text)
+        b = self.write("B.lean", b_text)
+        self.assertEqual(self.build(), 0)
+        app = self.start([b, a])
+        app.wait_for(r"B\.lean ✓✓ ", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(marks(app, ["B.lean"]), (SEEN,))
+        return app, a, b
+
+    def test_toolchain_changed_under_a_shown_and_a_hidden_tab(self):
+        """`lean-toolchain` rewritten to another toolchain: within 6 s neither the shown nor the
+        hidden tab keeps the double tick, and a save of the shown tab does not bring it back."""
+        app, a, b = self.two_checked_tabs()
+        self.write("lean-toolchain", OTHER_TOOLCHAIN)
+        t0 = time.time()
+        while time.time() - t0 < 30 and "✓✓" in marks(app, ["A.lean", "B.lean"]):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertNotIn("✓✓", marks(app, ["A.lean", "B.lean"]),
+                         "a tab keeps the tick of the toolchain before: " + app.row(0).rstrip())
+        load_bound(self, took <= 6.0, "the ticks of the toolchain before stayed %.1f s" % took)
+        app.send_keys("<C-s>")
+        for _, st in watch(app, ["A.lean", "B.lean"], 10):
+            self.assertNotIn("✓✓", st, "a save brought the tick of the toolchain before back")
+
+    def test_lakefile_option_that_changes_a_files_result(self):
+        """An option added to the lakefile turns an accepted file into an error (`autoImplicit`
+        off): the shown tab is checked again by itself and shows the error; the hidden one leaves
+        the double tick and shows the error when shown."""
+        text = "theorem t%s (x : α) : x = x := rfl\n"
+        app, a, b = self.two_checked_tabs(a_text=text % "a", b_text=text % "b")
+        self.write("lakefile.toml",
+                   'name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n'
+                   'leanOptions = { autoImplicit = false }\n[[lean_lib]]\nname = "B"\n'
+                   'leanOptions = { autoImplicit = false }\n')
+        app.wait_for(r"A\.lean ⊗\d", timeout=60)
+        self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), app.row(0).rstrip())
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_lakefile_rewritten_with_its_size_and_time_kept(self):
+        """The lakefile rewritten to a text of the same size, its modification time put back (as
+        a copy that keeps times does): the option now makes the file an error, and the shown tab
+        is checked again by itself."""
+        lakefile = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n'
+                    'leanOptions = { autoImplicit = %s }\n[[lean_lib]]\nname = "B"\n'
+                    'leanOptions = { autoImplicit = %s }\n')
+        text = "theorem t%s (x : α) : x = x := rfl\n"
+        app, a, b = self.two_checked_tabs(a_text=text % "a", b_text=text % "b",
+                                          lakefile=lakefile % ("true ", "true "))
+        path = os.path.join(self.proj, "lakefile.toml")
+        st = os.stat(path)
+        self.write("lakefile.toml", lakefile % ("false", "false"))
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual(os.stat(path).st_size, st.st_size)
+        app.wait_for(r"A\.lean ⊗\d", timeout=60)
+        self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), app.row(0).rstrip())
+
+    def test_lakefile_rewritten_with_its_size_and_time_kept_while_no_engine_runs(self):
+        """The file needs `autoImplicit`, which the lakefile turns on; it is accepted and its tab
+        closed, so no engine of the project runs. The lakefile is rewritten to turn it off, its size
+        and modification time kept, and the file opened again: Lake's answer kept for the text
+        before is not used, and the file shows its error, never the double tick."""
+        lf = ('name = "p"\ndefaultTargets = ["A"]\n[[lean_lib]]\nname = "A"\n'
+              'leanOptions = { autoImplicit = %s }\n')
+        self.write("lean-toolchain", TOOLCHAIN)
+        lakefile = self.write("lakefile.toml", lf % "true ")
+        a = self.write("A.lean", "theorem ta (x : α) : x = x := rfl\n")
+        loose = self.write("O.lean", "theorem o : 1 = 1 := rfl\n", root=os.path.join(self.tmp, "loose"))
+        self.assertEqual(self.build(), 0)
+        app = self.start([a, loose])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-w>")
+        app.wait_until(lambda x: "A.lean" not in x.row(0), "A.lean closed", timeout=10)
+        time.sleep(1.5)
+        st = os.stat(lakefile)
+        self.write("lakefile.toml", lf % "false")
+        os.utime(lakefile, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual(os.stat(lakefile).st_size, st.st_size)
+        self.assertNotEqual(self.build(), 0, "the rewritten lakefile makes the file an error")
+        os.utime(lakefile, ns=(st.st_atime_ns, st.st_mtime_ns))
+        time.sleep(3.0)
+        app.send_keys("<C-p>")
+        time.sleep(0.5)
+        app.send_keys("A.lean")
+        time.sleep(1.0)
+        app.send_keys("<Enter>")
+        end = time.time() + 60
+        while time.time() < end:
+            mark = marks(app, ["A.lean"])[0]
+            self.assertNotEqual(mark, "✓✓", "a tick under settings that make the file an error")
+            if re.match(r"⊗\d", mark or ""):
+                return
+            app.pump()
+            time.sleep(0.05)
+        self.fail("the file opened again never showed its error: " + app.row(0).rstrip())
+
+    def test_hidden_tab_written_again_with_the_same_text(self):
+        """A re-checked tab hidden, its file written again with the very same text (a new
+        modification time): shown again, it has no double tick at any reading until it is saved;
+        after the save's re-check it has it again."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["B", "C"]\n[[lean_lib]]\n'
+                   'name = "B"\n[[lean_lib]]\nname = "C"\n')
+        btext = "theorem t : 1 + 1 = 2 := rfl\n"
+        b = self.write("B.lean", btext)
+        c = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([b, c])
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        time.sleep(1.1)
+        self.write("B.lean", btext)
+        # the disk poll (2 s) and the pool's upkeep hand the reload to the kept engine
+        time.sleep(4.5)
+        app.send_keys(NEXT_TAB)
+        for _, st in watch(app, ["B.lean"], 8.0):
+            self.assertNotEqual(st, ("✓✓",), "the reloaded tab shows the tick of the generation before")
+        self.assertEqual(marks(app, ["B.lean"]), ("–",), app.row(0).rstrip())
+        app.send_keys("<C-s>")
+        app.wait_for(r"B\.lean ✓✓", timeout=60)
+
+    def test_shown_file_replaced_by_bytes_that_are_not_utf8(self):
+        """The shown, re-checked file is replaced on disk by bytes that do not decode as UTF-8: the
+        tab leaves the double tick within the disk poll, keeps its text as unsaved changes, and the
+        message line says the file cannot be read."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["A", "C"]\n[[lean_lib]]\n'
+                   'name = "A"\n[[lean_lib]]\nname = "C"\n')
+        a = self.write("A.lean", "theorem t : 1 + 1 = 2 := rfl\n")
+        c = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([a, c])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        with open(a, "wb") as f:
+            f.write(b"theorem t : 1 + 1 = 3 := rfl -- \xff\xfe\n")
+        app.wait_until(lambda x: marks(x, ["A.lean"])[0] != "✓✓", "the tick taken back", timeout=8)
+        app.wait_for(r"A\.lean: the file on disk can no longer be read", timeout=8)
+        for _, st in watch(app, ["A.lean"], 4.0):
+            self.assertNotEqual(st, ("✓✓",), "the tick came back over a file that cannot be read")
+        self.assertRegex(app.row(0), r"A\.lean\*", "the tab keeps its text as unsaved changes")
+
+    def test_stopped_worker_keeps_no_tick(self):
+        """The shown tab's worker and a hidden tab's worker are stopped (not killed: they stay,
+        and answer nothing); the import is rebuilt so that the shown file is false. Neither tab
+        keeps the double tick past the round of questions and its wait for an answer, and a third
+        tab's own check of the rebuilt import is not held up by them."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", TWO_LIBS + '[[lean_lib]]\nname = "D"\n')
+        self.write("A.lean", "def n : Nat := 1\n")
+        b = self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n")
+        c = self.write("C.lean", "import A\ntheorem c : n = 1 := rfl\n")
+        d = self.write("D.lean", "import A\ntheorem d : n = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([d, c, b])
+        workers, names = [], ["D.lean", "C.lean", "B.lean"]
+        for name in names:
+            app.wait_for(re.escape(name) + r" ✓✓", timeout=180)
+            now = app.engine_workers()
+            workers.append([p for p in now if p not in sum(workers, [])])
+            if name != "B.lean":
+                app.send_keys(NEXT_TAB)
+        self.assertEqual(marks(app, names), (SEEN, SEEN, "✓✓"))
+        stopped = [workers[1][0], workers[2][0]]          # C (hidden) and B (shown); D runs
+        try:
+            for pid in stopped:
+                os.kill(pid, signal.SIGSTOP)
+            time.sleep(1.0)
+            self.break_import()
+            t0 = time.time()
+            while time.time() - t0 < 40 and "✓✓" in marks(app, names):
+                time.sleep(0.05)
+            took = time.time() - t0
+            self.assertNotIn("✓✓", marks(app, names), "a tick stands over a stopped worker")
+            load_bound(self, took <= 8.0, "the ticks stood %.1f s over stopped workers" % took)
+        finally:
+            for pid in stopped:
+                try:
+                    os.kill(pid, signal.SIGCONT)
+                except OSError:
+                    pass
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_followed_worker_stopped_then_another_tab_shown(self):
+        """The shown tab's worker is stopped (it stays, and answers nothing): its tab leaves the
+        double tick and says that no engine stands behind it, and no dash or tick stays beside its
+        declaration. Its import is rebuilt so that the file is false. Then another tab is shown:
+        the tab now hidden never shows the double tick again (the tab row is read every 20 ms for
+        five seconds), and the tab now shown holds its own double tick without waiting for the
+        stopped worker. Shown again, the tab has no tick; its worker continued, it shows the
+        error."""
+        b = self.importing_project()
+        app = self.start([self.other, b])
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        before = app.engine_workers()
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        pid = [p for p in app.engine_workers() if p not in before][0]
+        names = ["B.lean", "C.lean"]
+        self.assertEqual(marks(app, names), ("✓✓", SEEN))
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            t0 = time.time()
+            while time.time() - t0 < 40 and marks(app, ["B.lean"]) == ("✓✓",):
+                time.sleep(0.05)
+            took = time.time() - t0
+            self.assertEqual(marks(app, ["B.lean"]), ("?",), app.row(0).rstrip())
+            load_bound(self, took <= 6.0, "the tick stood %.1f s over a stopped worker" % took)
+            self.assertNotRegex(gutter(app, "theorem t"), "[–✓▎]", "a mark of a worker that does "
+                                "not answer stays beside the declaration")
+            self.break_import()
+            time.sleep(3.0)
+            self.assertEqual(marks(app, ["B.lean"]), ("?",), app.row(0).rstrip())
+            app.send_keys(NEXT_TAB)
+            seen = watch(app, names, 5.0)
+            self.assertFalse([r for r in seen if r[1][0] == "✓✓"],
+                             "the hidden tab of a stopped worker shows the double tick again: %r" % seen)
+            shown = [t for t, st in seen if st[1] == "✓✓"]
+            self.assertTrue(shown, "the tab shown next never held its double tick: %r" % seen)
+            load_bound(self, shown[0] <= 2.5, "the tab shown after a tab with a stopped worker "
+                       "waited %.1f s for its double tick: %r" % (shown[0], seen))
+            app.send_keys(NEXT_TAB)
+            seen = watch(app, names, 3.0)
+            self.assertFalse([r for r in seen if r[1][0] == "✓✓"],
+                             "shown again, the tab of a stopped worker shows the double tick: %r" % seen)
+        finally:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except OSError:
+                pass
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_lakefile_of_a_package_required_by_path(self):
+        """The project requires the package in `sub` by path, and `sub/S.lean` is accepted only
+        with the option `sub/lakefile.toml` sets. That lakefile is rewritten while the tab is
+        hidden: the tab leaves the double tick, and shows the error once shown. Rewritten back
+        and again while the tab is shown: the tab is checked again by itself each time."""
+        sub = ('name = "sub"\n[[lean_lib]]\nname = "S"\nleanOptions = {autoImplicit = %s}\n')
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["A"]\n[[require]]\n'
+                   'name = "sub"\npath = "sub"\n[[lean_lib]]\nname = "A"\n')
+        a = self.write("A.lean", "theorem ta : 1 = 1 := rfl\n")
+        self.write("sub/lakefile.toml", sub % "true")
+        self.write("sub/lean-toolchain", TOOLCHAIN)
+        s = self.write("sub/S.lean", "theorem ts (_h : x = x) : True := trivial\n")
+        self.assertEqual(self.build("+A", "S"), 0)
+        app = self.start([s, a])
+        app.wait_for(r"S\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(marks(app, ["S.lean"]), (SEEN,))
+        self.write("sub/lakefile.toml", sub % "false")
+        t0 = time.time()
+        while time.time() - t0 < 40 and marks(app, ["S.lean"]) == (SEEN,):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertEqual(marks(app, ["S.lean"]), ("?",),
+                         "a hidden tab does not say that its project's settings changed")
+        load_bound(self, took <= 6.0, "a dependency's changed lakefile went unnoticed %.1f s" % took)
+        app.send_keys(NEXT_TAB)
+        t0 = time.time()
+        while time.time() - t0 < 90:
+            mark = marks(app, ["S.lean"])[0]
+            self.assertNotEqual(mark, "✓✓", "the tab shown flashes the tick of the old lakefile")
+            if re.match(r"⊗\d", mark or ""):
+                break
+            time.sleep(0.02)
+        app.wait_for(r"S\.lean ⊗\d", timeout=90)
+        self.write("sub/lakefile.toml", sub % "true")
+        app.wait_for(r"S\.lean ✓✓", timeout=90)
+        self.write("sub/lakefile.toml", sub % "false")
+        app.wait_for(r"S\.lean ⊗\d", timeout=90)
+
+    def test_hidden_tab_shows_no_tick_and_none_before_its_engine_confirms(self):
+        """Only the tab in front shows a tick. A checked tab that is hidden shows the neutral mark.
+        Shown again with nothing changed, it holds the double tick again without a new check of
+        the file (the time from the press is printed and bounded). Hidden again and shown after
+        its import was rebuilt into a state that breaks it: no reading of the tab row between
+        the press and its error count has the double tick."""
+        b = self.importing_project()
+        app = self.start([b, self.other])
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        names = ["B.lean", "C.lean"]
+        for _, st in watch(app, names, 3.0):
+            self.assertEqual(st, (SEEN, "✓✓"), "a tab that is not in front shows a tick")
+        workers = app.engine_workers()
+        app.send_keys(NEXT_TAB)
+        seen = watch(app, names, 4.0)
+        back = [t for t, st in seen if st[0] == "✓✓"]
+        self.assertTrue(back, "the tab shown again never held its double tick: %r" % seen)
+        self.assertEqual(seen[-1][1], ("✓✓", SEEN), repr(seen))
+        self.assertEqual(app.engine_workers(), workers, "a worker was started for an unchanged file")
+        self.assertFalse([st for _, st in seen if st[0] and st[0].startswith("⟳ L")],
+                         "an unchanged file was elaborated again: %r" % seen)
+        sys.stderr.write("an unchanged tab shown again held its double tick after %.2f s\n" % back[0])
+        load_bound(self, back[0] <= 1.5, "an unchanged tab shown again waited %.1f s for its "
+                   "double tick: %r" % (back[0], seen))
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=60)
+        self.break_import()
+        self.no_tick_until_the_error("B.lean")
+
+    def import_missing_then_built(self, engine):
+        """`B.lean` in front with the double tick; `A.olean` taken away as a build that rewrites it
+        does: B is checked again by itself and its import cannot be loaded (an error on the import
+        line). The `.olean` then comes back with a new time, as the build's end writes it: within
+        the bound of an import rebuilt outside (its 2 s question, plus the check) B leaves the error
+        and holds the double tick again, with no Restart Engine and no edit."""
+        b = self.importing_project()
+        olean = os.path.join(self.proj, ".lake", "build", "lib", "lean", "A.olean")
+        self.assertTrue(os.path.exists(olean), olean)
+        app = self.start([self.other, b], env={"IDEIL_ENGINE": engine})
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        aside = olean + ".aside"
+        os.rename(olean, aside)
+        try:
+            app.wait_for(r"B\.lean ⊗\d", timeout=40)
+            time.sleep(3.0)
+            self.assertRegex(marks(app, ["B.lean"])[0] or "", r"⊗\d", app.row(0).rstrip())
+        finally:
+            os.rename(aside, olean)
+        os.utime(olean)
+        t0 = time.time()
+        while time.time() - t0 < 60 and marks(app, ["B.lean"]) != ("✓✓",):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertEqual(marks(app, ["B.lean"]), ("✓✓",),
+                         "the error of the missing import stays after the import was built: "
+                         + app.row(0).rstrip())
+        sys.stderr.write("an import built after its absence was noticed in %.2f s\n" % took)
+        load_bound(self, took <= 8.0, "the error of the missing import stayed %.1f s" % took)
+
+    def test_import_missing_then_built_supervised(self):
+        """The supervised engine: its worker lists what it looked for."""
+        self.import_missing_then_built("supervised")
+
+    def test_import_missing_then_built_embedded(self):
+        """The embedded engine, in the editor's own process."""
+        self.import_missing_then_built("embedded")
+
+    def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
+        """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check
+        is asked for: its tab says that its engine does not answer. `Second.lean` is shown, edited and
+        saved: its own re-check is not held up by the stopped worker's, and it holds the double
+        tick within the bound of a re-check (the time from the save is printed)."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        first = self.write("First.lean", "theorem t1 : 1 + 1 = 2 := rfl\n")
+        second = self.write("Second.lean", "theorem t2 : 2 + 1 = 3 := rfl\n")
+        app = self.start([first, second])
+        app.wait_for(r"First\.lean ✓✓", timeout=180)
+        before = app.engine_workers()
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"Second\.lean ✓✓", timeout=120)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"First\.lean ✓✓", timeout=60)
+        pid = before[0] if len(before) == 1 else None
+        self.assertIsNotNone(pid, "one worker for the first tab: %r" % before)
+        app.send_keys("<C-End>")
+        app.send_keys("-- a")
+        time.sleep(1.5)
+        app.send_keys("<C-s>")
+        time.sleep(0.05)
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            app.wait_until(lambda x: marks(x, ["First.lean"]) == ("?",),
+                           "the first tab to say that its engine does not answer", timeout=30)
+            app.send_keys(NEXT_TAB)
+            app.wait_for(r"Second\.lean ✓✓", timeout=60)
+            app.send_keys("<C-End>")
+            app.send_keys("-- b")
+            time.sleep(1.5)
+            app.send_keys("<C-s>")
+            t0 = time.time()
+            app.wait_until(lambda x: marks(x, ["Second.lean"])[0] in ("K⟳", "–"),
+                           "the second tab to wait for its re-check", timeout=30)
+            while time.time() - t0 < 120 and marks(app, ["Second.lean"]) != ("✓✓",):
+                time.sleep(0.05)
+            took = time.time() - t0
+            self.assertEqual(marks(app, ["Second.lean"]), ("✓✓",), app.row(0).rstrip())
+            sys.stderr.write("a re-check behind a stopped worker's ended %.2f s after the save\n"
+                             % took)
+            load_bound(self, took <= 15.0, "a re-check waited %.1f s behind the re-check of a "
+                       "stopped worker" % took)
+        finally:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except OSError:
+                pass
+
+    def unjudged_file(self, name, text, second, counts=None):
+        """`name` holding `text`: a theorem and `second` (the start of the line of a
+        declaration con-leche does not judge, or of the command Lean elaborated one for), shown
+        with the real checker. At rest after the re-check: the tab shows `K∅` (never the double
+        tick), the theorem the tick, the line of `second` `∅` (never a tick). With `counts`
+        `(N, M)` the status bar, shown then, says con-leche accepted N declarations and M items
+        were not judged."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write(name, text)
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(re.escape(name) + r" K∅", timeout=120)
+        end = time.time() + 3
+        while time.time() < end:
+            self.assertNotRegex(app.row(0), re.escape(name) + r"\*? ✓✓",
+                                "a file with an item con-leche did not judge shows the double tick")
+            app.pump()
+            time.sleep(0.05)
+        self.assertTrue(gutter(app, "theorem ok1").startswith("✓✓"), app.text())
+        mark = gutter(app, second)
+        self.assertTrue(mark.startswith("∅"), app.text())
+        self.assertNotIn("✓", mark, app.text())
+        if counts:
+            app.send_keys("<F1>View: Toggle Status Bar Visibility<Enter>")
+            want = "check: partly judged: con-leche accepted %d, %d not judged" % counts
+            app.wait_until(lambda x: want in x.row(33), want, 30)
+        return app
+
+    def test_unsafe_declaration_gets_no_tick(self):
+        """An `unsafe` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
+        self.unjudged_file("U.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nunsafe def ug : Nat := 5\n",
+                           "unsafe def ug")
+
+    def test_example_takes_the_tick_from_the_tab(self):
+        """An `example` beside a theorem: `K∅` on the tab, `∅` beside it, the theorem's tick."""
+        self.unjudged_file("E.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nexample : 2 + 2 = 4 := rfl\n",
+                           "example : 2")
+
+    def test_example_under_guard_msgs_takes_the_tick(self):
+        """An `example` under `#guard_msgs in` (no `example` command at the top level): `K∅`,
+        `∅` at the example, one declaration accepted and one item not judged."""
+        self.unjudged_file("G.lean", "theorem ok1 : 1 + 1 = 2 := rfl\n#guard_msgs in\n"
+                           "example : 2 + 2 = 4 := rfl\n", "example : 2", counts=(1, 1))
+
+    def test_example_from_a_macro_takes_the_tick(self):
+        """A command macro that expands to an `example`: `∅` at the line of its use."""
+        self.unjudged_file("M.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nmacro \"myex\" : command => "
+                           "`(example : 2 + 2 = 4 := rfl)\nmyex\n", "3  myex", counts=(1, 1))
+
+    def test_example_from_run_cmd_takes_the_tick(self):
+        """`run_cmd` elaborating an `example` with `elabCommand`: `∅` at the `run_cmd`."""
+        self.unjudged_file("R.lean", "import Lean\nopen Lean Elab Command\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\n"
+                           "run_cmd do elabCommand (← `(example : 2 + 2 = 4 := rfl))\n",
+                           "run_cmd do")
+
+    def test_example_from_an_elab_command_takes_the_tick(self):
+        """An `elab` command whose elaborator runs `elabCommand` on an `example`."""
+        self.unjudged_file("L.lean", "import Lean\nopen Lean Elab Command\nelab \"myelab\" : "
+                           "command => do elabCommand (← `(example : 2 + 2 = 4 := rfl))\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\nmyelab\n", "5  myelab")
+
+    def test_example_beside_a_theorem_from_macro_rules_takes_the_tick(self):
+        """`macro_rules` expanding to a theorem and an `example`: the example is not judged."""
+        self.unjudged_file("X.lean", "syntax \"ex!\" : command\nmacro_rules | `(ex!) => "
+                           "`(theorem fromMacro : 3 = 3 := rfl\nexample : 4 = 4 := rfl)\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\nex!\n", "5  ex!", counts=(1, 1))
+
+    def test_partial_definition_gets_no_tick(self):
+        """A `partial` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
+        self.unjudged_file("P.lean", "theorem ok1 : 1 + 1 = 2 := rfl\npartial def loop (n : Nat) : "
+                           "Nat := if n = 0 then 0 else loop (n + 1)\n", "partial def loop")
+
+    # a command whose syntax opens with an atom without a position, as Verso's lists do
+    UNPLACED = ("import Lean\nopen Lean Parser Elab Command PrettyPrinter\n"
+                "def unplaced : Parser where\n  fn := fun _ s => s.pushSyntax (mkAtom \"\")\n"
+                "@[combinator_formatter unplaced] def unplaced.formatter : Formatter := pure ()\n"
+                "@[combinator_parenthesizer unplaced] def unplaced.parenthesizer : Parenthesizer :=\n"
+                "  pure ()\n"
+                "syntax (name := placedLater) unplaced \"placed_later \" ident : command\n"
+                "@[command_elab placedLater] def elabPlacedLater : CommandElab := fun stx => do\n"
+                "  elabCommand (\u2190 `(theorem $(\u27e8stx[2]\u27e9) : 1 = 1 := rfl))\n"
+                "syntax (name := infoOffLater) unplaced \"info_off_later\" : command\n"
+                "@[command_elab infoOffLater] def elabInfoOffLater : CommandElab := fun _ =>\n"
+                "  modifyInfoState fun s => { s with enabled := false }\n"
+                "theorem ok1 : 1 + 1 = 2 := rfl\n")
+
+    def test_command_without_a_placed_first_token_keeps_the_tick(self):
+        """A command whose first token has no position (Lean recorded it all the same): the
+        file keeps `✓✓`, the theorem its tick."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("Q.lean", self.UNPLACED + "placed_later t1\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"Q\.lean ✓✓", timeout=120)
+        self.assertTrue(gutter(app, "theorem ok1").startswith("✓✓"), app.text())
+
+    def test_command_without_a_placed_first_token_that_hides_itself_takes_the_tick(self):
+        """Such a command that switches the information trees off is not seen: `K∅`, `∅` at it."""
+        self.unjudged_file("H.lean", self.UNPLACED + "info_off_later\n", "15  info_off_later")
+
+    def test_file_with_only_judged_declarations_keeps_its_tick(self):
+        """A recursive definition (its compiled copy is not exported) and a theorem: `✓✓` stays."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("R.lean", "def str : Nat → Nat\n  | 0 => 0\n  | n + 1 => str n\n"
+                          "theorem ok1 : str 0 = 0 := rfl\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"R\.lean ✓✓", timeout=120)
+        self.assertTrue(gutter(app, "def str").startswith("✓✓"), app.text())
+
+    def test_symlink_given_another_target(self):
+        """A tab opened through a link to one checkout; the link is moved to another checkout
+        whose file has the same text and modification time and an import that breaks it: the tab
+        leaves the double tick by itself and shows the errors of the file it now names."""
+        for name, n in (("p1", 1), ("p2", 2)):
+            d = os.path.join(self.tmp, name)
+            self.write("lean-toolchain", TOOLCHAIN, root=d)
+            self.write("lakefile.toml", TWO_LIBS, root=d)
+            self.write("A.lean", "def n : Nat := %d\n" % n, root=d)
+            self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n", root=d)
+            self.write("C.lean", "theorem c : 1 = 1 := rfl\n", root=d)
+            self.assertEqual(self.build("A", root=d), 0)
+        st = os.stat(os.path.join(self.tmp, "p1", "B.lean"))
+        os.utime(os.path.join(self.tmp, "p2", "B.lean"), ns=(st.st_atime_ns, st.st_mtime_ns))
+        link = os.path.join(self.tmp, "current")
+        os.symlink(os.path.join(self.tmp, "p1"), link)
+        app = self.start([os.path.join(link, "C.lean"), os.path.join(link, "B.lean")])
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        os.symlink(os.path.join(self.tmp, "p2"), link + ".new")
+        os.replace(link + ".new", link)
+        t0 = time.time()
+        while time.time() - t0 < 30 and marks(app, ["B.lean"]) == ("✓✓",):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), "the tick of the other checkout stays")
+        load_bound(self, took <= 3.0, "the tick of the other checkout stayed %.1f s" % took)
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+
+if __name__ == "__main__":
+    unittest.main()

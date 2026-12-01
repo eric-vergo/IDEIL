@@ -1,0 +1,55 @@
+# The manual's ratchet on plain names (scripts/docs-ratchet.py): per chapter, the number of plain spans
+# in backticks that could be a checked role, by kind. A count may fall, never rise; lower it with
+# `python3 -I scripts/docs-ratchet.py --update`, list a migrated chapter with `--add <file>`.
+# chapter	env	file	cfun	module	name
+manual/Manual/Architecture.lean	0	0	0	0	0
+manual/Manual/Architecture/Core.lean	0	0	0	0	0
+manual/Manual/Architecture/Docs.lean	0	0	0	0	0
+manual/Manual/Architecture/Edit.lean	0	0	0	0	0
+manual/Manual/Architecture/Engine.lean	0	0	0	0	0
+manual/Manual/Architecture/Gui.lean	0	0	0	0	0
+manual/Manual/Architecture/GuiRender.lean	0	0	0	0	0
+manual/Manual/Architecture/GuiTesting.lean	0	0	0	0	0
+manual/Manual/Architecture/GuiWeb.lean	0	0	0	0	0
+manual/Manual/Architecture/Kernel.lean	0	0	0	0	0
+manual/Manual/Architecture/Lang.lean	0	0	0	0	0
+manual/Manual/Architecture/Overview.lean	0	0	0	0	0
+manual/Manual/Architecture/Project.lean	0	0	0	0	0
+manual/Manual/Architecture/Regex.lean	0	0	0	0	0
+manual/Manual/Architecture/Rt.lean	0	0	0	0	0
+manual/Manual/Architecture/Sites.lean	0	0	0	0	0
+manual/Manual/Architecture/Term.lean	0	0	0	0	0
+manual/Manual/Architecture/Testing.lean	0	0	1	0	0
+manual/Manual/Architecture/Ui.lean	0	0	0	0	0
+manual/Manual/Architecture/UiChrome.lean	0	0	0	0	0
+manual/Manual/Architecture/UiEditing.lean	0	0	0	0	0
+manual/Manual/Architecture/UiMath.lean	0	0	0	0	0
+manual/Manual/Architecture/UiReducer.lean	0	0	0	0	0
+manual/Manual/Architecture/UiShell.lean	0	0	0	0	0
+manual/Manual/Architecture/UiState.lean	0	0	0	0	0
+manual/Manual/Architecture/UiThemes.lean	0	0	0	0	0
+manual/Manual/Architecture/UiViews.lean	0	0	0	0	0
+manual/Manual/Architecture/UiWorkspace.lean	0	0	0	0	0
+manual/Manual/Guide.lean	0	0	0	0	0
+manual/Manual/Guide/Blueprint.lean	0	0	0	0	0
+manual/Manual/Guide/Editing.lean	0	0	0	0	0
+manual/Manual/Guide/Environment.lean	0	0	0	0	0
+manual/Manual/Guide/Files.lean	0	0	0	0	0
+manual/Manual/Guide/GettingStarted.lean	0	0	0	0	0
+manual/Manual/Guide/Git.lean	0	0	0	0	0
+manual/Manual/Guide/Infoview.lean	0	0	0	0	0
+manual/Manual/Guide/Lean.lean	0	0	0	0	0
+manual/Manual/Guide/MacApp.lean	0	0	0	0	0
+manual/Manual/Guide/Markdown.lean	0	0	0	0	0
+manual/Manual/Guide/Math.lean	0	0	0	0	0
+manual/Manual/Guide/Overview.lean	0	0	0	0	0
+manual/Manual/Guide/OwnSource.lean	0	0	0	0	0
+manual/Manual/Guide/Search.lean	0	0	0	0	0
+manual/Manual/Guide/Settings.lean	0	0	0	0	0
+manual/Manual/Guide/TerminalPanel.lean	0	0	0	0	0
+manual/Manual/Guide/Themes.lean	0	0	0	0	0
+manual/Manual/Guide/Troubleshooting.lean	0	0	0	0	0
+manual/Manual/Guide/Tui.lean	0	0	0	0	0
+manual/Manual/Guide/Window.lean	0	0	0	0	0
+manual/Manual/Licences.lean	0	0	0	0	0
+manual/Manual/ThisBuild.lean	0	0	0	0	0

@@ -1,4 +1,4 @@
-# WP2-C: Shift-arrows select, Ctrl-X cuts, Ctrl-V pastes (the terminal cannot read its
+# Shift-arrows select, Ctrl-X cuts, Ctrl-V pastes (the terminal cannot read its
 # clipboard, so the paste comes from the internal one), Ctrl-A selects all, Esc clears.
 env IDEIL_ENGINE=off
 write $TMP/s.lean abcdefgh\n

@@ -1,10 +1,15 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Ideil.Engine.Embedded.Requests
+import Ideil.Kernel.Verify
 
 /-!
-# Embedded engine: message tags and declaration status (E1a)
+# Embedded engine: message tags, declaration status and the audit
 
-`tagOf` reads the tag IDEIL cares about straight from a `Lean.Message` (the LSP
+`tagOf` reads the tag IDEiL cares about straight from a `Lean.Message` (the LSP
 conversion maps `hasSorry` to nothing and drops silent messages), and
 `convertMessages` splits a log into visible diagnostics and tagged silent ones
 (`goalsAccomplished`).
@@ -13,17 +18,24 @@ conversion maps `hasSorry` to nothing and drops silent messages), and
 `nextCmdSnap?`) without ever blocking: a command counts as finished only when every task
 of its subtree has (`treeFinished`; the `goalsAccomplished` task is a child that finishes
 after the main one). Declarations come from the command syntax (`declsOfStx`, a port of
-the declaration case of `handleDocumentSymbol` plus `mutual`); a finished command's
-diagnostics, new constants and their axioms are computed once per `(gen, command index)`
-(`State.statusCache`) and classified by `classify`. See docs/plan3/engine.md §2.1 and
-docs/decisions/WP3-E1a-decl-status.md.
+the declaration case of `handleDocumentSymbol` plus `mutual`), and the `example`s, the
+constants not kept and whether the command was seen come from what Lean elaborated (its
+information tree, `foundOf`); a finished command's diagnostics, new constants and their axioms
+are computed once per `(gen, command index)` (`State.statusCache`) and classified by `classify`.
+
+`auditDecls` lists the file's own constants with their types and axioms once the version is
+fully elaborated (the Comparator audit).
+
+## References
+
+* `docs/design/proved-and-marks.md`: the design of the declaration status.
 -/
 
 namespace Ideil.Engine.Embedded
 
-open Lean Lean.Language Lean.Server
+open Lean Lean.Elab Lean.Language Lean.Server
 
-/-! ## Tags -/
+/-! ### Tags -/
 
 /-- goalsAccomplished > hasSorry > `Tactic.unsolvedGoals` > unused variable > deprecated. -/
 def tagOf (m : Message) : Option DiagTag :=
@@ -54,7 +66,7 @@ def convertMessages (text : FileMap) (log : MessageLog) :
         visible := visible.push d
   return (visible, silent)
 
-/-! ## Snapshot helpers -/
+/-! ### Snapshot helpers -/
 
 /-- Every task of the subtree has finished (never blocks). -/
 partial def treeFinished (t : SnapshotTree) : BaseIO Bool := do
@@ -75,16 +87,10 @@ partial def treeDiags (text : FileMap) (t : SnapshotTree) :
     s := s ++ s'
   return (v, s)
 
-/-! ## Declarations of a command -/
+/-! ### Declarations of a command -/
 
-/-- A declaration as written, before status. -/
-structure RawDecl where
-  name : String
-  kind : DeclKind
-  range : Range
-  selection : Range
-  deriving BEq, Repr, Inhabited
-
+/-- The declaration kind of a `Lean.Parser.Command` node kind (`classInductive` and
+`coinductive` count as `inductive`). -/
 def declKindOf (k : SyntaxNodeKind) : DeclKind :=
   if k == `Lean.Parser.Command.«theorem» then .theorem
   else if k == `Lean.Parser.Command.definition then .definition
@@ -98,47 +104,71 @@ def declKindOf (k : SyntaxNodeKind) : DeclKind :=
   else if k == `Lean.Parser.Command.«opaque» then .opaque
   else .other
 
+/-- The kind's name (the constructor's), as `ideil-engine --decl-status` prints it. -/
 def DeclKind.name : DeclKind → String
   | .theorem => "theorem" | .definition => "definition" | .abbrev => "abbrev"
   | .example => "example" | .instance => "instance" | .inductive => "inductive"
   | .structure => "structure" | .axiom => "axiom" | .opaque => "opaque" | .other => "other"
 
+/-- The state's name (the constructor's). -/
 def DeclState.name : DeclState → String
   | .pending => "pending" | .error => "error" | .sorry => "sorry" | .warning => "warning"
   | .accomplished => "accomplished" | .ok => "ok"
 
+/-- The kernel state's name (the constructor's). -/
 def KernelState.name : KernelState → String
   | .notRun => "notRun" | .pending => "pending" | .verified => "verified" | .failed => "failed"
+  | .fileRejected => "fileRejected"
 
+/-- The codepoint range of `stx`; `none` for syntax without position. -/
 def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
   let r ← stx.getRange?
   return ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
 
+/-- The position of the first token of `stx` that has one. Unlike `Syntax.getPos?`, which reads
+only the first token, it looks past tokens without a position: a parser can open a command with
+an atom it made up (Verso's lists begin with one). Stops at the first token found. -/
+partial def firstTokenPos? : Syntax → Option String.Pos.Raw
+  | .node _ _ args => args.findSome? firstTokenPos?
+  | stx => stx.getPos?
+
+/-- The end of the last token of `stx` that has a position (`firstTokenPos?` from the end). -/
+partial def lastTokenTailPos? : Syntax → Option String.Pos.Raw
+  | .node _ _ args => args.findSomeRev? lastTokenTailPos?
+  | stx => stx.getTailPos?
+
+/-- The codepoint range of `stx` from its first to its last token that has a position
+(`firstTokenPos?`); `none` when no token has one. -/
+def tokenRange (text : FileMap) (stx : Syntax) : Option Range := do
+  return ⟨Pos.ofUtf8 text (← firstTokenPos? stx), Pos.ofUtf8 text (← lastTokenTailPos? stx)⟩
+
 /-- The declarations of one command: the declaration case of the toolchain's
 `handleDocumentSymbol.toDocumentSymbols` (`declId`, anonymous `instance` named
 `instance : C α`, `isIdOrAtom?` fallback, e.g. `example`), plus `mutual` blocks, whose
-members become separate entries. -/
-partial def declsOfStx (text : FileMap) (stx : Syntax) : Array RawDecl :=
+members become separate entries. Names are shown with macro scopes erased. Syntax without a
+position takes `at?` as its range and selection (`none`: it gives no entry). -/
+partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := none) :
+    Array RawDecl :=
   if stx.isOfKind ``Lean.Parser.Command.«mutual» then
-    stx[1].getArgs.foldl (fun acc c => acc ++ declsOfStx text c) #[]
+    stx[1].getArgs.foldl (fun acc c => acc ++ declsOfStx text c (stxRange text stx <|> at?)) #[]
   else if stx.isOfKind ``Lean.Parser.Command.declaration then
-    match stxRange text stx with
+    match stxRange text stx <|> at? with
     | none => #[]
     | some range =>
       let d := stx[1]
       let (name, sel) : String × Syntax :=
         if d.isOfKind ``Lean.Parser.Command.«instance» then
           -- attrKind "instance" optNamedPrio (optional declId) declSig declVal
-          if d[3].getNumArgs > 0 then (d[3][0][0].getId.toString, d[3][0][0])
+          if d[3].getNumArgs > 0 then (d[3][0][0].getId.eraseMacroScopes.toString, d[3][0][0])
           else (s!"instance {(d[4].reprint.getD "").trimAscii}", d[4])
-        else if d[1].isOfKind ``Lean.Parser.Command.declId then (d[1][0].getId.toString, d[1][0])
+        else if d[1].isOfKind ``Lean.Parser.Command.declId then
+          (d[1][0].getId.eraseMacroScopes.toString, d[1][0])
         else (d[0].isIdOrAtom?.getD "<unknown>", d[0])
-      match stxRange text sel with
-      | some selection => #[{ name, kind := declKindOf d.getKind, range, selection }]
-      | none => #[]
+      let selection := (stxRange text sel).getD range
+      #[{ name, kind := declKindOf d.getKind, range, selection }]
   else #[]
 
-/-! ## Classification -/
+/-! ### Classification -/
 
 /-- `inside`: visible diagnostics starting within the declaration; `silent`: tagged silent
 ones there; `axioms`: of its constants. Worst first, see `DeclState`. -/
@@ -151,7 +181,7 @@ def classify (finished : Bool) (inside : Array Diagnostic) (silent : Array Diagn
   else if silent.any (·.tag? == some .goalsAccomplished) then .accomplished
   else .ok
 
-/-! ## Constants of a command -/
+/-! ### Constants of a command -/
 
 /-- Constants in `env` that are not in `prev` (the previous command's environment). -/
 def newConstNames (prev env : Environment) : Array Name :=
@@ -165,20 +195,148 @@ def isUserConst (env : Environment) (n : Name) : Bool :=
   !(privateToUserName n).isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n &&
     !isRecCore env n
 
+/-- `ns` sorted by their string form, duplicates removed. -/
 def sortNames (ns : Array Name) : Array Name :=
   (ns.qsort fun a b => a.toString < b.toString).toList.eraseDups.toArray
 
-def computeCmd (text : FileMap) (prev env : Environment) (elabSnap : Language.Lean.CommandElaboratingSnapshot) :
-    IO CmdData := do
+/-! ### What Lean elaborated for a command
+
+An `example` adds no constant: `Lean.Elab.Term.elabMutualDef` elaborates every def-like view of
+kind `.example` inside `withoutModifyingEnv`, and `Lean.Elab.Command.mkDefView` gives that kind to
+exactly the syntax `Lean.Parser.Command.example`. Such syntax reaches `elabMutualDef` only
+through the elaborators of `declaration` and `mutual`, and `Lean.Elab.Command.elabCommand` runs
+every command elaborator, and every macro step, inside `withInfoTreeContext` with a `CommandInfo`
+node holding the syntax it was given. The node is recorded wherever the command came from: the
+file, a command combinator (`open … in`), `#guard_msgs in`, a macro or `macro_rules` expansion,
+or `elabCommand` called by `run_cmd`, an `elab` command or a tactic (`liftCommandElabM` keeps
+the information trees). So the examples of a command are read from its information tree
+(`CommandElaboratingSnapshot.infoTreeSnap`, complete once the command's tasks have finished),
+not from what was written.
+
+A declaration's constant is named in the tree by `Lean.Elab.addPreDefInfo` (a binder `TermInfo`
+of the constant) after `addDecl`; one that is not in the command's resulting environment was
+elaborated and put back (`recall`, a command elaborator that runs `withoutModifyingEnv`).
+
+What the tree cannot show: a command elaborator that switches information trees off around the
+elaboration (`withEnableInfoTree false`), empties, replaces or puts back the information state,
+puts its whole saved state back (`set s`, which takes back the trees with the environment), calls
+`elabCommandTopLevel` after it (which empties the trees gathered so far), or adds a declaration
+with `addDecl` and no syntax at all. A command
+with no tree, or whose tree does not record the command itself (information trees switched off
+for the commands after it, `internal.cmdlineSnapshots`), is not seen (`CmdData.seen`). -/
+
+/-- Whether `stx` is a declaration command whose declaration is an `example`. -/
+def isExampleDecl (stx : Syntax) : Bool :=
+  stx.isOfKind ``Lean.Parser.Command.declaration && stx[1].isOfKind ``Lean.Parser.Command.«example»
+
+/-- Whether `stx` is a command Lean elaborates as `example`s (`elabMutualDef`'s `isExample`): an
+`example` declaration, or a `mutual` block holding one. -/
+def holdsExample (stx : Syntax) : Bool :=
+  isExampleDecl stx ||
+    (stx.isOfKind ``Lean.Parser.Command.«mutual» && stx[1].getArgs.any isExampleDecl)
+
+/-- Whether `stx` is a declaration command or a `mutual` block. -/
+def isDeclCmd (stx : Syntax) : Bool :=
+  stx.isOfKind ``Lean.Parser.Command.declaration || stx.isOfKind ``Lean.Parser.Command.«mutual»
+
+/-- What a walk of one command's information tree found (`foundOf`). -/
+structure Found where
+  /-- The commands holding examples Lean elaborated, outermost first, not inside another one. -/
+  examples : Array Syntax := #[]
+  /-- Constants a declaration (not an example) named as its own that are not in the command's
+  environment, with the syntax that named them. -/
+  discarded : Array (Name × Syntax) := #[]
+  deriving Inhabited
+
+/-- The walk of `t` below a command (`foundOf`): `inDecl` when inside a declaration command,
+`inExample` when inside one holding examples; `env` is the command's resulting environment. -/
+partial def walkInfo (env : Environment) (t : InfoTree) (inDecl inExample : Bool)
+    (acc : Found) : Found :=
+  match t with
+  | .context _ t => walkInfo env t inDecl inExample acc
+  | .hole _ => acc
+  | .node i cs =>
+    let (acc, inDecl, inExample) : Found × Bool × Bool := match i with
+      | .ofCommandInfo ci =>
+        if holdsExample ci.stx then
+          (if inExample then acc else { acc with examples := acc.examples.push ci.stx },
+            true, true)
+        else if isDeclCmd ci.stx then (acc, true, inExample)
+        else (acc, inDecl, inExample)
+      | .ofTermInfo ti =>
+        match ti.expr.constName? with
+        | some n =>
+          if ti.isBinder && inDecl && !inExample && !env.contains n then
+            ({ acc with discarded := acc.discarded.push (n, ti.stx) }, inDecl, inExample)
+          else (acc, inDecl, inExample)
+        | none => (acc, inDecl, inExample)
+      | _ => (acc, inDecl, inExample)
+    cs.foldl (fun acc c => walkInfo env c inDecl inExample acc) acc
+
+/-- The node of `t` below its context wrappers. -/
+partial def infoRoot : InfoTree → InfoTree
+  | .context _ t => infoRoot t
+  | t => t
+
+/-- What the information tree `tree?` of the command `cmd` says Lean elaborated beyond the
+command itself (`Found`), and whether the tree records `cmd` (its root is the `CommandInfo` of
+syntax of `cmd`'s kind whose first token with a position is `cmd`'s, `firstTokenPos?`; a command
+none of whose tokens has a position is never recorded). The command's own declarations
+(`declsOfStx`) are not in `Found.examples`; a tree that does not record `cmd` is walked whole. A
+hole of the tree (information Lean never filled in, such as that of a `decreasing_by` proof)
+holds nothing to read. -/
+def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found × Bool :=
+  match tree? with
+  | none => ({}, false)
+  | some tree =>
+    match infoRoot tree with
+    | .node (.ofCommandInfo ci) cs =>
+      let at? := firstTokenPos? cmd
+      if ci.stx.getKind == cmd.getKind && firstTokenPos? ci.stx == at? && at?.isSome then
+        (cs.foldl (fun acc c => walkInfo env c (isDeclCmd ci.stx) (holdsExample ci.stx) acc) {},
+          true)
+      else (walkInfo env tree false false {}, false)
+    | _ => (walkInfo env tree false false {}, false)
+
+/-- The data of one finished command `cmd`: its subtree's diagnostics, the user constants it added
+(`env` against `prev`) with selection start and axioms, and what its information tree says Lean
+elaborated (`foundOf`). -/
+def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
+    (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
-  let names := sortNames ((newConstNames prev env).filter (isUserConst env))
+  let tree? := elabSnap.infoTreeSnap.get.infoTree?
+  -- a snapshot that dropped the command's syntax (`internal.cmdlineSnapshots`): the range of the
+  -- syntax its tree records
+  let rootStx? : Option Syntax := tree?.bind fun t => match infoRoot t with
+    | .node (.ofCommandInfo ci) _ => some ci.stx
+    | _ => none
+  let at? := tokenRange text cmd <|> rootStx?.bind (tokenRange text)
+  let (found, seen) := foundOf env cmd tree?
+  -- the end of the input elaborates nothing (`elabEoi`)
+  let seen := cmd.isOfKind ``Lean.Parser.Command.eoi ||
+    (seen && elabSnap.resultSnap.get.cmdState.infoState.enabled)
+  let found' := found.examples.flatMap (declsOfStx text · at?)
+  let posOf (stx : Syntax) : Option Pos := do
+    let p ← stx.getPos?
+    return Pos.ofUtf8 text p
+  let discarded := found.discarded.map fun (n, stx) => (n, posOf stx)
+  let added := newConstNames prev env
+  let names := sortNames (added.filter (isUserConst env))
   let ctx : Core.Context := { fileName := "<ideil-status>", fileMap := text }
-  let act : CoreM (Array (Name × Option Pos × Array Name)) := names.mapM fun n => do
-    let sel? := (← findDeclarationRanges? n).map fun r =>
+  let selOf (n : Name) : CoreM (Option Pos) := do
+    return (← findDeclarationRanges? n).map fun r =>
       (⟨r.selectionRange.pos.line - 1, r.selectionRange.pos.column⟩ : Pos)
-    return (n, sel?, sortNames (← collectAxioms n))
+  let act : CoreM (Array (Name × Option Pos × Array Name)) := names.mapM fun n => do
+    return (n, ← selOf n, sortNames (← collectAxioms n))
   let consts ← try (·.1) <$> act.toIO ctx { env } catch _ => pure #[]
-  return { visible, silent, consts }
+  -- every constant the command added, internal ones too (a `partial` body is one)
+  let left := Ideil.Kernel.Verify.unjudgedOf env added names
+  let actU : CoreM (Array (Name × Option Pos × Kernel.Verify.UnjudgedKind)) :=
+    left.mapM fun (n, k) => return (n, ← selOf n, k)
+  -- (a constant whose range cannot be read is still left out: it is kept without a position)
+  let unjudged ← try (·.1) <$> actU.toIO ctx { env }
+    catch _ => pure (left.map fun (n, k) => (n, none, k))
+  return { visible, silent, consts, unjudged, at?, found := found', discarded, seen }
 
 /-- Cached per `(gen, command index)`. -/
 def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := do
@@ -192,32 +350,84 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
     else c
   return d
 
-/-- Statuses of the declarations of one command. -/
+/-- The declaration of `raws` (one command's) a constant `n` whose selection range starts at
+`sel?` belongs to: selection containment, else range containment (`where` helpers, generated
+instances), else the only declaration of the command that can own one; among several whose
+selection contains `sel?` (the declarations one macro call made share its range) the first whose
+name `n` ends in. An `example` owns no constant. -/
+def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none) :
+    Option Nat :=
+  let owns (i : Nat) : Bool := (raws[i]?.map (·.kind != .example)).getD false
+  let idxs := (List.range raws.size).filter owns
+  let named (i : Nat) : Bool := match n?, raws[i]? with
+    | some n, some r =>
+      let u := (privateToUserName n).eraseMacroScopes.toString
+      u == r.name || u.endsWith ("." ++ r.name)
+    | _, _ => false
+  let found := match sel? with
+    | some p =>
+      let bySel := idxs.filter fun i => (raws[i]?.map (·.selection.containsPos p)).getD false
+      (bySel.find? named <|> bySel.head?) <|>
+        idxs.find? fun i => (raws[i]?.map (·.range.containsPos p)).getD false
+    | none => idxs.find? named
+  found <|> (if idxs.length == 1 then idxs.head? else none)
+
+/-- The kind an item with left-out parts `ks` is named by: a command not seen, else a
+declaration whose constant was not kept, else `unsafe`, else `partial`, else an `example`. -/
+def worstUnjudged (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.UnjudgedKind :=
+  if ks.contains .unseenCmd then .unseenCmd
+  else if ks.contains .discardedDecl then .discardedDecl
+  else if ks.contains .unsafeDecl then .unsafeDecl
+  else if ks.contains .partialImpl then .partialImpl else .exampleCmd
+
+/-- Statuses of the declarations of one command: `raws` (the command's own, `declsOfStx`) and
+the examples Lean elaborated for it (`CmdData.found`). A declaration's `unjudged` lists why the
+re-check does not judge all of it: the left-out constants of the command it owns (`ownerIn`), the
+constants it named that were not kept, and `exampleCmd` for an `example`. What no declaration owns
+gets an entry of its own at the command (kind `other`): a left-out or not-kept constant (named
+with macro scopes erased), and, when the command was not seen (`CmdData.seen`), the command. -/
 def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatus :=
   match data? with
   | none => raws.map fun r =>
-    { name := r.name, kind := r.kind, range := r.range, selection := r.selection, status := .pending }
+    { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
+      status := .pending }
   | some data => Id.run do
-    -- attach each constant: selection containment, else range containment (`where`
-    -- helpers, generated instances), else the only declaration of the command
-    let owner (sel? : Option Pos) : Option Nat :=
-      match sel? with
-      | some p => raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
-      | none => none
+    let raws := raws ++ data.found
     let mut consts : Array (Array (Name × Array Name)) := raws.map fun _ => #[]
     for (n, sel?, ax) in data.consts do
-      match owner sel? <|> (if raws.size == 1 then some 0 else none) with
+      match ownerIn raws sel? n with
       | some i => consts := consts.modify i (·.push (n, ax))
       | none => pure ()
+    let mut left : Array (Array Kernel.Verify.UnjudgedKind) := raws.map fun r =>
+      if r.kind == .example then #[.exampleCmd] else #[]
+    let mut extra : Array (String × Option Pos × Kernel.Verify.UnjudgedKind) := #[]
+    let parts := data.unjudged ++ data.discarded.map fun (n, p?) => (n, p?, .discardedDecl)
+    for (n, sel?, k) in parts do
+      match ownerIn raws sel? n with
+      | some i => left := left.modify i fun ks => if ks.contains k then ks else ks.push k
+      | none =>
+        -- an internal name (a `recall`'s `_recall_…`) is not shown
+        let u := (privateToUserName n).eraseMacroScopes
+        extra := extra.push (if u.isInternal then "" else u.toString (escape := false), sel?, k)
+    if !data.seen then extra := extra.push ("command", none, .unseenCmd)
     let mut out := #[]
-    for r in raws, cs in consts do
+    let statusIn (range : Range) : DeclState :=
+      classify true (data.visible.filter (range.containsPos ·.range.start))
+        (data.silent.filter (range.containsPos ·.range.start)) #[]
+    for r in raws, cs in consts, unjudged in left do
       let inside := data.visible.filter (r.range.containsPos ·.range.start)
       let silent := data.silent.filter (r.range.containsPos ·.range.start)
       let axioms := sortNames (cs.flatMap (·.2))
       let status := classify true inside silent axioms
       let (constants, axioms) := if status == .error then (#[], #[]) else (cs.map (·.1), axioms)
       out := out.push { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
-                        status, constants, axioms }
+                        status, constants, axioms, unjudged }
+    let start : Pos := (data.at?.map (·.start)).getD ⟨0, 0⟩
+    for (name, p?, k) in extra do
+      let p := p?.getD start
+      let range := data.at?.getD ⟨p, p⟩
+      out := out.push { name, kind := .other, range, selection := ⟨p, p⟩,
+                        status := statusIn range, unjudged := #[k] }
     return out
 
 /-- The declarations of `d` with status, `coveredThroughLine` (0-based line of the first
@@ -244,7 +454,7 @@ def declsOfDoc (st : State) (d : DocState) : IO (Array DeclStatus × Nat × Bool
     let finished ← treeFinished (toSnapshotTree cur.elabSnap)
     if finished then
       let env := cur.elabSnap.resultSnap.get.cmdState.env
-      let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.elabSnap)
+      let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.stx cur.elabSnap)
       out := out ++ statusesOf raws (some data)
       prevEnv := env
     else
@@ -268,6 +478,8 @@ def declsOfDoc (st : State) (d : DocState) : IO (Array DeclStatus × Nat × Bool
   let decls := out.qsort fun a b => compare a.range.start b.range.start == .lt
   return (decls, covered?.getD endLine, complete)
 
+/-- `Engine.declStatus`: after the processor hand-off (up to the goal timeout), the statuses of
+the latest version as far as it is elaborated; never waits for elaboration. -/
 def declStatus (st : State) : IO (Option DeclStatuses) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -279,7 +491,47 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
     st.lastError.set (some s!"declStatus: {e}")
     return none
 
-/-! ## Audit (E1b) -/
+/-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls,
+unjudged)` (`Verdict.judgedDecls`, `Verdict.unjudged`): the declarations every constant of
+which goes into the export, and the items it leaves out, in the order of the file. An item is an
+entry of `statusesOf` with a left-out part (the most severe kind is named, `worstUnjudged`): a
+declaration with a left-out constant (`unsafe`, a `partial` body) or a constant it named that was
+not kept, an `example` written or elaborated, a left-out or not-kept constant no declaration owns,
+a command not seen. `none` while any command is unfinished. -/
+def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify.Unjudged)) := do
+  let text := d.dmeta.text
+  let some parsed := d.snap.result? | return none
+  unless ← IO.hasFinished parsed.processedSnap.task do return none
+  let some hps := parsed.processedSnap.get.result? | return none
+  unless ← IO.hasFinished hps.firstCmdSnap.task do return none
+  let mut cur := hps.firstCmdSnap.get
+  let mut prevEnv := hps.cmdState.env
+  let mut idx := 0
+  let mut judged := 0
+  let mut items : Array Kernel.Verify.Unjudged := #[]
+  repeat
+    unless ← treeFinished (toSnapshotTree cur.elabSnap) do return none
+    let raws := declsOfStx text cur.stx
+    let env := cur.elabSnap.resultSnap.get.cmdState.env
+    let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.stx cur.elabSnap)
+    -- one command's entries, few: in the order of their lines
+    let xs := (statusesOf raws (some data)).insertionSort
+      (·.selection.start.line < ·.selection.start.line)
+    for x in xs do
+      if !x.unjudged.isEmpty then
+        items := items.push { kind := worstUnjudged x.unjudged, name := x.name,
+                              line := x.selection.start.line }
+      else if !x.constants.isEmpty then judged := judged + 1
+    prevEnv := env
+    match cur.nextCmdSnap? with
+    | none => break
+    | some n =>
+      unless ← IO.hasFinished n.task do return none
+      cur := n.get
+      idx := idx + 1
+  return some (judged, items)
+
+/-! ### Audit -/
 
 /-- Audit kind of a constant: from its `ConstantInfo`; instances via `isInstanceCore`,
 `abbrev` via reducibility, structures via `isStructure`. -/
@@ -339,7 +591,8 @@ def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
     return out
   try
     let (ds, _, _) ← act.toIO ctx { env }
-    return some (ds.qsort fun a b => a.line < b.line || (a.line == b.line && a.name.toString < b.name.toString))
+    return some (ds.qsort fun a b =>
+      a.line < b.line || (a.line == b.line && a.name.toString < b.name.toString))
   catch e =>
     st.lastError.set (some s!"auditDecls: {e}")
     return none

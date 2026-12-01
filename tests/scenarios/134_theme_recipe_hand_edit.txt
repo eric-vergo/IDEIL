@@ -1,0 +1,29 @@
+# A seed line of a saved theme edited by hand takes effect (140x40, truecolour, the theme file an
+# explicit IDEIL_THEME path in the scenario's folder): the designer saves IDEiL Dark; the file's
+# keyword seed is changed to #00FF00 by hand; after a restart the editor's keyword colour follows
+# the new seed, and the designer shows the seed with no override and no "edited outside" note.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+expect_cell 0 6 data=t fg=ff7b72
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+key C-s
+expect Theme saved to
+run grep -q '^#@ seed.keyword = ' theme.conf
+run grep -q '^#@ digest = ' theme.conf
+shot theme_hand_edit_before
+run perl -pi -e 's/^#\@ seed\.keyword = .*/#\@ seed.keyword = #00FF00/' theme.conf
+open $TMP/te.lean 140x40
+expect theorem t
+expect_cell 0 6 data=t fg=00ff00
+shot theme_hand_edit_editor
+type <F1>Color Theme Editor<Enter>
+expect \[Save\]
+expect Keyword +■■ #00FF00
+expect_not edited outside
+expect 0 overrides
+shot theme_hand_edit_designer

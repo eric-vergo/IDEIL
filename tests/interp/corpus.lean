@@ -1,4 +1,4 @@
--- WP-11 differential corpus: 50 programs `pNN : String`, each evaluated by Lean's
+-- Differential corpus: 50 programs `pNN : String`, each evaluated by Lean's
 -- `Environment.evalConst` and by `Ideil.Rt.Interp`; see LeanTests/Interp.lean.
 
 -- arithmetic, Nat beyond 64 bits

@@ -1,2 +1,0 @@
-row 23:
-  [0-99] fg=default bg=default inverse "IDEIL  …/ok.lean  Ln 2, Col 14  | embedded ✓ | kernel: cpp | check: con-leche ✓ 26 (53 ms) | F1 help"

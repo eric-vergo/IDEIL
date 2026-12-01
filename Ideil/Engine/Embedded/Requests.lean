@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Types
@@ -6,9 +10,9 @@ import Ideil.Engine.Types
 # Embedded engine: shared state and request plumbing
 
 The embedded engine's state (`DocState`, `State`) lives here so that the
-request modules (`Requests`, `Goals`, `GoTo`) and the core in
-`Ideil.Engine.Embedded` share one definition without an import cycle
-(docs/decisions/WP2-E1-state-location.md).
+request modules (`Goals`, `GoTo`, `Completion`, `Tokens`, `Status`, `CodeActions`,
+`GoalHover`) and the core in `Ideil.Engine.Embedded` share one definition without an
+import cycle. This module also answers hovers.
 
 Requests run the toolchain's own handlers (`FileWorker.handleHover`, …)
 in-process: `mkRequestContext` builds a `RequestContext` on a fresh
@@ -16,30 +20,98 @@ in-process: `mkRequestContext` builds a `RequestContext` on a fresh
 cancellation token in `State.inflight`, so that `startRun` (every `update`) can
 cancel superseded requests with `cancelByEdit`. Answers that belong to an older
 document generation are dropped.
+
+## References
+
+* `docs/design/engine-worker.md`: why the state lives in this module.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Language Lean.Server
 
+/-- One version of the document as the processor elaborates it. -/
 structure DocState where
+  /-- The document's path. -/
   path : System.FilePath
+  /-- The server's document metadata: URI, module, version and text. -/
   dmeta : DocumentMeta
+  /-- The root of the version's snapshot tree. -/
   snap : Lean.InitialSnapshot
   /-- Generation counter; reporters of older generations stop publishing. -/
   gen : Nat
 
+/-- What the reporter of the current generation has found so far. -/
 structure ReportState where
+  /-- The generation reported; a reporter of another generation does not write. -/
   gen : Nat := 0
+  /-- The visible diagnostics so far. -/
   diags : Array Diagnostic := #[]
-  /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown (E1). -/
+  /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown. -/
   silent : Array Diagnostic := #[]
+  /-- The reporter has walked the whole tree (the version is fully elaborated). -/
   done : Bool := true
+  /-- The reporter of this generation walked the whole tree without an engine-level failure:
+  the engine's statement that the version is checked (`EngineStatus.finished`). Never set by a
+  failed run, by `shutdown`, or before a document. -/
+  finished : Bool := false
+  /-- The 0-based line being elaborated, if known. -/
   progressLine : Option Nat := none
   deriving Inhabited
 
-/-- What `declStatus` derives from one finished command (E1, `Embedded/Status.lean`). -/
+/-- One build product the header's import read: its module, the `.olean` file, and the file's
+modification time (ns since the Unix epoch) and size when it was listed. -/
+structure InputFile where
+  /-- The module's name. -/
+  module : String
+  /-- Its `.olean` file. -/
+  path : System.FilePath
+  /-- The file's modification time, in ns since the Unix epoch. -/
+  mtimeNs : Nat
+  /-- The file's size in bytes. -/
+  size : Nat
+  /-- The file did not exist when the list was made: the import looked for it there and could not
+  load it. Its appearance counts as a change (`Embedded.inputs`). -/
+  absent : Bool := false
+  deriving Inhabited
+
+/-- The build products of one import (`Embedded.inputs`). -/
+structure InputsBase where
+  /-- The import they were listed for (`State.importAt`). -/
+  importAt : Nat
+  /-- The `.olean` files outside the toolchain's own library. -/
+  files : Array InputFile := #[]
+  /-- The module of a file that was written while or after the import ran, found when the list
+  was made: which version the import read is not known, so the inputs count as changed. -/
+  tainted? : Option String := none
+  deriving Inhabited
+
+/-- A declaration as written (or as Lean elaborated it), before status. -/
+structure RawDecl where
+  /-- The name as written (`DeclStatus.name`), macro scopes erased. -/
+  name : String
+  /-- What kind of command it is. -/
+  kind : DeclKind
+  /-- The whole declaration command. -/
+  range : Range
+  /-- The name's syntax (or the instance's type, or the keyword of an `example`). -/
+  selection : Range
+  deriving BEq, Repr, Inhabited
+
+/-- What `declStatus` derives from one finished command (`Ideil.Engine.Embedded.Status`). -/
 structure CmdData where
+  /-- The command's own range (`none` for syntax without position). -/
+  at? : Option Range := none
+  /-- The `example`s Lean elaborated for the command that are not the command itself or a member
+  of its `mutual` block (`Ideil.Engine.Embedded.foundOf`): under `#guard_msgs` or a command
+  combinator, made by a macro or a command elaborator. -/
+  found : Array RawDecl := #[]
+  /-- Constants a declaration elaborated for the command named that did not stay in the
+  environment, with the start of the syntax that named them. -/
+  discarded : Array (Name × Option Pos) := #[]
+  /-- Whether Lean's information tree of the command is there and records the command itself
+  (`Ideil.Engine.Embedded.foundOf`); when it is not, what the command elaborated is not known. -/
+  seen : Bool := true
   /-- Visible diagnostics of the command's whole snapshot subtree. -/
   visible : Array Diagnostic := #[]
   /-- Tagged silent diagnostics of the subtree. -/
@@ -47,36 +119,65 @@ structure CmdData where
   /-- New user-facing constants: name, start of its selection range (if Lean recorded
   one), its axioms (sorted, deduplicated). -/
   consts : Array (Name × Option Pos × Array Name) := #[]
+  /-- The declarations of the command with constants the re-check leaves out
+  (`Ideil.Kernel.Verify.unjudgedOf`): the declaration's constant, the start of its selection
+  range, and why. -/
+  unjudged : Array (Name × Option Pos × Kernel.Verify.UnjudgedKind) := #[]
   deriving Inhabited
 
 /-- `declStatus` cache: the generation it belongs to and command index → data. -/
 structure StatusCache where
+  /-- The generation the data belongs to. -/
   gen : Nat := 0
+  /-- The data per command, by its index in the command chain. -/
   cmds : Std.HashMap Nat CmdData := {}
   deriving Inhabited
 
 /-- Requests currently running, with their cancellation tokens. -/
 structure Inflight where
-  tokens : Array (Nat × RequestCancellationToken) := #[]   -- id, token
+  /-- Each running request's id (`State.nextReq`) and token. -/
+  tokens : Array (Nat × RequestCancellationToken) := #[]
 
+/-- The embedded engine's state, shared by the caller's thread, the processor task, the
+reporter and the request tasks; every shared write is an `IO.Ref` set. -/
 structure State where
+  /-- The incremental processor; replaced by a fresh one on `openDoc` and `restart`. -/
   processor : IO.Ref (Parser.InputContext → BaseIO Lean.InitialSnapshot)
+  /-- The latest version handed to the processor; `none` before the first. -/
   doc : IO.Ref (Option DocState)
+  /-- The reporter's results for the current generation. -/
   report : IO.Ref ReportState
+  /-- The last generation handed out (one per version run). -/
   genCounter : IO.Ref Nat
   /-- Serialises processor invocations (it keeps the previous snapshot). -/
   lastRun : IO.Ref (Task Unit)
+  /-- Ends when the last run's header was processed (its import, if it imports): the next run
+  starts after it, because two imports in one process must not overlap (Lean's initializer flag
+  is process-global and an import clears it when it ends). -/
+  lastImport : IO.Ref (Task Unit)
+  /-- The last engine-level failure (an exception in the processor, reporter or a request). -/
   lastError : IO.Ref (Option String)
+  /-- How long a request waits (ms). -/
   goalTimeoutMs : Nat
   /-- Running requests (`runRequest`); `startRun` cancels them. -/
   inflight : IO.Ref Inflight
+  /-- The next request id. -/
   nextReq : IO.Ref Nat
-  /-- Source roots for go-to-definition, in search order (`Ideil.Project.SrcPath.roots`). -/
+  /-- Source roots for go-to-definition, in search order (`Ideil.Engine.SrcPath.roots`). -/
   srcRoots : Array System.FilePath := #[]
-  /-- Per-command `declStatus` data of the current generation (E1). -/
+  /-- Per-command `declStatus` data of the current generation. -/
   statusCache : IO.Ref StatusCache
+  /-- The messages of the last header this engine processed (visible, tagged silent), with the
+  header's source text: a version whose header Lean's processor reused gets them again
+  (`Embedded.headerAgain`). -/
+  headerDiags : IO.Ref (String × Array Diagnostic × Array Diagnostic)
+  /-- When this engine last started an import (ns since the Unix epoch, taken as
+  `Embedded.setupImports` starts; `0`: never). -/
+  importAt : IO.Ref Nat
+  /-- The build products the last import read, listed at the first `Embedded.inputs` after it. -/
+  inputsBase : IO.Ref (Option InputsBase)
 
-/-- Inclusive containment of a position in a range (E1: messages and declarations). -/
+/-- Inclusive containment of a position in a range (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=
   compare r.start p != .gt && compare p r.stop != .gt
 
@@ -92,6 +193,7 @@ def clientCaps : Lsp.ClientCapabilities :=
   { textDocument? := some { completion? := some { completionItem? := some {
       insertReplaceSupport? := some true } } } }
 
+/-- A request context on `d` (a fresh `EditableDocument`) and its cancellation token. -/
 def mkRequestContext (d : DocState) : IO (RequestContext × RequestCancellationToken) := do
   let doc ← toEditableDocument d
   let cancelTk ← RequestCancellationToken.new
@@ -139,7 +241,7 @@ def runRequest {α : Type} (st : State) (act : DocState → RequestM (RequestTas
   finally
     st.inflight.modify fun i => { tokens := i.tokens.filter (·.1 != id) }
 
-/-! ## Hover -/
+/-! ### Hover -/
 
 /-- Splits the server's hover markdown: the first fenced `lean` block is the
 signature, the text after the first `***` line is the docstring (which may end
@@ -158,6 +260,8 @@ def splitHover (md : String) : String × String :=
     else ("", md.trimAscii.toString)
   | [] => ("", "")
 
+/-- `Engine.hoverAt`: the toolchain's hover handler, split into signature and docstring; waits
+up to the goal timeout. -/
 def hoverAt (st : State) (pos : Pos) : IO (Option HoverInfo) := do
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d =>
     FileWorker.handleHover {

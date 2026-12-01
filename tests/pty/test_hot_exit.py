@@ -1,0 +1,269 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Recovery like VS Code's hot exit, end to end in the terminal UI: every unsaved buffer (a saved
+file's changes, a new file never saved, the scratchpad's input) has a recovery copy written about a
+second after the last change; after a hard kill (SIGKILL), a quit without a prompt, or a crash of the
+machine, the next start brings every one back in its tab, modified, with a notice. Also a copy whose
+file changed on disk, one whose file is gone, a damaged copy, twenty buffers, and a folder in
+restricted mode.
+
+Each test starts the real `ideil` under the pty harness with a scratch settings folder
+(`IDEIL_HOME=<tmp>/home`, so the copies are in `<tmp>/home/recover`) and recovery switched on
+(the harness's default is off). Python because the tests drive the app from outside as a black box
+through a pseudo-terminal (harness_py.py); Lean has no pty test stack here.
+"""
+
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, copy_text, make_copy, read_copy, recovery_path  # noqa: E402
+
+
+class HotExitTest(unittest.TestCase):
+    """Copies written, kept on quit, restored at the next start."""
+
+    def setUp(self):
+        """A project folder with one saved file, a scratch settings folder, no apps yet."""
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-hot-exit-"))
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        self.path = os.path.join(self.proj, "a.lean")
+        with open(self.path, "w") as f:
+            f.write("def a := 1\n")
+        self.home = os.path.join(self.tmp, "home")
+        self.rdir = os.path.join(self.home, "recover")
+        self.apps = []
+
+    def tearDown(self):
+        """Close every app and remove the scratch folder."""
+        for a in self.apps:
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def start(self, paths=None, env=None, cols=160, rows=30):
+        """Start the app on `paths` (default: the saved file) with recovery on, the scratch settings
+        folder and no engine, plus `env`; wait for its first frame."""
+        e = {"IDEIL_HOME": self.home, "IDEIL_RECOVERY": "on", "IDEIL_ENGINE": "off"}
+        e.update(env or {})
+        a = App(paths if paths is not None else self.path, cols, rows, env=e)
+        self.apps.append(a)
+        a.wait_start(r"IDEiL  ")
+        return a
+
+    def copies(self):
+        """The copies in the recovery folder: {name: (header, text)} (no .tmp, no .bad)."""
+        out = {}
+        if os.path.isdir(self.rdir):
+            for n in os.listdir(self.rdir):
+                if n.endswith(".tmp") or n.endswith(".bad"):
+                    continue
+                r = read_copy(os.path.join(self.rdir, n))
+                if r:
+                    out[n] = r
+        return out
+
+    def kinds(self):
+        """The copies' (kind, text) pairs, sorted."""
+        return sorted((h["kind"], t) for h, t in self.copies().values())
+
+    def kill(self, a):
+        """SIGKILL the app (nothing of it runs after: no handler, no flush) and wait for it to end."""
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+
+    def type_three(self, a):
+        """Type into the saved file, a new file and the scratchpad's input."""
+        a.send_keys("-- kept ")
+        a.wait_for(r"a\.lean\*")
+        a.send_keys("<F1>File: New File<Enter>")
+        a.wait_for(r"untitled-1\.lean")
+        a.send_keys("new words")
+        a.wait_for(r"new words")
+        a.send_keys("<F1>Lean: Scratchpad<Enter>")
+        a.wait_for(r"λ>")
+        a.send_keys("#eval 6 * 7")
+        a.wait_for(r"#eval 6 \* 7")
+
+    def assert_three_back(self, b):
+        """The saved file's changes, the new file and the scratchpad's input are back, with their
+        notices."""
+        b.wait_for(r"Restored 3 unsaved buffers from recovery copies")
+        b.wait_for(r"-- kept def a := 1")
+        b.wait_for(r"a\.lean\*↺")
+        b.wait_for(r"untitled-1\.lean\*↺")
+        b.send_keys("<F1>Lean: Scratchpad<Enter>")
+        b.wait_for(r"#eval 6 \* 7")
+        b.wait_for(r"Restored the unsent input from")
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 1\n", "the file on disk is untouched")
+        self.assertEqual(sorted(os.listdir(self.proj)), ["a.lean"], "nothing beside the file")
+
+    def test_kill_after_the_delay_restores_all_three(self):
+        """Typed into a saved file, a new file and the scratchpad; SIGKILL after the copy delay;
+        the next start has all three back, each with its notice; the copies are 0600 in a 0700
+        folder."""
+        a = self.start()
+        self.type_three(a)
+        want = [("file", "-- kept def a := 1\n"), ("scratch", "#eval 6 * 7"),
+                ("untitled", "new words\n")]
+        a.wait_until(lambda x: self.kinds() == want, "the three copies written", 10)
+        for n in self.copies():
+            self.assertEqual(os.stat(os.path.join(self.rdir, n)).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(self.rdir).st_mode & 0o777, 0o700)
+        self.kill(a)
+        b = self.start()
+        self.assert_three_back(b)
+
+    def test_kill_right_after_a_keystroke(self):
+        """What was typed before the last completed copy comes back; a keystroke after it, killed
+        before the next copy (written a second after the last change), does not."""
+        a = self.start()
+        a.send_keys("-- first ")
+        a.wait_until(lambda x: "-- first " in (copy_text(recovery_path(self.path, {
+            "IDEIL_HOME": self.home})) or ""), "the first copy", 10)
+        a.send_keys("SECOND")
+        a.wait_for(r"SECOND")
+        self.kill(a)
+        b = self.start()
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"-- first def a := 1")
+        self.assertNotIn("SECOND", b.text())
+
+    def test_quit_without_a_prompt_then_restore(self):
+        """Ctrl-Q with unsaved buffers quits at once (no save prompt), keeps the copies, and the
+        next start restores them."""
+        a = self.start()
+        self.type_three(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_exit(10)
+        self.assertNotIn("Unsaved changes", a.text())
+        self.assertEqual(len(self.copies()), 3)
+        b = self.start()
+        self.assert_three_back(b)
+
+    def test_setting_brings_the_prompt_back(self):
+        """askToSaveOnQuit = on: Ctrl-Q asks; a second Ctrl-Q discards and removes the copy."""
+        cfg = os.path.join(self.tmp, "config")
+        with open(cfg, "w") as f:
+            f.write("version = 1\naskToSaveOnQuit = on\n")
+        a = self.start(env={"IDEIL_CONFIG": cfg})
+        a.send_keys("-- x ")
+        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
+        a.wait_until(lambda x: os.path.exists(copy), "the copy written", 10)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in a\.lean")
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        self.assertFalse(os.path.exists(copy), "Discard removed the copy")
+
+    def test_close_tab_still_asks(self):
+        """Closing a tab with unsaved changes still asks, as in VS Code."""
+        a = self.start()
+        a.send_keys("-- x <C-w>")
+        a.wait_for(r"Unsaved changes in a\.lean")
+
+    def test_file_changed_on_disk(self):
+        """A copy whose file changed on disk after it was made restores the unsaved text and says
+        the file changed; a save then asks before overwriting the newer file."""
+        a = self.start()
+        a.send_keys("-- mine ")
+        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
+        a.wait_until(lambda x: "-- mine" in (copy_text(copy) or ""), "the copy written", 10)
+        self.kill(a)
+        with open(self.path, "w") as f:
+            f.write("def a := 2 -- someone else\n")
+        st = os.stat(self.path)
+        os.utime(self.path, (st.st_atime, st.st_mtime + 5))
+        b = self.start()
+        b.wait_for(r"the file changed on disk since")
+        b.wait_for(r"-- mine def a := 1")
+        b.send_keys("<C-s>")
+        b.wait_for(r"File changed on disk since it was opened")
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 2 -- someone else\n")
+
+    def test_file_gone(self):
+        """A copy whose file is gone restores as an unsaved tab of the old path; a save writes the
+        file again. Started on the folder (no file given), the tab opens by itself."""
+        a = self.start()
+        a.send_keys("-- orphan ")
+        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
+        a.wait_until(lambda x: "-- orphan" in (copy_text(copy) or ""), "the copy written", 10)
+        self.kill(a)
+        os.remove(self.path)
+        b = self.start(paths=self.proj)
+        b.wait_for(r"the file is no longer on disk")
+        b.wait_for(r"-- orphan def a := 1")
+        b.wait_for(r"a\.lean\*")
+        b.send_keys("<C-s>")
+        b.wait_until(lambda x: os.path.exists(self.path), "the file written again", 10)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "-- orphan def a := 1\n")
+        b.wait_until(lambda x: not os.path.exists(copy), "the copy removed on save", 10)
+
+    def test_damaged_copy_refused(self):
+        """A damaged copy (its length wrong, then garbage) is refused with one message, set aside as
+        .bad, and the app starts normally."""
+        os.makedirs(self.rdir, mode=0o700)
+        good = make_copy("file", self.path, self.proj, "def a := 9\n")
+        with open(os.path.join(self.rdir, "0000000000000000-cut.lean"), "wb") as f:
+            f.write(good[:-3])
+        with open(os.path.join(self.rdir, "0000000000000001-junk"), "wb") as f:
+            f.write(b"\x00\xff junk \n\n\x1b[31m")
+        a = self.start()
+        a.wait_for(r"2 recovery copies could not be read and were set aside as \.bad")
+        a.wait_for(r"def a := 1")
+        names = sorted(os.listdir(self.rdir))
+        self.assertEqual(names, ["0000000000000000-cut.lean.bad", "0000000000000001-junk.bad"])
+        a.send_keys("x")
+        a.wait_for(r"xdef a := 1")
+
+    def test_twenty_buffers(self):
+        """Twenty unsaved files: twenty copies; after SIGKILL the folder opened again brings all
+        twenty back."""
+        paths = []
+        for i in range(20):
+            p = os.path.join(self.proj, "f%02d.lean" % i)
+            with open(p, "w") as f:
+                f.write("def f%d := %d\n" % (i, i))
+            paths.append(p)
+        a = self.start(paths=paths)
+        for i in range(20):
+            a.send_keys("-- %02d <C-PgDn>" % i)
+        a.wait_until(lambda x: len(self.copies()) == 20, "twenty copies", 20)
+        self.kill(a)
+        b = self.start(paths=self.proj)
+        b.wait_for(r"Restored 20 unsaved buffers from recovery copies", 20)
+        texts = sorted(t for _, t in self.copies().values())
+        self.assertEqual(texts, sorted("-- %02d def f%d := %d\n" % (i, i, i) for i in range(20)))
+        # a quit keeps all twenty
+        b.send_keys("<C-q>")
+        b.wait_exit(10)
+        self.assertEqual(len(self.copies()), 20)
+
+    def test_restricted_folder_starts_nothing(self):
+        """A restored buffer of a file in a folder that is not trusted: the folder is in restricted
+        mode as on any open; no engine, Lake or git process starts."""
+        a = self.start()
+        a.send_keys("-- restricted ")
+        copy = recovery_path(self.path, {"IDEIL_HOME": self.home})
+        a.wait_until(lambda x: "-- restricted" in (copy_text(copy) or ""), "the copy written", 10)
+        self.kill(a)
+        trust = os.path.join(self.tmp, "trust-empty")
+        open(trust, "w").close()
+        b = self.start(env={"IDEIL_TRUST": trust, "IDEIL_ENGINE": "supervised"})
+        b.wait_for(r"-- restricted def a := 1")
+        b.wait_for(r"[Rr]estricted mode")
+        time.sleep(2)
+        kids = [c for _, c in b.descendants() if c in ("ideil-engine", "lean", "lake", "git")]
+        self.assertEqual(kids, [], "nothing of the folder's ran")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,9 +1,0 @@
-# QA1-11 (P2): after the window grows, a horizontally scrolled view must scroll back so
-# that text that now fits is shown from column 1. Today: it stays scrolled, even after Ctrl-L.
-open $FIXTURES/ok.lean 50x20
-key End
-expect Ln 1, Col 55
-resize 100 24
-key C-l
-expect_row -1 ^IDEIL  .*Ln 1, Col 55
-expect_row 0 ^   1  theorem t \(p q : Prop\)

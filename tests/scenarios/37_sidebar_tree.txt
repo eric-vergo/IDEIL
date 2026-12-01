@@ -1,4 +1,4 @@
-# WP2-P6: Ctrl-B shows the file tree of the Lake workspace (dirs first, case-insensitive;
+# Ctrl-B shows the file tree of the Lake workspace (dirs first, case-insensitive;
 # `.lake` and `.git` are never listed); F6 focuses it and reveals the active file, Down and
 # Enter open the next file in a tab; Enter on a directory expands it (listed lazily).
 env IDEIL_ENGINE=off

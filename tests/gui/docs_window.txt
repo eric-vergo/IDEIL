@@ -1,0 +1,22 @@
+# Manual screenshot (scripts/docs-shots.sh): the whole window on tests/gui/docs_project, the cursor
+# inside the proof of `oddSum_eq` (goals in the infoview), the Problems tab open.
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+expect 120000 progress = idle
+wait 1000
+key C-g
+type 18
+key Enter
+key End
+expect cursor ~ 18:
+wait 2000
+key s-S-m
+expect panel ~ problems
+wait 1500
+shot window.png
+quit

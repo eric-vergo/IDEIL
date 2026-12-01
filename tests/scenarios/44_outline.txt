@@ -1,10 +1,10 @@
-# WP2-P7: outline. Ctrl-T opens quick open in `@` mode with the file's symbols; typing filters
+# Outline. Ctrl-T opens quick open in `@` mode with the file's symbols; typing filters
 # them, Enter jumps (Go Back returns). `@` typed in Ctrl-P's box shows the same list.
 env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/nav.lean $TMP/nav.lean
 open $TMP/nav.lean 100x24
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-t
 expect Go to symbol in file
 expect \| double

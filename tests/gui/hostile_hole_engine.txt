@@ -1,0 +1,14 @@
+# The trust audit's control of its own detectors (tests/gui/app-flows.sh flow hostile), the engine gate: the hostile project in
+# restricted mode with that one trust gate left open by the test build's switch (IDEIL_TRUST_HOLE=engine). Lake's lookup
+# elaborates the lakefile and the worker elaborates the open file.
+# The flow waits for what the open gate lets through (a marker file or a logged call under $HOSTILE_DIR, the
+# fixture's folder), not for a fixed time, so a loaded machine cannot end the run before the detector's evidence
+# exists; the runner then requires the detector of the gate to have fired.
+resize 1280 800 pt
+expect 60000 tab = Marker.lean
+expect 60000 targets ~ dialog.button:Stay_restricted
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect 240000 filecount $HOSTILE_DIR/marks/lakefile elaborated != 0
+expect 240000 filecount $HOSTILE_DIR/marks/engine x != 0
+quit

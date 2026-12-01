@@ -1,0 +1,11 @@
+# The rendered-math goldens (tests/gui/golden.sh): tests/fixtures/math/Doc.lean (Lean comments,
+# docstring, module doc: inline formulas, display blocks) and its Markdown sibling's preview, 1440 x 900 points,
+# Dark 2026, the math preview on, drawn by LeAnTeX in KaTeX's fonts from the source tree.
+resize 1440 900 pt
+wait 2000
+expect 10000 math ~ ready 9 failed 0
+wait 300
+probe cursorpt
+probe targetrects
+shot math_golden_doc.png
+quit

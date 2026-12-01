@@ -1,5 +1,16 @@
 #!/usr/bin/env node
-// Command-line client for daemon.mjs. Run `node tests/harness/cli.mjs help`.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+// Command-line client for daemon.mjs: the commands (start, keys, key, tokens, type, text, attrs,
+// expect, shot, resize, signal, proc, status, stop) become HTTP calls to the harness daemon, which
+// runs the TUI under node-pty and reads its screen with xterm-headless. Run
+// `node tests/harness/cli.mjs help` for the usage.
+// Environment: IDEIL_HARNESS_PORT (the daemon's port; else the port file), IDEIL_HARNESS_PORT_FILE
+// (default tests/harness/.port).
+// Exit status: 0 on success; 1 when an `expect` fails or the daemon is not running; 2 on an error
+// or an unknown command.
+// Node, not Lean: the harness drives the TUI from outside the process through node-pty and
+// xterm-headless, which are npm packages; this file is the thin client the shell scripts call.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +21,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const PORT_FILE = process.env.IDEIL_HARNESS_PORT_FILE || path.join(HERE, ".port");
 const LOG_FILE = path.join(HERE, ".daemon.log");
+// sleep(ms): a promise that resolves after ms milliseconds.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const USAGE = `usage: node tests/harness/cli.mjs <command> [args]
@@ -30,11 +42,17 @@ const USAGE = `usage: node tests/harness/cli.mjs <command> [args]
   stop                     stop the app and the daemon
 env: IDEIL_HARNESS_PORT (port; overrides .port file)`;
 
+// port(): the daemon's TCP port: $IDEIL_HARNESS_PORT when set, else the number in the port file;
+// null when neither gives one.
 function port() {
   if (process.env.IDEIL_HARNESS_PORT) return Number(process.env.IDEIL_HARNESS_PORT);
   try { return Number(fs.readFileSync(PORT_FILE, "utf8").trim()); } catch { return null; }
 }
 
+// call(method, p, body, opts): one HTTP request to the daemon at 127.0.0.1 (path p, JSON body when
+// given); returns the parsed JSON reply. Throws when there is no port, on a timeout
+// (opts.timeoutMs, default 120000 ms) or when the reply is not ok and carries an error (unless
+// opts.quiet).
 async function call(method, p, body, { quiet = false, timeoutMs = 120000 } = {}) {
   const pt = port();
   if (!pt) throw new Error(`no daemon: ${PORT_FILE} missing (run start first)`);
@@ -52,11 +70,15 @@ async function call(method, p, body, { quiet = false, timeoutMs = 120000 } = {})
   } finally { clearTimeout(t); }
 }
 
+// alive(): true when the daemon answers GET /health within 2 s, else false.
 async function alive() {
   try { const j = await call("GET", "/health", null, { quiet: true, timeoutMs: 2000 }); return j.ok; }
   catch { return false; }
 }
 
+// ensureDaemon(noBrowser): unless a daemon already answers, start daemon.mjs detached (its output
+// appended to .daemon.log; --no-browser when noBrowser) and wait up to 15 s for it; throws when it
+// does not come up.
 async function ensureDaemon(noBrowser) {
   if (await alive()) return;
   try { fs.unlinkSync(PORT_FILE); } catch {}
@@ -78,6 +100,8 @@ async function ensureDaemon(noBrowser) {
   throw new Error(`daemon did not come up; see ${LOG_FILE}`);
 }
 
+// unescape(s): decode the C-style escapes of s: \r \n \t \e \0 \\ \xNN \uNNNN; an unknown escape
+// stays as written.
 function unescape(s) {
   return s.replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)/g, (_, e) => {
     if (e[0] === "x" && e.length === 3) return String.fromCharCode(parseInt(e.slice(1), 16));
@@ -86,6 +110,9 @@ function unescape(s) {
   });
 }
 
+// grid(t, plain): render a /text reply as text: with plain, just the rows; otherwise a column
+// ruler, the rows numbered between bars and a last line with the cursor (cells), the size (columns
+// x rows) and the app's state (alive with its pid, or exit code and signal).
 function grid(t, plain = false) {
   if (plain) return t.rows.join("\n");
   const w = t.cols;
@@ -98,6 +125,8 @@ function grid(t, plain = false) {
   return lines.join("\n");
 }
 
+// runs(row): describe one row of an /attrs reply, one line per run of cells with equal colours and
+// style flags: `[from-to] fg=.. bg=.. flags "text"` (column indices from 0).
 function runs(row) {
   const out = [];
   let cur = null;
@@ -114,6 +143,9 @@ function runs(row) {
   }).join("\n");
 }
 
+// takeFlag(args, name, hasValue): remove the flag `name` (and the value after it when hasValue, the
+// default) from the array args in place; returns the value (true for a bare flag) or undefined when
+// the flag is absent.
 function takeFlag(args, name, hasValue = true) {
   const i = args.indexOf(name);
   if (i < 0) return undefined;
@@ -122,6 +154,9 @@ function takeFlag(args, name, hasValue = true) {
   return v;
 }
 
+// main(): dispatch the command in process.argv[2] against the daemon (see USAGE), print its result,
+// and return the exit status: 0 on success, 1 for a failed expect or a daemon that is not running,
+// 2 for an unknown command.
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   switch (cmd) {

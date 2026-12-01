@@ -1,0 +1,21 @@
+# The trust audit, the next start (tests/gui/app-flows.sh flow hostile): the same settings folder, so the session comes
+# back with the unsaved change (from its recovery copy) and the folder is still restricted (Stay restricted is
+# remembered), then Open Recent on the project. The runner checks that nothing of the folder ran.
+resize 1280 800 pt
+wait 2000
+expect overlay = none
+expect 10000 restored ~ Restored unsaved changes from
+expect line ~ kept by hot exit
+expect chrome ~ Restricted mode
+key s-S-p
+type File: Open Recent
+key Enter
+wait 1000
+key Enter
+wait 3000
+expect chrome ~ Restricted mode
+mouse press @tab:Marker.lean
+mouse release @tab:Marker.lean
+expect 10000 goals ~ Restricted mode
+expect diags = 0
+quit

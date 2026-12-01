@@ -1,20 +1,20 @@
-# WP2-C: one embedded engine follows the active tab: switching to b.lean re-points it
+# One embedded engine follows the active tab: switching to b.lean re-points it
 # (openDoc) and b's error marker appears; back on a.lean, b's diagnostics do not leak.
 env IDEIL_ENGINE=embedded
 timeout 60
 write $TMP/a.lean def a : Nat := 1\n
 write $TMP/b.lean def b : Nat := "x"\n
 open $TMP/a.lean $TMP/b.lean 100x24
-expect_row -1 embedded ✓
-expect_row 1 ^.  1  def a
+expect_row -1 embedded idle
+expect_row 1 ^\S+ +1  def a
 key C-PgDn
 expect_row -1 b\.lean  \[2/2\]
 expect_row 1 ^.  1 Edef b
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-PgUp
 expect_row -1 a\.lean  \[1/2\]
-expect_row -1 embedded ✓
-expect_row 1 ^.  1  def a
+expect_row -1 embedded idle
+expect_row 1 ^\S+ +1  def a
 sleep 1000
-expect_row 1 ^.  1  def a
+expect_row 1 ^\S+ +1  def a
 shot tabs_engine

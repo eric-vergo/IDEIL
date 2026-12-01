@@ -1,0 +1,47 @@
+# Preferences: Save Theme run outside the theme designer's tab writes what the designer's Save
+# writes (140x40, truecolour, the theme file an explicit IDEIL_THEME path in the scenario's folder):
+# on IDEiL Dark the designer pins token.keyword, links token.hashCommand to it and saves; then it
+# gives token.attribute an override and makes a light and dark pair (m, m) without saving; from the
+# editor's tab Save Theme keeps the pin, the link, the override and the pair in the file.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+type 3
+expect KEYWORDS
+expect Ln 25,
+type p
+expect token\.keyword: pinned
+key Down
+expect Ln 26,
+type l
+expect token\.hashCommand: linked to token\.keyword
+key C-s
+expect Theme saved to
+run grep -q '^#@ pin = token.keyword$' theme.conf
+key Down
+expect Ln 33,
+type i
+expect ● token\.attribute
+# (the switch of mode is prepared by a job: each press is waited for by the theme's name in the
+# header, which the header's Mode control `Dark|Light` and the first theme's name do not show)
+type m
+expect IDEiL Light ● edited
+type m
+expect IDEiL Dark ● edited
+# the editor's tab, then the command
+click 3 1
+expect_row -1 te\.lean
+type <F1>Preferences: Save Theme<Enter>
+expect Theme saved to
+run grep -q '^#@ recipe 1$' theme.conf
+run grep -q '^#@ pin = token.keyword$' theme.conf
+run grep -q '^#@ link.token.hashCommand = token.keyword$' theme.conf
+run grep -q '^#@ override.dark.token.attribute = .*italic' theme.conf
+run grep -q '^#@ pair = on$' theme.conf
+run grep -q '^#@ digest = [0-9a-f]\{16\} [0-9a-f]\{16\}$' theme.conf
+shot save_theme_outside_designer

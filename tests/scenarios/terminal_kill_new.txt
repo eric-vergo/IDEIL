@@ -1,0 +1,31 @@
+# Terminal: Kill Shell and Terminal: New Shell from the palette (the panel header's
+# [+] is pinned by LeanTests/ScrollbarsTabsMouse.lean). Alt-` opens the shell, F6 takes the focus back to the
+# editor, the palette's Kill Shell ends it (`Shell killed`, the exit line), New Shell starts a
+# fresh one (empty screen, the prompt, a command runs). The panel rows are the terminal's
+# (80x24: header row 14, body 15..21).
+env IDEIL_SHELL=/bin/zsh
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env ZDOTDIR=$TMP
+write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 14 \[Terminal\]
+expect_row 15 ^\$$
+type echo hi<Enter>
+expect_row 16 ^hi$
+key F6
+key C-p
+type >Terminal: Kill Shell
+key Enter
+expect Shell killed
+expect \[process exited
+key C-p
+type >Terminal: New Shell
+key Enter
+expect_row 14 \[Terminal\]
+expect_row 15 ^\$$
+expect_row 16 ^$
+type echo again<Enter>
+expect_row 16 ^again$

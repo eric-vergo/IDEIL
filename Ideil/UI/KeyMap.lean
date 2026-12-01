@@ -1,13 +1,19 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Commands
-import Ideil.UI.Layout
+import Ideil.UI.Layout.Cells
 import Ideil.Term.Input
+import Ideil.UI.Event
 
 /-!
-# Key map (WP2-P1)
+# Key map
 
-The key map of docs/PLAN-2.md as data: `KeyMap.table` (single keys) and `KeyMap.chords` (the
-second key after the `Ctrl-K` prefix). `lookup` is focus-aware: editing commands only bind in
-the editor, `F5` only in the sidebar; everything else works from any pane. The GUI sends the
+The key map as data: `KeyMap.table` (single keys) and `KeyMap.chords` (the second key after the
+`Ctrl-K` prefix). `lookup` is focus-aware: editing commands only bind in the editor, `F2` is
+Rename Symbol in the editor and renames the selected file in the sidebar; everything else works
+from any pane. The GUI sends the
 same `Event`s with its modifiers set (Ctrl-Shift-P is `.key (.ctrl 'p') {ctrl, shift}`), so
 the GUI extras live in the same table, marked `gui` (shown with "(GUI)" in `keysFor`).
 
@@ -15,6 +21,12 @@ Matching: for `.ctrl c` keys only Shift and Alt are compared (the terminal sends
 byte, the GUI sets `mods.ctrl` too); every other key compares all three modifiers.
 `KeyMap.keysFor` gives the display strings for the palette and the key reference, so the
 documentation is generated from the same table that dispatches.
+
+## References
+
+* `docs/design/keys-and-menus.md`: the macOS keys (`Binding.mac`, `Binding.control`).
+* `docs/design/keys-and-menus.md`: the macOS app's keys aligned with VS Code for Mac's defaults
+  (the full before / after table and every departure).
 -/
 
 namespace Ideil.UI
@@ -22,18 +34,37 @@ namespace Ideil.UI
 open Ideil.Term
 
 /-- Where a binding applies. -/
-inductive Scope | any | editor | sidebar
+inductive Scope
+  /-- Any pane. -/
+  | any
+  /-- Only while the editor has the focus. -/
+  | editor
+  /-- Only while the sidebar has the focus. -/
+  | sidebar
 deriving Repr, BEq, Inhabited
 
+/-- One key binding: a key with its modifiers, the command it runs and where. -/
 structure Binding where
+  /-- The key. -/
   key : Key
+  /-- Its modifiers (all three compared, except for a control character's `ctrl`). -/
   mods : Mods := {}
+  /-- The command it runs. -/
   cmd : Command
   /-- Display name (`Ctrl-S`, `F8`, `Alt-Up`). -/
   label : String
+  /-- Where it applies. -/
   scope : Scope := .any
   /-- Only the GUI can produce it (the terminal has no distinct byte sequence). -/
   gui : Bool := false
+  /-- `some true` only in the macOS GUI, `some false` everywhere but the macOS GUI
+  (the terminal and another platform's GUI keep it): where VS Code's macOS keys differ, or where
+  the macOS text keys (`Update.macTextKey`) or Option's composed characters take the key
+  there. -/
+  mac : Option Bool := none
+  /-- The Control key itself in the macOS GUI (VS Code's `Ctrl--` Go Back): its label
+  keeps `Ctrl-` there (not `Cmd-`) and it matches only without Cmd. -/
+  control : Bool := false
 deriving Repr, Inhabited
 
 namespace KeyMap
@@ -43,11 +74,12 @@ private def al : Mods := { alt := true }
 private def ct : Mods := { ctrl := true }
 private def cs : Mods := { ctrl := true, shift := true }
 private def ca : Mods := { ctrl := true, alt := true }
+private def sa : Mods := { shift := true, alt := true }
 
 /-- The `Ctrl-K` chord prefix key. -/
 def chordPrefix : Key := .ctrl 'k'
 
-/-- Single-key bindings (docs/PLAN-2.md "Key map"; editor.md section 3). -/
+/-- Single-key bindings. -/
 def table : Array Binding := #[
   { key := .ctrl 's', cmd := .save, label := "Ctrl-S" },
   { key := .ctrl 'q', cmd := .quit, label := "Ctrl-Q" },
@@ -59,113 +91,223 @@ def table : Array Binding := #[
   { key := .ctrl 'v', cmd := .paste, label := "Ctrl-V" },
   { key := .ctrl 'a', cmd := .selectAll, label := "Ctrl-A" },
   { key := .ctrl 'f', cmd := .find, label := "Ctrl-F" },
-  -- F-A (QA6-A05): Cmd-H hides the app on macOS, so the GUI's replace key is Ctrl-Alt-F
-  -- (shown Cmd-Alt-F on macOS, VS Code's key); a real Ctrl-H still works in the GUI
+  -- Cmd-H hides the app on macOS, so the GUI's replace key is Ctrl-Alt-F
+  -- (shown Cmd-Alt-F on macOS, VS Code's key); Ctrl-H in the other GUIs (VS Code for Mac's
+  -- Control-H deletes left)
   { key := .ctrl 'f', mods := ca, cmd := .findReplace, label := "Ctrl-Alt-F", gui := true },
-  { key := .ctrl 'h', cmd := .findReplace, label := "Ctrl-H", gui := true },
+  { key := .ctrl 'h', cmd := .findReplace, label := "Ctrl-H", gui := true, mac := some false },
   { key := .fn 3, cmd := .findNext, label := "F3" },
   { key := .fn 3, mods := sh, cmd := .findPrev, label := "Shift-F3" },
-  -- E3: Alt-Enter is Quick Fix; with the replace row open it still replaces all
-  -- (`RunCodeActions.handle`; the focused find bar handles Alt-Enter itself)
+  -- Alt-Enter is Quick Fix; with the replace row open it still replaces all
+  -- (`CodeActions.handle`; the focused find bar handles Alt-Enter itself)
   { key := .enter, mods := al, cmd := .quickFix, label := "Alt-Enter" },
   { key := .enter, mods := ca, cmd := .replaceAll, label := "Ctrl-Alt-Enter", gui := true },
-  { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G" },
+  -- VS Code for Mac: Control-G goes to a line, Cmd-G / Cmd-Shift-G find the next / previous
+  -- match (the Control row first: a `.ctrl` row without `control` matches Control-G too)
+  { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G", gui := true, mac := some true,
+    control := true },
+  { key := .ctrl 'g', cmd := .findNext, label := "Ctrl-G", gui := true, mac := some true },
+  { key := .ctrl 'g', mods := sh, cmd := .findPrev, label := "Ctrl-Shift-G", gui := true,
+    mac := some true },
+  { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G", mac := some false },
   { key := .fn 1, cmd := .palette, label := "F1" },
   { key := .ctrl 'p', mods := sh, cmd := .palette, label := "Ctrl-Shift-P", gui := true },
   { key := .ctrl 'p', cmd := .quickOpen, label := "Ctrl-P" },
-  { key := .ctrl 't', cmd := .outline, label := "Ctrl-T" },
+  -- VS Code for Mac's Cmd-T is Go to Symbol in Workspace; the terminal keeps Ctrl-T for Go to
+  -- Symbol in File (it has no distinct Ctrl-Shift-O)
+  { key := .ctrl 't', cmd := .workspaceSymbols, label := "Ctrl-T", gui := true, mac := some true },
+  { key := .ctrl 't', cmd := .outline, label := "Ctrl-T", mac := some false },
   { key := .ctrl 'o', mods := sh, cmd := .outline, label := "Ctrl-Shift-O", gui := true },
   { key := .ctrl '/', cmd := .toggleComment, label := "Ctrl-/", scope := .editor },
-  { key := .ctrl 'd', cmd := .duplicateLine, label := "Ctrl-D", scope := .editor },
+  -- VS Code for Mac: Cmd-D adds the next match to the selection (IDEiL has no multiple
+  -- cursors: no key there); Option-Shift-Down / Up copy the lines down / up
+  { key := .ctrl 'd', cmd := .duplicateLine, label := "Ctrl-D", scope := .editor, mac :=
+    some false },
+  { key := .down, mods := sa, cmd := .duplicateLine, label := "Alt-Shift-Down", scope := .editor,
+    gui := true, mac := some true },
+  { key := .up, mods := sa, cmd := .copyLineUp, label := "Alt-Shift-Up", scope := .editor,
+    gui := true, mac := some true },
   { key := .up, mods := al, cmd := .moveLineUp, label := "Alt-Up", scope := .editor },
   { key := .down, mods := al, cmd := .moveLineDown, label := "Alt-Down", scope := .editor },
-  { key := .up, mods := cs, cmd := .moveLineUp, label := "Ctrl-Shift-Up", scope := .editor },
-  { key := .down, mods := cs, cmd := .moveLineDown, label := "Ctrl-Shift-Down", scope := .editor },
-  { key := .left, mods := ct, cmd := .wordLeft, label := "Ctrl-Left", scope := .editor },
-  { key := .right, mods := ct, cmd := .wordRight, label := "Ctrl-Right", scope := .editor },
-  { key := .char 'b', mods := al, cmd := .wordLeft, label := "Esc b", scope := .editor },
-  { key := .char 'f', mods := al, cmd := .wordRight, label := "Esc f", scope := .editor },
-  { key := .backspace, mods := al, cmd := .deleteWordLeft, label := "Alt-Backspace", scope := .editor },
-  { key := .char 'd', mods := al, cmd := .deleteWordRight, label := "Alt-D", scope := .editor },
+  -- in the macOS GUI Cmd-Shift-Up / Down select to the file's top / bottom (`macTextKey`)
+  { key := .up, mods := cs, cmd := .moveLineUp, label := "Ctrl-Shift-Up", scope := .editor, mac :=
+    some false },
+  { key := .down, mods := cs, cmd := .moveLineDown, label := "Ctrl-Shift-Down", scope := .editor,
+    mac := some false },
+  -- VS Code on macOS moves by word with Option-Left / Right (Cmd-Left / Right: line start / end)
+  { key := .left, mods := al, cmd := .wordLeft, label := "Alt-Left", scope := .editor, gui := true,
+    mac := some true },
+  { key := .right, mods := al, cmd := .wordRight, label := "Alt-Right", scope := .editor, gui :=
+    true, mac := some true },
+  { key := .left, mods := ct, cmd := .wordLeft, label := "Ctrl-Left", scope := .editor, mac :=
+    some false },
+  { key := .right, mods := ct, cmd := .wordRight, label := "Ctrl-Right", scope := .editor, mac :=
+    some false },
+  -- the terminal's Alt-<letter> is ESC + letter; in the macOS GUI Option-<letter> types a character
+  { key := .char 'b', mods := al, cmd := .wordLeft, label := "Esc b", scope := .editor, mac :=
+    some false },
+  { key := .char 'f', mods := al, cmd := .wordRight, label := "Esc f", scope := .editor, mac :=
+    some false },
+  { key := .backspace, mods := al, cmd := .deleteWordLeft, label := "Alt-Backspace", scope :=
+    .editor },
+  { key := .char 'd', mods := al, cmd := .deleteWordRight, label := "Alt-D", scope := .editor,
+    mac := some false },
   { key := .delete, mods := al, cmd := .deleteWordRight, label := "Alt-Delete", scope := .editor },
-  { key := .backspace, mods := ct, cmd := .deleteWordLeft, label := "Ctrl-Backspace", scope := .editor,
-    gui := true },
+  -- Cmd-Backspace / Cmd-Delete delete to the line's start / end in the macOS GUI
+  { key := .backspace, mods := ct, cmd := .deleteWordLeft, label := "Ctrl-Backspace", scope :=
+    .editor,
+    gui := true, mac := some false },
   { key := .delete, mods := ct, cmd := .deleteWordRight, label := "Ctrl-Delete", scope := .editor,
-    gui := true },
+    gui := true, mac := some false },
   { key := .fn 8, cmd := .nextDiag, label := "F8" },
-  { key := .ctrl 'e', cmd := .nextDiag, label := "Ctrl-E" },
+  -- VS Code for Mac's Cmd-E puts the selection into the find field (not in IDEiL)
+  { key := .ctrl 'e', cmd := .nextDiag, label := "Ctrl-E", mac := some false },
   { key := .fn 8, mods := sh, cmd := .prevDiag, label := "Shift-F8" },
-  { key := .fn 10, cmd := .problems, label := "F10" },
-  { key := .fn 10, mods := sh, cmd := .contextMenu, label := "Shift-F10" },  -- WP3-U2
+  -- F4, F5, F7, F9 and F10 are VS Code's (references, debugging, diff): the terminal's only
+  { key := .fn 10, cmd := .problems, label := "F10", mac := some false },
+  { key := .fn 10, mods := sh, cmd := .contextMenu, label := "Shift-F10" },
   { key := .ctrl 'm', mods := sh, cmd := .problems, label := "Ctrl-Shift-M", gui := true },
-  { key := .fn 7, cmd := .build, label := "F7" },
+  { key := .fn 7, cmd := .build, label := "F7", mac := some false },
   { key := .ctrl 'b', mods := sh, cmd := .build, label := "Ctrl-Shift-B", gui := true },
   { key := .ctrl 'b', cmd := .toggleSidebar, label := "Ctrl-B" },
   { key := .fn 6, cmd := .focusNext, label := "F6" },
   { key := .fn 6, mods := sh, cmd := .focusPrev, label := "Shift-F6" },
-  { key := .fn 9, cmd := .toggleInfoview, label := "F9" },
+  { key := .fn 9, cmd := .toggleInfoview, label := "F9", mac := some false },
+  -- VS Code's Toggle Panel (Cmd-J in the GUI; Ctrl-J is Enter in a terminal)
+  { key := .ctrl 'j', cmd := .togglePanel, label := "Ctrl-J", gui := true },
   { key := .enter, mods := cs, cmd := .toggleInfoview, label := "Ctrl-Shift-Enter", gui := true },
   { key := .fn 12, cmd := .gotoDefinition, label := "F12" },
-  { key := .ctrl ']', cmd := .gotoDefinition, label := "Ctrl-]" },
-  { key := .left, mods := al, cmd := .back, label := "Alt-Left" },
-  { key := .right, mods := al, cmd := .forward, label := "Alt-Right" },
-  { key := .ctrl 'o', cmd := .back, label := "Ctrl-O" },
-  { key := .fn 4, cmd := .hover, label := "F4" },
+  -- VS Code for Mac: Cmd-] / Cmd-[ indent / outdent the lines (F12 goes to the definition)
+  { key := .ctrl ']', cmd := .gotoDefinition, label := "Ctrl-]", mac := some false },
+  { key := .ctrl ']', cmd := .indentLines, label := "Ctrl-]", scope := .editor, gui := true,
+    mac := some true },
+  { key := .char '[', mods := ct, cmd := .outdentLines, label := "Ctrl-[", scope := .editor,
+    gui := true, mac := some true },
+  -- VS Code's macOS Go Back / Go Forward are Control-minus / Control-Shift-minus (any pane);
+  -- Option-Left / Right move by word there, so Alt-Left / Right are the terminal's (and other
+  -- GUIs')
+  { key := .char '-', mods := ct, cmd := .back, label := "Ctrl--", gui := true, mac := some true,
+    control := true },
+  { key := .char '-', mods := cs, cmd := .forward, label := "Ctrl-Shift--", gui := true, mac :=
+    some true,
+    control := true },
+  { key := .left, mods := al, cmd := .back, label := "Alt-Left", mac := some false },
+  { key := .right, mods := al, cmd := .forward, label := "Alt-Right", mac := some false },
+  -- VS Code for Mac's Cmd-O opens a file (Go Back is Control-minus there)
+  { key := .ctrl 'o', cmd := .back, label := "Ctrl-O", mac := some false },
+  { key := .ctrl 'o', cmd := .openFileDialog, label := "Ctrl-O", gui := true, mac := some true },
+  { key := .fn 4, cmd := .hover, label := "F4", mac := some false },
   { key := .fn 12, mods := sh, cmd := .references, label := "Shift-F12" },
   { key := .fn 2, cmd := .rename, label := "F2", scope := .editor },
+  -- F2 in the Explorer renames its selected file (VS Code's `renameFile`)
+  { key := .fn 2, cmd := .treeRename, label := "F2", scope := .sidebar },
   { key := .ctrl ' ', cmd := .completion, label := "Ctrl-Space", scope := .editor },
   { key := .ctrl 'w', cmd := .closeTab, label := "Ctrl-W" },
-  { key := .pageDown, mods := ct, cmd := .nextTab, label := "Ctrl-PgDn" },
-  { key := .pageUp, mods := ct, cmd := .prevTab, label := "Ctrl-PgUp" },
-  { key := .left, mods := cs, cmd := .sidebarNarrower, label := "Ctrl-Shift-Left" },
-  { key := .right, mods := cs, cmd := .sidebarWider, label := "Ctrl-Shift-Right" },
-  -- F-1 (QA6-110): the infoview border moves left (wider) / right (narrower)
-  { key := .left, mods := ca, cmd := .infoviewWider, label := "Ctrl-Alt-Left" },
-  { key := .right, mods := ca, cmd := .infoviewNarrower, label := "Ctrl-Alt-Right" },
-  -- F-A (QA6-A09): from any pane (it was sidebar-only, so F5 in the editor did nothing)
-  { key := .fn 5, cmd := .refreshTree, label := "F5" },
+  -- VS Code for Mac: the next / previous editor are Cmd-Option-Right / Left
+  { key := .pageDown, mods := ct, cmd := .nextTab, label := "Ctrl-PgDn", mac := some false },
+  { key := .pageUp, mods := ct, cmd := .prevTab, label := "Ctrl-PgUp", mac := some false },
+  { key := .right, mods := ca, cmd := .nextTab, label := "Ctrl-Alt-Right", gui := true,
+    mac := some true },
+  { key := .left, mods := ca, cmd := .prevTab, label := "Ctrl-Alt-Left", gui := true,
+    mac := some true },
+  -- VS Code for Mac: Cmd-N a new file, Option-Cmd-S save all, Option-Cmd-T close the others
+  { key := .ctrl 'n', cmd := .newFile, label := "Ctrl-N", gui := true, mac := some true },
+  { key := .ctrl 's', mods := ca, cmd := .saveAll, label := "Ctrl-Alt-S", gui := true,
+    mac := some true },
+  { key := .ctrl 't', mods := ca, cmd := .closeOtherTabs, label := "Ctrl-Alt-T", gui := true,
+    mac := some true },
+  -- no key in the macOS GUI (Cmd-Shift-Left / Right select to the line's start / end there;
+  -- VS Code has no default key): the View menu, the palette, the sash
+  { key := .left, mods := cs, cmd := .sidebarNarrower, label := "Ctrl-Shift-Left", mac :=
+    some false },
+  { key := .right, mods := cs, cmd := .sidebarWider, label := "Ctrl-Shift-Right", mac :=
+    some false },
+  -- the infoview border moves left (wider) / right (narrower); in the macOS app these are the
+  -- editor keys above (the View menu and the palette there)
+  { key := .left, mods := ca, cmd := .infoviewWider, label := "Ctrl-Alt-Left", mac := some false },
+  { key := .right, mods := ca, cmd := .infoviewNarrower, label := "Ctrl-Alt-Right", mac :=
+    some false },
+  -- from any pane (F5 in the editor refreshes the tree too)
+  { key := .fn 5, cmd := .refreshTree, label := "F5", mac := some false },
   { key := .char '=', mods := ct, cmd := .zoomIn, label := "Ctrl-=", gui := true },
   { key := .char '-', mods := ct, cmd := .zoomOut, label := "Ctrl--", gui := true },
-  { key := .char '0', mods := ct, cmd := .zoomReset, label := "Ctrl-0", gui := true },
-  { key := .ctrl 'l', cmd := .redraw, label := "Ctrl-L" },
+  -- VS Code for Mac's Cmd-0 focuses the side bar, and Cmd-L selects the line (neither in IDEiL)
+  { key := .char '0', mods := ct, cmd := .zoomReset, label := "Ctrl-0", gui := true, mac :=
+    some false },
+  { key := .ctrl 'l', cmd := .redraw, label := "Ctrl-L", mac := some false },
+  -- VS Code for Mac: Control-R opens a recent folder
+  { key := .ctrl 'r', cmd := .openRecent, label := "Ctrl-R", gui := true, mac := some true,
+    control := true },
   { key := .ctrl 'r', cmd := .restartEngine, label := "Ctrl-R" },
-  -- WP3-T3: the terminal panel (Alt-backtick is ESC + backtick in a terminal, Ctrl-backtick is 0x00)
+  -- the terminal panel (Alt-backtick is ESC + backtick in a terminal, Ctrl-backtick is 0x00)
   { key := .char '`', mods := al, cmd := .toggleTerminal, label := "Alt-`" },
   { key := .char '`', mods := ct, cmd := .toggleTerminal, label := "Ctrl-`", gui := true },
-  -- WP3-U5: find / replace in files (Alt-Shift-F is ESC F in a terminal)
-  { key := .char 'F', mods := al, cmd := .findInFiles, label := "Alt-Shift-F" },
+  -- VS Code for Mac: Control-Shift-` a new terminal
+  { key := .char '`', mods := cs, cmd := .newTerminal, label := "Ctrl-Shift-`", gui := true,
+    mac := some true, control := true },
+  -- find / replace in files (Alt-Shift-F is ESC F in a terminal)
+  { key := .char 'F', mods := al, cmd := .findInFiles, label := "Alt-Shift-F", mac := some false },
   { key := .ctrl 'f', mods := cs, cmd := .findInFiles, label := "Ctrl-Shift-F", gui := true },
   { key := .ctrl 'h', mods := cs, cmd := .replaceInFiles, label := "Ctrl-Shift-H", gui := true },
-  -- E3: code actions (Alt-Enter above; Cmd-. arrives as Ctrl-.)
+  -- code actions (Alt-Enter above; Cmd-. arrives as Ctrl-.)
   { key := .char '.', mods := ct, cmd := .quickFix, label := "Ctrl-.", gui := true },
-  { key := .ctrl 'v', mods := sh, cmd := .mdPreview, label := "Ctrl-Shift-V", gui := true },  -- round 4 C2
-  { key := .ctrl '\\', cmd := .splitEditor, label := "Ctrl-\\" },  -- round 4 C4 (0x1c in a terminal)
+  { key := .ctrl 'v', mods := sh, cmd := .mdPreview, label := "Ctrl-Shift-V", gui := true },
+  { key := .ctrl '\\', cmd := .splitEditor, label := "Ctrl-\\" },
   { key := .char '1', mods := ct, cmd := .focusGroup1, label := "Ctrl-1", gui := true },
-  { key := .char '2', mods := ct, cmd := .focusGroup2, label := "Ctrl-2", gui := true }]
+  { key := .char '2', mods := ct, cmd := .focusGroup2, label := "Ctrl-2", gui := true },
+  -- VS Code for Mac's Cmd-Shift-D shows Run and Debug
+  { key := .ctrl 'd', mods := sh, cmd := .openDocs, label := "Ctrl-Shift-D", gui := true, mac :=
+    some false },
+  -- VS Code's find toggles (Cmd-Option-C / W / R; Alt-C / W / R in the TUI find bar)
+  { key := .ctrl 'c', mods := ca, cmd := .findToggleCase, label := "Ctrl-Alt-C", gui := true },
+  { key := .ctrl 'w', mods := ca, cmd := .findToggleWord, label := "Ctrl-Alt-W", gui := true },
+  { key := .ctrl 'r', mods := ca, cmd := .findToggleRegex, label := "Ctrl-Alt-R", gui := true }]
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
-  { key := .ctrl 'p', cmd := .pinInfoview, label := "Ctrl-K Ctrl-P" },
+  -- VS Code for Mac's Cmd-K Cmd-P / Cmd-C / Cmd-U / Cmd-F and Cmd-K O are other commands there
+  -- (last edit location, add / remove line comment, format selection, editor type)
+  { key := .ctrl 'p', cmd := .pinInfoview, label := "Ctrl-K Ctrl-P", mac := some false },
   { key := .tab, cmd := .hover, label := "Ctrl-K Ctrl-I" },
   { key := .ctrl 'i', cmd := .hover, label := "Ctrl-K Ctrl-I", gui := true },
-  { key := .ctrl 'c', cmd := .toggleComment, label := "Ctrl-K Ctrl-C", scope := .editor },
-  { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor },
-  { key := .ctrl 'f', cmd := .findInFiles, label := "Ctrl-K Ctrl-F" },  -- WP3-U5
-  { key := .char 'v', cmd := .mdPreviewSide, label := "Ctrl-K V" },  -- round 4 C2
-  { key := .char '1', cmd := .focusGroup1, label := "Ctrl-K 1" },  -- round 4 C4
+  { key := .ctrl 'c', cmd := .toggleComment, label := "Ctrl-K Ctrl-C", scope := .editor, mac :=
+    some false },
+  { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor, mac :=
+    some false },
+  { key := .ctrl 'f', cmd := .findInFiles, label := "Ctrl-K Ctrl-F", mac := some false },
+  { key := .char 'v', cmd := .mdPreviewSide, label := "Ctrl-K V" },
+  { key := .char '1', cmd := .focusGroup1, label := "Ctrl-K 1" },
   { key := .char '2', cmd := .focusGroup2, label := "Ctrl-K 2" },
   { key := .char 'j', cmd := .joinEditors, label := "Ctrl-K J" },
-  { key := .char 'o', cmd := .focusOtherGroup, label := "Ctrl-K O" }]
+  { key := .char 'o', cmd := .focusOtherGroup, label := "Ctrl-K O", mac := some false },
+  -- VS Code for Mac: Cmd-K M language mode, Cmd-K Cmd-T color theme, Cmd-K Cmd-S keyboard
+  -- shortcuts (IDEiL's key reference), Cmd-K P copy path, Cmd-K F close folder
+  { key := .char 'm', cmd := .changeLanguage, label := "Ctrl-K M", gui := true, mac := some true },
+  { key := .ctrl 't', cmd := .colorTheme, label := "Ctrl-K Ctrl-T", gui := true, mac := some true },
+  { key := .ctrl 's', cmd := .help, label := "Ctrl-K Ctrl-S", gui := true, mac := some true },
+  { key := .char 'p', cmd := .copyPath, label := "Ctrl-K P", gui := true, mac := some true },
+  { key := .char 'f', cmd := .closeWorkspace, label := "Ctrl-K F", gui := true, mac := some true }]
 
+/-- Whether a binding of scope `sc` applies while pane `f` has the focus. -/
 def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
   | .any, _ => true
   | .editor, f => f == .editor
   | .sidebar, f => f == .sidebar
 
-/-- Whether binding `b` matches key `k` with modifiers `m`. -/
+/-- Whether binding `b` matches key `k` with modifiers `m` (a `control` binding only without
+Cmd). -/
 def _root_.Ideil.UI.Binding.matches (b : Binding) (k : Key) (m : Mods) : Bool :=
-  b.key == k && b.mods.shift == m.shift && b.mods.alt == m.alt &&
+  b.key == k && b.mods.shift == m.shift && b.mods.alt == m.alt && !(b.control && m.cmd) &&
     (match k with | .ctrl _ => true | _ => b.mods.ctrl == m.ctrl)
+
+/-- Whether a shell is the macOS GUI (the GUI on macOS; the terminal never is). -/
+def macGui (gui : Bool) : Bool := gui && System.Platform.isOSX
+
+/-- Whether binding `b` exists in a shell that is (`mac`) or is not the macOS GUI. -/
+def _root_.Ideil.UI.Binding.inShell (b : Binding) (mac : Bool) : Bool :=
+  match b.mac with
+  | some m => m == mac
+  | none => true
 
 /-- Normalise the legacy keys: `ctrlHome`/`ctrlEnd` are Home/End with Ctrl. -/
 def normalize (k : Key) (m : Mods) : Key × Mods :=
@@ -174,20 +316,22 @@ def normalize (k : Key) (m : Mods) : Key × Mods :=
   | .ctrlEnd => (.endKey, { m with ctrl := true })
   | _ => (k, m)
 
-private def find? (bs : Array Binding) (f : Focus) (k : Key) (m : Mods) : Option Command :=
+private def find? (bs : Array Binding) (f : Focus) (k : Key) (m : Mods) (mac : Bool) : Option
+    Command :=
   let (k, m) := normalize k m
-  (bs.find? fun b => b.scope.allows f && b.matches k m).map (·.cmd)
+  (bs.find? fun b => b.inShell mac && b.scope.allows f && b.matches k m).map (·.cmd)
 
-/-- The command bound to event `e` in focus `f`, if any (not the chord prefix itself). -/
-def lookup (f : Focus) (e : Event) : Option Command :=
+/-- The command bound to event `e` in focus `f`, if any (not the chord prefix itself); `mac`: the
+macOS GUI's keys (`macGui`), else the terminal's and other GUIs'. -/
+def lookup (f : Focus) (e : Event) (mac : Bool := false) : Option Command :=
   match e with
-  | .key k m => find? table f k m
+  | .key k m => find? table f k m mac
   | _ => none
 
 /-- The command bound to the second key of a `Ctrl-K` chord. -/
-def lookupChord (f : Focus) (e : Event) : Option Command :=
+def lookupChord (f : Focus) (e : Event) (mac : Bool := false) : Option Command :=
   match e with
-  | .key k m => find? chords f k m
+  | .key k m => find? chords f k m mac
   | _ => none
 
 /-- Whether `e` is the `Ctrl-K` chord prefix. -/
@@ -204,10 +348,11 @@ def keysFor (c : Command) : Array String :=
 
 /-- Terminal keys only (the key reference in the TUI and the palette). -/
 def tuiKeysFor (c : Command) : Array String :=
-  let labels := ((table ++ chords).filter fun b => b.cmd == c && !b.gui).map (·.label)
+  let labels :=
+    ((table ++ chords).filter fun b => b.cmd == c && !b.gui && b.inShell false).map (·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- F-A (QA6-A05/A07): keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the
+/-- Keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the
 app switcher): the GUI never receives them, so they are shown with `Ctrl-`. -/
 def macOwned (label : String) : Bool :=
   label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab" || label == "Ctrl-`"
@@ -216,20 +361,27 @@ def macOwned (label : String) : Bool :=
 for the keys macOS owns (`macOwned`). -/
 def macLabel (l : String) : String := if macOwned l then l else l.replace "Ctrl-" "Cmd-"
 
-/-- F1b (QA5-10): the keys the GUI shows: its own bindings first, then the shared ones, with
-`Ctrl-` written `Cmd-` on macOS (`macLabel`). -/
+/-- The label of binding `b` in the macOS app, `none` when the app does not have it
+(`Binding.mac`): `Ctrl-` written `Cmd-` (`macLabel`) except for a `control` binding. Platform
+independent, so the manual's tables are the same wherever they are generated. -/
+def appLabel (b : Binding) : Option String :=
+  if !b.inShell true then none else some (if b.control then b.label else macLabel b.label)
+
+/-- The keys the GUI shows: its own bindings first, then the shared ones, with
+`Ctrl-` written `Cmd-` on macOS (`appLabel`: only the bindings the macOS GUI has). -/
 def guiKeysFor (c : Command) : Array String :=
-  let bs := (table ++ chords).filter (·.cmd == c)
-  let mac (l : String) : String := if System.Platform.isOSX then macLabel l else l
-  let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map (mac ·.label)
+  let mac := macGui true
+  let bs := (table ++ chords).filter fun b => b.cmd == c && b.inShell mac
+  let label (b : Binding) : String := if mac then (appLabel b).getD b.label else b.label
+  let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map label
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- F-1 (QA6-101/105): the binding whose key a GUI menu item shows as its key equivalent
+/-- The binding whose key a GUI menu item shows as its key equivalent
 (`guiKeysFor`'s first label, gui bindings first); `none` for chords. When the menu bar consumes
 that key equivalent, the GUI turns the menu choice back into this key (`IdeilGui.Menu.eventOf`),
 so a pending chord or a quit / close prompt sees the key. -/
 def guiBindingFor (c : Command) : Option Binding :=
-  let bs := (table ++ chords).filter (·.cmd == c)
+  let bs := (table ++ chords).filter fun b => b.cmd == c && b.inShell (macGui true)
   match (bs.filter (·.gui) ++ bs.filter (!·.gui))[0]? with
   | some b => if b.label.contains ' ' then none else some b
   | none => none
@@ -238,11 +390,28 @@ def guiBindingFor (c : Command) : Option Binding :=
 def shellKeysFor (gui : Bool) (c : Command) : Array String :=
   if gui then guiKeysFor c else tuiKeysFor c
 
+/-- The key a message names for command `c` in this shell (`gui`): the first of
+`shellKeysFor`, so the text follows the key map (the macOS app's own keys included); the
+command's palette title when `c` has no key there. -/
+def keyName (gui : Bool) (c : Command) : String :=
+  ((shellKeysFor gui c)[0]?).getD c.title
+
+/-- A literal key that a mode handles itself (not a command of the key map: a dialog's or the
+scratchpad's `Ctrl-L`), as this shell names it: in the macOS app `Ctrl-` is written `Cmd-`
+(the app reads Cmd as Ctrl), except for the keys macOS owns (`macLabel`). -/
+def shellLiteral (gui : Bool) (l : String) : String :=
+  if macGui gui then macLabel l else l
+
+/-- Every key of `c` in this shell, joined by ` or ` (`keyName` when there is none). -/
+def keyNames (gui : Bool) (c : Command) : String :=
+  let ks := shellKeysFor gui c
+  if ks.isEmpty then keyName gui c else " or ".intercalate ks.toList
+
 /-- One key-reference line per command that has terminal keys: `keys  title`. -/
 
 def referenceLines (gui : Bool := false) : Array String :=
   Command.all.filterMap fun c =>
-    -- F-1 (QA6-109): the GUI lists its own keys (`Cmd-S`), as its menus and palette do
+    -- the GUI lists its own keys (`Cmd-S`), as its menus and palette do
     let ks := ", ".intercalate (shellKeysFor gui c).toList
     if ks.isEmpty then none else
     some (ks ++ String.ofList (List.replicate (22 - min 22 ks.length) ' ') ++ " " ++ c.title)
@@ -250,21 +419,28 @@ def referenceLines (gui : Bool := false) : Array String :=
 /-- The key reference (palette entry "Help: Key Reference"): the title row, then one line
 per bound command (so it cannot drift from the dispatch), then the status-bar legend. -/
 def helpLines (gui : Bool := false) : Array String :=
-  #["IDEIL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
+  #["IDEiL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
   "",
   "Arrows, Home/End, PgUp/PgDn  move (Shift selects)",
   "Enter / Tab                  new line / two spaces",
-  "Alt-1..9                     switch tab",
+  -- Option-<digit> types a character in the macOS GUI; VS Code's key there is Control-<digit>
+  if macGui gui then "Ctrl-1..9                    switch tab" else
+    "Alt-1..9                     switch tab",
   "",
   "E / W / I            error / warning / info on the line",
   "engine ✓ / ⟳ / ✗     idle / checking / failed",
-  "kernel / check       who type-checks; re-check on save"]
+  "check                second checker; re-check on save"]
 
-/-- Largest useful key-reference scroll in a window of `rows` rows (see `View.drawHelp`). -/
-def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat :=
-  let h := min ((helpLines gui).size + 2) (rows - 1)
-  let body := (helpLines gui).size - 1
+/-- Largest useful scroll of a key reference of `n` lines (the title included) in a window of `rows`
+rows (see `CellHelp.cells`). -/
+def helpMaxScrollOf (n rows : Nat) : Nat :=
+  let h := min (n + 2) (rows - 1)
+  let body := n - 1
   body - min body (h - 3)
+
+/-- Largest useful key-reference scroll in a window of `rows` rows. -/
+def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat :=
+  helpMaxScrollOf (helpLines gui).size rows
 
 end KeyMap
 

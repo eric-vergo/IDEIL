@@ -1,0 +1,64 @@
+# Editing and tab commands with no other terminal test. F3 / Shift-F3 after the find bar
+# was closed go to the next / previous match of the last query (wrapping; the bar shows again); File: Revert File drops the
+# edits; Toggle Unicode Abbreviations off keeps `\alpha` literal; Close Other Tabs keeps only the
+# active tab; Next Tab (Ctrl-PgDn) / Previous Tab (Ctrl-PgUp) cycle.
+env IDEIL_ENGINE=off
+write $TMP/f.lean def foo := 1\ndef bar := foo\n-- foo\n
+write $TMP/g.lean def g := 2\n
+write $TMP/h.lean def h := 3\n
+open $TMP/f.lean $TMP/g.lean $TMP/h.lean 120x30
+expect_row -1 f\.lean  \[1/3\]
+key C-PgDn
+expect_row -1 g\.lean  \[2/3\]
+key C-PgUp
+expect_row -1 f\.lean  \[1/3\]
+key C-PgUp
+expect_row -1 h\.lean  \[3/3\]
+key C-PgDn
+expect_row -1 f\.lean  \[1/3\]
+# F3 / Shift-F3 with the bar closed
+key C-f
+type foo
+expect_row -1 Ln 1, Col 5
+key Esc
+expect_not Find:
+key F3
+expect_row -1 Ln 2, Col 12
+key F3
+expect_row -1 Ln 3, Col 4
+key F3
+expect_row -1 Ln 1, Col 5
+key S-F3
+expect_row -1 Ln 3, Col 4
+key Esc
+expect_not Find:
+# Revert File
+key C-End
+type -- edit
+expect_row -1 f\.lean\*
+key C-p
+type >File: Revert File
+key Enter
+expect_row -1 f\.lean  \[1/3\]
+expect_not -- edit
+# Toggle Unicode Abbreviations: off keeps \alpha literal, on again replaces it
+key C-p
+type >Toggle Unicode Abbreviations
+key Enter
+key C-End
+type \alpha 
+expect \\alpha
+key C-z
+key C-z
+key C-p
+type >Toggle Unicode Abbreviations
+key Enter
+key C-End
+type \alpha 
+expect α
+# Close Other Tabs: the edited tab stays (dirty), g and h close
+key C-p
+type >Close Other Tabs
+key Enter
+expect_not g\.lean|h\.lean
+expect_row -1 f\.lean\*

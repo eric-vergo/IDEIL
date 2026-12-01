@@ -1,0 +1,51 @@
+# Mouse-only proof (scripts/gui-smoke.sh flow web_tab): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded, the fake toolchain of tests/fixtures/blueprint/mkproj.sh) on A.lean of a fake blueprint
+# project whose site is tests/fixtures/web-site (copied to _out/site/html-multi, so no build runs). Blueprint ▸ Open
+# serves it in process and opens a web tab (the shot composites the page snapshot: gui-smoke checks the page is
+# white there); the toolbar's ⟳ (`web:reload`) reloads; Move Tab to Other
+# Group puts the blueprint on the right; Open URL in Web View (prompt prefilled by IDEIL_WEB_TEST_URL with the
+# Chapter One page, its row clicked) opens a second web tab there, moved left: two pages side by side; Move Web
+# Page to New Window detaches it (its own window, not in the shot), Dock Web Page brings it back, Close Web View
+# closes it, Join Editors. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named targets, each checked
+# by an `expect` (`webtabs`: `id url [detached]` of each web tab).
+resize 140 40
+wait 1500
+menu Blueprint Open
+expect 30000 webtabs ~ 1 http://127.0.0.1:
+expect kind = web 1
+wait 2000
+shot web_tab_open.png
+mouse press @web:reload
+mouse release @web:reload
+expect kind = web 1
+wait 1500
+menu View Move Tab to Other Group
+expect tabs2 !~ Blueprint
+expect group = 1
+wait 1500
+shot web_tab_right.png
+menu View Open URL in Web View…
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 15000 webtabs ~ 2 file://
+wait 1500
+menu View Move Tab to Other Group
+expect group = 0
+wait 2000
+shot web_tab_two.png
+menu View Move Web Page to New Window
+expect 10000 webtabs ~ detached
+wait 1500
+shot web_tab_detached.png
+menu View Dock Web Page
+expect 10000 webtabs !~ detached
+wait 1500
+shot web_tab_docked.png
+menu View Close Web View
+expect webtabs !~ file://
+menu View Join Editors
+expect targets !~ split.sash
+wait 800
+shot web_tab_joined.png
+quit

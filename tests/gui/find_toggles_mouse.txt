@@ -1,0 +1,38 @@
+# The find widget's toggles and the Search tab's by mouse only (scripts/gui-smoke.sh flow find_toggles;
+# gui-drive.sh, chrome on, engine off, a copy of tests/fixtures/find/find.lean: `bar` 5 times, 4 as a whole word:
+# `bar_two` continues an identifier, `x.bar` does not). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps
+# and expect steps (IdeilGui.Probe `find`, `search`). A double click selects `bar`; Edit ▸ Find takes it.
+resize 140 40
+wait 1500
+mouse press @text:bar_:=_1 left 2
+mouse release @text:bar_:=_1
+wait 200
+menu Edit Find
+wait 400
+expect find ~ /5 case=smart word=false regex=false
+mouse click @find.word
+expect find ~ /4 case=smart word=true regex=false
+shot find_bar_word.png
+mouse click @find.regex
+expect find ~ /4 case=smart word=true regex=true
+mouse click @find.case
+expect find ~ case=true word=true regex=true
+mouse click @find.word
+expect find ~ /5 case=true word=false regex=true
+shot find_bar_toggles.png
+mouse click @find.close
+expect find = closed
+# Find in Files on the last query, then the Search tab's header toggles
+menu Edit Find in Files…
+expect overlay ~ pick
+mouse click @pick.row:0
+expect 10000 search ~ case=smart word=false regex=false
+expect 10000 panel ~ search
+mouse click @panel.action:word
+expect 10000 search ~ case=smart word=true regex=false
+mouse click @panel.action:regex
+expect 10000 search ~ word=true regex=true
+mouse click @panel.action:case
+expect 10000 search ~ case=true word=true regex=true
+shot find_search_toggles.png
+quit

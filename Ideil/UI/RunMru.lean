@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 
 /-!
-# Recently used commands in the palette (round 4 W3)
+# Recently used commands in the palette
 
 `State.commandMru` holds the keys (`Command.key`) of the commands the user ran from the command
 palette or the macOS menu bar, newest first, at most `mruMax`. The two choke points call

@@ -1,0 +1,23 @@
+# Blueprint: Open in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
+# `lake` through ELAN_HOME, embedded engine so the bridge mirrors the blueprint) with the built site of
+# tests/fixtures/blueprint/_out copied in. With no window server (`IDEIL_VIEWER=off`, the harness default)
+# Blueprint: Open serves the site in process (the status item gets its port), falls back to the browser
+# (the message, checked by tests/pty/test_blueprint_commands.py, may be replaced by the fake engine's error here) and hands the URL to IDEIL_OPEN_URL (a fake opener writing $TMP/opened.txt): no viewer window, no
+# server process. Stop Server takes the port away again.
+env IDEIL_ENGINE=embedded
+env ELAN_HOME=$TMP/elan
+env IDEIL_OPEN_URL=$TMP/open.sh
+run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP
+run rm -f $TMP/proj/.slow
+run cp -R $FIXTURES/blueprint/_out $TMP/proj/_out
+open $TMP/proj/A.lean 160x40
+expect \| blueprint
+key F1
+expect IDEiL commands
+type Blueprint: Open<Enter>
+expect \| blueprint :[0-9]+
+run for i in 1 2 3 4 5 6 7 8 9 10; do grep -q '^http://127.0.0.1:[0-9]*/[0-9a-f]\{32\}/$' $TMP/opened.txt 2>/dev/null && exit 0; sleep 0.3; done; exit 1
+key F1
+expect IDEiL commands
+type Blueprint: Stop Server<Enter>
+expect_not \| blueprint :[0-9]+

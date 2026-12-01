@@ -1,4 +1,4 @@
-# WP2-P4: a second Ctrl-F shows the replace row; Alt-Enter replaces every match as one undo
+# A second Ctrl-F shows the replace row; Alt-Enter replaces every match as one undo
 # step; Enter in the replace field replaces the current match and moves to the next.
 write $TMP/r.lean def foo := 1\ndef bar := foo\n
 open $TMP/r.lean

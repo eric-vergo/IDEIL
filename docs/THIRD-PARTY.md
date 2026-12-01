@@ -1,12 +1,39 @@
 # Third-party material
 
-IDEIL's own code is Lean (plus the C shims in `docs/PURITY.md`). Data taken from other projects is
-listed here with its source and licence.
+IDEiL's own code is Lean (plus the small non-Lean surface ledgered in `docs/PURITY.md`), released under the
+Apache License 2.0 (`LICENSE`). Code and data taken from other projects, and the third-party code the
+binaries and the app bundle contain, are listed here with their source and licence. The app's About >
+Credits panel (`mac/Credits.html`) names each of them.
+
+What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Contents`):
+
+- `Contents/Info.plist`, `Contents/PkgInfo` (IDEiL's);
+- `Contents/MacOS/IDEiL` and `Contents/MacOS/ideil-engine`: system frameworks and `libc++` /
+  `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
+  only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
+  raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
+- `Contents/Resources/`: `IDEiL.icns`, `logo.png` and `file-icons.bin` (IDEiL's own pictures, drawn at build time by PILean), `codicon.ttf` (Codicons),
+  `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
+  licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
+  `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
+  `books/reference/` (the Lean Language Reference, see below), `library/catalogue.txt` (the
+  Library's catalogue, IDEiL's data),
+  `src/` (IDEiL's own source: the Lean, C and Objective-C files, the lakefile, the toolchain and
+  manifest files, `LICENSE` and `src/MANIFEST`; no third-party code);
+- `Contents/Frameworks/libideil_vbp.dylib`: the blueprint site generator (verso-blueprint with the
+  web assets it writes into sites, and PILean, which lays out and draws their dependency graphs;
+  section below), run by `Contents/MacOS/ideil-engine-rt`;
+- the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
+
+The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
+`vendor/licenses/` (shipped as `Contents/Resources/licenses/` and in the manual's *Licences* page);
+`scripts/bundle-app.sh --test` checks that both copies are complete and that `Credits.html` names
+every component.
 
 ## vscode-lean4 unicode abbreviations
 
 - File: `vendor/vscode-lean4-abbreviations.json` (unchanged copy, 1865 entries), converted by
-  `scripts/gen-abbrev.py` into `Ideil/Edit/AbbrevTable.lean` (sorted, `$CURSOR` turned into a cursor
+  `scripts/gen-abbrev.py` into `Ideil/Lang/AbbrevTable.lean` (sorted, `$CURSOR` turned into a cursor
   offset, wrapped in Lean array literals). `scripts/qa.sh` stage `abbrev-sync` checks the two agree.
 - Source: <https://github.com/leanprover/vscode-lean4>, path
   `lean4-unicode-input/src/abbreviations.json`, downloaded 2026-10-25 from
@@ -18,7 +45,7 @@ listed here with its source and licence.
   repository has no `NOTICE` file. Modifications: format conversion only, as described above.
 
 To update: download the file again to the same path, run
-`python3 -I scripts/gen-abbrev.py vendor/vscode-lean4-abbreviations.json > Ideil/Edit/AbbrevTable.lean`,
+`python3 -I scripts/gen-abbrev.py vendor/vscode-lean4-abbreviations.json > Ideil/Lang/AbbrevTable.lean`,
 and update the commit and date above.
 
 ### Apache License 2.0
@@ -202,3 +229,351 @@ and update the commit and date above.
    END OF TERMS AND CONDITIONS
 
 ```
+
+## VS Code theme colours
+
+- Files: `vendor/vscode-theme/vscode-1.146.0.json` (the product's) and `vscode-1.145.2.json` (the
+  earlier values, rebuilt from the generated Lean file), converted by `scripts/gen-theme-vscode.py` into
+  `Ideil/UI/ThemeVsCode.lean`; `scripts/qa.sh` stage `theme-sync` checks the two agree. Each file holds
+  about 200 colour values per preset (Dark 2026, Dark Modern, Light 2026, Dark+, Light+) and where each
+  came from. `docs/design/theme-designer.md`.
+- Source: Code - OSS, <https://github.com/microsoft/vscode> (MIT): the built-in themes
+  (`extensions/theme-defaults`, `"license": "MIT"`), the colour registry's defaults
+  (`src/vs/platform/theme/common/colors`) and the git extension's colours (`extensions/git`,
+  `"license": "MIT"`). The values were read from an installed VS Code 1.146.0 (product.json commit
+  `69047191fc427f2f92828279aae1d90d8eeda7ab`, read 2026-11-11, nothing written), which is how
+  `scripts/gen-theme-vscode.py --refresh` extracts them. The three `lean4.infoView.*` values are the
+  vscode-lean4 extension's (0.0.240; Apache 2.0, text above).
+- Test fixture: `tests/fixtures/theme-vscode/` is a miniature written by hand for the extractor's
+  self-test (a stand-in bundle in the shapes the extractor reads, two small theme files and three
+  manifests); it holds no VS Code file.
+- Copyright: Microsoft Corporation. Licence: MIT (text in `vendor/vscode-theme/LICENSE`).
+- Modifications: values selected and evaluated (registry references and transforms resolved, alpha
+  colours pre-blended for the cell grid), not copied as files.
+- Ships in: the compiled theme presets of `ideil` / `ideil-gui` (no file is bundled).
+
+To update: `python3 -I scripts/gen-theme-vscode.py --refresh` (writes `vscode-<version>.json` and prints
+the slot changes against the product); moving the product to it is a decision (set `PRODUCT`,
+regenerate the Lean file and the goldens); update the version, commit and date here.
+
+## VS Code layout and scrolling logic (ported)
+
+- Modules: `Ideil/UI/Wheel.lean` (the wheel's distance and the notch / trackpad classifier).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`MouseWheelClassifier`,
+  `SCROLL_WHEEL_SENSITIVITY`, `_onMouseWheel`: 50 per wheel unit, `fastScrollSensitivity` 5,
+  `scrollPredominantAxis`, fractions rounded away from zero) and `src/vs/base/browser/mouseEvent.ts`
+  (`StandardWheelEvent`'s units); checked against the shipped VS Code 1.145.3 workbench (the scratch
+  copy of the parity harness).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; the classifier scored in integer quarters and hundredths of a
+  step; its "multiple of the previous delta" rule counts only between whole steps (the verdict picks
+  the distance here, not only the animation: `docs/design/scrolling.md`); a remainder carried in
+  whole rows until the surfaces scroll by points.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+- Modules: `Ideil/UI/Layout/SplitView.lean` (the split-view layout: a row or a column of panes on a
+  resize, a sash drag, a show or hide; the workbench part table).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`, `distributeEmptySpace`,
+  `relayout`, `resizeView`, `setViewVisible`, `distributeViewSizes`, `saveProportions`, `onSashStart`,
+  `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`, `LayoutPriority`),
+  `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`); the part limits and priorities from
+  `src/vs/workbench/browser/layout.ts` and `src/vs/workbench/browser/parts/` (`sidebarPart.ts`,
+  `editorPart.ts`, `editor.ts`, `panelPart.ts`, `auxiliaryBarPart.ts`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; sizes in whole units with exact rational proportions
+  (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+- Modules: `Ideil/UI/SmoothScroll.lean`, `Ideil/UI/RunSmooth.lean` (smooth scrolling: the ease of a scroll
+  to its target, which inputs are eased).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/common/scrollable.ts` (`SmoothScrollingOperation`, `createEaseOutCubic`, `createComposed`,
+  `setScrollPositionSmooth`'s combine; 125 ms, a composed ease over 2.5 views, its cut at 0.33) and
+  `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`mouseWheelSmoothScroll`,
+  `isPhysicalMouseWheel`); checked against the shipped VS Code 1.145.3 (session `smoothobs` of the parity
+  harness: `docs/design/scrolling.md`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; integer positions (whole points from the start), the ease of the
+  surfaces other than the editor posted as wheel events of whole points through each surface's own arm.
+- Ships in: `ideil-gui` (compiled).
+- Modules: `Ideil/UI/FuzzyScore.lean` (the fuzzy score and the query preparation of Go to Symbol in
+  Workspace), `Ideil/UI/QuickPick.lean` `QuickPick.wsRank` (the rows' order).
+- Source: Code-OSS <https://github.com/microsoft/vscode>: `src/vs/base/common/filters.ts` (`fuzzyScore`,
+  `_doScore`, `isPatternInWord`, `_fillInMaxWordMatchPos`, `isSeparatorAtPos`, `isWhitespaceAtPos`,
+  `isUpperCaseAtPos`), `src/vs/base/common/fuzzyScorer.ts` (`prepareQuery`, `normalizeQuery`,
+  `scoreFuzzy2`), `src/vs/workbench/contrib/search/browser/symbolsQuickAccess.ts` (`doGetSymbolPicks`,
+  `compareSymbols`); checked against the shipped VS Code 1.145.3 (its bundle's `fuzzyScore` gives the
+  same score on 22,558 pattern and name pairs: `docs/design/search-and-symbols.md`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; codepoint positions instead of UTF-16 code units; lower case
+  for ASCII, Latin-1 and Greek; an emoji is not a separator; tables allocated per call.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+
+## Codicons (VS Code icon font)
+
+- Files: `vendor/codicons/codicon.ttf` and `vendor/codicons/codicon.css` (unchanged copies), converted by
+  `scripts/gen-codicons.py` into `Ideil/UI/Codicon.lean` (name to code point table).
+- Source: npm `@vscode/codicons` 0.0.46-24 (fontVersion 1.15), <https://github.com/microsoft/vscode-codicons>,
+  downloaded 2026-11-09. sha256 of `codicon.ttf`:
+  `3819e4ae4b87350e7c37a5d8f24e71ada2f1f2ee58f7ce5ebc1f88e3c8c38c80`.
+- Copyright: Microsoft Corporation.
+- Licence: the icons and the font are CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>); the code and CSS
+  are MIT. The texts are in `vendor/codicons/LICENSE` and `vendor/codicons/LICENSE-CODE`.
+- Required attribution: "Codicons © Microsoft Corporation, CC BY 4.0, https://github.com/microsoft/vscode-codicons".
+- Modifications: none. The font and CSS are unchanged copies; the Lean table is a format conversion.
+- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/codicon.ttf`, with the attribution in
+  `Contents/Resources/Credits.html` (source `mac/Credits.html`), shown by About IDEiL.
+
+To update: see `vendor/codicons/README.md` (`npm pack @vscode/codicons@<ver>`, copy the `dist` files, run
+`python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean`), and update the version,
+date and sha256 above.
+
+## KaTeX (the fonts the GUI draws math in)
+
+- Files: `vendor/katex/fonts/*.woff2` (20 fonts; the `.woff`/`.ttf` copies of the release are not vendored) and
+  `vendor/katex/LICENSE`, unchanged copies. The GUI's formulas are laid out by LeAnTeX (TeX in Lean, a port of
+  KaTeX's layout algorithms and metric tables under KaTeX's MIT licence) and drawn in these fonts; no KaTeX code
+  ships.
+- Source: KaTeX **v0.19.1** (released 2026-10-23), the release asset
+  <https://github.com/KaTeX/KaTeX/releases/download/v0.19.1/katex.tar.gz>, downloaded 2026-11-11; sha256 of the
+  archive `751e29ffb0c5bc184f08692a0aa905ff86a59ced07f635a27e72a7b7bc53036c` (= the digest GitHub lists for the
+  asset). The licence text from the `v0.19.1` tag (`LICENSE`).
+- sha256 of the vendored files:
+  - `LICENSE` `766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3`
+  - the fonts: `shasum -a 256 vendor/katex/fonts/*.woff2` (e.g. `KaTeX_Main-Regular.woff2`
+    `c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866`); the full list is in
+    `docs/design/math-renderer.md`.
+- Copyright and licence, two parts. KaTeX's code: Khan Academy and other contributors, MIT (text in
+  `vendor/katex/LICENSE`, identical to the `v0.19.1` tag's `LICENSE`); it covers the KaTeX-derived layout compiled
+  into the app. KaTeX's fonts
+  (`vendor/katex/fonts/*.woff2`): the licence description in each font's own name table (name ID 13) states the
+  SIL Open Font License, Version 1.1, "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+  Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Name KaTeX_<Family>."
+  (name ID 14: <http://scripts.sil.org/OFL>). All 20 fonts carry this notice, one Reserved Font Name per family
+  (AMS, Caligraphic, Fraktur, Main, Math, SansSerif, Script, Size1 to Size4, Typewriter). The text, with that
+  notice as the fonts give it, is `vendor/licenses/KaTeX-fonts-OFL-1.1.txt`.
+- How this was verified: the name tables of all 20 vendored woff2 files were decoded (WOFF2 header, Brotli
+  stream, `name` table) and agree; the `v0.19.1` tag's `README.md` says "KaTeX is licensed under the MIT
+  License" and its `fonts/` folder holds only font files (no separate font licence file), so the OFL statement
+  rests on the fonts' own metadata, which is where the OFL lets a notice live. The fonts of KaTeX 0.16.22 that the
+  manual ships (Verso's `-verso-data/katex/fonts`) state the same notice (checked on `KaTeX_Main-Regular`).
+- Required attribution: the MIT notice for the derived layout; for the fonts the copyright notice and the OFL text with
+  the fonts (the notice stays in each font's metadata; the text is in `Contents/Resources/licenses/`). Credits
+  names "KaTeX © Khan Academy and other contributors, MIT; KaTeX fonts © Design Science, Inc. and Khan
+  Academy, SIL Open Font License 1.1".
+- Conditions of the OFL when the fonts are bundled: the fonts may be bundled
+  and redistributed with software, also commercial, but not sold by themselves; each copy must carry the
+  copyright notice and the licence text (as a file, a header or metadata); the fonts and any modified version
+  stay under the OFL; a modified version must not use a Reserved Font Name (`KaTeX_*`) without written
+  permission; the licence does not apply to documents made with the fonts. IDEiL ships the fonts unmodified
+  (no subsetting, no renaming, no format conversion by IDEiL: the woff2 files are the release's own).
+- Modifications: none.
+- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/katex/` (the fonts with `LICENSE`), the attribution
+  in `Contents/Resources/Credits.html`, the font licence text in
+  `Contents/Resources/licenses/KaTeX-fonts-OFL-1.1.txt`. Size: about 300 KB (fonts 296 KB).
+
+To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy `fonts/*.woff2`
+and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (its metric tables are generated
+from it), run `tests/gui/math_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
+here.
+
+## PILean
+
+- What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it at build time to draw
+  IDEiL's own pictures: the app icon, the Welcome mark, the disk-image art and the drawn file icons; no
+  IDEiL executable links it, and only those pictures ship from that use. The blueprint site generator
+  links its graph layout and drawing (`PILean.Graph`, with the parts of the library they use), so that
+  code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
+  text `PILean-Apache-2.0.txt`.
+- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json` (and in
+  the manifests of `manual/` and `proofs/`) at `e2e6f17`; the generator's own workspace pins it separately, at
+  `542cdfd7`, in `generator/lake-manifest.json`.
+- Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
+
+## Lean 4 runtime and libraries (statically linked)
+
+- What: every Lean executable links the toolchain's runtime and the libraries it uses; `IDEiL` and
+  `ideil-engine` contain the Lean 4 v4.36.0 runtime, `Init`, `Std` and `Lean` (the elaborator and the
+  embedded engine run in-process), linked statically from `~/.elan/toolchains/leanprover--lean4---v4.36.0/lib`.
+- Source: <https://github.com/leanprover/lean4>, release v4.36.0.
+- Copyright: Microsoft Corporation, Lean FRO LLC and contributors. Licence: Apache License 2.0 (text
+  above; the toolchain's `LICENSE`).
+- Bundled with it, also statically linked (the toolchain's `LICENSES` file lists their terms):
+  - mimalloc (Microsoft Corporation, MIT): the runtime's allocator (`_mi_*` symbols).
+  - libuv (libuv contributors, MIT): the runtime's event loop (`_uv_*` symbols).
+  - GMP, the GNU Multiple Precision Arithmetic Library (Free Software Foundation, LGPL v3 or GPL v2):
+    big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
+    LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
+    the Lean toolchain's own binaries are in the same position, and a binary distribution of the app
+    has to meet them (`docs/design/gates.md`). The shared-runtime engine worker
+    (`libideil_engine.dylib`) holds no GMP: it runs on the copy inside the user's installed
+    toolchain (`libleanshared.dylib`), which IDEiL does not distribute; the other binaries still
+    carry it statically (`docs/design/engine-worker.md`, section 7). The LGPL v3 text ships in the
+    toolchain's `LICENSES` file (`vendor/licenses/Lean-4-bundled-LICENSES.txt`); the GPL v3 it
+    refers to is `vendor/licenses/GNU-GPL-3.0.txt`. The MIT texts of mimalloc and libuv are not in
+    the toolchain's files; `vendor/licenses/` has them from the projects' repositories
+    (2026-11-12; the exact versions the toolchain links are not pinned there).
+- Modifications: none. Ships in: both executables.
+
+## raylib, with GLFW and its single-header libraries (statically linked)
+
+- What: Homebrew's raylib 6.2 (`/opt/homebrew/opt/raylib/lib/libraylib.a`, linked statically into
+  `ideil-gui`, which `scripts/bundle-app.sh` copies to `Contents/MacOS/IDEiL`; `bundle-app.sh` bundles
+  `libraylib.dylib` in `Contents/Frameworks/` only if the GUI ever links the dylib instead).
+- Source: <https://github.com/raysan5/raylib>, 6.2 (Homebrew bottle; `sbom.spdx.json` there).
+- Copyright: Ramon Santamaria (@raysan5) and contributors. Licence: zlib/libpng (the zlib licence; text in
+  the formula's `LICENSE`): no attribution is required in binaries, altered versions must be marked as
+  such, the notice must stay with source distributions.
+- raylib's build embeds: GLFW 3.x (Marcus Geelnard, Camilla Löwy; zlib/libpng licence) for the window
+  and input, and single-header libraries: stb_image, stb_image_write, stb_image_resize, stb_rect_pack
+  and stb_truetype (Sean Barrett; MIT or public domain), QOI, the "Quite OK Image" format (Dominic
+  Szablewski; MIT), sdefl / sinfl (Micha Mettke; MIT or public domain) and rprand (Ramon Santamaria;
+  zlib/libpng), visible as `_glfw*`, `_stbi_*`, `_stbiw_*`, `_stbir_*`, `_stbrp_*`, `_stbtt_*`,
+  `_qoi_*`, `_sdefl*`, `_sinfl*`, `_rprand_*` symbols in `IDEiL`. Their licence texts, taken from
+  raylib 6.2's `src/external/` (downloaded 2026-11-12 from the `6.2` tag), are in
+  `vendor/licenses/` (`GLFW-zlib.txt`, `stb-MIT-or-public-domain.txt`, `QOI-MIT.txt`,
+  `sdefl-sinfl-MIT-or-public-domain.txt`, `rprand-zlib.txt`).
+- Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
+
+## The manual's web assets (Verso)
+
+- What: the manual (`manual/`, a Verso document built by `scripts/docs-build.sh`) is bundled as
+  `Contents/Resources/docs/html-multi`; Verso emits its own JavaScript, CSS and fonts next to the pages.
+- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `release/v4.36.0` branch at `94cea086`),
+  Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
+  third-party files it redistributes; those that reach the site (the site carries no `marked.min.js`:
+  docstring Markdown is rendered when the site is built):
+  - KaTeX 0.16.22 (Khan Academy and contributors; code MIT, fonts SIL OFL 1.1 as above): `-verso-data/katex/`
+    (JS, CSS, fonts).
+  - Popper 2.11.8 (Federico Zivolo; MIT) and Tippy.js 6.3.7 (atomiks; MIT): the hovers.
+  - elasticlunr 0.9.5 (Oliver Nightingale, Wei Song; MIT) and fuzzysort 3.1.0 (Stephen Kamenar; MIT):
+    the search box; `-verso-search/licenses.md` carries their texts and the W3C combobox example's
+    (W3C software licence), shipped with the site.
+- Modifications: none by IDEiL (Verso's theme and layout changes are the fork's). Ships in:
+  `Contents/Resources/docs/html-multi/`. IDEiL's own pieces of the site (its stylesheet as a Lean string,
+  `ideil-logo.png`) are IDEiL's.
+
+
+## The Lean Language Reference (bundled book)
+
+- What: The Lean Language Reference for Lean 4.36.0, bundled as `Contents/Resources/books/reference/`
+  and served with the manual in Help ▸ Documentation (`Ideil.Project.Docs`); the only bundled book
+  (Theorem Proving in Lean is a Library link until a revision for IDEiL's Lean version
+  exists, and nothing of it ships).
+- Source: <https://github.com/leanprover/reference-manual>, tag `v4.36.0` (commit
+  `496fa422`), fetched shallow by `scripts/books-build.sh --fetch` and built
+  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `27c7e30e`, the manual's pins).
+- Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
+  licensed separately, so the whole book is treated as Apache-2.0. The
+  repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
+  (identical to the tag's `LICENSE`).
+- What else the site carries:
+  - its own page assets (`static/`: theme and print styles and scripts, `lean_logo.svg`, screenshots), from
+    the same repository, Apache-2.0;
+  - fonts in `static/fonts/`, each folder with its licence file: Source Sans 3, Source Serif and Source Code
+    Pro (Adobe, Reserved Font Name "Source") and Noto Sans Mono (the Noto Project Authors), all SIL Open
+    Font License 1.1; texts in `vendor/licenses/` (`Source-Sans-3-OFL-1.1.txt`, `Source-Serif-OFL-1.1.txt`,
+    `Source-Code-Pro-OFL-1.1.txt`, `Noto-Sans-Mono-OFL-1.1.txt`, identical to the site's files);
+  - Verso's assets (KaTeX 0.16.22, Popper, Tippy.js, elasticlunr, fuzzysort, the W3C combobox
+    example), the same files as the manual's (section above).
+- Modifications (to the build copy only, `scripts/books-build.sh`): the analytics script of the page head
+  dropped, root-absolute asset paths made relative, the five references into the separate tutorials site made
+  plain links to <https://lean-lang.org/doc/tutorials/4.36.0/> (they open in the browser), remote
+  cross-reference configuration emptied, and an "Open in Scratchpad" link added after each example
+  (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
+
+## Mathematics in Lean (downloaded on request, not bundled)
+
+- What: the book *Mathematics in Lean*, a Library item of kind `get`. IDEiL ships none of it.
+- Source: <https://github.com/leanprover-community/mathematics_in_lean.git>, the commit
+  `cff01285931648054c4fe6817baed0ccd45c0372` (the default branch `master`; the repository has no tags). Its
+  `lean-toolchain` is `leanprover/lean4:v4.34.0`.
+- Licence: the Apache License 2.0 at repository level (the repository's `LICENSE`, the standard text).
+- Use: the Library downloads exactly that commit with `git` into the user's own Library folder, and only after
+  the user has accepted the licence shown in Get's dialog; it checks that the commit arrived. What the book's
+  Lean files need beyond that (Lean, Mathlib and its dependencies) is not downloaded by Get. The catalogue row
+  in `mac/library/catalogue.txt` records the licence and the pin.
+
+## The blueprint site generator (verso-blueprint's `vbp`)
+
+- What: `Contents/Frameworks/libideil_vbp.dylib`, verso-blueprint's `vbp` built as a library on the
+  installed Lean toolchain's shared runtime (`generator/`, `scripts/generator-build.sh`;
+  `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
+  generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
+- Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `5170bcf2`, verso `94cea086`, subverso
+  `4e04c61d`, and their dependencies LeAnTeX `7af03d4b` (the same library IDEiL links, section above),
+  PILean `542cdfd7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  (plus ProofWidgets v0.0.120 `2f0f3520`, lean-vir `64497b98`, plausible and Cli, which the workspace needs and the library does not
+  link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
+  `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
+- Linked into the library, with the licence each states:
+  - verso-blueprint (Lean FRO LLC): Apache 2.0, as every source file states ("Released under Apache
+    2.0 license as described in the file LICENSE"). Shipped: `Verso-Blueprint-Apache-2.0.txt` (that
+    notice, then the Apache 2.0 text as SubVerso ships it).
+  - Verso, SubVerso, verso-slides, Illuminate (Lean FRO LLC): Apache 2.0, each repository's `LICENSE`
+    (`Verso-Apache-2.0.txt`, `SubVerso-Apache-2.0.txt`, `Verso-Slides-Apache-2.0.txt`,
+    `Illuminate-Apache-2.0.txt`).
+  - MD4Lean (Jz Pan): MIT (`MD4Lean-MIT.txt`), with md4c (Martin Mitáš): MIT (`md4c-MIT.txt`).
+  - LeAnTeX: Apache 2.0, with its KaTeX-derived parts under KaTeX's MIT licence (the notices of the
+    LeAnTeX section above, which the app already ships).
+  - PILean (Eric Vergo, Claude): Apache 2.0 (`PILean-Apache-2.0.txt`, PILean's `LICENSE`). It lays
+    out and draws every view of a site's dependency graph while the site is generated; PILean's own
+    `THIRD-PARTY.md` names no code of others in it.
+- Written into generated pages: verso-blueprint typesets formulas when a site is built and writes
+  them as inline SVG whose glyphs are outlines of New Computer Modern fonts (`NewCMMath-Book`,
+  `NewCMMath-Bold`, `NewCM10-Book`, `NewCM10-BookItalic`, `NewCM10-BoldItalic`; GUST Font License,
+  the LaTeX Project Public License with a request to rename modified versions). The generator reads
+  the font files at run time from the folder named by `VERSO_BLUEPRINT_MATH_FONTS`, else from the
+  project's `leantex` package. Without them the formulas are left to KaTeX in the browser, with one
+  warning. The library contains no font file.
+- Shipped beside the library for that, in `Contents/Resources/fonts/newcomputermodern/`: those five
+  font files of New Computer Modern 8.1.1 (Antonis Tsolomitis; CTAN,
+  <https://ctan.org/pkg/newcomputermodern>), byte for byte as LeAnTeX's repository holds them at
+  the generator's pin (`fonts/newcomputermodern/`, with `fonts/MANIFEST.tsv` giving each file's
+  SHA-256), with the package's `License.txt` and `README`; nothing is renamed, subset or changed.
+  All five are under the GUST Font License (`License.txt` names the package's fonts that are not:
+  `NewCM10-Regular`, the Uncial and the Devanagari fonts, none of which is shipped). The GUST Font
+  License is the LaTeX Project Public License 1.3c with a request, not a requirement, to rename
+  modified fonts (`New-Computer-Modern-License.txt`, `LPPL-1.3c.txt`). The bundle carries a
+  selection of the package's files; the complete package is at the CTAN address. IDEiL names the
+  folder to its generator (`Ideil.Project.SiteGenerator.mathFontsDir?`); the app's own drawing
+  does not use these files. `bundle-app.sh --test` checks each file against the generator's
+  `leantex` package.
+- Web assets compiled into the library and written into every generated site (`-verso-data/`,
+  `-verso-search/`):
+  - verso-blueprint's own scripts and styles (Apache 2.0, as above), and the dependency graph's
+    drawings, SVG files the generator writes (`-verso-data/blueprint-graph/`; no third-party code);
+  - Verso's KaTeX 0.16.22, Popper, Tippy.js, elasticlunr, fuzzysort and the W3C combobox
+    example, the same files as the manual's (section above).
+- Also compiled into the library (verso-slides' slide decks, which the generated sites do not use):
+  reveal.js 5.1.0 (Hakim El Hattab; MIT, `reveal.js-MIT.txt`), highlight.js theme styles (Ivan Sagalaev;
+  BSD 3-Clause, `highlight.js-BSD-3-Clause.txt`), marked 11.1.1 (MIT, the same text as `marked-MIT.txt`),
+  and one reveal.js theme font, Source Sans Pro (Adobe; SIL OFL 1.1, `Source-Sans-Pro-OFL-1.1.txt`).
+  verso-slides' other theme fonts (League Gothic, Lato, Montserrat, Open Sans, News Cycle, Quicksand and
+  Ubuntu) are **not shipped** (IDEiL ships a font only together with its licence text): `scripts/generator-build.sh` leaves them out of the
+  generator's copy of verso-slides (a sparse checkout; generated sites do not use them), and
+  `scripts/bundle-app.sh` (`slide_font_problems`) fails a bundle in which any of their files appears.
+- Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the
+  hashes compiled into IDEiL, as the engine worker does).
+- Test fixture: `tests/fixtures/blueprint/_out/site/html-multi/` holds five small pages and data
+  files in the shape of verso-blueprint's output for the fixture's own `A.lean` (generated output
+  cut down for the tests that read a built site; no verso-blueprint source).
+
+## Colour-science constants
+
+- File: `Ideil/Core/Color.lean` (IDEiL's own code; the constants below are written into it).
+- OKLab: the two conversion matrices between linear sRGB and OKLab, from Björn Ottosson's post
+  <https://bottosson.github.io/posts/oklab/> (read 2026-11-13). The post says its code "is available in
+  public domain" and also under MIT. No licence text is required; the module docstring names the source.
+- CSS Color 4 (<https://www.w3.org/TR/css-color-4/>): the gamut-mapping procedure and its constants (JND
+  0.02, ε 0.0001), reimplemented from the specification's prose, no code copied.
+- WCAG 2 (<https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html>): the relative-luminance
+  coefficients and the contrast-ratio formula.
+- Not included: the colour-vision-deficiency matrices of Machado, Oliveira and Fernandes (2009).
+  IDEiL carries no copy of them, and `Ideil.Core.Color.cvdMatrix?` answers `none`.
+- Ships in: the compiled `ideil` / `ideil-gui` (no file is bundled).

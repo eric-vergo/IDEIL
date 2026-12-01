@@ -1,8 +1,16 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Welcome
+import Ideil.UI.PxWelcome  -- the page's heights in points (the wheel's range)
 import Ideil.UI.Session
+import Ideil.Core.Path
+import Ideil.UI.FileTree
+import Ideil.UI.PxWelcome
 
 /-!
-# Open Folder / Open File / Open Recent and the workspace switch (WP4-W1)
+# Open Folder / Open File / Open Recent and the workspace switch
 
 * `State.setWorkspace root`: the runtime workspace switch (the rule below), used by every path
   that opens a folder: the native dialog's answer (`pathPicked`), the path prompt's
@@ -21,17 +29,17 @@ import Ideil.UI.Session
 
 Workspace switch rule: the tree is re-rooted and the quick-open scan reset (it rescans on
 demand); clean text tabs outside the new root become read-only (`EditorDoc.roByWorkspace`;
-writable again when a later root contains them; P7's read-only definition targets never flip);
+writable again when a later root contains them; read-only definition targets never flip);
 modified ones stay writable until saved (`markSaved` re-applies the rule); git state reset;
-`recentProjects` gets the root, `.io (.recordProject root)` writes it; `.docSwitched`.
-**W2 hook**: session restore adds `.io (.loadSession root)` to `setWorkspace`'s commands.
+`recentProjects` gets the root, `.io (.recordProject root)` writes it; `.docSwitched`. The old
+root's session is saved first and the new root's is loaded (`.io (.loadSession root)`).
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- F-1 (QA7-103): the path the prompt's query names: an absolute path typed after the prefilled
+/-- The path the prompt's query names: an absolute path typed after the prefilled
 directory (`/private/tmp//tmp/rok`, a `/` right after a `/`) starts again at `/` (`/tmp/rok`). -/
 def typedPath (q : String) : String :=
   let parts := q.splitOn "//"
@@ -40,18 +48,20 @@ def typedPath (q : String) : String :=
 namespace State
 
 /-- Where a pick starts: the workspace root, else the active file's folder, else the directory
-IDEIL was started in (`/` from Finder). -/
+IDEiL was started in (`/` from Finder). -/
 def pickStartDir (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
-  if s.cur.kind == .text && !s.cur.untitled && p.isAbsolute then (p.parent.getD "/") else
+  if s.cur.kind == .text && !s.cur.isUntitled && p.isAbsolute then (p.parent.getD "/") else
   if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd
 
 /-- The workspace rule for one tab and root `root` (`""`: no root, nothing changes). -/
 def _root_.Ideil.UI.EditorDoc.underRoot (d : EditorDoc) (root abs : System.FilePath) : EditorDoc :=
-  if root.toString.isEmpty || d.kind != .text || d.untitled || d.doc.path.toString.isEmpty then d else
+  -- the Close Tab placeholder (`untitled.lean`, never on disk) is no tab "outside"
+  if root.toString.isEmpty || d.kind != .text || d.isUntitled || d.doc.path.toString.isEmpty then
+    d else
   if FileTree.readOnlyUnder root abs then
-    if d.readOnly && !d.roByWorkspace then d  -- P7: a definition target stays as it was
+    if d.readOnly && !d.roByWorkspace then d  -- a definition target stays as it was
     else if d.doc.dirty then { d with roByWorkspace := true }  -- edits are never lost
     else { d with readOnly := true, roByWorkspace := true }
   else if d.roByWorkspace then { d with readOnly := false, roByWorkspace := false } else d
@@ -62,21 +72,27 @@ def pushPath (xs : Array System.FilePath) (p : System.FilePath) : Array System.F
 
 /-- Git marks of the old root are dropped; a status of the new one is asked for. -/
 def gitReset (s : State) : State :=
-  let g : GitState := { s.git with root? := none, branch := "", marks := #[], dirs := #[], want := true,
+  let g : GitState :=
+    { s.git with root? := none, branch := "", marks := #[], dirs := #[], want := true,
                                    pending := none, again := false, diffPending := none }
   { s with git := g }
 
 /-- The runtime workspace switch (module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
-  let root := FileTree.normPath root
-  -- F-1 (QA7-105): the whole disk is not a workspace (nor a recent project)
+  let root := Path.normPath root
+  -- the whole disk is not a workspace (nor a recent project)
   if root.toString == "/" then
-    return ({ s with message := "Not opening / as a workspace (the whole disk): choose a project folder" }, #[])
-  -- round 4 W2: the old root's session is saved before the switch
+    return s.say "Not opening / as a workspace (the whole disk): choose a project folder"
+  -- the old root's session is saved before the switch
   let (s, saveOld) := s.sessionKick (quitting := true)
-  let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
-  -- round 4 C4: the other editor group's tabs follow the rule too
-  let s := { s with other? := s.other?.map fun (g : EditorGroup) => { g with docs := g.docs.map fun (d : EditorDoc) => d.underRoot root (s.absPath d.doc.path) } }
+  let s :=
+    { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none,
+             sessionScrolls := #[] }
+  -- the other editor group's tabs follow the rule too
+  let s :=
+    { s with other? := s.other?.map fun (g : EditorGroup) =>
+               { g with docs := g.docs.map fun (d : EditorDoc) => d.underRoot root
+                          (s.absPath d.doc.path) } }
   let mut docs := #[]
   let mut ro := 0
   let mut kept := 0
@@ -87,30 +103,39 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
     docs := docs.push d'
   let name := root.fileName.getD root.toString
   let extra := if ro == 0 && kept == 0 then "" else
-    s!"  ({ro} tab{if ro == 1 then "" else "s"} outside it {if ro == 1 then "is" else "are"} read-only; " ++
-    s!"{kept} modified one{if kept == 1 then "" else "s"} {if kept == 1 then "stays" else "stay"} editable until saved)"
-  let s := { s with docs, tree := FileTree.ofRoot root s.tree.cwd, scan := none, scanPending := false,
+    s!"  ({ro} tab{if ro == 1 then "" else "s"} outside it \
+      {if ro == 1 then "is" else "are"} read-only; " ++
+    s!"{kept} modified one{if kept == 1 then "" else "s"} \
+      {if kept == 1 then "stays" else "stay"} editable until saved)"
+  let s :=
+    { s with docs, tree := FileTree.ofRoot root s.tree.cwd, scan := none, scanPending := false,
                     scanTruncated := false, recentProjects := pushPath s.recentProjects root,
                     prefs := { s.prefs with sidebar := true },
                     message := s!"Workspace: {name}{extra}" }
   let s := s.gitReset.refreshWelcome
-  -- round 4 W2: the new root's session (`AppMsg.sessionLoaded` → `sessionLoadedMsg`)
+  -- the new root's session (`AppMsg.sessionLoaded` → `sessionLoadedMsg`)
   let load : Array Cmd := if s.sessionOn then #[.io (.loadSession root)] else #[]
+  -- and its unsaved buffers kept as recovery copies (`AppMsg.backupsLoaded` → `applyBackups`)
+  let load := if s.recoveryOn then load.push (.io (.loadBackups root)) else load
   return (s.ensureVisible, saveOld ++ #[.io (.recordProject root), .docSwitched, .redraw] ++ load)
 
 /-- `File: Close Folder`: no workspace root; the tabs keep their state; the Welcome tab opens. -/
 def closeWorkspace (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then
     let (s, c) := s.openWelcome
-    ({ s with message := "No folder is open" }, c)
+    (s.withMessage "No folder is open", c)
   else
   let name := s.tree.root.fileName.getD s.tree.root.toString
-  -- round 4 W2: Close Folder saves the session first
+  -- Close Folder saves the session first
   let (s, saveFirst) := s.sessionKick (quitting := true)
-  let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
-  let s := { s with tree := { cwd := s.tree.cwd }, scan := none, scanPending := false, scanTruncated := false }
+  let s :=
+    { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none,
+             sessionScrolls := #[] }
+  let s :=
+    { s with tree := { cwd := s.tree.cwd }, scan := none, scanPending := false,
+             scanTruncated := false }
   let (s, c) := s.gitReset.openWelcome
-  ({ s with message := s!"Closed folder {name}" }, saveFirst ++ c.push .redraw)
+  (s.withMessage s!"Closed folder {name}", saveFirst ++ c.push .redraw)
 
 /-- Ask the shell for the native Open Folder dialog. -/
 def openFolderPick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .folder s.pickStartDir)])
@@ -120,24 +145,30 @@ def openFilePick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .file 
 
 /-- A directory as the prompt's query: with its trailing `/`. -/
 def dirText (d : System.FilePath) : String :=
-  let t := d.toString
-  if t.endsWith "/" then t else t ++ "/"
+  Path.withSlash d.toString
 
 /-- The path prompt's title. -/
 def pathTitle : PickKind → String
   | .folder => "Open folder (a click or Tab descends, Enter opens, Esc cancels)"
   | .file => "Open file (a click or Tab descends, Enter opens, Esc cancels)"
+  | .themeImport =>
+    "Import VS Code Color Theme (a click or Tab descends, Enter imports, Esc cancels)"
+  | .themeExport =>
+    "Export Color Theme for VS Code: the .json file to write (Enter writes, Esc cancels)"
 
 /-- Show the path prompt `q` on directory `d` (rows filled when the listing arrives). -/
-def pathShow (s : State) (q : QuickPickState) (d : System.FilePath) (query : String) : State × Array Cmd :=
+def pathShow (s : State) (q : QuickPickState) (d : System.FilePath) (query : String) :
+    State × Array Cmd :=
   let q := { q with pathDir? := some d, pathEntries := #[], query, selectAll := false }.refresh
   ({ s with overlay := some (.quickPick q) }, #[.io (.listDir d)])
 
 /-- The path prompt (terminal, or no native dialog) of kind `k`, on `dir?` (default
 `pickStartDir`). -/
-def pathPrompt (k : PickKind) (s : State) (dir? : Option System.FilePath := none) : State × Array Cmd :=
-  let d := FileTree.normPath (dir?.getD s.pickStartDir)
-  let s := { s.openQuickPick (.input (pathTitle k) fun _ => some .acceptPathPick) (query := dirText d) with
+def pathPrompt (k : PickKind) (s : State) (dir? : Option System.FilePath := none) :
+    State × Array Cmd :=
+  let d := Path.normPath (dir?.getD s.pickStartDir)
+  let s :=
+    { s.openQuickPick (.input (pathTitle k) fun _ => some .acceptPathPick) (query := dirText d) with
              pathPickKind := k }
   match s.overlay with
   | some (.quickPick q) =>
@@ -147,20 +178,41 @@ def pathPrompt (k : PickKind) (s : State) (dir? : Option System.FilePath := none
 
 /-- The path prompt lists directory `d` (a directory row, `..`). -/
 def pathDescend (s : State) (q : QuickPickState) (d : System.FilePath) : State × Array Cmd :=
-  let d := FileTree.normPath d
+  let d := Path.normPath d
   s.pathShow q d (dirText d)
 
-/-- After a key in the path prompt: a typed directory part that is not the listed one is listed. -/
+/-- The typed directory part `dp` of the path prompt listing `d`, as
+an absolute directory: `~` / `~/…` under `home`, a relative one (`../sB/`, `sub/`) under `d`;
+`none` when there is no directory part (or `~` with no home). -/
+def resolveTypedDir (d home : System.FilePath) (dp : String) : Option System.FilePath :=
+  if dp.isEmpty then none else
+  if dp.startsWith "/" then some (Path.normPath dp) else
+  if dp == "~/" || dp.startsWith "~/" then
+    if home.toString.isEmpty then
+      none else some (Path.normPath (home.toString ++ "/" ++ (dp.drop 2).toString))
+  else some (Path.normPath (d / dp))
+
+/-- After a key in the path prompt: a typed directory part that is not the listed one is listed.
+A relative or `~` directory part is resolved (`resolveTypedDir`) and the
+query rewritten to the absolute directory (the typed name kept), so the rows, Tab and Enter
+follow it and the next key resolves against nothing stale. -/
 def pathKick (s : State) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
     match q.pathDir? with
     | some d =>
-      let (dp, _) := QuickPickState.pathSplit (typedPath q.query)
-      if !dp.startsWith "/" then (s, #[]) else
-      let nd := FileTree.normPath dp
-      if nd == d then (s, #[]) else
-      ({ s with overlay := some (.quickPick { q with pathDir? := some nd, pathEntries := #[] }.refresh) },
+      let (dp, name) := QuickPickState.pathSplit (typedPath q.query)
+      match resolveTypedDir d s.homeDir dp with
+      | none => (s, #[])
+      | some nd =>
+      let q := if dp.startsWith "/" then
+        q else { q with query := dirText nd ++ name, selectAll := false }
+      if nd == d then
+        if dp.startsWith "/" then
+          (s, #[]) else ({ s with overlay := some (.quickPick q.refresh) }, #[])
+      else
+      ({ s with overlay := some
+                  (.quickPick { q with pathDir? := some nd, pathEntries := #[] }.refresh) },
        #[.io (.listDir nd)])
     | none => (s, #[])
   | _ => (s, #[])
@@ -170,25 +222,44 @@ def pathKick (s : State) : State × Array Cmd :=
 def pathPicked (k : PickKind) (r : PickResult) (s : State) : State × Array Cmd :=
   match r, k with
   | .picked p, .folder => s.setWorkspace (s.absPath p)
-  -- F-1 (QA7-113): with no folder open, the file's project (or folder) first, as the native panel
+  -- with no folder open, the file's project (or folder) first, as the native panel
   | .picked p, .file =>
-    if s.tree.root.toString.isEmpty then (s, #[.io (.checkPath .file (s.absPath p))]) else s.openPath (s.absPath p)
+    if s.tree.root.toString.isEmpty then
+      (s, #[.io (.checkPath .file (s.absPath p))]) else s.openPath (s.absPath p)
+  -- a VS Code colour theme: read off the main thread, shown in the designer's preview
+  | .picked p, .themeImport => (s, #[.io (.importTheme (s.absPath p))])
+  | .picked p, .themeExport => (s.withMessage "Exporting theme…",
+      #[.io (.exportTheme s.themeSpec (s.absPath p))])
   | .cancelled, _ => (s, #[])
+  -- the export's prompt starts with a file name made from the theme's name
+  | .unsupported, .themeExport =>
+    let (s, c) := s.pathPrompt .themeExport
+    match s.overlay with
+    | some (.quickPick q) =>
+      -- the file name selected, so that typing replaces it (a save panel's habit); an absolute
+      -- path typed or pasted after the unchanged prefill replaces the whole text (`prefill`)
+      let query := q.query ++ themeExportFileName s.themeSpec.name
+      let q := { q with query, selectAll := true, selFrom := q.query.length,
+                        prefill := query }.refresh
+      ({ s with overlay := some (.quickPick q) }, c)
+    | _ => (s, c)
   | .unsupported, k => s.pathPrompt k
 
-/-- F-1 (QA7-101): `AppMsg.openPaths`, in order: a folder becomes the workspace, a file opens. -/
+/-- `AppMsg.openPaths`, in order: a folder becomes the workspace, a file opens. -/
 def openPaths (ps : Array (System.FilePath × Bool)) (s : State) : State × Array Cmd :=
   ps.foldl (init := (s, #[])) fun (s, cs) (p, dir) =>
     let (s, c) := if dir then s.setWorkspace (s.absPath p) else s.openPath (s.absPath p)
     (s, cs ++ c)
 
-/-- F-1 (QA7-103): the folder typed in the path prompt does not exist: the prompt again, on its
+/-- The folder typed in the path prompt does not exist: the prompt again, on its
 parent, with the typed path kept. -/
 def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
   let (s, c) := s.pathPrompt .folder (some (p.parent.getD "/"))
-  let s := { s with message := s!"No such folder: {p}" }
+  let s := s.withMessage s!"No such folder: {p}"
   match s.overlay with
-  | some (.quickPick q) => ({ s with overlay := some (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
+  | some (.quickPick q) =>
+    ({ s with overlay := some
+                (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
   | _ => (s, c)
 
 /-- Open Recent: the projects, then the files; each row's `×` forgets it. -/
@@ -199,24 +270,26 @@ def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
   let fs : Array PickItem := s.recent.map fun p =>
     { label := p.toString, detail := "recent", action := .openPath p,
       closeAction := some (.forgetRecent p false) }
-  if ps.isEmpty && fs.isEmpty then ({ s with message := "No recent projects or files yet" }, #[]) else
+  if ps.isEmpty && fs.isEmpty then s.say "No recent projects or files yet" else
   let s := s.openQuickPick .files
   match s.overlay with
   | some (.quickPick q) =>
     let q := { q with files := ps ++ fs, recent := #[],
                       titleOverride? := some "Open Recent (× forgets an entry)" }.refresh
-    let q := if sel == 0 then q else q.moveSel (Int.ofNat (min sel (q.filtered.size - 1))) (q.itemRows s.rows)
+    let q := if sel == 0 then
+      q else q.moveSel (Int.ofNat (min sel (q.filtered.size - 1))) (q.itemRows s.rows)
     ({ s with overlay := some (.quickPick q) }, #[])
   | _ => (s, #[])
 
-/-- WP4-W1's rows in `quickPickAccept` (before the generic actions): the path prompt's rows,
+/-- The workspace rows in `quickPickAccept` (before the generic actions): the path prompt's rows,
 a recent project, a forgotten recent entry. `none`: not ours (a typed path goes on to the input's
 `acceptPathPick`). `s` has the pick closed already. -/
 def workspacePickAccept? (s : State) (q : QuickPickState) : Option (State × Array Cmd) :=
   match (q.selected?.map (·.action) : Option PickAction) with
   | some (.openFolder p) => some (s.pathPicked .folder (.picked p))
   | some (.descend d) => some (s.pathDescend q d)
-  | some (.openPath p) => if q.pathDir?.isSome then some (s.pathPicked .file (.picked p)) else none
+  | some (.openPath p) =>
+    if q.pathDir?.isSome then some (s.pathPicked s.pathPickKind (.picked p)) else none
   | some (.forgetRecent p project) =>
     let (s, c) := if project then s.forgetProject p else s.forgetRecent p
     let (s', c2) := s.openRecentPick q.sel
@@ -230,7 +303,9 @@ def pathPickKey? (s : State) (q : QuickPickState) (k : Key) : Option (State × A
   match (q.selected?.map (·.action) : Option PickAction) with
   | some (.descend d) => some (s.pathDescend q d)
   | some (.openPath p) =>
-    some ({ s with overlay := some (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, #[])
+    some
+      ({ s with overlay := some
+                  (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, #[])
   | _ => none
 
 /-- `acceptPathPick` (Enter in the path prompt with no row selected): the typed path. -/
@@ -241,11 +316,12 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
     let s := { s with pickAccepted? := none }
     let t := typedPath t.trimAscii.toString
     if t.isEmpty then (s, #[]) else
-    let p := FileTree.normPath (s.absPath t)
-    -- F-1 (QA7-103): a typed folder must exist (`AppJob.checkPath`; `pathMissing` otherwise)
-    if s.pathPickKind == .folder then (s, #[.io (.checkPath .folder p)]) else s.pathPicked .file (.picked p)
+    let p := Path.normPath (s.absPath t)
+    -- a typed folder must exist (`AppJob.checkPath`; `pathMissing` otherwise)
+    if s.pathPickKind == .folder then
+      (s, #[.io (.checkPath .folder p)]) else s.pathPicked s.pathPickKind (.picked p)
 
-/-- WP4-W1's shell answers: the dialog's answer, the projects file written, a listing for the
+/-- The workspace shell answers: the dialog's answer, the projects file written, a listing for the
 path prompt (the tree gets every listing too). -/
 def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
@@ -256,14 +332,14 @@ def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   | .dirLoaded p es =>
     match s.overlay with
     | some (.quickPick q) =>
-      if q.pathDir? != some (FileTree.normPath p) then none else
+      if q.pathDir? != some (Path.normPath p) then none else
       let (s', c) := s.appMsg m
       let q := { q with pathEntries := es }.refresh
       some ({ s' with overlay := some (.quickPick q) }, c)
     | _ => none
   | _ => none
 
-/-! ## The Welcome tab's input -/
+/-! ### The Welcome tab's input -/
 
 /-- Activate item `i` of the Welcome tab: an action runs (`run` is `Command.run`), a project
 becomes the workspace, a file opens (replacing the Welcome tab when it is active, `openDoc`). -/
@@ -280,7 +356,8 @@ def welcomeActivate (run : Command → State → State × Array Cmd) (i : Nat) (
 one exists. `none`: the usual handling (movement keys move the selection). -/
 def welcomeKey (run : Command → State → State × Array Cmd) (s : State) (k : Key) (m : Mods) :
     Option (State × Array Cmd) :=
-  if s.focus != .editor || s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then none else
+  if s.focus != .editor || s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then
+    none else
   if m.ctrl || m.alt then none else
   match k with
   | .enter => some (s.welcomeActivate run (Welcome.selected s))
@@ -288,12 +365,18 @@ def welcomeKey (run : Command → State → State × Array Cmd) (s : State) (k :
   | _ => none
 
 /-- The mouse on the Welcome tab: a left press on a row selects and activates it, on a recent
-row's `×` forgets the entry; the wheel moves the selection. `none` elsewhere. -/
+row's `×` forgets the entry; the wheel scrolls the page and leaves the selection alone. `none`
+elsewhere. -/
 def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
-  if !(Welcome.area l).contains m.col m.row then none else
+  -- the wheel anywhere on the pixel page (a point between its rows has no cell)
+  let onPage := match m.kind, m.pt with
+    | .wheelUp, some (x, y) | .wheelDown, some (x, y) =>
+      (PxWelcome.area? s l).any (·.contains x y)
+    | _, _ => false
+  if !onPage && !(Welcome.area l).contains m.col m.row then none else
   let s := { s.refreshWelcome with focus := .editor }
   match m.kind with
   | .press =>
@@ -309,10 +392,26 @@ def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m
         | _ => some (s, #[])
       else some (s.welcomeActivate run i)
   | .wheelUp | .wheelDown =>
-    let n := (Welcome.items s).size
-    let cur := Welcome.selected s
-    let i := if m.kind == .wheelUp then cur - min cur wheelLines else min (n - 1) (cur + wheelLines)
-    some ((s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none, #[])
+    -- the page moves, the selection stays (VS Code's Welcome is a scrolled page)
+    let h := (Welcome.area l).h
+    let mx := Welcome.maxTop s h
+    -- with pixel chrome by points over the rows' heights (`Welcome.advancePt`), in the terminal
+    -- by rows
+    if s.pxGeom.isSome then
+      let rs := Welcome.rows s
+      let (d, s) := s.wheelRows .welcome m Wheel.unitsPerPt
+      -- the page scrolls as one, its top margin with it, down to its last row at the bottom
+      let drop := match PxWelcome.area? s l with
+        | some r => if PxWelcome.showsLogo s r l then PxWelcome.logoShift else 0
+        | none => 0
+      let hs := PxWelcome.scrollH rs drop
+      let (mx, mxSub) := match PxWelcome.area? s l with
+        | some r => RowScroll.maxOf hs rs.size r.h
+        | none => (mx, 0)
+      let (t, sub) := RowScroll.move hs mx (Welcome.top s h) (Welcome.subShown s h) d mxSub
+      some ({ s with welcomeTop? := some (t, Welcome.selected s), welcomeSub := sub }, #[]) else
+    let (d, s) := s.wheelRows .welcome m (s.wheelUnit (some Wheel.welcomeRowPt))
+    some ({ s with welcomeTop? := some (wheelTo (Welcome.top s h) d mx, Welcome.selected s) }, #[])
   | _ => some (s, #[])
 
 end State
@@ -328,7 +427,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .showWelcome => some s.openWelcome
   | .closeWorkspace => some s.closeWorkspace
   | .acceptPathPick => some s.acceptTypedPath
-  | .restoreSession => some s.restoreSession  -- round 4 W2
+  | .restoreSession => some s.restoreSession
   | _ => none
 
 end RunWorkspace

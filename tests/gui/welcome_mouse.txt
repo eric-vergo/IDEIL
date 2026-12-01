@@ -1,55 +1,69 @@
-# WP4-W1: the Welcome tab, Open Folder (the path prompt: IDEIL_GUI_NO_DIALOGS=1), the tree's
+# The Welcome tab, Open Folder (the path prompt: IDEIL_GUI_NO_DIALOGS=1), the tree's
 # Open as Workspace, Close Folder and a recent project's ×, by mouse only. Run by
 # scripts/gui-smoke.sh with GUI_DRIVE_NOFILE=1, IDEIL_CHROME=on, in a work dir holding start/
 # (the working directory: the first root) and proj/A.lean. Mouse-only: wait move mouse menu
-# resize shot quit. Every cell is pinned by LeanTests/W1Welcome.lean (`ScriptCells`, replayed on
-# the state at 140x40 with the sidebar, the command bar and the chrome on).
+# resize shot quit steps on named and text targets (the Welcome page's links `@text:`, the path
+# prompt's rows `pick.item:`, the tree's rows `tree:`, the tree menu's `menu.item:`, a recent
+# project's `×` `@text:×@tile:editor`), each checked by an `expect`. The same presses on the cell
+# GUI's cells are replayed by LeanTests/WelcomeTab.lean.
 resize 140 40
 wait 1500
+expect tab = Welcome
 shot welcome_mouse_start.png
-# the hand over a row; New File (row 7) takes the Welcome tab's place
-move 40 6
+# the hand over a row; New File takes the Welcome tab's place
+move @text:Open_File…
 wait 300
-mouse press 40 7
-mouse release 40 7
-wait 500
+mouse press @text:New_File
+mouse release @text:New_File
+expect tabs ~ untitled-1.lean
+expect tabs !~ Welcome
+wait 300
 shot welcome_mouse_newfile.png
-# View > Welcome reopens it (two tabs: the tab bar takes row 2, Open Folder… is row 6)
+# View > Welcome reopens it (two tabs)
 menu View Welcome
-wait 500
-mouse press 40 6
-mouse release 40 6
-wait 1000
+expect tab = Welcome
+mouse press @text:Open_Folder…
+mouse release @text:Open_Folder…
+expect overlay ~ Open folder
+expect targets ~ pick.item:..
+wait 300
 shot welcome_mouse_prompt.png
-# the path prompt under the bar box: [Open this folder] row 3, .. row 4; .. lists the work dir
-mouse press 50 4
-mouse release 50 4
-wait 1000
-# proj/ (row 5: [Open this folder], .., proj/, start/)
-mouse press 50 5
-mouse release 50 5
-wait 1000
-mouse press 50 3
-mouse release 50 3
-wait 1500
+# the path prompt: `..` lists the work dir, `proj/` descends, [Open this folder] opens it
+mouse press @pick.item:..
+mouse release @pick.item:..
+expect overlay !~ /start/
+expect targets ~ pick.item:proj/
+mouse press @pick.item:proj/
+mouse release @pick.item:proj/
+expect overlay ~ /proj/
+expect targets ~ pick.item:[Open_this_folder]
+mouse press @pick.item:[Open_this_folder]
+mouse release @pick.item:[Open_this_folder]
+expect overlay = none
+expect targets ~ tree:A.lean
+wait 300
 shot welcome_mouse_folder.png
-# the tree: A.lean (row 2) opens; a right press on the root row, then Open as Workspace (row 3)
-mouse press 5 2
-mouse release 5 2
-wait 1000
-mouse press 5 1 right
-mouse release 5 1 right
-wait 500
+# the tree: A.lean opens; a right press on the root row, then Open as Workspace
+mouse press @tree:A.lean
+mouse release @tree:A.lean
+expect tab = A.lean
+mouse press @tree:proj right
+mouse release @tree:proj right
+expect overlay ~ Open as Workspace
+wait 300
 shot welcome_mouse_treemenu.png
-mouse press 8 3
-mouse release 8 3
-wait 800
+mouse press @menu.item:Open_as_Workspace
+mouse release @menu.item:Open_as_Workspace
+expect message ~ Workspace: proj
 # File > Close Folder: the Welcome tab with proj under Recent projects; its × forgets it
 menu File Close Folder
-wait 800
+expect tab = Welcome
+expect screen !~ No recent projects
+wait 300
 shot welcome_mouse_closed.png
-mouse press 105 11
-mouse release 105 11
-wait 500
+mouse press @text:×@tile:editor
+mouse release @text:×@tile:editor
+expect screen ~ No recent projects
+wait 300
 shot welcome_mouse_forgot.png
 quit

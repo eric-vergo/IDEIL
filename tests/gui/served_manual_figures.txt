@@ -1,0 +1,78 @@
+# The manual's PILean figures in IDEiL's web view under the site server's content policy (tests/gui/app-flows.sh flow
+# `docs`: IDEIL_DOCS a built manual): on an Architecture page and on a User Guide page with an annotated
+# screenshot, every picture loads (natural size non-zero); under the app's dark theme the page shows the dark
+# pictures and under IDEiL Light the light ones (the page left on Verso's Auto); a screenshot's callouts are laid
+# over it at its size, its legend under it; a figure's source line is an `ideil:source` link into the figure
+# modules; the pictures are requested again with a `securitypolicyviolation` listener in place, and none is
+# refused. A plain screenshot's pair (`:::shot`, `ideil-shot-dark` / `ideil-shot-light`) is loaded lazily: the
+# variant of the other theme is not shown and not fetched, and loads once its theme is on. So on each page with
+# such pairs (The Window; Files, Tabs and Editor Groups; Math Preview) every picture shown loads, in both themes,
+# each scrolled to in turn (a lazy picture loads near the view); the hidden variants are lazy and not shown.
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 20000 page 1 url ~ http://127.0.0.1:
+expect kind = web 1
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+# the manual's root (served alone here), kept in the tab's name across the navigations below
+web 1 eval (window.name = location.href.replace(/[^/]*$/, ''), localStorage.removeItem('verso-theme'), document.documentElement.removeAttribute('data-theme'), 1)
+web 1 eval (location.href = window.name + 'Architecture/The-Overall-Picture/', 'go')
+expect 20000 page 1 url ~ The-Overall-Picture
+expect 20000 page 1 js document.querySelectorAll('figure.pilean-figure').length >= 2 = true
+expect 10000 page 1 js [...document.images].every(i=>i.complete) = true
+expect page 1 js [...document.querySelectorAll('.pilean-figure img')].every(i=>i.naturalWidth>0) = true
+expect page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
+expect page 1 js (()=>{const i=document.querySelector('figure.pilean-figure .pilean-figure-dark');return getComputedStyle(i).display!=='none'&&i.getBoundingClientRect().width>100})() = true
+expect page 1 js getComputedStyle(document.querySelector('figure.pilean-figure .pilean-figure-light')).display = none
+expect page 1 js document.querySelector('.pilean-figure-source .ideil-src-app').getAttribute('href').startsWith('ideil:source/manual/Manual/Figures/') = true
+# every picture requested again under a listener for the content policy's refusals: none
+web 1 eval (window.__probeRefused=[], document.addEventListener('securitypolicyviolation', e=>window.__probeRefused.push(e.blockedURI)), [...document.querySelectorAll('.pilean-figure img')].forEach(i=>{const c=new Image(); c.src=i.src+'?again'; document.body.append(c)}), 'go')
+expect 10000 page 1 js [...document.images].every(i=>i.complete && i.naturalWidth>0) = true
+expect page 1 js window.__probeRefused.join(' ') || 'none' = none
+shot docs_figures_arch_dark.png
+# a User Guide page: the screenshot under its callouts and the legend
+web 1 eval (location.href = window.name + 'User-Guide/The-Window/', 'go')
+expect 20000 page 1 url ~ The-Window
+expect 20000 page 1 js document.querySelectorAll('.pilean-figure-stack').length >= 1 = true
+# every picture shown loads; the light variants of the screenshot pairs are not shown and wait for their theme
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-light')].every(i=>i.loading==='lazy'&&!i.getClientRects().length) = true
+expect page 1 js document.querySelectorAll('img.ideil-shot-dark').length >= 1 = true
+web 1 eval (scrollTo(0, 0), 'top')
+expect page 1 js (()=>{const b=document.querySelector('.pilean-figure-stack .pilean-backdrop-img.pilean-figure-dark'),o=document.querySelector('.pilean-figure-stack .pilean-figure-over .pilean-figure-dark');return getComputedStyle(b).display!=='none'&&getComputedStyle(o).display!=='none'&&Math.abs(b.getBoundingClientRect().width-o.getBoundingClientRect().width)<3})() = true
+expect page 1 js document.querySelectorAll('.ideil-legend li').length >= 3 = true
+shot docs_figures_window_dark.png
+# the same page under IDEiL Light: the light shot and the light callouts
+menu View IDEiL Light Theme
+expect 5000 appearance = light
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = false
+expect page 1 js (()=>{const b=document.querySelector('.pilean-figure-stack .pilean-backdrop-img.pilean-figure-light'),o=document.querySelector('.pilean-figure-stack .pilean-figure-over .pilean-figure-light');return getComputedStyle(b).display!=='none'&&getComputedStyle(o).display!=='none'})() = true
+expect page 1 js getComputedStyle(document.querySelector('.pilean-figure-stack .pilean-backdrop-img.pilean-figure-dark')).display = none
+# the light variants now shown load; the dark ones are hidden
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-light')].every(i=>i.complete&&i.naturalWidth>0&&i.getClientRects().length) = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-dark')].every(i=>!i.getClientRects().length) = true
+web 1 eval (scrollTo(0, 0), 'top')
+shot docs_figures_window_light.png
+# the other pages with screenshot pairs, in the light theme and then in the dark one
+web 1 eval (location.href = window.name + 'User-Guide/Files-Tabs-and-Editor-Groups/', 'go')
+expect 20000 page 1 url ~ Files-Tabs-and-Editor-Groups
+expect 20000 page 1 js document.querySelectorAll('img.ideil-shot-light').length >= 1 = true
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-light')].every(i=>i.complete&&i.naturalWidth>0&&i.getClientRects().length) = true
+web 1 eval (location.href = window.name + 'User-Guide/Math-Preview/', 'go')
+expect 20000 page 1 url ~ Math-Preview
+expect 20000 page 1 js document.querySelectorAll('img.ideil-shot-light').length >= 1 = true
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-light')].every(i=>i.complete&&i.naturalWidth>0&&i.getClientRects().length) = true
+menu View Dark 2026 Theme
+expect 5000 appearance = dark
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-dark')].every(i=>i.complete&&i.naturalWidth>0&&i.getClientRects().length) = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-light')].every(i=>!i.getClientRects().length) = true
+web 1 eval (location.href = window.name + 'User-Guide/Files-Tabs-and-Editor-Groups/', 'go')
+expect 20000 page 1 url ~ Files-Tabs-and-Editor-Groups
+expect 20000 page 1 js (()=>{const v=[...document.images].filter(i=>i.getClientRects().length);const p=v.find(i=>!(i.complete&&i.naturalWidth>0));if(p)p.scrollIntoView({block:'center'});return v.length>0&&!p})() = true
+expect page 1 js [...document.querySelectorAll('img.ideil-shot-dark')].every(i=>i.complete&&i.naturalWidth>0&&i.getClientRects().length) = true
+quit

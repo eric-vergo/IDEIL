@@ -1,15 +1,19 @@
 .lake/
 vendor/*/
 !vendor/README.md
-!vendor/patches/
+!vendor/codicons/
+!vendor/katex/
+!vendor/vscode-theme/
+!vendor/licenses/
+vendor/*.log
 tests/harness/node_modules/
 tests/harness/shots/
-docs/qa/**/*.png
+tests/pty/shots/
 *.ndjson
 __pycache__/
-.claude/
-vendor/*.log
-tests/pty/shots/
 .DS_Store
 dist/
-vendor/lean4lean
+# the manual's build output (scripts/docs-build.sh)
+manual/_out/
+# local tool state
+.claude/

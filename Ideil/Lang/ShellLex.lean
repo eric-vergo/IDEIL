@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.ScanUtil
 
 /-!
-# Shell line scanner (round 4 C1)
+# Shell line scanner
 
 Keywords → `keyword`; `$VAR`, `${…}`, `$1`, `$@` → `variable` (also inside double quotes);
 strings → `string`; `#` comments → `comment`; `name()` / `function name` → `function`;
@@ -13,10 +17,13 @@ namespace Ideil.Lang.ShellLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner is stateless: the state never changes. -/
 inductive State where
+  /-- The only state. -/
   | normal
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- The shell keywords highlighted as `keyword`. -/
 def keywords : Array String := #["if", "then", "else", "elif", "fi", "for", "in", "do", "done",
   "case", "esac", "while", "until", "function", "export", "local", "return", "readonly", "set",
   "unset", "shift", "exit", "break", "continue", "source", "declare", "select"]
@@ -32,7 +39,12 @@ private def varEnd? (cs : Array Char) (i : Nat) : Option Nat :=
   else if c.isDigit || "@*#?$!-".contains c then some (i + 2)
   else none
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
   let n := cs.size
   let mut out : Array Span := #[]
@@ -79,7 +91,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
       i := e; continue
     if c.isDigit then
       let e := idEnd cs i
-      if e ≥ n || !isIdRest (at? cs e) then out := out.push ⟨i, e, .number⟩
+      if e ≥ n || !isAsciiIdRest (at? cs e) then out := out.push ⟨i, e, .number⟩
       i := e; continue
     i := i + 1
   return (out, st)

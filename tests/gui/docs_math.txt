@@ -1,0 +1,17 @@
+# Manual screenshot (scripts/docs-shots.sh): the math preview of Basic.lean's module doc and
+# docstrings (rendered), then the caret in the display formula (its TeX source).
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+expect 20000 targets ~ math:1
+wait 1000
+shot math.png
+mouse press @math:1
+mouse release @math:1
+wait 800
+shot math-source.png
+quit

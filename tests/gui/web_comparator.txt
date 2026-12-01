@@ -1,0 +1,66 @@
+# The Comparator pages of a blueprint site, in IDEiL's web view (WebKit) (tests/gui/app-flows.sh flow `comparator`; a
+# template: the runner fills in @NAME@ — the run, for the shots — @OPEN@ — how the site is opened — @CHAL@ — the
+# challenge whose page is read — @THEOREM@ — its judged theorem — @VERDICT@ — the verdict token of that theorem's card
+# — @WORDS@ — a part of its verdict's words — and keeps the `#POLICY` lines for a site whose pages carry the content
+# policy's refusal recorder first in their head, as the figures flow puts it there). Checked: the Comparator page is
+# in the site's left bar and lists the challenge with the verdict of its theorem; the challenge's page shows the
+# challenge and solution files in full (highlighted, with hovers), its comparator.json, and the same verdict in the
+# same words as the Project Stats page's band for that challenge; its links (Project Stats, the theorem's
+# neighbourhood in the dependency graph, "What this means") work inside the web view; the file links lead to the
+# project's repository and are not followed; the pages load nothing from outside the site and, under the recorder,
+# the content policy refuses nothing.
+resize 1440 900 pt
+wait 1500
+@OPEN@
+expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Comparator/"]').length>0 = true
+web 1 eval (location.href=new URL('Comparator/',document.baseURI).href,1)
+expect 20000 page 1 url ~ /Comparator/
+expect 20000 page 1 count .bp_comparator_index = 1
+#POLICY expect page 1 js Array.isArray(window.__probePolicy) = true
+expect page 1 count .bp_comparator_index_item[data-bp-challenge="@CHAL@"] = 1
+expect page 1 attr data-bp-verdict .bp_comparator_index_item[data-bp-challenge="@CHAL@"] .bp_comparator_verdict = @VERDICT@
+expect page 1 text .bp_comparator_index_item[data-bp-challenge="@CHAL@"] .bp_comparator_verdict ~ @WORDS@
+expect page 1 js performance.getEntriesByType('resource').every(e=>e.name.startsWith(location.origin)) = true
+#POLICY expect page 1 js window.__probePolicy.join(' | ') =
+shot comparator_@NAME@_index.png
+# the challenge's page, from the index
+web 1 click .bp_comparator_index_item[data-bp-challenge="@CHAL@"] .bp_comparator_index_link
+expect 20000 page 1 url ~ /Comparator/@CHAL@/
+expect 20000 page 1 count .bp_comparator_page[data-bp-challenge="@CHAL@"] = 1
+expect page 1 text .bp_stats_theorem_name = @THEOREM@
+expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
+expect page 1 text .bp_stats_verdict ~ @WORDS@
+# both files in full, highlighted with hovers, and the configuration
+expect page 1 count #challenge-file .bp_comparator_source = 1
+expect page 1 count #solution-file .bp_comparator_source = 1
+expect page 1 js document.querySelector('#challenge-file .bp_comparator_source').textContent.includes('@THEOREM_SHORT@') = true
+expect page 1 js document.querySelector('#solution-file .bp_comparator_source').textContent.includes('@THEOREM_SHORT@') = true
+expect page 1 js document.querySelectorAll('#solution-file [data-verso-hover]').length>0 = true
+expect page 1 js document.querySelector('#comparator-config .bp_comparator_config').textContent.includes('Comparator.@CHAL@.Challenge') = true
+expect page 1 js performance.getEntriesByType('resource').every(e=>e.name.startsWith(location.origin)) = true
+#POLICY expect page 1 js window.__probePolicy.join(' | ') =
+expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
+shot comparator_@NAME@_challenge.png
+# a file's link leads to the project's repository (an outside page, not followed here)
+#POLICY expect page 1 js [...document.querySelectorAll('.bp_comparator_source_link')].every(a=>/^https:\/\//.test(a.href)) = true
+# the theorem's neighbourhood in the dependency graph
+web 1 click .bp_comparator_graph_link
+expect 20000 page 1 url ~ Dependency-Graph
+expect page 1 url ~ ego=
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+web 1 eval history.back()
+expect 20000 page 1 url ~ /Comparator/@CHAL@/
+# "What this means": the explanation on the Project Stats page, with IDEiL's own link to the marks
+web 1 click .bp_meaning_link
+expect 20000 page 1 url ~ Project-Stats
+expect page 1 url ~ bp-what-this-means
+expect page 1 js document.documentElement.hasAttribute('data-lean-links') = true
+expect page 1 js [...document.querySelectorAll('a[href="lean:help/marks"]')].some(a=>getComputedStyle(a).display!=='none') = true
+# the Project Stats page's band for the challenge has the same verdict in the same words
+expect page 1 count .bp_stats_band.bp_stats_headline[data-bp-challenge="@CHAL@"] = 1
+expect page 1 attr data-bp-verdict .bp_stats_band.bp_stats_headline[data-bp-challenge="@CHAL@"] .bp_stats_theorem = @VERDICT@
+expect page 1 text .bp_stats_band.bp_stats_headline[data-bp-challenge="@CHAL@"] .bp_stats_verdict ~ @WORDS@
+#POLICY expect page 1 js window.__probePolicy.join(' | ') =
+shot comparator_@NAME@_stats.png
+quit

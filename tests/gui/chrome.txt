@@ -1,12 +1,14 @@
-# WP3-U8: the VS Code chrome in the real raylib app (run with GUI_DRIVE_ENV="IDEIL_CHROME=on
+# The VS Code chrome in the real raylib app (run with GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_ENGINE=embedded" on tests/engine/fixtures/status.lean and tests/fixtures/ok.lean): two
 # tabs with `×`, the breadcrumbs row, the OUTLINE section under the tree, `✓ ? ! ✗` in the gutter,
 # `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel header, the status items.
 wait 1500
 resize 140 40
 wait 8000
-key F9
-key F10
+key s-S-Enter
+expect infoview = true
+key s-S-m
+expect panel ~ problems
 wait 1500
 shot chrome_gui.png
 quit

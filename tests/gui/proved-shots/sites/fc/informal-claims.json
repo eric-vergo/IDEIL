@@ -1,0 +1,4 @@
+{ "source": { "title": "Finite congruence lattices: characterization and undecidability", "version": "preprint of September 24, 2026" },
+  "claims": [
+    { "declaration": "OAI.FiniteCongruence.graph_criterion", "reference": "Theorem 2.2 (restated as Theorem 1.1(i))",
+      "statement": "The finite congruence lattice criterion." } ] }

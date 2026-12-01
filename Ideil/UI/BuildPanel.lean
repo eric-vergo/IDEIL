@@ -1,10 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Buffer
 import Ideil.Term.Screen
 import Ideil.UI.Theme
-import Ideil.Project.BuildKind
 
 /-!
-# Build panel (WP-05)
+# Build panel
 
 A bottom pane under the editor (and goals pane), above the message line:
 
@@ -33,35 +36,62 @@ structure BuildEntry where
   label : String
   /-- 1-based line, 0-based column (Lean's message format). -/
   line : Nat
+  /-- 0-based column (Lean's message format). -/
   col : Nat
+  /-- An error (else a warning). -/
   isError : Bool
   /-- The message is about the file open in the editor. -/
   inOpenFile : Bool
   /-- Index into `BuildData.lines`. -/
   outLine : Nat
   /-- The file the entry is about, resolved by the bridge: an open tab's exact `doc.path`
-  when it is open, else the absolute path; `""` = unknown (use `inOpenFile`, WP2-C). -/
+  when it is open, else the absolute path; `""` = unknown (use `inOpenFile`). -/
   file : String := ""
   deriving Repr, Inhabited, BEq
 
+/-- What the panel's run is (the UI mirror of `Ideil.Project.BuildKind`). -/
+inductive BuildKind
+  /-- `lake build`. -/
+  | lake
+  /-- `lake exe vbp build`: the blueprint site. -/
+  | blueprint
+  /-- The blueprint's build-and-serve. -/
+  | blueprintServe
+  deriving Repr, BEq, Inhabited
+
+/-- A build run's output as the engine bridge collects it. -/
 structure BuildData where
+  /-- The output lines, in order. -/
   lines : Array String := #[]
+  /-- The located messages parsed from `lines`. -/
   entries : Array BuildEntry := #[]
+  /-- The run has not ended. -/
   running : Bool := false
   /-- Header text, e.g. `running 1.2 s` or `exit 1 in 0.9 s, 1 error`. -/
   summary : String := ""
-  /-- Round 4 B1: what ran (a blueprint run's summary says `vbp build: …`, its progress lines
-  are dimmed). -/
-  kind : Ideil.Project.BuildKind := .lake
+  /-- The run's kind (the summary starts with `vbp build:` / `vbp serve:`). -/
+  kind : BuildKind := .lake
   deriving Repr, Inhabited, BEq
 
+/-- Whether `l` is a `vbp build --verbose` progress line (`Blueprint: starting …`, `Blueprint:
+finished … in Nms`), drawn dimmed. -/
+def BuildData.isProgress (d : BuildData) (l : String) : Bool :=
+  d.kind != .lake && l.trimAscii.toString.startsWith "Blueprint: "
+
+/-- The Build panel: the run's output (the bridge's) and the reducer's view state. -/
 structure BuildPanel where
+  /-- The last run's output. -/
   data : BuildData := {}
+  /-- The pane is shown. -/
   visible : Bool := false
   /-- Entry last jumped to (Ctrl-E). -/
   sel : Option Nat := none
   /-- First output line shown; `none` follows the tail (or the selected entry). -/
   scroll : Option Nat := none
+  /-- (GUI) The hundredths of a point of the first line shown that the wheel scrolled out above
+  the body (below the line's height), while `scroll` is set (`subShown`): VS Code's Output view
+  scrolls by pixels. -/
+  scrollSub : Nat := 0
   deriving Repr, Inhabited
 
 namespace BuildPanel
@@ -93,16 +123,27 @@ def firstLine (p : BuildPanel) (body : Nat) : Nat :=
     | some l => if l + body > n then maxFirst else l - min l (body / 2)
     | none => maxFirst
 
-/-- Draw into `rect` (header row, then the output). -/
-def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := Theme.dark) :
-    Screen := Id.run do
+/-- The hundredths of a point the first line shown is scrolled out by in a body of `body` rows:
+`scrollSub` while `scroll` is set above the deepest first line (where the body shows whole
+lines), 0 otherwise. -/
+def subShown (p : BuildPanel) (body : Nat) : Nat :=
+  let n := p.data.lines.size
+  match p.scroll with
+  | some f => if f < n - min body n then p.scrollSub else 0
+  | none => 0
+
+/-- Draw the pane at column `x`, row `top`, `cols` wide and `h` rows high: the header row
+(` Build: <summary>` and the keys), then the output from `firstLine` on, the selected entry's
+line and the error lines highlighted, blueprint progress lines dimmed. -/
+def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := Theme.dark)
+    (nextKey : String := "Ctrl-E") (buildKey : String := "F7") : Screen := Id.run do
   if h == 0 then return scr
   let mut scr := scr
   let hdrStyle := th.panelHeader
   scr := scr.fill top x cols { ch := ' ', style := hdrStyle }
   let nErr := (p.data.entries.filter (·.isError)).size
   let keys := if p.data.running then "Esc hides"
-    else if nErr > 0 then "Ctrl-E next error, Esc hides" else "F7 rebuild, Esc hides"
+    else if nErr > 0 then s!"{nextKey} next error, Esc hides" else s!"{buildKey} rebuild, Esc hides"
   scr := scr.putStr top x s!" Build: {p.data.summary}  ({keys})" hdrStyle cols
   let body := h - 1
   let lines := p.data.lines
@@ -115,7 +156,7 @@ def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := The
       let style : Style :=
         if selLine? == some li then th.panelSel
         else if errLines.contains li then th.panelError
-        else if p.data.kind != .lake && Ideil.Project.isBlueprintProgress lines[li] then th.dim  -- B1
+        else if p.data.isProgress lines[li] then th.dim
         else {}
       scr := scr.putStr (top + 1 + i) x lines[li] style cols
   return scr

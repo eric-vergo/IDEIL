@@ -1,0 +1,97 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.BlueprintFresh
+
+/-!
+# Blueprint mirror
+
+What the UI knows about the workspace's Verso blueprint: `BlueprintUpdate` (the engine bridge's
+partial update, carried in `EngineUpdate.blueprint`) and `BlueprintState` with `apply` and
+`port?`. The bridge builds, serves and polls; the reducer only reads and updates this mirror.
+-/
+
+namespace Ideil.UI
+
+/-- What the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`);
+`none` fields are left unchanged. `url?` / `exit?` are `some none` to clear. -/
+structure BlueprintUpdate where
+  /-- The workspace has a Verso blueprint (`Workspace.blueprint?`). -/
+  detected? : Option Bool := none
+  /-- Its `_out/site/html-multi` directory (empty when none). -/
+  outDir? : Option String := none
+  /-- The preview server's URL while it runs. -/
+  url? : Option (Option String) := none
+  /-- `vbp build --serve` runs (building or serving). -/
+  serving? : Option Bool := none
+  /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
+  building? : Option Bool := none
+  /-- Exit code of the last finished blueprint build. -/
+  exit? : Option (Option UInt32) := none
+  /-- `<outDir>/index.html` exists. -/
+  outExists? : Option Bool := none
+  /-- A blueprint build finished (once per run: its `seq`). -/
+  finished? : Option BlueprintFinished := none
+  /-- The workspace has a LaTeX blueprint (leanblueprint's layout,
+  `Workspace.latexBlueprint?`) and no Verso one. -/
+  latex? : Option Bool := none
+deriving Repr, BEq, Inhabited
+
+/-- The blueprint as the reducer sees it (`State.blueprint`, mirrored by
+`BlueprintUpdate`). -/
+structure BlueprintState where
+  /-- The workspace has a Verso blueprint. -/
+  detected : Bool := false
+  /-- The workspace has a LaTeX blueprint (leanblueprint) and no Verso one: IDEiL does not build
+  it (`latexMsg`); its Blueprint commands take the site generated from the compiled code. -/
+  latex : Bool := false
+  /-- Its `_out/site/html-multi` directory (empty when none). -/
+  outDir : String := ""
+  /-- The preview server's URL while it runs. -/
+  url? : Option String := none
+  /-- `vbp build --serve` runs (building or serving). -/
+  serving : Bool := false
+  /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
+  building : Bool := false
+  /-- Exit code of the last finished blueprint build. -/
+  lastExit? : Option UInt32 := none
+  /-- `<outDir>/index.html` exists. -/
+  outExists : Bool := false
+  /-- Whether the site is up to date with its sources (`RunBlueprintFresh`). -/
+  freshness : Freshness := .unknown
+  /-- The last finished build the bridge reported (the reducer acts on a new `seq`). -/
+  finished? : Option BlueprintFinished := none
+  /-- The status item's freshness suffix (`stale: Cayley, Main`, `rebuilding`, …). -/
+  freshLabel : String := ""
+deriving Repr, BEq, Inhabited
+
+namespace BlueprintState
+
+/-- Apply a mirror update. -/
+def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
+  { b with detected := u.detected?.getD b.detected, outDir := u.outDir?.getD b.outDir,
+           url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,
+           building := u.building?.getD b.building, lastExit? := u.exit?.getD b.lastExit?,
+           outExists := u.outExists?.getD b.outExists, latex := u.latex?.getD b.latex,
+           finished? := u.finished?.orElse fun _ => b.finished? }
+
+/-- What the Blueprint commands say on a workspace with a LaTeX blueprint (`latex`). -/
+def latexMsg : String :=
+  "This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it"
+
+/-- `latexMsg` as the trust prompt's first lines (a dialog line holds about 55 characters). -/
+def latexWhy : Array String :=
+  #["This project has a LaTeX blueprint (leanblueprint);", "IDEiL does not build it."]
+
+/-- The server's port (`8123` for `http://localhost:8123/`), read from its URL. -/
+def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>
+  match u.splitOn "://" with
+  | [_, rest] => match ((rest.splitOn "/").headD "").splitOn ":" with
+    | [_, p] => p.toNat?
+    | _ => none
+  | _ => none
+
+end BlueprintState
+
+end Ideil.UI

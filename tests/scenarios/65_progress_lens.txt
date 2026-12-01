@@ -1,4 +1,4 @@
-# WP3-U4: the error lens (IDEIL_ERROR_LENS=on): the first line of a line's most severe
+# The error lens (IDEIL_ERROR_LENS=on): the first line of a line's most severe
 # diagnostic, italic in the severity colour, two cells after the text; the palette's
 # "View: Toggle Error Lens" removes it. Then the progress bar: `▎` in the marker cell from the
 # elaborating line down and `embedded ⟳ L<n>` while the engine is busy, gone when idle.
@@ -7,7 +7,7 @@ env IDEIL_ERROR_LENS=on
 timeout 60
 write $TMP/lens.lean theorem s : True := sorry\ntheorem u (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  constructor\n  · exact hp\n
 open $TMP/lens.lean 100x24
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_row 0 ^.  1 Wtheorem s : True := sorry  declaration uses .sorry.$
 expect_row 1 ^.  2 Etheorem u .* := by  unsolved goals$
 expect_cell_re 0 declaration italics=true fg=brown
@@ -26,5 +26,5 @@ copy $FIXTURES/slow.lean $TMP/slow.lean
 open $TMP/slow.lean 100x24
 expect_row -1 embedded ⟳ L\d+
 expect_cell_re 5 ▎ fg=brown
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_not ▎

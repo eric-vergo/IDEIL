@@ -1,0 +1,19 @@
+# A project on another toolchain (scripts/gui-smoke.sh flow other_toolchain): gui-drive.sh runs a hidden ideil-gui on
+# Oldtc/Outline.lean of a copy of tests/fixtures/oldtc (Lean 4.34.1: the external engine, that toolchain's plain
+# `lean --server`). The engine item names the route and the toolchain, the one-time banner says what works and what
+# needs a project on Lean 4.36.0 or lean-beam, and a feature this route does not have (the scratchpad, which needs
+# lean-beam) says so, naming the project's toolchain, instead of failing. Each step is checked by an `expect`.
+resize 140 36
+expect 180000 engine ~ external idle
+expect 30000 engine ~ [v4.34.1 · Lean server]
+expect 30000 message ~ Lean v4.34.1 project, on its own Lean server
+shot other_tc_banner.png
+menu Lean Scratchpad
+expect 5000 panel ~ scratch
+type #eval 1
+mouse press @panel.button:Run
+mouse release @panel.button:Run
+expect 30000 scratchrows ~ needs lean-beam
+expect scratchrows ~ this project uses Lean v4.34.1
+shot other_tc_scratch.png
+quit

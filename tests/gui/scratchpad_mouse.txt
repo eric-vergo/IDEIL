@@ -1,0 +1,30 @@
+# Mouse-only proof (scripts/gui-smoke.sh r14): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# the supervised engine: the embedded one refuses `#eval` here) on a copy of tests/fixtures/ok.lean with IDEIL_SCRATCH_HISTORY pointing at a seeded
+# history file (`#check Nat.add_comm`, then `#eval 2 + 2` as the newest entry). Lean ▸ Scratchpad shows the
+# panel's Scratchpad tab with its Run, Clear and History buttons and the input; the click on History
+# opens the history pick (newest first); the click on its first row puts `#eval 2 + 2` in the input; the click
+# on Run evaluates it in the file's context (`› #eval 2 + 2` then `✓ 4`); the click on Clear empties
+# the rows. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps, pressed on the pixel chrome's named
+# targets (`panel.button:*`, `pick.row:0`); each step's effect is checked by an `expect` on its probe.
+resize 140 40
+expect 60000 engine ~ idle
+menu Lean Scratchpad
+expect 5000 panel ~ scratch
+shot scratchpad_open.png
+mouse press @panel.button:History
+mouse release @panel.button:History
+expect 5000 overlay ~ Scratchpad history
+shot scratchpad_history.png
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 5000 scratch = #eval 2 + 2
+shot scratchpad_filled.png
+mouse press @panel.button:Run
+mouse release @panel.button:Run
+expect 30000 scratchrows ~ cmd: #eval 2 + 2 / ok: 4
+shot scratchpad_result.png
+mouse press @panel.button:Clear
+mouse release @panel.button:Clear
+expect 5000 scratchrows !~ cmd:
+shot scratchpad_cleared.png
+quit

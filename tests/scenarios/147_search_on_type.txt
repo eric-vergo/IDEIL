@@ -1,0 +1,25 @@
+# Find in Files searches as you type (VS Code's search.searchOnType, 300 ms after the last key):
+# the query box stays open while the Search tab lists the hits; Enter closes the box; an empty box
+# clears the list; Replace in Files never searches by itself. Same files as 66_find_in_files.
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean def needle := 1\n-- needle here\n
+write $TMP/proj/sub/b.lean theorem t : needle = 1 := rfl\n
+write $TMP/proj/c.txt one Needle\r\ntwo needle\r\n
+open $TMP/proj/a.lean 100x30
+expect_row -1 Ln 1, Col 1
+key A-F
+expect Find in Files \(Enter searches, Esc cancels\)
+type needle
+sleep 1500
+expect Find in Files \(Enter searches, Esc cancels\)
+expect \[Search \(5\)\]
+expect sub/b\.lean:1:13  theorem t : needle = 1 := rfl
+# an empty box clears the list
+type <Backspace><Backspace><Backspace><Backspace><Backspace><Backspace>
+sleep 1000
+expect \[Search\]
+expect_not sub/b\.lean:1:13
+# a new query typed and Enter at once: searched without the wait, the box closed
+type needle<Enter>
+expect \[Search \(5\)\]
+expect_not Find in Files \(Enter searches, Esc cancels\)

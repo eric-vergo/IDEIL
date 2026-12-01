@@ -1,0 +1,11 @@
+# CRLF files. End must stop before the CR, and typing at the end of a line must
+# not split the CRLF pair. The CR is not an ordinary character: End lands before it
+# (not Col 12), and the save writes no stray CR and no mixed line endings.
+write $TMP/crlf.lean def a := 1\r\ndef b := 2\r\n
+open $TMP/crlf.lean
+key End
+expect Ln 1, Col 11
+type 0
+key C-s
+expect Saved
+assert_file $TMP/crlf.lean def a := 10\r\ndef b := 2\r\n

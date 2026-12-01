@@ -1,0 +1,13 @@
+# An exception while handling one message (here the blueprint hook, made to
+# throw by IDEIL_FAULT=blueprint-throws) is reported on the status line and the app goes on: later
+# menu items still work and the app quits by itself (the run fails on a hang: gui-drive's timeout).
+resize 140 40
+expect file ~ A.lean
+menu Blueprint Open
+expect 10000 message ~ Internal error
+menu View Toggle Sidebar
+wait 500
+probe sidebar
+menu Blueprint Build
+expect 10000 message ~ Internal error
+quit

@@ -1,14 +1,35 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.IO
 import Ideil.Project.Workspace
 import Ideil.UI.FileTree
+import Ideil.Project.Ignore
+import Ideil.Core.Path
+import Std.Data.HashSet
+import Ideil.Project.ConfigDir
 
 /-!
-# File system side of the file tree and quick open (WP2-P6)
+# File system side of the file tree and quick open
 
 Directory listings for the sidebar (`listEntries`), the workspace scan for quick open
-(`walk`), the tree root for a file (`rootFor`) and the recent-files list. All through
-`Ideil.Rt.IO` (no `IO.FS`). The shell runs `listEntries`/`walk` in tasks (`App.runCmds`, jobs
-`AppJob.listDir`/`scanWorkspace`) and feeds the answers back as `Event.app`.
+(`walk`), the tree root for a file (`rootFor`), the recent-files and recent-projects lists, and
+the Explorer's delete to the Trash. All through `Ideil.Rt.IO` (no `IO.FS`). The shell runs
+`listEntries`/`walk` in tasks (`App.runCmds`, jobs `AppJob.listDir`/`scanWorkspace`) and feeds the
+answers back as `Event.app`.
+
+## Main definitions
+
+* `listEntries`, `walk`, `walkCapped`, `walkEntry`, `insideReal`, `quickOpenRules`: the tree and
+  quick open.
+* `walkWith` (`WalkRules`, `WalkLinks`, `walkEntryWith`, `underGit`, `depthFirstLt`): the one tree
+  walk every recursive walk of the product goes through.
+* `rootFor`, `rootOfDir`: the tree root of a file or folder.
+* `readRecent`, `addRecent`, `readProjects`, `addProject`: the recent lists, saved under
+  `~/.config/ideil/` (`recent`, `projects`).
+* `trash`, `trashWith`: the Explorer's delete to the Trash, which never deletes for good;
+  `moveToTrashWith`: to the Trash when there is one, else for good.
 -/
 
 namespace Ideil.Project.Tree
@@ -23,40 +44,212 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
   for n in names do
     if FileTree.ignored.contains n then continue
     let d ← Ideil.Rt.IO.isDir (dir / n)
-    if !d && FileTree.hiddenFile n then continue  -- F1b (QA4-01, QA5-12)
+    -- a hidden file (build output, recovery file) is left out; directories stay
+    if !d && FileTree.hiddenFile n then continue
     out := out.push (n, d)
   return FileTree.sortEntries out
 
-/-- Files under `root` as paths relative to it, depth-first in listing order, skipping
-`ignore` names; at most `cap` files and `depthCap` directory levels (symlink loops end
-there). The second component says whether the cap was hit. -/
-partial def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
-    (cap : Nat := 20000) (depthCap : Nat := 12) : IO (Array String × Bool) := do
+/-- Whether the real path `real` is the workspace's real path `rootReal` or lies below it (a
+textual test on fully resolved paths, so `..` and links cannot appear in either;
+`Ideil.Core.Path.within`). -/
+def insideReal (rootReal real : String) : Bool := Ideil.Core.Path.within rootReal real
+
+/-- Whether the real path `real`, inside the workspace's real path `rootReal`, lies in a
+repository's `.git` folder there: a component of `real` below `rootReal` is `.git`. Git's own
+files are never listed, searched or rewritten through a link (`walkEntry`, `Search.replaceOnDisk`);
+a link into `.lake` (a package) is followed as any other. -/
+def underGit (rootReal real : String) : Bool :=
+  real != rootReal &&
+    ((real.drop (Ideil.Core.Path.withSlash rootReal).length).toString.splitOn "/").contains ".git"
+
+/-- What the workspace scan does with one entry of a listed directory (`walkEntry`). -/
+inductive WalkEntry where
+  /-- A real directory: descend into it. -/
+  | dir
+  /-- A file, or a symbolic link whose target, fully resolved, is a file inside the workspace:
+  list it. -/
+  | file
+  /-- A symbolic link whose target, fully resolved, is the directory `real` inside the workspace:
+  descend into it under the link's path, unless that real directory was walked already. -/
+  | linkDir (real : String)
+  /-- Leave it out: a link whose target is outside the workspace, in a repository's `.git` folder
+  inside it (`underGit`), dangling or part of a link cycle, and anything that is neither a file
+  nor a directory. -/
+  | skip
+  deriving BEq, Repr, Inhabited
+
+/-- How the workspace scan treats the entry `p` (`WalkEntry`): a real file or directory by
+`lstat`; a symbolic link by its target's real path at the time of the call (every link along it
+resolved), which must be `rootReal` or lie below it, and not in a repository's `.git` folder there
+(`underGit`). -/
+def walkEntry (rootReal : String) (p : System.FilePath) : IO WalkEntry := do
+  match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
+  | none => pure .skip
+  | some st =>
+    match st.kind with
+    | .dir => pure .dir
+    | .file => pure .file
+    | .other => pure .skip
+    | .link =>
+      match ← ConfigDir.realPath? p.toString with
+      | none => pure .skip
+      | some real =>
+        if insideReal rootReal real && !underGit rootReal real then
+          match ← (try some <$> Ideil.Rt.IO.stat real catch _ => pure none) with
+          | some { kind := .dir, .. } => pure (.linkDir real)
+          | some { kind := .file, .. } => pure .file
+          | _ => pure .skip
+        else pure .skip
+
+/-- What a walk does with symbolic links (`WalkRules.links`). -/
+inductive WalkLinks where
+  /-- Follow a link whose target, fully resolved, lies inside the root (`walkEntry`): a linked
+  folder is walked under the link's path unless its real folder was walked already, a linked file
+  is listed. The workspace scan's rule. -/
+  | inside
+  /-- List a link to a file inside the root (`walkEntry`); never descend into a link to a
+  folder. -/
+  | files
+  /-- Leave every link out (`lstat` only). -/
+  | none
+  deriving BEq, Repr, Inhabited
+
+/-- The rules of one tree walk (`walkWith`). Whatever they say, an entry named `.git` is never
+entered, nothing outside the root is listed, a link cycle ends and the walk is bounded. -/
+structure WalkRules where
+  /-- Entries with this name are left out before anything is read about them. -/
+  skipName : String → Bool := fun _ => false
+  /-- Entries left out by their path relative to the root and whether they are a folder (the
+  ignore files' rules), after their kind is known. -/
+  skip : String → Bool → Bool := fun _ _ => false
+  /-- Files listed, by name. -/
+  keepFile : String → Bool := fun _ => true
+  /-- What is done with symbolic links. -/
+  links : WalkLinks := .inside
+  /-- At most this many files are listed (the walk then stops and says so). -/
+  cap : Nat := 20000
+  /-- At most this many entries are looked at in all, folders, links and entries left out
+  included (the walk then stops and says so); a folder's listing reads no more names than are
+  left of this budget, so one huge folder costs no more than it. -/
+  entryCap : Nat := 200000
+  /-- Folders deeper than this many levels below the root are not entered. -/
+  depthCap : Nat := 12
+
+/-- How `walkWith` treats the entry `p` under the link rule `links`: `walkEntry` for `inside`;
+for the others a real file or directory by `lstat`, and a link as `walkEntry` says when `files`
+lists a linked file, else left out. -/
+def walkEntryWith (links : WalkLinks) (rootReal : String) (p : System.FilePath) :
+    IO WalkEntry := do
+  if links == .inside then return ← walkEntry rootReal p
+  match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
+  | some { kind := .dir, .. } => pure .dir
+  | some { kind := .file, .. } => pure .file
+  | some { kind := .link, .. } =>
+    if links == .files then
+      return if (← walkEntry rootReal p) == .file then .file else .skip
+    pure .skip
+  | _ => pure .skip
+
+/-- **The one tree walk of the product**: the files under `root` as paths relative to it, by the
+rules `r`; the second component says whether the cap was hit. Every recursive walk of IDEiL's
+folders goes through it (the reach gate, `lake exe ideil-reach check`, fails on a declaration
+that lists a folder and is not named in its lists).
+
+The real directories come first, depth-first in listing order (a folder's files before its
+subfolders); then the symbolic links to directories found on the way, in the order found (a
+folder reached through one may hold more). A link is followed only when its target, fully
+resolved, lies inside the root and not in a repository's `.git` there (`walkEntry`), and each
+real directory is walked once (the set of real paths walked), so a link cycle, a link to an
+ancestor and two links to one folder all end, and a folder that is walked for real is not listed
+again under a link's path. An entry named `.git` is never entered. Nothing outside the root is
+listed. The work is bounded by `r.entryCap` entries looked at, however they are spread over the
+folders: when it is reached, or a listing had more names than were left of it, the walk stops
+and says so (the second component). -/
+partial def walkWith (root : System.FilePath) (r : WalkRules := {}) :
+    IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
   let truncated ← IO.mkRef false
-  let rec go (dir : System.FilePath) (rel : String) (depth : Nat) : IO Unit := do
-    if depth > depthCap || (← truncated.get) then return
-    let names ← try Ideil.Rt.IO.listDir dir catch _ => pure #[]
+  let walked ← IO.mkRef (Std.HashSet.emptyWithCapacity : Std.HashSet String)
+  -- the entries looked at so far (`WalkRules.entryCap`)
+  let seen ← IO.mkRef 0
+  -- links to directories not yet followed: (path, relative path, real path, depth)
+  let links ← IO.mkRef (#[] : Array (System.FilePath × String × String × Nat))
+  let rootReal ← ConfigDir.canonical root.toString
+  let rec go (dir : System.FilePath) (rel real : String) (depth : Nat) : IO Unit := do
+    if depth > r.depthCap || (← truncated.get) || (← walked.get).contains real then return
+    walked.modify (·.insert real)
+    let left := r.entryCap - min r.entryCap (← seen.get)
+    let (names, more) ← try Ideil.Rt.IO.listDirMax dir left catch _ => pure (#[], false)
+    seen.modify (· + names.size)
+    if more then truncated.set true
     let mut dirs : Array String := #[]
     for n in names do
-      if ignore.contains n then continue
-      let r := if rel.isEmpty then n else rel ++ "/" ++ n
-      if ← Ideil.Rt.IO.isDir (dir / n) then dirs := dirs.push n
-      else if FileTree.hiddenFile n then continue  -- F1b (QA4-01): quick open skips them too
-      else
-        if (← acc.get).size ≥ cap then
+      if n == ".git" || r.skipName n then continue
+      let rp := if rel.isEmpty then n else rel ++ "/" ++ n
+      let e ← walkEntryWith r.links rootReal (dir / n)
+      if e == .skip then continue
+      if r.skip rp (e != .file) then continue
+      match e with
+      | .dir => dirs := dirs.push n
+      | .linkDir t => links.modify (·.push (dir / n, rp, t, depth + 1))
+      | _ =>
+        if !r.keepFile n then continue
+        if (← acc.get).size ≥ r.cap then
           truncated.set true
           return
-        acc.modify (·.push r)
+        acc.modify (·.push rp)
     for n in dirs do
-      go (dir / n) (if rel.isEmpty then n else rel ++ "/" ++ n) (depth + 1)
-  go root "" 0
+      let rp := if rel.isEmpty then n else rel ++ "/" ++ n
+      go (dir / n) rp (Ideil.Core.Path.withSlash real ++ n) (depth + 1)
+  go root "" rootReal 0
+  -- the links, in the order found; `go` may add more while this runs
+  let rec follow (i : Nat) : IO Unit := do
+    let some (p, rp, t, d) := (← links.get)[i]? | return
+    go p rp t d
+    follow (i + 1)
+  follow 0
   return (← acc.get, ← truncated.get)
+
+/-- The order of a depth-first walk that visits each folder's entries by name, files and folders
+interleaved: `a/x` before `a.html` before `b` (component by component). For callers whose answer
+kept that order before they went through `walkWith`. -/
+def depthFirstLt (a b : String) : Bool :=
+  let rec go : List String → List String → Bool
+    | [], [] => false
+    | [], _ :: _ => true
+    | _ :: _, [] => false
+    | x :: xs, y :: ys => if x == y then go xs ys else x < y
+  go (a.splitOn "/") (b.splitOn "/")
+
+/-- Files under `root` as paths relative to it, skipping `ignore` names; at most `cap` files and
+`depthCap` directory levels. The second component says whether the cap was hit. The workspace
+scan (Go to File, Find and Replace in Files, the sorry scan): `walkWith` following links inside
+the workspace, hidden files left out, `rules` (the ignore files) applied. -/
+def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
+    (cap : Nat := 20000) (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) :
+    IO (Array String × Bool) :=
+  walkWith root
+    { skipName := (ignore.contains ·)
+      skip := fun rp isDir => !rules.isEmpty && Ignore.ignored rules rp isDir
+      keepFile := (!FileTree.hiddenFile ·)  -- quick open skips hidden files too
+      links := .inside, cap, depthCap }
 
 /-- `walkCapped` without the truncation flag. -/
 def walk (root : System.FilePath) (ignore : List String := FileTree.ignored) (cap : Nat := 20000)
-    (depthCap : Nat := 12) : IO (Array String) :=
-  return (← walkCapped root ignore cap depthCap).1
+    (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) : IO (Array String) :=
+  return (← walkCapped root ignore cap depthCap rules).1
+
+/-- Quick open's rules for `root`: `Ignore.defaults`, then the root's `.gitignore` and
+`.git/info/exclude` (VS Code's `search.useIgnoreFiles`); `IDEIL_QUICKOPEN_IGNORED=show` lists
+everything. Each is read as a control file (`Rt.IO.readControl`: a regular file, never through a
+symbolic link, at most 1 MiB), so a folder's `.gitignore` that links out of it reads nothing
+outside the folder. -/
+def quickOpenRules (root : System.FilePath) : IO (Array Ignore.Rule) := do
+  if (← IO.getEnv "IDEIL_QUICKOPEN_IGNORED") == some "show" then return #[]
+  let rd (f : System.FilePath) : IO String :=
+    try Ideil.Rt.IO.readControlText f (1024 * 1024) catch _ => pure ""
+  return Ignore.defaults ++ Ignore.parse (← rd (root / ".gitignore")) ++
+    Ignore.parse (← rd (root / ".git" / "info" / "exclude"))
 
 /-- The tree root for `file`: its Lake workspace root, else its directory (absolute). Without
 a file: the working directory. -/
@@ -65,46 +258,53 @@ def rootFor (file? : Option System.FilePath) : IO System.FilePath := do
   match file? with
   | none => return cwd
   | some f =>
-    let abs := FileTree.absOf cwd f
+    let abs := Ideil.Core.Path.absOf f cwd
     match ← (try Ideil.Project.find? abs catch _ => pure none) with
-    | some w => return FileTree.normPath w.root
+    | some w => return Ideil.Core.Path.normPath w.root
     | none => return abs.parent.getD cwd
 
 /-! ## Recent files (`~/.config/ideil/recent`, newest first, 20 paths) -/
 
+/-- The most entries a recent list keeps (files and projects). -/
 def recentMax : Nat := 20
 
-/-- F (QA6-506): set by the test executables (they run `IdeilGui.run` / the TUI loop in-process
+/-- Set by the test executables (they run `IdeilGui.run` / the TUI loop in-process
 and cannot set `IDEIL_RECENT=off` for themselves): no recent file is read or written. -/
 initialize recentDisabled : IO.Ref Bool ← IO.mkRef false
+
+/-- The recent-files file for an `IDEIL_RECENT` value and `$HOME`: `off` and an **empty value**
+disable it (unlike the other settings files, `Project/ConfigDir.lean`). -/
+def recentFileFor (env home : Option String) : Option System.FilePath :=
+  ConfigDir.resolve env home "recent" (emptyIsOff := true)
+
+/-- `recentFileFor` in the settings directory `dir` (`ConfigDir.dir`). -/
+def recentFileIn (env : Option String) (dir : Option System.FilePath) :
+    Option System.FilePath :=
+  ConfigDir.resolveIn env dir "recent" (emptyIsOff := true)
 
 /-- `IDEIL_RECENT` overrides the file (`off` disables it, as the pty harness does). -/
 def recentFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  match ← IO.getEnv "IDEIL_RECENT" with
-  | some "off" => return none
-  | some p => if p.isEmpty then return none else return some p
-  | none =>
-    match ← IO.getEnv "HOME" with
-    | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "recent")
-    | none => return none
+  return recentFileIn (← IO.getEnv "IDEIL_RECENT") (← ConfigDir.dir)
 
-/-- F-1 (QA6-117): a path in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`,
+/-- Whether `p` is in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`,
 `/var/folders`): test runs and scratch copies, not worth a "recent" entry. -/
 def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
   let s := p.toString
-  -- F-1 (QA7-113): the temporary directory itself too (a launch in `/tmp`)
+  -- the temporary directory itself too (a launch in `/tmp`)
   let under (d : String) := !d.isEmpty &&
-    (s.startsWith (if d.endsWith "/" then d else d ++ "/") || s == (if d.endsWith "/" then d.dropEnd 1 else d))
+    (s.startsWith (Ideil.Core.Path.withSlash d) ||
+      s == (if d.endsWith "/" then d.dropEnd 1 else d))
   under "/tmp" || under "/private/tmp" || under "/var/folders" || under "/private/var/folders" ||
     (tmpdir.map under).getD false
 
 /-- The recent list of earlier sessions, without temporary paths and files that no longer exist
-(F-1, QA6-117; this session's own opens stay listed, `addRecent`). -/
+(this session's own opens stay listed, `addRecent`). -/
 def readRecent : IO (Array System.FilePath) := do
   let some f ← recentFile | return #[]
   try
-    let t ← Ideil.Rt.IO.readFile f
+    let some t ← ConfigDir.readText? f ConfigDir.smallCap "the recent files start empty"
+      | return #[]
     let tmp ← IO.getEnv "TMPDIR"
     let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
     let xs ← xs.filterM fun p => do
@@ -117,46 +317,41 @@ def readRecent : IO (Array System.FilePath) := do
 def pushRecent (xs : Array System.FilePath) (p : System.FilePath) : Array System.FilePath :=
   (#[p] ++ xs.filter (· != p)).extract 0 recentMax
 
-/-- WP4-W1: write a path list (one per line) to `f`; errors are ignored. -/
+/-- Write a path list (one per line) to `f`; errors are ignored. -/
 def writeList (f : System.FilePath) (xs : Array System.FilePath) : IO Unit := do
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
-  catch _ => pure ()
+  discard <| ConfigDir.writeText f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
 
-/-- WP4-W1: write the recent-files list as given (factored out of `addRecent`; a forgotten
-entry). -/
+/-- Write the recent-files list as given (for `addRecent`, and to forget an entry). -/
 def writeRecent (xs : Array System.FilePath) : IO Unit := do
   if let some f ← recentFile then writeList f xs
 
 /-- Record an opened file (absolute path); returns the new list. Errors are ignored. -/
-def addRecent (xs : Array System.FilePath) (p : System.FilePath) : IO (Array System.FilePath) := do
+def addRecent (xs : Array System.FilePath) (p : System.FilePath) :
+    IO (Array System.FilePath) := do
   let xs := pushRecent xs p
   writeRecent xs
   return xs
 
-/-! ## Recent projects (WP4-W1: `~/.config/ideil/projects`, newest first, 20 folders) -/
+/-! ## Recent projects (`~/.config/ideil/projects`, newest first, 20 folders) -/
 
 /-- The recent-projects file. `IDEIL_RECENT` governs it too: `off` disables it, a path puts it
 next to that file (its sibling `projects`); `recentDisabled` (the test executables) too. -/
+def projectsFileFor (env home : Option String) : Option System.FilePath :=
+  (recentFileFor env home).map fun f => (f.parent.getD ".") / "projects"
+
+/-- The recent-projects file in use (`none`: off, or `recentDisabled` is set). -/
 def projectsFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  match ← IO.getEnv "IDEIL_RECENT" with
-  | some "off" => return none
-  | some p =>
-    if p.isEmpty then return none
-    return some (((p : System.FilePath).parent.getD ".") / "projects")
-  | none =>
-    match ← IO.getEnv "HOME" with
-    | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "projects")
-    | none => return none
+  return (recentFileIn (← IO.getEnv "IDEIL_RECENT") (← ConfigDir.dir)).map fun f =>
+    (f.parent.getD ".") / "projects"
 
 /-- The recent projects of earlier sessions: existing directories only, no temporary paths, at
 most `recentMax`. -/
 def readProjects : IO (Array System.FilePath) := do
   let some f ← projectsFile | return #[]
   try
-    let t ← Ideil.Rt.IO.readFile f
+    let some t ← ConfigDir.readText? f ConfigDir.smallCap "the recent projects start empty"
+      | return #[]
     let tmp ← IO.getEnv "TMPDIR"
     let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
     let xs ← xs.filterM fun p => do
@@ -172,7 +367,8 @@ def writeProjects (xs : Array System.FilePath) : IO Unit := do
     writeList f (xs.filter (!isTempPath tmp ·))
 
 /-- Record a workspace folder (absolute); returns the new list. Errors are ignored. -/
-def addProject (xs : Array System.FilePath) (p : System.FilePath) : IO (Array System.FilePath) := do
+def addProject (xs : Array System.FilePath) (p : System.FilePath) :
+    IO (Array System.FilePath) := do
   let xs := pushRecent xs p
   writeProjects xs
   return xs
@@ -180,9 +376,72 @@ def addProject (xs : Array System.FilePath) (p : System.FilePath) : IO (Array Sy
 /-- The workspace root for folder `d`: its Lake workspace (`Workspace.find?`, which starts at
 `d` itself), else `d`; absolute and normalised. -/
 def rootOfDir (d : System.FilePath) : IO System.FilePath := do
-  let abs := FileTree.absOf (← IO.currentDir) d
+  let abs := Ideil.Core.Path.absOf d (← IO.currentDir)
   match ← (try Ideil.Project.find? abs catch _ => pure none) with
-  | some w => return FileTree.normPath w.root
+  | some w => return Ideil.Core.Path.normPath w.root
   | none => return abs
+
+/-- Whether an Explorer delete goes to a Trash, for an `IDEIL_TRASH` value `t`: `<dir>` (tests)
+that directory, `off` (the test harnesses: the user's Trash is under HOME) nowhere (deleted for
+good), else macOS's `/usr/bin/trash` when there is one. -/
+def trashAvailableWith (t : Option String) : IO Bool := do
+  match t with
+  | some "off" => return false
+  | some d => if d.isEmpty then System.FilePath.pathExists "/usr/bin/trash" else return true
+  | none => System.FilePath.pathExists "/usr/bin/trash"
+
+/-- `trashAvailableWith` for the process environment's `IDEIL_TRASH`. -/
+def trashAvailable : IO Bool := do trashAvailableWith (← IO.getEnv "IDEIL_TRASH")
+
+/-- The `n`-th name an item called `name` may take in a Trash folder, as macOS's Trash keeps two
+items of one name: `name` itself first (`n = 1`), then `name 2`, `name 3`, … with the number before
+the extension (`a.lean`, `a 2.lean`); a name that starts with its only dot (`.hidden`) has no
+extension. -/
+def trashName (name : String) (n : Nat) : String :=
+  if n ≤ 1 then name else
+  let f : System.FilePath := name
+  match f.fileStem, f.extension with
+  | some stem, some ext => s!"{stem} {n}.{ext}"
+  | _, _ => s!"{name} {n}"
+
+/-- The most names `trashWith` tries in a Trash folder before it gives up. -/
+def trashNameTries : Nat := 10000
+
+/-- Move `p` to the Trash (`t`: the `IDEIL_TRASH` value): into that directory under the first free
+name (`trashName`: an item already there is never replaced), else with macOS's `/usr/bin/trash`.
+Never deletes anything for good: without a Trash (`trashAvailableWith`), or when the move fails,
+this throws and `p` stays where it was. -/
+def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
+  if !(← trashAvailableWith t) then throw (IO.userError "there is no Trash")
+  if let some d := t.filter (!·.isEmpty) then
+    let name := p.fileName.getD "item"
+    for n in [1:trashNameTries + 1] do
+      let dst := (d : System.FilePath) / trashName name n
+      -- taken by anything, a dangling link included: the move is exclusive, so a name taken
+      -- meanwhile is never replaced
+      if (← try discard <| Ideil.Rt.IO.lstat dst; pure true catch _ => pure false) then continue
+      try Ideil.Rt.IO.renameExclusive p dst; return
+      catch e => match e with
+        | .alreadyExists .. => continue
+        | _ => throw e
+    throw (IO.userError s!"the Trash folder {d} has no free name for {name}")
+  let trash : Ideil.Rt.IO.SpawnArgs :=
+    { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }
+  let some o ← Ideil.Rt.IO.runUngated trash
+      (timeoutMs? := some 30000) (pollMs := 20)
+    | throw (IO.userError "trash timed out")
+  if o.exitCode != 0 then throw (IO.userError s!"trash: {(o.stdout ++ o.stderr).trimAscii}")
+
+/-- `trashWith` for the process environment's `IDEIL_TRASH`. -/
+def trash (p : System.FilePath) : IO Unit := do trashWith (← IO.getEnv "IDEIL_TRASH") p
+
+/-- Move `p` to the Trash when there is one (`trashAvailableWith`; `t`: the `IDEIL_TRASH`
+value), else delete it for good with `Ideil.Rt.IO.removeAll`, which never follows a symbolic
+link out of it. `true`: it went to a Trash. For callers that asked the user for either; the
+Explorer's Delete asks again before a permanent delete when the Trash fails (`trashWith`). -/
+def moveToTrashWith (t : Option String) (p : System.FilePath) : IO Bool := do
+  if !(← trashAvailableWith t) then Ideil.Rt.IO.removeAll p; return false
+  trashWith t p
+  return true
 
 end Ideil.Project.Tree

@@ -1,4 +1,4 @@
-# P3: syntax colours at 16 colours (the harness forces IDEIL_COLORS=16, so Theme.dark16):
+# Syntax colours at 16 colours (the harness forces IDEIL_COLORS=16, so Theme.dark16):
 # keyword blue + bold, comment green, string brown (pyte's name for ANSI 33), number bright
 # green, identifiers keep the default colour. Text starts at column 6.
 write $TMP/hl.lean theorem t : True := trivial\n-- a comment\ndef s := "str" ++ toString 42\n

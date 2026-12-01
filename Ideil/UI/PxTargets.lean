@@ -1,0 +1,295 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.PxFrame
+import Ideil.UI.RunChrome
+import Ideil.UI.MathView  -- the `math:<i>` targets
+import Ideil.UI.VM.Types
+import Ideil.UI.EngineWorkers
+import Ideil.UI.PxLibrary
+import Ideil.UI.PxDialog  -- `wrapPt`, a long tooltip's lines
+
+/-!
+# Named mouse targets
+
+Every clickable chrome item's rectangle in window points, by name, computed from the same placement
+functions the drawing uses (`docs/design/chrome.md`, "Named targets"). Scripts address
+items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`, `IdeilGui.Script`), the GUI
+shell resolves a name to its rectangle's centre and sends a real point event (so the point → cell
+path is the one tested), `scripts/mac-drive.sh target <name>` clicks it with real input (the targets
+file next to the geometry file), and unit tests look items up with `find?`.
+
+Names are `kind:key`; the kinds so far:
+- `card:<title|activity|sidebar|editor|panel|status>`, `tile:<tile name>`;
+- `status:<item>`: the status items by what a click does (`RunChrome.StatusHit`: `gotoLine`,
+  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `check`, `fixes`, `help`,
+  `file`, `sorries`), others `status:<n>` (their index);
+- `split.sash`, `math:<i>` (the drawn formulas in screen order).
+
+These frame-level targets are semantic (`FrameTarget`); every surface's targets follow them, in the
+order of `targets` (later entries on top). `targets` and `lines` take the frame's layout when the
+caller has it (`VM.Hit.Map`).
+-/
+
+namespace Ideil.UI.PxTargets
+
+open Ideil.Term
+
+/-- `RunChrome.StatusHit` as a target key. -/
+def hitKey : RunChrome.StatusHit → String
+  | .gotoLine =>
+    "gotoLine" | .problems => "problems" | .gitRefresh => "gitRefresh" | .lang => "lang"
+  | .blueprint => "blueprint" | .engine => "engine" | .check => "check"
+  | .fixes => "fixes" | .help => "help" | .file => "file" | .sorries => "sorries"
+
+/-- A card of the composed window. -/
+inductive Card
+  /-- The title bar card (the command bar). -/
+  | title
+  /-- The activity bar card. -/
+  | activity
+  /-- The side bar card. -/
+  | sidebar
+  /-- The editor card. -/
+  | editor
+  /-- The panel card. -/
+  | panel
+  /-- The status bar card. -/
+  | status
+deriving Repr, BEq, Inhabited
+
+/-- The cards in the targets' order. -/
+def Card.all : Array Card := #[.title, .activity, .sidebar, .editor, .panel, .status]
+
+/-- A card's rectangle. -/
+def Card.rect (p : PxLayout) : Card → PxRect
+  | .title => p.title | .activity => p.activity | .sidebar => p.sidebar | .editor => p.editor
+  | .panel => p.panel | .status => p.status
+
+/-- A frame-level target: a card, a tile of the canvas, the split's sash, a status item (what a
+click does, else its index), a drawn formula (its index in screen order). -/
+inductive FrameTarget
+  /-- A card `c` of the window. -/
+  | card (c : Card)
+  /-- The tile of the canvas called `name`. -/
+  | tile (name : String)
+  /-- The sash between the two editor groups. -/
+  | splitSash
+  /-- A status item: what a click does (`hit`), else its index `i`. -/
+  | status (hit : Option RunChrome.StatusHit) (i : Nat)
+  /-- The drawn formula with index `i` in screen order. -/
+  | math (i : Nat)
+deriving Repr, BEq, Inhabited
+
+instance : VM.Named FrameTarget where
+  name
+    | .card c => "card:" ++ (match c with
+        | .title => "title" | .activity => "activity" | .sidebar => "sidebar" | .editor => "editor"
+        | .panel => "panel" | .status => "status")
+    | .tile n => s!"tile:{n}"
+    | .splitSash => "split.sash"
+    | .status (some h) _ => s!"status:{hitKey h}"
+    | .status none i => s!"status:{i}"
+    | .math i => s!"math:{i}"
+
+/-- The cards, the named tiles and the split's sash (4 points around the border's point). -/
+def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  let mut out : VM.Hits FrameTarget := #[]
+  for c in Card.all do
+    let r := c.rect p
+    if !r.isEmpty then out := out.push (.card c, r)
+  for t in PxFrame.tiles s (l := l) do
+    if !t.name.isEmpty then out := out.push (.tile t.name, p.tileRect t)
+  -- the split's sash
+  if p.splitCol > 0 then
+    out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
+  return out
+
+/-- The status items (the status text and the items' ranges computed once for all of them); none
+while the status bar is hidden. -/
+def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  if p.statusItems.h == 0 then return #[]
+  let text := statusText s
+  let ranges := RunChrome.statusRanges s text
+  let segs := PxChrome.segments s.uiMetrics text p.statusItems p.geom.cellW PxChrome.placement
+  let mut out := #[]
+  for i in [0:segs.size] do
+    let g := segs[i]!
+    out := out.push
+      (.status (RunChrome.statusHitIn ranges text g.col) i,
+        (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
+  return out
+
+/-- The drawn formulas, `math:0` … in screen order. -/
+def mathHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  let ts := PxFrame.tiles s (l := l)
+  let ms := s.mathCellRects
+  let mut out := #[]
+  for h : i in [0:ms.size] do
+    let (x, y, w, hh) := ms[i]
+    out := out.push (.math i, PxFrame.rectPt p ts ⟨x, y, w, hh⟩)
+  return out
+
+/-- Every named target of the frame (empty without pixel geometry). Later entries are on top. -/
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some p := l.px | return #[]
+  let mut out : Array (String × PxRect) := (frameHits s l p).named
+  out := out ++ PxSide.targets s l
+  out := out ++ PxTabs.targets s l
+  out := out ++ PxGutter.targets s l
+  out := out ++ PxCrumbs.targets s l
+  out := out ++ PxInfo.targets s l
+  out := out ++ PxInfoBody.targets s l
+  out := out ++ PxPanelList.targets s l
+  out := out ++ PxImage.targets s l
+  out := out ++ PxPicker.targets s l
+  out := out ++ PxPanel.targets s l
+  out := out ++ PxScroll.targets s l
+  out := out ++ PxPick.targets s l
+  out := out ++ PxTitle.targets s l
+  out := out ++ PxTrust.targets s l
+  out := out ++ PxFind.targets s l
+  out := out ++ PxWeb.targets s l  -- the web tab's toolbar
+  out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l
+  out := out ++ PxLibrary.targets s l
+  out := out ++ PxMenu.targets s l
+  out := out ++ PxDialog.targets s l
+  out := out ++ (statusHits s p).named
+  out := out ++ (mathHits s l p).named
+  return out
+
+/-- The rectangle of target `name` in `ts` (the last one of that name). -/
+def findIn? (ts : Array (String × PxRect)) (name : String) : Option PxRect :=
+  ((ts.reverse.find? (·.1 == name))).map (·.2)
+
+/-- The rectangle of target `name` (the last one of that name). -/
+def find? (s : State) (name : String) : Option PxRect := findIn? (targets s) name
+
+/-! ### Tooltips for the icon-only controls
+
+VS Code shows an action's title in a hover after `workbench.hover.delay` (1500 ms on macOS) of the
+pointer resting on it: the hover widget (`editorHoverWidget.*`, r4, `shadow-lg`, 13 point text,
+padded 4 / 8) under the item (right of it in the activity bar). `tooltipText` names the controls
+that have no label of their own. The shell draws a frame when the delay has passed (a check per
+idle tick; no frames otherwise, `Loop.present`). -/
+
+/-- `workbench.hover.delay` on macOS. -/
+def tooltipDelay : Nat := 1500
+
+/-- The tooltip text of the target called `name` (`tooltipDelay` after the pointer rests on it);
+`none` for a target without one. The other group's web toolbar (`web:2:<action>`) has the same
+tooltips as the focused group's. -/
+def tooltipText (name : String) : Option String :=
+  let name := if name.startsWith "web:2:" then "web:" ++ (name.drop 6).toString else name
+  match name with
+  | "activity:explorer" => some "Explorer" | "activity:search" => some "Search"
+  | "activity:scm" => some "Source Control" | "activity:blueprint" => some "Blueprint"
+  | "activity:docs" => some "Documentation" | "activity:settings" => some "Manage"
+  | "title.menu" =>
+    some "Application Menu" | "title.back" => some "Go Back" | "title.forward" => some "Go Forward"
+  | "title.sidebar" => some "Toggle Primary Side Bar" | "title.panel" => some "Toggle Panel"
+  | "title.infoview" => some "Toggle Infoview"
+  | "tabs.split"
+    | "tabs.split2" =>
+    some "Split Editor Right" | "tabs.more" | "tabs.more2" => some "More Actions…"
+  | "panel.action:close" => some "Hide Panel" | "panel.action:max" => some "Maximize Panel Size"
+  | "panel.action:add" => some "New Terminal" | "panel.action:refresh" => some "Run Again"
+  | "infoview.pin" => some "Pin" | "infoview.pause" => some "Pause Updating"
+  | "side.action:newFile" => some "New File…" | "side.action:newFolder" => some "New Folder…"
+  | "side.action:refresh" => some "Refresh Explorer"
+  | "toast.close" => some "Clear Notification"
+  | "image.fit" => some "Fit to Window" | "image.actual" => some "Actual Size"
+  | "image.zoomIn" => some "Zoom In" | "image.zoomOut" => some "Zoom Out"
+  | "web:back" => some "Back" | "web:forward" => some "Forward" | "web:reload" => some "Reload"
+  | "web:lean.off" => some "No Lean declaration on this page"  -- the dimmed Lean
+  | n =>
+    if n.startsWith "tab.close:" then some "Close"
+    else if n.startsWith "toast.close:" then some "Clear Notification"
+    else if n.startsWith "panel.button:" && n != "panel.button:Cancel" then
+      some (n.drop 13).toString
+    else none
+
+/-- The hover of document `i`'s tab while it shows its check state (status bar hidden): the state
+(`TabCheck.describe`), and for the active tab what the hidden status bar said of it: the engine item
+(the engine, its state, the toolchain), the check item, the kept workers with their
+memory (`EngineWorkers.hoverText`). -/
+def tabCheckTip (s : State) (i : Nat) : Option String := do
+  let c ← s.tabCheckShown? i
+  if i != s.active || s.drawingOther then return c.describe
+  -- the check item as the bar would show it (`checkShown`: unsaved, partial)
+  let items := [s.engineLabel, checkShown s].filter (!·.isEmpty)
+  -- the workers' lines without the status item's own `Click: Restart Engine`
+  let ws := ((EngineWorkers.hoverText s).map fun t =>
+    (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []
+  return "\n".intercalate (c.describe :: items ++ ws)
+
+/-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay).
+-/
+def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
+  let (x, y) ← s.hoverPt
+  if s.nowMs < s.hoverSince + tooltipDelay || s.drag.isSome || s.overlay.isSome then none
+  let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tipOf s n).isSome
+  return ((tipOf s n).getD "", r)
+where
+  /-- `tooltipText`, the status bar's engine item (its kept workers and their memory,
+  `EngineWorkers.hoverText`, several lines), a tab's check state (`tabCheckTip`) and a toast
+  whose lines do not hold its whole message (`PxDialog.toastFull?`). -/
+  tipOf (s : State) (n : String) : Option String :=
+    if n == "status:engine" then EngineWorkers.hoverText s
+    else if n.startsWith "tab.check:2:" then
+      (n.drop 12).toString.toNat?.bind (tabCheckTip s.inactiveLook)
+    else if n.startsWith "tab.check:" then (n.drop 10).toString.toNat?.bind (tabCheckTip s)
+    -- a toast too long for the room it has: the whole message
+    else if n == "toast" || n.startsWith "toast:" then PxDialog.toastFull? s n
+    -- the branch, which the hidden status bar showed
+    else if n == "activity:scm" && !s.git.branch.isEmpty then
+      some s!"Source Control\n⑂ {s.git.branch}"
+    -- the site's freshness, which the hidden status bar showed
+    else if n == "activity:blueprint" && !s.blueprint.freshLabel.isEmpty then
+      some s!"Blueprint\n{s.blueprint.freshLabel}"
+    else tooltipText n
+
+/-- The tooltip's box and ops. The box stays inside the window: a line wider than the room it
+has (the window less 4 points each side; right of the activity bar, the room right of the control)
+is wrapped between words (`PxDialog.wrapPt`, a word wider than the room between its characters). -/
+def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some (t, r) := tooltip? s l | return #[]
+  let some p := l.px | return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let side := r.x + r.w ≤ p.activity.x + p.activity.w
+  -- the widest text that fits: the box's 8 points of padding each side and 4 of margin
+  let room := if side then p.window.w - min p.window.w (r.x + r.w + 6 + 4)
+    else p.window.w - min p.window.w 8
+  let tw := max 1 (room - min room 16)
+  -- a tooltip of several lines (the engine item's worker list) is as wide as its widest line
+  let ls := (t.splitOn "\n").toArray.flatMap fun ln =>
+    if m.widthPt 13 400 ln ≤ tw then #[ln] else PxDialog.wrapPt m ln tw
+  let w := ls.foldl (fun a ln => max a (m.widthPt 13 400 ln)) 0 + 16
+  let h := m.lineBox 13 * ls.size + 8
+  let (bx, by0) := if side then (r.x + r.w + 6, r.y + (r.h - min r.h h) / 2)
+    else
+      (max 4
+        (min (r.x + r.w / 2 - min (r.x + r.w / 2) (w / 2)) (p.window.w - min p.window.w (w + 4))),
+        r.y + r.h + 4)
+  let by0 := if by0 + h + 4 > p.window.h then r.y - min r.y (h + 4) else by0
+  let bg := match (th.get .hover).bg with | .default => th.tabActiveBg | c => c
+  let bd := match (th.get .hoverBorder).fg with | .default => th.borderLine | c => c
+  let fg := match (th.get .hover).fg with | .default => th.editor.fg | c => c
+  let box : Array ChromeOp :=
+    #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4]
+  box ++ (ls.zipIdx.map fun (ln, i) => .text (bx + 8) (by0 + 4 + i * m.lineBox 13) ln 13 fg)
+
+/-- The targets file's lines: `name x y w h` (points; names have no spaces) for the targets `ts` of
+state `s` (by default its own). -/
+def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) :
+    Array String := Id.run do
+  let some p := l.px | return #[]
+  -- the cell size and every tile (`#tile col row cols rows x y`), for `mac-drive.sh cell`
+  let mut out := #[s!"#cell {p.geom.cellW} {p.geom.cellH} {s.cols} {s.rows}"]
+  for t in PxFrame.tiles s (l := l) do
+    out := out.push s!"#tile {t.src.x} {t.src.y} {t.src.w} {t.src.h} {t.x} {t.y}"
+  return out ++ ts.map fun (n, r) => s!"{n} {r.x} {r.y} {r.w} {r.h}"
+
+end Ideil.UI.PxTargets

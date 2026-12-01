@@ -1,4 +1,4 @@
-# WP2-P2b: space and Enter finalise an exact abbreviation and are then typed (`\to ` → `→ `);
+# Space and Enter finalise an exact abbreviation and are then typed (`\to ` → `→ `);
 # Tab finalises without inserting (`\<` → `⟨`); `\\` gives a backslash.
 open $TMP/e.lean
 type -- \to x

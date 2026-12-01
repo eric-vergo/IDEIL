@@ -1,8 +1,14 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
-# Integrated terminal: reducer (WP3-T3)
+# Integrated terminal: reducer
 
 The reducer side of `Ideil/UI/Terminal.lean`. While the terminal tab is shown and the panel has
 the focus (`termCaptures`), keys go to the shell (`termKey`, called by `Update.dispatchKey`
@@ -11,8 +17,11 @@ the GUI, F6 / Shift-F6, Ctrl-Q, the toggle itself and zoom. Shell output (`termM
 emulator; the emulator's replies (DSR, DA) go straight back as `ptyInput`. `termSync` runs
 after every `update` and resizes the pty when the body size changed (window resize, header
 drag, zoom, sidebar). `toggleTerminal` (Alt-` / Ctrl-`) shows, focuses and spawns; pressed
-again while the terminal has the keys, it hides the panel. See
-`docs/decisions/WP3-T3-terminal-panel.md`.
+again while the terminal has the keys, it hides the panel.
+
+## References
+
+* `docs/design/terminal.md`: the terminal panel's design.
 -/
 
 namespace Ideil.UI
@@ -21,6 +30,7 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
+/-- `s` with the terminal state `t`. -/
 def setTerm (s : State) (t : TerminalState) : State := { s with term := t }
 
 /-- The terminal tab is on screen. -/
@@ -31,11 +41,14 @@ def termVisible (s : State) : Bool :=
 def termCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.termVisible
 
-/-- Keys the IDE keeps while the terminal has the focus. -/
-def termPassThrough (_s : State) (k : Key) (m : Mods) : Bool :=
-  m.cmd || (match KeyMap.lookup .panel (.key k m) with
+/-- Keys the IDE keeps while the terminal has the focus: every Cmd chord (the macOS app's own
+keys, and a key the menu bar took, `IdeilGui.Menu.eventOf`), and the keys of the pane moves,
+quit, the terminal toggle, zoom and the command palette (F1: VS Code's terminal leaves it to the
+app as well); everything else, Control chords included, goes to the shell. -/
+def termPassThrough (s : State) (k : Key) (m : Mods) : Bool :=
+  m.cmd || (match KeyMap.lookup .panel (.key k m) (KeyMap.macGui s.isGui) with
     | some c => [Command.focusNext, .focusPrev, .quit, .toggleTerminal, .zoomIn, .zoomOut,
-        .zoomReset].contains c
+        .zoomReset, .palette].contains c
     | none => false)
 
 /-- The working directory for a new shell: the tree's root, else the active file's directory. -/
@@ -43,14 +56,14 @@ def termCwd (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
   if p.toString.isEmpty || s.doc.path.toString == "untitled.lean" then "" else
-  ((FileTree.absOf s.tree.cwd p).parent).getD ""
+  ((Path.absOf p s.tree.cwd).parent).getD ""
 
 /-- Start a shell sized to the panel body. With the panel too small to show (fewer than 12
 rows) only a message; `termSync` starts it once the panel appears. -/
 def spawnTerminal (s : State) : State × Array Cmd :=
   let b := Terminal.bodyRect (layout s)
   if b.h == 0 || b.w == 0 then
-    ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[])
+    s.say s.panelTooSmallMsg
   else
     let t := s.term
     let cwd := s.termCwd
@@ -64,9 +77,11 @@ def toggleTerminal (s : State) : State × Array Cmd :=
   if s.termCaptures then
     ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
   else
-    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
+    let s :=
+      { s with build := { s.build with visible := true },
+               panel := { s.panel with tab := .terminal } }
     if (layout s).panel.h ≤ 1 then
-      ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[])
+      s.say s.panelTooSmallMsg
     else
     let s := { s with focus := .panel }
     if s.term.alive || s.term.spawnRequested then (s, #[]) else s.spawnTerminal
@@ -74,8 +89,8 @@ def toggleTerminal (s : State) : State × Array Cmd :=
 /-- Terminal: Kill Shell. The shell answers with `ptyExited`. -/
 def killTerminal (s : State) : State × Array Cmd :=
   if s.term.alive || s.term.spawnRequested then
-    ({ s with message := "Shell killed" }, #[.io (.ptyKill s.term.id)])
-  else ({ s with message := "No shell is running" }, #[])
+    (s.withMessage "Shell killed", #[.io (.ptyKill s.term.id)])
+  else s.say "No shell is running"
 
 /-- A key for the shell while `termCaptures` (`none` for the pass-through set). Live: back to
 the bottom and the bytes to the pty; ended: Enter starts a new shell, other keys do nothing. -/
@@ -96,23 +111,27 @@ def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   | .ptySpawned id ok err =>
     if id != t.id then some (s, #[]) else
     if ok then some (s.setTerm { t with alive := true, spawnRequested := false }, #[])
-    else some ({ s.setTerm { t with alive := false, spawnRequested := false, exit? := some 127 } with
+    else
+      some ({ s.setTerm { t with alive := false, spawnRequested := false, exit? := some 127 } with
                  message := s!"Cannot start the shell: {err}" }, #[])
   | .ptyOutput id bytes =>
     if id != t.id then some (s, #[]) else
     let (vt, replies) := (t.vt.feed bytes.data).takeReplies
-    some (s.setTerm { Terminal.clearSel t with vt, scroll := 0 },  -- F-1: output ends a selection
+    some (s.setTerm { Terminal.clearSel t with vt, scroll := 0 },  -- output ends a selection
       if replies.isEmpty then #[] else #[.io (.ptyInput t.id ⟨replies⟩)])
   | .ptyExited id code =>
     if id != t.id then some (s, #[]) else
-    some (s.setTerm { t with alive := false, spawnRequested := false, exit? := some code, scroll := 0,
+    some
+      (s.setTerm { t with alive := false, spawnRequested := false, exit? := some code, scroll := 0,
                              busy := false }, #[])
-  | .ptyBusy id b => if id != t.id then some (s, #[]) else some (s.setTerm { t with busy := b }, #[])
+  | .ptyBusy id b =>
+    if id != t.id then some (s, #[]) else some (s.setTerm { t with busy := b }, #[])
   | _ => none
 
-/-- Mouse over the terminal body: the wheel scrolls the scrollback three rows (in the alternate
-screen it sends three Up / Down keys, as xterm's alternateScroll), a left press focuses it and
-starts a selection (F-1, QA6-107), which a drag extends (also past the body's edges, clamped)
+/-- Mouse over the terminal body: the wheel scrolls the scrollback by its distance in rows
+(`State.wheelRows`; three a notch in the terminal UI, Option five times as many; in the alternate
+screen it sends that many Up / Down keys, as xterm's alternateScroll), a left press focuses it and
+starts a selection, which a drag extends (also past the body's edges, clamped)
 and the release ends. A drag that did not start in the body (the header's resize drag) goes on. -/
 def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.termVisible then none else
@@ -122,24 +141,28 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if t.selecting && (m.kind == .drag || m.kind == .release) then
     some (s.setTerm { t with selHead := cell, selecting := m.kind == .drag }, #[])
   else
-  -- F-2 (QA6-205): the blank strip left of the body (under the file tree, no region of its own)
+  -- the blank strip left of the body (under the file tree, no region of its own)
   -- belongs to the body's rows: a press there starts the selection at the row's first column
   let leftStrip := m.kind == .press && m.col < b.x && m.row ≥ b.y && m.row < b.y + b.h &&
     (s.hitAt m.col m.row).isNone
   let m := if leftStrip then { m with col := b.x } else m
   let cell : Nat × Nat := if leftStrip then (m.row - b.y, 0) else cell
   if !b.contains m.col m.row then none else
-  let wheel (up : Bool) : State × Array Cmd :=
+  -- rows of the terminal's cell height (three a notch in the terminal UI); Option multiplies
+  -- by 5, as in the editor (VS Code's `terminal.integrated.fastScrollSensitivity`)
+  let wheel : State × Array Cmd :=
+    let (d, s) := s.wheelRows .terminal m s.wheelUnit
+    let up := d < 0
     if t.vt.modes.altScreen then
-      if !(t.alive || t.spawnRequested) then (s, #[]) else
+      if !(t.alive || t.spawnRequested) || d == 0 then (s, #[]) else
       let one := Terminal.keyBytes t (if up then .up else .down) {}
-      (s, #[.io (.ptyInput t.id ⟨one ++ one ++ one⟩)])
+      let keys := (List.replicate d.natAbs one).foldl (· ++ ·) ByteArray.empty
+      (s, #[.io (.ptyInput t.id ⟨keys⟩)])
     else
-      let sc := if up then min (t.scroll + 3) t.vt.maxScroll else t.scroll - min t.scroll 3
-      (s.setTerm { Terminal.clearSel t with scroll := sc }, #[])
+      -- `scroll` counts rows up from the bottom
+      (s.setTerm { Terminal.clearSel t with scroll := wheelTo t.scroll (-d) t.vt.maxScroll }, #[])
   match m.kind with
-  | .wheelUp => some (wheel true)
-  | .wheelDown => some (wheel false)
+  | .wheelUp | .wheelDown => some wheel
   | .press =>
     if m.button == .left then
       some ({ s.setTerm { t with selAnchor? := some cell, selHead := cell, selecting := true } with
@@ -147,6 +170,7 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     else none
   -- motion and release go on (a header drag may pass over the body)
   | .drag | .release => none
+  | .wheelLeft | .wheelRight => none
 
 /-- After every update: the pty follows the body size; a shown terminal tab without a shell
 (clicked in the header, the panel grew past 12 rows) starts one, unless the last one ended
@@ -166,19 +190,34 @@ end State
 
 namespace RunTerminal
 
-/-- WP3-T3's commands; `none` for the rest. -/
+/-- The terminal commands (toggle, Kill Shell, New Shell, and Copy / Paste while the terminal has
+the focus); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleTerminal => some s.toggleTerminal
   | .killTerminal => some s.killTerminal
-  -- F-1 (QA6-107): Copy / Paste while the terminal has the focus
+  | .newTerminal =>
+    let s :=
+      { s with build := { s.build with visible := true },
+               panel := { s.panel with tab := .terminal } }
+    if (layout s).panel.h ≤ 1 then some (s.say s.panelTooSmallMsg) else
+    let s := { s with focus := .panel }
+    if s.term.alive || s.term.spawnRequested then
+      let (s, c1) := s.killTerminal
+      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
+      some (s.withMessage "New shell", c1 ++ c2)
+    else some s.spawnTerminal
+  -- Copy / Paste while the terminal has the focus
   | .copy =>
     if s.focus != .panel || !s.termVisible then none else
     let t := Terminal.selText s.term
-    if t.isEmpty then some ({ s with message := "Nothing selected in the terminal (drag to select)" }, #[])
-    else some ({ s with clipboard := t, message := s!"Copied {t.length} characters" }, #[.setClipboard t])
+    if t.isEmpty then some (s.say "Nothing selected in the terminal (drag to select)")
+    else
+      some
+        ({ s with clipboard := t, message := s!"Copied {t.length} characters" }, #[.setClipboard t])
   | .paste =>
-    if s.focus != .panel || !s.termVisible || !(s.term.alive || s.term.spawnRequested) then none else
+    if s.focus != .panel || !s.termVisible || !(s.term.alive || s.term.spawnRequested) then
+      none else
     some (s, #[.requestPaste])
   | _ => none
 

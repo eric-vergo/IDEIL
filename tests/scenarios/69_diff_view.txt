@@ -1,4 +1,4 @@
-# WP3-U7: side-by-side diff via "Compare: Active File with…" (no engine). The quick open picks
+# Side-by-side diff via "Compare: Active File with…" (no engine). The quick open picks
 # b.lean; the diff tab `a.lean ⇄ b.lean` shows the left line on the removed colour (red in 16
 # colours) and the right line on the added colour (green); Down moves to `Ln 2`; Esc closes the
 # tab without a prompt.

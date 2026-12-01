@@ -1,0 +1,25 @@
+# The status bar hidden by default, View > Status Bar and the palette command (scripts/gui-smoke.sh `status_bar`;
+# gui-drive.sh on copies of tests/fixtures/split/{a,b}.lean, IDEIL_CHROME=on, IDEIL_STATUS_BAR=off:
+# the product's default, which the harness otherwise keeps on). Hidden: no status item, the editor
+# card down to the window's margin, the tabs carry their files' check state; the menu shows the
+# bar (its items are pressable again); the palette hides it again.
+resize 1280 800 pt
+wait 1500
+expect target status:gotoLine = none
+expect target card:editor ~ 32 1028 764
+shot status_bar_hidden.png
+menu View Status Bar
+expect message ~ Status bar shown
+expect target card:editor ~ 32 1028 736
+mouse press @status:gotoLine
+mouse release @status:gotoLine
+expect overlay ~ pick
+key Esc
+wait 300
+shot status_bar_shown.png
+key F1
+type View: Toggle Status Bar Visibility
+key Enter
+expect message ~ Status bar hidden
+expect target status:gotoLine = none
+quit

@@ -1,0 +1,22 @@
+# Close Tab's [Save] on an untitled tab asks where to write it, as its Ctrl-S does, and writes
+# nothing anywhere else (no untitled-1.lean appears in the directory IDEiL was started in); the
+# answer writes the file there and the tab closes.
+timeout 10
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean 100x30
+key C-p
+type >New File
+key Enter
+expect untitled-1\.lean\*
+type def kept := 3
+key C-w
+expect Unsaved changes in untitled-1\.lean
+key Enter
+expect Save untitled-1\.lean as
+assert_no_file $ROOT/untitled-1.lean
+type $TMP/kept
+key Enter
+sleep 500
+assert_file $TMP/kept.lean def kept := 3\n
+expect_not untitled-1
+assert_no_file $ROOT/untitled-1.lean

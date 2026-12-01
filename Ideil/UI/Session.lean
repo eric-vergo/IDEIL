@@ -1,14 +1,25 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunTree
+import Ideil.UI.RunSplit
+import Ideil.Core.Num
+import Ideil.UI.Debounce
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
-# Session restore per project (round 4 W2), the reducer side
+# Session restore per project, the reducer side
 
 * `Session.ofState s`: what would be saved for the workspace root (`none` without a root): the
   text tabs with a path (not untitled, no load error, not outside the root: `roByWorkspace`),
-  their cursors and scroll, the active one, and the layout. A modified tab is saved by path; its
+  their cursors and scroll and editor group, the active one, the layout and the GUI window's
+  size. A modified tab is saved by path; its
   content comes from disk when restored (the recovery copy keeps the edits). Diff, theme, Welcome,
   image and preview tabs are never saved.
-* `State.applySession sess keepActive`: the layout first (session over the UI config), then one
+* `State.applySession sess keepActive`: the layout first (session over the UI config; the pane
+  sizes are points, the cells derived: `applySessionPrefs`), then one
   `Cmd.openFile p (goto := some ⟨line, col⟩)` per tab not already open, the active tab last
   (`goto` is always set, so the opens are not places in the Back history; a tab already open
   keeps its cursor). `keepActive`: the active tab stays active (it is re-selected last).
@@ -19,6 +30,11 @@ import Ideil.UI.RunTree
   old root's session and asks `.io (.loadSession root)`; `AppMsg.sessionLoaded` →
   `sessionLoadedMsg`; `closeWorkspace` saves first; `View: Reopen Session Tabs` re-applies the
   restored session (`sessionRestored?`, else the last saved one) for the current root.
+* Two editor groups: the session records each tab's group; at startup `splitRestored` rebuilds
+  the split, and on a later restore the first right-group tab to arrive splits the editor
+  (`takeSessionGroup`).
+
+The file format is `Ideil/UI/SessionText.lean`.
 -/
 
 namespace Ideil.UI
@@ -29,10 +45,15 @@ open Ideil.Core
 def panelTabName : PanelTab → String
   | .build => "build" | .problems => "problems" | .references => "references"
   | .terminal => "terminal" | .search => "search" | .audit => "audit"
+  | .scratch => "scratch"
+  | .sorries => "sorries"
 
+/-- The `PanelTab` a session file names (`panelTabName`'s inverse); `none` for an unknown name. -/
 def panelTabOf? : String → Option PanelTab
   | "build" => some .build | "problems" => some .problems | "references" => some .references
   | "terminal" => some .terminal | "search" => some .search | "audit" => some .audit
+  | "scratch" => some .scratch
+  | "sorries" => some .sorries
   | _ => none
 
 namespace State
@@ -44,45 +65,115 @@ def sessionKeeps (d : EditorDoc) : Bool :=
 
 end State
 
+namespace State
+
+/-- The pane sizes the session saves, in points (`Session`'s fields): with pixel chrome the panes'
+own points (where one is not known yet, its cells at the window's cell); in the terminal its cells
+at the default editor font's cell (`Session.cellW`). The panel's height only when one was chosen
+(else the panel's own rule); the split as the groups' proportions when known, else as its right
+group's width; neither while the split is at half. -/
+def sessionPanes (s : State) : Session → Session := fun sess =>
+  let p := s.prefs
+  match s.pxGeom with
+  | some g =>
+    let cw := max g.cellW 1
+    let ch := max g.cellH 1
+    let pos (n : Nat) : Option Nat := (some n).filter (· > 0)
+    { sess with
+      sidebarPt := (pos p.sidebarPt).getD (p.sidebarWidth * cw / 100)
+      infoPt := (pos p.infoPt).getD ((p.infoWidth * cw + 99) / 100)
+      panelPt := p.panelRows.map fun r =>
+        (pos p.panelPt).getD (Session.panelHead + (r - min r 1) * ch / 100)
+      splitRatio := if p.splitWidth == 0 then none else p.splitProp
+      outlinePt := (some p.outlinePt).filter (· > 0)
+      splitPt := if p.splitWidth == 0 || p.splitProp.isSome then none
+        else some ((pos p.splitPt).getD (Layout.splitPtOf p.splitWidth cw)) }
+  | none =>
+    let l := layout s
+    -- the terminal's split as drawn: the left group's cells and the right group's (its border)
+    let ratio := if l.splitBorder.isEmpty || p.splitWidth == 0 then none else
+      let ew := s.cols - min s.cols (l.sidebar.w + l.infoview.w)
+      let left := l.splitBorder.x - min l.splitBorder.x l.sidebar.w
+      some (Session.sidebarPtOfCols left, Session.splitPtOfCols (ew - min ew left))
+    { sess with
+      sidebarPt := some (Session.sidebarPtOfCols p.sidebarWidth)
+      infoPt := some (Session.infoPtOfCols p.infoWidth)
+      panelPt := p.panelRows.map Session.panelPtOfRows
+      splitRatio := ratio
+      outlinePt := (some p.outlinePt).filter (· > 0)
+      splitPt := if p.splitWidth == 0 || ratio.isSome then none
+        else some (Session.splitPtOfCols p.splitWidth) }
+
+end State
+
 /-- The session of `s` (module doc); `none` without a workspace root. -/
 def Session.ofState (s : State) : Option Session :=
   let root := s.tree.root.toString
   if root.isEmpty then none else Id.run do
   let mut tabs : Array SessionTab := #[]
   let mut active := 0
-  -- round 4 C4: both editor groups' tabs (focused group first; restored as one group)
+  -- both editor groups' tabs, the focused group's first, each with its group (the focused group
+  -- is `activeGroup`'s side)
   for i in [0:s.allDocs.size] do
     let d := s.allDocs[i]!
     unless State.sessionKeeps d do continue
     if i == s.active then active := tabs.size
     let c := d.buf.cursor
+    let group :=
+      if !s.isSplit then 0 else if i < s.docs.size then s.activeGroup else 1 - s.activeGroup
     tabs := tabs.push { path := (s.absPath d.doc.path).toString, line := c.line, col := c.col,
-                        scrollLine := d.scrollLine }
-  -- F-4 (QA6-408)'s rule: an infoview that opened by itself keeps the saved choice
+                        scrollLine := d.scrollLine, group }
+  -- an infoview that opened by itself (`infoAuto`) is no choice of the user's: the saved one stays
   let infoview := if s.infoAuto && s.prefs.infoview then
       (s.sessionSaved.bind (·.infoview)).orElse fun _ => s.configSaved.infoview
     else some s.prefs.infoview
-  return some { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
-                sidebarWidth := some s.prefs.sidebarWidth, infoWidth := some s.prefs.infoWidth,
-                panelRows := s.prefs.panelRows, panelVisible := s.build.visible,
-                panelTab := panelTabName s.panel.tab, splitWidth := s.prefs.splitWidth }  -- C4
+  return some <| s.sessionPanes
+    { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
+      panelVisible := s.build.visible, panelTab := panelTabName s.panel.tab,
+      window := s.pxGeom.map fun g => (g.winW, g.winH) }
 
 namespace State
 
-private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
-
-/-- The session's layout over the current one (unset fields keep theirs; sizes clamped as the
-UI config's are). -/
+/-- The session's layout over the current one (unset fields keep theirs). The points become the
+panes' sizes and the cells are derived from them: at the window's cell with pixel chrome, at the
+default editor font's cell in the terminal and in a GUI whose window is not known yet (read at
+start, before the first frame). The cell they were derived at is noted, so the first layout at
+another cell size keeps the points and derives the cells again (`syncPanePts`); the cells are
+clamped as the UI config's are. A split with proportions comes back with them (the GUI;
+the terminal, whose split is its right group's width, takes the right group's). -/
 def applySessionPrefs (s : State) (sess : Session) : State :=
   let p := s.prefs
-  let p := { p with
-    sidebar := sess.sidebar.getD p.sidebar, infoview := sess.infoview.getD p.infoview,
-    sidebarWidth := (sess.sidebarWidth.map fun n => max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange n)).getD p.sidebarWidth,
-    infoWidth := (sess.infoWidth.map fun n => max Layout.minInfoWidth (clampTo UIConfig.infoRange n)).getD p.infoWidth,
-    panelRows := sess.panelRows.map (clampTo UIConfig.panelRange),
-    splitWidth := sess.splitWidth }  -- round 4 C4
-  let s := { s with prefs := p, build := { s.build with visible := sess.panelVisible },
+  let (cw, ch) := match s.pxGeom with
+    | some g => (max g.cellW 1, max g.cellH 1)
+    | none => (Session.cellW, Session.cellH)
+  let cols (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+  let side (pt : Nat) : Nat := max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange (cols pt))
+  let info (pt : Nat) : Nat := max Layout.minInfoWidth (clampTo UIConfig.infoRange (cols pt))
+  let rows (pt : Nat) : Nat :=
+    clampTo UIConfig.panelRange (1 + (pt - min pt Session.panelHead) * 100 / ch)
+  let p := match sess.sidebarPt with
+    | some pt => { p with sidebarPt := pt, sidebarWidth := side pt }
+    | none => p
+  let p := match sess.infoPt with
+    | some pt => { p with infoPt := pt, infoWidth := info pt }
+    | none => p
+  let p := match sess.panelPt with
+    | some pt => { p with panelPt := pt, panelRows := some (rows pt) }
+    | none => { p with panelPt := 0, panelRows := none }
+  -- the right group's points: the saved right group's, or the split width's
+  let right := (sess.splitRatio.map (·.2)).orElse fun _ => sess.splitPt
+  let prop := if s.pxGeom.isSome then sess.splitRatio else none
+  let p := match right with
+    | some pt =>
+      { p with splitPt := pt, splitWidth := Layout.splitCellsOf pt cw, splitProp := prop }
+    | none => { p with splitPt := 0, splitWidth := 0, splitProp := none }
+  let s := { s with prefs := { p with sidebar := sess.sidebar.getD p.sidebar,
+                                      infoview := sess.infoview.getD p.infoview,
+                                      outlinePt := sess.outlinePt.getD 0 },
+                    paneCell := (cw, ch),
+                    build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
+  let s := { s with windowWant := sess.window }  -- the GUI shell sizes the window
   if sess.infoview.isSome then { s with infoAuto := false } else s
 
 /-- The index of the open tab showing `p` (absolute). -/
@@ -90,18 +181,27 @@ def tabOfPath? (s : State) (p : String) : Option Nat :=
   s.docs.findIdx? fun d => d.kind == .text && (s.absPath d.doc.path).toString == p
 
 /-- The layout, then the tabs (module doc). `prefs := false` leaves the layout alone. -/
-def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool := true) : State × Array Cmd :=
+def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool := true) :
+    State × Array Cmd :=
   let s := if prefs then s.applySessionPrefs sess else s
   let s := { s with sessionScrolls := #[] }
   let goto (t : SessionTab) : Option Pos := some ⟨t.line, t.col⟩
   -- one open per tab not open yet, in order; the active one last
   let act := sess.tabs[sess.active]?
   -- (`keepActive`: the session's active tab opens in its place; the current tab is re-selected)
-  let rest := (sess.tabs.toList.zipIdx.filter fun (_, i) => keepActive || i != sess.active).map (·.1)
+  let rest :=
+    (sess.tabs.toList.zipIdx.filter fun (_, i) => keepActive || i != sess.active).map (·.1)
   let fresh := (rest.filter fun t => (s.tabOfPath? t.path).isNone).toArray
-  let scrolls := (fresh ++ (act.filter fun t => (s.tabOfPath? t.path).isNone).toArray).filterMap fun t =>
-    if t.scrollLine == 0 then none else some (t.path, t.scrollLine)
-  let s := { s with sessionScrolls := scrolls }
+  -- the left group's tabs first, then the right group's (the first of them to
+  -- arrive splits the editor, the rest open in that focused group)
+  let fresh := fresh.filter (·.group == 0) ++ fresh.filter (·.group == 1)
+  let right := (fresh.filter (·.group == 1)).map (·.path) ++
+    ((act.filter fun t =>
+      t.group == 1 && (s.tabOfPath? t.path).isNone && !keepActive).map (·.path)).toArray
+  let scrolls :=
+    (fresh ++ (act.filter fun t => (s.tabOfPath? t.path).isNone).toArray).filterMap fun t =>
+      if t.scrollLine == 0 then none else some (t.path, t.scrollLine)
+  let s := { s with sessionScrolls := scrolls, sessionRight := if s.isSplit then #[] else right }
   let opens : Array Cmd := fresh.map fun t => .openFile ⟨t.path⟩ (goto := goto t)
   -- the Welcome tab gives way to the session's tabs (an inactive one is closed here; the active
   -- one is replaced by the first open, `openDoc`)
@@ -112,7 +212,8 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   let last : Array Cmd :=
     if keepActive then
       let d := s.cur
-      if State.sessionKeeps d then #[.openFile (s.absPath d.doc.path) (goto := some d.buf.cursor)] else #[]
+      if State.sessionKeeps d then #[.openFile (s.absPath d.doc.path) (goto := some d.buf.cursor)]
+      else #[]
     else match act with
       | some t =>
         match s.tabOfPath? t.path with
@@ -124,6 +225,30 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   let last := if keepActive && opens.isEmpty then #[] else last
   (s, opens ++ last)
 
+/-- At startup, the restored tabs in `right` (their paths) form the right editor group (when both
+groups are non-empty; else one group stays); the active tab's group is focused. -/
+def splitRestored (s : State) (right : Array System.FilePath) : State :=
+  if right.isEmpty || s.isSplit then s else
+  let isR (d : EditorDoc) := right.contains d.doc.path
+  let l := s.docs.filter (!isR ·)
+  let r := s.docs.filter isR
+  if l.isEmpty || r.isEmpty then s else
+  let cur := s.cur
+  let idx (ds : Array EditorDoc) := (ds.findIdx? (·.doc.path == cur.doc.path)).getD 0
+  if isR cur then
+    { s with docs := r, active := idx r, other? := some { docs := l, active := 0 },
+             activeGroup := 1 }
+  else
+    { s with docs := l, active := idx l, other? := some { docs := r, active := 0 },
+             activeGroup := 0 }
+
+/-- The shell opened `p` (absolute, now the active tab): the first restored
+right-group tab to arrive moves to a new right group (focused, so the rest open there). -/
+def takeSessionGroup (s : State) (p : String) : State :=
+  if s.sessionRight.isEmpty || !s.sessionRight.contains p then s else
+  let s := { s with sessionRight := s.sessionRight.erase p }
+  if s.isSplit then s else (s.moveTabToOther s.active).1
+
 /-- The shell's `openFile` of `p` (absolute) consumes a restored tab's scroll line. -/
 def takeSessionScroll (s : State) (p : String) : State :=
   match s.sessionScrolls.findIdx? (·.1 == p) with
@@ -131,7 +256,7 @@ def takeSessionScroll (s : State) (p : String) : State :=
   | some i =>
     let n := s.sessionScrolls[i]!.2
     let s := { s with sessionScrolls := s.sessionScrolls.eraseIdx! i }
-    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1) }
+    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1), scrollSub := 0 }
 
 /-- Milliseconds between the last change of the session and its save. -/
 def sessionDebounceMs : Nat := 2000
@@ -142,55 +267,50 @@ def sessionKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   match Session.ofState s with
   | none => (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
   | some sess =>
-    if some sess == s.sessionSaved then
-      (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
-    else
-    let save : State × Array Cmd :=
+    match Debounce.decide (some sess == s.sessionSaved) s.sessionPending? sess s.nowMs
+        sessionDebounceMs quitting with
+    | .idle => (s, #[])
+    | .clearPending => ({ s with sessionPending? := none }, #[])
+    | .wait p => ({ s with sessionPending? := some p }, #[])
+    | .save =>
       ({ s with sessionSaved := some sess, sessionPending? := none }, #[.io (.saveSession sess)])
-    if quitting then save else
-    match s.sessionPending? with
-    | some (c, t) => if c == sess then (if s.nowMs ≥ t + sessionDebounceMs then save else (s, #[]))
-        else ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
-    | none => ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
 
 /-- `Session: N file(s) no longer exist, skipped` (`""` for none). -/
 def missingMessage (n : Nat) : String :=
   if n == 0 then "" else
-  s!"Session: {n} file{if n == 1 then "" else "s"} no longer exist{if n == 1 then "s" else ""}, skipped"
-
-/-- Append `m` to the message line (`; ` between). -/
-def addMessage (s : State) (m : String) : State :=
-  if m.isEmpty then s else { s with message := if s.message.isEmpty then m else s!"{s.message}; {m}" }
+  s!"Session: {n} file{if n == 1 then "" else "s"} \
+    no longer exist{if n == 1 then "s" else ""}, skipped"
 
 /-- `AppMsg.sessionLoaded`: a session for the current root is applied; the active tab stays when
 it is a file inside the root (an Open File that set the root, `Open as Workspace` on its
 folder), else the session's active tab is selected. -/
-def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Session) (missing : Nat) :
-    State × Array Cmd :=
-  if FileTree.normPath root != FileTree.normPath s.tree.root then (s, #[]) else
+def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Session)
+    (missing : Nat) : State × Array Cmd :=
+  if Path.normPath root != Path.normPath s.tree.root then (s, #[]) else
   match sess? with
   | none => (s.addMessage (missingMessage missing), #[])
   | some sess =>
     let keep := State.sessionKeeps s.cur
     let (s, c) := s.applySession sess keep
-    let s := { s with sessionSaved := some sess, sessionRestored? := some sess, sessionPending? := none }
+    let s :=
+      { s with sessionSaved := some sess, sessionRestored? := some sess, sessionPending? := none }
     (s.addMessage (missingMessage missing), c.push .redraw)
 
 /-- `AppMsg.sessionSaved`: quiet when it worked. -/
 def sessionSavedMsg (s : State) (ok : Bool) (path : String) : State × Array Cmd :=
-  if ok || path.isEmpty then (s, #[]) else ({ s with message := s!"Could not write the session ({path})" }, #[])
+  if ok || path.isEmpty then (s, #[]) else s.say s!"Could not write the session ({path})"
 
 /-- `View: Reopen Session Tabs`: the tabs of the session restored for this root (else the last
 saved one) that are not open come back; the active tab and the layout stay. -/
 def restoreSession (s : State) : State × Array Cmd :=
-  if s.tree.root.toString.isEmpty then ({ s with message := "No folder is open" }, #[]) else
+  if s.tree.root.toString.isEmpty then s.say "No folder is open" else
   match s.sessionRestored?.orElse fun _ => s.sessionSaved with
-  | none => ({ s with message := "No saved session for this folder" }, #[])
+  | none => s.say "No saved session for this folder"
   | some sess =>
     let n := (sess.tabs.filter fun t => (s.tabOfPath? t.path).isNone).size
-    if n == 0 then ({ s with message := "Every session tab is open" }, #[]) else
+    if n == 0 then s.say "Every session tab is open" else
     let (s, c) := s.applySession sess (keepActive := true) (prefs := false)
-    ({ s with message := s!"Reopened {n} session tab{if n == 1 then "" else "s"}" }, c)
+    (s.withMessage s!"Reopened {n} session tab{if n == 1 then "" else "s"}", c)
 
 end State
 

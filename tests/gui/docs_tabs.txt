@@ -1,0 +1,20 @@
+# Manual screenshot (scripts/docs-shots.sh): two Lean tabs of tests/gui/docs_project, Lemmas.lean
+# checked and then left (the dim dot of a tab not in front), Basic.lean in front.
+resize 1440 900 pt
+wait 1500
+key C-p
+type Lemmas.lean
+expect overlay ~ Lemmas.lean
+key Enter
+expect 30000 tab = Lemmas.lean
+expect 120000 progress = idle
+wait 3000
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+expect 120000 progress = idle
+wait 3000
+shot tabs.png
+quit

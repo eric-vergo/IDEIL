@@ -1,0 +1,13 @@
+# The sub-point golden (tests/gui/golden.sh): the project state of golden_mouse.txt's first shot, run with
+# IDEIL_GUI_TILE_SHIFT=50,50, so every tile of the canvas is drawn half a point right of and below its
+# place (one device pixel at 2x), and IDEIL_GUI_SUBPT_SAMPLE=1, so IdeilGui.Render.subPointSample (rules,
+# glyphs, a shifted text and rectangle, a clipped canvas block, at half points) is drawn below the file's
+# last line. Its reference differs from reference_1_project.png in the tiles and the sample only.
+resize 1440 900 pt
+wait 2500
+expect 10000 targets ~ tree:Basic.lean
+wait 300
+probe cursorpt
+probe targetrects
+shot half_tile.png
+quit

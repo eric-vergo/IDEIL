@@ -1,0 +1,46 @@
+# The Explorer's inline name input (VS Code's explorer edit box). Run by
+# scripts/gui-smoke.sh (gui-drive.sh) on copies of tests/fixtures/nav.lean and tests/fixtures/ok.lean
+# (IDEIL_INFOVIEW_AUTO=off): New File… from the side bar's title shows the input in the tree under the
+# folder (tree.input), a duplicate name shows the error message and Enter keeps the input open, Esc
+# cancels, a new name is created by Enter, Rename… edits the row in place and a press elsewhere commits it.
+resize 1440 900 pt
+wait 2500
+mouse press @tree:nav.lean
+mouse release @tree:nav.lean
+mouse press @side.action:newFile
+mouse release @side.action:newFile
+expect overlay ~ pick
+expect targets ~ tree.input
+expect targets !~ pick.input
+shot tree_input_new.png
+type ok.lean
+expect chrome ~ already
+shot tree_input_dup.png
+key Enter
+expect overlay ~ pick
+expect targets ~ tree.input
+key Esc
+expect overlay = none
+expect targets !~ tree.input
+mouse press @side.action:newFile
+mouse release @side.action:newFile
+expect targets ~ tree.input
+type made.lean
+key Enter
+expect 5000 targets ~ tree:made.lean
+expect 5000 tab = made.lean
+mouse press @tree:nav.lean right
+mouse release @tree:nav.lean right
+expect overlay ~ Rename
+mouse press @chrome:Rename
+mouse release @chrome:Rename
+expect targets ~ tree.input
+expect targets !~ tree:nav.lean
+type moved.lean
+shot tree_input_rename.png
+mouse press @tree:ok.lean
+mouse release @tree:ok.lean
+expect overlay = none
+expect 5000 targets ~ tree:moved.lean
+expect targets !~ tree:nav.lean
+quit

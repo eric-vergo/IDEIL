@@ -7,7 +7,7 @@ expect Ln 2, Col 2
 key C-z
 expect Ln 2, Col 3
 expect_row 1 ^   2  cd$
-# WP2-C: consecutive typing is one undo step ("cd", then the line split, then "ab")
+# Consecutive typing is one undo step ("cd", then the line split, then "ab")
 key C-z
 expect Ln 2, Col 1
 expect_row 1 ^   2\s*$

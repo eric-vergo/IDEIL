@@ -1,5 +1,5 @@
-[33mc484afd[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mworktree-agent-a83fe2e6d82b3bec6[m[33m, [m[1;31morigin/claude/ideil-research-scope-az6yia[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mclaude/ideil-research-scope-az6yia[m[33m)[m Night log 3: U11 merged, T2 dispatched
-[33m292ef68[m Merge U11: infoview mouse interactions (click toggles, message-row jump, Left/Right, pointing hand)
-[33m631fbe2[m U11: GUI click script + pixel check in gui-regress, decision and status files
-[33m57f979d[m U11: infoview mouse: press toggles and jumps, Left/Right, pointer shape, unit/GUI/pty tests
-[33m6d25ce3[m[33m ([m[1;32mworktree-agent-a520af4e70da816fc[m[33m)[m Night log 3: F-A merged, U3 and U11 dispatched
+[33mb02ed02[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mwork/terminal-scrolling-regions-review[m[33m, [m[1;31morigin/feature/terminal-scrolling-regions[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m, [m[1;32mfeature/terminal-scrolling-regions[m[33m)[m Merge the scrolling work: regions, reverse index at the top row, insert and delete lines
+[33m9112344[m Colours: the 256-colour and direct forms of SGR 38 and 48, colon and semicolon
+[33m7379c23[m Scrolling: a region keeps the rows outside it, with unit tests and two recorded cases
+[33mbde5ae9[m Screen: a write in the last column defers the wrap until the next printable cell
+[33m7013e8c[m[33m ([m[1;32mfeature/an-older-branch-with-a-long-name[m[33m)[m Parser: accept a trailing comma in every bracketed list

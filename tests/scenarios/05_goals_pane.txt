@@ -10,12 +10,12 @@ shot goals_pane
 # itself cuts rows at the new width and shifts them up (row 0 scrolls away here).
 resize 50 20
 expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : »$
-# (WP-08: the path is shortened first, so more of the labels fit)
-# (F-2, QA6-213: the bar is cut between items, never inside a label)
-expect_row -1 ^IDEIL  …ok\.lean  Ln 1, Col 1  \| engine: off *$
+# (the path is shortened first, so more of the labels fit)
+# (the bar is cut between items, never inside a label)
+expect_row -1 ^IDEiL  …ok\.lean  Ln 1, Col 1  \| engine: off *$
 expect_not │ Infoview
 resize 100 30
-expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 1, Col 1  \| engine: off
+expect_row -1 ^IDEiL  tests/fixtures/ok\.lean  Ln 1, Col 1  \| engine: off
 expect │ Infoview
 key F9
 expect_not Infoview

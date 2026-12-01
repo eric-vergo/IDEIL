@@ -1,0 +1,39 @@
+# The OUTLINE of a file from a project on another toolchain (tests/fixtures/oldtc, pinned
+# to 4.34.1: the default engine falls back to the external one). The syntactic outline shows at
+# once, while the server is still busy (`#eval IO.sleep 6000`), listing `even`/`odd` inside
+# `mutual`; once idle the server's `textDocument/documentSymbol` answer replaces it. Lean's server
+# lists no declarations inside `mutual`; the scanner's declarations are merged into the answer, so
+# `ƒ even`, `ƒ odd` and `ƒ after` all stay. Never `(symbols unavailable)`. Then Outline.lean: the
+# server's outline, and Ctrl-T lists it. The terminal is wide enough for the external route's
+# one-time banner to fit on the message line: a longer message wraps upward over the panes' bottom
+# row (by design, `Layout.message`), which is the OUTLINE section's last row, `ƒ after`.
+unenv IDEIL_ENGINE
+env IDEIL_CHROME=on
+env IDEIL_INFOVIEW_AUTO=off
+timeout 90
+run cp -R "$FIXTURES/oldtc" "$TMP/oldtc" && rm -rf "$TMP/oldtc/.lake"
+open $TMP/oldtc/Oldtc/Slow.lean 180x40
+key C-b
+expect ▾ OUTLINE
+expect_row -1 external ⟳
+expect \{\} Slow
+expect ƒ even
+expect ƒ odd
+expect ƒ after
+expect_not symbols unavailable
+expect_row -1 external idle
+expect ƒ even
+expect ƒ odd
+expect ƒ after
+expect_not symbols unavailable
+shot outline_external
+key C-p
+type Outline.lean
+expect Outline\.lean
+key Enter
+expect ƒ pair_fst
+expect § |\{\} Lemmas
+key C-t
+expect helper
+expect instance : Inhabited Pair
+key Esc

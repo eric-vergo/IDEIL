@@ -1,4 +1,4 @@
--- Elaborates for several seconds (an interpreted loop); used to check that the
+-- Elaborates for several seconds (an interpreted loop), for the checks that the
 -- editor stays responsive while the engine is busy.
 def a : Nat := 1
 

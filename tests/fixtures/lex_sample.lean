@@ -1,4 +1,4 @@
-/-! Lexer fixture (WP-L1): every construct `Ideil.Lang.Lex` knows.
+/-! Lexer fixture: every construct `Ideil.Lang.Lex` knows.
   /- a nested comment -/ still the module doc -/
 import Init
 

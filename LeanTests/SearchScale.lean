@@ -1,0 +1,276 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
+
+/-!
+# Search box and pickers at scale
+
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`).
+
+1. Inputs take the text as typed: the Find in Files and Replace in Files prompts, the command
+   palette, Go to File and the one-line prompts never rewrite a backslash sequence (`\chapter`
+   stays `\chapter`, `\R ` stays `\R `); the editor still expands abbreviations.
+2. Go to File: a query and Enter that arrive before the workspace scan open the query's top match
+   once the scan arrives; with the scan already there they open it at once.
+3. Find in Files streams: the job hands its hits on in batches (`Project.Search.searchFiles`'s
+   `emit`), the first right after the first file with a hit; the reducer adds each batch in order
+   with the open buffers' hits in place of their disk hits (`Search.addBatch`), the tab's count
+   grows and the list is drawn while the search runs; the shell delivers a job's batches before its
+   own answer (`drainJobs`); the cap is VS Code's 20,000 with a "Results cut at 20,000" row.
+-/
+
+namespace SearchScaleTests
+
+open Ideil.Core Ideil.Term Ideil.UI
+open LeanTests.Support (Check evs keys typed hasJob frame withRtTempDir)
+
+/-- The open quick pick's query, `<closed>` without one. -/
+def queryOf (s : State) : String :=
+  match s.overlay with
+  | some (.quickPick q) => q.query
+  | _ => "<closed>"
+
+/-- A state with one Lean file open in a folder `/w`, terminal or GUI. -/
+def base (gui : Bool) : State :=
+  { docs := #[{ buf := Buffer.ofString "theorem a : True := trivial",
+                doc := { path := "/w/A.lean" } }],
+    cols := 120, rows := 30, tree := FileTree.ofRoot "/w" "/", isGui := gui }
+
+/-! ### Inputs take the text as typed -/
+
+/-- The checks of typed input: search and picker inputs keep backslash sequences. -/
+def typedChecks (check : Check) : IO Unit := do
+  for (ui, gui) in [("TUI", false), ("GUI", true)] do
+    let s0 := base gui
+    -- Find in Files: the TeX command a LaTeX project is searched for
+    let f0 := (Command.findInFiles.run s0).1
+    for q in ["\\chapter", "\\R ", "x\\alpha", "t\\d+", "\\\\", "\\to"] do
+      let f1 := typed f0 q
+      check s!"Find in Files shows `{q}` as typed ({ui})" (queryOf f1 == q) (queryOf f1)
+      let (f2, cs) := evs f1 [.key .enter {}]
+      check s!"Find in Files searches for `{q}` as typed ({ui})"
+        (f2.search.query == q && hasJob cs fun | .searchFiles _ _ sq => sq.text == q | _ => false)
+        s!"{f2.search.query} {repr cs}"
+    -- Tab and Space after a backslash sequence are text too
+    let ft := (evs (typed f0 "\\R") [.key .tab {}]).1
+    check s!"Tab after `\\R` leaves the query alone ({ui})" (queryOf ft == "\\R") (queryOf ft)
+    -- `.*` turned on afterwards searches for the same text
+    let (fr, _) := evs (typed f0 "t\\d+") [.key .enter {}]
+    let (fr2, cr) := Command.searchToggleRegex.run fr
+    check s!"`.*` on after `t\\d+` searches for `t\\d+` ({ui})"
+      (fr2.search.query == "t\\d+" &&
+        hasJob cr fun | .searchFiles _ _ sq => sq.regex && sq.text == "t\\d+" | _ => false)
+      fr2.search.query
+    -- Replace in Files: the query and the replacement
+    let r0 := (Command.replaceInFiles.run s0).1
+    let r1 := typed r0 "\\alpha"
+    check s!"Replace in Files' query as typed ({ui})" (queryOf r1 == "\\alpha") (queryOf r1)
+    let r2 := typed (evs r1 [.key .enter {}]).1 "\\beta"
+    check s!"Replace in Files' replacement as typed ({ui})" (queryOf r2 == "\\beta")
+      (queryOf r2)
+    -- the command palette and Go to File
+    let p1 := typed (Command.palette.run s0).1 "\\alpha "
+    check s!"the palette's query as typed ({ui})" (queryOf p1 == "\\alpha ") (queryOf p1)
+    let q1 := typed (Command.quickOpen.run s0).1 "\\to"
+    check s!"Go to File's query as typed ({ui})" (queryOf q1 == "\\to") (queryOf q1)
+    -- with the editor's abbreviations switched off nothing changes either
+    let o1 := typed (Command.findInFiles.run { s0 with abbrevEnabled := false }).1 "\\chapter"
+    check s!"abbreviations off: as typed too ({ui})" (queryOf o1 == "\\chapter") (queryOf o1)
+    -- the editor still expands
+    let e1 := typed s0 "\\alpha "
+    check s!"the editor still expands `\\alpha ` ({ui})"
+      ((e1.buf.getLine 0).startsWith "α ") (e1.buf.getLine 0)
+
+/-! ### Go to File: the query and Enter in one frame -/
+
+/-- The workspace scan's answer for `/w`. -/
+def scanned : Event := .app (.treeScanned #["A.lean", "Lib/Rectangle.lean", "Lib/ZetaConj.lean"])
+
+/-- Whether `cs` opens `p`. -/
+def opens (cs : Array Cmd) (p : System.FilePath) : Bool := cs.any (· == .openFile p)
+
+/-- The checks of Go to File's query and Enter in one frame. -/
+def goToFileChecks (check : Check) : IO Unit := do
+  for (ui, gui) in [("TUI", false), ("GUI", true)] do
+    let s0 := base gui
+    -- the scan is asked for by Go to File; the query and Enter come before its answer
+    let (q0, c0) := s0.openQuickOpen
+    check s!"Go to File asks for the workspace scan ({ui})"
+      (hasJob c0 fun | .scanWorkspace _ => true | _ => false) s!"{repr c0}"
+    let keysIn := "ZetaConj".toList.map (fun c => Event.key (.char c) {}) ++ [.key .enter {}]
+    let (q1, c1) := evs q0 keysIn
+    check s!"Enter before the scan keeps the picker open ({ui})"
+      (q1.overlay.isSome && !opens c1 "/w/Lib/ZetaConj.lean") s!"{queryOf q1} {repr c1}"
+    let (q2, c2) := evs q1 [scanned]
+    check s!"the scan's answer opens the query's top match ({ui})"
+      (q2.overlay.isNone && opens c2 "/w/Lib/ZetaConj.lean") s!"{queryOf q2} {repr c2}"
+    -- in one step: the query, Enter and the scan's answer
+    let (q3, c3) := evs q0 (keysIn ++ [scanned])
+    check s!"query, Enter and scan in one frame open the file ({ui})"
+      (q3.overlay.isNone && opens c3 "/w/Lib/ZetaConj.lean") s!"{queryOf q3} {repr c3}"
+    -- with the scan there already, at once
+    let (r0, _) := evs q0 [scanned]
+    let (r1, c4) := evs r0 [.key .esc {}]
+    let (r2, _) := r1.openQuickOpen
+    let (r3, c5) := evs r2 keysIn
+    check s!"with the scan cached, the query and Enter open the file at once ({ui})"
+      (r3.overlay.isNone && opens c5 "/w/Lib/ZetaConj.lean" && c4.isEmpty) s!"{repr c5}"
+    -- a query typed after the pending Enter cancels it; Esc closes as usual
+    let (t1, _) := evs q1 [.key (.char 'x') {}]
+    let (t2, ct) := evs t1 [scanned]
+    check s!"typing after a pending Enter cancels it ({ui})"
+      (t2.overlay.isSome && !opens ct "/w/Lib/ZetaConj.lean") s!"{queryOf t2} {repr ct}"
+    let (u1, _) := evs q1 [.key .esc {}]
+    let (u2, cu) := evs u1 [scanned]
+    check s!"Esc after a pending Enter: nothing opens ({ui})"
+      (u2.overlay.isNone && !opens cu "/w/Lib/ZetaConj.lean") s!"{repr cu}"
+    -- no match once the scan arrived: the picker stays open, nothing opens
+    let (v1, _) := evs q0 ("qqqq".toList.map (fun c => Event.key (.char c) {}) ++ [.key .enter {}])
+    let (v2, cv) := evs v1 [scanned]
+    check s!"a pending Enter without a match leaves the picker open ({ui})"
+      (v2.overlay.isSome && !cv.any (· matches .openFile _)) s!"{queryOf v2} {repr cv}"
+
+/-! ### Streamed results and the cap -/
+
+/-- A hit in `p` at (`l`, `c`), three characters long. -/
+def hit (p : System.FilePath) (l c : Nat) : SearchHit :=
+  { path := p, pos := ⟨l, c⟩, len := 3, text := "xxx" }
+
+/-- The pure checks: the count's format, the cap, `addBatch`'s order and cut. -/
+def pureChecks (check : Check) : IO Unit := do
+  check "search: grouped digits use thousands separators"
+    (Search.grouped 0 == "0" && Search.grouped 999 == "999" && Search.grouped 20000 == "20,000" &&
+      Search.grouped 1234567 == "1,234,567") (Search.grouped 1234567)
+  check "the cap is VS Code's search.maxResults (20,000)" (Search.cap == 20000) ""
+  check "the cut row names the cap" (Search.cutText.startsWith "Results cut at 20,000")
+    Search.cutText
+  let a := hit "/r/a.lean" 0 1
+  let a5 := hit "/r/a.lean" 5 0
+  let bDisk := hit "/r/b.lean" 1 0
+  let bBuf := hit "/r/b.lean" 3 2
+  let c := hit "/r/c.lean" 2 0
+  let st0 : SearchState :=
+    { running := some 1, openPaths := #["/r/b.lean"], pendingOpen := #[bBuf] }
+  let st1 := Search.addBatch st0 #[a, a5] "/r/a.lean" 1 3
+  check "addBatch: the first batch, the open file's hits still pending"
+    (st1.hits == #[a, a5] && st1.pendingOpen == #[bBuf] && st1.filesDone == 1 &&
+      st1.filesTotal == 3) s!"{repr st1.hits}"
+  let st2 := Search.addBatch st1 #[bDisk, c] "/r/c.lean" 3 3
+  check "addBatch: the buffer's hit replaces the disk hit, in path order"
+    (st2.hits == #[a, a5, bBuf, c] && st2.pendingOpen.isEmpty && !st2.truncated)
+    s!"{repr st2.hits}"
+  let st3 := Search.addBatch st1 #[bDisk, c] "/r/c.lean" 3 3 (cap := 3)
+  check "addBatch: the cap cuts and says so" (st3.hits.size == 3 && st3.truncated)
+    s!"{st3.hits.size}"
+  check "mergeSorted keeps hitLt order"
+    (Search.mergeSorted #[a, c] #[a5, bBuf] == #[a, a5, bBuf, c]) ""
+  check "the tab's count while running"
+    (Search.label st0 == "Search" && Search.label st2 == "Search (4)" &&
+      Search.label { st2 with truncated := true } == "Search (4+)") (Search.label st2)
+
+/-- The id of the search job in `cs`. -/
+def jobId? (cs : Array Cmd) : Option Nat :=
+  cs.findSome? fun | .io (.searchFiles id _ _) => some id | _ => none
+
+/-- The reducer's checks: batches grow the list and the count, the list is drawn while running,
+stale batches are dropped, the end merges the rest. -/
+def reducerChecks (check : Check) : IO Unit := do
+  for (ui, gui) in [("TUI", false), ("GUI", true)] do
+    let s0 := base gui
+    let (s1, cs) := evs (typed (Command.findInFiles.run s0).1 "theorem") [.key .enter {}]
+    let some id := jobId? cs | check s!"a search job ({ui})" false s!"{repr cs}"; continue
+    let b1 := hit "/w/B.lean" 0 0
+    let (s2, _) := evs s1 [.app (.searchBatch id #[b1] "/w/B.lean" 1 10)]
+    -- the open A.lean comes before B.lean: its buffer's hit joins with the first batch
+    check s!"a batch while running: A.lean (open) and B.lean listed ({ui})"
+      (s2.search.running == some id &&
+        s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
+        Search.label s2.search == "Search (2)") s!"{repr (s2.search.hits.map (·.path))}"
+    if gui then
+      check s!"the list is drawn while the search runs ({ui})" (PxPanelList.isList s2) ""
+    else
+      let scr := frame s2
+      check s!"the list is drawn while the search runs ({ui})"
+        ((List.range s2.rows).any fun r => (scr.rowText r).contains "B.lean:1:1") ""
+    let (s3, _) := evs s2 [.app (.searchBatch (id + 7) #[hit "/w/Z.lean" 0 0] "/w/Z.lean" 2 10)]
+    check s!"a stale batch is dropped ({ui})" (s3.search.hits.size == 2) ""
+    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] false)]
+    check s!"the end adds the rest ({ui})"
+      (s4.search.running.isNone &&
+        s4.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean", "/w/C.lean"])
+      s!"{repr (s4.search.hits.map (·.path))}"
+    -- a cut search ends with the row that says so
+    let (s5, _) := evs s1 [.app (.searchDone id #[b1] true)]
+    if !gui then
+      let scr := frame s5
+      check s!"the cut row ({ui})"
+        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
+
+/-- The job's checks on a temporary tree: batches in order, the first after the first file with a
+hit, batches and answer together equal the whole search; 20,000 hits at most. -/
+def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  for i in [0:12] do
+    let body := if i % 3 == 1 then "a needle\nneedle b\n" else "nothing here\n"
+    Ideil.Rt.IO.writeFile (root / s!"f{if i < 10 then "0" else ""}{i}.txt") body
+  let (all, cutAll) ← Ideil.Project.Search.searchFiles root "needle"
+  let got ← IO.mkRef (#[] : Array Ideil.Project.Search.Progress)
+  let (rest, cut) ← Ideil.Project.Search.searchFiles root "needle"
+    (emit := some fun p => got.modify (·.push p)) (everyMs := 0)
+  let ps ← got.get
+  let streamed := ps.foldl (· ++ ·.hits) #[] ++ rest
+  check "job: batches plus the answer are the whole search"
+    (streamed == all && !cut && !cutAll && all.size == 8) s!"{all.size} {streamed.size}"
+  check "job: the first batch right after the first file with a hit"
+    (ps[0]?.any fun p => p.upTo == root / "f01.txt" && p.done == 2 && p.total == 12 &&
+      p.hits.size == 2) s!"{repr (ps.map (·.done))}"
+  check "job: batches go in path order"
+    (ps.map (·.upTo) == #[root / "f01.txt", root / "f04.txt", root / "f07.txt", root / "f10.txt"])
+    s!"{repr (ps.map (·.upTo))}"
+  -- the cap: one file with 25,000 matches
+  Ideil.Rt.IO.writeFile (root / "many.txt") (String.join (List.replicate 25000 "needle\n"))
+  let (capped, cutC) ← Ideil.Project.Search.searchFiles root "needle"
+  check "job: 20,000 hits at most, the cut said" (capped.size == 20000 && cutC)
+    s!"{capped.size}"
+
+/-- The shell delivers what a running job handed on before the job's own answer. -/
+def drainChecks (check : Check) : IO Unit := do
+  let sh : Shell := { st := base false }
+  pushStreamed (.app (.searchBatch 9 #[] "/w/a" 1 2))
+  let sh := pushEvent sh (.app (.searchDone 9 #[] false))
+  let (sh, evs1) ← drainJobs sh
+  let name (e : Event) : String := match e with
+    | .app (.searchBatch ..) => "batch"
+    | .app (.searchDone ..) => "done"
+    | _ => "other"
+  let names := evs1.map name
+  check "drainJobs: the batch before the answer" (names == #["batch", "done"]) s!"{names}"
+  let (sh, evs2) ← drainJobs sh
+  check "search: drainJobs delivers nothing a second time" evs2.isEmpty ""
+  -- the first batch waits until the loop has drawn the frame after it: two more drains
+  let t ← IO.asTask (pushStreamedShown (.app (.searchBatch 9 #[] "/w/a" 1 2)) (maxMs := 20000))
+  let t0 ← IO.monoMsNow
+  repeat
+    if !(← streamed.get).isEmpty || (← IO.monoMsNow) > t0 + 10000 then break
+    IO.sleep 1
+  let (sh, es1) ← drainJobs sh
+  let (_, es2) ← drainJobs sh
+  let got := es1.size + es2.size
+  let waited ← IO.wait t
+  check "first batch: the job goes on after two drains, not the time limit"
+    (waited matches .ok () && got == 1 && (← IO.monoMsNow) < t0 + 10000) s!"{got}"
+
+/-- Every check of this module. -/
+def run (check : Check) : IO Unit := do
+  typedChecks check
+  goToFileChecks check
+  pureChecks check
+  reducerChecks check
+  jobChecks check
+  drainChecks check
+
+end SearchScaleTests

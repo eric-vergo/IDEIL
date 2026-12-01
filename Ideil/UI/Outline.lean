@@ -1,8 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Nav
 import Ideil.Lang.Scan
+import Ideil.UI.OutlineLean
 
 /-!
-# Outline of a file without an engine (round 4 C1)
+# Outline of a file without an engine
 
 `Outline.symbols lang lines` computes the OUTLINE / breadcrumbs symbols purely for languages
 that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
@@ -12,9 +17,11 @@ that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
 * TOML: `[a.b]` / `[[require]]` tables (`kind := "table"`, depth = number of dots);
 * Python: `def` / `class` (depth by indentation);
 * Shell: `name()` and `function name` (`kind := "function"`);
-* YAML: top-level keys (`kind := "key"`).
+* YAML: top-level keys (`kind := "key"`);
+* Lean (`Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations, shown until
+  the engine's answer replaces them.
 
-JSON, plain text and Lean (the engine answers) give `#[]`.
+JSON and plain text give `#[]`.
 -/
 
 namespace Ideil.UI
@@ -168,7 +175,7 @@ private def yaml (lines : Array String) : Array UISymbol := Id.run do
     | none => pure ()
   return closeRanges lines out fun _ _ => true
 
-/-- The outline of `lines` in `lang` (`#[]` for Lean, JSON and plain text). -/
+/-- The outline of `lines` in `lang` (`#[]` for JSON and plain text). -/
 def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   match lang with
   | .markdown => markdown lines
@@ -176,7 +183,38 @@ def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   | .python => python lines
   | .shell => shell lines
   | .yaml => yaml lines
+  | .lean => leanSymbols lines
   | _ => #[]
+
+/-- Above this many lines a Lean file's syntactic outline, and its merge with the engine's, are
+computed in a task: a scan of such a file takes longer than a frame. -/
+def bigLines : Nat := 10000
+
+/-- Above this many bytes of text a Lean file's syntactic outline, and its merge with the
+engine's, are computed in a task too, whatever its line count: the scan reads every byte of a line
+that holds code (a code line of a million characters takes a few milliseconds), about what
+`bigLines` lines of ordinary length hold. -/
+def bigBytes : Nat := 500000
+
+/-- Whether a Lean file of `lines` gets its syntactic outline and its merge from a task: more than
+`bigLines` lines, or more than `bigBytes` bytes (the byte count stops once it passes the limit, so
+it reads at most `bigLines` stored sizes). -/
+def isBig (lines : Array String) : Bool := Id.run do
+  if lines.size > bigLines then return true
+  let mut n := 0
+  for l in lines do
+    n := n + l.utf8ByteSize
+    if n > bigBytes then return true
+  return false
+
+/-- What a Lean tab shows for a non-empty engine outline `eng`: the engine's rows plus the
+declarations only the syntactic scanner finds (`mergeLean`), the scanner's rows being `syn?` (the
+shown syntactic outline, when it is for this text) or a scan of `lines`; for an answer to an older
+text (`current = false`) only the rows the current text still has (`reanchorLean`). -/
+def engineMerge (eng : Array UISymbol) (syn? : Option (Array UISymbol)) (current : Bool)
+    (lines : Array String) : Array UISymbol :=
+  let syn := syn?.getD (leanSymbols lines)
+  if current then mergeLean eng syn else reanchorLean eng syn lines
 
 end Outline
 

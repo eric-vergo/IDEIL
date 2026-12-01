@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
-# WP-15: the dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).
 #
 #   scripts/mathlib-check.sh [--reuse-preflight] [--no-tui] [DIR]
 #
-# DIR (default /tmp/ideil-mathlib-check): a Lake project that requires mathlib at tag v4.35.0.
+# DIR (default /tmp/ideil-mathlib-check): a Lake project that requires mathlib at tag v4.36.0.
 # If DIR has no lake-manifest.json it is created (`lake update`, `lake exe cache get`, timed).
 # --reuse-preflight uses /tmp/ideil-preflight-mathlib (made by scripts/preflight.sh) and only
 # adds files to it (Check/*.lean, a `Check` lean_lib, `Check` in defaultTargets); it never
 # deletes anything there.
 #
 # Then, for each engine (embedded, external), through the tests/harness CLI at 120x40:
-# open Check/Basic.lean, wait for the engine label `✓` (180 s), record open-to-idle time and RSS,
+# open Check/Basic.lean, wait for the engine label `idle` (180 s), record open-to-idle time and RSS,
 # Ctrl-G with the cursor in the unsolved `by`, check the goal and that no import/unknown-identifier
 # error is shown; Ctrl-B and wait for the build panel's exit line; open Check/Bad.lean, Ctrl-B,
 # Ctrl-E and check the cursor lands on the error; open Check/Heavy.lean and measure again (an
 # embedded run is stopped if RSS passes 8 GB). Plus the deterministic tier (`ideil-engine
-# --diags/--goals/--check`). Evidence: docs/qa/deps/shots/*.txt (+ *.png, git-ignored).
+# --diags/--goals/--check`). Screen dumps: .lake/mathlib-check/shots/*.txt (+ *.png).
 #
 # Exit 0 when the whole flow passes with the external engine (an embedded failure is reported
 # but not fatal). Run from anywhere; needs `lake build ideil ideil-engine` done and npm deps of
-# tests/harness installed (scripts/bootstrap.sh).
+# tests/harness installed (scripts/bootstrap.sh). Exit 2 on a bad option or a missing binary.
+# Shell, not Lean: it orchestrates lake, the engine and the Node harness around a Mathlib project
+# and times them, from outside the app.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh"
@@ -32,27 +38,30 @@ for a in "$@"; do
   case "$a" in
     --reuse-preflight) REUSE=1; DIR=/tmp/ideil-preflight-mathlib ;;
     --no-tui) TUI=0 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
     -*) echo "mathlib-check: unknown option $a" >&2; exit 2 ;;
     *) DIR="$a" ;;
   esac
 done
 
-IDEIL="$HERE/.lake/build/bin/ideil"
+ideil_bin="$HERE/.lake/build/bin/ideil"
 ENGINE="$HERE/.lake/build/bin/ideil-engine"
 H=(node "$HERE/tests/harness/cli.mjs")
-OUT="$HERE/docs/qa/deps/shots"
+OUT="$HERE/.lake/mathlib-check/shots"
 LOG="$HERE/.lake/mathlib-check"
 mkdir -p "$OUT" "$LOG"
-MATHLIB_REV=v4.35.0
-TOOLCHAIN=leanprover/lean4:v4.35.0
+MATHLIB_REV=v4.36.0
+TOOLCHAIN=leanprover/lean4:v4.36.0
 RSS_LIMIT_KB=$((8 * 1024 * 1024))
 
+# now: print the current time in seconds since the epoch, three decimals.
 now() { python3 -c 'import time; print("%.3f" % time.time())'; }
+# since <start>: print the seconds from <start> (a value of `now`) to now, one decimal.
 since() { python3 -c "import sys; print('%.1f' % (float(sys.argv[2]) - float(sys.argv[1])))" "$1" "$(now)"; }
+# say <text...>: print `== <text>` as a section line.
 say() { printf '== %s\n' "$*"; }
 
-for b in "$IDEIL" "$ENGINE"; do
+for b in "$ideil_bin" "$ENGINE"; do
   [ -x "$b" ] || { echo "mathlib-check: $b missing; run: lake build ideil ideil-engine" >&2; exit 2; }
 done
 
@@ -77,14 +86,14 @@ name = "Check"
 globs = ["Check.+"]
 EOF
   t0=$(now)
-  (cd "$DIR" && lake update 2>&1 | tail -5) || { echo "mathlib-check: lake update failed" >&2; exit 1; }
+  (cd "$DIR" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" update 2>&1 | tail -5) || { echo "mathlib-check: lake update failed" >&2; exit 1; }
   SETUP_ROWS+=("lake update: $(since "$t0") s")
   say "lake update: $(since "$t0") s"
 fi
 if [ ! -f "$DIR/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Logic/Function/Basic.olean" ] ||
    [ ${#SETUP_ROWS[@]} -gt 0 ]; then
   t0=$(now)
-  (cd "$DIR" && lake exe cache get 2>&1 | tail -5) || { echo "mathlib-check: cache get failed" >&2; exit 1; }
+  (cd "$DIR" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe cache get 2>&1 | tail -5) || { echo "mathlib-check: cache get failed" >&2; exit 1; }
   SETUP_ROWS+=("lake exe cache get: $(since "$t0") s")
   say "lake exe cache get: $(since "$t0") s"
 fi
@@ -185,17 +194,19 @@ open_file() {
   local e=$1 file=$2 t0 r
   OPEN_OK=0; PEAK_MB=0; RSS_MB=0
   t0=$(now)
-  "${H[@]}" start --cols 120 --rows 40 --env "IDEIL_ENGINE=$e" -- "$IDEIL" "$DIR/$file" >/dev/null || return
-  "${H[@]}" expect --timeout 20000 "IDEIL  " >/dev/null || return
+  "${H[@]}" start --cols 120 --rows 40 --env "IDEIL_ENGINE=$e" -- "$ideil_bin" "$DIR/$file" >/dev/null || return
+  "${H[@]}" expect --timeout 20000 "IDEiL  " >/dev/null || return
   local deadline; deadline=$(python3 -c "print(int($(now)) + 180)")
   while [ "$(python3 -c 'import time; print(int(time.time()))')" -lt "$deadline" ]; do
-    if "${H[@]}" expect --timeout 500 "$e ✓" >/dev/null 2>&1; then OPEN_OK=1; break; fi
+    if "${H[@]}" expect --timeout 500 "$e idle" >/dev/null 2>&1; then OPEN_OK=1; break; fi
     r=$(rss_mb); [ "$r" -gt "$PEAK_MB" ] && PEAK_MB=$r
     if [ $((r * 1024)) -gt $RSS_LIMIT_KB ]; then echo "   RSS ${r} MB > 8 GB: stopping"; OPEN_OK=2; break; fi
   done
   OPEN_S=$(since "$t0")
   RSS_MB=$(rss_mb); [ "$RSS_MB" -gt "$PEAK_MB" ] && PEAK_MB=$RSS_MB
 }
+# no_import_error <name>: succeed when the captured screen $OUT/<name>.txt shows no import or
+# unknown-identifier error (matches of $BAD_RE).
 no_import_error() { ! grep -Eq "$BAD_RE" "$OUT/$1.txt"; }
 
 if [ "$TUI" = 1 ]; then
@@ -221,7 +232,7 @@ if [ "$TUI" = 1 ]; then
         build=$(grep -Eo 'Build: exit [0-9]+ in [0-9.]+ s, [0-9]+ errors?' "$OUT/${e}_basic_build.txt" | head -1)
         echo "   $build (wall $(since "$t0") s)"
         # the panel shows the tail of the output, so the error line itself may have scrolled
-        # out (QA3-02); the header's error count is what the panel parsed
+        # out; the header's error count is what the panel parsed
         case "$build" in *", 1 error"*) ;; *) fail "$e" "build header does not report the Bad.lean error" ;; esac
       else
         dump "${e}_basic_build"; build="no exit line"; fail "$e" "build did not finish"

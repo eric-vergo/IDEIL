@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
@@ -5,23 +9,29 @@ import Ideil.Engine.Embedded.Requests
 /-!
 # Embedded engine: completion
 
-`completionsAt` runs the toolchain's `handleCompletion` (docs/plan2/engine.md
-§2.4), sorts by `sortText?` then `label`, truncates, and resolves the first
-`resolveTop` items with `handleCompletionItemResolve` in the same request
-context, which fills `detail?` with the pretty-printed type.
+`completionsAt` runs the toolchain's `handleCompletion`, sorts by `sortText?` then
+`label`, truncates, and resolves the first `resolveTop` items with
+`handleCompletionItemResolve` in the same request context, which fills `detail?` with
+the pretty-printed type.
 
-Two gaps of the 4.35 server are filled here (docs/decisions/WP2-E3-completion.md):
-it sets no `sortText?` (ranking is left to the client), so items are ranked by
-how well the label matches the typed component; and only option and
+Two gaps of the 4.36 server are filled here: it sets no `sortText?` (ranking is left
+to the client), so items are ranked by how well the label matches the typed
+component; and only option and
 error-name completions carry a `textEdit?` (`insertReplaceSupport`, declared
 by `clientCaps`), so for the others `replace?` is the identifier component
 around the cursor.
+
+## References
+
+* `docs/design/lean-features.md`: ranking and replace ranges.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Server RequestM
 
+/-- IDEiL's kind of an LSP completion item: a keyword with documentation is a tactic, Lean's
+`event` items are theorems. -/
 def completionKindOf (i : Lsp.ResolvableCompletionItem) : CompletionKind :=
   match i.kind? with
   | some .keyword => if i.documentation?.isSome then .tactic else .keyword
@@ -30,8 +40,11 @@ def completionKindOf (i : Lsp.ResolvableCompletionItem) : CompletionKind :=
   | some .field | some .property => .field
   | some .module => .namespace
   | some .class | some .struct | some .interface | some .enum | some .typeParameter => .type
+  | some .event => .theorem  -- Lean sends theorems as `event`
+  | some .constant => .constant
   | _ => .other
 
+/-- The item back as a plain `Lsp.CompletionItem`, for `handleCompletionItemResolve`. -/
 def toLspItem (i : Lsp.ResolvableCompletionItem) : Lsp.CompletionItem :=
   { label := i.label, detail? := i.detail?, documentation? := i.documentation?, kind? := i.kind?,
     textEdit? := i.textEdit?, sortText? := i.sortText?, data? := i.data?.map toJson,
@@ -61,12 +74,12 @@ def matchTier (typed label : String) : Nat :=
   else if (comp.splitOn typed).length > 1 then 2
   else 3
 
-/-- Lean 4.35 sets no `sortText?` and leaves ranking to the client; we rank by
-`sortText?`, then match tier, then label length, then label
-(docs/decisions/WP2-E3-completion.md). -/
+/-- `items` ranked: Lean 4.36 sets no `sortText?` and leaves ranking to the client, so they are
+sorted by `sortText?`, then match tier, then label length, then label. -/
 def sortCompletions (typed : String) (items : Array Lsp.ResolvableCompletionItem) :
     Array Lsp.ResolvableCompletionItem :=
-  let key (i : Lsp.ResolvableCompletionItem) := (i.sortText?.getD "", matchTier typed i.label, i.label.length)
+  let key (i : Lsp.ResolvableCompletionItem) :=
+    (i.sortText?.getD "", matchTier typed i.label, i.label.length)
   items.qsort fun a b =>
     let (sa, ta, la) := key a
     let (sb, tb, lb) := key b
@@ -75,6 +88,8 @@ def sortCompletions (typed : String) (items : Array Lsp.ResolvableCompletionItem
     else if la != lb then la < lb
     else a.label < b.label
 
+/-- `Engine.completionsAt`: the toolchain's completion at `pos`, ranked, truncated to
+`maxItems`, the first `resolveTop` resolved for their types; waits up to the goal timeout. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do
@@ -102,7 +117,8 @@ def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
   let fallback := (identComponentAt text pos).1
   let items := items.map fun (i, detail?) =>
     let (replace?, insertText?) := match i.textEdit? with
-      | some e => (some (Range.ofLsp text e.replace), if e.newText != i.label then some e.newText else none)
+      | some e =>
+        (some (Range.ofLsp text e.replace), if e.newText != i.label then some e.newText else none)
       | none => (some fallback, none)
     { label := i.label, kind := completionKindOf i, detail?, insertText?, replace?,
       sortText? := i.sortText? : CompletionItem }

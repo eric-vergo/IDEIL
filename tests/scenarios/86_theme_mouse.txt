@@ -1,30 +1,31 @@
-# WP4-W5: the theme editor by mouse in the terminal (SGR 1006). The wheel scrolls the slot list
-# (three notches: 9 rows, `editor.text` leaves the view), a press on a slot row selects it
-# (token.keyword, Ln 13), a press on its fg swatch opens the picker, [Cancel] closes it, a press
-# on the sample's `theorem` selects the slot drawn there. Cells pinned at 120x40 (tab bar on
-# row 1, the list from row 2; 1-based).
+# The theme designer by mouse in the terminal (SGR 1006), 140x40. The wheel scrolls the list of a
+# long page (Workbench: seven notches take its first heading out of view), a press on a row
+# selects that slot (the status bar's Ln follows), a press on the preview's `theorem` selects the
+# slot that paints it (token.keyword) and says so on the hint row; Enter, Enter opens the picker
+# on it and its [Cancel] closes it.
 env IDEIL_COLORS=24
 env IDEIL_THEME=off
 write $TMP/te.lean theorem t : True := trivial\n
-open $TMP/te.lean 120x40
+open $TMP/te.lean 140x40
 type <F1>Color Theme Editor<Enter>
-expect \[Save\] \[Reset\] \[Light\+\]
-expect editor\.text
-expect \[fg…\] \[fg=dflt\] \[bg…\] \[bg=dflt\] \[B\]\[I\]\[U\]\[R\]
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+type 4
+expect TITLE AND COMMAND BAR
 raw \e[<65;10;20M
 raw \e[<65;10;20M
 raw \e[<65;10;20M
-expect_not editor\.text
-expect_cell_re 2 editor\.findCurrentBg fg=default
+raw \e[<65;10;20M
+raw \e[<65;10;20M
+raw \e[<65;10;20M
+raw \e[<65;10;20M
+expect_not TITLE AND COMMAND BAR
 shot theme_mouse_wheel
-click 6 8
-expect Ln 13,
-click 28 8
-expect token\.keyword · foreground
+click 10 8
+expect Ln \d+,
+click 83 7
+expect token\.keyword · foreground — from the preview
+expect KEYWORDS
+type <Enter><Enter>
 expect \[OK\]\s\s\[Cancel\]\s\s\[Default\]
-expect ◂R 86 ▸
-click 36 22
-expect_not foreground
-click 75 3
-expect token\.keyword — from the sample
-shot theme_mouse_sample
+expect ◂R 255▸
+shot theme_mouse_picker

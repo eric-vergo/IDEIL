@@ -1,4 +1,4 @@
-# WP4-P1: the quick pick by mouse in the terminal (80x24, chrome and command bar off: the box is
+# The quick pick by mouse in the terminal (80x24, chrome and command bar off: the box is
 # centred). `click <col> <row>` is a 1-based SGR press + release.
 # Row arithmetic (QuickPickState.rect / geometry): w = min 70 (80-4) = 70, x = (80-70)/2 = 5;
 # 12 item rows -> h = 12+4 = 16, y = (24-1-16)/2 = 3 (0-based). Title row y+1 = 4, input row
@@ -11,18 +11,18 @@ expect_row 0 ^   1  theorem t
 # F1, a query that leaves one row: the box shrinks to h = 1+4 = 5, y = (23-5)/2 = 9, the row is
 # y+3 = 12 (0-based) = SGR row 13; a click on it (SGR 10;13 = 0-based col 9) runs it
 key F1
-expect IDEIL commands
+expect IDEiL commands
 type Toggle Line Comment
 expect_row 12 \| Toggle Line Comment
 click 10 13
-expect_not IDEIL commands
+expect_not IDEiL commands
 expect_row 0 ^   1  -- theorem t
 # a click on the input row (SGR row 6 = 0-based 5) leaves the palette open
 key F1
-expect IDEIL commands
+expect IDEiL commands
 click 20 6
-expect IDEIL commands
-# the wheel (SGR button 65 = down) over the list: 3 rows down. Round 4 W3: the palette run above
+expect IDEiL commands
+# the wheel (SGR button 65 = down) over the list: 3 rows down. The palette run above
 # put Toggle Line Comment first (recently used), so `Undo` (index 3) is on the first row
 expect_row 6 Toggle Line Comment
 expect_row 7 File: Save
@@ -31,5 +31,5 @@ expect_row 6 Undo
 # a click outside the box (SGR 10;2 = 0-based col 9, row 1: line 2, text column 9-6 = 3)
 # closes the palette and places the cursor
 click 10 2
-expect_not IDEIL commands
+expect_not IDEiL commands
 expect_row -1 Ln 2, Col 4

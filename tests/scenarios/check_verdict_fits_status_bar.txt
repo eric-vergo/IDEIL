@@ -1,0 +1,12 @@
+# A long check verdict must fit the 80-column status bar ("check: declined: n"): the bar
+# shows only the verdict, and the full text goes to the message line when it arrives. For a file with a sorry the verdict says that nothing was re-checked and why, not the
+# checker's own reason.
+env IDEIL_ENGINE=embedded
+env IDEIL_EVAL_GUARD=off
+timeout 30
+write $TMP/Basic.lean theorem t : 1 = 1 := sorry\n
+open $TMP/Basic.lean 80x24
+expect_row -1 embedded idle
+key C-s
+expect_row -1 \| check: skipped( \| F1 commands)?\s*$
+expect check: skipped: the file uses sorry

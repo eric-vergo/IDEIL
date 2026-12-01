@@ -1,0 +1,70 @@
+# The point-first layout by mouse (scripts/gui-smoke.sh flow point_layout): gui-drive.sh runs ideil-gui on
+# copies of tests/fixtures/ok.lean and nav.lean (chrome on, engine off, IDEIL_INFOVIEW_AUTO=off). The window
+# is narrowed from 1500 to 600 points: the side bar keeps its width and the editor card its left edge. With
+# two groups the editor part needs 442 points (two groups of 220), so the side bar gives way to its 170
+# points and the editor card runs past the window's right edge; the infoview comes in at its 170 points
+# beyond it; no pane is hidden. Grown back to 1500 points the side bar and the infoview keep their 170 and
+# the editor takes the room, the split even. Then the side bar's sash: dragged onto the activity bar it
+# snaps the side bar shut, dragged back in the same drag it opens again (at 170 points under the title
+# bar's forward arrow), and it follows the pointer to the command centre, measured from where the sash was
+# pressed (its centre, 2 points right of the card's edge, so the card ends 2 points short of the pointer:
+# 700 points). The panel opens at a third of the
+# window the layout was first made in (the launch window: 241 points). Last the panel's sash: dragged
+# up to the title bar it stops where the editor card is 70 points high, dragged down to the status bar the
+# panel keeps its 77 points. Mouse-only: wait/mouse/menu/resize/shot/quit steps and `expect` steps on the
+# named targets' rectangles.
+resize 1500 900 pt
+wait 1500
+expect 5000 window = 1500 900
+expect target card:sidebar = 48 32 196 836
+expect target card:editor = 248 32 1248 836
+resize 600 900 pt
+wait 600
+expect 5000 window = 600 900
+expect target card:sidebar = 48 32 196 836
+expect target card:editor = 248 32 348 836
+mouse press @tabs.split
+mouse release @tabs.split
+expect targets ~ split.sash
+expect target card:sidebar = 48 32 170 836
+expect target card:editor = 222 32 442 836
+expect target split.sash = 441 32 4 836
+menu View Toggle Infoview
+expect target card:sidebar = 48 32 170 836
+expect target card:editor = 222 32 611 836
+expect target tile:infoview = 663 65 168 802
+shot point_layout_narrow.png
+resize 1500 900 pt
+wait 600
+expect 5000 window = 1500 900
+expect target card:sidebar = 48 32 170 836
+expect target card:editor = 222 32 1274 836
+expect target split.sash = 773 32 4 836
+mouse press @sash:sidebar
+mouse drag @activity:explorer
+expect target card:sidebar = none
+expect target card:editor = 52 32 1444 836
+mouse drag @title.forward
+expect target card:sidebar = 48 32 170 836
+mouse drag @title.centre
+expect target card:sidebar = 48 32 700 836
+expect target card:editor = 752 32 744 836
+mouse release @title.centre
+wait 300
+expect target card:sidebar = 48 32 700 836
+shot point_layout_wide.png
+menu View Problems
+expect target card:editor = 752 32 744 591
+expect target card:panel = 752 627 744 241
+mouse press @panel.sash
+mouse drag @title.centre
+expect target card:editor = 752 32 744 70
+expect target card:panel = 752 106 744 762
+mouse drag @status:problems
+expect target card:editor = 752 32 744 755
+expect target card:panel = 752 791 744 77
+mouse release @status:problems
+wait 300
+expect target card:panel = 752 791 744 77
+shot point_layout_panel.png
+quit

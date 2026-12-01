@@ -1,38 +1,31 @@
-/* IDEIL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
- * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
- * thread before the Lean thread. Outside a .app: nothing. Inside IDEIL.app: elan check, the Lean
- * toolchain on PATH (as scripts/env.sh), and with no argument NSApp runs until launching finished
- * (a document Apple Event, file or folder, comes first): then chdir to the folder (or the file's
- * folder) and argv for the Lean `main`; no document: no argument (the Welcome tab, WP4-W1).
- * GLFW later finds NSApp finished launching and keeps it. */
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * IDEiL.app's start-up, on the main thread before the Lean thread (from ideil_gui_entry, c/ideil_gui_main.c).
+ * Outside a .app: nothing. Inside: the elan check, IDEiL's own toolchain on PATH (nothing is run), and with no
+ * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first
+ * folder (or the last file's folder) and every document as an argument of the Lean `main`; none: no argument
+ * (the Welcome tab). GLFW later finds NSApp launched and keeps it. Objective-C (ARC): the open-document event
+ * and the alert are Cocoa API, and LaunchServices delivers the document to the process it started. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
+static NSString *g_lean; static NSArray<NSString *> *g_files;  /* $ELAN_HOME/bin/lean; the document */
 
-static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
-
-static NSString *output(NSString *cmd, NSArray<NSString *> *args) {
-  NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe];
-  t.executableURL = [NSURL fileURLWithPath:cmd]; t.arguments = args; t.standardOutput = p;
-  t.standardError = NSFileHandle.fileHandleWithNullDevice;
-  if (![t launchAndReturnError:nil]) return @"";
-  NSData *d = [p.fileHandleForReading readDataToEndOfFile]; [t waitUntilExit];
-  return [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-}
-
-/* PATH: the real toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. */
+/* PATH: IDEiL's own toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. Nothing runs:
+ * the start-up starts no program in the document's folder; a project's own toolchain runs by full path once the folder
+ * is trusted. */
 static void setupPath(void) {
   NSMutableArray *p = [NSMutableArray array];
-  NSString *prefix = output(g_lean, @[@"--print-prefix"]);
+  NSString *own = [g_lean.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"toolchains/" IDEIL_TOOLCHAIN_DIR];
+  NSString *prefix = [NSFileManager.defaultManager fileExistsAtPath:[own stringByAppendingPathComponent:@"bin/lean"]] ? own : @"";
   if (prefix.length) [p addObject:[prefix stringByAppendingPathComponent:@"bin"]];
   [p addObjectsFromArray:@[g_lean.stringByDeletingLastPathComponent, @"/opt/homebrew/bin", @"/usr/local/bin"]];
-  const char *old = getenv("PATH");
-  [p addObject:old ? @(old) : @"/usr/bin:/bin:/usr/sbin:/sbin"];
+  const char *old = getenv("PATH"); [p addObject:old ? @(old) : @"/usr/bin:/bin:/usr/sbin:/sbin"];
   setenv("PATH", [p componentsJoinedByString:@":"].UTF8String, 1);
 }
-
+/* No elan: the install hint on stderr and, for a Finder launch, in an alert; then exit 1. */
 static void __attribute__((noreturn)) noToolchain(void) {
-  NSString *msg = @"IDEIL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
+  NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.36.0";
   fprintf(stderr, "%s\n", msg.UTF8String);
   if (!isatty(STDERR_FILENO)) {  /* Finder: stderr went to the log (c/ideil_gui_main.c) */
     [NSApplication sharedApplication];
@@ -43,12 +36,12 @@ static void __attribute__((noreturn)) noToolchain(void) {
 
 @interface IdeilLaunch : NSObject <NSApplicationDelegate> @end
 @implementation IdeilLaunch
-- (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {
+- (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {  /* the documents of the event */
   [app replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
-  [self done:@[files.firstObject]];
+  [self done:files];  /* every document of the event (a folder and a file: root + tab) */
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {  /* openFiles: comes first when a document came */
-  [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* WP4-W1: the Welcome tab */
+  [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* no document: the Welcome tab */
 }
 - (void)done:(NSArray<NSString *> *)files {  /* leave [NSApp run]; the Lean thread starts next */
   if (g_files) return; g_files = files; [NSApp stop:nil];
@@ -61,18 +54,20 @@ static void __attribute__((noreturn)) noToolchain(void) {
 char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
   @autoreleasepool {
     if (![NSBundle.mainBundle.bundlePath hasSuffix:@".app"]) return argv;
-    g_lean = [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
+    const char *eh = getenv("ELAN_HOME");  /* elan's own variable, else ~/.elan (a test's HOME is a scratch one) */
+    g_lean = eh && *eh ? [@(eh) stringByAppendingPathComponent:@"bin/lean"] : [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
     if (access(g_lean.fileSystemRepresentation, X_OK) != 0) noToolchain();
     NSMutableArray<NSString *> *args = [NSMutableArray array];
     for (int i = 1; i < *argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];
-    setupPath();
     if (!args.count) {
       IdeilLaunch *l = [IdeilLaunch new]; NSApplication.sharedApplication.delegate = l;
       [NSApp run]; [args addObjectsFromArray:g_files];
     }
-    NSString *file = args.lastObject; BOOL dir = NO;  /* WP4-W1: a folder is the working directory */
+    NSString *file = args.lastObject; BOOL dir = NO;  /* a folder is the working directory */
+    for (NSString *a in args) if ([NSFileManager.defaultManager fileExistsAtPath:a isDirectory:&dir] && dir) { file = a; break; }
     if (file && ![file hasPrefix:@"-"] && [NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&dir])
       chdir((dir ? file : file.stringByDeletingLastPathComponent).fileSystemRepresentation);
+    setupPath();
     char **out = calloc(args.count + 2, sizeof *out); out[0] = argv[0];
     for (NSUInteger i = 0; i < args.count; i++) out[i + 1] = strdup(args[i].fileSystemRepresentation);
     *argc = (int)args.count + 1;

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Round 4 C3: write the image fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Writer of the image test fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}.
 
-Standard library only. Every image is 2 x 3 pixels (width 2, height 3). a.png, a.gif and a.bmp
-carry six colours (red green / blue white / black yellow); the JPEGs are a minimal baseline JPEG
-(one grey 8x8 block, DC only); b.jpg has a 4 KB APP1 (Exif) segment before the SOF, which
-Image.probe? has to walk over. The bytes are committed; rerun only to change them.
-Usage: python3 scripts/gen-img-fixtures.py [out-dir]
+    python3 scripts/gen-img-fixtures.py [out-dir]
+
+Standard library only. Every image is 2 x 3 pixels (width 2, height 3). a.png, a.gif and a.bmp carry
+six colours (red green / blue white / black yellow); the JPEGs are a minimal baseline JPEG (one grey
+8x8 block, DC only); b.jpg has a 4 KB APP1 (Exif) segment before the SOF, which Image.probe? has to
+walk over. The bytes are committed (LeanTests/ImageViewer.lean reads them); rerun only to change them. A
+developer tool, never shipped in the app. Python because the encoders are a few lines of struct and
+zlib byte packing in the standard library, with no build step.
 """
 import os
 import struct
@@ -17,7 +22,9 @@ W, H = 2, 3
 
 
 def png():
+    """The bytes of the 2 x 3 PNG (8-bit RGB, one deflated IDAT chunk)."""
     def chunk(t, d):
+        """One PNG chunk: length, type `t`, data `d` and the CRC of type and data."""
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in PIX)
     ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
@@ -26,6 +33,9 @@ def png():
 
 
 def gif():
+    """The bytes of the 2 x 3 GIF89a (8-colour global palette, LZW with a clear code before every
+    pixel).
+    """
     colours = [c for row in PIX for c in row] + [(0, 0, 0)] * 2  # 8-entry palette
     # LZW, minimum code size 3 (clear 8, end 9, 4-bit codes); a clear before every pixel keeps
     # the code size at 4 bits
@@ -51,6 +61,7 @@ def gif():
 
 
 def bmp():
+    """The bytes of the 2 x 3 24-bit BMP (bottom-up rows, each padded to four bytes)."""
     rows = []
     for row in reversed(PIX):  # bottom-up
         r = b"".join(bytes((b, g, r_)) for (r_, g, b) in row)
@@ -62,7 +73,12 @@ def bmp():
 
 
 def jpeg(app1=0):
+    """The bytes of the minimal baseline JPEG, with an Exif APP1 segment of `app1` bytes before the
+    frame header when `app1` is non-zero.
+    """
     def seg(m, d):
+        """One JPEG segment with marker byte `m` and payload `d` (the length field includes itself).
+        """
         return b"\xff" + bytes([m]) + struct.pack(">H", len(d) + 2) + d
     out = b"\xff\xd8"
     out += seg(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
@@ -84,6 +100,9 @@ SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3">'
 
 
 def main():
+    """Write all six fixtures into the directory given as the first argument (default
+    tests/fixtures/img) and print each path and size.
+    """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "tests", "fixtures", "img")
     os.makedirs(out, exist_ok=True)

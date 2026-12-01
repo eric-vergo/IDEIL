@@ -1,0 +1,26 @@
+# Manual screenshot (scripts/docs-shots.sh): the find bar with a regular expression, then Find in
+# Files with its results in the Search tab.
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+wait 1000
+key C-f
+expect targets ~ find.next
+key C-A-r
+type oddSum\w*
+expect chrome ~ oddSum\w*
+wait 500
+shot find.png
+key Esc
+expect targets !~ find.next
+key C-S-f
+type omega
+key Enter
+expect 20000 chrome ~ omega
+wait 1500
+shot search-files.png
+quit

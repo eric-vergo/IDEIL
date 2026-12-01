@@ -1,0 +1,13 @@
+# When the external `lean --worker` dies (stack overflow here), the UI must say
+# so on the message line (and ✗ or a restart), not show `external ⟳` forever with an empty
+# message line. (The fixture's own comment mentions "stack
+# overflow", so match only the message rows.) The message of a stopped worker (Engine.External.Limits
+# `workerCrashed`) is longer than a 100-column row: it wraps onto the two rows above the status bar and
+# its first row, -3, carries the words "stopped with a fatal error".
+env IDEIL_ENGINE=external
+quiet_crash
+timeout 45
+copy $FIXTURES/faults/deep_recursion.lean $TMP/deep.lean
+open $TMP/deep.lean 100x24
+expect_row -3 (?i)(crash|overflow|exited|died|engine error|stopped with a fatal error)
+assert_alive

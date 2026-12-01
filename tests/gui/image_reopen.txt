@@ -1,0 +1,27 @@
+# An image tab draws the bytes its verdict is about (tests/gui/app-flows.sh flow image-reopen): the folder's
+# Example.divisorGraph.png is first an ordinary PNG; it is opened and its tab closed; the runner then replaces the
+# file with the figure the folder's manifest lists; opened again, the tab must show that figure (the runner probes
+# the second shot's pixels) with its source line saying it matches the manifest; replaced again while its tab is
+# open, the verdict goes and the new picture is shown.
+resize 1440 900 pt
+wait 2500
+mouse press @tree:Example.divisorGraph.png
+mouse release @tree:Example.divisorGraph.png
+expect kind = image
+wait 2500
+shot image_reopen_first.png
+key s-w
+wait 6000
+mouse press @tree:Example.divisorGraph.png
+mouse release @tree:Example.divisorGraph.png
+expect kind = image
+wait 3000
+expect chrome ~ matches its manifest
+shot image_reopen_second.png
+# the runner puts the first PNG back while the tab is open: within the disk poll the verdict goes and the
+# tab shows the file as it is now
+expect 8000 chrome !~ matches its manifest
+expect 8000 chrome ~ 2x3
+wait 1000
+shot image_reopen_third.png
+quit

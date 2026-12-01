@@ -1,0 +1,16 @@
+# scripts/brand-check.sh allow list. One entry per line, each with its reason after " # ":
+#   <glob>                   the whole file is skipped
+#   <glob> @@ <perl regex>   occurrences inside a match of the regex on a line of that file are allowed
+
+scripts/brand-allow.txt              # this list
+scripts/brand-check.sh               # the gate: its comments and self-test spell out the forbidden forms
+
+Ideil/UI/App/Terminal.lean @@ "IDEIL"  # the terminal's IDEIL=1 variable (name kept on purpose)
+scripts/layers.txt @@ ^module Ideil\s    # the layer table: a row for the umbrella module named Ideil (a Lean module name)
+manual/Manual/Api/Ideil.lean @@ \{apiModule Ideil\}    # the API page of the umbrella module named Ideil (a Lean module name)
+manual/Manual/Api/Layer/App.lean @@ Manual\.Api\.Ideil\}    # the include of that page (a Lean module name)
+scripts/api-coverage.sh @@ --wfail Ideil IdeilGui    # Lake targets: the libraries named Ideil and IdeilGui
+
+** @@ github\.com/eric-vergo/IDEIL    # the repository's address: the repository keeps its directory name
+docs/design/gates.md @@ `IDEIL`    # the note on the gates names the token the brand gate refuses
+docs/design/terminal.md @@ `IDEIL`    # the terminal's IDEIL variable (name kept on purpose)

@@ -1,18 +1,25 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunMenu
 import Ideil.UI.RunInfoview
 import Ideil.UI.RunNav
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
 import Ideil.UI.View
+import Ideil.UI.PxChrome
 import Ideil.UI.Outline
+import Ideil.UI.RunBlueprintFresh
+import Ideil.UI.Panel
 
 /-!
-# VS Code chrome: presses and the symbols request (WP3-U8)
+# VS Code chrome: presses and the symbols request
 
 * `kick` (hook in `State.update`): while the outline section or the breadcrumbs are shown, ask
   for the active document's symbols once per text version (`EditorDoc.editGen`), as an
-  automatic navigation request that waits for a free slot (E3's rule: never over an unanswered
-  request or a pending completion). The answer is cached in `EditorDoc.symbols` (`RunNav`).
+  automatic navigation request that waits for a free slot (never over an unanswered request or a
+  pending completion). The answer is cached in `EditorDoc.symbols` (`RunNav`).
 * `mouse` (hook in `State.updateCore`, before the panes' own handlers; `run` is `Command.run`):
   left presses on the breadcrumbs, the sidebar's OUTLINE section, the status items, the
   infoview's `⌖ ‖` and `[ Restart File ]`, and the panel's ` ⤢ ×`.
@@ -27,29 +34,108 @@ namespace RunChrome
 /-- An unanswered symbols request is repeated after this many milliseconds. -/
 def retryMs : Nat := 3000
 
+/-! ### The syntactic outline -/
+
+/-- Above this many lines (or `Outline.bigBytes` bytes: `Outline.isBig`) the syntactic outline is
+recomputed at most every `synThrottleMs`, in a task (`synJob`): a scan of such a file takes longer
+than a frame. -/
+def synBigLines : Nat := Outline.bigLines
+/-- The least time between two syntactic outlines of a big file (ms). -/
+def synThrottleMs : Nat := 250
+/-- A big file's outline task not answered after this many milliseconds is given up (its answer
+was lost), so a new one may start. -/
+def synJobLostMs : Nat := 5000
+
+/-- Ask for the syntactic outline of text version `g` of the active tab in a task, as a new job
+(`AppJob.leanOutline`, `State.nextJob`; answered by `outlineAnswer`), unless one is being
+computed. -/
+def synJob (s : State) (g : Nat) : State × Array Cmd :=
+  if s.cur.symbolsSynJob.any fun (_, t) => s.nowMs < t + synJobLostMs then (s, #[]) else
+  let (s, job) := s.nextJob
+  (s.modifyDoc fun d => { d with symbolsSynJob := some (job, s.nowMs) },
+   #[.io (.leanOutline s.doc.path g job s.buf.lines)])
+
+/-- The syntactic Lean outline for the current text, while no engine answer is shown
+(the tab's symbols are empty or syntactic). It does not touch `symbolsGot`/`symbolsAsk`, so the
+engine request below still goes out; a non-empty answer replaces it (`RunNav`). A file over
+`synBigLines` lines or `Outline.bigBytes` bytes (`Outline.isBig`, asked only when the outline is
+older than the text) gets it from a task (`synJob`), at most every `synThrottleMs`. -/
+def synKick (s : State) (g : Nat) : State × Array Cmd :=
+  let d := s.cur
+  if d.lang != .lean then (s, #[]) else
+  let big (_ : Unit) : Bool := Outline.isBig d.buf.lines
+  -- engine rows for an older text follow the current one at once (deleted or
+  -- undone declarations go, moved ones re-anchor), until the next answer replaces them
+  if !(d.symbols.isEmpty || d.symbolsSyn) then
+    if d.symbolsGot.isNone || d.symbolsGot == some g || (d.symbolsSynAt.map (·.1)) == some g then
+      (s, #[]) else
+    let big := big ()
+    if big && (d.symbolsSynAt.any fun (_, t) => s.nowMs < t + synThrottleMs) then (s, #[]) else
+    if big then synJob s g else
+    (s.modifyDoc fun d =>
+      { d with symbols := Outline.reanchorLean d.symbols (Outline.symbols .lean d.buf.lines)
+                 d.buf.lines,
+               symbolsSynAt := some (g, s.nowMs) }, #[])
+  else
+  let due := match d.symbolsSynAt with
+    | some (sg, t) => sg != g && (s.nowMs ≥ t + synThrottleMs || !big ())
+    | none => true
+  if !due then (s, #[]) else
+  if big () then synJob s g else
+  (s.modifyDoc fun d =>
+    { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true,
+             symbolsSynAt := some (g, s.nowMs) }, #[])
+
+/-- A big file's syntactic outline `syms` of text version `g` arrived for job `job`
+(`AppMsg.leanOutline`, asked for by the tab of `path`): applied to the tab that asked for it as
+that job, whatever its path is now (never another tab of the same path: a job number is never
+given twice), as `synKick` applies a scan (engine rows for an older text re-anchored on it, else
+shown as the outline), and dated when it was asked for, so the next one waits `synThrottleMs` from
+there. An answer nobody waits for is dropped. -/
+def outlineAnswer (s : State) (_path : System.FilePath) (g job : Nat) (syms : Array UISymbol) :
+    State :=
+  s.mapAllDocs fun d =>
+    match d.symbolsSynJob with
+    | some (j, t) =>
+      if j != job then d else
+      let d := { d with symbolsSynJob := none }
+      if d.lang != .lean then d else
+      if !(d.symbols.isEmpty || d.symbolsSyn) then
+        if d.symbolsGot == some d.editGen then d else
+        { d with symbols := Outline.reanchorLean d.symbols syms d.buf.lines,
+                 symbolsSynAt := some (g, t) }
+      else { d with symbols := syms, symbolsSyn := true, symbolsSynAt := some (g, t) }
+    | none => d
+
 /-- Ask for the symbols when they are shown and older than the text. -/
-def kick (s : State) : State :=
+def kick (s : State) : State × Array Cmd :=
   let c := s.prefs.chrome
   let l := layout s
   let shown := c.breadcrumbs && !l.breadcrumbs.isEmpty || c.outlineSection && !l.sidebar.isEmpty
-  if !shown || s.readOnly || s.mode != .normal || !(s.cur.kind matches .text) then s else
+  -- read-only tabs get the pure outlines too (no engine request below)
+  if !shown || s.mode != .normal || !(s.cur.kind matches .text) then (s, #[]) else
   let g := s.cur.editGen
-  if s.cur.symbolsGot == some g then s else
-  -- round 4 C1: a language without an engine gets its outline here, purely
+  if s.cur.symbolsGot == some g then (s, #[]) else
+  -- a language without an engine gets its outline here, purely
   if !s.cur.lang.hasEngine then
-    s.modifyDoc fun d => { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }
+    (s.modifyDoc fun d =>
+      { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }, #[])
   else
-  if s.engineLabel.startsWith "external" then s else
+  -- Lean shows its syntactic outline at once; the engine's answer replaces it (also the
+  -- external engine's, `textDocument/documentSymbol`)
+  let (s, cmds) := synKick s g
+  if s.readOnly then (s, cmds) else
   -- asked for this version less than `retryMs` ago: wait (the bridge drops a request made
   -- before it knows the document, and an engine still elaborating answers no symbols, which
   -- are not cached, so the request is repeated)
-  if s.cur.symbolsAsk.any fun (_, ag, t) => ag == g && s.nowMs < t + retryMs then s else
+  if s.cur.symbolsAsk.any fun (_, ag, t) => ag == g && s.nowMs < t + retryMs then (s, cmds) else
   let mine (id : Nat) := s.cur.symbolsAsk.any (·.1 == id)
-  let free := s.completionPending?.isNone && s.navReq?.all fun r => r.id ≤ s.navAnswered || mine r.id
-  if !free then s else
+  let free := s.completionPending?.isNone && s.navReq?.all fun r =>
+    r.id ≤ s.navAnswered || mine r.id
+  if !free then (s, cmds) else
   let id := s.navNextId
   let s := s.navRequest .symbols (auto := true)
-  s.modifyDoc fun d => { d with symbolsAsk := some (id, g, s.nowMs) }
+  (s.modifyDoc fun d => { d with symbolsAsk := some (id, g, s.nowMs) }, cmds)
 
 /-- First codepoint index of `pat` in `t`. -/
 def findSub (t pat : String) : Option Nat := Id.run do
@@ -61,11 +147,30 @@ def findSub (t pat : String) : Option Nat := Id.run do
   return none
 
 /-- What a status item does. -/
-inductive StatusHit | gotoLine | problems | gitRefresh
-  /-- Round 4 C1: the language item (`{} Markdown`, or the plain bar's `| Markdown`). -/
+inductive StatusHit
+  /-- The cursor position (`Ln N, Col M`): Go to Line. -/
+  | gotoLine
+  /-- The problem counts: the Problems tab. -/
+  | problems
+  /-- The branch: the git menu. -/
+  | gitRefresh
+  /-- The language item (`{} Markdown`, or the plain bar's `| Markdown`): Change Language Mode. -/
   | lang
-  /-- Round 4 B1: the blueprint item (`§ blueprint :8123`, or the plain bar's `| blueprint`). -/
+  /-- The blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`): the stale
+  menu on its freshness suffix (`bpStatusClick?`), else Blueprint: Open. -/
   | blueprint
+  /-- The engine label (both bars): Restart Engine. -/
+  | engine
+  /-- The check label: the check menu. -/
+  | check
+  /-- `N fixes`: Quick Fix…. -/
+  | fixes
+  /-- `F1 commands` (`f1Hint`): the command palette, as F1. -/
+  | help
+  /-- The file name: its menu. -/
+  | file
+  /-- The sorry tracker's item (`? N sorries`, or the plain bar's `| ? N sorries`). -/
+  | sorries
 deriving Repr, BEq, Inhabited
 
 /-- Last codepoint index of `pat` in `t`. -/
@@ -78,10 +183,9 @@ def findSubLast (t pat : String) : Option Nat := Id.run do
     if (List.range ps.size).all fun j => cs[i + j]! == ps[j]! then found := some i
   return found
 
-/-- Round 4 C1: the cells (first column, width) of the language item in the status text shown
-(both chrome modes). -/
-def langItemCols (s : State) : Option (Nat × Nat) :=
-  let t := statusText s
+/-- The cells (first column, width) of the language item in the status text shown
+(both chrome modes; `t`: the status text, when the caller has it). -/
+def langItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
   let name := s.cur.lang.name
   if s.prefs.chrome.statusItems then
     let item := "{} " ++ name
@@ -91,29 +195,85 @@ def langItemCols (s : State) : Option (Nat × Nat) :=
     if lp.isEmpty then none else
     (findSubLast t lp).map fun i => (i + 3, name.length)
 
-/-- The status item under column `col` (`prefs.chrome.statusItems`; the language item in both
-modes). -/
-def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
-  if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
-  let t := statusText s
-  -- round 4 B1: the blueprint item, both modes
-  let bp := if s.prefs.chrome.statusItems then s.blueprint.statusItem else
-    if s.blueprint.statusWord.isEmpty then "" else " | " ++ s.blueprint.statusWord
-  if !bp.isEmpty then
-    let skip := if s.prefs.chrome.statusItems then 0 else 3
-    if (findSubLast t bp).any fun i => i + skip ≤ col && col < i + bp.length then return some .blueprint
-  if !s.prefs.chrome.statusItems then return none
-  let within (pat : String) (len : Nat) : Bool :=
-    (findSub t pat).any fun i => i ≤ col && col < i + len
-  let ln := s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
-  if within ln ln.length then return some .gotoLine
+/-- The cells (first codepoint index, width) of the blueprint item in the status text
+shown (both chrome modes; `none` when the bar has none). -/
+def blueprintItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
+  let item := if s.prefs.chrome.statusItems then
+    Chrome.blueprintItem (Chrome.bpOf s) else " | " ++ Chrome.blueprintPlain (Chrome.bpOf s)
+  if item.trimAscii.isEmpty then none else
+  (findSubLast t item).map fun i => if s.prefs.chrome.statusItems then
+    (i, item.length) else (i + 3, item.length - 3)
+
+/-- The cells (first codepoint index, width) of the sorry item in the status text
+shown (both chrome modes; `none` when the bar has none). -/
+def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
+  let item := Chrome.sorryItem s.sorries
+  if item.isEmpty then none else
+  let pat := if s.prefs.chrome.statusItems then item else " | " ++ item
+  (findSubLast t pat).map fun i => if s.prefs.chrome.statusItems then
+    (i, item.length) else (i + 3, item.length)
+
+/-- The status items' ranges in the status text `t` (codepoint indices `[from, to)`), in the order a
+column is tried against them: the language, blueprint and sorry items, the labels both bars carry
+(`| engine ✓ |`, the check label, `N fixes`, `F1 commands`, the file name), then
+with `prefs.chrome.statusItems` the position, the problem counts and the branch. Independent of the
+column, so a caller asking many columns computes them once (`PxTargets.statusHits`). -/
+def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := Id.run do
+  let mut out : Array (StatusHit × Nat × Nat) := #[]
+  let item (h : StatusHit) : Option (Nat × Nat) → Array (StatusHit × Nat × Nat)
+    | some (i, w) => #[(h, i, i + w)]
+    | none => #[]
+  -- the language, `▤ blueprint` / `| blueprint`, `? N sorries` items, both modes
+  out := out ++ item .lang (langItemCols s t) ++ item .blueprint (blueprintItemCols s t) ++
+    item .sorries (sorryItemCols s t)
+  let found (h : StatusHit) (pat : String) : Array (StatusHit × Nat × Nat) :=
+    if pat.isEmpty then #[] else item h ((findSub t pat).map (·, pat.length))
+  -- the engine / check / fixes / help / file items
+  let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
+  out := out ++ found .engine ("| " ++ s.engineLabel ++ " |") ++
+    found .engine ("| " ++ engShort ++ " |") ++
+    found .check (checkShown s) ++
+      found .check (compactCheck (checkShown s)) ++
+    found .fixes s.fixesStatus ++ found .help f1Hint
+  -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
+  -- double-space boundary before its last component to that component's end, before the `Ln` item
+  if s.cur.kind == .text && !s.cur.untitled then
+    let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+    let lnAt := (findSub t "Ln ").getD t.length
+    if let some i := findSub t base then
+      if i < lnAt then
+        let cs := t.toList.toArray
+        let mut start := i
+        while start > 0 && !(start ≥ 2 && cs[start - 1]! == ' ' && cs[start - 2]! == ' ') do
+          start := start - 1
+        out := out.push (.file, start, i + base.length)
+  if !s.prefs.chrome.statusItems then return out
+  out := out ++ found .gotoLine s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
   let (e, w) := Chrome.problemCounts s
-  let pr := s!"⊗ {e} ⚠ {w}"
-  if within pr pr.length then return some .problems
-  if !s.git.branch.isEmpty then
-    let br := s!"⑂ {s.git.branch}"
-    if within br br.length then return some .gitRefresh
-  return none
+  out := out ++ found .problems s!"⊗ {e} ⚠ {w}"
+  if !s.git.branch.isEmpty then out := out ++ found .gitRefresh s!"⑂ {s.git.branch}"
+  return out
+
+/-- The status item under cell column `col` of status text `t`, given its ranges `rs`
+(`statusRanges s t`). -/
+def statusHitIn (rs : Array (StatusHit × Nat × Nat)) (t : String) (col : Nat) : Option StatusHit :=
+  -- the bar may hold a wide glyph (`▤`): the cell becomes a codepoint index
+  let col := Ideil.Term.listColAtWidth t.toList col
+  (rs.find? fun (_, a, b) => a ≤ col && col < b).map (·.1)
+
+/-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
+items in both modes; `t`: the status text, when the caller has it). -/
+def statusHit (s : State) (col : Nat) (t : String := statusText s) : Option StatusHit :=
+  statusHitIn (statusRanges s t) t col
+
+/-- The status item under a mouse event: with a point and the pixel status bar
+(`PxChrome.statusCol?`) the item under the point, else `statusHit` of its column. -/
+def statusHitM (s : State) (m : Mouse) : Option StatusHit :=
+  match m.pt, s.pxGeom with
+  | some (x, y), some _ =>
+    if (layout s).px.any (·.status.contains x y) then
+      (PxChrome.statusCol? s x y).bind (fun c => statusHit s c) else statusHit s m.col
+  | _, _ => statusHit s m.col
 
 /-- The panel header's button under column `col`: `⤢` (maximise) or `×` (hide). -/
 def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
@@ -126,21 +286,20 @@ def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
 /-- `⤢`: the panel takes all but 5 rows, or back to its previous height. -/
 def toggleMaxPanel (s : State) : State :=
   match s.panelRowsPrev with
-  | some p => { s with prefs := { s.prefs with panelRows := p }, panelRowsPrev := none }.ensureVisible
+  | some p =>
+    { s with prefs := { s.prefs with panelRows := p }, panelRowsPrev := none }.clampScroll
   | none => { s with prefs := { s.prefs with panelRows := some (s.rows - min s.rows 5) },
-                     panelRowsPrev := some s.prefs.panelRows }.ensureVisible
-
-/-- Jump to `p` in the active document (Go Back returns). -/
-def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
-  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
+                     panelRowsPrev := some s.prefs.panelRows }.clampScroll
 
 /-- `‖`: pause / resume the goal requests. -/
 def togglePause (s : State) : State :=
   let paused := !s.cur.info.paused
   let s := s.modifyDoc fun d => { d with info := { d.info with paused } }
-  { s with message := if paused then "Infoview paused (‖ resumes)" else "Infoview resumed" }
+  s.withMessage (if paused then "Infoview paused (‖ resumes)" else "Infoview resumed")
 
-/-- A left press on a chrome part; `none`: not on one. -/
+/-- A left press on a chrome part; `none`: not on one. A press on the terminal's message line while
+it shows a message shows it whole, with the messages before it (Notifications: Show Recent
+Messages). -/
 def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left ||
@@ -150,10 +309,10 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
   match l.hit m.col m.row s.isGui with
   | some .breadcrumbs =>
     match Chrome.crumbAt s (m.col - l.breadcrumbs.x) with
-    -- F-2 (QA6-204): quick open with the scan (as Ctrl-P), filtered to that folder
+    -- quick open with the scan (as Ctrl-P), filtered to that folder
     | some (.dir pfx) => some (s.openQuickOpen pfx)
     | some (.symbol _) =>
-      -- F-2 (QA6-222): the cached symbols at once, the current one selected
+      -- the cached symbols at once, the current one selected
       let (s', c) := run .outline s
       match s'.overlay, Chrome.currentSymbol? s with
       | some (.quickPick q), some k =>
@@ -165,22 +324,42 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
   | some .sidebar =>
     let rc := Chrome.outlineRect s l
     if !rc.contains m.col m.row then none else
-    if m.row == rc.y then some ({ s with outlineOpen := !s.outlineOpen, focus := .sidebar }, #[]) else
-    let k := Chrome.outlineScroll s (rc.h - 1) + (m.row - rc.y - 1)
+    if m.row == rc.y then
+      some ({ s with outlineOpen := !s.outlineOpen, focus := .sidebar }, #[]) else
+    -- the drawn row (the row shown in part under the last whole one: `Mouse.nextRow`)
+    let k := Chrome.outlineScroll s (rc.h - 1) + (m.row - rc.y - 1) + m.nextRow
     match s.cur.symbols[k]? with
-    | some x => some (jumpTo s x.selection.1)
+    | some x => some (s.jumpTo x.selection.1)
     | none => some (s, #[])
   | some .status =>
-    match statusHit s m.col with
+    match statusHitM s m with  -- a point on the pixel status bar, else the cell
     | some .gotoLine => some (run .gotoLine s)
     | some .problems => some (run .problems s)
-    | some .gitRefresh => some (run .gitRefresh s)
-    | some .lang => some (run .changeLanguage s)  -- round 4 C1
-    | some .blueprint => some (run .blueprintOpenBrowser s)  -- round 4 B1 (B2: blueprintOpen)
+    -- the git menu
+    | some .gitRefresh =>
+      some (s.showMenu (ContextMenu.forStatusBranch s.isGui) m.col m.row .status, #[])
+    | some .lang => some (run .changeLanguage s)
+    -- the stale menu
+    | some .blueprint =>
+      some ((s.bpStatusClick? m.col m.row).map (·, #[]) |>.getD (run .blueprintOpen s))
+    | some .engine => some (run .restartEngine s)
+    | some .check =>
+      some (s.showMenu (ContextMenu.forStatusCheck (checkShown s) s.isGui) m.col m.row .status, #[])
+    | some .fixes => some (run .quickFix s)
+    | some .help => some (run .palette s)
+    | some .file =>
+      some
+        (s.showMenu
+          (ContextMenu.forStatusFile s.active (s.absPath s.doc.path) s.isGui (!s.readOnly)) m.col
+          m.row .status, #[])
+    | some .sorries => some (run .sorryTracker s)
     | none => none
+  -- the terminal's message line: its message whole (a long one is cut on the line)
+  | some .message =>
+    if s.isGui || s.message.isEmpty then none else some (run .showRecentMessages s)
   | some .infoview =>
     if !c.infoButtons then none else
-    match RunInfoview.rowUnder s m.col m.row with
+    match RunInfoview.rowUnder s m.col m.row m.nextRow with
     | some 0 =>
       match Infoview.titleButtonAt s.infoState (m.col - l.infoview.x - 1) with
       | some Infoview.Toggle.pin => some (RunInfoview.pin s)
@@ -196,7 +375,18 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some true => some (toggleMaxPanel s, #[.redraw])
     | some false => some (s.hidePanel)
     | none => none
+  -- the panel's button row (`[Cancel]` on a running build)
+  | some .panel =>
+    if m.row == l.panel.y + 1 then
+      (Panel.buttonAt s.panel.tab s.build.data.running (m.col - l.panel.x)).map (run · s)
+    else none
   | _ => none
+
+/-- Whether the GUI pointer is a hand: over a panel button. -/
+def panelRowButton (s : State) (col row : Nat) : Bool :=
+  let l := layout s
+  !l.panel.isEmpty && row == l.panel.y + 1 && col ≥ l.panel.x &&
+    (Panel.buttonAt s.panel.tab s.build.data.running (col - l.panel.x)).isSome
 
 /-- The GUI pointer: a hand over the infoview's `⌖ ‖` and `[ Restart File ]`. -/
 def infoClickable (s : State) (col row : Nat) : Bool :=
@@ -213,6 +403,61 @@ def infoKey (run : Command → State → State × Array Cmd) (s : State) (k : Ke
   let st := s.infoState
   if (st.rowToggles s.infoWidth).getD st.sel none == some .restart then some (run .restartEngine s)
   else none
+
+/-- The OUTLINE section's height for a sash drag to `y` (`grab`: the points between the pointer and
+the section's top at the press): the card's bottom less the section's new top, clamped
+(`State.outlineClamp`), as VS Code's split view follows the pointer from where it was pressed. -/
+def outlineSashTo (s : State) (grab y : Nat) : State :=
+  match s.sideRowsPt? (layout s) with
+  | some (top, bottom) =>
+    let t := y - min y grab
+    let pt := State.outlineClamp top bottom (bottom - min bottom t)
+    { s with prefs := { s.prefs with outlinePt := pt } }.clampScroll
+  | none => s
+
+/-- The OUTLINE section's sash (`PxSide.outlineSash?`): a left press takes it (a double click gives
+the section back its automatic height, as a double click on VS Code's sash resets the panes'
+sizes), a drag moves the section's top with the pointer, the release ends it; `none`: not the sash.
+-/
+def outlineSashMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  match m.kind, s.drag, m.pt with
+  | .drag, some (.outlineSash g), some (_, y) => some (outlineSashTo s g y, #[])
+  | .release, some (.outlineSash _), _ => some ({ s with drag := none }, #[])
+  | .press, _, some (x, y) =>
+    if m.button != .left || m.mods.ctrl || m.mods.shift then none else
+    let l := layout s
+    match l.px with
+    | none => none
+    | some p =>
+      match PxSide.outlineSash? s l p (PxSide.headerFlags s l) with
+      | none => none
+      | some r =>
+        if !r.contains x y then none
+        else if m.clicks ≥ 2 then
+          some ({ s with prefs := { s.prefs with outlinePt := 0 }, drag := none }.clampScroll,
+            #[.redraw])
+        else some ({ s with drag := some (.outlineSash (y - min y (r.y + 2))) }, #[])
+  | _, _, _ => none
+
+/-- The panel header's overflow menu (`Command.panelTabsMore`, the `...` button): the tabs that do
+not fit (`PxPanel.moreItems`), hanging from the button's cell; a message when every tab fits. -/
+def panelTabsMore (s : State) : State × Array Cmd :=
+  let l := layout s
+  match l.px with
+  | none => s.say "Every panel tab is shown"
+  | some p =>
+    match PxPanel.more? s p l with
+    | none => s.say "Every panel tab is shown"
+    | some (b, hidden) =>
+      let col := l.panel.x + (b.x - min b.x p.panel.x) * 100 / max p.geom.cellW 1
+      (s.showMenu (PxPanel.moreItems s hidden) col l.panel.y .panelHeader, #[])
+
+/-- The chrome's commands (the panel's overflow menu); `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .panelTabsMore => some (panelTabsMore s)
+  | _ => none
 
 end RunChrome
 

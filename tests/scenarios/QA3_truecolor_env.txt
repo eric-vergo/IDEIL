@@ -1,8 +1,0 @@
-# P3: with IDEIL_COLORS=24 the token colours are VS Code Dark+ truecolour; pyte reports them
-# as hex. Diagnostics would still be std colours (no engine here).
-env IDEIL_COLORS=24
-write $TMP/tc.lean theorem t : True := trivial -- note\n
-open $TMP/tc.lean 80x24
-expect_row 0 ^   1  theorem t : True := trivial -- note$
-expect_cell 0 6 data=t fg=569cd6 bold=True
-expect_cell 0 34 data=- fg=6a9955

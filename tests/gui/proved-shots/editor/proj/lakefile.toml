@@ -1,0 +1,4 @@
+name = "proj"
+
+[[lean_lib]]
+name = "R"

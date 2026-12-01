@@ -1,0 +1,17 @@
+# Manual screenshot (scripts/docs-shots.sh): the theme designer on its Syntax page, the keyword row's
+# card open, the scenes measured (every pill with its count), the pointer on the preview's editor.
+resize 1440 900 pt
+wait 3000
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 20000 chrome !~ ✗…
+mouse press @theme.tab:3
+mouse release @theme.tab:3
+expect targets ~ theme.slot:token.keyword
+mouse press @theme.slot:token.keyword left 2
+mouse release @theme.slot:token.keyword
+expect targets ~ theme.card
+move @theme.preview:editor
+wait 500
+shot theme-editor.png
+quit

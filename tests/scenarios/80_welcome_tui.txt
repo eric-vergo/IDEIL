@@ -1,9 +1,9 @@
-# WP4-W1: the Welcome tab in the terminal. No path: the Welcome page (Open Folder…, Open File…,
+# The Welcome tab in the terminal. No path: the Welcome page (Open Folder…, Open File…,
 # New File, the recent lists); Down Down Enter is New File, which takes the Welcome tab's place.
 env IDEIL_ENGINE=off
 write $TMP/proj/A.lean def a := 1\n
 open - 100x30
-expect IDEIL — an IDE for Lean, in Lean
+expect IDEiL — an IDE for Lean, in Lean
 expect Open Folder…
 expect Recent projects
 key Down Down Enter
@@ -17,10 +17,10 @@ key Enter
 expect Open folder \(a click or Tab descends
 type $TMP/pro
 expect proj/
-sleep 0.5
+sleep 500
 key Tab
 expect \[Open this folder\]
-sleep 0.3
+sleep 300
 key Enter
 expect Workspace: proj
 expect A\.lean

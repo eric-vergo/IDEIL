@@ -1,4 +1,4 @@
-# WP3-U10a: IDEIL_THEME=light starts with the Light+ preset (truecolour): keywords #0000FF,
+# IDEIL_THEME=light starts with the Light+ preset (truecolour): keywords #0000FF,
 # strings #A31515, comments #008000 on the white editor background.
 env IDEIL_COLORS=24
 env IDEIL_THEME=light

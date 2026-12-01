@@ -1,0 +1,27 @@
+# The UI config file on the real disk (IDEIL_CONFIG pointed at a temp file): Ctrl-B shows
+# the sidebar, Ctrl-Shift-Right twice and Ctrl-Shift-Left once make it 30 columns wide; the quit
+# writes `sidebar = on` and `sidebarWidth = 30`; a second start reads them back (the tree is shown,
+# its border in column 30). Shift-F6 cycles the focus backwards (editor -> sidebar).
+env IDEIL_ENGINE=off
+env IDEIL_CONFIG=$TMP/cfg
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/A.lean def a := 1\n
+open $TMP/proj/A.lean 120x40
+expect_row 0 ^   1  def a := 1
+key C-b
+expect_row 0 ^ ▾ proj {20}│
+key C-S-Right
+key C-S-Right
+expect_row 0 ^ ▾ proj {24}│
+key C-S-Left
+expect_row 0 ^ ▾ proj {22}│
+key C-q
+wait_exit 0
+run grep -qx 'sidebar = on' cfg
+run grep -qx 'sidebarWidth = 30' cfg
+open $TMP/proj/A.lean 120x40
+expect_row 0 ^ ▾ proj {22}│   1  def a := 1
+key S-F6
+key Down
+key Enter
+expect_row -1 lakefile\.lean  \[2/2\]

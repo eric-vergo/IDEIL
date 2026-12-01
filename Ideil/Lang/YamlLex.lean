@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.ScanUtil
 
 /-!
-# YAML line scanner (round 4 C1)
+# YAML line scanner
 
 `key:` → `property`; sequence markers `- ` and document markers → `symbol`; quoted strings →
 `string`; `|` / `>` block scalars → `string`, carried while lines are indented deeper than the
@@ -14,7 +18,9 @@ namespace Ideil.Lang.YamlLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: inside a block scalar or not. -/
 inductive State where
+  /-- Not inside a block scalar. -/
   | normal
   /-- Inside a block scalar whose key sits at column `indent`. -/
   | blockScalar (indent : Nat)
@@ -64,7 +70,7 @@ private def scanValue (cs : Array Char) (i0 : Nat) (out : Array Span) (keyCol : 
     if c == '"' || c == '\'' then
       let (e, _) := quotedEnd cs i c (c == '"')
       out := out.push ⟨i, e, .string⟩; i := e; continue
-    if (c == '&' || c == '*') && isIdRest (at? cs (i+1)) then
+    if (c == '&' || c == '*') && isAsciiIdRest (at? cs (i+1)) then
       let e := idEnd cs (i+1) (fun d => d == '-' || d == '.')
       out := out.push ⟨i, e, .variable⟩; i := e; continue
     if c == '!' then
@@ -86,7 +92,12 @@ private def scanValue (cs : Array Char) (i0 : Nat) (out : Array Span) (keyCol : 
     i := e
   return (out, .normal)
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
   let n := cs.size
   let i := skipWs cs 0

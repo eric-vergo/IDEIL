@@ -1,0 +1,14 @@
+# Mouse-only proof (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on", default engine) on
+# Oldtc/Slow.lean of a copy of tests/fixtures/oldtc in a folder whose path has a space and an
+# apostrophe. The project is pinned to Lean 4.34.1, so the editor runs the external engine. Shot 1
+# (1.5 s, the server still busy in `#eval IO.sleep 6000`): the sidebar OUTLINE shows the syntactic
+# outline (`{} Slow`, `ƒ even`, `ƒ odd`, `ƒ after`). Shot 2 (15 s, idle): the server's
+# documentSymbol answer has replaced it, merged with the scanner's declarations (Lean
+# lists nothing inside `mutual`, `even`/`odd` stay), so the same four rows; never
+# `(symbols unavailable)`. Only wait/resize/shot/quit steps.
+resize 140 40
+wait 1500
+shot outline_external_syntactic.png
+wait 13500
+shot outline_external_engine.png
+quit

@@ -1,5 +1,9 @@
-// Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+// Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
+// each key name, and signal-name normalisation.
 // Keep in sync with KEYS in tests/pty/harness_py.py (there the names are written <C-s>).
+// Node, not Lean: it is imported by the Node harness that drives the TUI from outside the process.
 
 export const KEYS = {
   Enter: "\r",
@@ -39,7 +43,7 @@ export const KEYS = {
   F10: "\x1b[21~",
   F11: "\x1b[23~",
   F12: "\x1b[24~",
-  // WP2-C / WP2-P1 (xterm modifier parameters: 2 Shift, 3 Alt, 5 Ctrl, 6 Ctrl-Shift)
+  // (xterm modifier parameters: 2 Shift, 3 Alt, 5 Ctrl, 6 Ctrl-Shift)
   "S-Right": "\x1b[1;2C",
   "S-Left": "\x1b[1;2D",
   "S-Up": "\x1b[1;2A",
@@ -56,8 +60,8 @@ export const KEYS = {
   "S-F6": "\x1b[17;2~",
   "S-F8": "\x1b[19;2~",
   "S-F12": "\x1b[24;2~",
-  "S-F10": "\x1b[21;2~",  // WP3-U2: context menu
-  "S-F10-VT": "\x1b[32~",  // F-V (QA6-519): Terminal.app's Shift-F10
+  "S-F10": "\x1b[21;2~",  // context menu
+  "S-F10-VT": "\x1b[32~",  // Terminal.app's Shift-F10
   "A-Left": "\x1b[1;3D",
   "A-Right": "\x1b[1;3C",
   "A-Up": "\x1b[1;3A",
@@ -74,13 +78,13 @@ export const KEYS = {
 for (const c of "abcdefghijklmnopqrstuvwxyz") {
   KEYS[`C-${c}`] = String.fromCharCode(c.charCodeAt(0) - 96);
 }
-// F1b (QA5-16): the names harness_py.py has and this file lacked: Alt-1..9 (tab by number)
+// the names harness_py.py has and this file lacked: Alt-1..9 (tab by number)
 // and the Alt word keys
 for (const d of "123456789") KEYS[`A-${d}`] = "\x1b" + d;
 KEYS["A-b"] = "\x1bb";
 KEYS["A-f"] = "\x1bf";
 KEYS["A-d"] = "\x1bd";
-KEYS["A-F"] = "\x1bF";  // WP3-U5: Alt-Shift-F, find in files
+KEYS["A-F"] = "\x1bF";  // Alt-Shift-F, find in files
 
 
 /** Resolve one key name. Accepts the names above, `<C-s>` style, `M-x` (Esc prefix)
@@ -102,6 +106,7 @@ export function keyBytes(name) {
 export const SIGNALS = ["SIGHUP", "SIGINT", "SIGQUIT", "SIGKILL", "SIGTERM", "SIGSTOP",
   "SIGCONT", "SIGTSTP", "SIGWINCH", "SIGUSR1", "SIGUSR2", "SIGSEGV", "SIGABRT", "SIGPIPE"];
 
+// normSignal(name): the canonical signal name: upper case with a SIG prefix (`int` gives SIGINT).
 export function normSignal(name) {
   const s = String(name).toUpperCase();
   return s.startsWith("SIG") ? s : "SIG" + s;

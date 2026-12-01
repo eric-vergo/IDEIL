@@ -1,0 +1,12 @@
+# Redo must put the cursor after the redone edit. It does not go back to
+# where the cursor was when undo was pressed (Col 1).
+open $TMP/r.lean
+type abc
+key Home
+expect Ln 1, Col 1
+# "abc" is one undo step (typing groups), so undo empties the line
+key C-z
+expect Ln 1, Col 1
+expect_row 0 ^   1\s*$
+key C-y
+expect Ln 1, Col 4

@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.ScanUtil
 
 /-!
-# TOML line scanner (round 4 C1)
+# TOML line scanner
 
 `[table]` / `[[array]]` headers → `keyword`; keys before `=` → `property`; strings (basic,
 literal, multi-line carried across lines) → `string`; numbers and dates → `number`;
@@ -13,7 +17,9 @@ namespace Ideil.Lang.TomlLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: inside a multi-line string or not. -/
 inductive State where
+  /-- Not inside a multi-line string. -/
   | normal
   /-- Inside a `"""` (`basic`) or `'''` string. -/
   | mlString (basic : Bool)
@@ -30,13 +36,18 @@ private def keyEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
       let (e, ok) := quotedEnd cs j c (c == '"')
       if !ok then return none
       j := e; last := e
-    else if isIdRest c || c == '-' || c == '.' then j := j + 1; last := j
+    else if isAsciiIdRest c || c == '-' || c == '.' then j := j + 1; last := j
     else if isWs c then j := j + 1
     else if c == '=' then return if last > i then some last else none
     else return none
   return none
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
   let n := cs.size
   let mut out : Array Span := #[]

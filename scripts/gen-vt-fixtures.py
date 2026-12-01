@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""VT emulator fixtures for `Ideil/Term/Vt.lean` (WP3-T2).
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Writer of the VT emulator fixtures tests/fixtures/vt/ for `Ideil/Term/Vt.lean`'s tests.
 
-Run from the repo root with `python3 -I scripts/gen-vt-fixtures.py [--record]`.
+Run from the repository root with `python3 -I scripts/gen-vt-fixtures.py [--record]`. A developer
+and test tool, never shipped in the app. Python because the recorded cases need a real pty
+(os.openpty, subprocess) and the expected screens come from the pyte terminal model, neither of
+which exists in Lean here.
 
 Writes `tests/fixtures/vt/<name>.bin` (raw pty output), `<name>.txt` (first line `cols rows`, then
 the expected screen rows, trailing blanks stripped) and, for reply checks, `<name>.reply`.
 
 - Hand-written cases (`*_hand`): the bytes and the expected screen are authored here (the
-  semantics pyte gets wrong or does not model: regions, 1049, deferred wrap, IRM, DSR, ...).
+  semantics the pyte model does not cover: regions, 1049, deferred wrap, IRM, DSR, ...).
 - Recorded cases (`ls_G`, `git_log`, `zsh_echo`, `vim_1049`): `--record` runs each program through
-  a real pty at 80x24 and overwrites its `.bin`. Without `--record` the committed `.bin` is
+  a real pty at 80x24 and overwrites its `.bin` (`git log` in a sample repository the script
+  makes, `sample_repo`). Without `--record` the committed `.bin` is
   reused, so the fixtures are deterministic (dates, hashes and the shell's timing never leak into
   a regeneration). Their `.txt` comes from pyte (`pyte.Screen` + `ByteStream`) for the pyte-safe
   ones; `vim_1049` uses a hand expectation because pyte 0.8 ignores the alternate screen.
@@ -32,6 +38,10 @@ CSI = b"\x1b["
 
 
 def write(name, data, cols, rows, expect=None, reply=None):
+    """Write fixture `name`: the raw bytes `data` to <name>.bin, the expected `rows` screen lines
+    (if `expect` is given) via write_txt, and the expected terminal replies (if `reply` is given) to
+    <name>.reply.
+    """
     with open(os.path.join(OUT, name + ".bin"), "wb") as f:
         f.write(data)
     if expect is not None:
@@ -42,6 +52,9 @@ def write(name, data, cols, rows, expect=None, reply=None):
 
 
 def write_txt(name, cols, rows, lines):
+    """Write <name>.txt: a `cols rows` line, then exactly `rows` screen lines (trailing blanks
+    stripped, short lists padded with empty lines).
+    """
     lines = [l.rstrip(" ") for l in lines] + [""] * (rows - len(lines))
     assert len(lines) == rows, name
     with open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8") as f:
@@ -51,6 +64,7 @@ def write_txt(name, cols, rows, lines):
 
 
 def pyte_rows(data, cols, rows):
+    """The screen rows pyte displays after feeding it `data` on a `cols` x `rows` screen."""
     import pyte
 
     scr = pyte.Screen(cols, rows)
@@ -66,6 +80,9 @@ def psp(cols):
 
 
 def hand():
+    """Write all the hand-authored fixtures (`*_hand`), each with the bytes and the screen its
+    comment describes.
+    """
     # SU/SD inside a region: rows 2..5 scroll, rows 1 and 6 stay.
     write("su_sd_region_hand", b"1\r\n2\r\n3\r\n4\r\n5\r\n6" + CSI + b"2;5r" + CSI + b"S" + CSI + b"2T",
           10, 6, ["1", "", "", "3", "4", "6"])
@@ -118,6 +135,9 @@ def record(argv, env, cwd, cols=80, rows=24, script=(), timeout=10.0):
     fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
     def child():
+        """Pre-exec hook of the recorded program: start a new session and make the pty its
+        controlling terminal.
+        """
         os.setsid()
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
@@ -158,7 +178,46 @@ def record(argv, env, cwd, cols=80, rows=24, script=(), timeout=10.0):
     return out
 
 
+def sample_repo(tmp, env):
+    """A small git repository in `tmp`/repo for the `git_log` recording, the same on every machine
+    (fixed names, identity and dates, so fixed hashes): five commits with subjects longer than a
+    screen row, two local branches and a remote's refs. Returns its path.
+    """
+    d = os.path.join(tmp, "repo")
+    os.makedirs(d)
+    who = dict(env, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="A. Author", GIT_AUTHOR_EMAIL="author@example.org",
+               GIT_COMMITTER_NAME="A. Author", GIT_COMMITTER_EMAIL="author@example.org")
+
+    def git(*args, day=1):
+        """Run git in the repository with the fixed identity, dated on `day` of January 2000."""
+        when = f"2000-01-{day:02d}T12:00:00+0000"
+        subprocess.run(["/usr/bin/git", *args], cwd=d, check=True, stdout=subprocess.DEVNULL,
+                       env=dict(who, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when))
+
+    git("init", "-q", "-b", "main")
+    subjects = [
+        "Parser: accept a trailing comma in every bracketed list",
+        "Screen: a write in the last column defers the wrap until the next printable cell",
+        "Scrolling: a region keeps the rows outside it, with unit tests and two recorded cases",
+        "Colours: the 256-colour and direct forms of SGR 38 and 48, colon and semicolon",
+        "Merge the scrolling work: regions, reverse index at the top row, insert and delete lines",
+    ]
+    for i, s in enumerate(subjects):
+        git("commit", "-q", "--allow-empty", "-m", s, day=i + 1)
+        if i == 0:
+            git("branch", "feature/an-older-branch-with-a-long-name")
+    git("update-ref", "refs/remotes/origin/feature/terminal-scrolling-regions", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feature/terminal-scrolling-regions")
+    git("branch", "feature/terminal-scrolling-regions")
+    git("checkout", "-q", "-b", "work/terminal-scrolling-regions-review")
+    return d
+
+
 def do_record():
+    """Record the four real programs (ls, git log, zsh, vim) through a pty into their .bin files and
+    print their sizes.
+    """
     base = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "xterm-256color", "LANG": "en_US.UTF-8"}
     with tempfile.TemporaryDirectory() as tmp:
         d = os.path.join(tmp, "lsdir")
@@ -172,7 +231,8 @@ def do_record():
         bins = {
             "ls_G": record(["/bin/ls", "-G"], dict(base, CLICOLOR_FORCE="1"), d),
             "git_log": record(["/usr/bin/git", "--no-pager", "log", "--color=always", "-5", "--oneline"],
-                              dict(base, HOME=tmp, GIT_PAGER="cat"), ROOT),
+                              dict(base, HOME=tmp, GIT_PAGER="cat", GIT_CONFIG_GLOBAL="/dev/null",
+                                   GIT_CONFIG_NOSYSTEM="1"), sample_repo(tmp, base)),
             "zsh_echo": record(["/bin/zsh", "-f", "-i"], dict(base, HOME=tmp, ZDOTDIR=tmp, PS1="$ "),
                                tmp, script=[(b"$ ", b"echo hi\r"), (b"hi", b"exit\r")]),
             "vim_1049": record(["/bin/sh", "-c", "echo before; /usr/bin/vim -u NONE -c q; echo after"],
@@ -185,6 +245,9 @@ def do_record():
 
 
 def recorded_txt():
+    """Write the .txt screens of the recorded cases: from pyte for ls_G, git_log and zsh_echo, by
+    hand for vim_1049.
+    """
     for n in ("ls_G", "git_log", "zsh_echo"):
         with open(os.path.join(OUT, n + ".bin"), "rb") as f:
             data = f.read()
@@ -194,6 +257,9 @@ def recorded_txt():
 
 
 def main():
+    """Command-line entry: write the hand cases, record the programs when `--record` is given or no
+    recording exists, then write the recorded cases' screens.
+    """
     os.makedirs(OUT, exist_ok=True)
     hand()
     if "--record" in sys.argv or not os.path.exists(os.path.join(OUT, "ls_G.bin")):

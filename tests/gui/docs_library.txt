@@ -1,0 +1,10 @@
+# Manual screenshot (scripts/docs-shots.sh): Help > Library, the Library page with its rows
+# (the bundled catalogue; downloads go to a folder of the run and nothing is fetched).
+# docs-env: IDEIL_LIBRARY=@RUN@/Library/Caches/ideil/library
+resize 1440 900 pt
+wait 1500
+menu Help Library
+expect tab = Library
+wait 1500
+shot library.png
+quit

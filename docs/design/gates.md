@@ -1,0 +1,328 @@
+# The static gates
+
+How IDEiL keeps its repository to rules that a reader can rely on, by checks that fail rather than by
+documents that ask: the style gate, the purity ledger and its gate, the per-file header, the feature
+matrix, the docs gate, the layer gate, the quick gate (`scripts/qa.sh --quick`) that runs them with
+the test suites, the gate a change runs before it is merged (`scripts/gate.sh`), and the check
+of the published tree. The manual's chapter "The Test System" ("Gates",
+`manual/Manual/Architecture/Testing.lean`) lists every stage; this note gives the design behind the
+main ones. The isolation of the suites the gate runs is in `testing.md`; the layer gate in
+`view-models.md`.
+
+Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/style-enforced.txt`,
+`LeanTests/DocCheck.lean` (`ideil-doc-check`), `docs/STYLE.md`; `scripts/purity-check.sh`,
+`scripts/purity-doc.py`, `docs/PURITY.md`, `manual/Manual/NonLean.lean` (generated);
+`scripts/feature-coverage.sh` → `scripts/feature-coverage.py`, `LeanTests/FeatureDump.lean`
+(`ideil-features`), `docs/FEATURES.md`; `scripts/docs-build.sh`, `scripts/docs-coverage.sh`,
+`scripts/api-coverage.sh`, `manual/coverage.tsv`; `scripts/brand-check.sh`; `scripts/qa.sh`,
+`scripts/par.py`, `LeanTests/Support/Units.lean`, `LeanTests/TestEntryPoints.lean`;
+`scripts/gate.sh`; `scripts/release-tree.sh`, `scripts/release-check.sh`,
+`scripts/release_check.py`.
+
+## The problem
+
+1. Formatting, documentation and naming rules (Mathlib's, adapted) must hold for every Lean file,
+   and a reader must not meet internal work identifiers or history in comments.
+2. Every file that is not Lean must be listed with its purpose and the reason it is not Lean, and the
+   amount of non-Lean code and of raw runtime IO must stay visible and bounded.
+3. Every user-visible feature (command, menu entry, key binding, mouse target, setting, environment
+   variable) must have a row naming the tests that exercise it, and those tests must exist.
+4. The manual must build without warnings, resolve every cross-reference, document every feature
+   row and every module, and keep its generated references current.
+5. The gate must be fast enough to run on every change and robust against a loaded machine: a stage
+   must not pass only on a retry, and a timing check must not measure the load.
+6. Every test entry point must be run by some gate; a test that only a selector runs must not count.
+7. The tree that is published must not carry what belongs only to the working repository.
+
+## The design
+
+### Two style checkers, split by what they need to see
+
+- **Text rules** (`scripts/style-check.py`, wrapped by `scripts/style-check.sh`) read the text and
+  build nothing, so they run in about a second and can check a fixture tree (`--root`). The rules:
+  `header` (exactly the four header lines below), `module-doc` (the first thing after the imports is
+  the module docstring with a `#` title; a Verso document's `#doc` title stands for it),
+  `line-length` (at most 100 Unicode codepoints, as Lean counts them; Mathlib's URL and import-line
+  exemptions are adopted), `ticket`, `trailing-ws`, `tab`, `final-newline`, `crlf`, `blank-lines`
+  (at most one blank line in a row) and `syntax` (`$`, `λ`, `by` alone on a line, in code only).
+  The one piece of real work is a scanner that classifies every character as code, string literal,
+  comment, docstring, module docstring or Verso text (nested block comments, escapes and string gaps,
+  raw strings, character literals such as `'"'`, the holes of `s!` / `m!` / `f!` strings, everything
+  after a `#doc` line). `--explain RULE` prints each rule; `--selftest` runs every rule on generated
+  fixtures.
+- **Docstrings** (`lake exe ideil-doc-check`, `LeanTests/DocCheck.lean`) need the elaborated
+  environment: whether a declaration is public, generated, an instance or a `where` helper is a fact
+  about the environment, not the text. The checker imports the built `.olean` files. Its exemptions
+  are those of Lean core's `linter.missingDocs` (theorems, instances, `deriving` output, generated
+  declarations, a structure's `mk`, `extends` projections, `where` and `let rec` helpers), so that
+  switching that linter on reports nothing new. The executable roots each declare `main` and cannot
+  share one environment, so the files fall into import groups and the checker runs itself as a child
+  per group (`--entries FILE…`). The API reference generator reuses it through `--tsv`
+  (`scripts/api-coverage.sh`). `--naming` is a report, never a failure.
+
+**Ticket references.** The `ticket` rule flags work-package, test-pass and fix identifiers and
+numbered working rounds in comments, docstrings, module docstrings and Verso text, never in string literals (a test's
+check name may keep an identifier that links it to a defect row). Bare short identifiers (a capital and one
+or two digits, maybe a letter) are ambiguous in general (`F12` is a key), so they are flagged only where they can only be a
+reference: a comment's first word followed by `:`, alone in parentheses, alone at the end of a
+comment, or a block marker. A `docs/…` path in a module docstring may contain an identifier.
+
+**Enforcement.** `scripts/style-enforced.txt` lists selectors (a file, a directory ending in `/`, a
+glob with `*` within a segment and `**` across); both checkers read it. The report modes fail only for
+violations under an enforced selector; `--enforce` with no paths checks exactly the list. Entries are
+only appended, so a file once clean stays clean. Test inputs under `tests/` (whose bytes are what the
+tests read) and `vendor/` are not checked; `manual/` is checked by the text rules and by its own
+build for docstrings.
+
+**`--fix-safe`** applies only fixes that cannot change what Lean reads: insert the header, rewrite a
+header that carries a copyright line into the current one, strip trailing whitespace and CR, collapse
+blank-line runs, normalise the final newline, each outside string literals; never a rewrap and never a
+generated file (the generator is fixed instead). It refuses to run without a selector.
+
+**Mathlib conventions not adopted** are listed in `docs/STYLE.md` with the reason for each.
+
+### The per-file header
+
+Every file written for IDEiL starts with two content lines and nothing else: the licence line
+`Released under Apache 2.0 license as described in the file LICENSE.` and an `Authors:` line. In a Lean
+file they stand alone in a block comment `/- … -/` (four lines in all; the exact text is `HEADER` in
+`scripts/style-check.py`). Other languages carry the same two lines in their comment syntax (`/* */` in C and Objective-C, `#` in
+shell and Python, `//` in JavaScript, `<!-- -->` in HTML and the plist, after a shebang, XML prolog or
+doctype). The licence is the unedited Apache License 2.0 text in `LICENSE`; the header names no year
+or holder. Vendored and third-party files keep their own headers untouched. The `header` rule of the
+style gate checks the Lean form; `scripts/purity-doc.py` checks the other languages and rejects a
+header with a copyright line. The generators that emit files with a header (`purity-doc.py chapter`,
+`scripts/docs-reference.sh`) emit this one.
+
+### The purity ledger and its gate
+
+`docs/PURITY.md` holds, between `<!-- ledger:begin -->` and `<!-- ledger:end -->`, one row per non-Lean
+file of IDEiL's own code and per data tree, with seven cells: path (or a glob), kind, group, purpose,
+why not Lean, licence, functions. The kinds are `code` (IDEiL's own C, Objective-C, shell, Python,
+JavaScript, HTML, the plist), `third-party`, `data`, `fixture`, `docs` and `config`. A glob row may cover
+only non-code: a `.c .h .m .sh .py .js .mjs` file needs its own row, so code cannot hide under a
+glob. For a `code` file:
+
+- the header above, then a comment saying what the file is for, how it is run or called, its contract
+  where it matters (threads: AppKit, WebKit and raylib are main-thread-only; ownership; units: points,
+  device pixels or cells) and why it is not Lean;
+- every function has a comment of at least three words: above it, at the end of its first line, or,
+  for a run of one-line definitions, above the run naming it; Python functions a docstring or a
+  comment directly above;
+- the ledger's functions cell names exactly the file's top-level names.
+
+`scripts/purity-check.sh` (stage `purity`) passes when:
+
+1. every use of the toolchain's runtime IO (`IO.FS.`, `IO.Process.`, `Std.Internal`) under `Ideil/` is
+   on the allow list in `docs/PURITY.md`, with at most the listed number of hits per file, and
+   `Ideil/Rt/` has none;
+2. every C and Objective-C file under `c/` and `mac/` is under 100 lines and has a `code` row;
+3. every C object of `lakefile.lean` is built with `-Werror`;
+4. the ledger covers every tracked non-Lean file and names each code file's top-level functions
+   exactly (`purity-doc.py ledger`);
+5. every code file has the header, a purpose comment and a comment on every function
+   (`purity-doc.py check`);
+6. the checker's self-test passes: in a scratch folder it writes a file in each language three ways
+   (documented; one undocumented function; no header) and requires only the first to pass, and a file
+   outside the ledger to fail;
+7. the manual's chapter "Non-Lean Surface" (`manual/Manual/NonLean.lean`, generated by
+   `python3 -I scripts/purity-doc.py chapter`) matches the ledger. The chapter carries no line counts,
+   so an edit of a C file does not make it stale; `purity-doc.py totals` prints them on demand.
+
+The checks cannot judge whether a comment is right, and a function defined inside a shell
+here-document or a JavaScript string is not seen.
+
+### The feature matrix
+
+The registry is read from the code, not kept by hand. `lake exe ideil-features`
+(`LeanTests/FeatureDump.lean`) prints one tab-separated line per feature from the tables that
+dispatch them: `Command.all` (key, title, `guiOnly`, `hidden`), the macOS menu bar
+(`IdeilGui.Menu.flatWithMenu`) and the terminal-only rows of `MenuTree.menus`, `KeyMap.table ++
+KeyMap.chords`, and the keys `UIConfig.toLines` writes. `IDEIL_*` variables are not a table in the
+code, so the checker greps their string literals in `Ideil/`, `IdeilGui/`, `c/`, `Main.lean` and
+`EngineMain.lean`. A dump executable rather than parsing Lean source with regular expressions means a
+constructor added to `Command` and to `all`, a menu row or a binding is seen exactly as the app sees
+it.
+
+`docs/FEATURES.md` has one row per feature and the columns `unit | stub | pty | gui script | real QA`.
+A row is covered when one of the first four cites a test; otherwise a cell says `none`,
+`n.a. (why)` or `pending (why)`. `scripts/feature-coverage.sh` (stage `feature-coverage`) builds the
+dump and runs `scripts/feature-coverage.py`, which fails when a registered feature has no row, a row
+of an enumerated section names a feature that is gone, a menu row's command differs from the menu's,
+a cell is malformed, or a cited test does not exist. "A test exists" means, per layer: unit and stub,
+a string literal starting with the cited prefix in the cited `LeanTests/<File>.lean`, and the file
+belongs to that layer's executable (a prefix, because many check names are interpolated); or a cited
+`engine:` text in `tests/engine/run.sh`; pty, the scenario file or `def test_x` in the cited Python
+file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh`; real QA, free text whose
+paths are checked. Mouse targets and behaviours are not enumerable from the code; their cited tests
+are still validated. Menu rows are covered by a registry-wide wiring check (every menu id runs its
+command by mouse and by key equivalent) and single keys and chords by round-trip checks; whether the
+command's behaviour is tested is the command row's business. `--suggest` prints heuristic rows for
+bootstrapping; it over-matches and is not the gate.
+
+### The docs gate
+
+`scripts/docs-build.sh` (stage `docs`) builds the manual, a Verso site in the Lake package `manual/`:
+
+- it fingerprints its inputs (the manual's sources, screenshots, licence texts, manifests, IDEiL's
+  Lean sources whose docstrings and code the manual shows, and what the checked roles read:
+  `docs/FEATURES.md`, `docs/PURITY.md`, the C sources, the tracked paths, `scripts/layers.txt`) and
+  stops with "fresh" when the site matches;
+- `lake build` in `manual/` fails on a warning (a missing docstring, a broken checked reference, an
+  example whose output changed); `manual/tests/RoleChecks.lean` must give exactly its expected errors;
+- the generator's output goes to a log, and the build fails, writing no fingerprint, when the
+  generator exits non-zero or its log reports an error (an unresolved `{ref}` prints
+  `No destination found …`); the script then names where each unresolved tag is used;
+- examples are held to "no warnings" on the generated site: no page may carry the `has-info warning`
+  or `has-info error` mark, because the manual genre shows an example's messages on the page and not
+  in the build log;
+- the site is checked: the landing page, each part, the local copies of scripts, no script or
+  stylesheet loaded from the network, every screenshot a page shows present;
+- then `scripts/docs-coverage.sh`: every row of `docs/FEATURES.md` resolves through
+  `manual/coverage.tsv` to a section tag that exists; every `IDEIL_*` variable of the settings rows is
+  named in the Environment Variables chapter; the Key and Command References are current
+  (`scripts/docs-reference.sh --check`); every module of `Ideil/` and `IdeilGui/` is named in an
+  Architecture chapter; and a ratchet keeps the listed chapters from gaining plain spans that could be
+  checked roles.
+
+`docs-build.sh --selftest` (stage `docs-selftest`) checks that the log and example checks catch
+planted inputs. `scripts/api-coverage.sh` (stage `api`) regenerates the per-module API pages into a scratch
+folder and fails on any difference from the committed ones (`--update` writes them).
+
+### The brand gate
+
+`scripts/brand-check.sh` (stages `brand`, `brand-selftest`) fails on the token `IDEIL` in any tracked
+text file except an environment variable (`IDEIL_*`, `IDEIL=`) and on any other capitalisation of the
+name except `ideil` (binaries, folders, C symbols) and `Ideil` as a Lean name; exceptions are rows of
+`scripts/brand-allow.txt`, each with a reason.
+
+### The quick gate: stages, shards, limits
+
+`scripts/qa.sh` sources the isolation scripts (`testing.md`), snapshots the crash folders, builds
+first (one target after another: `build`, the test executables), then hands every test stage to
+`scripts/par.py`, which runs them side by side; the summary line lists the stages in the order of the
+serial run (`--serial` runs them one at a time). `--quick` leaves out the stress tests. Among the
+stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), the stub suite's shards
+`gui-1` … `gui-4` and `gui-timing`, `engine-unit`, `auto-blueprint`, `pty`, `docs`, `api`,
+`purity`, `layer`, `style`, `doc-check`, `feature-coverage`, `brand`, the sync stages (`abbrev-sync`,
+`casefold-sync`, `theme-sync`, `art-sync`), `fuzz`, `proofs`, `reach`, `product-names`, `gui-flows`, `registry`,
+`merge-markers`, `trust-suites`, `toolchain-suites`, `provenance`, `local-headers`, `dmg-layout`,
+`dmg-build`, the self-tests of the gate's own tools, and `crashdump` last.
+
+- **Admission.** `par.py` starts the long stages first (`--first`), runs at most a few heavy stages
+  at once (`--heavy`: those that start a build or many processes: the pty suite, the manual, the
+  auto-blueprint fixtures, the engine suite, the provenance clone), starts fewer stages while the load
+  average is above the core count, and starts the timing stages late (`--late`), once every other stage
+  has started and few still run.
+- **Shards that claim units.** The stub suite's `main` is written `units% do`
+  (`LeanTests/Support/Units.lean`): every top-level line that calls a test module with the check
+  callback is a numbered unit, so a new module adds one line and nothing else. The gate runs four
+  shards (`IDEIL_GUI_SHARDS`) with `IDEIL_TEST_SHARD=k/4` and a claims folder: each shard walks the
+  units, the costliest first by the previous run's unit times, and runs a unit when it is the first to
+  claim it, so the shards end close together whatever a module costs and together run every untimed
+  unit once; `qa.sh` fails a shard stage when the claims do not cover every unit. A retried shard runs
+  again exactly the units it claimed. A fixed round-robin or a hash of the module name was rejected:
+  the slowest unit and its neighbours land wherever the assignment puts them. One shard's floor is the
+  slowest unit, so more shards would only wait on it.
+- **One run under an empty home.** Each shard runs under `scripts/home-leak-check.sh`, a throwaway
+  home that must stay empty, so the home-leak guard covers every check while the suite runs once.
+- **Timing units in their own stage**, one after the other under the machine-wide timing lock, with
+  the load rule described in `testing.md`: above the core count a failure that repeats is reported
+  `gui-timing=ok(not comparable: <checks>)`, at or below it a failure fails.
+- **Limits.** Every stage's limit is at least 1.5 times the longest run seen beside other gates
+  (for example `gui-<k>` 480 s, `gui-timing` 300 s, `engine-unit` 720 s, `pty` 900 s, `docs`
+  1800 s): the shard that takes the verdict oracle (`LeanTests/VerdictOracle.lean`, about 141 s of a
+  173 s shard, the other shards about 33 s each, measured with the units' times) and the engine
+  suite (about 105 s idle and beside the other stages, once past 360 s under a heavier load) are
+  bounded at twice what was seen, so a stage does not pass only on its retry, and `ok(retried)` means a check failed the
+  first time; the retry names the failed checks. Splitting the stub suite into stages by selectors was
+  rejected: it needs a selector per half and a check that the halves equal the suite.
+- **Every entry point is run.** `LeanTests/TestEntryPoints.lean`, a unit of the stub suite, reads the
+  sources under `LeanTests/` and fails, by name, on every entry point (a public top-level `def` whose
+  last name component is `run` or contains `timing`, taking a check callback and returning `IO Unit`)
+  that no main's unit lines reach, directly or through other bodies; its self-test runs the same
+  reading over a planted tree. A Lean check was chosen over a Python one (the project's main
+  language) and over reading the compiled environment (the mains cannot be imported together, and a
+  module no main imports would be invisible). A unit that throws is one failed check
+  (`guardUnit`) and the units after it run; a name in `IDEIL_TEST_UNITS` that matches no unit is a
+  failed check.
+- Scenario numbers are unique (`tests/pty/test_scenarios.py`, with a planted duplicate), except two
+  older pairs it lists.
+
+### The gate a change runs before it is merged
+
+`scripts/gate.sh` runs, on a branch with the main line merged in: the build with warnings as
+errors and the executables named; the change's own tests (stub units by name, always with the units
+that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
+engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
+checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages,
+`docs-coverage`); the proofs when the branch changed `proofs/` or a module they import; with
+`--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
+place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
+the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its
+self-test (stage `gate-selftest`) checks the summary on stand-in steps and that every stage of
+`qa.sh` is named in it as run or as left out.
+
+### The check of the published tree
+
+`scripts/release-tree.sh <folder>` writes the files of the commit `HEAD` into an empty folder with
+`git archive` (never from the working folder, so no untracked file), leaving out exactly the paths of
+its `EXCLUDE` list (`--list` prints them). `scripts/release-check.sh <tree>` runs
+`scripts/release_check.py`, which reads every file and path and fails on a path under a user's home
+folder (other than the placeholder names the tests use), a tool's scratch folder, a working-session
+link or id, the working branch's name, a work identifier, a numbered working round, a working log, a
+word for a workflow role, a word from a private list, a path under `docs/`, `scripts/`, `LeanTests/`
+or `tests/` that a text file names and the tree does not hold, a file over 1 MiB, and a missing
+`README.md`, `LICENSE` or `SECURITY.md`. A hit is accepted only by a row of the tree's
+`scripts/release-allow.txt` (`<rule> <path glob> <regular expression>`); a row that accepts nothing
+fails the check, so the list cannot go stale. The search patterns are stored in ROT13, so the
+checker's own file passes without an exemption. `--tracked` checks the checkout's tracked files as
+they would be published; `--selftest` plants one fault per rule.
+
+## Alternatives considered
+
+- **One style checker in Lean.** Rejected: the text rules must run before and without a build, and
+  public-ness is not a fact of the text, so each half sits where its facts are.
+- **Parsing Lean source for the feature registry.** Rejected for the dump executable, which reads the
+  same tables the app dispatches on.
+- **Porting the gates' tooling to Lean.** The gates are shell or Python because each must run before
+  anything is built or around binaries from outside; each says so in its header, and the purity
+  ledger records the reason per file.
+- **A shared shell library for the scripts.** Not built: the repeated pieces are one-liners, the
+  isolation blocks differ per script, and the pass/fail lines are formats other tools read.
+
+## Measurements
+
+Where a figure below names no machine or no date, it was not recorded.
+
+- Docstring check, peak memory footprint measured with `/usr/bin/time -l`: importing all import
+  groups in one process, 13 GB; the parent with one child per group, 13 MB, each child about one
+  `import Lean`, 6–10 s for the whole tree.
+- Stub suite in one process, on a 24-core machine shared with other runs: 123 s at load average
+  10–21 (125 units, 118.9 s in units; the slowest unit 33.3 s). This is the figure behind four
+  claimed shards.
+
+## What is tested and what is proved
+
+- Every gate here has a self-test run as a stage of `scripts/qa.sh`: `style-check.sh --selftest`,
+  `ideil-doc-check --selftest` (in `doc-check`), `purity-doc.py selftest` (in `purity`),
+  `brand-check.sh --selftest`, `docs-build.sh --selftest`, `layer-check.sh` (its self-test first),
+  `gate.sh --selftest`, `tests/build/par_groups.sh`, `tests/build/qa_first_failures.sh`
+  (a retry names the failed checks), `release-check.sh --selftest`.
+- `LeanTests/TestEntryPoints.lean` (entry points claimed by a main), `tests/pty/test_scenarios.py`
+  (unique scenario numbers).
+- Nothing here is proved in `proofs/`; the proofs have their own gate (`proofs-package.md`).
+
+## Known limits
+
+- The style gate fails only under `scripts/style-enforced.txt`; outside it, it reports.
+- Bare short identifiers in positions other than those listed are not machine-checked; the checklist
+  in `docs/STYLE.md` covers them.
+- The purity gate cannot judge whether a comment is right, and does not see functions defined inside
+  here-documents or JavaScript strings.
+- The feature matrix checks that cited tests exist, not that they test what the row says; the rows'
+  meaning is reviewed by reading.
+- The quick gate's figures and limits are taken from the machine they were measured on; on a much
+  slower machine a limit can be reached.
+- The release check searches for patterns; a private matter phrased in words not on its lists is not
+  found.

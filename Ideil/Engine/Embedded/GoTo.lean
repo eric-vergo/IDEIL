@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
-import Ideil.Project.SrcPath
+import Ideil.Engine.SrcPath
 
 /-!
 # Embedded engine: navigation (definition, references, rename, outline)
@@ -9,38 +13,45 @@ import Ideil.Project.SrcPath
 `definitionAt` mirrors `Lean.Server.locationLinksOfInfo` (term / field /
 option / doc-elab / delab / error-name info, `import` commands, the
 elaborator fallback), but produces "module + ranges" targets and resolves the
-module to a source file with `Ideil.Project.SrcPath`, never through
-`documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEIL's own
-`bin`, and would silently drop every toolchain target; docs/plan2/engine.md §0,
-§2.3). A module whose source cannot be found is still returned, with
-`path := ""`.
+module to a source file with `Ideil.Engine.SrcPath`, never through
+`documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEiL's own
+`bin`, and would silently drop every toolchain target). A module whose source
+cannot be found is still returned, with `path := ""`.
 
 `referencesAt` / `renameAt` use `findModuleRefs` on the elaborated commands,
-this file only (§2.7). `symbols` runs the toolchain's `handleDocumentSymbol`
-on the finished commands and flattens it (§2.6).
+this file only. `symbols` runs the toolchain's `handleDocumentSymbol`
+on the finished commands and flattens it.
 
 All four use the finished snapshots only: the whole file once the current
 version is fully reported, the finished prefix while it is still elaborating.
+
+## References
+
+* `docs/design/lean-features.md`: the design of navigation.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Server Lean.Elab RequestM
 
-/-! ## Definition -/
+/-! ### Definition -/
 
 /-- A definition target before module → path resolution. -/
 structure RawTarget where
   /-- `none`: the current file. -/
   module? : Option Name
+  /-- The whole declaration. -/
   range : Range
+  /-- The name. -/
   selection : Range
+  /-- From the elaborator fallback, not from the term (`Location.isFallback`). -/
   isFallback : Bool := false
   deriving Inhabited
 
 /-- `Lean.Position` is 1-based line, codepoint column. -/
 def ofLeanPos (p : Lean.Position) : Pos := ⟨p.line - 1, p.column⟩
 
+/-- A declaration range as a codepoint `Range`. -/
 def ofDeclRange (r : DeclarationRange) : Range := ⟨ofLeanPos r.pos, ofLeanPos r.endPos⟩
 
 /-- Declaration `n`: its module (`none` = this file) and declaration ranges. -/
@@ -73,6 +84,8 @@ def binderTarget (text : FileMap) (tree : InfoTree) (id : FVarId) : Array RawTar
   let rng : Range := ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
   return #[{ module? := none, range := rng, selection := rng }]
 
+/-- The targets of a term: constants, the binders of free variables, and for a typeclass
+projection the instances found and then the projection. -/
 def termTargets (text : FileMap) (tree : InfoTree) (ti : TermInfo) : MetaM (Array RawTarget) := do
   let mut out := #[]
   for e in ← GoToKind.definition.determineTargetExprs ti do
@@ -144,7 +157,7 @@ def definitionTargets (pos : Pos) : RequestM (RequestTask (Array RawTarget)) := 
 
 /-- Raw targets → `Location`s (deduplicated): this file's targets get `d.path`, others the
 module's source via `SrcPath.resolve? st.srcRoots` (`""` when not found). Shared by
-`definitionAt` and E2b's `hoverGoalTerm`. -/
+`definitionAt` and `hoverGoalTerm`. -/
 def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Array Location) := do
   let mut out : Array Location := #[]
   for t in ts do
@@ -152,7 +165,7 @@ def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Arra
       | none => pure d.path
       | some m =>
         if m == d.dmeta.mod then pure d.path
-        else pure ((← Ideil.Project.SrcPath.resolve? st.srcRoots m).getD "")
+        else pure ((← Ideil.Engine.SrcPath.resolve? st.srcRoots m).getD "")
     let module? := if path == d.path then none else t.module?
     let loc : Location := { path, range := t.range, selection := t.selection, module?,
                             isFallback := t.isFallback }
@@ -168,7 +181,7 @@ def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
   let some d ← st.doc.get | return #[]
   resolveTargets st d ts
 
-/-! ## Finished snapshots -/
+/-! ### Finished snapshots -/
 
 /-- The elaborated commands of `d`: all of them once the version is fully
 reported (their tasks have finished, so this does not wait for elaboration),
@@ -181,8 +194,9 @@ def finishedSnaps (st : State) (d : DocState) : RequestM (List Snapshots.Snapsho
   else
     return (← doc.cmdSnaps.getFinishedPrefix).1
 
-/-! ## References and rename -/
+/-! ### References and rename -/
 
+/-- `rs` sorted ascending. -/
 def sortRanges (rs : Array Range) : Array Range :=
   rs.qsort (compare · · == .lt)
 
@@ -234,7 +248,8 @@ def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array Tex
   if ranges.isEmpty then return none
   -- the component under the cursor: the last component of the range containing `pos`
   let lastComp (s : String) : String := ((s.splitOn ".").getLastD s)
-  let some cur := ranges.find? (fun r => compare r.start pos != .gt && compare pos r.stop != .gt) | return none
+  let some cur := ranges.find? (fun r => compare r.start pos != .gt && compare pos r.stop != .gt)
+    | return none
   let comp := lastComp (rangeText text cur)
   if comp.isEmpty then return none
   let mut edits : Array TextEdit := #[]
@@ -245,8 +260,10 @@ def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array Tex
     edits := edits.push { range := ⟨start, r.stop⟩, newText := newName }
   return some (edits.qsort fun a b => compare a.range b.range == .gt)
 
-/-! ## Outline -/
+/-! ### Outline -/
 
+/-- `syms` and their children appended to `acc` in preorder with their depth; a `namespace`
+named `<section>` is a section, every other kind a declaration. -/
 partial def flattenSymbols (text : FileMap) (depth : Nat) (syms : Array Lsp.DocumentSymbol)
     (acc : Array Symbol) : Array Symbol :=
   syms.foldl (init := acc) fun acc (.mk s) =>

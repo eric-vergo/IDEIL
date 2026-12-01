@@ -1,30 +1,57 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.ImageSource
+
 /-!
-# Images: header probing and the zoom state (round 4, C3)
+# Images: header probing and the zoom state
 
 Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP
-or JPEG file (no decoding: the GUI's raylib loads the texture, `c/ideil_gui_image.c`). An image
+or JPEG file (no decoding: the GUI's raylib decodes the bytes the shell read and hashed,
+`c/ideil_gui_image.c`; `withinBudget` bounds what it may be asked to decode). An image
 tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`); its zoom is
-`EditorDoc.img`. See docs/decisions/WP4-C3-image.md.
+`EditorDoc.img`.
+
+## References
+
+* `docs/design/images-and-figures.md`: image tabs.
 -/
 
 namespace Ideil.UI
 
 /-- What the header says about an image file, and its size on disk. -/
 structure ImageInfo where
+  /-- The width in pixels. -/
   w : Nat
+  /-- The height in pixels. -/
   h : Nat
   /-- `PNG`, `GIF`, `BMP` or `JPEG`. -/
   format : String
+  /-- The file's size on disk in bytes. -/
   bytes : Nat := 0
+  /-- The source record of an image PILean generated, with the verdict of a manifest beside it
+  (`Ideil.UI.ImageSource`; read by the shell, `App.Files.probeImage`). -/
+  source : Option ImageSource := none
+  /-- While the shell reads the file in a task (`App.Files.probeImage`), the probe's number: the
+  tab then shows "checking…" and no picture, and only that probe's answer fills it in
+  (`State.imageProbedMsg`). `none` once the header was read. -/
+  checking : Option Nat := none
+  /-- The lower-case hexadecimal SHA-256 of the file's bytes as the probe read them, once: the
+  bytes the header above, the source record, the manifest's verdict and the GUI's picture are all
+  about (`App.Files.probeImage`; the picture is decoded from those same bytes, keyed by this
+  hash, `textureKey`). `""` while none were read. -/
+  sha : String := ""
+  /-- Why the file, read again after it changed on disk, is no picture now (it vanished, is being
+  written, is no image): the tab stays open without a picture, a source line or a verdict until
+  the file reads as an image again. -/
+  unreadable : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- An image tab's zoom. -/
 structure ImageView where
   /-- 0 = fit to the area (aspect kept); else percent of the image's pixel size. -/
   scalePct : Nat := 0
-  /-- Reserved for panning (not built). -/
-  offX : Int := 0
-  offY : Int := 0
 deriving Repr, BEq, Inhabited
 
 namespace Image
@@ -32,6 +59,7 @@ namespace Image
 /-- The suffixes opened as images (lowercased). -/
 def suffixes : List String := [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
 
+/-- Whether `p` ends in one of `suffixes`, ignoring case. -/
 def isImagePath (p : System.FilePath) : Bool :=
   let l := p.toString.map Char.toLower
   suffixes.any (l.endsWith ·)
@@ -93,6 +121,24 @@ def probe? (b : ByteArray) : Option (Nat × Nat × String) :=
     else none
   r.filter fun (w, h, _) => w > 0 && h > 0
 
+/-- The longest side an image tab decodes, in pixels (the GPU's largest texture side). -/
+def maxSide : Nat := 16384
+
+/-- The most pixels an image tab decodes (64 Mpx: 256 MiB as RGBA). A header that says more is
+refused before anything is decoded, so a small file cannot make the GUI allocate more. -/
+def maxPixels : Nat := 64 * 1024 * 1024
+
+/-- Whether a picture of `w` × `h` pixels is within `maxSide` and `maxPixels`. -/
+def withinBudget (w h : Nat) : Bool := w ≤ maxSide && h ≤ maxSide && w * h ≤ maxPixels
+
+/-- The file extension raylib decodes the format `f` (`ImageInfo.format`) by. -/
+def extOf (f : String) : String :=
+  match f with
+  | "PNG" => ".png"
+  | "GIF" => ".gif"
+  | "BMP" => ".bmp"
+  | _ => ".jpg"
+
 /-- `12 KB`, `75 B`, `1.5 MB`. -/
 def bytesText (n : Nat) : String :=
   if n < 1024 then s!"{n} B"
@@ -116,6 +162,12 @@ def zoomOut (pct : Nat) : Nat :=
 def scaleText (pct : Nat) : String := if pct == 0 then "fit" else s!"{pct}%"
 
 end Image
+
+/-- The key of the GUI's picture of these bytes: their SHA-256 and the format's extension
+(`Image.extOf`); `none` without bytes read, or when the file is unreadable now. -/
+def ImageInfo.textureKey (i : ImageInfo) : Option String :=
+  if i.sha.isEmpty || i.unreadable.isSome || i.checking.isSome then none
+  else some (i.sha ++ Image.extOf i.format)
 
 /-- `640×480 PNG`. -/
 def ImageInfo.dimText (i : ImageInfo) : String := s!"{i.w}×{i.h} {i.format}"

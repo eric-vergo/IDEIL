@@ -1,0 +1,317 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.App.Commands
+
+/-!
+# Shell loop
+
+The loop both shells run: `applyEvents` (a tick, then the events with a batch's presses before its
+wheel events, `pointerFirst`, through `update` and `runCmds`, then `State.afterEvents`; an
+exception in one is reported by `reportFault` and the loop goes on), `afterTick` (tell the engine
+about an edit, refresh the recovery copy, poll the hooks), `drainJobs`,
+`tickOnce` (one iteration: read, events, jobs, the terminal panel, tick, present) and `runWith`,
+which iterates it until quit. `stampClicks` counts double and triple clicks.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+/-- Fill in `Mouse.clicks` for a press from the previous press's time and cell. -/
+def stampClicks (sh : Shell) (now : Nat) (m : Mouse) : Shell × Mouse :=
+  if m.kind != .press then (sh, m) else
+  let n := match sh.lastClick with
+    | some (t, c, r, k) =>
+      if now ≤ t + multiClickMs && c == m.col && r == m.row && k < 3 then k + 1 else 1
+    | none => 1
+  ({ sh with lastClick := some (now, m.col, m.row, n) }, { m with clicks := n })
+
+/-- What an event is, in a few words, for `reportFault`. -/
+def eventWhat : Event → String
+  | .key .. => "a key" | .mouse _ => "a mouse event" | .resize .. => "a resize"
+  | .focus _ => "a focus change" | .closeRequest => "the close button" | .tick _ => "a tick"
+  | .app _ => "a background job's answer"
+
+/-- With `IDEIL_GUI_TRACE=1` the loop notes what asked for each frame (`noteCause`), for the frame
+trace's `why` field; nothing is gathered otherwise. -/
+initialize causesOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+/-- The causes noted since the frame trace last took them (`takeCauses`), each once, at most 16. -/
+initialize causes : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Note `c` as a cause of the next frame (only while the frame trace is on). -/
+def noteCause (c : String) : IO Unit := do
+  if causesOn then causes.modify fun a => if a.contains c || a.size ≥ 16 then a else a.push c
+
+/-- The causes noted since the last call, emptied. -/
+def takeCauses : IO (Array String) := causes.modifyGet (·, #[])
+
+/-- A short word for an event's kind, for the frame trace's causes. -/
+def eventTag : Event → String
+  | .key .. => "key" | .mouse _ => "mouse" | .resize .. => "resize" | .focus _ => "focus"
+  | .closeRequest => "close" | .tick _ => "tick" | .app _ => "job"
+
+/-- The fields an engine update sets, joined by `+`, for the frame trace's causes. -/
+def EngineUpdate.tag (u : EngineUpdate) : String :=
+  let fs : List (String × Bool) :=
+    [("path", u.path.isSome), ("label", u.engineLabel.isSome),
+     ("refusals", u.engineRefusals.isSome), ("workers", u.workers.isSome),
+     ("check", u.checkLabel.isSome),
+     ("diags", u.diagnostics.isSome), ("goalsText", u.goalsText.isSome),
+     ("message", u.message.isSome), ("build", u.build.isSome), ("sem", u.semTokens.isSome),
+     ("goals", u.goals.isSome), ("stale", u.infoStale.isSome), ("hover", u.hover.isSome),
+     ("defs", u.definitions.isSome), ("compl", u.completions.isSome),
+     ("refs", u.references.isSome || u.referencesElsewhere.isSome),
+     ("ws", u.wsSymbols.isSome), ("rename", u.renameEdits.isSome), ("syms", u.symbols.isSome),
+     ("decl", u.declStatus.isSome), ("progress", u.progressLine.isSome),
+     ("audit", u.audit.isSome || u.auditReady.isSome), ("goalHover", u.goalHover.isSome),
+     ("actions", u.codeActions.isSome), ("blueprint", u.blueprint.isSome)]
+  let on := fs.filterMap fun (n, b) => if b then some n else none
+  if on.isEmpty then "none" else "+".intercalate on
+
+/-- An exception while handling `what`: one line on stderr and the status line say so, and the
+loop goes on with `sh` (one bad message must never end the app, and must not be hidden). -/
+def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
+  IO.eprintln s!"ideil: internal error while handling {what} (the editor goes on): {e}"
+  let line := (toString e |>.splitOn "\n").headD ""
+  return { sh with
+    st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }
+
+/-- Whether `e` is a wheel event (a wheel step or a precise delta, either axis). -/
+def isWheel : Event → Bool
+  | .mouse m => m.kind == .wheelUp || m.kind == .wheelDown || m.kind == .wheelLeft ||
+      m.kind == .wheelRight
+  | _ => false
+
+/-- Whether `e` is a pointer button event: a press, a drag or a release. -/
+def isPointerButton : Event → Bool
+  | .mouse m => m.kind == .press || m.kind == .drag || m.kind == .release
+  | _ => false
+
+/-- A batch's events in the order the reducer takes them: every pointer button event (a press, a
+drag, a release) goes before the wheel events that came earlier in the batch with only wheel and
+pointer button events between them; every other event, and the batch's end, takes the wheel events
+held back so far first. The shell maps a pointer event's point with the frame drawn last, so its
+press lands on the row drawn there, not on the row a wheel event of the same batch has moved under
+it; the wheel still applies, right after. Each kind keeps its own order, and a key or any other
+event keeps its place among the presses (what is typed before a press goes where it was typed). -/
+def pointerFirst (evs : Array Event) : Array Event := Id.run do
+  if !evs.any isWheel || !evs.any isPointerButton then return evs
+  let mut out : Array Event := #[]
+  let mut held : Array Event := #[]
+  for e in evs do
+    if isWheel e then held := held.push e
+    else if isPointerButton e then out := out.push e
+    else
+      out := out ++ held |>.push e
+      held := #[]
+  return out ++ held
+
+/-- Feed one tick's events through the reducer and run their commands: a `.tick` with the
+shell clock first, then `evs` with each press before the wheel events of the batch that came before
+it (`pointerFirst`), then the step after the batch (`State.afterEvents`: the eases advanced to the
+tick). Stops at quit (`sh.quit`). An exception from one event's commands is reported
+(`reportFault`) and the next event goes on. -/
+def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
+  let now ← IO.monoMsNow
+  let mut sh := sh
+  for e in #[Event.tick now] ++ pointerFirst evs do
+    let e ← match e with
+      | .mouse m =>
+        let (sh', m') := stampClicks sh now m
+        sh := sh'
+        pure (Event.mouse m')
+      | e => pure e
+    match e with
+    | .tick _ => pure ()
+    | .resize .. => sh := { sh with prev := none, needFrame := true }; noteCause "resize"
+    | e => sh := { sh with needFrame := true }; noteCause (eventTag e)
+    let (st, cmds) := update sh.st e
+    -- a Markdown preview re-renders on the tick its debounce ends
+    if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then
+      sh :=
+        { sh with needFrame := true }
+    -- a smooth scroll moves the view on every tick while it eases (`RunSmooth`), and its last one
+    if e matches .tick _ && (sh.st.smooth.active || st.smooth.active) then
+      sh := { sh with needFrame := true }
+    sh ← try runCmds hooks pf { sh with st } cmds
+      catch err => reportFault { sh with st } (eventWhat e) err
+    if sh.quit then break
+    -- the window came back to the front: every tab is compared with the disk
+    if e matches .focus true then
+      sh ← try checkDisk hooks sh true false catch err => reportFault sh "the disk check" err
+  -- the eases advance after the batch, so its presses met what was drawn (`State.afterEvents`)
+  if !sh.quit && sh.st.smooth.due.isSome then
+    let (st, cmds) := sh.st.afterEvents
+    sh ← try runCmds hooks pf { sh with st, needFrame := true } cmds
+      catch err => reportFault { sh with st } "a smooth scroll" err
+  return sh
+
+/-- The header of the active tab's recovery copy (`Backup`, text empty) for the terminal's crash
+handler: a file's tab, as `wantedCopies` writes it. -/
+def crashHead (sh : Shell) : IO Backup := do
+  let st := sh.st
+  let c := st.buf.cur
+  return { kind := .file, path := (Path.normPath (st.absPath st.doc.path)).toString,
+           root := ← copyRoot st, time := ← Ideil.Project.Recovery.nowSeconds,
+           mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
+           index := st.active, line := c.line, col := c.col }
+
+/-- Hand the terminal's crash handler (`Platform.setRecovery`) the active tab's recovery copy
+(`crashHead` and the tab's text, `Backup.encode`) for the recovery path `rp`: at once for a tab of
+at most `recoveryTaskLines` lines; a larger one is serialized in a task, one at a time (an edit
+while one runs marks the handler's text stale, and `crashTextDone` starts the next once that one is
+handed over). Until then the handler holds the text of an earlier edit. -/
+def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
+  let head ← crashHead sh
+  if sh.st.buf.lines.size ≤ recoveryTaskLines then
+    pf.setRecovery rp { head with text := diskText sh.st }.encode
+    return { sh with crashText := none, crashTextStale := false }
+  if sh.crashText.isSome then return { sh with crashTextStale := true }
+  -- the task holds only the text (see `writeCopyLater`) and serializes it itself
+  let (buf, crlf, nl) := (sh.st.buf, sh.st.doc.crlf, sh.st.doc.finalNewline)
+  let t ← IO.asTask (IO.lazyPure fun _ =>
+    { head with text := Document.fromLf crlf (Document.serialize buf nl) }.encode)
+  return { sh with crashText := some (t, rp), crashTextStale := false }
+
+/-- A crash-handler text serialized by a task, handed over once ready while the active tab is
+still the dirty tab of that recovery path (a save clears `Shell.crashText`); a stale one is
+followed by the next. -/
+def crashTextDone (pf : Platform) (sh : Shell) : IO Shell := do
+  let some (t, rp) := sh.crashText | return sh
+  unless ← IO.hasFinished t do return sh
+  let sh := { sh with crashText := none }
+  let still := sh.st.dirty && !sh.st.readOnly && !sh.st.cur.isUntitled &&
+    ((← Ideil.Project.Recovery.path? sh.st.doc.path).map (·.toString)) == some rp
+  if !still then return { sh with crashTextStale := false }
+  if let .ok text := t.get then pf.setRecovery rp text
+  if sh.crashTextStale then handCrashText pf { sh with crashTextStale := false } rp else return sh
+
+/-- After a tick's events: tell the engine about an edit (and refresh the crash-recovery
+copy), then poll the hooks, at most every `pollMs` (0 = every tick). -/
+def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) : IO Shell := do
+  let mut sh := sh
+  let now ← IO.monoMsNow
+  if sh.changed then
+    hooks.onDocChanged sh.st
+    -- what the crash handler writes if the process dies before the next save
+    -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures); only where
+    -- there is a handler (the terminal), so the GUI never serializes the buffer for it
+    if sh.st.dirty && !(← recoveryOff) then
+      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText do
+        if let some rp ← Ideil.Project.Recovery.path? sh.st.doc.path then
+          -- the handler only opens the file: its directory must be there already
+          try
+            if let some d := rp.parent then Ideil.Project.Recovery.ensureDir d
+            sh ← handCrashText pf sh rp.toString
+          catch _ => pure ()
+      -- and the shell's own copies, `recoveryMs` after the last change
+      sh := scheduleRecovery sh now
+    sh := { sh with changed := false }
+  -- a tab saved, closed or reverted, the scratchpad's input edited: the copies follow
+  let key := unsavedKey sh.st
+  if key != sh.recoverKey then
+    sh := scheduleRecovery { sh with recoverKey := key } now
+  sh ← crashTextDone pf sh
+  -- image tabs waiting for their file's probe get one; a closed tab's probe stops
+  sh ← syncImageProbes sh
+  -- the copy writes that ended: `backupsOn` follows them, a failure is said once
+  sh ← noteCopyResults sh
+  sh ← syncRecovery sh now
+  -- a settings file read after launch that the bounded reader refused says why, once
+  let notes ← Ideil.Project.ConfigDir.takeNotes
+  unless notes.isEmpty do
+    sh := { sh with st := sh.st.withMessage ("  ".intercalate notes.toList), needFrame := true }
+  -- `diskPollMs` passed: every open tab is compared with the disk, shown or not (a hidden tab
+  -- must not keep a mark for text that is no longer its file's); the active tab changed: it is
+  if now ≥ sh.diskCheckAt + sh.diskPollMs then
+    sh ← checkDisk hooks sh true false
+  else if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) then
+    sh ← checkDisk hooks sh false false
+  if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
+    -- every open tab has its identity before the engine is asked about it (`State.withUids`)
+    sh := { sh with lastPoll := now, st := sh.st.withUids }
+    for u in ← hooks.poll sh.st do
+      noteCause s!"engine:{u.tag}"
+      sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
+  -- the goals at the cursor on every tick: a move is asked for in its own tick, an answer
+  -- shown in the first tick after it came
+  for u in ← hooks.pollGoals sh.st do
+    noteCause "goals"
+    let st := sh.st.applyEngineUpdate u
+    -- goals that change what the infoview shows answer the user's move: drawn at once
+    let answer :=
+      st.cur.info.goals != sh.st.cur.info.goals || st.cur.info.stale != sh.st.cur.info.stale
+    sh := { sh with st, needFrame := true, answerFrame := sh.answerFrame || answer }
+  -- the workspace symbol searches on every tick: a query starts in the tick of its key, an
+  -- answer (which wakes the loop) is drawn at once, also after a slow first load of the index
+  for u in ← hooks.pollSymbols sh.st do
+    sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true, answerFrame := true }
+  return sh
+
+/-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs
+handed on (`streamed`, read after the finished jobs were seen, so a job's batches come before its
+own answer). -/
+def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
+  drains.modify (· + 1)
+  if sh.jobs.isEmpty && (← streamed.get).isEmpty then return (sh, #[])
+  let mut done : Array Event := #[]
+  let mut rest := #[]
+  for t in sh.jobs do
+    if ← IO.hasFinished t then
+      match t.get with
+      | .ok e => done := done.push e
+      | .error _ => pure ()
+    else rest := rest.push t
+  let early ← streamed.modifyGet fun es => (es, #[])
+  return ({ sh with jobs := rest }, early ++ done)
+
+/-- A quit signal (`Ideil.Rt.Signal.pending`): the dirty tabs' recovery copies are written at
+once (`keepCopies`), then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the
+session as a normal quit does), without the unsaved-changes prompt. -/
+def signalQuit (hooks : Hooks) (pf : Platform) (sh : Shell) (sig : UInt32) : IO Shell := do
+  let sh ← keepCopies sh
+  let sh ← try applyEvents hooks pf { sh with sigQuit := true } #[.app (.signalQuit sig.toNat)]
+    catch e => reportFault sh "the quit signal" e
+  return { sh with quit := true, sigQuit := true }
+
+/-- One iteration of a shell: a pending quit signal first (`signalQuit`), then read,
+`applyEvents` (input, then finished jobs), `afterTick`, present. `none` on quit. -/
+def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Event))
+    (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
+  let sig ← Ideil.Rt.Signal.pending
+  let (sh, evs) ← if sig != 0 then pure (← signalQuit hooks pf sh sig, #[])
+    else pure (sh, ← readInput sh)
+  let (sh, done) ← drainJobs sh
+  let (sh, termEvs) ← drainTerminal sh  -- shell output, after the jobs' answers
+  let sh ← applyEvents hooks pf sh (evs ++ done ++ termEvs)
+  if sh.quit then
+    -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
+    discard <| closeTerminal sh
+    -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first (the
+    -- quit command did for hot exit: `quitKeeping`); one that discards them (the quit dialog's
+    -- Discard) removes the copies
+    if sh.sigQuit then discard <| keepCopies sh
+    else if !sh.st.quitKeeps then discard <| clearRecovery sh (all := true)
+    return none
+  let sh ← try afterTick hooks pf sh pollMs
+    catch err => reportFault sh "the engine poll" err
+  -- lex the visible rows, bracket pair, semantic overlay (the only place that lexes); the lines it
+  -- showed from a guess are lexed by a task, asked for at once
+  let (st, jobs) := RunLexAhead.kick sh.st.prepareFrame
+  let mut sh := { sh with st }
+  for j in jobs do sh ← runJob pf sh j
+  return some (← present sh)
+
+/-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
+def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))
+    (present : Shell → IO Shell) (pollMs : Nat := 0) : IO Unit := do
+  Ideil.Rt.Signal.install  -- after the terminal's own handlers (`Raw.enableRaw`)
+  let mut sh : Shell := { st := initial, recentOn := true }
+  repeat
+    match ← tickOnce hooks pf readInput present pollMs sh with
+    | some sh' => sh := sh'
+    | none => break
+
+end Ideil.UI

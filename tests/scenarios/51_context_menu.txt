@@ -1,4 +1,4 @@
-# WP3-U2: right-click context menus and Shift-F10. Two tabs at 100x30, so the tab bar is row 0
+# Right-click context menus and Shift-F10. Two tabs at 100x30, so the tab bar is row 0
 # and buffer line n is screen row n (0-based), SGR row n+1; the text starts at column 7 (1-based).
 # `click <col> <row> right` sends an SGR right press + release on that 1-based cell.
 env IDEIL_ENGINE=off

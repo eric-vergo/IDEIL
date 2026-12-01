@@ -1,19 +1,22 @@
-# Round 4 B3: the web window by mouse only (scripts/gui-smoke.sh r11, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# The web window by mouse only (scripts/gui-smoke.sh r11, GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_WEB_TEST_URL=file://<repo>/tests/fixtures/web/hello.html", on a copy of tests/fixtures/ok.lean).
 # Mouse-only: wait move mouse menu resize shot quit. The script cannot type, so the prompt starts with
 # IDEIL_WEB_TEST_URL (test-only); its `Open in Web View` row (row 3 under the bar's centre box at
-# 140x40, chrome on) is pinned by LeanTests/B3Web.lean (`scriptRow`). The web window is a separate
+# 140x40, chrome on) is pinned by LeanTests/WebCommands.lean (`scriptRow`). The web window is a separate
 # NSWindow: the shots show the main window; scripts/gui-smoke.sh checks the web window's events.
 resize 140 40
 wait 1500
 menu View Open URL in Web View…
-wait 400
+expect overlay ~ pick
 shot web_view_prompt.png
-mouse press 70 3
-mouse release 70 3
-wait 2500
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 15000 webtabs ~ hello.html
+expect kind = web 1
+wait 1000
 shot web_view_open.png
 menu View Close Web View
-wait 600
+expect webtabs !~ hello.html
+wait 300
 shot web_view_closed.png
 quit

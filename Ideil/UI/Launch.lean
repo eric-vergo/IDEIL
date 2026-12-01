@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.EngineBridge
 
 /-!
-# Engine choice at launch (WP2-P8)
+# Engine choice at launch
 
 What both mains (`Main.lean`, `IdeilGui/Main.lean`) decide before the bridge exists, so the
 terminal and the window open the same file with the same engine and message:
@@ -9,25 +13,29 @@ terminal and the window open the same file with the same engine and message:
 - `EngineBridge.guardEngine` for the first tab's message (line count, `#eval`); the bridge
   applies the same guards per tab (`EngineBridge.kindFor`), so the name handed on stays the
   requested one;
-- a single path that exists but cannot be read as text opens with no engine (QA1-14, QA2-02);
+- a single path that exists but cannot be read as text opens with no engine;
 - the foreign-toolchain rule (a Lake workspace pinned to another Lean) is not a launch
-  decision: the bridge applies it when it creates each tab's engine (`Project.Engines`), for
+  decision: the bridge applies it when it picks each tab's engine (`EngineBridge.kindFor`), for
   both mains alike.
+
+## References
+
+* `docs/design/engine-worker.md`: why the supervised engine is the default.
 -/
 
 namespace Ideil.UI.Launch
 
 /-- A path that exists but cannot be read as text (a directory, non-UTF-8 bytes). It opens
-read-only and empty (QA1-14) and gets no engine, so inside a Lake workspace a failing
-`lake setup-file` cannot replace the "Cannot open" message (QA2-02). -/
+read-only and empty and gets no engine, so inside a Lake workspace a failing
+`lake setup-file` cannot replace the "Cannot open" message. -/
 def unreadable (path : String) : IO Bool := do
   let p : System.FilePath := path
   if !(← p.pathExists) then return false
   if ← p.isDir then return true
   try discard <| Ideil.Rt.IO.readFile p; return false catch _ => return true
 
-/-- E4b: the engine both shells use when neither `--engine` nor `IDEIL_ENGINE` says otherwise:
-the embedded engine in a supervised worker process (docs/decisions/WP3-E4b-supervised-default.md). -/
+/-- The engine both shells use when neither `--engine` nor `IDEIL_ENGINE` says otherwise:
+the embedded engine in a supervised worker process. -/
 def defaultEngine : String := "supervised"
 
 /-- The engine asked for: the flag, else `IDEIL_ENGINE` (an empty value counts as unset), else
@@ -40,14 +48,15 @@ def requested (flag? : Option String) : IO String := do
 
 /-- `(engine name for the bridge, start message)` for `requested` (flag, else
 `IDEIL_ENGINE`, else `defaultEngine`, see `requested`) on `paths`. -/
-def chooseEngine (requested : String) (paths : List String) : IO (String × String) := do
-  if paths.isEmpty then return (requested, "")  -- WP4-W1: the Welcome tab (no file to guard)
+def chooseEngine (requested : String) (paths : List String) (gui : Bool := false) :
+    IO (String × String) := do
+  if paths.isEmpty then return (requested, "")  -- the Welcome tab (no file to guard)
   let path := paths.headD ""
-  let (_, startMsg) ← EngineBridge.guardEngine requested path
+  let (_, startMsg) ← EngineBridge.guardEngine requested path gui
   let name ← if paths.length == 1 && (← unreadable path) then pure "off" else pure requested
   return (name, startMsg)
 
-/-- WP4-W1: the first argument that is an existing directory is the workspace folder (the root,
+/-- The first argument that is an existing directory is the workspace folder (the root,
 `Tree.rootOfDir`); the others are files, one tab each. -/
 def splitArgs (args : List String) : IO (Option System.FilePath × List String) := do
   let mut root? : Option System.FilePath := none
@@ -56,5 +65,52 @@ def splitArgs (args : List String) : IO (Option System.FilePath × List String) 
     if root?.isNone && (← (System.FilePath.mk a).isDir) then root? := some a
     else files := files.push a
   return (root?, files.toList)
+
+/-- The GUI's editor font from `IDEIL_GUI_FONT` (`env`) when that names a
+font file (`isFile`), else the default (`""`: Menlo); with the message for the status bar and
+stderr when the file is not there. -/
+def guiFont (env : String) (isFile : Bool) : String × String :=
+  if env.isEmpty || isFile then (env, "") else
+    ("", s!"IDEIL_GUI_FONT: no font file at {env}; using Menlo")
+
+/-- The pid in the name of one of IDEiL's own per-process files in `$TMPDIR`
+(`ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`, `ideil-gui-stderr-<pid>.log`,
+`ideil-stderr-<pid>.log`; a log also as `…-<pid>-<k>.log`, the fresh name taken when the first was);
+`none` for any other name, so nothing else is ever touched. -/
+def processFilePid? (name : String) : Option Nat := do
+  let forms := [("ideil-gui-targets-", ".txt"), ("ideil-gui-geometry-", ".txt"),
+    ("ideil-gui-stderr-", ".log"), ("ideil-stderr-", ".log")]
+  let (pre, suf) ← forms.find? fun (p, x) => name.startsWith p && name.endsWith x
+  let mid := ((name.drop pre.length).dropEnd suf.length).toString
+  let mid := match mid.splitOn "-", suf with
+    | [p, k], ".log" => if !k.isEmpty && k.all Char.isDigit then p else mid
+    | _, _ => mid
+  if mid.isEmpty || !mid.all Char.isDigit then none else mid.toNat?
+
+/-- How old a per-process file must be before `cleanStale` removes it, in seconds (a day). -/
+def staleAgeS : Nat := 86400
+
+/-- At start: remove IDEiL's per-process files in `$TMPDIR` (`processFilePid?`) that are older
+than `staleAgeS` and whose process is gone (a killed app leaves them). Errors are ignored. -/
+def cleanStale : IO Unit := do
+  let dir : System.FilePath := ((← IO.getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
+  -- the wall clock as the file system sees it: a fresh directory's modification time
+  let nowS ← try
+      let d ← Ideil.Rt.IO.createTempDir
+      let t ← Ideil.Rt.IO.mtime? d
+      Ideil.Rt.IO.removeAll d
+      pure ((t.map (·.1)).getD 0)
+    catch _ => pure 0
+  if nowS == 0 then return
+  let names ← try Ideil.Rt.IO.listDir dir catch _ => return
+  for n in names do
+    let some pid := processFilePid? n | continue
+    let p := dir / n
+    let some (secs, _) ← (try Ideil.Rt.IO.mtime? p catch _ => pure none) | continue
+    if secs + staleAgeS > nowS then continue
+    -- kill(pid, 0) fails when no such process exists (or it is not ours: not IDEiL either)
+    if ← (do discard <| Ideil.Rt.IO.sysKill pid.toUInt64 0; pure true : IO Bool) <|> pure false
+    then continue
+    try Ideil.Rt.IO.remove p catch _ => pure ()
 
 end Ideil.UI.Launch

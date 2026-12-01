@@ -1,0 +1,5 @@
+name = "dep"
+defaultTargets = ["Filler"]
+
+[[lean_lib]]
+name = "Filler"

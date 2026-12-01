@@ -1,26 +1,16 @@
-/* IDEIL Open Folder / Open File panel (WP4-W1) and documents sent to the running app (F-1,
- * QA7-101), linked only into ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md
- * ("Objective-C shims").
- * - ideil_gui_pick_path(folder, startDir): an NSOpenPanel choosing one directory (folder) or one
- *   file (any type: Markdown, TOML, images open too), starting in startDir, run modally on the main thread
- *   (ideil_gui_on_main: the Lean thread waits, no frame is drawn meanwhile; the GLFW window
- *   repaints on the next frame). Returns the chosen path, "" when cancelled.
- * - Keys typed while the panel is up go to the panel (the key window): the menu shim's -fire:
- *   ignores key equivalents when the key window is not the main window (c/ideil_gui_menu.m).
- *   F-1 (QA7-102): afterwards the editor window (the key window from before) is made key again
- *   and its view first responder, so keys reach the editor without a click.
- * - ideil_gui_open_poll(): the paths of the open-documents Apple Events (`open -a IDEIL x`, a Dock
- *   or Finder drop, Finder's Open With) received since the last call. F-1 (QA7-101): after
- *   launch GLFW's application delegate has no application:openFiles:, so AppKit gave the event
- *   to NSDocumentController, which failed and ran an error NSAlert modally inside whatever main
- *   thread job was running (the idle peek): the Lean thread waited for that job forever. The
- *   first poll installs our own kAEOpenDocuments handler (replacing NSApplication's: it covers
- *   openFile:, openFiles: and openURLs:), which only queues the paths. */
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a Dock or
+ * Finder drop, Open With). After launch GLFW's application delegate has no application:openFiles:, so AppKit
+ * would hand the event to NSDocumentController, whose error alert would run modally inside a main-thread job
+ * and block the Lean thread; the first poll installs our own kAEOpenDocuments handler, which only queues the
+ * paths. Objective-C (ARC): NSOpenPanel and the Apple Event manager are AppKit API on the main thread. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-
+/* An NSOpenPanel for one directory (folder) or one file of any type, starting in start_dir, run modally on
+ * the main thread while the Lean thread waits; then the editor window is key again with its view first
+ * responder. The chosen path, "" when cancelled. */
 LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg start_dir, lean_obj_arg w) {
   __block NSString *out = @"";
   @autoreleasepool {
@@ -32,7 +22,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg star
       p.canChooseFiles = folder == 0;
       p.allowsMultipleSelection = NO;
       p.canCreateDirectories = folder != 0;
-      p.message = folder ? @"Open a folder as the IDEIL workspace" : @"Open a file in IDEIL";
+      p.message = folder ? @"Open a folder as the IDEiL workspace" : @"Open a file in IDEiL";
       p.prompt = @"Open";
       BOOL isDir = NO;
       if (dir.length && [NSFileManager.defaultManager fileExistsAtPath:dir isDirectory:&isDir] && isDir)
@@ -51,7 +41,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg star
 static NSMutableArray<NSString *> *g_docs;  /* guarded by @synchronized (g_docs) */
 @interface IdeilDocs : NSObject @end
 @implementation IdeilDocs
-- (void)open:(NSAppleEventDescriptor *)ev reply:(NSAppleEventDescriptor *)reply {
+- (void)open:(NSAppleEventDescriptor *)ev reply:(NSAppleEventDescriptor *)reply {  /* queue the event's paths */
   NSAppleEventDescriptor *l = [ev paramDescriptorForKeyword:keyDirectObject];
   NSInteger n = l.numberOfItems;  /* a list (0 for a single file descriptor) */
   for (NSInteger i = n ? 1 : 0; i <= n; i++) {
@@ -61,7 +51,7 @@ static NSMutableArray<NSString *> *g_docs;  /* guarded by @synchronized (g_docs)
   }
 }
 @end
-
+/* The documents received since the last call (the first call installs the handler); any thread. */
 LEAN_EXPORT lean_obj_res ideil_gui_open_poll(lean_obj_arg w) {
   static IdeilDocs *target;
   if (!target) {  /* the first frame's poll: GLFW has finished launching NSApp */

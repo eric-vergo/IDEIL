@@ -1,0 +1,14 @@
+# An #eval that overflows the stack must not kill the IDE in embedded mode.
+# The app must not abort (exit 134), print a huge stack trace or leave the tty raw.
+env IDEIL_ENGINE=embedded
+# The #eval guard default is `warn` (stay embedded, where this overflow aborts the
+# process); the survival this scenario checks is the `external` routing, so it asks for it
+env IDEIL_EVAL_GUARD=external
+quiet_crash
+timeout 60
+copy $FIXTURES/faults/deep_recursion.lean $TMP/deep.lean
+open $TMP/deep.lean 100x24
+sleep 15000
+assert_alive
+type x
+expect_row -1 ^IDEiL  .*deep\.lean\*

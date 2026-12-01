@@ -1,27 +1,48 @@
-# Round 4 B1, run by scripts/gui-blueprint-check.sh: the folder proj/ (lakefile, lean-toolchain
-# v4.35.0, BlueprintMain.lean) with a fake toolchain (ELAN_HOME, tests/fixtures/blueprint/fake-lake:
-# progress, an error, the preview URL with --serve, then a grandchild `sleep 30`), IDEIL_CHROME=on,
-# IDEIL_ENGINE=off, IDEIL_OPEN_URL=off (the URL is logged, no browser). Blueprint > Build fills the
-# Build tab with [Cancel] on its first row; a press on [Cancel] cancels it; a press on the status
-# item `§ blueprint` starts the server and opens the page once its URL arrives (`open-url` in the
-# log); Blueprint > Stop Server; quit. Mouse-only: wait move mouse menu resize shot quit. Cells
-# pinned by LeanTests/B1Blueprint.lean (`scriptCancel`, `scriptStatus`, 140x40).
+# Mouse-only proof (scripts/gui-smoke.sh r12): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded) on tests/fixtures/blueprint/A.lean copied into the fake project made by
+# tests/fixtures/blueprint/mkproj.sh, whose fake `lake` (ELAN_HOME) prints progress and an error, sleeps on the
+# first build (`.slow`), serves at http://127.0.0.1:8123/ with `--serve`. Blueprint ▸ Build shows the Build tab
+# with `vbp build: running` and the `[Cancel]` row; the click on `[Cancel]` ends it (`cancelled`); Build and Serve
+# puts `▤ blueprint :8123` in the status bar; Open in Browser goes to IDEIL_OPEN_URL (gui-smoke reads the URL);
+# Open in Web View opens the web window on the served URL (closed again); a click on the status item is
+# Blueprint: Open (the site exists: it opens in a web tab); Stop Server; Lean ▸ Cancel Build with nothing running.
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and `expect` steps (each step waits for
+# the state it needs — the build running, ended, the site served — instead of a fixed time that a slow rebuild
+# outran under load). The presses go to named targets: the panel header's `Cancel` button
+# (`panel.button:Cancel`) and the status bar's blueprint item (`status:blueprint`).
 resize 140 40
-wait 1500
+wait 2500
 menu Blueprint Build
-wait 1500
-move 31 29
+expect 20000 freshness ~ building
+wait 1000
+shot blueprint_build_running.png
+mouse press @panel.button:Cancel
+mouse release @panel.button:Cancel
+expect 20000 freshness !~ building
 wait 300
-shot blueprint_build_1.png
-mouse press 31 29
-mouse release 31 29
-wait 1200
-shot blueprint_build_2.png
-mouse press 18 39
-mouse release 18 39
-wait 2000
-shot blueprint_build_3.png
-menu Blueprint Stop Server
+shot blueprint_build_cancelled.png
+menu Blueprint Build and Serve
+expect 60000 site ~ http://127.0.0.1:
+wait 300
+shot blueprint_build_serving.png
+menu Blueprint Open in Browser
+expect 10000 message ~ in the browser
+menu Blueprint Open in Web View
+expect 20000 webtabs ~ http://127.0.0.1:
 wait 1500
-shot blueprint_build_4.png
+shot blueprint_build_web.png
+menu View Close Web View
+expect 10000 webtabs !~ http://127.0.0.1:
+mouse press @status:blueprint
+mouse release @status:blueprint
+expect 10000 tabs ~ Blueprint
+expect 10000 webtabs ~ http://127.0.0.1:
+wait 300
+shot blueprint_build_open.png
+menu Blueprint Stop Server
+expect 10000 site = none
+wait 300
+shot blueprint_build_stopped.png
+menu Lean Cancel Build
+expect 10000 freshness !~ building
 quit

@@ -1,11 +1,16 @@
-"""Engine integration tests over a PTY (WP-03), run once per engine.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Terminal tests of the engine integration (diagnostics, goals, restart), run once per engine.
 
     python3 -m unittest discover -s tests/pty -v
     IDEIL_TEST_ENGINES=external python3 -m unittest tests/pty/test_engine_ui.py -v
 
-`IDEIL_TEST_ENGINES` (comma-separated, default `embedded,supervised,external`) picks the
-engines. Each test copies its fixture into a temp dir, so nothing in the repo
-is edited.
+`IDEIL_TEST_ENGINES` (comma-separated, default `embedded,supervised,external`) picks the engines.
+Each test copies its fixture into a temporary directory, so nothing in the repository is edited.
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -19,7 +24,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_py  # noqa: E402
-from harness_py import App, ROOT  # noqa: E402
+from harness_py import App, ENGINE_WORKERS, ROOT  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TEST_TIMEOUT = 60
@@ -30,7 +35,7 @@ MSG_ROW, STATUS_ROW = ROWS - 2, ROWS - 1
 
 
 def msg_area(a):
-    """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows (WP-08)."""
+    """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows."""
     return "\n".join(a.row(r) for r in range(MSG_ROW - 2, MSG_ROW + 1))
 ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,supervised,external").split(",")
            if e.strip()]
@@ -41,6 +46,7 @@ class _Timeout(Exception):
 
 
 def _alarm(_sig, _frame):
+    """SIGALRM handler: abort a test that has run longer than TEST_TIMEOUT seconds."""
     raise _Timeout("test exceeded %d s" % TEST_TIMEOUT)
 
 
@@ -54,6 +60,7 @@ def child_pids(pid):
 
 
 def log(msg):
+    """Write `msg` to stderr as an indented bracketed timing note."""
     sys.stderr.write("    [%s]\n" % msg)
 
 
@@ -61,12 +68,16 @@ class _EngineUI:
     ENGINE = None
 
     def setUp(self):
+        """Create the temporary directory and arm a TEST_TIMEOUT-second alarm for the test."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-eng-")
         self.apps = []
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
+        """Disarm the alarm, dump each app's screen (named after engine and test), close the apps
+        and remove the temporary directory.
+        """
         signal.alarm(0)
         for a in self.apps:
             a.dump("%s-%s" % (self.ENGINE, self.id().split(".")[-1]))
@@ -75,29 +86,42 @@ class _EngineUI:
 
     # -- helpers ----------------------------------------------------------
     def fixture(self, name):
+        """Copy the fixture `name` into the temporary directory and return the copy's path."""
         dst = os.path.join(self.tmp, name)
         shutil.copy(os.path.join(FIXTURES, name), dst)
         return dst
 
     def app(self, path, cols=COLS, rows=ROWS):
+        """Start the app on `path` with this class's engine, no debounce and the eval guard off, and
+        wait for the title bar.
+        """
         a = App(path, cols, rows, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0",
                                             "IDEIL_EVAL_GUARD": "off"})
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_start(r"IDEiL  ")
         return a
 
     def idle(self, a, timeout=20):
-        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
+        """Wait until the status bar shows this engine idle (`<engine> idle`), up to `timeout` seconds.
+        """
+        a.wait_until(lambda x: (self.ENGINE + " idle") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def marker(self, a, line):
+        """The diagnostic marker character in the gutter at screen row `line` (0-based)."""
         return a.cell(line, MARK_COL).data
 
     def wait_marker(self, a, line, ch, timeout=20):
+        """Wait until the diagnostic marker at screen row `line` (0-based) is `ch`, up to `timeout`
+        seconds.
+        """
         a.wait_until(lambda x: self.marker(x, line) == ch, "marker %r on line %d" % (ch, line + 1),
                      timeout)
 
     # -- tests ------------------------------------------------------------
     def test_type_error_then_fix(self):
+        """A type error shows its marker, red text and message; fixing the text clears them while
+        the other error stays.
+        """
         a = self.app(self.fixture("type_error.lean"))
         t0 = time.time()
         self.wait_marker(a, 0, "E")
@@ -117,12 +141,15 @@ class _EngineUI:
         log("%s: keystroke to cleared diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
         self.idle(a)
         self.assertNotIn("Type mismatch   \"not", a.row(MSG_ROW))
-        # empty apart from the dim "F1 help" hint (QA2-03), shown when the bar has no room
-        self.assertEqual(a.row(MSG_ROW).replace("F1 help", "").strip(), "")
+        # empty apart from the dim "F1 commands" hint, shown when the bar has no room
+        self.assertEqual(a.row(MSG_ROW).replace("F1 commands", "").strip(), "")
         self.assertNotEqual(a.cell(0, TEXT_COL + 16).fg, "red")
         self.assertEqual(self.marker(a, 2), "E")  # the other error stays
 
     def test_goals_pane(self):
+        """The infoview shows two goals after `constructor`, `Goals accomplished` or `No goals`
+        after the last tactic, and `No goals at cursor` on a blank line.
+        """
         a = self.app(self.fixture("ok.lean"))
         self.idle(a)
         a.send_keys("<F9>")
@@ -137,7 +164,7 @@ class _EngineUI:
         # after `exact hq` (end of line 4): proof done
         a.send_keys("<Down><Down><End>")
         a.wait_for(r"Ln 4, Col 13")
-        a.wait_for(r"│   (Goals accomplished ✓|No goals)")  # E2b: external has no `accomplished`
+        a.wait_for(r"│   (Goals accomplished ✓|No goals)")  # external has no `accomplished`
         self.assertNotIn("⊢ p", a.text())
         # nothing at the cursor: the blank line 7 (line 5 still says `Goals accomplished ✓`)
         a.send_keys("<Down><Down><Down><Home>")
@@ -145,10 +172,13 @@ class _EngineUI:
         a.wait_for(r"No goals at cursor")
 
     def test_unsolved_goals_typed(self):
+        """Typing an incomplete proof shows `unsolved goals` on the `by` token; completing the proof
+        clears it.
+        """
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
         first = "theorem u (p q : Prop) (hp : p) (hq : q) : p ∧ q := by"
-        # WP2-P2b: Enter auto-indents (2 after `by`, then the line's indent), so no typed spaces
+        # Enter auto-indents (2 after `by`, then the line's indent), so no typed spaces
         a.send_keys(first + "<Enter>constructor<Enter>· exact hp")
         a.wait_for(r"Ln 3, Col 13")
         self.wait_marker(a, 0, "E")
@@ -167,6 +197,9 @@ class _EngineUI:
         self.idle(a)
 
     def test_line_shift_keeps_marker(self):
+        """Inserting lines above an error moves its marker down with the line at once and it stays
+        after the engine catches up.
+        """
         a = self.app(self.fixture("type_error.lean"))
         self.wait_marker(a, 2, "E")
         self.idle(a)
@@ -180,6 +213,9 @@ class _EngineUI:
         self.assertEqual(self.marker(a, 0), " ")
 
     def test_responsive_while_busy(self):
+        """Cursor moves render within a second while the engine is still busy on a slow file, and
+        the late diagnostic arrives.
+        """
         a = self.app(self.fixture("slow.lean"))
         a.wait_until(lambda x: (self.ENGINE + " ⟳") in x.row(STATUS_ROW), "engine busy")
         worst = 0.0
@@ -195,6 +231,7 @@ class _EngineUI:
         self.idle(a)
 
     def test_ctrl_r_restart(self):
+        """Ctrl-R restarts the engine and the diagnostics come back."""
         a = self.app(self.fixture("type_error.lean"))
         self.wait_marker(a, 0, "E")
         self.idle(a)
@@ -204,10 +241,13 @@ class _EngineUI:
         self.wait_marker(a, 0, "E")
 
     def test_save_marks_check_pending(self):
+        """Saving starts the project check (pending, running or done), or reports it as n/a for the
+        external engine.
+        """
         a = self.app(self.fixture("ok.lean"), cols=120)
         self.idle(a)
         a.send_keys("<C-s>")
-        # WP-07 replaced the placeholder: the embedded engine runs con-leche
+        # The embedded engine runs con-leche
         # (pending/running flash by within a poll), the external one has no check
         if self.ENGINE == "external":
             a.wait_for(r"check: n/a \(external\)")
@@ -220,14 +260,17 @@ class EmbeddedEngineUI(_EngineUI, unittest.TestCase):
 
 
 class SupervisedEngineUI(_EngineUI, unittest.TestCase):
-    """E4b: the embedded engine in an `ideil-engine --serve` worker (the default)."""
+    """The embedded engine in an `ideil-engine --serve` worker (the default)."""
     ENGINE = "supervised"
 
     def test_kill_worker_recovers(self):
+        """Killing the engine worker (`ideil-engine-rt`, or `ideil-engine`) shows an engine error, then a new worker replaces it
+        and the diagnostics return.
+        """
         a = self.app(self.fixture("type_error.lean"))
         self.wait_marker(a, 0, "E")
         self.idle(a)
-        kids = a.kill_child("ideil-engine")
+        kids = a.kill_child("|".join(ENGINE_WORKERS))
         self.assertTrue(kids, "no ideil-engine worker: %r" % a.descendants())
         t0 = time.time()
         a.wait_for(r"supervised ✗", timeout=10)
@@ -235,7 +278,7 @@ class SupervisedEngineUI(_EngineUI, unittest.TestCase):
         self.idle(a, timeout=30)
         self.wait_marker(a, 0, "E")
         log("supervised: kill to recovered diagnostics %.2f s" % (time.time() - t0))
-        new = [p for p, c in a.descendants() if c == "ideil-engine"]
+        new = a.engine_workers()
         self.assertTrue(new and not set(new) & set(kids))
         a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
                      "engine error cleared after the restart", timeout=10)
@@ -245,6 +288,9 @@ class ExternalEngineUI(_EngineUI, unittest.TestCase):
     ENGINE = "external"
 
     def test_kill_server_recovers(self):
+        """Killing the `lean --server` child shows an engine error, then the app restarts it and the
+        diagnostics return with the stale error cleared.
+        """
         a = self.app(self.fixture("type_error.lean"))
         self.wait_marker(a, 0, "E")
         self.idle(a)
@@ -260,7 +306,7 @@ class ExternalEngineUI(_EngineUI, unittest.TestCase):
         log("external: kill to recovered diagnostics %.2f s" % (time.time() - t0))
         new = child_pids(a.proc.pid)
         self.assertTrue(new and kids[0] not in new)
-        # QA1-10 (WP-08): the stale engine error clears and the diagnostic shows again
+        # The stale engine error clears and the diagnostic shows again
         a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
                      "engine error cleared after the restart", timeout=10)
         self.assertNotIn("Ctrl-R restarts", msg_area(a))

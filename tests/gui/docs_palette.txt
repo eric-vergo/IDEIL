@@ -1,0 +1,18 @@
+# Manual screenshot (scripts/docs-shots.sh): the command palette filtering on "toggle".
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+wait 1000
+key C-S-p
+expect overlay ~ pick
+type toggle
+expect overlay ~ toggle
+wait 500
+shot palette.png
+key Esc
+expect overlay = none
+quit

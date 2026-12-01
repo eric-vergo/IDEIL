@@ -1,0 +1,96 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Rt.IO
+import Ideil.Rt.TestHooks
+
+/-!
+# The standalone web viewer for the terminal `ideil`
+
+`Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer -`: one native window,
+one web view, no editor. The site's address, its token included, goes to the viewer on its standard
+input (one line), never on its command line, which other accounts of the Mac can read. The viewer
+writes one line per event on its stdout (`kind\tid\targ`, the
+web tab events: `jump` for a `lean:` link or its `Lean` button, `closed` when its window closes);
+this module starts it with a pipe on its stdout and hands the lines to the terminal shell
+(`AppJob.viewerNext`, a job per line).
+
+`available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
+check but the binary), no `SSH_CONNECTION`, `launchctl managername` is `Aqua` (a GUI login
+session), and an `ideil-gui` binary exists (the test build's `guiBin` hook, `IDEIL_GUI_BIN`; else
+beside the running executable, else `/Applications/IDEiL.app`). Otherwise the caller falls back to
+the browser.
+-/
+
+namespace Ideil.Project.Viewer
+
+open Ideil.Rt.IO
+
+/-- The viewer binary: the test build's `guiBin` hook (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`; the
+product reads none), `ideil-gui` beside this executable, or the installed app. -/
+def binary? : IO (Option System.FilePath) := do
+  if let some p ← Ideil.Rt.TestHooks.get .guiBin then
+    if p.isEmpty then return none
+    return if ← fileExists p then some p else none
+  let here ← try some <$> IO.appPath catch _ => pure none
+  let cands : List System.FilePath :=
+    (here.bind (·.parent) |>.map (· / "ideil-gui") |>.toList) ++
+      [⟨"/Applications/IDEiL.app/Contents/MacOS/IDEiL"⟩]
+  for c in cands do
+    if ← fileExists c then return some c
+  return none
+
+/-- A window server is reachable for this user (see the module doc). -/
+def available : IO Bool := do
+  let v ← getEnv "IDEIL_VIEWER"
+  if v == some "off" then return false
+  if (← binary?).isNone then return false
+  -- tests: a fake viewer (the `guiBin` hook) without the checks
+  if v == some "force" then return true
+  if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
+  let out ← try
+      let c ← spawnUngated { cmd := "/bin/launchctl", args := #["managername"], stderr := .null }
+      let b ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
+      if let some f := c.stdout? then f.close
+      discard <| c.wait
+      pure (decodeLossy b)
+    catch _ => pure ""
+  return out.trimAscii.toString == "Aqua"
+
+/-- The running viewer and its stdout's line reader. -/
+initialize current : IO.Ref (Option (Child × LineReader)) ← IO.mkRef none
+
+/-- Start the viewer on `url` (a running one is closed first), the address on its standard input
+(module doc); `false` when it could not start. -/
+def launch (url : String) : IO Bool := do
+  let some bin ← binary? | return false
+  if let some (c, _) ← current.get then c.kill 15
+  try
+    let c ← spawnUngated { cmd := bin.toString, args := #["--viewer", "-"], stdin := .piped,
+                           stderr := .null, env := #[("IDEIL_GUI_STDERR", none)] }
+    if let some i := c.stdin? then
+      i.writeAll (url ++ "\n").toUTF8
+      i.close
+    let some out := c.stdout? | return false
+    current.set (some (c, ← LineReader.new out))
+    return true
+  catch _ => return false
+
+/-- The viewer's next event line (blocks); `none` when it ended (it is then reaped). -/
+def next : IO (Option String) := do
+  let some (c, r) ← current.get | return none
+  match ← r.next with
+  | some l => return some l
+  | none =>
+    discard <| c.wait
+    if let some f := c.stdout? then f.close
+    current.modify fun x => if (x.map (·.1.pid)) == some c.pid then none else x
+    return none
+
+/-- Close the viewer (the terminal quits). -/
+def stop : IO Unit := do
+  if let some (c, _) ← current.get then c.kill 15
+  current.set none
+
+end Ideil.Project.Viewer

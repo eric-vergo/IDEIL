@@ -1,13 +1,25 @@
 # GitHub Linguist (the language bar on github.com). Only the IDE's own code should count:
-# Lean under Ideil/, IdeilGui/, IdeilSys/, IdeilNative/, Corpus/, LeanTests/ and the C shims
-# in c/ (listed in docs/PURITY.md), plus mac/launcher.m, the Finder shell of IDEIL.app.
+# Lean under Ideil/, IdeilGui/, LeanTests/ and the C shims
+# in c/ (listed in docs/PURITY.md).
 # Everything below is tooling that drives or packages the app and is not part of it.
 # `linguist-vendored` is the only attribute that drops a path from the statistics while
 # keeping it searchable; it does not mean the code is third-party. docs/ and vendor/ are
 # excluded by Linguist's defaults.
 tests/**        linguist-vendored
 scripts/**      linguist-vendored
-native-test/**  linguist-vendored
-rt-test/**      linguist-vendored
-# Hand-written, never regenerated, but binary: keep diffs quiet.
-mac/IDEIL.icns  binary
+# Lists that many branches add to, merged with git's union driver (both sides' lines are kept, no
+# conflict); `python3 -I scripts/gen-registry.py --check` finds a line kept twice or two versions
+# of one key. The manual's Non-Lean chapter is generated from the ledger in docs/PURITY.md and
+# checked against it by scripts/purity-check.sh (`python3 -I scripts/purity-doc.py chapter`).
+LeanTests/StubUnits.lean      merge=union
+tests/gui/smoke-flows.list     merge=union
+tests/gui/app-flows.list       merge=union
+manual/coverage.tsv           merge=union
+tests/digests/hit-digests.txt      merge=union
+tests/digests/frame-digests.txt    merge=union
+tests/digests/screen-digests.txt   merge=union
+docs/PURITY.md                merge=union
+manual/Manual/NonLean.lean    merge=union
+scripts/brand-allow.txt       merge=union
+manual/api-allow.txt          merge=union
+docs/FEATURES.md              merge=union

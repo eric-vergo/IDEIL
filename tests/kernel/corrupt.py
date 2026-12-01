@@ -1,11 +1,14 @@
-"""Corrupt an NDJSON export: give theorem NAME the type `False`.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Corrupts an NDJSON export of a Lean environment: gives theorem NAME the type `False`.
 
     python3 corrupt.py IN.ndjson OUT.ndjson [NAME]
 
-Appends the name `False` and the expression `.const False []` when the export
-does not have them yet, then points the theorem's `type` at that expression.
-The value is left alone, so a sound checker must reject (or at least not
-accept) the result.
+Appends the name `False` and the expression `.const False []` when the export does not have them
+yet, then points the theorem's `type` at that expression. The value is left alone, so a sound
+checker must reject (or at least not accept) the result. Run by tests/kernel/run.sh; test tooling,
+never shipped. Python because it is JSON line rewriting with the standard library, with no build
+needed.
 """
 
 import json
@@ -13,6 +16,9 @@ import sys
 
 
 def main(src, dst, thm="t"):
+    """Write to `dst` a copy of the export `src` in which theorem `thm` (default `t`) has the type
+    `False`; exits with a message when the theorem or its record is missing.
+    """
     lines = [json.loads(l) for l in open(src) if l.strip()]
     names = {}  # index -> full dotted name
     max_name = max_expr = 0

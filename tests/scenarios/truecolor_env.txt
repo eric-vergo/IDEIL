@@ -1,0 +1,9 @@
+# With IDEIL_COLORS=24 the token colours are truecolour; pyte reports them as hex.
+# The truecolour default is the terminal's Dark 2026 (keywords #FF7B72, not bold; comments
+# #8B949E). Diagnostics would still be std colours (no engine here).
+env IDEIL_COLORS=24
+write $TMP/tc.lean theorem t : True := trivial -- note\n
+open $TMP/tc.lean 80x24
+expect_row 0 ^   1  theorem t : True := trivial -- note$
+expect_cell 0 6 data=t fg=ff7b72 bold=False
+expect_cell 0 34 data=- fg=8b949e

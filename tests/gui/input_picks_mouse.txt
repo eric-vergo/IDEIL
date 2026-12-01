@@ -1,0 +1,35 @@
+# Mouse-only proof (scripts/gui-smoke.sh r21): gui-drive.sh runs ideil-gui at 140 x 40
+# (chrome on, the embedded engine) on a copy of tests/fixtures/ok.lean. The `.input` prompts have a clickable
+# accept row: Lean ▸ Rename Symbol opens the rename prompt prefilled with the word under the cursor and its
+# `[Rename]` row is pressed (the prompt closes, the engine is asked); Edit ▸ Find in Files… opens the search
+# prompt and its `[Search]` row is pressed (an empty query: `Nothing to search for`, the prompt closes).
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named and text targets (`@text:` the name `t`,
+# `pick.item:[Rename]`, `pick.item:[Search]`), each checked by an `expect`. Final fix round: the first
+# press puts the cursor on `t`: Rename Symbol refuses the keyword `theorem` at Ln 1, Col 1.
+resize 140 40
+wait 2500
+mouse press @text:t_(p_q
+mouse release @text:t_(p_q
+expect cursor = 1:9
+menu Lean Rename Symbol
+expect overlay ~ Rename in this file to
+expect overlay ~ " t
+wait 300
+shot input_picks_rename.png
+mouse press @pick.item:[Rename]
+mouse release @pick.item:[Rename]
+expect overlay = none
+wait 300
+probe message
+shot input_picks_renamed.png
+menu Edit Find in Files…
+expect overlay ~ Find in Files
+wait 300
+shot input_picks_search.png
+mouse press @pick.item:[Search]
+mouse release @pick.item:[Search]
+expect overlay = none
+expect message ~ Nothing to search for
+wait 300
+shot input_picks_searched.png
+quit

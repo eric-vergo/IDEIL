@@ -1,0 +1,27 @@
+# The blueprint that Create from Code wrote, built and shown by the app (tests/gui/app-flows.sh flow `scaffold`, second
+# run; a template: the runner fills in @CHAPTER@ — the first module of the project's generated site that has
+# declarations —, @SLUG@ — its page's folder in the built site — and @DECL@ — a declaration of that module). The new
+# folder blueprint-2/ is the open folder: Blueprint: Build builds its own workspace offline (the project's packages
+# are already in the project's .lake), Blueprint: Open shows its site in a web tab, whose chapter list names the module
+# and whose chapter page has a node for the declaration, linked to its Lean code.
+resize 1440 900 pt
+wait 1500
+# Blueprint: Build, then Open
+key s-S-p
+type Blueprint: Build
+key Enter
+expect 30000 freshness ~ building
+expect 1200000 freshness = fresh
+# Blueprint: Open: the new blueprint's site in a web tab
+key s-S-p
+type Blueprint: Open
+key Enter
+expect 120000 webtabs ~ http://127.0.0.1:
+expect 30000 page 1 js document.body.innerText.includes('@CHAPTER@') = true
+expect page 1 js [...document.querySelectorAll('a')].some(a=>a.getAttribute('href').includes('@SLUG@')) = true
+web 1 eval (location.href=new URL('@SLUG@/',document.baseURI).href,'chapter')
+expect 30000 page 1 url ~ @SLUG@
+expect 30000 page 1 js document.querySelectorAll('.bp_sbs').length>0 = true
+expect page 1 js [...document.querySelectorAll('[data-lean-decl]')].some(e=>e.getAttribute('data-lean-decl')==='@DECL@') = true
+shot scaffold_site.png
+quit

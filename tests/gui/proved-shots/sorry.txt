@@ -1,0 +1,23 @@
+# A file with sorry, the status bar shown (check: skipped), then hidden: the tab's warning count and its hover.
+resize 1100 640 pt
+wait 1500
+key C-p
+type Sorry.lean
+expect overlay ~ Sorry.lean
+key Enter
+expect 30000 tab = Sorry.lean
+expect 120000 chrome ~ check: skipped
+wait 1500
+probe chrome
+shot bar_sorry.png
+key s-S-p
+type View: Toggle Status Bar Visibility
+key Enter
+wait 800
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 10000 chrome ~ 1 warning
+wait 2800
+probe chrome
+shot tab_sorry.png
+quit

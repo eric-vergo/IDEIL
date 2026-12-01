@@ -1,5 +1,14 @@
-"""PTY harness for IDEIL: drives the real binary through pexpect and keeps a
-pyte terminal model of everything it prints."""
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
+screen.
+
+The App class starts the binary under pexpect, feeds everything it prints into a pyte terminal
+model, and offers key input, waiting and screen queries. The Scenario class runs the plain-text step
+files in tests/scenarios. It is imported by the other tests/pty modules; nothing runs when it is
+executed directly. It is Python because the tests are black-box and run outside the process under
+test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+"""
 
 import os
 import random
@@ -17,12 +26,71 @@ import pexpect
 import pyte
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Detach from a crash handler inherited from the terminal (VS Code's Crashpad dumps
+# 1-2 GiB per aborting test child, e.g. the deep-recursion fixture), also when this suite is run
+# directly with `python3 -m unittest` rather than through scripts/qa.sh.
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import crashpad_off  # noqa: E402
+import home_isolate  # noqa: E402
+
+sys.path.pop(0)
+crashpad_off.detach()
+# The crash handler for apps that crash on purpose (`App(quiet_crash=True)`): their crash leaves no
+# report from the system's reporter; made on first use, kept for the run.
+_QUIET = []
+
+
+def timing_max_load():
+    """The load above which a failed timing check is not comparable: `IDEIL_TIMING_MAX_LOAD`, else
+    the core count (the rule of the Lean suites' timing units, `LeanTests/Support/Units.lean`)."""
+    try:
+        return float(os.environ["IDEIL_TIMING_MAX_LOAD"])
+    except (KeyError, ValueError):
+        return float(os.cpu_count() or 1)
+
+
+def load_bound(test, ok, msg):
+    """A check that bounds a wall time: it passes when `ok`; when it fails while the 1-minute load
+    average is above `timing_max_load()`, it prints `NOT COMPARABLE: <test> (load <l> > <max>;
+    <msg>)` on stderr and skips the test instead of failing it, as the Lean suites report a timing
+    check measured on a busy machine; at or below that load it fails with `msg`."""
+    if ok:
+        return
+    load, limit = os.getloadavg()[0], timing_max_load()
+    if load > limit:
+        sys.stderr.write("NOT COMPARABLE: %s (load %.1f > %.0f; %s)\n"
+                         % (test.id(), load, limit, msg))
+        test.skipTest("not comparable at load %.1f: %s" % (load, msg))
+    test.fail(msg)
+
+
+def quiet_crashes():
+    """The run's `crashpad_off.QuietCrashes`, made on first use."""
+    if not _QUIET:
+        _QUIET.append(crashpad_off.QuietCrashes())
+    return _QUIET[0]
+
+
+# The names of an engine worker process: the shared-runtime worker's launcher (the default) and the
+# built-in engine (its fallback).
+ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
+# HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
+# starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
+SCRATCH_HOME = home_isolate.isolate()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
-# overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
+# overflows the status bar and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
 if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
     tempfile.tempdir = "/tmp"
+# A `lean` started outside any project (the external engine and the eval guard on a standalone
+# test file) resolves elan's default channel over the network on every start (14 s on a slow link; parallel
+# lookups time out); pin it to the repository's toolchain, the one IDEiL is built with, unless the caller
+# chose one. Projects are unaffected: IDEiL runs a project's toolchain by its path (Ideil.Project.binDir).
+if not os.environ.get("ELAN_TOOLCHAIN"):
+    os.environ["ELAN_TOOLCHAIN"] = home_isolate.toolchain_name()
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
+# Seconds an app may take to show its first screen (`App.wait_start`).
+START_TIMEOUT = 30
 SHOTS = os.path.join(ROOT, "tests", "pty", "shots")
 
 KEYS = {
@@ -46,7 +114,7 @@ KEYS = {
 }
 for _c in "abcdefghijklmnopqrstuvwxyz":
     KEYS["<C-%s>" % _c] = chr(ord(_c) - 96)
-# WP-04 additions; keep in sync with tests/harness/keys.mjs
+# More keys; keep in sync with tests/harness/keys.mjs
 KEYS.update({
     "<Space>": " ",
     "<S-Tab>": "\x1b[Z",
@@ -67,7 +135,7 @@ KEYS.update({
     "<F11>": "\x1b[23~",
     "<F12>": "\x1b[24~",
 })
-# WP2-C: selection and tab keys (xterm modifier parameters: 2 = Shift, 5 = Ctrl, 6 = Ctrl-Shift)
+# Selection and tab keys (xterm modifier parameters: 2 = Shift, 5 = Ctrl, 6 = Ctrl-Shift)
 KEYS.update({
     "<S-Right>": "\x1b[1;2C",
     "<S-Left>": "\x1b[1;2D",
@@ -82,7 +150,7 @@ KEYS.update({
 })
 for _d in "123456789":
     KEYS["<A-%s>" % _d] = "\x1b" + _d
-# WP2-P1: the key map's keys (xterm modifier parameters: 2 = Shift, 3 = Alt, 5 = Ctrl,
+# The key map's keys (xterm modifier parameters: 2 = Shift, 3 = Alt, 5 = Ctrl,
 # 6 = Ctrl-Shift; Alt+key without a CSI form is ESC + key)
 KEYS.update({
     "<S-F3>": "\x1b[1;2R",
@@ -99,19 +167,22 @@ KEYS.update({
     "<A-b>": "\x1bb",
     "<A-f>": "\x1bf",
     "<A-d>": "\x1bd",
+    "<A-c>": "\x1bc",  # The find bar's toggles
+    "<A-w>": "\x1bw",
+    "<A-r>": "\x1br",
     "<C-Space>": "\x00",
     "<C-Slash>": "\x1f",
     "<C-]>": "\x1d",
     "<C-S-Up>": "\x1b[1;6A",
     "<C-S-Down>": "\x1b[1;6B",
 })
-# WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
+# Shift-F10 opens the context menu (xterm: CSI 21;2~)
 KEYS["<S-F10>"] = "\x1b[21;2~"
-# F-V (QA6-519): what Terminal.app sends for Shift-F10 (VT220 F20 numbering)
+# What Terminal.app sends for Shift-F10 (VT220 F20 numbering)
 KEYS["<S-F10-VT>"] = "\x1b[32~"
-# WP4-P1: Ctrl-\ (FS)
+# Ctrl-\ (FS)
 KEYS["<C-Backslash>"] = "\x1c"
-# WP3-U5: Alt-Shift-F (find in files) is ESC F
+# Alt-Shift-F (find in files) is ESC F
 KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
@@ -119,54 +190,97 @@ _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 
 
 class App:
-    def __init__(self, path, cols=80, rows=24, env=None, binary=BIN):
-        """path: one path, or a list of paths (one tab each, WP2-C).
+    def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None,
+                 quiet_crash=False):
+        """path: one path, or a list of paths (one tab each).
         env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
-        a value of None removes that variable."""
+        a value of None removes that variable.
+        preexec: a function run in the child just before the app is executed (after the pty
+        harness closed every descriptor above 2), e.g. to hand the app an extra descriptor.
+        quiet_crash: the app is started under `quiet_crashes()`, for a test that makes it crash
+        on purpose: its crash leaves no report from the system's reporter (the processes it starts
+        itself are not covered)."""
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
-        # Tests kill apps with dirty buffers on repo fixtures; no <file>.ideil-recover litter
-        # (WP-08). tests/pty/test_crash.py turns it back on.
+        # Tests kill apps with dirty buffers on repo fixtures; no recovery copies piling up in the
+        # scratch home. tests/pty/test_crash.py turns it back on.
         e.setdefault("IDEIL_RECOVERY", "off")
-        # The infoview shows itself the first time a document has goals (WP2-P5); most tests
+        # The infoview shows itself the first time a document has goals; most tests
         # assume the 80-column layout without it. Scenario 35 turns it back on.
         e.setdefault("IDEIL_INFOVIEW_AUTO", "off")
-        # Nor entries in the user's ~/.config/ideil/recent (WP2-P6); scenarios may set a path.
+        # Nor entries in the user's ~/.config/ideil/recent; scenarios may set a path.
         e.setdefault("IDEIL_RECENT", "off")
-        # Nor the user's ~/.config/ideil/theme.conf (WP3-U10a): the built-in Dark+.
+        # Nor the user's ~/.config/ideil/theme.conf: the built-in Dark+.
         e.setdefault("IDEIL_THEME", "off")
-        # Nor the error lens (WP3-U4): diagnostic text after the line would change most rows
+        # Nor the error lens: diagnostic text after the line would change most rows
         # with a diagnostic; scenario 65 turns it on.
         e.setdefault("IDEIL_ERROR_LENS", "off")
-        # Nor the user's ~/.config/ideil/config (WP3-U9): default widths, nothing saved.
+        # Nor the user's ~/.config/ideil/config: default widths, nothing saved.
         e.setdefault("IDEIL_CONFIG", "off")
-        e.setdefault("IDEIL_SESSION", "off")  # round 4 W2
-        # Nor git marks (WP3-U6): the repo's own status would show in the tree / status bar;
+        e.setdefault("IDEIL_SESSION", "off")
+        e.setdefault("IDEIL_TRASH", "off")  # Explorer deletes never reach the user's Trash
+        e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # Nor ~/.config/ideil/scratch
+        e.setdefault("IDEIL_AUTOBP", "off")  # nor ~/Library/Caches/ideil/autobp
+        e.setdefault("IDEIL_LIBRARY", "off")  # nor ~/Library/Caches/ideil/library
+        e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # Nor ~/Library/Caches/ideil/blueprint
+        # Nor a real viewer window (Blueprint: Open in the terminal starts `ideil-gui
+        # --viewer` when a window server is there); test_blueprint_viewer turns it on with a fake viewer.
+        e.setdefault("IDEIL_VIEWER", "off")
+        # Nor git marks: the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.
         e.setdefault("IDEIL_GIT", "off")
-        # Nor the VS Code chrome (WP3-U8; off in the terminal anyway, but a user's config may
+        # Nor the VS Code chrome (off in the terminal anyway, but a user's config may
         # say `chrome = on`); scenario 73 turns it on. The declaration marks are not gated.
         e.setdefault("IDEIL_CHROME", "off")
-        # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
+        # The status bar stays shown (the product hides it unless the settings file says; the
+        # scenarios pin its row); a test of the hidden default sets IDEIL_STATUS_BAR=off.
+        e.setdefault("IDEIL_STATUS_BAR", "on")
+        # pyte reports 256/truecolour SGR as hex; the tests compare colour names
         e["IDEIL_COLORS"] = "16"
+        removed = set()
         if env:
             e.update(env)
             for k in [k for k, v in e.items() if v is None]:
                 del e[k]
+                removed.add(k)
+        # The command bar is on by default in the terminal at 100+ columns. The harness
+        # sets it only with IDEIL_CHROME=on, since 44 scenarios at 100+
+        # columns pin row numbers without it; `unenv IDEIL_COMMAND_BAR` (scenario 94) sees the
+        # real default. docs/design/keys-and-menus.md.
+        if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
+            e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
+        # With no settings folder IDEiL keeps crash-recovery copies in the per-user temporary
+        # folder ($TMPDIR): a launch without one gets this run's scratch folder unless the test
+        # names or removes TMPDIR itself, so no test sees another run's copies (`run_tmpdir`).
+        if no_settings_folder(e) and "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = run_tmpdir()
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
-        self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT)
+        quiet = quiet_crashes() if quiet_crash else None
+        if quiet is not None:
+            # the app's own children (workers, Lean's server) keep the handler too (the test build's
+            # keepCrashPorts), so a crash the test causes in them leaves no report either
+            e["IDEIL_KEEP_CRASH_PORTS"] = "1"
+        if quiet is not None:
+            quiet.install()
+        try:
+            self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT,
+                                       preexec_fn=preexec)
+        finally:
+            if quiet is not None:
+                quiet.uninstall()
         self.exitstatus = None
         # A real terminal always reads: drain the pty continuously so an app that writes more
         # than the pty buffer while a test waits on something else (processes, files, sleeps)
-        # never blocks on its stdout flush (round 3: the runaway-eval restart test stalled).
+        # never blocks on its stdout flush (the runaway-eval restart test would stall).
         self._lock = threading.Lock()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
 
     def _read_loop(self):
+        """Reader-thread body: pull output from the pty and feed it to the pyte stream until EOF."""
         while True:
             try:
                 data = self.proc.read_nonblocking(65536, timeout=0.05)
@@ -184,21 +298,28 @@ class App:
         time.sleep(0.005)
 
     def text(self):
+        """The whole screen as one string, one line per row."""
         self.pump()
         with self._lock:
             return "\n".join(self.screen.display)
 
     def row(self, i):
+        """Row `i` (0-based) of the screen as a string."""
         self.pump()
         with self._lock:
             return self.screen.display[i]
 
     def cell(self, r, c):
+        """The pyte cell at row `r`, column `c` (both 0-based), with its character and attributes.
+        """
         self.pump()
         with self._lock:
             return self.screen.buffer[r][c]
 
     def wait_for(self, regex, timeout=10):
+        """Wait until `regex` matches somewhere on the screen and return the screen text. Raises
+        AssertionError after `timeout` seconds (and dumps the screen to the shots directory).
+        """
         pat = re.compile(regex)
         deadline = time.time() + timeout
         while True:
@@ -210,7 +331,17 @@ class App:
                 raise AssertionError("timed out waiting for %r; screen:\n%s" % (regex, t))
             time.sleep(0.025)
 
+    def wait_start(self, regex):
+        """Wait for the app's first screen (`regex` on it), up to START_TIMEOUT seconds: a cold start
+        (the first test of a shard while other suites run) took over 10 s. Only the start gets the
+        longer bound; every later wait keeps its own.
+        """
+        return self.wait_for(regex, START_TIMEOUT)
+
     def wait_until(self, pred, what="condition", timeout=10):
+        """Wait until `pred(self)` is true. Raises AssertionError naming `what` after `timeout`
+        seconds (and dumps the screen).
+        """
         deadline = time.time() + timeout
         while True:
             self.pump()
@@ -222,6 +353,9 @@ class App:
             time.sleep(0.025)
 
     def wait_for_not(self, regex, timeout=10):
+        """Wait until `regex` no longer matches anywhere on the screen and return the screen text.
+        Raises AssertionError after `timeout` seconds.
+        """
         pat = re.compile(regex)
         deadline = time.time() + timeout
         while True:
@@ -258,6 +392,8 @@ class App:
             self.proc.send(buf.encode("utf-8"))
 
     def resize(self, cols, rows):
+        """Resize the terminal model and the pty to `cols` x `rows` cells, so the app sees SIGWINCH.
+        """
         self.cols, self.rows = cols, rows
         self.pump()
         with self._lock:
@@ -271,6 +407,7 @@ class App:
     # -- process --------------------------------------------------------
     @property
     def pid(self):
+        """The process id of the app."""
         return self.proc.pid
 
     def descendants(self):
@@ -292,17 +429,28 @@ class App:
                 todo.append(k)
         return out
 
+    def engine_workers(self):
+        """PIDs of the app's engine workers: the shared-runtime worker (`ideil-engine-rt`) or the
+        built-in one (`ideil-engine`)."""
+        return [p for p, c in self.descendants() if c in ENGINE_WORKERS]
+
     def kill_child(self, name, sig=signal.SIGKILL):
-        """Send `sig` to every descendant whose comm is `name` (e.g. "lean"). Returns pids."""
-        pids = [p for p, c in self.descendants() if c == name or c == name[:15]]
+        """Send `sig` to every descendant whose comm is `name` (e.g. "lean"; `a|b` for either).
+        Returns pids."""
+        names = name.split("|")
+        pids = [p for p, c in self.descendants() if any(c == n or c == n[:15] for n in names)]
         for p in pids:
             os.kill(p, sig)
         return pids
 
     def signal(self, sig):
+        """Send signal `sig` to the app process."""
         os.kill(self.proc.pid, sig)
 
     def proc_status(self):
+        """The app's /proc/<pid>/status as a dict of field name to value text (Linux only; raises
+        OSError elsewhere).
+        """
         with open("/proc/%d/status" % self.proc.pid) as f:
             return dict(line.rstrip("\n").split(":", 1) for line in f if ":" in line)
 
@@ -336,6 +484,9 @@ class App:
         return samples
 
     def _monkey_loop(self, n, rnd, chars, named, resize, rss_every, samples):
+        """The loop of `monkey`: `n` random characters, named keys, palette opens and (if `resize`)
+        resizes, appending an RSS sample to `samples` every `rss_every` actions.
+        """
         for i in range(n):
             x = rnd.random()
             if x < 0.5:
@@ -357,6 +508,9 @@ class App:
     # -- checks ---------------------------------------------------------
     @staticmethod
     def assert_file(path, expected):
+        """Assert that the file at `path` holds exactly `expected` (str is encoded as UTF-8); raises
+        AssertionError otherwise.
+        """
         with open(path, "rb") as f:
             got = f.read()
         if isinstance(expected, str):
@@ -365,11 +519,15 @@ class App:
             raise AssertionError("file %s: expected %r, got %r" % (path, expected, got))
 
     def dump(self, name):
+        """Write the current screen text to tests/pty/shots/<name>.txt for post-mortem reading."""
         os.makedirs(SHOTS, exist_ok=True)
         with open(os.path.join(SHOTS, name + ".txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(self.screen.display) + "\n")
 
     def wait_exit(self, timeout=10):
+        """Wait up to `timeout` seconds for the app to exit, close the pty and return the exit
+        status. Raises AssertionError if it is still running.
+        """
         deadline = time.time() + timeout
         while self.proc.isalive():
             self.pump()
@@ -382,6 +540,7 @@ class App:
         return self.exitstatus
 
     def close(self):
+        """Terminate the app if it is still running and release the pty; never raises."""
         if self.proc.isalive():
             self.proc.terminate(force=True)
         try:
@@ -401,11 +560,138 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 def unescape(s):
     """Decode \\n \\r \\t \\e \\s \\\\ \\xNN \\uNNNN; other text (UTF-8) is kept as is."""
     def rep(m):
+        """Replacement function for `re.sub`: the character for one escape sequence."""
         e = m.group(1)
         if e[0] in "xu" and len(e) > 1:
             return chr(int(e[1:], 16))
         return {"n": "\n", "r": "\r", "t": "\t", "e": "\x1b", "\\": "\\", "s": " "}.get(e, "\\" + e)
     return re.sub(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", rep, s)
+
+
+def settings_folder(e):
+    """The settings folder of an app started with the environment `e` (Ideil.Project.ConfigDir):
+    IDEIL_HOME's (None for `off`), else IDEIL_CONFIG's folder, else `$HOME/.config/ideil` (None with
+    no HOME)."""
+    home, cfg = e.get("IDEIL_HOME"), e.get("IDEIL_CONFIG")
+    if home:
+        return None if home == "off" else home
+    if cfg and cfg != "off":
+        return os.path.dirname(cfg) or "."
+    if e.get("HOME") is None:
+        return None
+    return os.path.join(e["HOME"], ".config", "ideil")
+
+
+def no_settings_folder(e):
+    """Whether an app started with the environment `e` has no settings folder."""
+    return settings_folder(e) is None
+
+
+_RUN_TMPDIR = []
+
+
+def run_tmpdir():
+    """This run's per-user temporary folder for apps without a settings folder: `tmp` (mode 0700)
+    in the run's scratch home, so it goes with the scratch home and no other run sees it."""
+    if not _RUN_TMPDIR:
+        d = os.path.join(SCRATCH_HOME, "tmp")
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        _RUN_TMPDIR.append(d)
+    return _RUN_TMPDIR[0]
+
+
+def user_temp_dir(e):
+    """The per-user temporary folder of an app started with the environment `e`, as the app
+    finds it (`ideil_user_temp_dir` in c/ideil_errlog.c): the real path of $TMPDIR when that is a
+    directory of this user that neither group nor others may write, else the folder
+    `getconf DARWIN_USER_TEMP_DIR` names; None when neither is."""
+    cands = [e.get("TMPDIR")]
+    try:
+        cands.append(subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
+                                    text=True).stdout.strip())
+    except OSError:
+        pass
+    for c in cands:
+        if not c:
+            continue
+        r = os.path.realpath(c)
+        try:
+            st = os.stat(r)
+        except OSError:
+            continue
+        if os.path.isdir(r) and st.st_uid == os.getuid() and not st.st_mode & 0o022:
+            return r
+    return None
+
+
+def recovery_path(path, env=None):
+    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
+    `<folder>/<16 hex digits of the FNV-1a hash of the real path>-<the file's name, ASCII letters,
+    digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The folder is `<settings folder>/recover`
+    (`settings_folder`), else `<per-user temporary folder>/ideil-recover` (`user_temp_dir`, with the
+    TMPDIR `App` gives such a launch). Read from `env` over this process's environment (a value of
+    None counts as unset)."""
+    e = dict(os.environ)
+    e.update(env or {})
+    for k in [k for k, v in e.items() if v is None]:
+        del e[k]
+    d = settings_folder(e)
+    if d is not None:
+        d = os.path.join(d, "recover")
+    else:
+        if "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = run_tmpdir()
+        t = user_temp_dir(e)
+        if t is None:
+            return None
+        d = os.path.join(t, "ideil-recover")
+    canon = os.path.realpath(os.path.abspath(path))
+    h = 0xcbf29ce484222325
+    for b in canon.encode("utf-8"):
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    keep = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+    name = "".join(c if c in keep else "_" for c in os.path.basename(canon)[:64])
+    return os.path.join(d, "%016x-%s" % (h, name))
+
+
+COPY_MAGIC = "IDEiL recovery copy 1"
+
+
+def read_copy(copy):
+    """A recovery copy's header (a dict of its `key = value` lines) and text (Ideil.UI.Backup), or
+    None when `copy` is missing or is not a copy."""
+    try:
+        with open(copy, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    end = raw.find(b"\n\n")
+    if end < 0:
+        return None
+    lines = raw[:end].decode("utf-8").split("\n")
+    if lines[0] != COPY_MAGIC:
+        return None
+    head = dict(l.split(" = ", 1) if " = " in l else (l.rstrip(" ="), "") for l in lines[1:])
+    return head, raw[end + 2:].decode("utf-8")
+
+
+def copy_text(copy):
+    """The text of the recovery copy `copy` (`read_copy`), or None."""
+    r = read_copy(copy)
+    return r[1] if r else None
+
+
+def make_copy(kind, path, root, text, time_s=None, mtime=None, tab=(0, 0), cursor=(0, 0)):
+    """The bytes of a recovery copy as IDEiL writes one (Ideil.UI.Backup.encode)."""
+    head = [COPY_MAGIC, "kind = %s" % kind]
+    if path:
+        head.append("path = %s" % path)
+    m = "none" if mtime is None else "%d %d" % mtime
+    data = text.encode("utf-8")
+    head += ["root = %s" % root, "time = %d" % int(time_s if time_s is not None else time.time()),
+             "mtime = %s" % m, "tab = %d %d" % tab, "cursor = %d %d" % cursor,
+             "bytes = %d" % len(data)]
+    return ("\n".join(head) + "\n\n").encode("utf-8") + data
 
 
 class ScenarioError(AssertionError):
@@ -418,6 +704,9 @@ class Scenario:
     $TMP (a fresh temp dir), $ROOT and $FIXTURES are substituted in path arguments."""
 
     def __init__(self, path, tmp):
+        """Prepare to run the scenario file `path`, using `tmp` as the temporary directory that
+        `$TMP` stands for.
+        """
         self.path = path
         self.name = os.path.splitext(os.path.basename(path))[0]
         self.tmp = tmp
@@ -425,22 +714,30 @@ class Scenario:
         self.apps = []
         # Scenarios are editor-level and deterministic: no engine unless a scenario sets `env IDEIL_ENGINE ...`.
         self.env = {"IDEIL_ENGINE": "off"}
-        # round 4 B1: a URL the app opens is logged, never handed to a browser
-        self.env["IDEIL_OPEN_URL"] = "off"
+        # `quiet_crash`: the app (and its children) crash on purpose; no report (App(quiet_crash))
+        self.quiet_crash = False
         self.timeout = 10.0
         with open(path, encoding="utf-8") as f:
             self.lines = f.read().split("\n")
 
     def subst(self, s):
-        return (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
-                .replace("$ROOT", ROOT))
+        """Substitute $TMP, $FIXTURES and $ROOT in `s`, then `$RECOVER{<path>}` by the place of
+        that file's crash-recovery copy under the scenario's environment (`recovery_path`)."""
+        s = (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
+             .replace("$ROOT", ROOT))
+        return re.sub(r"\$RECOVER\{([^}]*)\}",
+                      lambda m: recovery_path(m.group(1), self.env) or "/nonexistent", s)
 
     def need_app(self):
+        """The running app, or ScenarioError if no `open` step has started one."""
         if self.app is None:
             raise ScenarioError("no app: use `open <path>` first")
         return self.app
 
     def run(self):
+        """Execute every step of the file in order; an AssertionError in a step is re-raised as
+        ScenarioError with the file name, line number and step text.
+        """
         for n, raw in enumerate(self.lines, 1):
             line = raw.rstrip("\r")
             if not line.strip() or line.lstrip().startswith("#"):
@@ -458,6 +755,7 @@ class Scenario:
                                     % (os.path.basename(self.path), n, line, e)) from None
 
     def close(self):
+        """Close every app this scenario started, dumping each screen first."""
         for a in self.apps:
             try:
                 a.dump("scenario-%s" % self.name)
@@ -473,12 +771,12 @@ class Scenario:
 
     def do_unenv(self, arg):
         """unenv K  (later `open` steps run without K, e.g. `unenv IDEIL_ENGINE` for the default
-        engine; E4b)"""
+        engine)"""
         self.env[arg.strip()] = None
 
     def do_kill_child(self, arg):
-        """kill_child <name>  (SIGKILL every descendant process named <name>; at least one;
-        E4b)"""
+        """kill_child <name>  (SIGKILL every descendant process named <name>, `a|b` for either; at least one;
+        )"""
         pids = self.need_app().kill_child(arg.strip())
         if not pids:
             raise AssertionError("no child process named %r: %r"
@@ -488,7 +786,13 @@ class Scenario:
         """timeout <seconds>  (for later expect/assert steps; default 10)"""
         self.timeout = float(arg)
 
+    def do_quiet_crash(self, arg):
+        """quiet_crash  (the app opened after this crashes on purpose, or a child of it does: started
+        under the quiet crash handler, which its children keep; no crash report, no dialog)"""
+        self.quiet_crash = True
+
     def do_copy(self, arg):
+        """copy <src> <dst>  (copies a file; both paths have $TMP/$ROOT/$FIXTURES substituted)."""
         src, dst = [self.subst(x) for x in shlex.split(arg)]
         shutil.copyfile(src, dst)
 
@@ -500,22 +804,24 @@ class Scenario:
             f.write(unescape(content))
 
     def do_open(self, arg):
-        """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar; several
-        paths open one tab each; a lone `-` path: no file argument)"""
+        """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar, or with the bar
+        hidden for the message line's F1 hint; several paths open one tab each; a lone `-` path: no
+        file argument)"""
         parts = arg.split()
         cols, rows = 80, 24
         if len(parts) > 1 and re.fullmatch(r"\d+[xX]\d+", parts[-1]):
             cols, rows = map(int, parts.pop().lower().split("x"))
         if self.app is not None and self.app.proc.isalive():
             self.app.close()
-        # WP4-P1: `open - WxH`: a lone `-` launches with no file argument
+        # `open - WxH`: a lone `-` launches with no file argument
         paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
-        self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None)
+        self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None,
+                       quiet_crash=self.quiet_crash)
         self.apps.append(self.app)
-        self.app.wait_for(r"IDEIL  ", self.timeout)
+        self.app.wait_for(r"IDEiL  |F1 commands", self.timeout)
 
     def do_type(self, arg):
-        """type <text with <Enter>-style tokens>  (WP4-W1: `$TMP` is substituted, for path prompts)"""
+        """type <text with <Enter>-style tokens>  (`$TMP` is substituted, for path prompts)"""
         self.need_app().send_keys(arg.replace("$TMP", self.tmp))
 
     def do_key(self, arg):
@@ -545,9 +851,11 @@ class Scenario:
         self.need_app().paste(unescape(arg))
 
     def do_expect(self, arg):
+        """expect <regex>  (wait until the regex matches the screen)."""
         self.need_app().wait_for(arg, self.timeout)
 
     def do_expect_not(self, arg):
+        """expect_not <regex>  (wait until the regex no longer matches the screen)."""
         self.need_app().wait_for_not(arg, self.timeout)
 
     def do_expect_row(self, arg):
@@ -581,10 +889,12 @@ class Scenario:
 
     @staticmethod
     def _cell_ok(cell, preds):
+        """Whether `cell` satisfies every (attribute, value) pair in `preds`."""
         return all(getattr(cell, k) == v for k, v in preds)
 
     @staticmethod
     def _describe(cell):
+        """A one-line description of a cell's character and attributes, for failure messages."""
         return "data=%r fg=%s bg=%s bold=%s underscore=%s reverse=%s" % (
             cell.data, cell.fg, cell.bg, cell.bold, cell.underscore, cell.reverse)
 
@@ -602,7 +912,7 @@ class Scenario:
             raise AssertionError("%s\ncell is %s" % (e, self._describe(a.cell(row(a), c)))) from None
 
     def do_expect_cell_re(self, arg):
-        """expect_cell_re <row> <regex> <attr>=<value> [...]: the cell where the first match
+        r"""expect_cell_re <row> <regex> <attr>=<value> [...]: the cell where the first match
         of <regex> in the row starts (the regex is one word: use \s for spaces)"""
         parts = arg.split()
         r, pat, preds = int(parts[0]), re.compile(parts[1]), self._cell_preds(parts[2:])
@@ -610,6 +920,9 @@ class Scenario:
         row = lambda x: r if r >= 0 else x.rows + r
 
         def ok(x):
+            """Predicate for `wait_until`: the regex matches in the row and the cell at its start
+            has the wanted attributes.
+            """
             m = pat.search(x.row(row(x)))
             return m is not None and self._cell_ok(x.cell(row(x), m.start()), preds)
         a.wait_until(ok, "row %s =~ %r with %s" % (r, parts[1], " ".join(parts[2:])), self.timeout)
@@ -631,15 +944,19 @@ class Scenario:
 
     def do_run(self, arg):
         """run <shell command>  (runs in $TMP, $TMP/$ROOT/$FIXTURES substituted; waits for it and
-        fails on a non-zero exit; WP3-U6)"""
+        fails on a non-zero exit)"""
         r = subprocess.run(self.subst(arg), shell=True, cwd=self.tmp, capture_output=True,
                            text=True, timeout=max(self.timeout, 30))
         if r.returncode != 0:
             raise AssertionError("`%s` exited %d: %s%s" % (arg, r.returncode, r.stdout, r.stderr))
 
     def do_sleep(self, arg):
-        """sleep <ms>"""
-        time.sleep(float(arg) / 1000.0)
+        """sleep <ms>  (pause for the given whole number of milliseconds). Anything else fails the
+        step: a fraction such as `0.5`, written as seconds, would pause a thousandth of that.
+        """
+        if not re.fullmatch(r"[0-9]+", arg.strip()):
+            raise AssertionError("sleep takes whole milliseconds, got %r" % arg)
+        time.sleep(int(arg) / 1000.0)
 
     def do_assert_file(self, arg):
         """assert_file <path> <exact content with escapes>"""
@@ -658,11 +975,13 @@ class Scenario:
                 time.sleep(0.05)
 
     def do_assert_no_file(self, arg):
+        """assert_no_file <path>  (fails if the path exists)."""
         p = self.subst(arg.strip())
         if os.path.exists(p):
             raise AssertionError("file %s exists" % p)
 
     def do_assert_alive(self, _arg):
+        """assert_alive  (fails if the app has exited)."""
         if not self.need_app().proc.isalive():
             raise AssertionError("app is not running")
 

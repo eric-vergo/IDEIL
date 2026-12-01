@@ -1,0 +1,53 @@
+# Saving over a file IDEiL has not seen (tests/gui/app-flows.sh flow saveconflict, hidden). The tab of ok.lean gets
+# unsaved text; the runner then deletes the file (the tab says so) and makes another file at its name (the tab says
+# that too): Save asks `[Overwrite] [Revert] [Cancel]`, Cancel selected; a click on Cancel writes nothing (the runner
+# reads the file meanwhile); Save and Overwrite then write the tab's text over exactly that file. Then Save As of an
+# untitled tab onto an existing file (made.lean, which the runner wrote) asks `[Replace] [Cancel]` (VS Code's and macOS's question), Cancel selected:
+# Cancel keeps the file and the untitled tab, Replace writes there and names the tab. The runner fills in @DIR@.
+resize 140 40
+wait 500
+type -- mine
+expect dirty = true
+expect 20000 message ~ ok.lean: file deleted on disk
+expect 20000 message ~ ok.lean: file changed on disk
+menu File Save
+expect overlay ~ dialog File Changed on Disk [Overwrite, Revert, Cancel]
+wait 300
+shot save_conflict_overwrite.png
+mouse press @dialog.button:Cancel
+mouse release @dialog.button:Cancel
+expect overlay = none
+expect dirty = true
+wait 1500
+menu File Save
+expect overlay ~ dialog File Changed on Disk
+mouse press @dialog.button:Overwrite
+mouse release @dialog.button:Overwrite
+expect overlay = none
+expect dirty = false
+menu File New File
+expect tab ~ untitled-1.lean
+type def fresh := 7
+menu File Save
+expect overlay ~ pick
+type @DIR@/made.lean
+key Enter
+expect overlay ~ dialog Save As [Replace, Cancel]
+wait 300
+shot save_conflict_replace.png
+mouse press @dialog.button:Cancel
+mouse release @dialog.button:Cancel
+expect overlay = none
+expect tab ~ untitled-1.lean
+wait 1500
+menu File Save
+expect overlay ~ pick
+type @DIR@/made.lean
+key Enter
+expect overlay ~ dialog Save As
+mouse press @dialog.button:Replace
+mouse release @dialog.button:Replace
+expect overlay = none
+expect tab = made.lean
+expect dirty = false
+quit

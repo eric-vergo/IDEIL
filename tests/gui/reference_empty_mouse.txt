@@ -1,0 +1,6 @@
+# The empty window (no folder, no file: the Welcome tab), for the reference shots
+# (REFERENCE_SHOTS_EMPTY=1 bash scripts/reference-shots.sh tests/gui/reference_empty_mouse.txt). Mouse-only.
+resize 1440 900 pt
+wait 2000
+shot reference_0_empty.png
+quit

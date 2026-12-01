@@ -1,7 +1,7 @@
 name = "lakeproj"
 defaultTargets = ["Lakeproj"]
 
-# WP-05 fixture: `B` imports `A`; `Bad` has a deliberate error for the
+# Fixture: `B` imports `A`; `Bad` has a deliberate error for the
 # build-error navigation test.
 [[lean_lib]]
 name = "Lakeproj"

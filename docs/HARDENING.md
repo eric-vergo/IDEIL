@@ -1,0 +1,112 @@
+# Hardening: bounds, fuzzing and recovery in IDEiL's own code
+
+How IDEiL keeps working when its input is malformed, huge or built to make it slow: the bound each
+parser and reader sets, the random-input runs that check them, and what happens when a process
+ends badly. The companion [`SECURITY.md`](SECURITY.md) says what a folder, a page or a file that
+someone else wrote cannot make IDEiL do; this file is about stability. Where a row there covers the
+same code (the site server's load, the control files read before trust, the formulas' cost), this
+file points to it rather than repeating it.
+
+## 1. Where input comes from
+
+The tables below mark each input with the trust it gets:
+
+| Mark | Source |
+|---|---|
+| **U** | untrusted: a file in a folder someone else wrote, a web page, a process on the local network |
+| **P** | a program IDEiL runs on untrusted input: `lean`, `lake`, `git` on an opened project |
+| **L** | the user's own: typing, their own settings files, the environment |
+| **I** | IDEiL's own output, read back |
+
+A **P** input is treated like a **U** one for size and time: a project's own code decides what
+`lean` prints (an `#eval` of a gigabyte-long string reaches the engine's reader).
+
+## 2. Parsers and readers, and their bounds
+
+| Module (entry) | Input | Trust | Bound | Kept by |
+|---|---|---|---|---|
+| `Ideil/Engine/Client.lean` `readLspBody`, `FrameReader` | the external Lean server's output | P | a header line of at most 64 KiB (`maxHeaderLineBytes`); a body of at most 256 MiB (`maxLspBodyBytes`), refused before any of it is read; a stream that ends inside a header ends the reading | `LeanTests/LocalHardening.lean` `lspCap`; fuzz target `lsp-frames` |
+| `Ideil/Rt/IO.lean` `LineReader.next` | the output of every child (worker, build, Lake) | P | a line of more than 16 MiB (`maxLineBytes`) comes back as its first 16 MiB and ` [line truncated at 16 MiB]`, the rest of it dropped; each read is appended in place and each byte searched once | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear` (also a timing unit); fuzz target `line-cut` |
+| `Ideil/Project/Ignore.lean` `globName` | a repository's `.gitignore` | U | follows the set of reachable pattern positions: at most (p + 1)(s + 1) steps for a pattern of length p and a name of length s | `LeanTests/RepoHardening.lean` `globTiming`, `globAgrees`; fuzz target `ignore-glob`; proved: `IdeilProofs.Project.Ignore.globName_eq_ref` (agrees with the plain backtracking definition `globNameRef` on every pattern and name), `globStep_length` (each step's state has p + 1 cells; the number of steps is read in the code) |
+| `Ideil/Core/Regex.lean` `compile`, `scan` | a find pattern (L) against buffer lines (U) | L / U | a compiled program of at most 50,000 instructions (`maxProg`, else "pattern too large"); 2,000,000 machine steps per line (`stepBudget`); 100,000 matches; a Pike machine, so no backtracking | fuzz targets `regex-bounds`, `regex-reference` (against a plain matcher on short inputs) |
+| `Ideil/Term/Vt.lean` `feed` | the output of any program in the terminal | U | at most 16 CSI parameters, each saturating at 65535; an OSC payload of at most 4096 bytes; 2000 lines of scrollback (`scrollbackCap`) | fuzz targets `vt-chunks` (a whole feed equals the same bytes fed in chunks), `vt-shape` (the cursor inside the grid, every row as wide as the grid) |
+| `Ideil/Term/Input.lean` decoder | terminal input (keys, paste) | L | string control sequences dropped (S-22 of `SECURITY.md`) | fuzz targets `input-chunks`, `input-answers`, `color-reply` |
+| `Ideil/Lang/` lexers, `Ideil/Lang/MathScan.lean`, `Ideil/Lang/TexUnicode.lean` | buffer text, comments, docstrings, Markdown | U | each scanner works line by line with its carried state | fuzz targets `lexers`, `lean-rescan` (an incremental rescan equals a full one), `math-scan`, `tex-unicode` |
+| `Ideil/UI/Markdown.lean`, `Ideil/Lang/MarkdownLex.lean` | `.md` files | U | — | fuzz targets `markdown`, `markdown-inline` |
+| `Ideil/Core/Url.lean`, the web jump's decoder | request paths, links | U | malformed input decodes to nothing or stays unchanged | fuzz targets `url-roundtrip`, `url-decoders`, `web-jump`, `web-gate`, `web-location` |
+| `Ideil/Project/Serve.lean` request, path and range parsing | HTTP from any local process | U | S-2 and S-3 of `SECURITY.md` | `LeanTests/ServeHardening.lean`; fuzz targets `serve-request`, `serve-resolve`, `serve-range` |
+| git status and hunks | `git` output in a trusted folder | P | — | fuzz targets `git-status`, `git-hunks` |
+| toolchain names | `lean-toolchain` | U | S-9 of `SECURITY.md` | `LeanTests/RepoHardening.lean` `toolchainNames`; fuzz target `toolchain` |
+| build output | `lake` and `lean` output | P | — | fuzz target `build-output` |
+| `Ideil/Edit/Diff.lean` `diffWith` | a buffer against its file or `HEAD` | U | at most 4,000,000 cells of the longest-common-subsequence table, past that a positional diff | fuzz target `diff` |
+| `Ideil/UI/Image.lean` `probe?`, `App.Files.readImage` | an image file the user opens (read once, whole, at most 64 MiB by `readUser`), its first 128 KiB (`probeBytes`) for the header | U | explicit size checks, a zero size refused; a header over 16,384 pixels on a side or 64 Mpx in all (`Image.withinBudget`) refused before anything is decoded, so the GUI never decodes more than 256 MiB of pixels for one picture; the in-memory image store evicts past 64 MiB or 2048 entries and refuses a mask over 16 MiB (`c/ideil_gui_imgmem.c`) | fuzz target `image-probe`; `LeanTests/ImageSource.lean` (a 40000×40000 header refused) |
+| `Ideil/UI/ImageManifest.lean` `parse` | the `manifest.json` beside an image | U | at most 16 MiB (`readControl`); nesting at most 8, strings at most 64 KiB, integers of at most 15 digits, at most 65,536 files, no repeated key, nothing after the value; refused as a whole otherwise | fuzz target `image-manifest`; `LeanTests/ImageSource.lean` |
+| `Ideil/Project/Tree.lean` `walkWith`, `Ideil/Project/BuildVerify.lean` `walk` | the folders of the opened project; the app's own bundle | U / I | the walk: at most 20,000 files listed, 200,000 entries looked at in all (folders and entries left out count), 12 levels; Verify This Build: at most 200,000 entries; a folder's listing reads no more names than are left of the budget (`Rt.IO.listDirMax`), so one huge folder costs no more than the budget | `LeanTests/TreeWalks.lean` (a wide folder: the budget stops the walk and says so, folders count) |
+| settings, session, theme and recipe files | the user's own files (L), the session (I) | L / I | bounded readers with a default on failure (S-18 of `SECURITY.md`); values clamped | fuzz targets `settings-config`, `settings-theme`, `settings-theme-file`, `settings-recipe`, `theme-import`, `trust-records` |
+| recovery copies | IDEiL's own copies of unsaved text | I | a header of at most 16 KiB (`Ideil/UI/BackupText.lean` `maxHeaderBytes`); a copy larger than a copy can be is refused | fuzz target `recovery-name` |
+| `Ideil/Engine/Protocol.lean` | the worker's lines (I); the header of an opened `.lean` file (U) | I / U | — | fuzz targets `worker-lines`, `import-key` |
+| a project's TeX macros, image source records | files in the opened folder | U | S-28 and S-30 of `SECURITY.md` | fuzz target `tex-macros` |
+| formulas | TeX in opened files | U | S-25 of `SECURITY.md` | `LeanTests/MathCost.lean` |
+| `Ideil/Rt/Interp/` | the Lean IR of the user's code | U | 10,000,000 steps of fuel and a call depth of 4000 (`Ideil/Rt/Interp/Env.lean`) | — |
+
+Every whole-file read of a file the user opens goes through `Rt.IO.readUser` (at most 256 MiB, S-29 of `SECURITY.md`), and
+every control file read before trust through `Rt.IO.readControl` (S-18).
+
+## 3. Random inputs: `ideil-fuzz`
+
+`ideil-fuzz` (`LeanTests/FuzzMain.lean`, the harness and targets in `LeanTests/Fuzz/`) feeds random
+byte strings to the parsers and pure helpers above and checks each answer against an oracle:
+
+- **round trips**: decode after encode, parse after print;
+- **differential**: a fast path against a reference (the regex machine against a plain matcher, an
+  incremental rescan against a full one, a chunked terminal feed against a whole one);
+- **invariants**: spans ordered and inside their line, the terminal's cursor inside its grid, a
+  resolved path without a `..`, `.`, empty or NUL segment, a range inside its file.
+
+A check also fails when the code under test panics: an out-of-range `a[i]!` or a `get!` on `none`
+prints a message on Lean's standard error and goes on with a default value, so the harness points
+standard error at a buffer while the check runs and counts anything written there as a failure.
+The generators write bytes biased towards each target's grammar; a target that needs parameters
+(a grid size, an edit, a chunking) reads them from the input's first bytes, so one shrinker and one
+fixture format serve every target. Before every run the harness checks itself on planted defects
+(the `planted-*` targets).
+
+| Run | What | When |
+|---|---|---|
+| the `fuzz` stage of `scripts/qa.sh` | the stored cases of `tests/fixtures/fuzz/` replayed, then every target at seed 7, 2,000 inputs each (scaled by the target's weight); a failing input is shrunk and written under the run's log folder, never into the tree | every full suite run |
+| `bash scripts/fuzz-long.sh [SECONDS]` | fresh random seeds and inputs four times as long, until the time is up (600 s by default); every seed is printed, each failing input shrunk and written to `tests/fixtures/fuzz/<target>/` | on request |
+| `ideil-fuzz --list` | the targets, a line on each | on request |
+
+`LeanTests/Fuzz/Extreme.lean` adds fixed extreme inputs, each with a time limit (1 s for the strict
+ones, 5 s otherwise): a line of 20,000,000 code points in the editor, the display map, the scroll
+clamp, the brackets, the indent guides and every lexer; 100,000 nested `/-`, `$`, braces, `>` and
+50,000 nested `\frac{`; 20,000 `[` and `<a` in Markdown and in its highlighting; a regex nesting of
+10,000 (compiles) and 100,000 (refused); `(a*)*b` against 100,000 `a`; a glob of 20 stars against
+40 characters; a CSI of 100,000 parameters, an OSC of 1 MB and 1 MB of wide characters in the
+terminal; formulas past LeAnTeX's limits.
+
+## 4. When a process ends badly
+
+| What ends | What IDEiL does | Kept by |
+|---|---|---|
+| the editor itself (a crash, a kill) | while recovery copies are on and their folder can be written, an unsaved buffer's copy is written about 1 s after its last change (`Ideil/UI/App/Files.lean`; where and how: S-11 of `SECURITY.md`); a quit asks about every buffer whose current text is in no copy written and read back; the terminal editor's fatal-signal handler writes the copy too (`c/ideil_term.c`) | `tests/pty/test_crash.py`; `LeanTests/LocalHardening.lean` `recovery`, `recoveryChecks` |
+| a save (a crash, a full disk, a power cut while it writes) | the new text is written beside the file and flushed to the disk before it takes the file's name in one step, so the file holds its old contents or all of the new ones; a file that is written in place (a hard link, a folder IDEiL cannot create in) can be left partly written (S-32 of `SECURITY.md`) | `LeanTests/SafeSave.lean` |
+| the engine's worker | the supervised engine's watchdog starts a new worker; the diagnostics shown before stay, marked stale, until the file is checked again; an unsaved edit is kept and elaborated by the new worker | `LeanTests/DocumentPool.lean`; `tests/engine/watchdog.sh`; `tests/pty/test_verdict_currency.py` |
+| a child that does not answer | timeouts: git 5 s (`Ideil/Project/Git.lean`), Lake's lookups 30 s (`Ideil/Project/Setup.lean`), the second checker 30 s (`Ideil/Kernel/Verify.lean`) | — |
+| a build | it runs in a process group that ends with the editor however the editor ends (S-19 of `SECURITY.md`) | `tests/pty/test_child_fds.py` |
+
+Other bounds that keep a long session in shape: the undo history keeps at most 2,000,000 lines
+(`Ideil/Core/Undo.lean` `lineBudget`), the terminal's scrollback 2000 lines, the image store 64 MiB.
+
+## 5. Known limits
+
+- The C and Objective-C layer (`c/`, each file under 100 lines, listed in `PURITY.md`) is built
+  `-O2 -fPIC -Werror` only: there is no build with the address, undefined-behaviour or thread
+  sanitizers, and no fuzzing at the C level. The C files parse very little; the HTTP, terminal and
+  LSP parsing is all in Lean.
+- `ideil_sys_write` (`c/ideil_sys.c`) relies on its Lean callers to pass an offset within the array;
+  it does not check the offset itself.
+- The random inputs are biased towards each grammar and carry no coverage feedback: a target
+  without a failure has passed the inputs that were run, nothing more.
+- IDEiL sets no memory limit on its own GUI process; the engine's workers have the watchdog's.
+- The rows of §2 and §4 with `—` under "Kept by" have no test of their own.

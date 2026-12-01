@@ -1,6 +1,6 @@
 # Open a new file, type two lines with Unicode, save, reopen and check the text.
 open $TMP/new.lean
-expect_row -1 ^IDEIL  .*new\.lean  Ln 1, Col 1
+expect_row -1 ^IDEiL  .*new\.lean  Ln 1, Col 1
 type theorem t : 1 = 1 := rfl<Enter>-- ∀ x, x = x
 expect Ln 2, Col 14
 expect_row -1 new\.lean\*

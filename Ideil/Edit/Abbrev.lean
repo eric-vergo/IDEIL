@@ -1,13 +1,17 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Buffer
 import Ideil.Term.Input
-import Ideil.Edit.AbbrevTable
+import Ideil.Lang.AbbrevTable
 
 /-!
 # Unicode abbreviations: lookup and the pure input state machine
 
-`docs/plan2/editor.md` section 2. Typing `\` starts a *pending* abbreviation; the keys typed after
-it are fed to `step`, which says what to do with the buffer. Nothing here touches `State`: P2b
-calls `step` at the top of `normalKey` while `doc.abbrev? = some p` and applies the outcome.
+Typing `\` starts a *pending* abbreviation; the keys typed after it are fed to `step`, which says
+what to do with the buffer. Nothing here touches `State`: the editor calls `step` at the top of
+its normal-key handler while `doc.abbrev? = some p` and applies the outcome.
 
 How the caller interprets an `Outcome` (the key `k` passed to `step` has *not* been applied yet;
 the buffer holds `\` followed by `text`, ending at the cursor):
@@ -22,6 +26,7 @@ the buffer holds `\` followed by `text`, ending at the cursor):
 
 namespace Ideil.Edit.Abbrev
 open Ideil.Core
+open Ideil.Lang.Abbrev (table)
 open Ideil.Term (Key)
 
 /-- First index `i` with `table[i].1 ≥ k` (binary search; `table` is sorted). -/
@@ -52,6 +57,8 @@ def hasLongerKey (k : String) : Bool :=
   | some (k', _, _) => k'.startsWith k && k' != k
   | none => false
 
+/-- A pending abbreviation: where its `\` is and how much text it covers (the `\` and the
+keys typed after it). -/
 structure Pending where
   /-- Position of the `\`. -/
   start : Pos
@@ -59,6 +66,7 @@ structure Pending where
   len : Nat
 deriving BEq, Repr, Inhabited
 
+/-- What the caller does with the key given to `step` while an abbreviation is pending. -/
 inductive Outcome where
   /-- Handle the key normally (it is inserted / backspaced) and stay pending as `p`. -/
   | keep (p : Pending)
@@ -112,15 +120,15 @@ def textOf (b : Buffer) (p : Pending) : String :=
   String.ofList (((b.getLine p.start.line).toList.drop (p.start.col + 1)).take (p.len - 1))
 
 /-- The pending state still describes the buffer: a `\` at `start` and the cursor at its end.
-P2b drops the pending state when this fails (e.g. after an engine-driven edit). -/
+The caller drops the pending state when this fails (e.g. after an engine-driven edit). -/
 def Pending.valid (b : Buffer) (p : Pending) : Bool :=
   let line := b.getLine p.start.line
   p.len ≥ 1 && line.toList[p.start.col]? == some '\\' && p.start.col + p.len ≤ line.length &&
     b.cur == { line := p.start.line, col := p.start.col + p.len }
 
-/-- Outcome helper for P2b (`.replace text off _` → `State.edit (applyReplace · p text off)`):
-replace `[p.start, p.start + p.len)` on its line with `text` and put the cursor at
-`p.start + off` (default: after `text`). Values never contain a newline. -/
+/-- Outcome helper for the caller, which runs it as `State.edit (applyReplace · p text off)`
+for `.replace text off _`: replace `[p.start, p.start + p.len)` on its line with `text` and put
+the cursor at `p.start + off` (default: after `text`). Values never contain a newline. -/
 def applyReplace (b : Buffer) (p : Pending) (text : String) (cursorOff : Option Nat) : Buffer :=
   let i := p.start.line
   let cs := (b.getLine i).toList

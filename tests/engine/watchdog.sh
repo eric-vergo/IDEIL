@@ -1,20 +1,34 @@
 #!/usr/bin/env bash
-# F-2 (QA6-201/202/208): the supervised engine's watchdog, driven through `ideil-engine --watch`.
-#   1. RSS (faked with IDEIL_WORKER_RSS_FAKE): no respawn below baseline + growth, one respawn on
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The supervised engine's watchdog, driven through `ideil-engine --watch`.
+#   1. RSS (faked with IDEIL_WORKER_RSS_FAKE, which only the engine program's test build reads: the supervisor
+#      here is ideil-engine-hooks, $hbin, its worker the shipped ideil-engine): no respawn below baseline + growth, one respawn on
 #      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.
 #   2. a runaway `#eval` deleted by an update: the worker is replaced
 #      (`worker restarted (previous elaboration did not stop)`) and its CPU goes idle.
-# Sourced by tests/engine/run.sh (needs $bin, $fx, $out, pass/fail counters) or run alone.
+# Sourced by tests/engine/run.sh (needs $bin, $hbin, $fx, $out, pass/fail counters) or run alone.
+# Exit status: sourced, it adds to the caller's pass/fail counters; alone, 0 when every check
+# passed.
+# Shell, not Lean: it runs the built engine as a black box next to ps and kill, timing its worker
+# processes.
 set -u
 if [ -z "${bin:-}" ]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
   cd "$root" || exit 1
   # shellcheck source=/dev/null
   source scripts/env.sh
-  lake build ideil-engine >/dev/null 2>&1 || exit 1
-  bin="$root/.lake/build/bin/ideil-engine"; fx="$here/fixtures"; out="$root/.lake/engine-test-out"
+  # the suite's toolchain by full path, never elan's proxy (scripts/env.sh)
+  [ -n "${IDEIL_SUITE_TOOLCHAIN_DIR:-}" ] || { echo "watchdog: the suite's toolchain is not installed"; exit 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt >/dev/null 2>&1 || exit 1  # the supervised default too
+  bin="$root/.lake/build/bin/ideil-engine"; hbin="$root/.lake/build/bin/ideil-engine-hooks"
+  fx="$here/fixtures"; out="$root/.lake/engine-test-out"
   mkdir -p "$out"; pass=0; fail=0; standalone=1
 fi
+# wd_ok, wd_fail: wd_ok counts a passed check; wd_fail <name> <file> counts a failure and prints
+# `FAIL <name>` with the file's lines indented.
 wd_ok() { pass=$((pass+1)); }
 wd_fail() { fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$2"; }
 
@@ -22,7 +36,7 @@ wd_fail() { fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$2"; }
 rss="$out/wd.rss"; echo 500 >"$rss"
 IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
 IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
-  "$bin" --engine supervised --timeout 60000 --watch 9 "$fx/ok.lean" >"$out/wd.rss.out" 2>&1 &
+  "$hbin" --engine supervised --timeout 60000 --watch 9 "$fx/ok.lean" >"$out/wd.rss.out" 2>&1 &
 wpid=$!
 # wait until the watch loop runs (the first line), then: below the limit, above it, far above
 for _ in $(seq 1 120); do [ -s "$out/wd.rss.out" ] && break; sleep 0.25; done
@@ -37,14 +51,14 @@ first=$(sed -n '1s/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.rss.out")
 if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$first" ]; then wd_ok
 else wd_fail "watchdog RSS rule: $pids worker pids, $notes notes (want 2, 1)" "$out/wd.rss.out"; fi
 
-# 1b. F-V (QA6-520): growth while the worker elaborates (an `exact?` building its cache) is not
+# 1b. growth while the worker elaborates (an `exact?` building its cache) is not
 #     held against it: the first idle poll after the work re-measures; idle growth still kills
 slow="$out/wd-slow.lean"; printf '#eval IO.sleep 2500\ntheorem wd_slow : True := trivial\n' >"$slow"
 echo 500 >"$rss"
 IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
 IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
 IDEIL_WATCH_THEN_MS=1500 \
-  "$bin" --engine supervised --timeout 60000 --watch 10 "$fx/ok.lean" --then "$slow" >"$out/wd.work.out" 2>&1 &
+  "$hbin" --engine supervised --timeout 60000 --watch 10 "$fx/ok.lean" --then "$slow" >"$out/wd.work.out" 2>&1 &
 wpid=$!
 for _ in $(seq 1 200); do grep -q 'busy=true' "$out/wd.work.out" 2>/dev/null && break; sleep 0.1; done
 echo 1600 >"$rss"   # grown by 1100 (> 1000) while elaborating: no respawn after it
@@ -57,21 +71,29 @@ pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.work.out" | sort -u | wc -l
 early=$(grep -c 'note=worker restarted at 1600' "$out/wd.work.out")
 notes=$(grep -c 'note=worker restarted at 2700 MB (baseline 500 MB)' "$out/wd.work.out")
 if [ "$nb" -eq 1 ] && [ "$early" -eq 0 ] && [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ]; then wd_ok
-else wd_fail "watchdog F-V work rule: $nb pid(s) after the work (want 1), $early early notes, $pids pids, $notes notes (want 2, 1)" "$out/wd.work.out"; fi
+else wd_fail "watchdog work rule: $nb pid(s) after the work (want 1), $early early notes, $pids pids, $notes notes (want 2, 1)" "$out/wd.work.out"; fi
 
 # 2. runaway #eval deleted
 loop="$out/wd-loop.lean"; fixed="$out/wd-fixed.lean"
 sed 's/^-- #eval loop 0/#eval loop 0/' "$fx/../../fixtures/faults/infinite_loop.lean" >"$loop"
 sed 's/^-- #eval loop 0//' "$fx/../../fixtures/faults/infinite_loop.lean" >"$fixed"
-IDEIL_WORKER_RSS_POLL_MS=1000 \
-  "$bin" --engine supervised --timeout 2000 --watch 10 "$loop" --then "$fixed" >"$out/wd.loop.out" 2>&1
+# The update waits until the worker elaborates the `#eval` line (IDEIL_WATCH_THEN_LINE: on a loaded
+# machine the 2 s idle wait can end before the elaborator reaches it, and then nothing runs away).
+evline=$(grep -n '^#eval loop 0' "$loop" | cut -d: -f1)
+IDEIL_WORKER_RSS_POLL_MS=1000 IDEIL_WATCH_THEN_LINE="$evline" \
+  "$bin" --engine supervised --timeout 2000 --watch 15 "$loop" --then "$fixed" >"$out/wd.loop.out" 2>&1
 pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.loop.out" | sort -u | wc -l | tr -d ' ')
 notes=$(grep -c 'note=worker restarted (previous elaboration did not stop)' "$out/wd.loop.out")
-# CPU of the last worker over the last 2 s (8 lines)
-c0=$(tail -9 "$out/wd.loop.out" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
-c1=$(tail -1 "$out/wd.loop.out" | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
-if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ $((c1 - c0)) -lt 500 ]; then wd_ok
-else wd_fail "watchdog stuck rule: $pids pids, $notes notes, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
+# CPU of the last worker once it is idle (from its first idle line after its last busy one to the
+# end, at least 2 s): it replays the fixed file first, which takes longer on a loaded machine
+lastpid=$(tail -1 "$out/wd.loop.out" | sed -n 's/.* pid=\([0-9]*\) .*/\1/p')
+idle=$(grep " pid=$lastpid " "$out/wd.loop.out" | awk '/busy=true/{n=0; next} {a[++n]=$0} END{for(i=1;i<=n;i++) print a[i]}')
+c0=$(echo "$idle" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+c1=$(echo "$idle" | tail -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+n=$(echo "$idle" | grep -c . )
+if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ "$n" -ge 8 ] &&
+   [ $((c1 - c0)) -lt 500 ]; then wd_ok
+else wd_fail "watchdog stuck rule: $pids pids, $notes notes, $n idle lines, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
 
 if [ -n "${standalone:-}" ]; then
   echo "watchdog tests: $pass passed, $fail failed"; [ $fail -eq 0 ]

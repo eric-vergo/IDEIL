@@ -1,0 +1,65 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * rm -r for Ideil.Rt.IO.removeAll, every step relative to an open directory descriptor: a folder is opened with
+ * O_NOFOLLOW and its entries are examined (fstatat without following), opened and removed (unlinkat) through that
+ * descriptor, so a folder swapped for a symbolic link while the removal runs cannot redirect it out of the tree; a
+ * link is unlinked, never followed. C: the toolchain's IO.FS.removeDirAll follows paths from the top and is barred
+ * from Ideil/Rt/; openat, fstatat, fdopendir and unlinkat have no Lean binding. c/ideil_sys.c had no room. */
+#include <lean/lean.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <dirent.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+#define DEPTH 100 /* folders nested deeper are refused (ELOOP), so the open descriptors stay bounded */
+
+static int remove_at(int dfd, const char *name, int depth);
+
+/* Empty the folder of the open descriptor dfd (taken over and closed): 0, or the first errno. A pass removes what
+ * readdir shows; the listing is read again until a pass finds nothing (removals during readdir may hide entries). */
+static int clear(int dfd, int depth) {
+  DIR *d = fdopendir(dfd);
+  if (!d) { int e = errno; close(dfd); return e; }
+  int err = 0, n = 1;
+  while (!err && n) {
+    rewinddir(d); n = 0; struct dirent *e;
+    while (!err && (e = readdir(d)))
+      if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { err = remove_at(dirfd(d), e->d_name, depth); n++; }
+  }
+  closedir(d);
+  return err;
+}
+
+/* Remove the entry name of the folder dfd: a real folder (not followed if it became a link) emptied through its own
+ * descriptor, then removed; anything else unlinked. 0 when it is gone, else the errno. */
+static int remove_at(int dfd, const char *name, int depth) {
+  struct stat s;
+  if (fstatat(dfd, name, &s, AT_SYMLINK_NOFOLLOW) < 0) return errno == ENOENT ? 0 : errno;
+  if (S_ISDIR(s.st_mode)) {
+    if (depth <= 0) return ELOOP;
+    int sub = openat(dfd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (sub >= 0) {
+      int err = clear(sub, depth - 1);
+      if (err) return err;
+      return unlinkat(dfd, name, AT_REMOVEDIR) < 0 && errno != ENOENT ? errno : 0;
+    }
+    if (errno != ELOOP && errno != ENOTDIR) return errno;  /* swapped for a link or a file: unlink that */
+  }
+  return unlinkat(dfd, name, 0) < 0 && errno != ENOENT ? errno : 0;
+}
+
+/* removeAll's work on the path p: p itself unlinked when it is not a real folder, else emptied through its
+ * descriptor and removed; an IO.Error naming p on the first failure. */
+LEAN_EXPORT lean_obj_res ideil_sys_remove_tree(b_lean_obj_arg p, lean_obj_arg w) {
+  const char *path = lean_string_cstr(p);
+  int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  int err = 0;
+  if (fd < 0) {
+    if (errno != ELOOP && errno != ENOTDIR) return lean_io_result_mk_error(lean_decode_io_error(errno, p));
+    if (unlink(path) < 0) err = errno;
+  } else if (!(err = clear(fd, DEPTH)) && rmdir(path) < 0) err = errno;
+  if (err) return lean_io_result_mk_error(lean_decode_io_error(err, p));
+  return lean_io_result_mk_ok(lean_box(0));
+}

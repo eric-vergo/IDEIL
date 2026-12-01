@@ -1,0 +1,72 @@
+# The mouse targets in the terminal (120x40, IDEIL_CHROME=on so the status items and the tab `×`
+# are drawn; `click` is a 1-based SGR press + release, `raw` sends the middle button). Geometry at 120x40,
+# 0-based (pinned by LeanTests/ScrollbarsTabsMouse.lean, section 13): the chrome bar reads `IDEiL  ⊗ 0 ⚠ 0  <path>/Main.lean …`,
+# the file item from col 16 on row 39 (the shown path, whatever its length); its menu hangs above the bar:
+# rows 36..38 at x 16 (Copy Path on row 37); with the sidebar hidden the tabs start at x 0 on row 1
+# (` Main.lean × ` is 0..12); with Ctrl-B the tree rows are root 1, lakefile.lean 2, Main.lean 3,
+# Other.lean 4; a row's menu hangs below it (x 5, 8 rows: Open, New File…, New Folder…, Rename…, Delete…,
+# Reveal in Sidebar, Copy Path, Refresh); the Delete dialog is x 30..88, rows 17..21 with [Delete] 70..77 and
+# [Cancel] 79..86 on row 20.
+env IDEIL_ENGINE=off
+env IDEIL_CHROME=on
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/Other.lean def o := 1\n
+open $TMP/proj/Main.lean 120x40
+expect_row -1 ^IDEiL  ⊗ 0 ⚠ 0  .*Main\.lean
+# the status bar's file name opens its menu; Copy Path from it
+click 17 40
+expect Reveal in Sidebar
+expect Copy Path
+expect Revert
+click 19 38
+expect_not Reveal in Sidebar
+expect Copied .*Main\.lean
+# a second tab (quick open), then a middle press (SGR button 1) on the first tab closes it
+key C-p
+type Other
+expect Other\.lean
+key Enter
+expect_row -1 Other\.lean  \[2/2\]
+expect_row 1 ^ Main\.lean ×  Other\.lean ×
+raw \e[<1;5;2M\e[<1;5;2m
+expect_not Main\.lean ×
+expect_row -1 ^IDEiL  ⊗ 0 ⚠ 0  .*Other\.lean
+# the tree: a right press on Other.lean → New File… → the prompt (the default name is selected, typing
+# replaces it) → Enter creates the file, which opens and shows in the tree
+key C-b
+expect_row 4 ^     Other\.lean
+click 6 5 right
+expect New File…
+expect Delete…
+click 8 7
+expect New file \(Enter creates, Esc cancels\)
+expect new-file\.lean
+type foo.lean
+key Enter
+expect Created foo\.lean
+expect_row 2 ^     foo\.lean
+expect_row -1 foo\.lean
+assert_file $TMP/proj/foo.lean
+# Delete… on foo.lean: the dialog; [Cancel] keeps it, [Delete] removes it (and its tab)
+click 6 3 right
+expect Delete…
+click 8 8
+expect_row 17 ┌─ Delete ─
+expect_row 18 Are you sure you want to permanently delete 'foo\.lean'\?
+expect_row 19 This action is irreversible!
+expect_row 20 \[Delete\] \[Cancel\]
+click 81 21
+expect_not \[Cancel\]
+assert_alive
+click 6 3 right
+expect Delete…
+click 8 8
+expect_row 20 \[Delete\] \[Cancel\]
+click 72 21
+expect Deleted foo\.lean
+expect_not foo\.lean ×
+expect_row 2 ^     lakefile\.lean
+assert_no_file $TMP/proj/foo.lean
+key C-q
+wait_exit 0

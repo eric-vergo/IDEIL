@@ -1,0 +1,13 @@
+# The status bar shown on a clean saved file: the engine and check items.
+resize 1440 640 pt
+wait 1500
+key C-p
+type Clean.lean
+expect overlay ~ Clean.lean
+key Enter
+expect 30000 tab = Clean.lean
+expect 120000 chrome ~ ms)
+wait 1500
+probe chrome
+shot bar_clean.png
+quit

@@ -1,0 +1,52 @@
+# The generated blueprint site from the generator shipped in a bundle (tests/gui/app-flows.sh flow `bundle-codesite`):
+# the bundle's own files on a built copy of tests/fixtures/autobp, trusted (IDEIL_TRUST), with no
+# IDEIL_BLUEPRINT_GENERATOR and no VersoBlueprint in the project, so the generator can only be the app's. The generator
+# lays out and draws the dependency graph itself while it writes the site: the build message says nothing about the
+# graph's layout (the runner checks that the stand-in `dot` first on the PATH was never called), and the graph page
+# holds its first drawing as served. The copy has one more theorem, `with_math`, whose docstring has formulas: the
+# generator typesets them with the bundle's fonts for the informal statement; the declaration's docstring in the
+# formal column is still rendered by the page's KaTeX (a known limit of the generator). The Project Stats page names the project toolchain's two
+# checkers, which both accepted.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+# the extraction imports the project, then the app's generator writes the site
+expect 300000 message ~ Blueprint generated from the code:
+expect message !~ Graphviz
+expect message !~ laid out
+expect 120000 site ~ http://
+expect 120000 webtabs ~ http://127.0.0.1:
+expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
+expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET',location.href,false);x.send();return /<div class="bp_graph_first_drawing"[^>]*>\s*<svg[^>]*>[\s\S]*?<g id="[^"]+" class="node[ "]/.test(x.responseText)})() = true
+expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"]').length = 0
+# the statement of `with_math` (a docstring with formulas, added to the copy by the runner): the bundle carries the
+# generator's math fonts, so its formulas were typeset when the site was built: the node view's informal statement
+# shows them as pictures copied from the page's templates, once each; their TeX source and MathML stay in the page
+# for search and screen readers, clipped out of sight; no raw TeX is shown
+web 1 eval (location.hash='#node=with_math','node')
+expect 60000 page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = with_math
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .bp_math_static > svg').length = 2
+expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_informal code[data-bp-math-key], .bp_graph_preview .bp_sbs_informal .katex').length = 0
+expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_math_source, .bp_graph_preview .bp_math_mathml')].every(e=>getComputedStyle(e).clipPath==='inset(50%)'&&getComputedStyle(e).position==='absolute') = true
+expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_sbs_informal *')].some(e=>e.getClientRects().length&&getComputedStyle(e).clipPath!=='inset(50%)'&&[...e.childNodes].some(n=>n.nodeType===3&&/\$|\\\[|\\\(/.test(n.textContent))&&!e.closest('.bp_math_source')) = false
+expect page 1 js document.querySelectorAll('template.bp_math_stored').length>=2 = true
+# A known limit of the generator (docs/design/blueprint.md, "Known limits"): the Lean declaration's own docstring,
+# shown again beside the informal statement in the formal column, is rendered by the site's KaTeX script in the
+# page, from the site's own folder, not from the stored pictures: the formulas appear a second time there
+expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_formal .docstring .katex').length = 2
+expect page 1 js [...document.querySelectorAll('script[src*="katex"], link[href*="katex"]')].every(e=>new URL(e.src||e.href,location.href).origin===location.origin) = true
+# nothing the page loaded came from outside the site's server
+expect page 1 js performance.getEntriesByType('resource').every(e=>new URL(e.name).origin===location.origin) = true
+shot bundle_codesite.png
+# the kernel replay ran with the project toolchain's two checkers, which the bundle's generator found through the
+# project's own Lean installation (IDEiL passes it as LEAN_SYSROOT): both named, both accepted
+web 1 clicktext Project Stats
+expect 20000 page 1 url ~ Project-Stats
+expect 20000 page 1 attr data-bp-replay .bp_stats_replay_summary = accepted
+expect page 1 text .bp_stats_replay_summary ~ Accepted: con-leche and con-ron (Lean
+expect page 1 text .bp_stats_replay_checker_con-leche ~ accepted the export
+expect page 1 text .bp_stats_replay_checker_con-ron ~ accepted the export
+quit

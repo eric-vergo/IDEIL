@@ -1,4 +1,4 @@
-# WP3-U6: git marks in a temp repository (IDEIL_GIT=on; the harness default is off).
+# Git marks in a temp repository (IDEIL_GIT=on; the harness default is off).
 # Status bar `⑂ <branch>`, tree suffix ` M` after an edit + save, gutter `▎` in the modified
 # colour, `▔` after deleting a line, ` ?` for an untracked file, "Git: Commit…" clears the marks.
 env IDEIL_GIT=on
@@ -31,7 +31,7 @@ key C-s
 expect_row 3 ▔def e := 5$
 expect_cell_re 3 ▔ fg=brightred
 shot git_marks
-# commit the active file (F, QA6-508: `add -- a.lean`, `commit -m … -- a.lean`): the marks go, the untracked file keeps ` ?`
+# commit the active file (`add -- a.lean`, `commit -m … -- a.lean`): the marks go, the untracked file keeps ` ?`
 key F1
 type git: commit
 expect Git: Commit…

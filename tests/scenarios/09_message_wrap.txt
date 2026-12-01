@@ -1,4 +1,4 @@
-# QA1-09 (WP-08): a message longer than the window wraps onto up to 3 rows that grow upwards
+# A message longer than the window wraps onto up to 3 rows that grow upwards
 # from the message line (row -2), instead of being cut at the terminal width.
 write $TMP/w.lean def a := 1\n
 open $TMP/w.lean 60x12
@@ -8,6 +8,6 @@ type x
 key C-s
 expect_row -3 ^File changed on disk since it was opened\. Ctrl-S again$
 expect_row -2 ^    overwrites it; Ctrl-Q, then reopen, reloads$
-expect_row -1 ^IDEIL  .*w\.lean\*
+expect_row -1 ^IDEiL  .*w\.lean\*
 # the cursor row (row 0) is never covered
 expect_row 0 ^   1  xdef a := 1$

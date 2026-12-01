@@ -1,8 +1,13 @@
 <!doctype html>
+<!-- Released under Apache 2.0 license as described in the file LICENSE.
+     Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+     The test harness's screenshot page (tests/harness/daemon.mjs serves it): an xterm.js terminal that
+     replays what the TUI under test printed, so a headless browser can capture it as a PNG. HTML and
+     JavaScript because xterm.js is a browser library; test tooling only, never shipped. -->
 <html>
 <head>
 <meta charset="utf-8">
-<title>IDEIL harness</title>
+<title>IDEiL harness</title>
 <link rel="stylesheet" href="/vendor/xterm.css">
 <style>
   html, body { margin: 0; padding: 0; background: #1e1e1e; }

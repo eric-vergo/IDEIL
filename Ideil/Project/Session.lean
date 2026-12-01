@@ -1,8 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.IO
 import Ideil.UI.SessionText
+import Ideil.Project.ConfigDir
 
 /-!
-# Session files (round 4 W2)
+# Session files
 
 One file per workspace root under `~/.config/ideil/sessions/` (named by the hex of the root
 string's hash), holding a `Session` (`Ideil/UI/SessionText.lean`). `IDEIL_SESSION=<dir>`
@@ -16,12 +21,15 @@ namespace Ideil.Project.Session
 
 open Ideil.UI
 
-/-- The sessions directory; `none` with `IDEIL_SESSION=off` or no `HOME`. -/
+/-- The sessions directory in the settings directory `dir` (`ConfigDir.dir`); `none` with
+`IDEIL_SESSION=off` or no directory. -/
+def dirIn (env : Option String) (dir : Option System.FilePath) : Option System.FilePath :=
+  ConfigDir.resolveIn env dir "sessions"
+
+/-- The sessions directory in the default directory of `$HOME`; `none` with `IDEIL_SESSION=off`
+or no `HOME`. -/
 def dirFor (env home : Option String) : Option System.FilePath :=
-  match env with
-  | some "off" => none
-  | some "" | none => home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "sessions"
-  | some p => some p
+  ConfigDir.resolve env home "sessions"
 
 /-- Set by the test executables: no session file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
@@ -29,10 +37,12 @@ initialize disabled : IO.Ref Bool ← IO.mkRef false
 /-- Set by a test (never by the apps): this directory, even while `disabled`. -/
 initialize testDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
 
+/-- The sessions directory in use, from the environment (`none`: off, or `disabled` is set;
+`testDir` overrides both). -/
 def dir : IO (Option System.FilePath) := do
   if let some d ← testDir.get then return some d
   if ← disabled.get then return none
-  return dirFor (← IO.getEnv "IDEIL_SESSION") (← IO.getEnv "HOME")
+  return dirIn (← IO.getEnv "IDEIL_SESSION") (← ConfigDir.dir)
 
 /-- The file name of `root`'s session: the hex digits of `root.hash` (a `UInt64`). -/
 def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.hash.toNat)
@@ -40,38 +50,51 @@ def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.has
 /-- `root`'s session file in `d`. -/
 def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileName root
 
-/-- `root`'s session file (`none`: sessions off). -/
-def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
-  return (← dir).map (fileIn · root.toString)
+/-- The spelling a session is keyed on: `root`'s real path (`realpath(3)`, so `/tmp/rok4` and
+`/private/tmp/rok4`, or a symlinked folder and its target, name one session), or `root` as given
+when that fails (a folder that is gone). A session file named after a non-canonical spelling is
+not found under the canonical name. -/
+def canonical (root : String) : IO String := ConfigDir.canonical root
 
-/-- F-1 (QA7-106): why the last load ignored a session file (`""`: it did not); `takeIgnored`
+/-- `root`'s session file (`none`: sessions off), keyed on `canonical root`. -/
+def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
+  let some d ← dir | return none
+  return some (fileIn d (← canonical root.toString))
+
+/-- Why the last load ignored a session file (`""`: it did not); `takeIgnored`
 reads and clears it. -/
 initialize lastIgnored : IO.Ref String ← IO.mkRef ""
 
+/-- The reason the last load ignored a session file (`""`: it did not), which this call clears. -/
 def takeIgnored : IO String := lastIgnored.modifyGet fun r => (r, "")
 
-/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root).
-F-1 (QA7-106): an unreadable file or another version is moved aside to `<file>.bad` (so the next
-save does not overwrite it and the message comes once) and its reason kept in `lastIgnored`. -/
+/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root;
+the same folder spelled another way is the same root, `canonical`), read through the bounded
+reader (`ConfigDir.read`, at most `ConfigDir.sessionCap` bytes). An unreadable file or another
+version is moved aside to `<file>.bad` (so the next save does not overwrite it and the message
+comes once) and its reason kept in `lastIgnored`; what is not a regular file or is over the cap is
+left where it is, with its reason. -/
 def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
   try
-    unless ← Ideil.Rt.IO.fileExists f do return none
-    let t ← try Ideil.Rt.IO.readFile f catch _ => pure "\x00"
+    let t ← match ← ConfigDir.read f ConfigDir.sessionCap with
+      | .absent => return none
+      | .refused why => lastIgnored.set why; return none
+      | .notText _ => pure "\x00"
+      | .ok t => pure t
     let some s := Session.ofText t | do
       try Ideil.Rt.IO.rename f (f.toString ++ ".bad") catch _ => pure ()
       lastIgnored.set s!"{Session.ignoreReason t} (kept as {f.fileName.getD ""}.bad)"
       return none
-    return if s.root == root then some s else none
+    if s.root == root then return some s
+    -- the file was saved under another spelling of the same folder
+    return if (← canonical s.root) == (← canonical root) then some s else none
   catch _ => return none
 
 /-- Write `sess` to `f`; `false` when the write failed. -/
 def saveTo (f : System.FilePath) (sess : Session) : IO Bool := do
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f sess.toText
-    return true
-  catch _ => return false
+  ConfigDir.writeText f sess.toText
 
+/-- `root`'s session from the sessions directory (`none`: sessions off, or see `loadFrom`). -/
 def load (root : System.FilePath) : IO (Option Session) := do
   let some f ← fileFor root | return none
   loadFrom f root.toString

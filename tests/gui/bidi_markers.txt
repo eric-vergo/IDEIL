@@ -1,0 +1,12 @@
+# SECURITY S-10 in the GUI (tests/gui/app-flows.sh flow bidi): tests/fixtures/bidi.lean's bidirectional
+# controls show as boxed `⇄` markers and its zero-width space as `▯`; the Problems panel has one
+# warning row for the file at the first of them.
+resize 1280 800 pt
+wait 500
+expect screen ~ "admin⇄ ⇄-- check the role⇄ ⇄"
+expect screen ~ def ok▯ay := 1
+key s-S-m
+expect panel ~ problems
+expect screen ~ 5 bidirectional or invisible Unicode characters (first: U+202E RIGHT-TO-LEFT OVERRIDE)
+shot bidi_markers.png
+quit

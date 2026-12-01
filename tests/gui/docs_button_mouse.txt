@@ -1,0 +1,28 @@
+# The activity bar's Documentation item by mouse (scripts/gui-smoke.sh flow docs_button): gui-drive.sh runs
+# ideil-gui at 140 x 40 (chrome on, engine off) on ok.lean with IDEIL_DOCS pointing at a copy of
+# tests/fixtures/web-site standing in for the manual. A press on the item opens the manual in a web tab;
+# the reader follows a link to another page and goes back to the Lean file by its tab; a second press brings
+# the manual's tab forward on that page (no second tab, no reload of the front page).
+# Mouse-only: wait/move/mouse/resize/shot/quit steps and the page steps (`expect`, `web 1 click`).
+resize 140 40
+wait 1500
+expect targets ~ activity:docs
+mouse press @activity:docs
+mouse release @activity:docs
+expect 15000 page 1 title = Viewer Fixture Blueprint
+expect kind = web 1
+web 1 click a[href="Chapter-One/"]
+expect 15000 webtabs ~ Chapter-One/
+shot docs_button_open.png
+mouse press @tab:ok.lean
+mouse release @tab:ok.lean
+expect kind = text
+mouse press @activity:docs
+mouse release @activity:docs
+expect kind = web 1
+expect webtabs ~ Chapter-One/
+expect docs = 2
+wait 500
+expect webtabs ~ Chapter-One/
+shot docs_button_focus.png
+quit

@@ -1,3 +1,0 @@
-
-Recovery copy from a crash: k.lean.ideil-recover (compare, then delete it)
-IDEIL  …/scratchpad/q/k.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp | check: declined | F1 help   

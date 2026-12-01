@@ -1,0 +1,297 @@
+# Pixel chrome
+
+The GUI draws two layers: a monospace cell canvas, which the reducer writes as it writes the terminal's
+screen, and the **pixel chrome**, drawing operations in window points (cards, borders, the UI font's
+text, icons, shadows, sub-point glyphs and rules) that the backend replays over and under the canvas.
+This note covers the foundation of that layer: the `ChromeOp` family and its sub-point primitive, the
+backend interface, the UI font's measurement, the fonts, text rasterised through CoreText,
+anti-aliased rounded shapes and shadows, rendering at 1× and the 2× offscreen frame for scripted runs,
+and the part of the theme designer's drawing that rests on the same rules. How the canvas is cut into
+tiles and placed in VS Code's cards is `split-view-layout.md`; the chrome as a whole is `chrome.md`.
+
+Where it lives: `Ideil/Term/Screen.lean` (`ChromeOp`, `Screen.chrome`, `Screen.tiles`, `translate`),
+`IdeilGui/Backend.lean` (the drawing interface), `IdeilGui/Render.lean` (sending the ops),
+`IdeilGui/Stub.lean` (the stub backend's log), `Ideil/UI/UiText.lean` (`UiMetrics`),
+`Ideil/UI/Layout/Px.lean` (`PxGeom`, `PxTile`, `PxLayout`), `Ideil/UI/PxChrome.lean` (the status bar
+and the frame's painters), `Ideil/UI/PxFrame.lean` (the composed frame), `Ideil/UI/Codicon.lean`
+(icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_px.c` (the op store and
+its replay), `c/ideil_gui_tiles.c` (the canvas's tiles, rules, glyphs and canvas blocks),
+`c/ideil_gui_ct.m` (CoreText glyphs), `c/ideil_gui_uitext.c` (the glyph atlas),
+`c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_shape.c` (rounded shapes, shadows,
+the render batch), `c/ideil_gui_scale.c` (the 2× offscreen frame), `c/ideil_gui.h` (`ideil_gui_dpi`).
+
+## The problem
+
+1. VS Code's chrome is proportional text, icons, rounded cards and shadows at device-pixel precision;
+   a cell grid cannot draw it.
+2. Layout and hit testing run in the pure reducer, so text widths must be known without IO, and the
+   drawn width must equal the measured width, or ellipses and hit targets drift.
+3. Text must have VS Code's weight, optical size and spacing on macOS.
+4. Pixel scrolling, translated scenes (the theme designer's preview) and formula layout need positions
+   finer than a point and positions left of or above the window.
+5. The terminal UI and the stub backend must be unaffected, and tests must be deterministic.
+6. Scripted runs and goldens must give the same pixels on a 1× and a 2× display.
+
+## The design
+
+### Operations in window points
+
+`Screen.chrome : Array ChromeOp` sits beside the cell grid, the decorations, images and web views of a
+`Screen`. Coordinates are window points with a top-left origin (HiDPI scaling is the backend's); colours
+carry an alpha (255 opaque). The constructors (`Ideil/Term/Screen.lean`):
+
+| Op | What it draws |
+|---|---|
+| `rect`, `stroke`, `line` | a filled rectangle with rounded corners, an outline inside the rectangle (as CSS borders), a line centred on its path |
+| `text` | a run in the UI font at an em `size`, its line box's top-left at (x, y); weight ≥ 600 is bold |
+| `icon` | a Codicon, `size` points square |
+| `clip`, `unclip` | a clip intersected with the one in force, and its end |
+| `tiles` | the marker where the canvas tiles (`Screen.tiles`) are drawn: ops before it go under the tiles (the cards' backgrounds), ops after it over them |
+| `shadow` | CSS's `box-shadow: 0 0 blur color` around a rounded rectangle |
+| `image` | a PNG stretched into a rectangle, mipmapped, in op order |
+| `rule`, `glyph`, `tile`, `shift`, `bitmap` | the sub-point ops (below) |
+
+`IdeilGui.Render.plan` sends the chrome like the decorations: a clear and every op, only when the array
+differs from the previous frame's or on a full repaint. The C side keeps the ops in a store that starts at
+4,096 ops and a 64 KiB text pool and doubles as a frame needs, up to 262,144 ops and 16 MiB
+(`c/ideil_gui_px.c`), and replays them every frame with an 8-deep intersected clip
+stack. The terminal renderer and `Screen.diff` ignore every GUI-only part of a `Screen`.
+
+**The backend interface** (`IdeilGui/Backend.lean`): drawing UI text, measuring it, the advances of a
+character set, rectangles, rounded rectangles, outlines, lines, icons, clips, glyph faces
+(`Backend.glyphFace`), the window's size in points, the pointer's point, and `resolveColor` (a theme
+colour and an alpha to `0xRRGGBBAA`; colours reach C resolved and alpha blends there). Every member has
+a no-op default, so the terminal is untouched. The stub backend logs each call as a line (`ui text <x>
+<y> <size> <weight> <rrggbbaa> "…"`, `ui round … r<radius>`, `ui shift …` and so on), which is how the
+tests read what a frame draws.
+
+### Measurement in the reducer
+
+Layout and hit testing are pure, so text widths come from a table, not from IO. `State.uiMetrics :
+UiMetrics` holds, for each face of `UiMetrics.faceKeys` (11, 12 and 13 points, regular and bold), the
+line box and the advance of each character of `UiMetrics.chars` (ASCII, Latin-1, the chrome's symbols
+and what Lean source shows in lists drawn in the UI font: Greek, sub- and superscripts and similar), in
+hundredths of a point. The GUI shell asks the backend once (`IdeilGui.uiMetricsOf`), and again when the
+backing scale changes. The C side draws text with exactly those advances and no kerning, so
+`UiMetrics.width` is the drawn width and `UiMetrics.ellipsize` cuts a text to a width in points that the
+drawing honours. A character outside the table, or a face not in it (the terminal, the stub, the tests),
+gets the fixed rule `defaultAdvance` (0.55 em, a wide character 1 em, a line box of 1.2 em), so tests
+are deterministic. A character is measured as the GUI draws it (`Screen.safeChar`: a bidirectional
+control or an invisible character as its marker). Widths are hundredths of a point rather than whole
+points because glyph advances are fractional (half-point steps at 2×), and sums of rounded widths drift.
+
+**Points and cells meet in one place.** Every pixel painter draws a part of the window over the cells
+that part stands for, and a pointer event's point is mapped to the cell it stands for by the frame's hit
+map (`VM.Hit.Map`, `IdeilGui.Loop.remapMouse`), so the reducer's cell rules for presses, the wheel and
+the pointer shape are the same in both front ends. A pure hit function over the same placement the
+drawing uses answers points where an element has no cell of its own (the status bar: `PxChrome.hitCol`
+maps a point of the band to the cell column `RunChrome.statusHit` reads). `PxGeom` (the window in points,
+the editor cell in hundredths of a point, the backing scale in percent) is measured by the shell every
+frame into `State.pxGeom`, which is `none` in the terminal and in stub tests that do not opt in.
+
+### Fonts
+
+| Use | Font | Size |
+|---|---|---|
+| editor | Menlo (the configured editor font file), its bold face for bold tokens | 12 points, line height 18 (`round(size × 1.5)`), VS Code's macOS defaults |
+| editor symbols Menlo lacks (`⊢ ∀ ℕ ⟨⟩` …) | CoreText's cascade (`CTFontCreateForString`) | the cell's |
+| UI | the system font, `[NSFont systemFontOfSize:weight:]` (VS Code's `-apple-system`), weights 400, 600 (VS Code's semibold), 700 | 11, 12, 13 points |
+| icons | Codicons (`vendor/codicons/codicon.ttf`, `docs/THIRD-PARTY.md`) | per op |
+| formulas | KaTeX's twenty fonts as glyph faces 3 and up (`TexMath.faces`) | per formula |
+
+Sizes are ems, as in CSS. The editor cell is whole canvas pixels; zoom (Cmd-= and Cmd--; Reset Zoom from the
+menu or the palette) steps one
+point between 6 and 40 with the line height following. Codicon names map to code points through
+`Ideil/UI/Codicon.lean`, generated by `scripts/gen-codicons.py`; when the font is missing the chrome draws
+text stand-ins.
+
+### Text through CoreText
+
+All text and the Codicons are rasterised by CoreText (`c/ideil_gui_ct.m`) one glyph at a time into a
+shared atlas (`c/ideil_gui_uitext.c`) and drawn from it. The system font at the em size lets CoreText
+pick the optical size and the size's tracking, as a browser's `-apple-system` does. Each glyph is drawn
+black on white with font smoothing in an RGB bitmap, and its coverage is 255 minus the green channel; the
+atlas holds white with that alpha, and text is tinted when drawn. This keeps the smoothed stems' weight
+on any background (the same technique Skia uses). Each glyph's origin is on a whole device pixel, with no
+subpixel positioning; the pen advances by the exact advance in points, so the rounding does not
+accumulate. Advances are one-character `CTLine` widths, which include the size's tracking; there is no
+kerning, so `UiMetrics` stays exact. Glyphs are cached per code point, size, weight and font (8,192
+entries in four 1024 × 1024 pages, all dropped and refilled when full). The editor's cell glyphs come
+from the same atlas as font 1 (`c/ideil_gui_monotext.c`): a glyph wider than its cells is rasterised at
+the size that fits, a narrower one centred, the line box centred in the cell; the cell metrics (the
+advance of `M`, line height 18) fix the grid. `IDEIL_UI_TEXT=stb` keeps a stb_truetype path for
+comparison and as a fallback.
+
+### The sub-point primitive
+
+Five constructors take **signed coordinates in hundredths of a point**:
+
+| Op | Drawn by the raylib backend |
+|---|---|
+| `rule x y w h color` | each edge on the nearest device pixel; a rule of non-zero size at least one device pixel thick, as browsers draw borders |
+| `glyph x y ch face size color mirror` | the atlas's glyph, its baseline origin on the nearest device pixel; `mirror` reflects it in the vertical through the origin (TeX's `\reflectbox`) |
+| `tile col row cols rows x y` | a block of the canvas at that origin, in op order, so a clip in force cuts it |
+| `shift dx dy op` | any op moved; for a whole-point drawing op the C store moves the next op, any other op is moved in its own fields (`Render.drawChrome`), so the store's clip stack never sees a moved scissor |
+| `bitmap key x y w h color` | a stored mask (white with coverage as alpha, `Backend.memPut`) tinted and drawn at its pixel size |
+
+Faces: 0 the UI font, 1 the editor font, 2 the Codicons, 3 to 31 a font file given with
+`Backend.glyphFace` (`ChromeOp.faceFile`, `faceLimit`); a face without a file draws in the UI font.
+
+`ChromeOp.translateSub dx dy` (hundredths) and `ChromeOp.translate dx dy` (whole points) cover every
+constructor: an op whose `bounds` end at or before the window's left or top edge is dropped; one partly
+outside is kept for the clip to cut; a whole-point op moved by whole points to where its `Nat` fields can
+hold it keeps its constructor (so a translated scene compares equal to the scene built in place),
+otherwise it is wrapped in `shift`; `shift` offsets add up and unwrap again; a `clip` is never dropped,
+so its `unclip` still pairs with it (it moves to the whole points that hold the moved rectangle, cut at
+the window's top and left edges, empty when nothing is left); `unclip` and the `tiles` marker stay.
+`ChromeOp.bounds` may overstate an op's extent (a text run as 2 em a character, a glyph 4 em from its
+origin) and never understates it; a `tile` has no bounds and is never dropped.
+
+Choices, each between real alternatives:
+
+- **Hundredths of a point, not 1/64 point.** UI text is already measured in hundredths (`UiMetrics`, the
+  cell size × 100), so a position computed from advances needs no conversion, and both units hold a half
+  point (a device pixel at 2×) exactly. LeAnTeX's scaled points (1/655360 em) convert with one rounding:
+  at 14.52 points to the em the error is at most 0.005 point.
+- **Signed coordinates on the new ops only.** The whole-point ops keep `Nat` fields, so no existing
+  producer changes, and reach negative positions through `shift`.
+- **A tile as an op**, not two more numbers in the flat `Screen.tiles` array: an op has a clip and an
+  order for free, and pixel scrolling needs both (`scrolling.md`).
+- **One `shift` wrapper** instead of a signed twin of every whole-point op, which would double the family
+  and every match on it; the wrapper also covers constructors added later.
+- **Device-pixel snapping.** Positions finer than a device pixel would blur atlas glyphs and make a thin
+  rule one or two pixels thick depending on where it falls; a glyph's size is rounded to whole device
+  pixels, since the atlas is keyed by it.
+
+**Formulas as ops** (`Ideil/UI/TexMath.lean`). For a formula at an em of `E` hundredths of a point with
+its baseline origin at (`X`, `Y`), a length `v` of LeAnTeX's display list (scaled points of the em) is
+`s(v) = round(v × E / 655360)` hundredths. A glyph item becomes `.glyph (X + s x) (Y + s y) ch
+(faceFile + i) (s size) c` with `mirror` set inside a mirrored range, where `i` is the face's index among
+KaTeX's twenty fonts; a rule becomes `.rule`; each line's items are offset by the line's baseline; the
+display list's paths become `.bitmap` masks that `Ideil.Core.PathFill` fills at device pixels, each
+mask's rectangle snapped to whole device pixels as a browser snaps an element's box, with the formula's
+origin on a whole device pixel so a mask's key is the same wherever the formula is drawn. Item colours
+are read as CSS colours; an item without one, or with one a browser does not know, takes the ink
+(`Color.default`). See `math-renderer.md`.
+
+### Anti-aliased rounded shapes and shadows
+
+VS Code's corners are a browser's exact arcs with one device pixel of coverage anti-aliasing, and its
+shadows are CSS blurs. IDEiL draws every rounded op with one fragment shader (`c/ideil_gui_shape.c`)
+that evaluates the rounded box's signed distance `d` per device pixel: coverage `clamp(0.5 − d)` for a
+fill, the band `−thick < d < 0` for an outline (inside the rectangle, as CSS borders are), and for a
+shadow `½ erfc(d / σ√2)` with σ = blur / 2 (CSS's blur radius is 2σ), outside the box only. A shape's box
+travels in its four vertices (the offset from its centre as the texture coordinate; the half size, the
+radius and the thickness packed into the normal), so each shape is one quad. The same shader draws every
+other op exactly as raylib's default shader does, so it stays bound through the replay and the batch is
+not flushed between a shape and the text beside it. Square rectangles and lines are raylib's own, crisp
+at whole points. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
+the find widget and notifications 12, the context menu 8 with a 2-point spread). The render batch is 16
+vertex buffers used in turn (`live-resize.md`).
+
+### 1× rendering and the 2× offscreen frame
+
+`ideil_gui_dpi()` (`c/ideil_gui.h`) is the one source of the backing scale, used wherever C needs it
+(window set-up, the cell size, the UI text, the reported DPI). `IDEIL_GUI_SCALE=1` makes it 1 and drops
+`FLAG_WINDOW_HIGHDPI`, so GLFW gives a point-sized framebuffer and every part of the shell agrees on one
+scale; at 1× card borders and separators are one pixel and the CoreText text is rasterised at 1×.
+
+`IDEIL_GUI_SCALE=2` pins the scale to 2 on any display. On a 1× backing the canvas is made at twice the
+window's points and the frame is composed into a 2× render texture under `rlScalef(2, 2, 1)` (the
+transform a Retina viewport applies), a pending shot is read from that texture, and the texture is drawn
+onto the window at half size (`c/ideil_gui_scale.c`). Scissor rectangles are set in the texture's pixels
+(`ideil_gui_scissor`) and the shape shader is given its height (`ideil_gui_target_h`). On a 2× backing the
+variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/reference-shots.sh`,
+`tests/gui/golden.sh`) set `IDEIL_GUI_SCALE=2` before their extra environment, so a scripted run gives a
+Retina display's image on any display and the goldens compare on either; `golden.sh` fails on a shot that
+is not 2,880 pixels wide, and a pixel probe that prints no number fails. Interactive launches set
+nothing and run at the display's own scale. Web views over the window are composited into shots by Lean
+at the pixel rectangle the scale gives.
+
+### The theme designer on the pixel layer
+
+The theme designer (`theme-designer.md`) is laid out and driven in cells in every front end; with pixel
+chrome `Ideil/UI/PxThemeEd.lean` draws its parts in the UI font over exactly the cells they stand for:
+toolbar buttons, page pills with their counts, the slot list with colour chips and ratios, the card under
+the selected row as a widget with its controls as small buttons (two rows of cells, so each control is
+clickable through its cell), the OKLCH strips (`PxPicker`), the tray and the hint row. Because every part
+covers its own cells, presses, the wheel and the pointing hand keep the cell rules, and the terminal and
+the GUI share one reducer path; the cost is rows one cell high (18 points at the default font) rather than
+VS Code's 22. A press on an OKLCH strip sets the component at that point from the cell's fraction
+(`Mouse.frac`), and the colour is brought into sRGB by `Color.gamutMap`. The list scrolls by points on
+`RowScroll` (`scrolling.md`), and a press in it reads the drawn row from the event's point in the
+designer's own press arm. The preview's named targets (`theme.preview:<region>`) come from the scene's
+region table, never from decoding the drawn pixels, so no end-to-end check is circular. Counts and
+contrast ratios are computed once per frame, not per pill or row.
+
+## Alternatives considered
+
+- **Cells for the chrome** (box-drawing characters, cell-high rows): cannot draw VS Code's chrome.
+- **Measurement through IO in the reducer**: the reducer is pure; the table is fetched once.
+- **Kerning**: the drawn width would differ from the measured width.
+- **stb_truetype for the UI and editor text**: IDEiL's text must match macOS's own rendering of the
+  system font (its smoothing, its optical sizes, its bold and semibold instances) and draw the editor's
+  bold face rather than a doubled glyph, which CoreText provides. Kept as `IDEIL_UI_TEXT=stb` for
+  comparison.
+- **Subpixel glyph positioning**: glyphs from the atlas would blur; whole device pixels with exact pen
+  advances keep the error under a quarter point at 2× without accumulating.
+- **1/64 point units, signed twins of the whole-point ops, sub-point fields in `Screen.tiles`** (see the
+  sub-point primitive).
+- **Anti-aliased fractional rule edges**: a half-point fraction bar would be a grey two-pixel band.
+- **The theme designer in its own point geometry** with a point-to-cell map: every press and wheel rule
+  would need a second path, and the hit map would change.
+
+## Measurements
+
+Where a figure below names no machine or no date, it was not recorded.
+
+- **Text width**: a 38-character breadcrumb is 513 device pixels of ink in VS Code 1.145.2 at 2× and 520
+  with CoreText at 13 points in IDEiL (a 2 % difference, from the tracking table and kerning).
+- **Glyph cost**: the first frame rasterises about 150 glyphs (about 3 ms); a keystroke frame rasterises
+  none.
+- **The sub-point golden** (`tests/gui/golden/half_tile.png`, 2×, every canvas tile half a point off with
+  the test hook `IDEIL_GUI_TILE_SHIFT=50,50`): the editor tile equals the unshifted shot moved by exactly
+  one device pixel right and down (3,646,346 of 3,646,928 pixels; the rest are overlays drawn over the
+  tiles, which do not move); a 0.3-point rule at y 700.5 covers exactly device row 1401 and a 1.25-point
+  one rows 1409 to 1411. The reference differs from `reference_1_project` by 1.9 % of its pixels (20.7 % in the
+  worst 64-point tile), so the comparison catches a tile drawn on the whole point.
+- **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
+  with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of
+  their pixels, all of them glyph pixels (text rasterised at one pixel a point).
+- **The theme designer's pixel ops**: 0.20 ms per pointer move (median, load average 12) with the counts
+  and ratios computed once a frame (0.52 ms when they are recomputed for every pill and row).
+
+## What is tested and what is proved
+
+The proofs that touch this layer: `IdeilProofs.UI.Layout.Rect.pxContains_iff` and
+`pxContains_of_isEmpty` (`proofs/IdeilProofs/UI/Layout/Rect.lean`), about rectangles, and
+`IdeilProofs.Term.Screen.translate_zero` (moving an op that is not a `shift` and not wholly outside the window
+by (0, 0) gives it back). Nothing about drawing is proved.
+
+- `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
+  1280 × 800, 1920 × 1200 and 200 %, the mouse in points, the status bar's pieces, ops and hit targets
+  (in points the same items as in cells).
+- `LeanTests/SubPoint.lean`: every sub-point op's backend call with its signed hundredths, `shift`,
+  `translate` over one sample of every constructor (their number read from the environment at compile
+  time, so a constructor added without a sample fails), `bounds`, a TeX fraction's display list as ops,
+  the terminal's cell diff unchanged by chrome, the 32-bit limits.
+- `LeanTests/PixelChrome.lean`, `LeanTests/PixelHitPath.lean`: composed frames and the hit path, pinned
+  by digest.
+- `LeanTests/ThPixel.lean`, `tests/gui/theme_mouse.txt`: the designer's pixel chrome and its targets.
+- `tests/gui/golden.sh` with `tests/gui/golden/`, including `half_tile.png`: whole windows compared
+  pixel by pixel at 2×; `tests/gui/reference_1x.txt`: a run at 1×.
+
+## Known limits
+
+- Glyphs sit on whole device pixels: a position finer than a device pixel is rounded, at most a quarter
+  point at 2× and half a point at 1×.
+- No kerning in the UI font.
+- Rules are at least one device pixel thick, so a rule thinner than a device pixel is drawn thicker than
+  its size.
+- `ChromeOp.bounds` overstates text and glyph extents, so an op slightly outside the window can be kept
+  for the clip rather than dropped.
+- A glyph of a font-file face (3 to 31) on screen is exercised by the formula paths and the goldens that
+  show formulas; the stub tests pin the calls for every face.
+- At 1× text is rasterised at one pixel a point, so 1× shots are not comparable with the 2× goldens;
+  scripted runs use the 2× offscreen frame for that reason.
+- The theme designer's rows are one cell high, not VS Code's 22 points.

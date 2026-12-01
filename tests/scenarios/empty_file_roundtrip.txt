@@ -1,0 +1,7 @@
+# Saving an existing empty file without edits must keep it empty (0 bytes).
+# The save does not write a "\n", and the message does not say "(1 lines)".
+write $TMP/empty.lean
+open $TMP/empty.lean
+key C-s
+expect Saved
+assert_file $TMP/empty.lean

@@ -1,0 +1,9 @@
+name = "pluginproj"
+defaultTargets = ["Plug"]
+
+# The shared-runtime worker's fixture: `Plug` is precompiled, so `lake setup-file` lists its shared
+# library as a plugin for every file that imports it (`Native.lean`, `Crash.lean`). Its elaborators
+# say whether they run natively (`#plug_mode`) and crash the worker (`#plug_crash`).
+[[lean_lib]]
+name = "Plug"
+precompileModules = true

@@ -1,4 +1,4 @@
-# WP2-P2b: `\alpha` becomes `α` as soon as it is complete; Ctrl-Z gives back `\alpha`; the
+# `\alpha` becomes `α` as soon as it is complete; Ctrl-Z gives back `\alpha`; the
 # pending abbreviation is underlined; Esc leaves it as typed; paste never triggers.
 # (Inside a comment, so no diagnostic underline interferes.)
 open $TMP/a.lean

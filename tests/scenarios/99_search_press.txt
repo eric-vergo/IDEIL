@@ -1,0 +1,21 @@
+# A single left press on a Search panel row jumps to that match
+# (the file opens at the match's line and column). Same files as 66_find_in_files.
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean def needle := 1\n-- needle here\n
+write $TMP/proj/sub/b.lean theorem t : needle = 1 := rfl\n
+write $TMP/proj/c.txt one Needle\r\ntwo needle\r\n
+open $TMP/proj/a.lean 100x30
+expect_row -1 Ln 1, Col 1
+key A-F
+expect Find in Files \(Enter searches, Esc cancels\)
+type needle<Enter>
+expect \[Search \(5\)\]
+shot scenario-99-search
+expect_row 23 sub/b\.lean:1:13  theorem t : needle = 1 := rfl
+# one press (and release) on that row: b.lean opens at the match
+raw \e[<0;10;24M\e[<0;10;24m
+expect_row -1 Ln 1, Col 13
+expect b\.lean
+# a press on the first row: back in a.lean at its match
+raw \e[<0;10;20M\e[<0;10;20m
+expect_row -1 Ln 1, Col 5

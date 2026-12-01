@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Random keystroke soak against the real ideil binary, through its own private daemon.
 //
 //   node tests/harness/monkey.mjs --seconds 30 --seed 1 [--file F] [--cols 120 --rows 40]
@@ -6,7 +8,10 @@
 //
 // Never sends Ctrl-Q / Ctrl-S unless --allow-quit-save. Every 2 s: checks the screen is
 // non-empty and the app is alive, samples RSS. Prints a JSON summary at the end and
-// exits 0 only if the app is still alive and every check passed.
+// exits 0 only if the app is still alive and every check passed (1 otherwise, 2 on an error).
+// --seed makes a run repeatable; --rss-log FILE writes the RSS samples (kB) one per line.
+// Node, not Lean: it drives the TUI from outside the process through the harness daemon
+// (node-pty, xterm-headless), which is a set of npm packages.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -16,10 +21,13 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+// sleep(ms): a promise that resolves after ms milliseconds.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const argv = process.argv.slice(2);
+// opt(name, d): the value following the option `name` on the command line, or the default d.
 const opt = (name, d) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : d; };
+// flag(name): true when the switch `name` is on the command line.
 const flag = (name) => argv.includes(name);
 const SECONDS = Number(opt("--seconds", 30));
 const SEED = Number(opt("--seed", Date.now() % 100000));
@@ -30,6 +38,12 @@ const ALLOW_QS = flag("--allow-quit-save");
 const NO_SHOT = flag("--no-shot");
 const env = {};
 argv.forEach((a, i) => { if (a === "--env") { const kv = argv[i + 1]; const j = kv.indexOf("="); env[kv.slice(0, j)] = kv.slice(j + 1); } });
+// Workspace trust: a launch under scripts/home-isolate.sh inherits IDEIL_TRUST, the file that trusts the
+// fixture roots; without it the app would stop at the trust prompt, so the soak refuses to start.
+if (!process.env.IDEIL_TRUST && !env.IDEIL_TRUST) {
+  console.error("monkey: IDEIL_TRUST is unset: source scripts/home-isolate.sh first (or pass --env IDEIL_TRUST=<file>)");
+  process.exit(2);
+}
 
 // mulberry32: small seeded PRNG so a failing seed can be replayed.
 function rng(seed) {
@@ -43,6 +57,7 @@ function rng(seed) {
   };
 }
 const rand = rng(SEED);
+// pick(xs): a random element of the array xs, drawn from the seeded generator.
 const pick = (xs) => xs[Math.floor(rand() * xs.length)];
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "ideil-monkey-"));
@@ -51,6 +66,8 @@ if (!opt("--file")) fs.copyFileSync(path.join(ROOT, "tests", "fixtures", "big5k.
 const portFile = path.join(work, "port");
 
 let port = null;
+// call(method, p, body): one JSON HTTP request to this run's private daemon (the global `port`);
+// returns the parsed reply (a failure comes back as {ok: false, error}, it is not thrown).
 async function call(method, p, body) {
   const r = await fetch(`http://127.0.0.1:${port}${p}`, {
     method, headers: body ? { "content-type": "application/json" } : {},
@@ -68,6 +85,8 @@ const ACTIONS = [
 ];
 if (ALLOW_QS) ACTIONS.push([0.3, "save"], [0.05, "quit"]);
 const TOTAL = ACTIONS.reduce((s, [w]) => s + w, 0);
+// chooseAction(): a random action kind drawn by weight from ACTIONS (seeded; "char" as the
+// fallback).
 function chooseAction() {
   let x = rand() * TOTAL;
   for (const [w, k] of ACTIONS) { if ((x -= w) < 0) return k; }
@@ -76,6 +95,8 @@ function chooseAction() {
 
 const stats = { keystrokes: 0, resizes: 0, actions: {}, checks: 0, failures: [], rssKb: [], exits: [] };
 
+// act(kind): send one action of that kind to the app through the daemon (a character, a word, an
+// arrow, a paste, a resize, ...) and count it in stats; returns the daemon's reply.
 async function act(kind) {
   stats.actions[kind] = (stats.actions[kind] || 0) + 1;
   switch (kind) {
@@ -91,7 +112,7 @@ async function act(kind) {
     case "undo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-z"] });
     case "redo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-y"] });
     case "goals": stats.keystrokes++; return call("POST", "/keys", { named: ["F9"] });
-    case "help": stats.keystrokes++; return call("POST", "/keys", { named: ["F1", "Esc"] });  // the palette (WP2-P1): open and close
+    case "help": stats.keystrokes++; return call("POST", "/keys", { named: ["F1", "Esc"] });  // the palette: open and close
     case "esc": stats.keystrokes++; return call("POST", "/keys", { named: ["Esc"] });
     case "redraw": stats.keystrokes++; return call("POST", "/keys", { named: ["C-l"] });
     case "save": stats.keystrokes++; return call("POST", "/keys", { named: ["C-s"] });
@@ -110,6 +131,9 @@ async function act(kind) {
   }
 }
 
+// check(final): one health check: the app is still alive (GET /proc; its RSS in kB goes to
+// stats.rssKb) and the screen is not blank (polled for up to 1 s, a resize can blank it briefly).
+// Failures are recorded in stats.failures. Returns true when both held.
 async function check(final = false) {
   stats.checks++;
   const p = await call("GET", "/proc");
@@ -129,7 +153,7 @@ async function check(final = false) {
   return false;
 }
 
-// Bounded-RSS judgement (WP-13): first/max/last of the final third of the samples, plus
+// Bounded-RSS judgement: first/max/last of the final third of the samples, plus
 // whether that third grows monotonically (every sample >= the previous one).
 function thirdStats(rss) {
   const t = rss.slice(Math.floor((rss.length * 2) / 3));
@@ -139,6 +163,10 @@ function thirdStats(rss) {
 }
 if (opt("--rss-log")) process.on("exit", () => { try { fs.writeFileSync(opt("--rss-log"), stats.rssKb.join("\n") + "\n"); } catch {} });
 
+// main(): start the private daemon and the app, send random actions for --seconds seconds with a
+// check every 2 s, then print a JSON summary (keystrokes, resizes, RSS samples, failures, ...).
+// Returns the exit status (0 when the app is alive and every check passed, else 1); stops the
+// daemon at the end.
 async function main() {
   const log = fs.openSync(path.join(work, "daemon.log"), "a");
   const daemonArgs = [path.join(HERE, "daemon.mjs"), "--port", "0", "--port-file", portFile];
@@ -151,7 +179,7 @@ async function main() {
     }
     if (!port) throw new Error("daemon did not start; see " + path.join(work, "daemon.log"));
     await call("POST", "/start", { cmd: BIN, args: [file], cols: COLS, rows: ROWS, env, cwd: ROOT });
-    const ready = await call("POST", "/expect", { regex: "IDEIL  ", timeout: 15000 });
+    const ready = await call("POST", "/expect", { regex: "IDEiL  ", timeout: 15000 });
     if (!ready.ok) throw new Error("app never drew its status bar");
     await check();
     const t0 = Date.now();

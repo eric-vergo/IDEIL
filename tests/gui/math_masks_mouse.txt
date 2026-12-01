@@ -1,0 +1,37 @@
+# The mask store and the formulas of the review of the math preview (scripts/gui-smoke.sh --flow math_masks,
+# the engine off, on tests/fixtures/math/Cost.lean): the surd over 100,000 em and the delimiters around a
+# rule of 100,000 em are drawn with masks within the store's caps, the two formulas past the limits are
+# rejected (`math` ~ failed 2). Then the real C store (c/ideil_gui_imgmem.c) is driven through the
+# review's eviction scenarios with blank masks (`masks <n> <w> <h>`): three masks over its largest, 2,000
+# of 40,000 bytes (the byte cap reached while entries are free), 2,048 of 20,000 bytes then masks needing
+# many evictions, 5,000 of 20,000 bytes, a mask of 3,388,028 x 36 pixels then a small one, ten masks of 16
+# MB. Each put returns (a put that did not would stop the run: the flow's timeout), the store stays within
+# its caps; the formulas' masks, evicted by then, are filled again for the frame after a click on the
+# text.
+wait 1500
+expect 30000 math ~ failed 2
+expect 10000 masks ~ within caps
+probe math
+probe masks
+masks 3 2800 2804
+expect 5000 masks ~ refused 3
+masks 2000 100 100
+expect 5000 masks ~ within caps
+masks 2048 100 50
+masks 1 2800 2804
+masks 1 2000 2000
+expect 5000 masks ~ within caps
+masks 5000 100 50
+masks 1 3388028 36
+masks 1 48 36
+expect 5000 masks ~ within caps
+masks 10 2000 2000
+expect 5000 masks ~ within caps
+probe masks
+mouse click @text:Delimiters
+wait 800
+expect 5000 masks ~ within caps
+expect 5000 math ~ failed 2
+probe masks
+shot math_masks.png
+quit

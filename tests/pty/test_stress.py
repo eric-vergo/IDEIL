@@ -1,5 +1,15 @@
-"""Stress tests over a PTY: 50k-line file, 10k-char paste, resize storm, 60 s monkey.
-Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick)."""
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
+
+Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick). The monkey duration can be set with
+IDEIL_MONKEY_SECONDS. The 50k-line fixture is generated on first use (it is not stored in the
+repository).
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
+"""
 
 import os
 import random
@@ -11,7 +21,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, FIXTURES  # noqa: E402
+from harness_py import App, FIXTURES, load_bound  # noqa: E402
 
 QUICK = os.environ.get("IDEIL_QA_QUICK") == "1"
 TEST_TIMEOUT = 180
@@ -37,18 +47,21 @@ class _Timeout(Exception):
 
 
 def _alarm(_sig, _frame):
+    """SIGALRM handler: abort a test that has run longer than TEST_TIMEOUT seconds."""
     raise _Timeout("stress test exceeded %d s" % TEST_TIMEOUT)
 
 
 @unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
 class StressTest(unittest.TestCase):
     def setUp(self):
+        """Create the temporary directory and arm a TEST_TIMEOUT-second alarm."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-stress-")
         self.apps = []
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
+        """Disarm the alarm, dump and close each started app and remove the temporary directory."""
         signal.alarm(0)
         for a in self.apps:
             a.dump("stress-" + self.id().split(".")[-1])
@@ -56,19 +69,26 @@ class StressTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def app(self, path, cols=80, rows=24, timeout=10, **kw):
+        """Start the app on `path` at `cols` x `rows` cells with the engine off (unless `env` is
+        given), and wait up to `timeout` seconds for the title bar.
+        """
         # Stress tests compare screens between instances; the engine's timing-dependent
         # status labels (e.g. `check: con-leche ✓ 26 (73 ms)`) would make that racy.
         kw.setdefault("env", {"IDEIL_ENGINE": "off"})
         a = App(path, cols, rows, **kw)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ", timeout)
+        a.wait_for(r"IDEiL  ", timeout)
         return a
 
     def test_big50k_open_and_navigate(self):
+        """A 50 000-line file opens in under 15 s, and Ctrl-End, PgUp, Ctrl-Home, PgDn, an edit and
+        its undo land on the expected lines.
+        """
         path = ensure_big50k()
         t0 = time.time()
-        a = self.app(path, 120, 40, timeout=20)
-        a.wait_for(r"-- line 38\b", 20)
+        # the waits are generous (functional); the 15 s bound below is the timing check
+        a = self.app(path, 120, 40, timeout=60)
+        a.wait_for(r"-- line 38\b", 60)
         t_open = time.time() - t0
         a.send_keys("<C-End>")
         t = a.wait_for(r"Ln 50001, Col 24", 10)
@@ -84,11 +104,14 @@ class StressTest(unittest.TestCase):
         a.wait_for(r"big50k\.lean\*  Ln 3801, Col 2 ", 10)
         a.send_keys("<C-z>")
         a.wait_for(r"Ln 3801, Col 1 ", 10)
-        self.assertLess(t_open, 15.0, "opening 50k lines took %.1f s" % t_open)
+        load_bound(self, t_open < 15.0, "opening 50k lines took %.1f s" % t_open)
         self.assertTrue(a.proc.isalive())
         sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (t_open, a.proc_rss()))
 
     def test_paste_10k_chars(self):
+        """A 10 000-character bracketed paste arrives complete, saves exactly, and one undo step
+        removes all of it.
+        """
         path = os.path.join(self.tmp, "paste.lean")
         rnd = random.Random(7)
         words = ["theorem", "foo", ":", "∀", "n", "Nat,", "n", "+", "0", "=", "n", ":=", "by",
@@ -112,6 +135,9 @@ class StressTest(unittest.TestCase):
         self.assertEqual(a.row(0)[6:].strip(), "")
 
     def test_resize_storm(self):
+        """Twenty random resizes are absorbed quickly, then the app repaints to match a fresh
+        instance of the final size, and Ctrl-L restores a wiped screen.
+        """
         path = os.path.join(FIXTURES, "big5k.lean")
         a = self.app(path, 120, 40)
         a.send_keys("<F9>")
@@ -134,12 +160,15 @@ class StressTest(unittest.TestCase):
         a.stream.feed(b"\x1b[2J")
         a.send_keys("<C-l>")
         a.wait_until(lambda x: x.text() == fresh.text(), "Ctrl-L redraw", 10)
-        self.assertTrue(a.row(29).startswith("IDEIL  "))
+        self.assertTrue(a.row(29).startswith("IDEiL  "))
         self.assertTrue(a.proc.isalive())
 
     def test_monkey_rss_bounded(self):
-        # A small file: undo keeps up to 1000 snapshots of the line array, so on big5k RSS
-        # plateaus near 100 MB (6x the start); see docs/decisions/WP-04-monkey-rss.md.
+        """A random key and resize monkey for MONKEY_SECONDS leaves the app alive and its memory
+        within three times its starting size.
+        """
+        # A small file: the undo history keeps line changes within a step limit and a line budget
+        # (Ideil/Core/Undo.lean), so the memory stays within three times its start.
         path = os.path.join(self.tmp, "monkey.lean")
         shutil.copyfile(os.path.join(FIXTURES, "ok.lean"), path)
         a = self.app(path, 100, 30)
@@ -160,7 +189,7 @@ class StressTest(unittest.TestCase):
         a.pump()
         self.assertTrue(a.proc.isalive(), "app died after monkey")
         a.send_keys("<C-l>")
-        a.wait_for(r"IDEIL  ", 10)
+        a.wait_for(r"IDEiL  ", 10)
         first, peak = samples[0], max(samples)
         sys.stderr.write("[monkey %d actions, rss first %d kB max %d kB] " % (sent, first, peak))
         self.assertLessEqual(peak, 3 * first,

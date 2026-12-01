@@ -1,11 +1,11 @@
-# WP2-P5: Ctrl-K Ctrl-P pins the infoview: the cursor moves on, the goals stay those of the
+# Ctrl-K Ctrl-P pins the infoview: the cursor moves on, the goals stay those of the
 # pinned position (`[pinned]` in the title). F6 focuses the pane; Down moves the selected row
 # and the body scrolls under the title once it passes the bottom. Unpinning follows the cursor.
 env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/ok.lean $TMP/ok.lean
 open $TMP/ok.lean 100x10
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key F9
 expect_row 0 │ Infoview
 key Down End

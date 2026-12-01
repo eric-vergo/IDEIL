@@ -1,4 +1,4 @@
-# WP2-P1: Ctrl-G opens go to line; the cursor previews the line as you type, Enter keeps
+# Ctrl-G opens go to line; the cursor previews the line as you type, Enter keeps
 # it, Esc returns to where the box was opened.
 open $FIXTURES/ok.lean
 key C-g

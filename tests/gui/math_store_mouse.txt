@@ -1,0 +1,22 @@
+# The op store under a formula-dense window (scripts/gui-smoke.sh --flow math_store, the default engine, on
+# tests/fixtures/math/qa/Dense.lean): at 2560 x 1440 points zoomed out three times more than 500 formulas
+# are drawn, then the command palette opens over them. The store keeps every op (`store` ~ dropped 0 cut 0);
+# the shot's palette box and status bar are checked by pixels (scripts/gui-smoke.sh).
+resize 2560 1440 pt
+wait 1500
+menu View Zoom Out
+wait 300
+menu View Zoom Out
+wait 300
+menu View Zoom Out
+wait 1500
+expect 30000 math ~ ready
+menu View Command Palette…
+wait 800
+expect 5000 overlay ~ pick
+expect 5000 store ~ dropped 0 cut 0
+probe math
+probe store
+probe target pick
+shot math_store.png
+quit

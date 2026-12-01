@@ -1,4 +1,4 @@
-# WP3-T3: the integrated terminal. Alt-` (ESC `) opens the panel's Terminal tab with an
+# The integrated terminal. Alt-` (ESC `) opens the panel's Terminal tab with an
 # isolated zsh (no rc files but $TMP/.zshrc: prompt `$ `, no PROMPT_SP), focused; typed keys go
 # to the shell. At 80x24 the panel is rows 14 (header) .. 21 (body: 15..21, 7 rows).
 env IDEIL_SHELL=/bin/zsh

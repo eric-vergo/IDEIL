@@ -1,0 +1,10 @@
+# After tests/gui/theme_import.txt, on the same folder and theme file: the imported theme, saved, is the
+# theme in use at the next launch, and the designer's.
+resize 1440 900 pt
+wait 1500
+expect theme = Sample Night
+menu View Color Theme Editor
+expect kind = themeEditor
+expect theme = Sample Night
+shot theme_import_restarted.png
+quit

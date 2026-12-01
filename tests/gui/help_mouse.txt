@@ -1,0 +1,23 @@
+# Mouse-only proof (scripts/gui-smoke.sh flow help_mouse): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on) on A.lean
+# of the fake blueprint project of tests/fixtures/blueprint/mkproj.sh, whose built site is tests/fixtures/web-site
+# (copied to _out/site/html-multi, so no build runs); IDEIL_DOCS points at a second copy standing in for the manual.
+# Blueprint ▸ Open serves the blueprint in process into a web tab; Help ▸ Documentation serves the manual under its
+# own key (a second server, another port: the blueprint's keeps running) into a second web tab; Move Tab to Other
+# Group puts the manual beside the blueprint (both toolbars drawn and named: web:*, web:2:*); Help ▸ Key Reference opens the key reference and its [×] closes it.
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps.
+resize 140 40
+wait 3000
+menu Blueprint Open
+wait 3000
+menu Help Documentation
+wait 3000
+shot help_mouse_docs.png
+menu View Move Tab to Other Group
+wait 2000
+expect targets ~ web:reload
+expect targets ~ web:2:reload
+shot help_mouse_side.png
+menu Help Key Reference
+wait 800
+shot help_mouse_keys.png
+quit

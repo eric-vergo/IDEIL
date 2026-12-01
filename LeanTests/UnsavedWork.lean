@@ -1,0 +1,341 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import IdeilGui.Stub
+import IdeilGui.Loop
+import Ideil.Project.Recovery
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
+
+/-!
+# Unsaved work is never lost without a word
+
+Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
+
+1. **Quit** (pure): the dialog for unsaved tabs that got no recovery copy (`State.uncopiedQuit`):
+   it names those tabs, keeps the other copies, and a quit from it goes on; a new quit command
+   or the close button checks again. While copies are on but cannot be written, the quit also
+   names the Scratchpad's unrun input (`State.scratchUnkept`), alone when no tab is unsaved; not
+   a page's code, not with copies off by choice.
+2. **Restore of a file that no longer reads as text** (`State.applyBackups`): a fresh tab knows
+   the file exists and has no modification time of it, so a save asks Overwrite / Revert / Cancel
+   (`Document.save` on a real file gives `changedOnDisk`); a tab that failed to load its file is
+   never given the copy's text, and the copy is kept; File ▸ Restore from Recovery Copy refuses
+   such a tab.
+3. **Delete in the Explorer** (`State.treeDeleteDialog`): a file or folder with unsaved tabs under
+   it gets VS Code's question, with Cancel selected; a clean one the usual question.
+4. **The shell** (the GUI loop on the stub backend): a copy write that fails (the stand-in
+   `TestHooks.durableStandIn`) is said once, `backupsOn` goes off and the quit key asks; a write
+   that succeeds again brings the quit without a prompt back; a file whose name cannot name a
+   copy is named once and the quit asks about it alone, its neighbour's copy kept; a start on a
+   file that no longer reads as text keeps that file's copy; the Scratchpad's input without a
+   current copy is among the uncopied (`uncopied`), after the tabs.
+5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
+
+The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
+a trailing blank, a text over the copy limit, the restore cases, the Explorer delete) are
+`tests/pty/test_unsaved_work.py`; the GUI's quit is `tests/gui/app-flows.sh hotexit-quit`.
+-/
+
+namespace LeanTests.UnsavedWork
+
+open Ideil.UI Ideil.Core Ideil.Term LeanTests.Support IdeilGui
+
+/-- A state with the text tabs `docs` (the first active) under the root `/p`, copies writable. -/
+def stateWith (docs : Array EditorDoc) : State :=
+  { docs, active := 0, tree := { root := "/p", cwd := "/p" }, backupsOn := true,
+    recoveryOn := true }
+
+/-- A tab of the file `path` holding `text` as loaded from disk at `mtime`, `dirty` or not. -/
+def diskTab (path text : String) (dirty : Bool := false) : EditorDoc :=
+  let (buf, nl) := Document.parse text
+  ({ buf, doc := { path, finalNewline := nl, existed := true, mtime := some (1, 0), dirty } } :
+    EditorDoc).withLang
+
+/-! ## 1. Quit -/
+
+/-- The dialog for tabs without a copy, and how a quit goes on from it. -/
+def quitChecks (check : Check) : IO Unit := do
+  let s := stateWith #[diskTab "/p/A.lean" "a\n" true, diskTab "/p/B.lean " "b\n" true]
+  let q := s.uncopiedQuit #[("B.lean ", "its path begins or ends with a blank")]
+  let d := q.dialog?.getD default
+  check "quit: the dialog names only the tab without a copy, and why"
+    (d.title == "Quit" && d.body == #["No recovery copy could be written for B.lean .",
+      "B.lean : its path begins or ends with a blank.",
+      "Your changes will be lost if you don't save them."]) s!"{d.body}"
+  check "quit: Save All, Discard, Cancel; Ctrl-S saves, Ctrl-Q discards"
+    (d.buttons.map (·.1) == #["Save All", "Discard", "Cancel"] &&
+      d.keys == #[(.ctrl 's', 0), (.ctrl 'q', 1)]) ""
+  check "quit: the message line says it too"
+    (q.message.startsWith "No recovery copy of B.lean . Ctrl-Q again discards") q.message
+  check "quit: the quit is asked once and keeps the other copies"
+    (q.mode == .confirmQuit && q.quitKeeps && q.quitUncopiedAsked) ""
+  let (q2, c2) := update q (.key (.ctrl 'q') {})
+  check "quit: Ctrl-Q in it quits, still not checking again"
+    (c2.contains .quit && q2.quitUncopiedAsked && q2.quitKeeps) ""
+  let (q3, c3) := update q (.key .esc {})
+  check "unsaved work: Esc at the quit dialog stays in the editor"
+      (!c3.contains .quit && q3.dialog?.isNone) ""
+  let (q4, c4) := Command.quit.run q3
+  check "quit: a new quit command checks the copies again"
+    (c4.contains .quit && !q4.quitUncopiedAsked) ""
+  let (q5, c5) := update q .closeRequest
+  check "quit: the close button checks the copies again"
+    (c5.contains .quit && !q5.quitUncopiedAsked && q5.quitKeeps) ""
+  let (q6, c6) := Command.quit.run { s with backupsOn := false }
+  check "quit: when copies cannot be written now, the quit asks about every unsaved tab"
+    (!c6.contains .quit && q6.message.startsWith "Unsaved changes in A.lean, B.lean ") q6.message
+  -- the Scratchpad's unrun input: named when copies are on but cannot be written now
+  let typed := { s.scratch with input := "#eval 6 * 7" }
+  let (q7, c7) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n" true] with backupsOn := false, scratch := typed }
+  check "quit: copies cannot be written: the Scratchpad's input is named after the tabs"
+    (!c7.contains .quit &&
+      q7.message.startsWith "Unsaved changes in A.lean, the Scratchpad's input." &&
+      (q7.dialog?.map (·.body[0]!)) == some "Unsaved changes in A.lean, the Scratchpad's input.")
+    q7.message
+  let (q8, c8) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with backupsOn := false, scratch := typed }
+  check "quit: … and asked about alone when no tab is unsaved"
+    (!c8.contains .quit && q8.mode == .confirmQuit &&
+      (q8.dialog?.map (·.buttons.map (·.1))) == some #["Save All", "Discard", "Cancel"] &&
+      q8.message.startsWith "Unsaved changes in the Scratchpad's input.") q8.message
+  let (_, c9) := update q8 (.key (.ctrl 'q') {})
+  check "quit: … whose Discard quits" (c9.contains .quit) ""
+  let (_, c10) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with scratch := typed }
+  check "quit: copies writable: no question for the Scratchpad (its copy is written)"
+    (c10.contains .quit) ""
+  let (_, c11) := Command.quit.run { stateWith #[diskTab "/p/A.lean" "a\n"] with
+    backupsOn := false, scratch := { typed with fromPage := true } }
+  check "quit: a page's code in the Scratchpad is not asked about (no copy keeps it)"
+    (c11.contains .quit) ""
+  let (_, c12) := Command.quit.run { stateWith #[diskTab "/p/A.lean" "a\n"] with
+    backupsOn := false, recoveryOn := false, scratch := typed }
+  check "quit: copies off by choice: the Scratchpad is not asked about, as before"
+    (c12.contains .quit) ""
+  let (_, c13) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with backupsOn := false }
+  check "quit: an empty Scratchpad is not asked about" (c13.contains .quit) ""
+
+/-! ## 2. Restore of a file that no longer reads as text -/
+
+/-- A file copy of `/p/A.lean` made against the modification time `(1, 0)`. -/
+def copyA : Backup :=
+  { kind := .file, path := "/p/A.lean", root := "/p", mtime := some (1, 0), text := "mine\n" }
+
+/-- The restore cases, pure and against a real file. -/
+def restoreChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let it : RestoreItem := { backup := copyA, copy := "/r/a", disk := none,
+                            diskMtime := some (9, 0), stamp := "14:32" }
+  let r := (stateWith #[diskTab "/p/B.lean" "b\n"]).applyBackups #[it] #[]
+  let tab := (r.docs.find? (·.doc.path.toString == "/p/A.lean")).getD default
+  check "restore: an unreadable file's copy opens a tab that knows the file exists"
+    (tab.buf.lines == #["mine"] && tab.doc.dirty && tab.doc.existed && tab.doc.mtime.isNone &&
+      tab.doc.loadError.isNone) s!"{tab.doc.existed} {tab.doc.mtime}"
+  check "restore: its notice says the file no longer reads as text"
+    ((tab.restored.getD "").endsWith
+      "the file on disk can no longer be read as text (a save asks before overwriting it)")
+    s!"{tab.restored}"
+  -- a save of that tab over a real file that is not UTF-8 asks first
+  let f := tmp / "a.lean"
+  IO.FS.writeBinFile f (ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a])
+  let res ← Document.save { tab.doc with path := f } tab.buf
+  check "restore: a save asks before overwriting the file (changed on disk)"
+    (match res with | .changedOnDisk _ => true | _ => false) ""
+  check "restore: the file on disk is untouched"
+    ((← IO.FS.readBinFile f) == ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a]) ""
+  -- a tab that failed to load its file is never given the copy's text
+  let bad : EditorDoc := { (diskTab "/p/A.lean" "") with
+    doc := { path := "/p/A.lean", existed := true, loadError := some "not valid UTF-8 text" } }
+  let r2 := (stateWith #[bad]).applyBackups #[{ it with diskMtime := some (9, 0) }] #[]
+  check "restore: a tab that failed to load keeps its empty, unmodified buffer"
+    (r2.cur.buf.lines == #[""] && !r2.cur.doc.dirty && r2.cur.restored.isNone) ""
+  check "restore: the copy is not handed to the shell (so it is never removed)"
+    r2.restoredCopies.isEmpty s!"{r2.restoredCopies}"
+  check "restore: the message says the copy is kept"
+    ((r2.message.splitOn "the recovery copy of A.lean is kept, not restored").length > 1)
+    r2.message
+  let (r3, _) := (stateWith #[bad]).restoreRecovery "/p/A.lean" (some "mine\n")
+  check "restore: File > Restore from Recovery Copy refuses a tab that failed to load"
+    (r3.cur.buf.lines == #[""] && !r3.cur.doc.dirty &&
+      (r3.message.splitOn "its recovery copy is kept").length > 1) r3.message
+
+/-! ## 3. Delete in the Explorer -/
+
+/-- The delete dialogs with and without unsaved tabs under the path. -/
+def deleteChecks (check : Check) : IO Unit := do
+  let s : State := { stateWith #[diskTab "/p/d/a.lean" "a\n" true, diskTab "/p/d/b.lean" "b\n" true,
+                       diskTab "/p/c.lean" "c\n"] with trashOn := true }
+  let body (st : State) : Array String := (st.dialog?.map (·.body)).getD #[]
+  let file := s.treeDeleteDialog "/p/d/a.lean" false
+  check "delete: a file with unsaved changes gets VS Code's question"
+    (body file == #["You are deleting a.lean with unsaved changes. Do you want to continue?",
+      "Your changes will be lost if you don't save them."]) s!"{body file}"
+  let d := file.dialog?.getD default
+  check "delete: Move to Trash or Cancel, Cancel selected"
+    (d.buttons == #[("Move to Trash", .deletePath "/p/d/a.lean" true), ("Cancel", .cancel)] &&
+      d.sel == 1) ""
+  let folder := s.treeDeleteDialog "/p/d" true
+  check "delete: a folder counts its unsaved files"
+    ((body folder)[0]! ==
+      "You are deleting a folder d with unsaved changes in 2 files. Do you want to continue?")
+    s!"{body folder}"
+  let one := { s with docs := #[diskTab "/p/d/a.lean" "a\n" true] }.treeDeleteDialog "/p/d" true
+  check "delete: … one file"
+    ((body one)[0]! ==
+      "You are deleting a folder d with unsaved changes in 1 file. Do you want to continue?")
+    s!"{body one}"
+  let perm := { s with trashOn := false }.treeDeleteDialog "/p/d/a.lean" false
+  check "delete: without a Trash the button is Delete"
+    ((perm.dialog?.map (·.buttons)) ==
+      some #[("Delete", .deletePath "/p/d/a.lean" false), ("Cancel", .cancel)]) ""
+  let clean := s.treeDeleteDialog "/p/c.lean" false
+  check "delete: a clean file gets the usual question"
+    (body clean == #["Are you sure you want to delete 'c.lean'?",
+      "You can restore this file from the Trash."]) s!"{body clean}"
+  let (cancelled, cmds) := update file (.key .esc {})
+  check "delete: Cancel keeps the tab and its changes"
+    (cmds.isEmpty && cancelled.dialog?.isNone && cancelled.docs.size == 3 &&
+      cancelled.docs.all (fun d => d.doc.path.toString != "/p/d/a.lean" || d.doc.dirty)) ""
+
+/-! ## 4. The shell -/
+
+/-- Run one step of the stub GUI loop with the keys `ks` pressed; `none` when it quit. -/
+def stepKeys (tr : Stub.Rec) (sh : Shell) (ks : Array Key := #[]) : IO (Option Shell) := do
+  tr.keys.set ks
+  step (Stub.backend tr) {} sh
+
+/-- A step that makes the copies due, then waits for their writes and notes the results. -/
+def stepCopies (tr : Stub.Rec) (sh : Shell) : IO (Option Shell) := do
+  let some sh ← stepKeys tr { sh with recoverDue := some 0 } | return none
+  waitRecoveryWrites
+  stepKeys tr sh
+
+/-- Failed writes, a name that cannot name a copy, a start on a file that is not text. -/
+def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  copyReports.set #[]
+  copyOutcomes.set {}
+  try
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    let a := proj / "a.lean"
+    IO.FS.writeFile a "def a := 1\n"
+    -- the copy write fails (a stand-in for a full disk at the flush)
+    Ideil.Rt.TestHooks.durableStandIn.set (some fun s =>
+      if s == "data" then throw (IO.userError "stand-in: no space left on device") else pure ())
+    let st0 ← initialState #[a] "" 60 12
+    check "shell: copies can be written at the start" (st0.backupsOn && st0.recoveryOn) ""
+    let tr ← Stub.new 60 12
+    let some sh ← stepKeys tr { st := st0 } | check "shell: first step" false ""; return
+    let some sh ← stepKeys tr sh #[.char 'x'] | check "shell: edit" false ""; return
+    let some sh ← stepCopies tr sh | check "shell: copies due" false ""; return
+    check "shell: a failed write is said on the message line"
+      (sh.st.message.startsWith "Recovery copies cannot be written (stand-in: no space left")
+      sh.st.message
+    check "shell: … and copies cannot be written now" (!sh.st.backupsOn) ""
+    let some sh ← stepKeys tr { sh with st := sh.st.clearMessage } #[.char 'y']
+      | check "shell: edit 2" false ""; return
+    let some sh ← stepCopies tr sh | check "shell: copies due 2" false ""; return
+    check "shell: a second failure is not said again" (sh.st.message.isEmpty) sh.st.message
+    let some sh ← stepKeys tr sh #[.ctrl 'q'] | check "shell: the quit key asked" false ""; return
+    check "shell: the quit key asks, naming the unsaved tab"
+      (sh.st.mode == .confirmQuit && sh.st.message.startsWith "Unsaved changes in a.lean")
+      sh.st.message
+    let some sh ← stepKeys tr sh #[.esc] | check "shell: cancel" false ""; return
+    -- the Scratchpad's input with copies still failing: `uncopied` names it after the tab
+    let typedIn := { sh.st.scratch with input := "#eval 6 * 7" }
+    let sh := { sh with st := { sh.st with scratch := typedIn } }
+    let sh ← keepCopies sh
+    let names := (← uncopied sh.st).map (·.name)
+    check "shell: the Scratchpad's input without a current copy is among the uncopied"
+      (names == #["a.lean", "the Scratchpad's input"]) s!"{names}"
+    let sh := { sh with st := { sh.st with scratch := { sh.st.scratch with input := "" } } }
+    -- the disk has room again: the next write succeeds, the quit keeps the copy
+    Ideil.Rt.TestHooks.durableStandIn.set none
+    let some sh ← stepKeys tr sh #[.char 'z'] | check "shell: edit 3" false ""; return
+    let some sh ← stepCopies tr sh | check "shell: copies due 3" false ""; return
+    check "shell: a write that succeeds makes copies writable again" sh.st.backupsOn ""
+    let r ← stepKeys tr sh #[.ctrl 'q']
+    check "shell: … and the quit key quits at once, the copy kept"
+      (r.isNone && (← Ideil.Project.Recovery.scan rdir).size == 1) ""
+    -- a file whose name cannot name a copy (a trailing blank), beside one that can
+    let b := proj / "b.lean "
+    IO.FS.writeFile b "def b := 1\n"
+    copyReports.set #[]
+    let st1 ← initialState #[a, b] "" 60 12
+    let some sh ← stepKeys tr { st := st1 } | check "shell: second start" false ""; return
+    let some sh ← stepKeys tr sh #[.char 'q'] | check "shell: edit a" false ""; return
+    let st := (sh.st.switchTab 1).1
+    let some sh ← stepKeys tr { sh with st } #[.char 'w'] | check "shell: edit b" false ""; return
+    let some sh ← stepCopies tr sh | check "shell: copies due 4" false ""; return
+    check "shell: the tab that can have no copy is named once, with why"
+      (sh.st.message == "No recovery copy of b.lean : its path begins or ends with a blank; \
+        a quit asks before discarding its changes") sh.st.message
+    let some sh ← stepKeys tr sh #[.ctrl 'q'] | check "shell: the quit asked" false ""; return
+    check "shell: the quit asks about that tab alone"
+      (sh.st.mode == .confirmQuit && (sh.st.dialog?.map (·.body[0]!)) ==
+        some "No recovery copy could be written for b.lean .")
+      s!"{sh.st.dialog?.map (·.body)}"
+    let r ← stepKeys tr sh #[.ctrl 'q']
+    let texts := (← Ideil.Project.Recovery.scan rdir).map fun (_, c) =>
+      (c.toOption.map Backup.text).getD "?"
+    check "shell: Discard quits; the other tab's copy is kept with its text"
+      (r.isNone && texts == #["xyzqdef a := 1\n"]) s!"{texts}"
+    -- a start on a file that no longer reads as text keeps that file's copy
+    IO.FS.writeBinFile a (ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a])
+    let st2 ← initialState #[a] "" 60 12
+    check "shell: a start on a file that is not text leaves its tab empty and unmodified"
+      (st2.cur.doc.loadError.isSome && !st2.cur.doc.dirty) st2.message
+    let some sh ← stepKeys tr { st := st2 } | check "shell: third start" false ""; return
+    let some sh ← stepCopies tr sh | check "shell: copies due 5" false ""; return
+    check "shell: … and its copy is still there after the copies were synced"
+      ((← Ideil.Project.Recovery.scan rdir).size == 1) ""
+    let r ← stepKeys tr sh #[.ctrl 'q']
+    check "shell: … also after a quit" (r.isNone && (← Ideil.Project.Recovery.scan rdir).size == 1)
+      ""
+  finally
+    Ideil.Rt.TestHooks.durableStandIn.set none
+    Ideil.Project.Recovery.dirOverride.set saved
+
+/-! ## 5. A start reads the headers of other workspaces' copies only -/
+
+/-- `Recovery.loadFor` reads a copy of another root no further than its header; a copy without a
+header is still refused and set aside. -/
+def loadChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    IO.FS.createDirAll rdir
+    let mine : Backup := { kind := .scratch, root := "/p", text := "#eval 1" }
+    let other : Backup := { kind := .scratch, root := "/elsewhere", text := "#eval 2" }
+    -- another root's copy whose text is cut short: only a full read would notice
+    IO.FS.writeFile (rdir / "1-other") (other.encode.dropEnd 2).toString
+    IO.FS.writeFile (rdir / "2-mine") mine.encode
+    IO.FS.writeFile (rdir / "3-junk") "no header at all"
+    check "load: the header names the root"
+      ((Backup.headerRoot other.encode.toUTF8).toOption == some "/elsewhere") ""
+    let (items, bad) ← Ideil.Project.Recovery.loadFor "/p"
+    let names := ((← rdir.readDir).map (·.fileName)).qsort (· < ·)
+    check "load: the root's copy is read, another root's is left alone, junk is set aside"
+      (items.map (·.backup.text) == #["#eval 1"] && bad.size == 1 &&
+        names == #["1-other", "2-mine", "3-junk.bad"]) s!"{names} {bad}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
+/-- Every check of this file. -/
+def run (check : Check) : IO Unit := do
+  quitChecks check
+  restoreChecks check
+  deleteChecks check
+  shellChecks check
+  loadChecks check
+
+end LeanTests.UnsavedWork

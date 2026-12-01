@@ -1,7 +1,14 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
+import Ideil.UI.Chrome  -- the OUTLINE section under the tree (the wheel's deepest position)
+import Ideil.UI.Chrome
+import Ideil.UI.FileTree
 
 /-!
-# Sidebar file tree and quick open: the reducer side (WP2-P6)
+# Sidebar file tree and quick open: the reducer side
 
 Keys and mouse in the focused sidebar, the `.app` answers of the shell's jobs
 (`dirLoaded`, `treeScanned`), quick open's file candidates, and the sidebar commands
@@ -16,15 +23,17 @@ open Ideil.Core Ideil.Term
 namespace State
 
 /-- A document path as the tree sees it (absolute, normalised). -/
-def absPath (s : State) (p : System.FilePath) : System.FilePath := FileTree.absOf s.tree.cwd p
+def absPath (s : State) (p : System.FilePath) : System.FilePath := Path.absOf p s.tree.cwd
 
 /-- Rows the sidebar shows (a large window while it is hidden). -/
 def treeHeight (s : State) : Nat :=
   let h := (layout s).sidebar.h
   if h == 0 then 1000 else h
 
+/-- The listing jobs for the directories `ps`. -/
 def listCmds (ps : Array System.FilePath) : Array Cmd := ps.map fun p => .io (.listDir p)
 
+/-- `s` with the tree of `r` and the listing jobs for the directories it still needs. -/
 def withTree (s : State) (r : FileTree × Array System.FilePath) : State × Array Cmd :=
   ({ s with tree := r.1 }, listCmds r.2)
 
@@ -40,10 +49,12 @@ def treeKick (s : State) : State × Array Cmd :=
 /-- Open `p` in a tab, or focus the tab that already shows it; the focus goes to the editor. -/
 def openPath (s : State) (p : System.FilePath) : State × Array Cmd :=
   let p := s.absPath p
-  -- round 4 C4: a file open in the other group focuses that group
+  -- a file open in the other group focuses that group
   let (s, c0) := s.toGroupWith fun d => s.absPath d.doc.path == p
   match s.docs.findIdx? (fun d => s.absPath d.doc.path == p) with
-  | some i => if i == s.active then ({ s with focus := .editor }, c0) else let (a, b) := s.switchTab i; (a, c0 ++ b)
+  | some i =>
+    if i == s.active then
+      ({ s with focus := .editor }, c0) else let (a, b) := s.switchTab i; (a, c0 ++ b)
   | none => (s, #[.openFile p])
 
 /-- Select the active document's row, expanding (and listing) its ancestors. -/
@@ -53,6 +64,7 @@ def revealActive (s : State) : State × Array Cmd :=
   let (s, c1) := s.withTree (s.tree.expandPath (s.absPath s.doc.path) s.treeHeight)
   (s, c0 ++ c1)
 
+/-- `s` with tree row `i` selected and scrolled into view. -/
 def setTreeSel (s : State) (i : Nat) : State :=
   { s with tree := { s.tree with sel := i }.fixScroll s.treeHeight }
 
@@ -65,7 +77,8 @@ def treeActivate (s : State) (right : Bool := false) : State × Array Cmd :=
     if r.node.isDir then
       if right && r.node.expanded then
         -- already open: Right moves to the first child
-        if (r.node.children.getD #[]).isEmpty then (s, #[]) else (s.setTreeSel (s.tree.sel + 1), #[])
+        if (r.node.children.getD #[]).isEmpty then
+          (s, #[]) else (s.setTreeSel (s.tree.sel + 1), #[])
       else s.withTree (s.tree.toggle s.tree.sel)
     else s.openPath r.path
 
@@ -104,6 +117,25 @@ def treeKey (s : State) (k : Key) : Option (State × Array Cmd) :=
     | none => some (s, #[])
   | _ => none
 
+/-- The tree's view in points with pixel chrome, `(top, bottom)`: from under the side bar's title
+to the side bar card's bottom less the OUTLINE section; `none` without pixel geometry. -/
+def treeView (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let p ← l.px
+  let orc := Chrome.outlineRect s l
+  let outl := if orc.isEmpty then 0 else FileTree.headerPt + (orc.h - 1) * VsM.rowH
+  let top := p.sidebar.y + 1 + VsM.paneTitleH
+  let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+  -- the OUTLINE section's height in points, when its sash set one
+  if let some t := s.outlineTopPt? l then return (top, max top t)
+  return (top, max top (bottom - min bottom outl))
+
+/-- The tree's deepest position with pixel chrome, as `(row, points into it)`: the last row at the
+bottom of the tree's view (`treeView`), as VS Code's tree ends; `none` without pixel geometry. -/
+def treeDeepest (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let (top, bottom) ← s.treeView l
+  let rs := s.tree.rows
+  return RowScroll.maxOf (FileTree.rowPt rs) rs.size (bottom - top)
+
 /-- Mouse over the sidebar: a left press on a row selects it and acts like Enter (directories
 toggle, files open); the wheel scrolls the rows. `none`: not ours (the border drag and the
 other panes stay with `mouseEvent`). -/
@@ -115,28 +147,50 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match m.kind with
     | .press =>
       if m.button != .left then none else
-      let i := s.tree.scroll + (m.row - l.sidebar.y)
+      -- the drawn row (the row shown in part under the last whole one: `Mouse.nextRow`)
+      let i := s.tree.scroll + (m.row - l.sidebar.y) + m.nextRow
       let s := { s with focus := .sidebar }
-      -- F-1 (W1 open issue): no folder open: the first row's `[Open Folder…]`
+      -- no folder open: the first row's `[Open Folder…]`
       if s.tree.root.toString.isEmpty && m.row == l.sidebar.y &&
           m.col < l.sidebar.x + 1 + FileTree.openFolderButton.length then
-        -- (as `openFolderPick`, starting in the folder IDEIL was started in)
-        some (s, #[.io (.pickPath .folder (if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd))]) else
+        -- (as `openFolderPick`, starting in the folder IDEiL was started in)
+        some
+          (s,
+            #[.io
+              (.pickPath .folder (if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd))]) else
       if i < s.tree.rows.size then
-        some ({ s with tree := { s.tree with sel := i } }.treeActivate)
+        let (s', cs) := { s with tree := { s.tree with sel := i } }.treeActivate
+        -- a single press on a file opens it with the focus kept in the tree (VS
+        -- Code); a double press (its second press) moves the focus to the editor
+        match s.tree.rows[i]? with
+        | some r =>
+          if r.node.isDir || m.clicks != 1 then some ({ s' with treeFocusFor := none }, cs) else
+          some
+            ({ s' with focus := .sidebar,
+                       treeFocusFor := if cs.isEmpty then none else some (s.absPath r.path) }, cs)
+        | none => some (s', cs)
       else some (s, #[])
     | .wheelUp | .wheelDown =>
-      let n := s.tree.rows.size
+      let rs := s.tree.rows
+      let n := rs.size
       let mx := n - min n l.sidebar.h
-      let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
-      some ({ s with tree := { s.tree with scroll := stepBy d s.tree.scroll mx } }, #[])
+      -- with pixel chrome by points over the rows' heights (VS Code's tree scrolls by pixels),
+      -- in the terminal by rows
+      if s.pxGeom.isSome then
+        let (d, s) := s.wheelRows .tree m Wheel.unitsPerPt
+        let (mx, mxSub) := (s.treeDeepest l).getD (mx, 0)
+        let (scroll, scrollSub) :=
+          RowScroll.move (FileTree.rowPt rs) mx s.tree.scroll s.tree.scrollSub d mxSub
+        some ({ s with tree := { s.tree with scroll, scrollSub } }, #[]) else
+      let (d, s) := s.wheelRows .tree m (s.wheelUnit (some VsM.rowH))
+      some ({ s with tree := { s.tree with scroll := wheelTo s.tree.scroll d mx } }, #[])
     | _ => none
   | _ => none
 
-/-! ## Quick open -/
+/-! ### Quick open -/
 
 /-- Label of a file in quick open: relative to the tree root when inside it. -/
-def quickLabel (s : State) (p : System.FilePath) : String := FileTree.relTo s.tree.root p
+def quickLabel (s : State) (p : System.FilePath) : String := Path.relToOr p s.tree.root
 
 /-- Quick open candidates: the open tabs, then the workspace scan without them. -/
 def fileItems (s : State) : Array PickItem := Id.run do
@@ -161,7 +215,8 @@ def updateQuickFiles (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if !q.quickOpen then s else
-    let q' := { q with files := s.fileItems, recent := s.recentItems, scanning := s.scanPending }.refresh
+    let q' :=
+      { q with files := s.fileItems, recent := s.recentItems, scanning := s.scanPending }.refresh
     { s with overlay := some (.quickPick q') }
   | _ => s
 
@@ -179,37 +234,46 @@ def openQuickOpen (s : State) (query : String := "") : State × Array Cmd :=
 def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
   if q.effMode != .files then (s, #[]) else
   let (s, cs) := s.requestScan (force := true)
-  ({ s with message := "Rescanning the workspace" }.updateQuickFiles, cs)
+  ((s.withMessage "Rescanning the workspace").updateQuickFiles, cs)
 
-/-! ## Shell answers -/
+/-! ### Shell answers -/
 
-/-- F1b: "File: Restore from Recovery Copy" got its answer: the buffer of `p`'s tab (when it
-is the active one) becomes the recovery copy's text, as one undoable edit (dirty). -/
+/-- "File: Restore from Recovery Copy" got its answer: the buffer of `p`'s tab (when it
+is the active one) becomes the recovery copy's text (its line breaks of any kind end lines), as
+one undoable edit (dirty). Never into a tab that failed to load its file: that tab cannot be
+saved, so the copy stays where it is. -/
 def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
-  match t with
-  | none => ({ s with message := s!"No recovery copy for {name}" }, #[])
-  | some text =>
-    let (nb, _) := Document.parse (Document.toLf s.doc.crlf text)
-    if nb.lines == s.buf.lines then
-      ({ s with message := s!"The recovery copy of {name} matches the buffer" }, #[])
+  match t, s.doc.loadError with
+  | none, _ => s.say s!"No recovery copy for {name}"
+  | some _, some e =>
+    s.say s!"{name} could not be read ({e}), so its tab cannot be saved; its recovery copy \
+      is kept"
+  | some text, none =>
+    -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
+    -- as a paste's do; no line keeps a carriage return
+    let (nb, _) := Document.parse ((text.replace "\r\n" "\n").replace "\r" "\n")
+    if Ideil.Core.sameLines nb.lines s.buf.lines then
+      s.say s!"The recovery copy of {name} matches the buffer"
     else
       let cur := s.buf.cur
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
-      ({ s' with message := s!"Restored {name} from {name}.ideil-recover (Ctrl-S saves, Ctrl-Z undoes)" }, cs)
+      (s'.withMessage s!"Restored {name} from its recovery copy \
+        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
+        cs)
 
 /-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
   match m with
   | .dirLoaded p es => s.withTree (s.tree.setChildren p es s.treeHeight)
   | .treeScanned ps =>
-    ({ s with scan := some ps, scanPending := false, scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
-  | .recoveryLoaded p t => s.restoreRecovery p t  -- F1b
+    ({ s with scan := some ps, scanPending := false,
+              scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
+  | .recoveryLoaded p t => s.restoreRecovery p t
   | _ => (s, #[])
 
 /-- F5 in the sidebar: list every expanded directory again. -/
-
 def refreshTree (s : State) : State × Array Cmd := Id.run do
   if s.tree.root.toString.isEmpty then return (s, #[])
   let mut t := s.tree
@@ -220,7 +284,7 @@ def refreshTree (s : State) : State × Array Cmd := Id.run do
     ls := ls ++ l
   let (s, c) := { s with tree := t, message := "Sidebar refreshed" }.withTree (t, ls)
   let (s, c2) := s.treeKick
-  -- F-V (QA6-521): quick open's workspace list is scanned again too (files created outside)
+  -- quick open's workspace list is scanned again too (files created outside)
   let (s, c3) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
   return (s, c ++ c2 ++ c3)
 
@@ -229,7 +293,7 @@ def treeWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Arra
   if (layout s).sidebar.w == 0 then s.sidebarWidthBy d word else
   let cur := Layout.sidebarWidthFor s.prefs s.cols
   let w := max Layout.minSidebarWidth (min (s.cols / 2) (Int.toNat (Int.ofNat cur + d)))
-  ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[.redraw])
+  ({ s with prefs := { s.prefs with sidebarWidth := w } }.clampScroll, #[.redraw])
 
 end State
 
@@ -243,14 +307,16 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .revealInSidebar =>
     let s' := { s with prefs := { s.prefs with sidebar := true } }
     if (layout s').sidebar.w == 0 then
-      some ({ s with message := s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})" }, #[])
+      some (s.say s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})")
     else
       let (s', cs) := { s' with focus := .sidebar }.revealActive
       some (s', cs.push .redraw)
   | .focusNext | .focusPrev =>
     let s' := s.cycleFocus (c == .focusNext)
-    let c0 : Array Cmd := if s'.activeGroup != s.activeGroup then #[.docSwitched] else #[]  -- round 4 C4
-    some (if s'.focus == .sidebar && s.focus != .sidebar then let (a, b) := s'.revealActive; (a, c0 ++ b) else (s', c0))
+    let c0 : Array Cmd := if s'.activeGroup != s.activeGroup then #[.docSwitched] else #[]
+    some
+      (if s'.focus == .sidebar && s.focus !=
+        .sidebar then let (a, b) := s'.revealActive; (a, c0 ++ b) else (s', c0))
   | .sidebarNarrower => some (s.treeWidthBy (-2) (·.wordLeft))
   | .sidebarWider => some (s.treeWidthBy 2 (·.wordRight))
   | _ => none

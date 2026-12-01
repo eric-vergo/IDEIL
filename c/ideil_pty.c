@@ -1,6 +1,8 @@
-/* IDEIL pseudo-terminal shim (WP3-T1). Keep under 80 lines; every function listed in docs/PURITY.md.
-   openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ, poll(2). Policy (argv/env, PATH lookup, write
-   queue, EOF/EIO, close/kill) is in Ideil/Rt/Pty.lean. */
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * Pseudo-terminals for the integrated terminal: openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ,
+ * tcgetpgrp, poll(2); any thread. Policy (argv/env, PATH lookup, write queue, EOF/EIO, close/kill) is
+ * Lean (Ideil/Rt/Pty.lean). C: no Lean binding, and posix_spawn cannot give the child a controlling tty. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -26,7 +28,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg arg
   if (m < 0) goto fail;
   fcntl(m, F_SETFD, FD_CLOEXEC); fcntl(m, F_SETFL, O_NONBLOCK); /* a blocking write > 1 byte can block */
   if (grantpt(m) || unlockpt(m) || ptsname_r(m, buf, sizeof buf)) goto fail;
-  if ((s = open(buf, O_RDWR | O_NOCTTY)) < 0) goto fail;
+  if ((s = open(buf, O_RDWR | O_NOCTTY | O_CLOEXEC)) < 0) goto fail;  /* dup2 below clears it on 0-2 */
   ioctl(s, TIOCSWINSZ, &ws);
   struct termios t;
   if (tcgetattr(s, &t) == 0) { t.c_iflag |= IUTF8; t.c_cc[VERASE] = 0x7f; tcsetattr(s, TCSANOW, &t); }
@@ -34,7 +36,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg arg
   if (pid == 0) { /* child: async-signal-safe calls only */
     setsid(); ioctl(s, TIOCSCTTY, 0);
     dup2(s, 0); dup2(s, 1); dup2(s, 2);
-    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* F-1: s, m, IDEIL's own fds */
+    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* s, m, IDEiL's own fds */
     sigset_t none; sigemptyset(&none); sigprocmask(SIG_SETMASK, &none, NULL);
     int sigs[] = {SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGPIPE, SIGCHLD, SIGTSTP, SIGTTIN, SIGTTOU};
     for (size_t i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], SIG_DFL);
@@ -56,7 +58,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_resize(uint64_t fd, uint32_t cols, uint32_t r
   struct winsize ws = {.ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols};
   return ioctl((int)fd, TIOCSWINSZ, &ws) < 0 ? ERR(NULL) : OK(lean_box(0));
 }
-/* F-1 (QA6-121): the terminal's foreground process group (tcgetpgrp on the master), 0 on error */
+/* The terminal's foreground process group (tcgetpgrp on the master), 0 on error */
 LEAN_EXPORT lean_obj_res ideil_pty_fg(uint64_t fd, lean_obj_arg w) {
   pid_t g = tcgetpgrp((int)fd); return OK(lean_box_uint64(g < 0 ? 0 : (uint64_t)g)); }
 /* fds[i] = fd | (events << 32), events: 1 POLLIN, 2 POLLOUT; result bit i set when ready (HUP/ERR

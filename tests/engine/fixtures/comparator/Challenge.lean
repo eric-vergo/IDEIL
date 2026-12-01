@@ -1,4 +1,4 @@
-/-! Comparator fixture (WP3-U7): the Challenge. Statements only; the proofs are `sorry`. -/
+/-! Comparator fixture: the Challenge. Statements only; the proofs are `sorry`. -/
 
 def double (n : Nat) : Nat := n + n
 

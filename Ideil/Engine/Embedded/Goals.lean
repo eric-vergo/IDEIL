@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
@@ -7,18 +11,30 @@ import Ideil.Engine.Embedded.Spans
 # Embedded engine: structured goals
 
 `goalToPlain` is a clone of `Lean.Widget.goalToInteractive` that prints with
-`Meta.ppExpr` + `Format.pretty width` instead of tagged code at 120 columns,
+`Meta.ppExpr` + `Format.pretty` for the pane's `width` (each part at that width less its row's
+lead: `hypWidth`, `targetWidth`) instead of tagged code at 120 columns,
 and marks hypotheses/goals that are new in (`isInserted`) or gone after
-(`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals` (see
-docs/decisions/WP2-E1-goal-diff.md). `goalsStructuredAt` uses the same lookup
-as `goalsAt` (`findGoalsAt?`, then the term goal).
+(`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals`.
+`goalsStructuredAt` uses the same lookup as `goalsAt` (`findGoalsAt?`, then the
+term goal).
+
+## References
+
+* `docs/design/lean-features.md`: how goal changes are marked.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Meta Lean.Server
 
-/-- `e` printed at `width`, with its spans when `spans` (E2a; otherwise `#[]`). -/
+/-- The width a hypothesis type (and its `let` value) is printed at when the pane is `width`
+columns: the infoview draws it after `     <names> : ` (`Infoview.goalLines`). At least 20. -/
+def hypWidth (width namesLen : Nat) : Nat := max 20 (width - min width (namesLen + 8))
+
+/-- The width the target is printed at in a pane of `width` columns (after `     ⊢ `). -/
+def targetWidth (width : Nat) : Nat := max 20 (width - min width 7)
+
+/-- `e` printed at `width`, with its spans when `spans` (otherwise `#[]`). -/
 def ppAt (width : Nat) (spans : Bool) (e : Expr) : MetaM (String × Array (Array Span)) := do
   if spans then ppExprSpans e width else return ((← ppExpr e).pretty width, #[])
 
@@ -36,7 +52,7 @@ counterpart, or a term goal; then no hypothesis is marked). With `useAfter` a
 bundle is `isInserted` when one of its fvars is neither in `ctx₀` nor shares
 its user name with a hypothesis there (same name = mutated, e.g. `rw at`, not
 marked); without `useAfter` such a bundle is `isRemoved`. Like
-`Lean.Widget.diffHypothesesBundle`. With `spans` (E2a) the strings come from `ppExprSpans`
+`Lean.Widget.diffHypothesesBundle`. With `spans` the strings come from `ppExprSpans`
 (identical text) and `typeSpans`/`valueSpans` are filled. -/
 def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     (mvarId : MVarId) (spans : Bool := false) : MetaM Goal := do
@@ -50,8 +66,10 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
         | none => false
         | some ctx₀ => ids.any fun (n, fv) =>
           !ctx₀.contains fv && (ctx₀.findFromUserName? (.mkSimple n)).isNone
-      let (typeStr, typeSpans) ← ppAt width spans type
-      let v? ← value?.mapM (ppLetValue width tactic (spans := spans))
+      -- the pane's width less the row's lead, so the infoview never wraps a printed line again
+      let w := hypWidth width (" ".intercalate (ids.map Prod.fst).toList).length
+      let (typeStr, typeSpans) ← ppAt w spans type
+      let v? ← value?.mapM (ppLetValue w tactic (spans := spans))
       return {
         names := ids.map Prod.fst
         type := typeStr
@@ -71,7 +89,8 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     let mut prevType? : Option Expr := none
     let mut hyps : Array Hyp := #[]
     for localDecl in lctx do
-      if !ppAuxDecls && localDecl.isAuxDecl || !ppImplDetailHyps && localDecl.isImplementationDetail then
+      if !ppAuxDecls && localDecl.isAuxDecl ||
+          !ppImplDetailHyps && localDecl.isImplementationDetail then
         continue
       else
         match localDecl with
@@ -98,7 +117,7 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     let userName? := match mvarDecl.userName with
       | Name.anonymous => none
       | name => some <| toString name.eraseMacroScopes
-    let (type, typeSpans) ← ppAt width spans goalTp
+    let (type, typeSpans) ← ppAt (targetWidth width) spans goalTp
     return {
       userName?
       hyps
@@ -125,7 +144,8 @@ def tacticGoalsStructured (d : DocState) (hoverPos : String.Pos.Raw) (width time
       parents.any fun (g, ms) => g == before && ms.contains after
     let goals₀ := if useAfter then ti.goalsBefore else ti.goalsAfter
     let mctx₀ := if useAfter then ti.mctxBefore else ti.mctxAfter
-    let ci := if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
+    let ci :=
+      if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
     let gs := if useAfter then ti.goalsAfter else ti.goalsBefore
     let goals ← ci.runMetaM {} do
       gs.toArray.mapM fun g₁ => do
@@ -158,11 +178,12 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
   let lctx' := if ti.isBinder then i.lctx.pop else i.lctx
   let g ← ci.runMetaM lctx' do
     goalToPlain width none false (← Meta.mkFreshExprMVar ty).mvarId! spans
-  let termRange? := i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
+  let termRange? :=
+    i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
   return some { goals := #[g], isTermGoal := true, termRange? }
 
-/-- E1: no goals left and `pos` lies inside a declaration Lean tagged `goalsAccomplished`
-(a silent message logged on the whole declaration). -/
+/-- `g`, with `accomplished` set when no goals are left and `pos` lies inside a declaration Lean
+tagged `goalsAccomplished` (a silent message logged on the whole declaration). -/
 def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoals) :
     IO StructuredGoals := do
   unless g.goals.isEmpty do return g
@@ -172,6 +193,8 @@ def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoal
     s.tag? == some .goalsAccomplished && s.range.containsPos pos
   return { g with accomplished }
 
+/-- `Engine.goalsStructuredAt`: the tactic goals at `pos`, else the term goal there, printed at
+`width`; each step waits up to the goal timeout. -/
 def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) (spans : Bool := false) :
     IO (Option StructuredGoals) := do
   -- make sure the latest `update` has reached the processor

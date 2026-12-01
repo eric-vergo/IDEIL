@@ -1,0 +1,15 @@
+# The con-leche badge must not carry the previous tab's verdict over a tab switch (a
+# file with errors must not show `check: con-leche ✓`). A switch resets the kernel and check
+# badges (`check: -`) and re-runs the check for the new tab when it is clean.
+env IDEIL_ENGINE=embedded
+timeout 60
+write $TMP/a.lean def a : Nat := 1\n
+write $TMP/b.lean def b : Nat := "x"\n
+open $TMP/a.lean $TMP/b.lean 120x24
+expect_row -1 check: con-leche ✓
+key C-PgDn
+expect_row -1 b\.lean  \[2/2\].*check: - \|
+sleep 1500
+expect_row -1 b\.lean  \[2/2\].*check: - \|
+key C-PgUp
+expect_row -1 a\.lean  \[1/2\].*check: con-leche ✓

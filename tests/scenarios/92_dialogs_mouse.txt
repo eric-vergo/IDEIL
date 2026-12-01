@@ -1,0 +1,85 @@
+# The dialogs, the find bar's buttons, the key reference and the horizontal wheel by mouse in
+# the terminal (80x24; `click` is a 1-based SGR press + release, `raw` sends wheel reports). Geometry at
+# 80x24, 0-based (Dialog.rect / buttonCells, pinned by LeanTests/DialogsMouse.lean for the 140x40 GUI): the quit
+# dialog of q.lean is x 23..55, rows 9..12, buttons on row 11: [Save All] 25..34, [Discard] 36..44, [Cancel]
+# 46..53; the close dialog is x 25..54: [Save] 28..33, [Discard] 35..43, [Cancel] 45..52; the find bar is row
+# 21 with [↑] 63..65, [↓] 67..69, [Aa] 71..74, [×] 76..78; the key reference is x 9..69, rows 0..22, its [×]
+# at 65..67 on row 1.
+env IDEIL_ENGINE=off
+copy $FIXTURES/ok.lean $TMP/q.lean
+open $TMP/q.lean
+type x
+expect q\.lean\*
+# Ctrl-Q: the quit dialog over the editor, the message line as before; [Cancel] by mouse keeps the app
+key C-q
+expect Unsaved changes in q\.lean\. Ctrl-Q again discards, Ctrl-S saves all, Esc cancels
+expect_row 9 ┌─ Quit ─
+expect_row 10 Unsaved changes in q\.lean\.
+expect_row 11 \[Save All\] \[Discard\] \[Cancel\]
+expect_cell 12 55 data=┘
+click 48 12
+expect_not \[Save All\]
+expect_not Unsaved changes
+assert_alive
+# a press outside the dialog does nothing; Esc cancels as before
+key C-q
+expect \[Save All\]
+click 5 3
+expect \[Save All\]
+key Esc
+expect_not \[Save All\]
+# the find bar's buttons: [Aa] match case (7 → 6 matches of `p`), [↓] next, [×] closes (the
+# toggles [ab] [.*] sit between [Aa] and [×])
+key C-f
+type p
+expect_row -3 ^ Find:    p
+expect_row -3 1/7
+expect_row -3 \[↑\] \[↓\] \[Aa\] \[ab\] \[\.\*\] \[×\]
+click 63 22
+expect_row -3 1/6
+expect Match case: on
+click 59 22
+expect_row -3 2/6
+click 78 22
+expect_not Find:
+# the key reference: the wheel scrolls it (row 2 shows the 4th command, Redo), [×] closes it; a press
+# outside closes it too
+key F1
+type key ref
+key Enter
+expect IDEiL keys \(Esc closes
+expect_row 2 File: Save
+expect_row 1 \[×\]
+raw \e[<65;20;10M
+expect_row 2 Redo
+click 67 2
+expect_not IDEiL keys
+key F1
+type key ref
+key Enter
+expect IDEiL keys \(Esc closes
+click 3 10
+expect_not IDEiL keys
+expect q\.lean\*
+# Shift-wheel over the text (SGR 69 = shift + wheel down) and the horizontal wheel (SGR 66 = left): every
+# line fits the view, so nothing scrolls sideways (the bound is the widest line's end, as in VS Code; the
+# stub checks of LeanTests/Wheel.lean and DialogsMouse scroll a wide file)
+raw \e[<69;20;3M
+expect_row 0 ^   1  xtheorem t
+raw \e[<66;20;3M
+expect_row 0 ^   1  xtheorem t
+# Ctrl-W: the close dialog ([Save] [Discard] [Cancel]); [Cancel] keeps the tab, [Discard] closes it
+key C-w
+expect Unsaved changes in q\.lean\. Ctrl-W again closes, Esc cancels
+expect_row 11 \[Save\] \[Discard\] \[Cancel\]
+click 47 12
+expect_not \[Discard\]
+expect q\.lean\*
+key C-w
+expect \[Discard\]
+click 37 12
+expect_not \[Discard\]
+expect_not q\.lean\*
+# a clean editor quits at once
+key C-q
+wait_exit 0

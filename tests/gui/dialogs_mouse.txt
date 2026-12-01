@@ -1,0 +1,71 @@
+# Mouse-only proof (scripts/gui-smoke.sh r15): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# the embedded engine) on a copy of tests/fixtures/ok.lean. A click on line 8 then Edit ▸ Toggle Line Comment
+# makes the tab dirty; IDEiL ▸ Quit IDEiL shows the quit dialog `[Save All] [Discard] [Cancel]` (a click on
+# Cancel keeps the app); File ▸ Close Tab shows the close dialog `[Save] [Discard] [Cancel]` (Cancel); a
+# double click selects `p` and Edit ▸ Find opens the bar on it: next (`find.next`), match case (`find.case`),
+# close (`find.close`); Help ▸ Key Reference: the wheel scrolls it, its × (`help.close`) closes it; the pointer
+# resting on `hp` shows the hover box (embedded engine) and a click on its `Go to Definition` link jumps to the
+# binder. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named and text targets, each checked by an
+# `expect`; the same presses on the cell GUI's cells are replayed by LeanTests/DialogsMouse.lean. The final `quit`
+# presses the close button: the quit dialog comes up and the driver confirms it with Ctrl-Q, as a user would.
+resize 140 40
+wait 1500
+expect 60000 progress = idle
+mouse press @text:#eval_double
+mouse release @text:#eval_double
+expect cursor ~ 8:
+menu Edit Toggle Line Comment
+expect line ~ -- #eval
+expect dirty = true
+menu IDEiL Quit IDEiL
+expect overlay ~ dialog Quit
+wait 300
+shot dialogs_quit.png
+mouse press @dialog.button:Cancel
+mouse release @dialog.button:Cancel
+expect overlay = none
+menu File Close Tab
+expect overlay ~ dialog
+expect overlay ~ Discard
+wait 300
+shot dialogs_close.png
+mouse press @dialog.button:Cancel
+mouse release @dialog.button:Cancel
+expect overlay = none
+expect tab = ok.lean
+mouse press @text:p_q_: left 2
+mouse release @text:p_q_:
+expect cursor ~ 1:1
+menu Edit Find
+expect targets ~ find.next
+expect chrome ~ 1/7
+mouse press @find.next
+mouse release @find.next
+expect chrome ~ 2/7
+mouse press @find.case
+mouse release @find.case
+expect chrome ~ Match case: on
+wait 300
+shot dialogs_find.png
+mouse press @find.close
+mouse release @find.close
+expect targets !~ find.next
+menu Help Key Reference
+expect targets ~ help.close
+mouse wheel @help 2
+wait 300
+shot dialogs_help.png
+mouse press @help.close
+mouse release @help.close
+expect targets !~ help.close
+move @text:hp_:_p
+expect 20000 hovertext ~ hp
+expect targets ~ hover.link
+wait 300
+shot dialogs_hover.png
+mouse press @hover.link
+mouse release @hover.link
+expect cursor = 1:25
+wait 300
+shot dialogs_hover_jump.png
+quit

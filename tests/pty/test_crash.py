@@ -1,10 +1,28 @@
-"""WP-08 crash safety: fatal signals restore the terminal and write a recovery copy
-of a dirty buffer (QA1-01, QA1-03); the #eval / size guards pick the external engine.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations.
+
+A fatal signal must restore the terminal (canonical mode, echo, the main screen) and write a
+recovery copy of a dirty buffer into the settings folder's `recover/` (mode 0600, nothing beside the
+file); a clean buffer writes none. The terminal's stderr log is kept in the per-user temporary
+folder, never in the shared /tmp, and a link planted at its name is not followed; the same for the
+GUI's log (`IDEIL_GUI_STDERR=log`). With no settings folder (`IDEIL_HOME=off`, or no `HOME`) the
+recovery copies go to the per-user temporary folder (`<TMPDIR>/ideil-recover/`, never the shared
+/tmp): written, found again and restored after a kill, removed on save and on a clean quit, and a
+link planted at the folder's name is refused. A stack overflow in the embedded engine
+aborts the process but leaves the tty restored and the edit kept, and in the supervised engine ends
+only the worker. The `#eval` and size guards pick the external engine, and a runaway `#eval` is
+stopped by an engine restart (Ctrl-R) or by the supervisor replacing the stuck worker.
 
     python3 -m unittest discover -s tests/pty -p test_crash.py -v
+
+Python because the test drives the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -15,7 +33,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT  # noqa: E402
+from harness_py import App, ROOT, SCRATCH_HOME, copy_text, recovery_path  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -25,11 +43,17 @@ class RawLog(App):
     """App that also keeps every byte the child wrote."""
 
     def __init__(self, *a, **kw):
+        """Start the app (arguments as for App) and tee every byte it writes into `self.raw` as well
+        as the screen model.
+        """
         self.raw = bytearray()
         super().__init__(*a, **kw)
         feed = self.stream.feed
 
         def tee(data):
+            """Stream-feed wrapper: record the bytes in `self.raw`, then pass them to the pyte
+            stream.
+            """
             self.raw.extend(data)
             feed(data)
         self.stream.feed = tee
@@ -37,25 +61,35 @@ class RawLog(App):
 
 class CrashTest(unittest.TestCase):
     def setUp(self):
+        """Create the temporary directory and the list of started apps."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-crash-")
         self.apps = []
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def open(self, path, env, cols=100, rows=24):
+    def open(self, path, env, cols=100, rows=24, quiet_crash=False):
+        """Start a RawLog app on `path` with `env` plus IDEIL_RECOVERY=on and the settings folder
+        `<tmp>/home`, and wait for the title bar; `quiet_crash` as for `App`.
+        """
+        env = dict({"IDEIL_HOME": os.path.join(self.tmp, "home")}, **env)
         env = dict(env, IDEIL_RECOVERY="on")
-        a = RawLog(path, cols, rows, env=env)
+        a = RawLog(path, cols, rows, env=env, quiet_crash=quiet_crash)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def tty_flags(self, a):
+        """The local-mode flags (lflag) of the app's tty, read from its pty."""
         return termios.tcgetattr(a.proc.child_fd)[3]  # lflag
 
     def assert_restored(self, a):
+        """Assert that the tty is back in canonical mode with echo and that the output left the
+        alternate screen last.
+        """
         lflag = self.tty_flags(a)
         self.assertTrue(lflag & termios.ICANON, "tty left without ICANON")
         self.assertTrue(lflag & termios.ECHO, "tty left without ECHO")
@@ -63,6 +97,8 @@ class CrashTest(unittest.TestCase):
         self.assertGreater(raw.rfind(LEAVE_ALT), raw.rfind(b"\x1b[?1049h"), "alternate screen not left")
 
     def wait_dead(self, a, timeout=30):
+        """Wait up to `timeout` seconds for the app process to die; raises AssertionError otherwise.
+        """
         deadline = time.time() + timeout
         while a.proc.isalive():
             a.pump()
@@ -72,32 +108,48 @@ class CrashTest(unittest.TestCase):
         a.pump()
 
     def check_signal(self, sig):
-        path = os.path.join(self.tmp, "s.lean")
+        """Edit a file without saving, send the app `sig`, and check that it dies with the tty
+        restored, the recovery copy written in the settings folder (0600, nothing beside the
+        file), the file untouched and the unsaved text restored by the next start.
+        """
+        proj = os.path.join(self.tmp, "proj")
+        os.makedirs(proj)
+        path = os.path.join(proj, "s.lean")
         with open(path, "w") as f:
             f.write("def a := 1\n")
         a = self.open(path, {"IDEIL_ENGINE": "off"})
         self.assertFalse(self.tty_flags(a) & termios.ECHO)  # raw while running
         a.send_keys("-- unsaved")
         a.wait_for(r"s\.lean\*")
-        time.sleep(0.3)  # one tick: the recovery text is handed over after the keys
+        # the recovery text is handed over one tick after the keys; instead of a 0.3 s sleep
+        # (too short on a loaded machine), wait until a later key's effect is on screen: that tick came after
+        a.send_keys("<Left>")
+        a.wait_for(r"Ln 1, Col 10")
         a.signal(sig)
         self.wait_dead(a)
         self.assert_restored(a)
-        with open(path + ".ideil-recover") as f:
-            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
+        self.assertEqual(copy_text(copy), "-- unsaveddef a := 1\n")
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
+        self.assertEqual(sorted(os.listdir(proj)), ["s.lean"], "nothing beside the file")
         with open(path) as f:
             self.assertEqual(f.read(), "def a := 1\n")
-        # reported on the next open
+        # restored by the next start
         b = self.open(path, {"IDEIL_ENGINE": "off"})
-        b.wait_for(r"Recovery copy from a crash: s\.lean\.ideil-recover")
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"-- unsaveddef a := 1")
 
     def test_sigterm_restores_tty_and_recovers(self):
+        """SIGTERM restores the tty and writes a recovery copy of the dirty buffer."""
         self.check_signal(signal.SIGTERM)
 
     def test_sighup_restores_tty_and_recovers(self):
+        """SIGHUP restores the tty and writes a recovery copy of the dirty buffer."""
         self.check_signal(signal.SIGHUP)
 
     def test_clean_buffer_writes_no_recovery(self):
+        """A saved (clean) buffer writes no recovery copy when the app is killed with SIGTERM."""
         path = os.path.join(self.tmp, "c.lean")
         with open(path, "w") as f:
             f.write("def a := 1\n")
@@ -108,29 +160,36 @@ class CrashTest(unittest.TestCase):
         a.signal(signal.SIGTERM)
         self.wait_dead(a)
         self.assert_restored(a)
-        self.assertFalse(os.path.exists(path + ".ideil-recover"))
+        self.assertFalse(os.path.exists(
+            recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})))
 
     def test_embedded_stack_overflow_recovers(self):
-        """QA1-01 with the guard off: the overflow still aborts the process (Lean's
+        """With the guard off: the overflow still aborts the process (Lean's
         runtime aborts on stack overflow), but the tty is restored and the edit kept."""
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
-        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off"})
+        # it aborts on purpose: no report from the system's reporter
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off"},
+                      quiet_crash=True)
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
         self.wait_dead(a, timeout=60)
         self.assert_restored(a)
         raw = bytes(a.raw)
-        self.assertTrue(b"IDEIL crashed (details" in raw, "no crash notice")
-        # WP-13: the notice names this process's own log
+        self.assertTrue(b"IDEiL crashed (details" in raw, "no crash notice")
+        # The notice names this process's own log
         self.assertIn(b"ideil-stderr-%d.log" % a.pid, raw)
         # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
         self.assertLess(len(raw), 1000000)
-        with open(path + ".ideil-recover") as f:
-            self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
+        copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
+        self.assertIn(copy.encode(), raw, "the notice names the recovery copy")
+        self.assertTrue((copy_text(copy) or "").startswith("-- mine\n-- Fault fixture"))
 
     def test_eval_guard_uses_external(self):
-        # WP2-C: `external` is no longer the default; ask for it
+        """With IDEIL_EVAL_GUARD=external, a file containing `#eval` switches the embedded engine to
+        the external one and says so.
+        """
+        # `external` is not the default; ask for it
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
         a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "external"})
@@ -138,7 +197,7 @@ class CrashTest(unittest.TestCase):
         a.wait_for(r"\| external ")
 
     def test_eval_guard_default_warns(self):
-        """WP2-C: the default guard (`warn`) keeps the embedded engine and says so once."""
+        """The default guard (`warn`) keeps the embedded engine and says so once."""
         path = os.path.join(self.tmp, "ev.lean")
         with open(path, "w") as f:
             f.write("def x : Nat := 1\n#eval x\n")
@@ -148,7 +207,7 @@ class CrashTest(unittest.TestCase):
         a.wait_for(r"\| embedded ")
 
     def test_runaway_eval_stopped_by_restart(self):
-        """QA1-06: with the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
+        """With the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
         ends it (no spinning thread left behind)."""
         path = os.path.join(self.tmp, "loop.lean")
         with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
@@ -166,6 +225,7 @@ class CrashTest(unittest.TestCase):
         a.send_keys("<C-r>")
 
         def alive(p):
+            """Whether process `p` still exists (signal 0)."""
             try:
                 os.kill(p, 0)
                 return True
@@ -193,10 +253,11 @@ class CrashTest(unittest.TestCase):
         return total
 
     def workers(self, a):
-        return [p for p, c in a.descendants() if c == "ideil-engine"]
+        """PIDs of the app's `ideil-engine` worker processes."""
+        return a.engine_workers()
 
     def test_supervised_runaway_eval_stopped_by_restart(self):
-        """QA1-06 (E4b): under the default supervised engine a runaway #eval runs in the worker
+        """Under the default supervised engine a runaway #eval runs in the worker
         process. The default guard says nothing; deleting the #eval does not stop the loop
         (interpreted code never checks for cancellation), Ctrl-R kills the worker and starts a
         new one, and the CPU goes idle."""
@@ -213,15 +274,18 @@ class CrashTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(1.5)
-        # the loop spins (about one core)
+        # the loop spins: the status shows the elaboration at the `#eval` (line 9), and the worker
+        # uses 1 s of CPU time (within 20 s: a loaded machine gives it only part of a core)
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
         c0 = self.cpu_seconds(a)
-        time.sleep(2)
-        self.assertGreater(self.cpu_seconds(a) - c0, 1.0, "the #eval loop is not running")
+        deadline = time.time() + 20
+        while self.cpu_seconds(a) - c0 < 1.0:
+            self.assertLess(time.time(), deadline, "the #eval loop is not running")
+            time.sleep(0.2)
         # delete the #eval line (the last one): the old worker keeps spinning
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
-        a.wait_for(r"\| supervised ✓", timeout=30)
+        a.wait_for(r"\| supervised idle", timeout=30)
         a.send_keys("<C-r>")
         a.wait_for(r"Restarting engine")
         deadline = time.time() + 15
@@ -231,7 +295,7 @@ class CrashTest(unittest.TestCase):
                 break
             self.assertLess(time.time(), deadline, "worker not replaced: old %r now %r" % (old, new))
             time.sleep(0.2)
-        a.wait_for(r"\| supervised ✓", timeout=30)
+        a.wait_for(r"\| supervised idle", timeout=30)
         time.sleep(1)
         c0 = self.cpu_seconds(a)
         time.sleep(3)
@@ -241,30 +305,44 @@ class CrashTest(unittest.TestCase):
         self.assertTrue(a.proc.isalive())
 
     def test_supervised_deleted_runaway_eval_respawns(self):
-        """QA6-208 (F-2): deleting a runaway #eval leaves the old elaboration spinning in the
+        """Deleting a runaway #eval leaves the old elaboration spinning in the
         worker (it cannot be cancelled); the supervisor sees the worker idle but CPU-busy after
         the update and replaces it: `worker restarted (previous elaboration did not stop)`,
-        `supervised ✓`, the CPU goes idle without Ctrl-R."""
+        `supervised idle`, the CPU goes idle without Ctrl-R."""
         path = os.path.join(self.tmp, "loop.lean")
         with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
         with open(path, "w") as f:
             f.write(src)
-        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
+        # The watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, 2 s of worker CPU
+        # time over two or more polls in a row, IDEIL_WORKER_STUCK_MS after the update; CPU time,
+        # so a loop starved by a loaded machine is still found) with a 1 s poll instead of the 3 s
+        # default: the default needs 3 polls (9-12 s) and the test then sat at its 15 s timeout even
+        # alone (14.5 s); the limits below are derived from the interval, with the same margin for all.
+        poll_ms, stuck_ms = 1000, 3000
+        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None,
+                             "IDEIL_WORKER_RSS_POLL_MS": str(poll_ms), "IDEIL_WORKER_STUCK_MS": str(stuck_ms)})
         a.wait_for(r"\| supervised ⟳", timeout=30)
         deadline = time.time() + 20
         while not self.workers(a):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(2)
+        # the runaway must run before it is deleted: the status shows the elaboration at the
+        # `#eval` (line 9); on a loaded machine a fixed 2 s was sometimes before the elaborator got there
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
+        time.sleep(1)
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
         t0 = time.time()
-        a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=15)
-        a.wait_for(r"\| supervised ✓", timeout=10)
+        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s
+        # margin; plus the CPU-time rule's 2 s of worker CPU at a starved 20 % of a core (10 s): the
+        # rule counts CPU time, so on a loaded machine it takes longer but still fires
+        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8 + 10
+        a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=limit)
+        a.wait_for(r"\| supervised idle", timeout=10)
         sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))
-        self.assertLess(time.time() - t0, 12)
+        self.assertLess(time.time() - t0, limit + 4)
         new = self.workers(a)
         self.assertTrue(new and not set(new) & set(old), "worker not replaced: %r → %r" % (old, new))
         time.sleep(1)
@@ -273,7 +351,7 @@ class CrashTest(unittest.TestCase):
         self.assertLess(self.cpu_seconds(a) - c0, 1.0, "CPU still busy after the respawn")
 
     def test_supervised_stack_overflow_survives(self):
-        """QA1-01/QA1-02 (E4b): an overflow (or an OOM kill) under the supervised engine ends
+        """An overflow (or an OOM kill) under the supervised engine ends
         the worker, not the editor: `supervised ✗`, the exit on the message line, no crash
         notice, the edit still in the buffer."""
         path = os.path.join(self.tmp, "deep.lean")
@@ -281,21 +359,293 @@ class CrashTest(unittest.TestCase):
         a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
-        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2 (QA6-215)
+        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2
         # the bridge restarts once by itself; the replayed document overflows again
         a.wait_for(r"\| supervised ✗", timeout=60)
         time.sleep(3)
         self.assertTrue(a.proc.isalive(), "the editor died with the worker")
-        self.assertFalse(b"IDEIL crashed" in bytes(a.raw))
+        self.assertFalse(b"IDEiL crashed" in bytes(a.raw))
         self.assertIn("-- mine", a.text())
 
     def test_line_guard_uses_external(self):
+        """A file longer than IDEIL_EMBEDDED_MAX_LINES switches the embedded engine to the external
+        one and says so.
+        """
         path = os.path.join(self.tmp, "big.lean")
         with open(path, "w") as f:
             f.write("".join("def d%d : Nat := %d\n" % (i, i) for i in range(60)))
         a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EMBEDDED_MAX_LINES": "50"})
         a.wait_for(r"IDEIL_EMBEDDED_MAX_LINES=50: using the external engine")
         a.wait_for(r"\| external ")
+
+
+GUI_BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil-gui")
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the per-user temporary folder is macOS's")
+class StderrLogTest(unittest.TestCase):
+    """SECURITY S-8: with TMPDIR unset (a launch by launchd or ssh) the stderr logs of the terminal
+    UI and of the GUI go to the per-user temporary folder, never to the shared /tmp, with mode
+    0600; a symbolic link planted at a log's name, in either folder, is not followed."""
+
+    def setUp(self):
+        """A temporary directory, the per-user temporary folder, and the paths to clean up."""
+        self.tmp = tempfile.mkdtemp(prefix="ideil-log-")
+        self.user_tmp = subprocess.check_output(["getconf", "DARWIN_USER_TEMP_DIR"],
+                                                text=True).strip()
+        self.cleanup = []
+        self.apps = []
+
+    def tearDown(self):
+        """Close the apps; remove the planted links, the logs and the temporary directory."""
+        for a in self.apps:
+            a.close()
+        for p in self.cleanup:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def wrapper(self, binary, name, plant):
+        """A script that execs `binary` with its arguments (keeping its pid), first planting, when
+        `plant`, links named `<name>-<pid>.log` in /tmp and in the per-user folder to two targets in
+        the temporary directory. Returns the script's path."""
+        w = os.path.join(self.tmp, "run-%s.sh" % name)
+        lines = ["#!/bin/sh"]
+        if plant:
+            lines += ['ln -s "%s/target-shared" "/tmp/%s-$$.log"' % (self.tmp, name),
+                      'ln -s "%s/target-user" "%s/%s-$$.log"' % (self.tmp, self.user_tmp, name)]
+        lines += ['echo $$ > "%s/pid"' % self.tmp, 'exec "%s" "$@"' % binary]
+        with open(w, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.chmod(w, 0o755)
+        return w
+
+    def logs(self, name, pid):
+        """The log's two possible paths: (in /tmp, in the per-user folder); both cleaned up."""
+        shared = "/tmp/%s-%d.log" % (name, pid)
+        user = os.path.join(self.user_tmp, "%s-%d.log" % (name, pid))
+        self.cleanup += [shared, user]
+        return shared, user
+
+    def tui(self, plant):
+        """The terminal UI on a file with TMPDIR unset, started through `wrapper`; the app."""
+        path = os.path.join(self.tmp, "a.lean")
+        with open(path, "w") as f:
+            f.write("def a := 1\n")
+        a = App(path, env={"TMPDIR": None, "IDEIL_ENGINE": "off"},
+                binary=self.wrapper(os.path.join(ROOT, ".lake", "build", "bin", "ideil"),
+                                    "ideil-stderr", plant))
+        self.apps.append(a)
+        a.wait_for(r"IDEiL  ")
+        return a
+
+    def test_tui_log_in_user_folder(self):
+        """The terminal UI's log, while the screen is raw: in the per-user folder, 0600; not in
+        /tmp."""
+        a = self.tui(plant=False)
+        shared, user = self.logs("ideil-stderr", a.proc.pid)
+        self.assertFalse(os.path.lexists(shared), "a log in the shared /tmp")
+        self.assertTrue(os.path.isfile(user), "no log in the per-user folder")
+        self.assertEqual(os.stat(user).st_mode & 0o777, 0o600)
+
+    def test_tui_log_link_not_followed(self):
+        """Links planted at the terminal UI's log names: neither target is written."""
+        a = self.tui(plant=True)
+        self.logs("ideil-stderr", a.proc.pid)
+        a.send_keys("x")
+        a.wait_for(r"a\.lean\*")
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-shared")))
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
+
+    def gui(self, plant):
+        """`ideil-gui --no-such-option` (the usage on stderr, exit 2, no window) with
+        IDEIL_GUI_STDERR=log and TMPDIR unset, through `wrapper`; its pid."""
+        if not os.path.exists(GUI_BIN):
+            self.fail("ideil-gui is not built: lake build ideil-gui")
+        env = dict(os.environ, IDEIL_GUI_STDERR="log")
+        env.pop("TMPDIR", None)
+        r = subprocess.run([self.wrapper(GUI_BIN, "ideil-gui-stderr", plant), "--no-such-option"],
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=60)
+        self.assertEqual(r.returncode, 2)
+        with open(os.path.join(self.tmp, "pid")) as f:
+            return int(f.read())
+
+    def test_gui_log_in_user_folder(self):
+        """The GUI's log of a launch with IDEIL_GUI_STDERR=log: the usage text, in the per-user
+        folder, 0600; not in /tmp."""
+        pid = self.gui(plant=False)
+        shared, user = self.logs("ideil-gui-stderr", pid)
+        self.assertFalse(os.path.lexists(shared), "a log in the shared /tmp")
+        self.assertTrue(os.path.isfile(user), "no log in the per-user folder")
+        self.assertEqual(os.stat(user).st_mode & 0o777, 0o600)
+        with open(user) as f:
+            self.assertIn("usage", f.read().lower())
+
+    def test_gui_log_link_not_followed(self):
+        """Links planted at the GUI's log names: neither target is created or written."""
+        pid = self.gui(plant=True)
+        self.logs("ideil-gui-stderr", pid)
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-shared")))
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
+
+
+class NoSettingsRecoveryTest(unittest.TestCase):
+    """Recovery copies with no settings folder: in the per-user temporary folder."""
+
+    def setUp(self):
+        """A project folder with one file and a private temporary folder (`T`, mode 0700)."""
+        self.tmp = tempfile.mkdtemp(prefix="ideil-recover-nohome-")
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        self.path = os.path.join(self.proj, "n.lean")
+        with open(self.path, "w") as f:
+            f.write("def a := 1\n")
+        self.tdir = os.path.join(self.tmp, "T")
+        os.makedirs(self.tdir, mode=0o700)
+        self.apps, self.extra = [], []
+        self.tmp_before = set(os.listdir("/tmp"))
+
+    def tearDown(self):
+        """Close every app; remove the scratch folder and any copy a test left elsewhere."""
+        for a in self.apps:
+            a.close()
+        for p in self.extra:
+            if os.path.lexists(p):
+                os.remove(p)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def open(self, env, cols=100, rows=24):
+        """Start the app on the file with `env` plus IDEIL_RECOVERY=on and no engine."""
+        a = App(self.path, cols, rows, env=dict(env, IDEIL_RECOVERY="on", IDEIL_ENGINE="off"))
+        self.apps.append(a)
+        a.wait_start(r"IDEiL  ")
+        return a
+
+    def edit_until_copied(self, env):
+        """Edit the file without saving and wait until its copy is written; the copy's path."""
+        copy = recovery_path(self.path, env)
+        self.assertIsNotNone(copy)
+        a = self.open(env)
+        a.send_keys("-- unsaved")
+        a.wait_for(r"n\.lean\*")
+        a.wait_until(lambda x: os.path.exists(copy), "the recovery copy written", 10)
+        return a, copy
+
+    def assert_nowhere_else(self, copy):
+        """Nothing beside the file, nothing in the scratch home, nothing new in /tmp itself."""
+        self.assertEqual(sorted(os.listdir(self.proj)), ["n.lean"], "nothing beside the file")
+        name = os.path.basename(copy)
+        found = [os.path.join(d, f) for d, _, fs in os.walk(SCRATCH_HOME) for f in fs if f == name]
+        self.assertEqual(found, [], "nothing in the home directory")
+        new = set(os.listdir("/tmp")) - self.tmp_before
+        self.assertEqual([n for n in new if "recover" in n or n == name], [], "nothing in /tmp")
+
+    def check_case(self, env):
+        """Edit, wait for the copy, SIGKILL; the copy is in `<TMPDIR>/ideil-recover/` (0700 /
+        0600) and nowhere else; the next start brings the text back, saying the copy was in the
+        temporary folder; a save removes the copy."""
+        a, copy = self.edit_until_copied(env)
+        self.assertEqual(os.path.dirname(copy),
+                         os.path.join(os.path.realpath(self.tdir), "ideil-recover"))
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertEqual(copy_text(copy), "-- unsaveddef a := 1\n")
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
+        self.assert_nowhere_else(copy)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 1\n")
+        b = self.open(env, cols=320)
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(re.escape("(the copy was in the temporary folder)"))
+        b.wait_for(r"-- unsaveddef a := 1")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        b.wait_until(lambda x: not os.path.exists(copy), "the copy removed on save", 5)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assert_nowhere_else(copy)
+
+    def test_ideil_home_off(self):
+        """IDEIL_HOME=off: the copy in the per-user temporary folder, offered and restored."""
+        self.check_case({"IDEIL_HOME": "off", "TMPDIR": self.tdir})
+
+    def test_no_home(self):
+        """HOME unset: the copy in the per-user temporary folder, offered and restored."""
+        self.check_case({"HOME": None, "IDEIL_HOME": None, "TMPDIR": self.tdir})
+
+    def test_quit_keeps_copy(self):
+        """A quit with the edit unsaved keeps its copy in the temporary folder (no prompt), and the
+        next start restores it."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": self.tdir}
+        a, copy = self.edit_until_copied(env)
+        a.send_keys("<C-q>")
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertTrue(os.path.exists(copy), "the copy kept on quit")
+        b = self.open(env, cols=320)
+        b.wait_for(r"-- unsaveddef a := 1")
+
+    def test_shared_tmp_not_used(self):
+        """TMPDIR=/tmp (shared, other users may write it): the copy goes to the per-user folder
+        the system names instead, never into /tmp."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": "/tmp"}
+        user = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
+                              text=True).stdout.strip()
+        self.assertTrue(user, "the system names a per-user temporary folder")
+        copy = recovery_path(self.path, env)
+        self.extra.append(copy)
+        self.assertEqual(os.path.dirname(copy),
+                         os.path.join(os.path.realpath(user), "ideil-recover"))
+        a, _ = self.edit_until_copied(env)
+        # the stderr log too: in the per-user folder, not /tmp (removed here: the kill leaves it)
+        self.extra.append(os.path.join(os.path.realpath(user), "ideil-stderr-%d.log" % a.pid))
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.lexists("/tmp/ideil-stderr-%d.log" % a.pid))
+        self.assertTrue(os.path.lexists(self.extra[-1]), "the log is in the per-user folder")
+        self.assertFalse(os.path.lexists("/tmp/ideil-recover"))
+        self.assertFalse(os.path.lexists("/private/tmp/ideil-recover"))
+        self.assert_nowhere_else(copy)
+
+    def test_harness_gives_own_tmpdir(self):
+        """A launch without a settings folder and without a TMPDIR of the test's gets this run's
+        scratch temporary folder (tests/pty/harness_py.py), so no run sees another's copies."""
+        copy = recovery_path(self.path, {"IDEIL_HOME": "off"})
+        self.assertTrue(copy.startswith(os.path.realpath(SCRATCH_HOME) + "/"), copy)
+        a = self.open({"IDEIL_HOME": "off"})
+        a.send_keys("-- unsaved")
+        a.wait_until(lambda x: os.path.exists(copy), "the copy in the run's folder", 10)
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        os.remove(copy)
+
+    def test_planted_link_refused(self):
+        """A link planted at `<TMPDIR>/ideil-recover`: no copy is written through it and no copy is
+        offered from its target."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": self.tdir}
+        target = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(target, mode=0o700)
+        os.symlink(target, os.path.join(self.tdir, "ideil-recover"))
+        copy = os.path.join(target, os.path.basename(recovery_path(self.path, env)))
+        a = self.open(env)
+        a.send_keys("-- unsaved")
+        a.wait_for(r"n\.lean\*")
+        time.sleep(3.5)  # the copy is due one second after the edit (at most three after the first)
+        self.assertEqual(os.listdir(target), [], "nothing written through the link")
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertTrue(os.path.islink(os.path.join(self.tdir, "ideil-recover")))
+        self.assertEqual(sorted(os.listdir(self.proj)), ["n.lean"])
+        with open(copy, "w") as f:  # a copy in the link's target is not offered either
+            f.write("planted\n")
+        b = self.open(env)
+        b.wait_for(r"n\.lean")
+        time.sleep(0.5)
+        self.assertNotIn("Recovery copy", "\n".join(b.screen.display))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+# The panel's tabs by the mouse while the status bar is hidden (the product's default; the harness
+# keeps the bar, so this scenario removes the hook): a right press on the panel's header lists the
+# header's own rows, then the panel's tabs as a right press on the status bar does; choosing Build
+# shows the Build tab.
+env IDEIL_ENGINE=off
+unenv IDEIL_STATUS_BAR
+env IDEIL_CONFIG=$TMP/cfg
+write $TMP/cfg version = 1\nsidebar = off\n
+write $TMP/proj/A.lean def a := 1\n
+open $TMP/proj/A.lean 100x30
+expect_row -1 F1 commands *$
+type <F1>View: Problems<Enter>
+expect_row 19 \[Problems \(0\)\]
+click 60 20 right
+expect Hide Panel
+expect Scratchpad
+expect Key Reference
+type <Down><Down><Enter>
+expect_row 19 \[Build\]

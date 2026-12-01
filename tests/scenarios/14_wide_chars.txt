@@ -1,4 +1,4 @@
-# WP2-D / QA1-13: wide characters take two cells. The line keeps its glyphs (no filler, no
+# Wide characters take two cells. The line keeps its glyphs (no filler, no
 # lost characters), the cursor sits after the last glyph, and typing there lands there.
 # pyte applies wcwidth itself, so its model of the row agrees with the app's.
 # `-- 漢字 テスト` is 9 codepoints (14 cells): End is Col 10.

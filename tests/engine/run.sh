@@ -1,34 +1,100 @@
 #!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Engine acceptance tests: runs `ideil-engine` in all three engine modes against
 # tests/engine/fixtures, diffs against *.expected (whitespace-normalised) and
-# diffs embedded vs supervised/external output directly (E4a: supervised is the
+# diffs embedded vs supervised/external output directly (supervised is the
 # embedded engine in an `ideil-engine --serve` worker, so it must agree everywhere).
 #
 #   tests/engine/run.sh            # run (builds ideil-engine first)
-#   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine
+#   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine (one process)
+#   tests/engine/run.sh --serial   # one process, every section in order (the run in one process)
+# Parallel runs (docs/design/testing.md): the sections are lanes (`lane <name>` blocks: one
+# per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, lakerule, lookup, and the external
+# engine's beam436, oldtclsp, oldtc48) run at once by scripts/par.py
+# (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
+# .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
+# The parent prints every lane's lines in lane order and the summed `engine tests: N passed, M failed`.
+# A failed lane is run once more alone (the watchdog and the stuck-worker timings are load-sensitive)
+# and named on a `retried alone` line; it counts as passed only when that run passes.
+# Exit status: 0 when every check passed, 1 when the build failed or any check failed.
+# Shell, not Lean: it is the suite runner around the built `ideil-engine` binary and diff.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$root" || exit 1
 # shellcheck source=/dev/null
 source scripts/env.sh
+# Every lane names the suite's toolchain by full path: a bare `lean` or `lake` would be elan's proxy
+# when that toolchain is not installed, and the proxy would download it.
+if [ -z "${IDEIL_SUITE_TOOLCHAIN_DIR:-}" ]; then
+  echo "engine tests: the suite's toolchain ${IDEIL_SUITE_TOOLCHAIN:-} is not installed"
+  echo "engine tests: 0 passed, 1 failed"; exit 1
+fi
+lake="$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"
 
-update=0
+update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
+[ "${1:-}" = "--serial" ] && serial=1
 
-lake build ideil-engine >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine; exit 1; }
+# the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
+[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
+# the engine program's test build (EngineTestMain.lean): the checks that need a test hook in the engine itself (a
+# worker's fault, a worker's memory read from a file) run it; the shipped engine honours none
+hbin="$root/.lake/build/bin/ideil-engine-hooks"
+tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
 out="$root/.lake/engine-test-out"
-rm -rf "$out"; mkdir -p "$out"
+# lane <name>: succeed when this process runs that lane (every lane when ENGINE_LANE is unset).
+lane() { [ -z "${ENGINE_LANE:-}" ] || [ "$ENGINE_LANE" = "$1" ]; }
+if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # the lanes at once
+  rm -rf "$out"; mkdir -p "$out/par"; jobs="$out/par/jobs.tsv"; : >"$jobs"; lanes=()
+  for f in "$fx"/*.lean; do lanes+=("fx:$(basename "$f" .lean)"); done
+  for m in hover goals2 goals2spans def refs complete actions; do lanes+=("feat:$m"); done
+  lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
+  lanes+=(beam436 oldtclsp oldtc48)  # the external engine on lean-beam and on older toolchains
+  lanes+=(oldtc43)  # a server that lacks a request (4.3.0 has no rename)
+  lanes+=(oldtc435)  # the plain server of the Lean release before IDEiL's own (4.35.0)
+  lanes+=(elandefault oldtcstop)  # no lean-toolchain (elan's choice); a worker that stops
+  lanes+=(plugins runtime)  # Lake's plugins in the shared-runtime worker; its check and fallback
+  lanes+=(lakerule)  # Lake only under the project's toolchain; the environment of servers and workers
+  lanes+=(lookup)  # a command-line run's Lake lookup runs to its end; no verdict without the project's options
+  for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
+  python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
+  lanes+=(post)  # the checks on other lanes' outputs, after them
+  ENGINE_LANE=post bash "$here/run.sh" >"$out/par/post.log" 2>&1
+  P=0; F=0; again=()
+  for l in "${lanes[@]}"; do
+    log="$out/par/${l/:/_}.log"
+    if ! tail -1 "$log" | grep -q '^engine tests: [0-9]* passed, 0 failed$'; then  # once more, alone
+      cp "$log" "$log.first"; ENGINE_LANE="$l" bash "$here/run.sh" >"$log" 2>&1
+      tail -1 "$log" | grep -q ', 0 failed$' && again+=("$l (first run: $(tail -1 "$log.first"); log $log.first)")
+    fi
+    sed '$d' "$log"
+    p=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\1/p')
+    f=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\2/p')
+    [ -n "$p" ] || { echo "FAIL lane $l: no result line (log $log)"; f=1; p=0; }
+    P=$((P + p)); F=$((F + f)); [ "${f:-1}" = 0 ] || echo "  (lane $l: log $log)"
+  done
+  for a in ${again[@]+"${again[@]}"}; do echo "engine: retried alone: $a"; done
+  echo "engine tests: $P passed, $F failed"
+  [ $F -eq 0 ]; exit $?
+fi
+[ -z "${ENGINE_LANE:-}" ] && { rm -rf "$out"; mkdir -p "$out"; }  # a lane shares the parent's directory
 
 pass=0; fail=0
+# norm <file>: print the file with runs of whitespace squeezed to one space, the edges trimmed and
+# empty lines removed, so outputs compare independent of layout.
 norm() { sed -e 's/[[:space:]]\+/ /g' -e 's/^ //' -e 's/ $//' "$1" | sed -e '/^$/d'; }
 check() { # name expected actual
-  if diff <(norm "$2") <(norm "$3") >"$out/diff.tmp" 2>&1; then
+  if diff <(norm "$2") <(norm "$3") >"$out/diff.${ENGINE_LANE/:/_}.tmp" 2>&1; then
     pass=$((pass+1))
   else
-    fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$out/diff.tmp"
+    fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$out/diff.${ENGINE_LANE/:/_}.tmp"
   fi
 }
 
@@ -44,8 +110,24 @@ run_one() { # engine kind(diags|goals) pos file outfile
   fi
 }
 
+# the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
+expect_line() { # name extended-regex file
+  if grep -Eq -- "$2" "$3" 2>/dev/null; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want /$2/)"; sed 's/^/    /' "$3" 2>/dev/null | head -30
+  fi
+}
+expect_proj() { # name expected-substring-or-empty actual-file
+  if { [ -z "$2" ] && [ ! -s "$3" ]; } || { [ -n "$2" ] && grep -qF -- "$2" "$3"; }; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
+  fi
+}
 for f in "$fx"/*.lean; do
   b="$(basename "$f" .lean)"
+  lane "fx:$b" || continue  # one lane per fixture
   # diagnostics
   for e in embedded supervised external; do
     run_one "$e" diags "" "$f" "$out/$b.diags.$e"
@@ -73,14 +155,14 @@ for f in "$fx"/*.lean; do
   done
 done
 
-# WP-E1/E2: editor-feature modes are embedded-only (the external engine prints
+# editor-feature modes are embedded-only (the external engine prints
 # `unavailable`); one expected file per mode and position,
-# <b>.<mode>.<L>_<C>.expected, compared against the embedded engine and (E4a) the
+# <b>.<mode>.<L>_<C>.expected, compared against the embedded engine and the
 # supervised engine, which must also agree with each other.
 # Rename files are <b>.rename.<L>_<C>_<NEW>.expected (NEW without `_`), the
-# outline is <b>.symbols.expected, semantic tokens <b>.tokens.expected (WP-E3);
+# outline is <b>.symbols.expected, semantic tokens <b>.tokens.expected;
 # completion is <b>.complete.<L>_<C>.expected (top 20 items).
-# E2a: goals2spans is --goals-structured --spans (run with IDEIL_SPANS_CHECK=1; a
+# goals2spans is --goals-structured --spans (run with IDEIL_SPANS_CHECK=1; a
 # `stripTags != pretty` report on stderr fails the case).
 feature_flag() { # mode -> ideil-engine flag
   case "$1" in
@@ -89,11 +171,12 @@ feature_flag() { # mode -> ideil-engine flag
     def) echo --def ;;
     refs) echo --refs ;;
     complete) echo --complete ;;
-    actions) echo --code-actions ;;  # E3
+    actions) echo --code-actions ;;
     *) echo "" ;;
   esac
 }
 for mode in hover goals2 goals2spans def refs complete actions; do
+  lane "feat:$mode" || continue  # one lane per mode
   flag="$(feature_flag "$mode")"
   extra=(); [ "$mode" = goals2spans ] && extra=(--spans)
   for g in "$fx"/*."$mode".*.expected; do
@@ -115,6 +198,7 @@ for mode in hover goals2 goals2spans def refs complete actions; do
     check "$b.$mode@$pos [embedded vs supervised]" "$out/$b.$mode.$tag.embedded" "$out/$b.$mode.$tag.supervised"
   done
 done
+if lane rename; then
 for g in "$fx"/*.rename.*.expected; do
   [ -e "$g" ] || continue
   name="$(basename "$g" .expected)"; b="${name%%.rename.*}"; tag="${name#"$b.rename".}"
@@ -130,7 +214,9 @@ for g in "$fx"/*.rename.*.expected; do
   done
   check "$b.rename@$pos->$new [embedded vs supervised]" "$out/$b.rename.$tag.embedded" "$out/$b.rename.$tag.supervised"
 done
-# E2b: hover inside goals, <b>.hovergoal.<L>_<C>_<G>_<P>_<LINE>_<COL>.expected
+fi  # rename
+if lane hovergoal; then
+# hover inside goals, <b>.hovergoal.<L>_<C>_<G>_<P>_<LINE>_<COL>.expected
 # (`--hover-goal L:C G P LINE:COL`, P = t | h<i> | v<i>; LINE:COL 0-based into the part)
 for g in "$fx"/*.hovergoal.*.expected; do
   [ -e "$g" ] || continue
@@ -147,6 +233,8 @@ for g in "$fx"/*.hovergoal.*.expected; do
   done
   check "$b.hovergoal@$tag [embedded vs supervised]" "$out/$b.hovergoal.$tag.embedded" "$out/$b.hovergoal.$tag.supervised"
 done
+fi  # hovergoal
+if lane symbols; then
 for g in "$fx"/*.symbols.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .symbols.expected)"
@@ -160,7 +248,16 @@ for g in "$fx"/*.symbols.expected; do
     check "$b.symbols [$e]" "$g" "$o"
   done
   check "$b.symbols [embedded vs supervised]" "$out/$b.symbols.embedded" "$out/$b.symbols.supervised"
+  # the external engine answers `textDocument/documentSymbol` with the same outline
+  o="$out/$b.symbols.external"
+  if "$bin" --engine external --timeout 60000 --symbols "$fx/$b.lean" >"$o" 2>"$o.err"; then
+    check "$b.symbols [external]" "$g" "$o"
+  else
+    fail=$((fail+1)); echo "FAIL $b.symbols [external]: exit $?"; sed 's/^/    /' "$o.err"
+  fi
 done
+fi  # symbols
+if lane tokens; then
 for g in "$fx"/*.tokens.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .tokens.expected)"
@@ -175,7 +272,9 @@ for g in "$fx"/*.tokens.expected; do
   done
   check "$b.tokens [embedded vs supervised]" "$out/$b.tokens.embedded" "$out/$b.tokens.supervised"
 done
-# WP3-E1a: declaration status, <b>.status.expected (embedded only)
+fi  # tokens
+if lane status; then
+# declaration status, <b>.status.expected (embedded only)
 for g in "$fx"/*.status.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .status.expected)"
@@ -190,21 +289,44 @@ for g in "$fx"/*.status.expected; do
   done
   check "$b.status [embedded vs supervised]" "$out/$b.status.embedded" "$out/$b.status.supervised"
 done
-# WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
-expect_line() { # name extended-regex file
-  if grep -Eq -- "$2" "$3" 2>/dev/null; then
-    pass=$((pass+1))
-  else
-    fail=$((fail+1)); echo "FAIL $1 (want /$2/)"; sed 's/^/    /' "$3" 2>/dev/null | head -30
-  fi
-}
+fi  # status
+if lane scratch; then
+# the scratchpad. <b>.scratch.in holds the commands evaluated after <b>.lean's last
+# command (`--scratch "$(cat in)"`), <b>.scratch.expected the `L:C severity: message` lines; the
+# embedded and supervised engines must agree, the external engine prints `unavailable: <why>`.
+for g in "$fx"/*.scratch.in; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .scratch.in)"; exp="$fx/$b.scratch.expected"
+  for e in embedded supervised; do
+    o="$out/$b.scratch.$e"
+    "$bin" --engine "$e" --timeout 60000 --scratch "$(cat "$g")" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.scratch [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$exp"; fi
+    check "$b.scratch [$e]" "$exp" "$o"
+  done
+  check "$b.scratch [embedded vs supervised]" "$out/$b.scratch.embedded" "$out/$b.scratch.supervised"
+done
+"$bin" --engine external --scratch "#eval 1" "$fx/scratch.lean" >"$out/external-scratch.out" 2>"$out/external-scratch.err"; rc=$?
+# a feature the route's server does not offer prints `unavailable: <why>` (the external engine on
+# plain `lean --server`: the scratchpad needs lean-beam), one line, exit 0
+if [ $rc -eq 0 ] && [ "$(wc -l <"$out/external-scratch.out" | tr -d ' ')" = 1 ] &&
+    grep -Eq '^unavailable: The scratchpad needs lean-beam \(a project on Lean [0-9.]+ or newer\)' "$out/external-scratch.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL external --scratch prints unavailable with its reason: exit $rc"
+  sed 's/^/    /' "$out/external-scratch.out" "$out/external-scratch.err"
+fi
+fi  # scratch
+if lane post; then  # checks on other lanes' outputs (run after them)
 expect_line "features.tokens lists a sorryLike token" '^[0-9]+:[0-9]+\+[0-9]+ sorryLike$' "$out/features.tokens.embedded"
 expect_line "features.tokens lists a function token" '^[0-9]+:[0-9]+\+[0-9]+ function$' "$out/features.tokens.embedded"
 expect_line "features.tokens ends with covered/complete" '^covered=[0-9]+ complete=true$' "$out/features.tokens.embedded"
 # `Nat.su|`: Lean labels the item relative to the typed namespace (`succ`)
 expect_line "features.complete@37:24 lists Nat.succ with a type in the top 20" \
   "^(Nat\.)?succ"$'\t'"function"$'\t'".+" "$out/features.complete.37_24.embedded"
-# WP3-E1a: transitive sorry, unused variable, goalsAccomplished, mutual members
+# transitive sorry, unused variable, goalsAccomplished, mutual members
 expect_line "status: viaHoled is sorry" ' viaHoled( .*)? sorry( |$)' "$out/status.status.embedded"
 expect_line "status: dropsArg is warning" ' dropsArg( .*)? warning( |$)' "$out/status.status.embedded"
 expect_line "status: fine is accomplished" ' fine( .*)? accomplished( |$)' "$out/status.status.embedded"
@@ -213,12 +335,23 @@ expect_line "status: complete" 'complete=true' "$out/status.status.embedded"
 expect_line "features.goals2@21:17 is accomplished" '^accomplished$' "$out/features.goals2.21_17.embedded"
 expect_line "actions@2:3 offers Try this: exact Nat.add_comm a b" "^Try this: exact Nat.add_comm a b"$'\t' "$out/actions.actions.2_3.embedded"
 expect_line "actions@3:17 inserts _" "^  3:17-3:17 -> _$" "$out/actions.actions.3_17.embedded"
-# F-V (QA6-522): `Try exact? here` on the sorry runs exact? and offers its suggestion
+# `Try exact? here` on the sorry runs exact? and offers its suggestion
 expect_line "sorryaction@1:46 offers Try this: exact Nat.add_comm a b" "^Try this: exact Nat.add_comm a b"$'\t' "$out/sorryaction.actions.1_46.supervised"
 expect_line "sorryterm@3:3 says exact? found nothing" "unavailable: exact\\? found nothing$" "$out/sorryterm.actions.3_3.embedded"
+# the file's `two` is in scope; `#check` prints the signature; `(1 : Nat) / 0` is 0
+expect_line "scratch: #eval two + two is 4" '^1:1 info: 4$' "$out/scratch.scratch.embedded"
+expect_line "scratch: #check Nat.add_comm" '^2:1 info: Nat.add_comm' "$out/scratch.scratch.supervised"
+expect_line "scratch: #eval (1 : Nat) / 0" '^3:1 info: 0$' "$out/scratch.scratch.embedded"
 expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelude.lean" \
   '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
-# WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
+fi  # post
+if lane misc; then  # audit, comparator, unavailable modes, scenarios, failures
+# the usage text names every mode the module docstring lists
+"$bin" --no-such-flag >"$out/usage.out" 2>&1
+for m in --diags --watch --then --export --serve --header-cycles --check --hover-goal; do
+  expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
+done
+# Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .audit.expected)"; o="$out/$b.audit.embedded"
@@ -238,8 +371,7 @@ else
   fail=$((fail+1)); echo "FAIL external --audit prints unavailable: exit $rc"
   sed 's/^/    /' "$out/external-audit.out" "$out/external-audit.err"
 fi
-# WP3-E1b end
-# WP3-U7 begin: the Comparator pair (fixtures/comparator/<b>.audit.expected) under embedded and
+# the Comparator pair (fixtures/comparator/<b>.audit.expected) under embedded and
 # supervised; the Solution matches the Challenge except for one sorry
 for g in "$fx"/comparator/*.audit.expected; do
   [ -e "$g" ] || continue
@@ -256,8 +388,10 @@ for g in "$fx"/comparator/*.audit.expected; do
 done
 expect_line "comparator: Solution's double_even has sorry" '^double_even'$'\t''theorem'$'\t''9'$'\t''sorry=true' "$out/comparator-Solution.audit.embedded"
 expect_line "comparator: Solution's double_eq has no sorry" '^double_eq'$'\t''theorem'$'\t''6'$'\t''sorry=false' "$out/comparator-Solution.audit.supervised"
-# WP3-U7 end
-for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5" "--decl-status"; do
+# (`--symbols` works with the external engine, checked above and below)
+# the features only IDEiL's own engines have are refused by the external engine; the server answers
+# the others (`double` at 6:5 of ok.lean, through IDEiL's own `lean --server` for a loose file)
+for flag in "--decl-status" "--audit" "--hover-goal 2:3 0 t 0:0"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
   if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then
@@ -267,8 +401,20 @@ for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" 
     sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
   fi
 done
-# WP-E2: the toolchain target of `Nat.add_comm` is a real file under the sysroot
-sysroot="$(lean --print-prefix)"
+for flag in "--hover 6:5" "--def 6:5" "--refs 6:5"; do
+  # shellcheck disable=SC2086
+  "$bin" --engine external --timeout 120000 $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
+  if [ $rc -eq 0 ] && [ -s "$out/external-feature.out" ] && ! grep -q '^unavailable' "$out/external-feature.out" && ! grep -qx none "$out/external-feature.out"; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL external $flag answers: exit $rc"
+    sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
+  fi
+done
+fi  # misc
+if lane post; then
+# the toolchain target of `Nat.add_comm` is a real file under the sysroot
+sysroot="${IDEIL_SUITE_TOOLCHAIN_DIR:-}"  # the pinned toolchain (scripts/env.sh)
 defo="$out/features.def.15_61.embedded"
 deffile="$(awk 'NR==1 {print $1}' "$defo" 2>/dev/null)"; deffile="${deffile/\$SYSROOT/$sysroot}"
 if grep -q '^\$SYSROOT/src/lean/Init/' "$defo" 2>/dev/null && [ -f "$deffile" ]; then
@@ -276,7 +422,9 @@ if grep -q '^\$SYSROOT/src/lean/Init/' "$defo" 2>/dev/null && [ -f "$deffile" ];
 else
   fail=$((fail+1)); echo "FAIL features.def@15:61 resolves to an existing \$SYSROOT/src/lean/Init file (got '$deffile')"
 fi
+fi  # post
 
+if lane misc; then
 # edit / header change / restart sequence (both engines must agree)
 for sc in "$fx"/*.scenario.expected; do
   [ -e "$sc" ] || continue
@@ -290,10 +438,15 @@ for sc in "$fx"/*.scenario.expected; do
   check "$b.scenario [embedded vs supervised]" "$out/$b.scenario.embedded" "$out/$b.scenario.supervised"
 done
 
-# a server that dies immediately must surface as exit 2 with a lastError
-fake="$out/fakebin"; mkdir -p "$fake"
-printf '#!/bin/sh\necho "simulated crash" >&2\nexit 3\n' >"$fake/lean"; chmod +x "$fake/lean"
-PATH="$fake:$PATH" "$bin" --engine external --timeout 5000 --diags "$fx/ok.lean" >"$out/crash.out" 2>"$out/crash.err"
+# a server that dies immediately must surface as exit 2 with a lastError (IDEiL never runs a
+# `lean` from PATH, so the dying server is a project's toolchain: a scratch elan home whose v4.30.0 is
+# a script that exits at once)
+fake="$out/fakeelan"; ftc="$fake/elan/toolchains/leanprover--lean4---v4.30.0"; rm -rf "$fake"
+mkdir -p "$ftc/bin" "$ftc/lib/lean" "$fake/p/P"
+printf '#!/bin/sh\necho "simulated crash" >&2\nexit 3\n' >"$ftc/bin/lean"; cp "$ftc/bin/lean" "$ftc/bin/lake"; chmod +x "$ftc/bin/lean" "$ftc/bin/lake"
+printf 'version = "12"\n' >"$fake/elan/settings.toml"; printf 'name = "p"\n' >"$fake/p/lakefile.toml"
+printf 'leanprover/lean4:v4.30.0\n' >"$fake/p/lean-toolchain"; printf 'def x := 1\n' >"$fake/p/P/A.lean"
+ELAN_HOME="$fake/elan" "$bin" --engine external --timeout 5000 --diags "$fake/p/P/A.lean" >"$out/crash.out" 2>"$out/crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q "lean --server exited" "$out/crash.err"; then
   pass=$((pass+1))
@@ -301,8 +454,8 @@ else
   fail=$((fail+1)); echo "FAIL dead-server handling: exit $rc"; sed 's/^/    /' "$out/crash.err"
 fi
 
-# E4a: a worker that dies mid-request surfaces as exit 2 with its exit code in lastError
-IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+# a worker that dies mid-request surfaces as exit 2 with its exit code in lastError
+IDEIL_FAULT=worker-exit-on-goals IDEIL_WORKER_EXE="$hbin" "$hbin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
   >"$out/worker-crash.out" 2>"$out/worker-crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err"; then
@@ -310,8 +463,53 @@ if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err
 else
   fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
 fi
-# E4a: a missing worker executable is an engine failure (exit 2), not a hang
-IDEIL_WORKER_EXE="$out/no-such-worker" "$bin" --engine supervised --diags "$fx/ok.lean" \
+# a folder command whose work fails (TMPDIR names a missing folder, in a built and trusted project) ends with one
+# `engine failure:` line and exit status 2, never an uncaught exception
+tdp="$out/tmpdir-proj"; rm -rf "$tdp"; cp -R "$root/tests/fixtures/autobp" "$tdp"
+(cd "$tdp" && "$lake" build >/dev/null 2>&1)
+IDEIL_TRUST=off TMPDIR="$out/no-such-folder" "$hbin" --auto-blueprint "$tdp" >"$out/tmpdir.out" 2>"$out/tmpdir.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q "^engine failure: cannot make a temporary folder in $out/no-such-folder" "$out/tmpdir.err" \
+    && ! grep -q "uncaught exception" "$out/tmpdir.err" "$out/tmpdir.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a missing TMPDIR: exit $rc"; sed 's/^/    /' "$out/tmpdir.err"
+fi
+# the second checker's verdict comes only from the checker program this build was made with: under a LEAN_SYSROOT
+# whose bin/con-leche is another program that prints an acceptance (a stand-in of another size, then a copy of the
+# real one with one byte changed), --check gives no verdict (`unavailable`, with the reason) and never `accepted`
+fsr="$out/fake-sysroot"; rm -rf "$fsr"; mkdir -p "$fsr/bin"
+for d in lib include src; do ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/$d" "$fsr/$d"; done
+for b in "$IDEIL_SUITE_TOOLCHAIN_DIR"/bin/*; do [ "$(basename "$b")" = con-leche ] || ln -s "$b" "$fsr/bin/$(basename "$b")"; done
+printf '#!/bin/sh\necho "con-leche: accepted 99 declarations"\n' >"$fsr/bin/con-leche"; chmod +x "$fsr/bin/con-leche"
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker.out" 2>&1; rc1=$?
+cp "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/con-leche" "$fsr/bin/con-leche"
+printf 'X' | dd of="$fsr/bin/con-leche" bs=1 seek=4096 conv=notrunc 2>/dev/null
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker2.out" 2>&1; rc2=$?
+"$bin" --check "$fx/ok.lean" >"$out/real-checker.out" 2>&1; rc3=$?
+if [ $rc1 -ne 0 ] && [ $rc2 -ne 0 ] && [ $rc3 -eq 0 ] \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (.* bytes" "$out/fake-checker.out" \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (its sha256 differs)" "$out/fake-checker2.out" \
+    && ! grep -q "accepted" "$out/fake-checker.out" "$out/fake-checker2.out" && grep -q "accepted" "$out/real-checker.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a checker that is not the build's gave a verdict: exits $rc1 $rc2 $rc3"
+  sed 's/^/    /' "$out/fake-checker.out" "$out/fake-checker2.out" "$out/real-checker.out"
+fi
+# the shipped engine honours no fault: with the same variable set it answers the goals (exit 0)
+IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+  >"$out/worker-nofault.out" 2>"$out/worker-nofault.err"
+rc=$?
+if [ $rc -eq 0 ] && ! grep -q "worker exited" "$out/worker-nofault.err"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL the shipped engine honoured IDEIL_FAULT: exit $rc"; sed 's/^/    /' "$out/worker-nofault.err"
+fi
+# a missing worker executable is an engine failure (exit 2), not a hang: a copy of ideil-engine alone in a
+# folder, with no worker beside it and none on the PATH (IDEIL_WORKER_EXE is a test-build hook the shipped
+# ideil-engine does not read)
+mkdir -p "$out/alone"; rm -f "$out/alone/engine-alone"; cp -c "$bin" "$out/alone/engine-alone"
+PATH=/usr/bin:/bin "$out/alone/engine-alone" --engine supervised --diags "$fx/ok.lean" \
   >"$out/worker-missing.out" 2>"$out/worker-missing.err"
 rc=$?
 if [ $rc -eq 2 ]; then
@@ -319,18 +517,13 @@ if [ $rc -eq 2 ]; then
 else
   fail=$((fail+1)); echo "FAIL missing worker: exit $rc"; sed 's/^/    /' "$out/worker-missing.err"
 fi
+fi  # misc
 
-# WP-05: imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
+if lane lakeproj; then  # the Lake package fixture and what builds on it
+# imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
 # `lake build` exits 1 there on purpose (Lakeproj/Bad.lean), but A and B get built.
 proj="$root/tests/fixtures/lakeproj"
-(cd "$proj" && lake build >"$out/lakeproj-build.log" 2>&1)
-expect_proj() { # name expected-substring-or-empty actual-file
-  if { [ -z "$2" ] && [ ! -s "$3" ]; } || { [ -n "$2" ] && grep -qF -- "$2" "$3"; }; then
-    pass=$((pass+1))
-  else
-    fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
-  fi
-}
+(cd "$proj" && "$lake" build >"$out/lakeproj-build.log" 2>&1)
 for e in embedded supervised external; do
   run_one "$e" diags "" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.diags.$e"
   expect_proj "lakeproj B.diags [$e]" "" "$out/lakeproj-B.diags.$e"
@@ -339,10 +532,10 @@ for e in embedded supervised external; do
   run_one "$e" diags "" "$proj/Lakeproj/Bad.lean" "$out/lakeproj-Bad.diags.$e"
   expect_proj "lakeproj Bad.diags [$e]" "6:9-6:20 error: Unknown identifier" "$out/lakeproj-Bad.diags.$e"
 done
-# WP-E2: go-to-definition across modules of the package (`double_eq` is in A)
+# go-to-definition across modules of the package (`double_eq` is in A)
 "$bin" --engine embedded --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def" 2>"$out/lakeproj-B.def.err"
 expect_proj "lakeproj B.def@8:9 [embedded]" '$ROOT/Lakeproj/A.lean 5:1-5:56 sel 5:9-5:18 Lakeproj.A' "$out/lakeproj-B.def"
-# E4a: the worker gets the parent's Lake search path and source roots as arguments
+# the worker gets the parent's Lake search path and source roots as arguments
 "$bin" --engine supervised --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def.sup" 2>"$out/lakeproj-B.def.sup.err"
 check "lakeproj B.def@8:9 [embedded vs supervised]" "$out/lakeproj-B.def" "$out/lakeproj-B.def.sup"
 # optional: a Mathlib target resolves into .lake/packages (scripts/mathlib-check.sh project)
@@ -354,12 +547,348 @@ if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean"
 else
   echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
 fi
+fi  # lakeproj
+if lane lookup; then
+# A file named on the command line is elaborated with the options its project sets, as `lean` run by
+# Lake elaborates it, in a folder no trust record covers (the suite's scratch home has none: the engine
+# program reads no test hook). Two projects made here:
+#   slow   its lakefile keeps every Lake run busy for 1.2 s (a target that sleeps) and sets
+#          warn.sorry=false; Open.lean has a `sorry`. Lean under Lake reports nothing for it. An engine
+#          whose lookup was cut short elaborated it without the option and reported the warning.
+#   lost   autoImplicit=false; B.lean elaborates only with autoImplicit on. Built, the engine reports
+#          Lean's error. With its import A.lean edited and not rebuilt Lake gives no answer for B: the
+#          engine says so on standard error, exits 3, and --check gives no verdict.
+lk="$(cd "$(mktemp -d /tmp/ideil-lookup.XXXXXX)" && pwd -P)"
+mkdir -p "$lk/slow/Slow" "$lk/lost/Lost"
+cp "$root/lean-toolchain" "$lk/slow/lean-toolchain"; cp "$root/lean-toolchain" "$lk/lost/lean-toolchain"
+cat >"$lk/slow/lakefile.lean" <<'LAKEFILE'
+import Lake
+open Lake DSL
+
+package slowlookup where
+  leanOptions := #[⟨`warn.sorry, false⟩]
+
+/-- Keeps every Lake run of this project busy for a while. -/
+target slow : Unit := Job.async do
+  IO.sleep 1200
+
+@[default_target]
+lean_lib Slow where
+  extraDepTargets := #[`slow]
+LAKEFILE
+printf 'theorem Slow.base : True := trivial\n' >"$lk/slow/Slow/Base.lean"
+printf 'import Slow.Base\n\ntheorem Slow.open : 1 + 1 = 2 := sorry\n' >"$lk/slow/Slow/Open.lean"
+printf 'import Slow.Base\nimport Slow.Open\n' >"$lk/slow/Slow.lean"
+(cd "$lk/slow" && "$lake" build >"$out/lookup-slow-build.log" 2>&1) || { echo "lookup: the slow project did not build"; cat "$out/lookup-slow-build.log"; }
+# the fixture tells the two apart: Lean with the project's options is silent, Lean without them warns
+(cd "$lk/slow" && "$lake" lean Slow/Open.lean >"$out/lookup-slow.lean" 2>&1)
+(cd "$lk/slow" && "$lake" env lean Slow/Open.lean >"$out/lookup-slow.plain" 2>&1)
+expect_proj "lookup: Lean under Lake reports nothing for the slow project's file" "" "$out/lookup-slow.lean"
+expect_line "lookup: Lean without the project's options reports the sorry (the fixture's control)" "warning: declaration uses .sorry." "$out/lookup-slow.plain"
+t0=$(date +%s); (cd "$lk/slow" && "$lake" --no-build setup-file Slow/Open.lean >/dev/null 2>&1); t1=$(date +%s)
+if [ $((t1 - t0)) -ge 1 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL lookup: the slow project's lookup took under a second (the fixture no longer outlasts a trust re-check)"; fi
+for e in embedded supervised; do
+  o="$out/lookup-slow.diags.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/slow/Slow/Open.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && [ ! -s "$o" ] && ! grep -q '^project:' "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a command-line run's diagnostics equal Lean's with the project's options [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+printf 'name = "lost"\ndefaultTargets = ["Lost"]\n\n[leanOptions]\nautoImplicit = false\n\n[[lean_lib]]\nname = "Lost"\n' >"$lk/lost/lakefile.toml"
+printf 'def Lost.a : Nat := 1\n' >"$lk/lost/Lost/A.lean"
+printf 'import Lost.A\ntheorem Lost.len_eq (xs : List α) : xs.length = xs.length := rfl\n' >"$lk/lost/Lost/B.lean"
+printf 'import Lost.A\n' >"$lk/lost/Lost.lean"
+(cd "$lk/lost" && "$lake" build >"$out/lookup-lost-build.log" 2>&1) || { echo "lookup: the options project did not build"; cat "$out/lookup-lost-build.log"; }
+for e in embedded supervised; do
+  o="$out/lookup-lost.built.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -q '^2:[0-9-]*:[0-9]* error' "$o" && ! grep -q '^project:' "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: with its import built, the file gets Lean's error under autoImplicit=false [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+printf 'def Lost.a : Nat := 1\n-- edited, not rebuilt\n' >"$lk/lost/Lost/A.lean"
+for e in embedded supervised; do
+  o="$out/lookup-lost.stale.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 3 ] && grep -q '^project: .*not built' "$o.err" && grep -q "^project: the project's settings" "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: an import edited and not rebuilt: the answer says it was made without the project's settings, exit 3 [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-lost.check.$e"
+  "$bin" --engine "$e" --timeout 60000 --check "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 3 ] && [ ! -s "$o" ] && grep -q "^project: the project's settings" "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: an import edited and not rebuilt: --check gives no verdict, exit 3 [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+rm -rf "$lk"
+fi  # lookup
+if lane nested; then
+# a file of a path package (tests/fixtures/nestedpkg/Sub, its own lakefile, required by the root
+# like Noperthedron's `Noperthedron/`) uses the ROOT workspace: Lake runs in the root, never with the nested cwd
+# (which would resolve the package's own manifest and download into Sub/.lake/packages). `Other/` is a nested project
+# the root does not require whose manifest names a package never downloaded: no Lake runs at all (the "dependencies
+# not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: the
+# bin of ELAN_HOME's stand-in IDEiL toolchain (embedded, supervised: `Project.binDir`; external: the server runs that toolchain's
+# `lean` with LEAN_SYSROOT at it, so its workers' `lake setup-file` is the wrapper too; an inherited LAKE is not passed on).
+np="$(cd "$(mktemp -d /tmp/ideil-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
+(cd "$np/proj" && "$lake" build >"$out/nestedpkg-build.log" 2>&1)
+realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.36.0/bin"; mkdir -p "$tcb"
+ln -s "$realbin/lean" "$tcb/lean"; ln -s "$realbin/../lib" "$tcb/../lib"
+printf '#!/bin/sh\necho "$PWD|$*" >>"%s/lake.log"\nexec "%s/lake" "$@"\n' "$np" "$realbin" >"$tcb/lake"; chmod +x "$tcb/lake"
+for e in embedded supervised external; do
+  : >"$np/lake.log"
+  ELAN_HOME="$np/elan" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Sub/Sub/B.lean" \
+    >"$out/nestedpkg-B.diags.$e" 2>"$out/nestedpkg-B.diags.$e.err"
+  if [ ! -s "$out/nestedpkg-B.diags.$e" ] && grep -q "^$np/proj|" "$np/lake.log" && ! grep -q "^$np/proj/Sub|" "$np/lake.log" \
+      && [ ! -e "$np/proj/Sub/.lake/packages" ]; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL nestedpkg Sub/B.lean [$e]: want no diagnostics and Lake only in the root"
+    sed 's/^/    /' "$out/nestedpkg-B.diags.$e" "$out/nestedpkg-B.diags.$e.err" "$np/lake.log"
+  fi
+  : >"$np/lake.log"
+  ELAN_HOME="$np/elan" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Other/Other.lean" \
+    >"$out/nestedpkg-Other.diags.$e" 2>"$out/nestedpkg-Other.diags.$e.err"
+  # (the external server still runs `lake setup-file` from `/`, where no lakefile is: Lake exits 2, nothing fetched)
+  if ! grep -qv "^/|" "$np/lake.log" && grep -q "dependencies not downloaded in Other (ghost)" "$out/nestedpkg-Other.diags.$e.err" \
+      && [ ! -e "$np/proj/Other/.lake/packages" ]; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL nestedpkg Other/Other.lean [$e]: want no Lake run and the not-downloaded warning"
+    sed 's/^/    /' "$out/nestedpkg-Other.diags.$e.err" "$np/lake.log"
+  fi
+done
+rm -rf "$np"
+fi  # nested
+if lane rok; then
+# a real project whose manifest names a package with guillemets (`«verso-slides»`, Lake's
+# directory `verso-slides`): the supervised engine opens a Rokicki file with ZERO diagnostics (no `unknown module
+# prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok6 (never
+# the original); skipped when /tmp/rok6 is absent.
+if [ -f /tmp/rok6/lake-manifest.json ] && [ -d /tmp/rok6/.lake/packages/verso-slides ]; then
+  rk="$(cd "$(mktemp -d /tmp/ideil-rok.XXXXXX)" && pwd -P)"
+  cp -c -R /tmp/rok6 "$rk/rok" 2>/dev/null || cp -R /tmp/rok6 "$rk/rok"
+  "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/Defs.lean" >"$out/rok-defs.diags" 2>"$out/rok-defs.diags.err"
+  if [ ! -s "$out/rok-defs.diags" ] && ! grep -q "not downloaded" "$out/rok-defs.diags.err"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL rok Defs.lean [supervised]: want zero diagnostics"; sed 's/^/    /' "$out/rok-defs.diags" "$out/rok-defs.diags.err" | head -20; fi
+  printf 'import Mathlib.Tactic.NormNum\nimport RokickiConstant.Defs\n\nexample : (2 : Nat) + 2 = 5 := by norm_num\n' >"$rk/rok/RokickiConstant/F3Scratch.lean"
+  "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/F3Scratch.lean" >"$out/rok-scratch.diags" 2>"$out/rok-scratch.diags.err"
+  if grep -q "^4:" "$out/rok-scratch.diags" && ! grep -qi "unknown module\|import" "$out/rok-scratch.diags"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL rok scratch [supervised]: want norm_num's error on line 4 and no import error"; sed 's/^/    /' "$out/rok-scratch.diags" "$out/rok-scratch.diags.err" | head -20; fi
+  # Verso documents (tests/fixtures/verso-doc: lists first, last and nested, an ordered list, code
+  # blocks, a table, headers) and the project's own chapter are wholly seen: every command
+  # finished, no item the re-check leaves out (a list opens with an atom without a position)
+  vd="$rk/rok/blueprint/RokickiBlueprint"
+  for f in "$root"/tests/fixtures/verso-doc/*.lean "$vd/Introduction.lean"; do
+    b="$(basename "$f" .lean)"; [ -e "$vd/$b.lean" ] || cp "$f" "$vd/$b.lean"
+    o="$out/rok-verso-$b.status"
+    "$bin" --timeout 300000 --decl-status "$vd/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -eq 0 ] && grep -q 'complete=true' "$o" && ! grep -q 'unjudged=' "$o"; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL rok verso $b: want every command seen (exit $rc)"; sed 's/^/    /' "$o" "$o.err" | head -20; fi
+  done
+  rm -rf "$rk"
+else
+  echo "SKIP rok (real project: /tmp/rok6 absent)"
+fi
+fi  # rok
+if lane oldtc; then
+# a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
+# the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
+# and an import of the package through that toolchain's `lean --server` / `lake setup-file`
+if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then  # its own toolchain, installed
+  odir="$out/ideil one's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
+  printf 'import Oldtc.Outline\n\ndef q : Oldtc.Pair := default\n#check (q.fst : Nat)\n' >"$odir/Oldtc/Imp.lean"
+  "$bin" --engine external --verbose --timeout 180000 --symbols "$odir/Oldtc/Outline.lean" >"$out/oldtc.symbols" 2>"$out/oldtc.symbols.err"
+  check "oldtc Outline.symbols [external, 4.34.1, path with space and apostrophe]" "$root/tests/fixtures/oldtc/Outline.symbols.expected" "$out/oldtc.symbols"
+  expect_proj "oldtc runs its own toolchain" "toolchain=leanprover/lean4:v4.34.1" "$out/oldtc.symbols.err"
+  "$bin" --engine external --timeout 180000 --diags "$odir/Oldtc/Imp.lean" >"$out/oldtc-imp.diags" 2>"$out/oldtc-imp.diags.err"
+  expect_proj "oldtc Imp.diags imports Oldtc.Outline [external, 4.34.1]" "4:1-4:7 info: q.fst : Nat" "$out/oldtc-imp.diags"
+else
+  echo "SKIP oldtc (leanprover/lean4:v4.34.1 not installed)"
+fi
+fi  # oldtc
+# The external engine's LSP client against real servers (LeanTests/ExternalProbe.lean): lean-beam on
+# the 4.36 fixture, plain `lean --server` on the 4.34.1 fixture and on 4.8.0. Each run: the route,
+# diagnostics, goals at a position, a killed file worker (the request ends at its deadline, the
+# document is re-sent and checked again), the server killed and restarted, shutdown. A fixture whose
+# toolchain is not installed is skipped with its name.
+# suite_rows <name> <file>: count the probe's PASS / FAIL lines; print the failures.
+suite_rows() {
+  local p f; p=$(grep -c '^PASS ' "$2"); f=$(grep -c '^FAIL ' "$2")
+  pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$2"
+  if ! grep -q '^external-suite: ' "$2"; then fail=$((fail + 1)); echo "FAIL $1: no result line"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+# probe_lane <lane> <fixture> <file in it> <probe args...>: copy the fixture, run the probe on the file.
+probe_lane() {
+  local l="$1" f="$2" file="$3"; shift 3
+  local tc; tc="$(cat "$root/tests/fixtures/$f/lean-toolchain")"
+  if ! ideil_toolchain_dir "$tc" >/dev/null; then echo "SKIP $l ($tc not installed)"; return 0; fi
+  local d="$out/$l-proj"; rm -rf "$d"; cp -R "$root/tests/fixtures/$f" "$d"
+  [ "$l" = oldtclsp ] && printf 'import Oldtc.Outline\n\ntheorem t (n : Nat) (h : 0 < n) : 0 < n + n := by\n  omega\n\ndef bad : Oldtc.Pair := 3\n' >"$d/Oldtc/Probe.lean"
+  "$tbin" --external-suite "$d/$file" "$@" >"$out/$l.suite" 2>&1
+  suite_rows "$l" "$out/$l.suite"
+}
+if lane beam436; then
+  probe_lane beam436 beam436 Beam436/Uses.lean --route beam --diag "9:9 warning declaration uses" --goal 9:2 --want "0 < double n"
+  # the two errors of Broken.lean, as `lake env lean` reports them
+  if ideil_toolchain_dir "$(cat "$root/tests/fixtures/beam436/lean-toolchain")" >/dev/null; then
+    "$bin" --engine external --timeout 300000 --diags "$out/beam436-proj/Beam436/Broken.lean" >"$out/beam436-broken.diags" 2>&1
+    expect_line "beam436 Broken.diags: the type error [external, beam]" '^5:20-.* error: [Tt]ype mismatch' "$out/beam436-broken.diags"
+    expect_line "beam436 Broken.diags: the failing decide [external, beam]" '^8:3-.* error: .*decide' "$out/beam436-broken.diags"
+  fi
+fi
+if lane oldtclsp; then
+  probe_lane oldtclsp oldtc Oldtc/Probe.lean --route plain --diag "6:25 error failed to synthesize" --goal 3:2 --want "0 < n + n"
+  # the pool join through the editor's bridge: one server for the project, a worker per open file
+  if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then
+    pdir="$out/oldtcpool-proj"; rm -rf "$pdir"; cp -R "$root/tests/fixtures/oldtc" "$pdir"
+    "$tbin" --external-pool "$pdir" >"$out/oldtcpool.suite" 2>&1
+    suite_rows oldtcpool "$out/oldtcpool.suite"
+  fi
+fi
+if lane oldtc48; then
+  probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"
+fi
+# Projects on different routes in one window, through the editor's bridge (LeanTests/ExternalProbe.lean,
+# `--external-routes`): a 4.34.1 project (plain server) and a 4.36 one (lean-beam); after every switch the
+# tab's route tag, check item and banner are its own project's.
+if lane beam436; then
+  tcp="$(cat "$root/tests/fixtures/oldtc/lean-toolchain")"; tcb="$(cat "$root/tests/fixtures/beam436/lean-toolchain")"
+  if ideil_toolchain_dir "$tcp" >/dev/null && ideil_toolchain_dir "$tcb" >/dev/null; then
+    rp="$out/routes-plain"; rb="$out/routes-beam"; rm -rf "$rp" "$rb"
+    cp -R "$root/tests/fixtures/oldtc" "$rp"; cp -R "$root/tests/fixtures/beam436" "$rb"
+    "$tbin" --external-routes "$rp" "$rb" >"$out/routes.suite" 2>&1
+    suite_rows routes "$out/routes.suite"
+  else echo "SKIP routes ($tcp or $tcb not installed)"; fi
+fi
+# The external engine's navigation requests against real servers (LeanTests/ExternalNav.lean), on both
+# routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1, 4.8.0 and 4.35.0 (the release
+# before IDEiL's own, made from the 4.8.0 fixture), and 4.3.0 (made from the 4.8.0 fixture too), whose
+# server has no rename: hover, definition, references (other files included:
+# the copy is built first, as the server reads the other files' uses from their `.ilean`), completion,
+# rename, semantic tokens, code actions; on Beam also the removed goals, `Try exact? here` through
+# `runAt` and the scratchpad; on the plain route the scratchpad's and the goals' fallbacks. A fixture
+# whose toolchain is not installed is skipped with its name.
+# nav_rows <name> <file>: count the probe's PASS / FAIL lines; print the failures.
+nav_rows() {
+  local p f; p=$(grep -c '^PASS ' "$2"); f=$(grep -c '^FAIL ' "$2")
+  pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$2"
+  if ! grep -q '^external-nav: ' "$2"; then fail=$((fail + 1)); echo "FAIL $1: no result line"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+# nav_copy <lane> <fixture dir> [toolchain]: a built copy of the fixture in $out/<lane>-nav (its own
+# toolchain's lake, by full path; a module with errors may fail to build); prints the copy's path, or
+# nothing when the toolchain is not installed.
+nav_copy() {
+  local d="$out/$1-nav" tc
+  rm -rf "$d"; cp -R "$2" "$d"; [ -n "${3:-}" ] && printf '%s\n' "$3" >"$d/lean-toolchain"
+  tc="$(ideil_toolchain_dir "$(cat "$d/lean-toolchain")")" || { echo "SKIP $1 ($(cat "$d/lean-toolchain") not installed)" >&2; return 1; }
+  (cd "$d" && "$tc/bin/lake" build >"$out/$1-nav-build.log" 2>&1) || true
+  echo "$d"
+}
+if lane beam436 && d="$(nav_copy beam436 "$root/tests/fixtures/beam436")"; then
+  printf 'import Beam436.Basic\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  sorry\n' >"$d/Beam436/Nav.lean"
+  "$tbin" --external-nav "$d/Beam436/Uses.lean" --hover 11:34 "Twice a natural number" --def 11:34 Basic.lean:5 \
+    --refs 11:34 3 Basic.lean --complete "#check dou" double --rename 11:5 quad 1 --tokens \
+    --actions 9:7 "Try exact? here" --goals-removed 6:2 --scratch "#eval double 2" 4 >"$out/beam436.nav" 2>&1
+  nav_rows beam436-nav "$out/beam436.nav"
+  "$tbin" --external-nav "$d/Beam436/Nav.lean" --exact 3:2 "Try this: exact" >"$out/beam436-exact.nav" 2>&1
+  nav_rows beam436-exact "$out/beam436-exact.nav"
+fi
+if lane oldtclsp && d="$(nav_copy oldtclsp "$root/tests/fixtures/oldtc")"; then
+  printf 'import Oldtc.Outline\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n\ndef p : Oldtc.Pair := ⟨1, 2⟩\n\ndef q : Nat := p.fst\n' >"$d/Oldtc/Nav.lean"
+  "$tbin" --external-nav "$d/Oldtc/Nav.lean" --hover 5:14 "Pair" --def 5:14 Outline.lean:4 --refs 5:14 2 Outline.lean \
+    --complete "#check Oldtc.pair_" pair_fst --rename 5:4 p2 2 --tokens --actions 3:8 "Try this" \
+    --no-goals 3:2 --no-scratch >"$out/oldtclsp.nav" 2>&1
+  nav_rows oldtclsp-nav "$out/oldtclsp.nav"
+fi
+for l in oldtc48 oldtc43 oldtc435; do
+  lane "$l" || continue
+  tc=""; [ "$l" = oldtc43 ] && tc="leanprover/lean4:v4.3.0"; [ "$l" = oldtc435 ] && tc="leanprover/lean4:v4.35.0"
+  d="$(nav_copy "$l" "$root/tests/fixtures/oldtc48" $tc)" || continue
+  printf 'theorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n' >"$d/Oldtc48/Nav.lean"
+  ren=(--rename 2:5 twice 3); [ "$l" = oldtc43 ] && ren=(--lacks-rename 2:5)
+  "$tbin" --external-nav "$d/Oldtc48/Basic.lean" --hover 4:48 "double" --def 4:48 Basic.lean:2 --refs 4:48 2 Basic.lean \
+    --complete "#check dou" double "${ren[@]}" --tokens --no-goals 5:2 --no-scratch >"$out/$l.nav" 2>&1
+  nav_rows "$l-nav" "$out/$l.nav"
+  if [ "$l" = oldtc48 ]; then
+    "$tbin" --external-nav "$d/Oldtc48/Nav.lean" --actions 1:8 "Try this" >"$out/$l-actions.nav" 2>&1
+    nav_rows "$l-actions" "$out/$l-actions.nav"
+  fi
+done
+# Go to Symbol in Workspace over the external engine (LeanTests/WorkspaceSymbolsEngine.lean): the server's own
+# `workspace/symbol` on lean-beam (4.36) and on plain `lean --server` (4.34.1), on the built copies the
+# external-engine navigation flows of gui-smoke made, asked from one file for a declaration of another file that was never opened.
+# ws_row <name> <file>: one check from the probe's PASS / FAIL line.
+ws_row() {
+  if grep -q '^PASS ' "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1:"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+if lane beam436 && [ -d "$out/beam436-nav" ]; then
+  "$tbin" --workspace-symbols-server "$out/beam436-nav/Beam436/Uses.lean" double_eq double_eq Basic.lean >"$out/beam436.ws" 2>&1
+  ws_row beam436-ws "$out/beam436.ws"
+fi
+if lane oldtclsp && [ -d "$out/oldtclsp-nav" ]; then
+  "$tbin" --workspace-symbols-server "$out/oldtclsp-nav/Oldtc/Nav.lean" pair_fst Oldtc.pair_fst Outline.lean >"$out/oldtclsp.ws" 2>&1
+  ws_row oldtclsp-ws "$out/oldtclsp.ws"
+fi
+# A Lake project without `lean-toolchain` takes the toolchain elan picks for its folder,
+# read from three scratch elan homes whose toolchains are links to the installed ones
+# (read only; the real ELAN_HOME is never written), on a project in /tmp: the default is IDEiL's version (`stable`, the
+# newest release installed), another installed version (4.34.1: the plain server, its diagnostics,
+# its lake for the builds), or none (no engine, no build, one message). Then a file whose imports
+# do not build on the old toolchains: their server stops the file's worker (a `fatalError`); the
+# requests answer at once, the engine reports no error (LeanTests/OtherToolchains.lean).
+# route_rows <name> <file> <line>...: each line must be one of the probe's output lines.
+route_rows() {
+  local n="$1" f="$2"; shift 2
+  for w in "$@"; do
+    if grep -qxF -- "$w" "$f"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $n (want '$w')"; sed 's/^/    /' "$f"; fi
+  done
+}
+if lane elandefault; then
+  # outside the checkout: elan would take the checkout's own lean-toolchain, above the project
+  ed="$(mktemp -d /tmp/ideil-elandefault.XXXXXX)"; mkdir -p "$ed/p/P"
+  own="$(cat "$root/lean-toolchain")"; old="leanprover/lean4:v4.34.1"
+  if ! ideil_toolchain_dir "$old" >/dev/null; then echo "SKIP elandefault ($old not installed)"; else
+    printf 'name = "p"\ndefaultTargets = ["P"]\n\n[[lean_lib]]\nname = "P"\n' >"$ed/p/lakefile.toml"
+    printf 'def wrong : Nat := "not a number"\n' >"$ed/p/P/Basic.lean"
+    # elan_home <dir> <default or -> <toolchain>...: settings and links to the installed toolchains
+    elan_home() {
+      local h="$1" d="$2" t s; shift 2; mkdir -p "$h/toolchains"
+      if [ "$d" = - ]; then printf 'version = "12"\n' >"$h/settings.toml"
+      else printf 'default_toolchain = "%s"\nversion = "12"\n' "$d" >"$h/settings.toml"; fi
+      for t in "$@"; do s="$(ideil_toolchain_dir "$t")" && ln -s "$s" "$h/toolchains/$(basename "$s")"; done
+    }
+    elan_home "$ed/own" "leanprover/lean4:stable" "$own"
+    elan_home "$ed/old" "$old" "$own" "$old"
+    elan_home "$ed/none" - "$own" "$old"
+    for c in own old none; do ELAN_HOME="$ed/$c" "$tbin" --toolchain-route "$ed/p" >"$ed/$c.route" 2>&1; done
+    route_rows "elan default is IDEiL's version" "$ed/own.route" "route own" "toolchain $own" "origin elan elan's default" "refusal none"
+    route_rows "elan default is another installed version" "$ed/old.route" "route plain" "toolchain $old" \
+      "origin elan elan's default" "lake $ed/old/toolchains/leanprover--lean4---v4.34.1/bin/lake" "problem none" "refusal none"
+    route_rows "elan has no default" "$ed/none.route" "route unresolved" "toolchain none" "origin unresolved elan has no default toolchain"
+    expect_line "elan has no default: no engine, no build" '^refusal No lean-toolchain file, and elan has no default toolchain: no engine or build' "$ed/none.route"
+    expect_line "elan has no default: builds refuse" '^problem No lean-toolchain file' "$ed/none.route"
+    # the old toolchain's own server checks the file
+    ELAN_HOME="$ed/old" "$bin" --engine external --timeout 180000 --diags "$ed/p/P/Basic.lean" >"$ed/old.diags" 2>&1
+    expect_line "elan default 4.34.1: its server's diagnostics [external, plain]" '^1:20-.* error: [Tt]ype mismatch' "$ed/old.diags"
+    cp "$ed"/*.route "$ed/old.diags" "$out/" 2>/dev/null
+  fi
+  rm -rf "$ed"
+fi
+if lane oldtcstop; then
+  for tc in leanprover/lean4:v4.34.1 leanprover/lean4:v4.8.0 leanprover/lean4:v4.3.0; do
+    t="$(ideil_toolchain_dir "$tc")" || { echo "SKIP oldtcstop ($tc not installed)"; continue; }
+    d="$out/oldtcstop-${tc##*:}"; rm -rf "$d"; cp -R "$root/tests/fixtures/oldtc48" "$d"; printf '%s\n' "$tc" >"$d/lean-toolchain"
+    printf 'import Oldtc48.Basic\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n' >"$d/Oldtc48/Stop.lean"
+    (cd "$d" && "$t/bin/lake" build >"$d.build.log" 2>&1) || true  # Basic.lean has an error: its build fails
+    "$tbin" --toolchain-crash "$d/Oldtc48/Stop.lean" 3:8 >"$d.crash" 2>&1
+    p=$(grep -c '^PASS ' "$d.crash"); f=$(grep -c '^FAIL ' "$d.crash"); pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$d.crash"
+    if ! grep -q '^toolchain-crash: ' "$d.crash"; then fail=$((fail + 1)); echo "FAIL oldtcstop ${tc##*:}: no result line"; tail -5 "$d.crash" | sed 's/^/    /'; fi
+    expect_line "oldtcstop ${tc##*:}: the stopped worker is said once" 'stopped with a fatal error' "$d.crash"
+  done
+fi
+if lane lakeproj; then
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
 "$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1
 expect_proj "B.lean outside the package [embedded]" "error" "$out/noproj.diags"
 
-# F-3 (QA6-302): a Comparator pair in a Lake package whose Challenge imports nothing of the
+# a Comparator pair in a Lake package whose Challenge imports nothing of the
 # package and whose Solution imports the package's library. Opening the Challenge first and then
 # the Solution in one engine must still find the package's own `.lake/build/lib/lean` (the
 # search path was the Challenge's `setup-file` roots only). Also on a copy whose `.lake` is a
@@ -371,8 +900,8 @@ printf 'def double (n : Nat) : Nat := n + n\n' >"$cmp/Cmp.lean"
 cp "$fx/comparator/Challenge.lean" "$cmp/Comparator/Challenge.lean"
 printf 'import Cmp\n\ntheorem double_eq (n : Nat) : double n = 2 * n := by\n  unfold double; omega\n' \
   >"$cmp/Comparator/Solution.lean"
-(cd "$cmp" && lake build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
-cmplink="$(mktemp -d /tmp/ideil-f3-cmp.XXXXXX)"
+(cd "$cmp" && "$lake" build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
+cmplink="$(mktemp -d /tmp/ideil-cmp.XXXXXX)"
 cp -R "$cmp/lakefile.toml" "$cmp/lean-toolchain" "$cmp/Cmp.lean" "$cmp/Comparator" "$cmplink/"
 [ -f "$cmp/lake-manifest.json" ] && cp "$cmp/lake-manifest.json" "$cmplink/"
 ln -s "$cmp/.lake" "$cmplink/.lake"
@@ -390,9 +919,9 @@ for where in "$cmp" "$cmplink"; do
 done
 rm -rf "$cmplink"
 
-# E4b memory section: six header changes on B.lean (each imports again). The supervised engine
+# memory section: six header changes on B.lean (each imports again). The supervised engine
 # imports in a new worker each time, so the parent stays small; the embedded run is printed
-# for the report only (it grows by about 0.4 GB per import, WP2-F1a).
+# for the report only (it grows by about 0.4 GB per import).
 for e in supervised embedded; do
   "$bin" --engine "$e" --timeout 120000 --header-cycles 6 "$proj/Lakeproj/B.lean" \
     >"$out/header-cycles.$e" 2>"$out/header-cycles.$e.err"
@@ -407,8 +936,164 @@ else
   fail=$((fail+1)); echo "FAIL header cycles [supervised]: last parentRss=${last:-?} MB, $pids worker pids"
   sed 's/^/    /' "$hc.err"
 fi
+fi  # lakeproj
 
-# F-2 (QA6-215): a stack overflow in the worker is named as such (not by a backtrace frame)
+if lane plugins; then  # Lake's plugins in the shared-runtime worker (tests/fixtures/pluginproj)
+# `Plug` is precompiled: `lake setup-file` lists its library as a plugin for Native.lean and Crash.lean. The
+# default worker loads it and runs `#plug_mode` natively ("native 42", as `lean --plugin` does); the built-in
+# engine interprets the library and stops where the C-only function is called (as `lean` without the plugin
+# does). A crash in the plugin ends that file's worker only: the supervisor reports it and exits normally.
+# These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
+# the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
+pp="$(cd "$(mktemp -d /tmp/ideil-engine-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
+(cd "$pp/proj" && "$lake" build && "$lake" setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
+if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: the default worker runs the plugin natively"
+  sed 's/^/    /' "$out/plugin-native.diags" "$out/plugin-native.err" | head -8; fi
+IDEIL_WORKER_RUNTIME=builtin "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" \
+  >"$out/plugin-builtin.diags" 2>"$out/plugin-builtin.err"
+if grep -q "Could not find native implementation of external declaration 'nativeAnswer'" "$out/plugin-builtin.err"; then
+  pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: the built-in engine interprets the library"
+  sed 's/^/    /' "$out/plugin-builtin.diags" "$out/plugin-builtin.err" | head -8; fi
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Crash.lean" >"$out/plugin-crash.diags" 2>"$out/plugin-crash.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q '^engine error: worker exited (exit code 139)' "$out/plugin-crash.err"; then
+  pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: a crash in a plugin ends the worker, not the supervisor (exit $rc)"
+  sed 's/^/    /' "$out/plugin-crash.err" | head -5; fi
+rm -rf "$pp"
+fi  # plugins
+
+if lane runtime; then  # the runtime check against stand-in toolchain folders
+# A stand-in toolchain is a folder of links to the suite's toolchain (which is only read), with one runtime
+# library left out (`missing`) or another library in its place (`swapped`). With LEAN_SYSROOT at it, the
+# supervised engine falls back to the built-in engine, says so once (`engine note:`: the toolchain, what is
+# wrong, what is lost) and reports the same diagnostics; `--runtime-check` names the problem and exits 1.
+real="$IDEIL_SUITE_TOOLCHAIN_DIR"
+st="$(cd "$(mktemp -d /tmp/ideil-engine-rt.XXXXXX)" && pwd -P)"
+# standin DIR MODE: the stand-in toolchain at DIR (MODE missing or swapped).
+standin() {
+  mkdir -p "$1/lib/lean"
+  for e in "$real"/*; do [ "$(basename "$e")" = lib ] || ln -s "$e" "$1/"; done
+  for e in "$real"/lib/*; do [ "$(basename "$e")" = lean ] || ln -s "$e" "$1/lib/"; done
+  for e in "$real"/lib/lean/*; do ln -s "$e" "$1/lib/lean/"; done
+  case "$2" in
+    missing) rm "$1/lib/lean/libleanshared_2.dylib" ;;
+    swapped) rm "$1/lib/lean/libLake_shared.dylib"; ln -s "$real/lib/lean/libInit_shared.dylib" "$1/lib/lean/libLake_shared.dylib" ;;
+  esac
+}
+mkdir -p "$st/loose"; cp "$root/tests/fixtures/type_error.lean" "$st/loose/"
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" >"$out/rt-default.diags" 2>"$out/rt-default.err"
+"$bin" --runtime-check >"$out/rt-check.out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && head -1 "$out/rt-check.out" | grep -q '^verdict=ok hashed=true' \
+    && sed -n 2p "$out/rt-check.out" | grep -q '^verdict=ok hashed=false' && ! grep -q 'engine note' "$out/rt-default.err"; then
+  pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL runtime: the installed toolchain passes, once"; sed 's/^/    /' "$out/rt-check.out" "$out/rt-default.err"; fi
+for mode in missing swapped; do
+  standin "$st/$mode" "$mode"
+  case "$mode" in
+    missing) want="the runtime library libleanshared_2.dylib is missing" ;;
+    swapped) want="the runtime library libLake_shared.dylib is not the one IDEiL was built with" ;;
+  esac
+  env -u IDEIL_WORKER_RUNTIME LEAN_SYSROOT="$st/$mode" "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" \
+    >"$out/rt-$mode.diags" 2>"$out/rt-$mode.err"
+  if grep -qF "engine note: leanprover/lean4:v4.36.0 ($st/$mode/lib/lean): $want" "$out/rt-$mode.err" \
+      && grep -qF "using IDEiL's built-in engine: Lake's plugins are not loaded" "$out/rt-$mode.err" \
+      && [ -s "$out/rt-$mode.diags" ] && cmp -s "$out/rt-default.diags" "$out/rt-$mode.diags"; then
+    pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL runtime $mode: the built-in engine, the message, the same diagnostics"
+    sed 's/^/    /' "$out/rt-$mode.err" | head -5; fi
+  "$bin" --runtime-check "$st/$mode/lib/lean" >"$out/rt-check-$mode.out" 2>&1; rc=$?
+  if [ $rc -eq 1 ] && grep -qF "$want" "$out/rt-check-$mode.out"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL runtime --runtime-check $mode (exit $rc)"; sed 's/^/    /' "$out/rt-check-$mode.out"; fi
+done
+rm -rf "$st"
+fi  # runtime
+
+# Lake runs only under the project's own toolchain, whichever engine starts it, and nothing inherited from
+# IDEiL's environment changes which toolchain a project's server, worker or Lake is (LeanTests/ProjectToolchain.lean
+# has the unit checks). 1: a lean-toolchain naming a toolchain that is not installed (v4.99.0; nothing is ever
+# fetched): every engine leaves .lake as it was (a built copy and a fresh one), the external engine reports the
+# import error and what to do. 2: LEAN_SYSROOT, LAKE and LEAN_WORKER_PATH pointing at IDEiL's toolchain: the 4.34.1
+# project still gets its own worker (its type error, not a header error) and its own Lake (the .olean it writes is
+# 4.34.1's). 3: IDEiL's own toolchain (a project, one with a dependency not downloaded, a loose file): its `lean` by
+# full path, never a `lean` or `lake` first on PATH. 4: the shared-runtime worker starts without the inherited
+# DYLD_LIBRARY_PATH (a decoy runtime library there), and the launcher refuses to run with one set.
+# snapshot <dir>: every file under <dir>/.lake with its size and modification time, sorted (nothing without .lake).
+snapshot() { if [ -d "$1/.lake" ]; then find "$1/.lake" -type f -exec stat -f '%N %z %m' {} + | sort; fi; }
+# olean_version <file>: the Lean version in an .olean's header (`olean <format> <version> <githash>`).
+olean_version() { head -c 64 "$1" 2>/dev/null | LC_ALL=C tr -c '[:alnum:].' ' ' | awk '{print $2}'; }
+if lane lakerule; then
+  lr="$(cd "$(mktemp -d /tmp/ideil-lakerule.XXXXXX)" && pwd -P)"
+  old="$(ideil_toolchain_dir v4.34.1)" || old=""
+  uses='import Oldtc.Outline\nopen Oldtc\nexample : Nat := "x"\n'
+  for c in built fresh; do
+    cp -R "$root/tests/fixtures/oldtc" "$lr/$c"; printf "$uses" >"$lr/$c/Oldtc/Uses.lean"
+    if [ "$c" = built ] && [ -n "$old" ]; then (cd "$lr/$c" && "$old/bin/lake" build >"$lr/$c.build.log" 2>&1) || true; fi
+    printf 'leanprover/lean4:v4.99.0\n' >"$lr/$c/lean-toolchain"
+    snapshot "$lr/$c" >"$lr/$c.before"
+    for e in external embedded supervised; do
+      "$bin" --engine "$e" --timeout 120000 --diags "$lr/$c/Oldtc/Uses.lean" >"$out/lakerule-$c.$e" 2>"$out/lakerule-$c.$e.err"
+      cat "$out/lakerule-$c.$e" "$out/lakerule-$c.$e.err" >"$out/lakerule-$c.$e.all"
+    done
+    snapshot "$lr/$c" >"$lr/$c.after"
+    # the built copy has its .lake (when 4.34.1 is installed), the fresh one none
+    if cmp -s "$lr/$c.before" "$lr/$c.after" && { [ "$c" = fresh ] || [ -z "$old" ] || [ -s "$lr/$c.before" ]; } \
+        && { [ "$c" = built ] || [ ! -e "$lr/$c/.lake" ]; }; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL lakerule: a toolchain that is not installed ($c copy): nothing under .lake changes"
+      diff "$lr/$c.before" "$lr/$c.after" | head -10 | sed 's/^/    /'; ls -R "$lr/$c/.lake" 2>/dev/null | head -10 | sed 's/^/    /'; fi
+  done
+  expect_line "lakerule: not installed: the import error [external]" "^1:.* error: unknown module prefix 'Oldtc'" "$out/lakerule-fresh.external.all"
+  expect_line "lakerule: not installed: what happened and what to do [external]" \
+    'toolchain v4\.99\.0 is not installed .*elan toolchain install v4\.99\.0.*IDEiL does not install toolchains.*outside the project' "$out/lakerule-fresh.external.all"
+  if [ -n "$old" ]; then
+    cp -R "$root/tests/fixtures/oldtc" "$lr/env"; printf "$uses" >"$lr/env/Oldtc/Uses.lean"
+    own="$IDEIL_SUITE_TOOLCHAIN_DIR"
+    LEAN_SYSROOT="$own" LAKE="$own/bin/lake" LEAN_WORKER_PATH="$own/bin/lean" "$bin" --engine external --timeout 120000 \
+      --diags "$lr/env/Oldtc/Uses.lean" >"$out/lakerule-env" 2>"$out/lakerule-env.err"
+    expect_line "lakerule: an inherited LEAN_SYSROOT, LAKE, LEAN_WORKER_PATH: the 4.34.1 worker checks the file" \
+      '^3:18-3:21 error: Type mismatch' "$out/lakerule-env"
+    v="$(olean_version "$lr/env/.lake/build/lib/lean/Oldtc/Outline.olean")"
+    if [ "$v" = 4.34.1 ]; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL lakerule: an inherited environment: the import is built by Lean 4.34.1 (got '$v')"; sed 's/^/    /' "$out/lakerule-env.err" | head -5; fi
+  else
+    echo "SKIP lakerule environment and built copy (leanprover/lean4:v4.34.1 not installed)"
+  fi
+  stub="$lr/stub"; mkdir -p "$stub"; : >"$lr/path.log"
+  for p in lean lake elan; do printf '#!/bin/sh\necho "%s $*" >>"%s/path.log"\nexit 1\n' "$p" "$lr" >"$stub/$p"; chmod +x "$stub/$p"; done
+  for d in own owndep; do
+    mkdir -p "$lr/$d/P"; cp "$root/lean-toolchain" "$lr/$d/lean-toolchain"; printf 'def wrong : Nat := "x"\n' >"$lr/$d/P/Basic.lean"
+  done
+  printf 'name = "p"\n\n[[lean_lib]]\nname = "P"\n' >"$lr/own/lakefile.toml"
+  printf 'name = "q"\n\n[[require]]\nname = "ghost"\ngit = "https://example.invalid/ghost"\n\n[[lean_lib]]\nname = "P"\n' >"$lr/owndep/lakefile.toml"
+  printf 'def wrong : Nat := "x"\n' >"$lr/loose.lean"
+  for f in own/P/Basic.lean owndep/P/Basic.lean loose.lean; do
+    n="${f%%/*}"; n="${n%.lean}"
+    PATH="$stub:$PATH" "$bin" --engine external --timeout 120000 --diags "$lr/$f" >"$out/lakerule-own.$n" 2>"$out/lakerule-own.$n.err"
+    expect_line "lakerule: IDEiL's toolchain ($n): its server checks the file" '^1:20-1:23 error: Type mismatch' "$out/lakerule-own.$n"
+  done
+  if [ ! -s "$lr/path.log" ]; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: IDEiL's toolchain: a lean, lake or elan on PATH was run"; sed 's/^/    /' "$lr/path.log"; fi
+  rt="$root/.lake/build/bin/ideil-engine-rt"; mkdir -p "$lr/decoy"
+  cp -c "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/libleanshared.dylib" "$lr/decoy/" 2>/dev/null \
+    || ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/libleanshared.dylib" "$lr/decoy/libleanshared.dylib"
+  DYLD_LIBRARY_PATH="$lr/decoy" "$rt" "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean" "$lr/none.dylib" --serve >"$out/lakerule-rt" 2>&1; rc=$?
+  if [ $rc -eq 70 ] && grep -q 'refusing to run with DYLD_LIBRARY_PATH set' "$out/lakerule-rt"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: the launcher refuses DYLD_LIBRARY_PATH (exit $rc)"; sed 's/^/    /' "$out/lakerule-rt"; fi
+  cp "$root/tests/fixtures/type_error.lean" "$lr/te.lean"
+  env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 60000 --diags "$lr/te.lean" >"$out/lakerule-dyld0" 2>"$out/lakerule-dyld0.err"
+  env -u IDEIL_WORKER_RUNTIME DYLD_LIBRARY_PATH="$lr/decoy" "$bin" --engine supervised --timeout 60000 --diags "$lr/te.lean" \
+    >"$out/lakerule-dyld" 2>"$out/lakerule-dyld.err"
+  if [ -s "$out/lakerule-dyld" ] && cmp -s "$out/lakerule-dyld0" "$out/lakerule-dyld" \
+      && ! grep -q 'engine note' "$out/lakerule-dyld0.err" "$out/lakerule-dyld.err"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: DYLD_LIBRARY_PATH in IDEiL's environment: the shared-runtime worker starts without it"
+    sed 's/^/    /' "$out/lakerule-dyld.err" | head -5; fi
+  rm -rf "$lr"
+fi  # lakerule
+
+if lane overflow; then
+# a stack overflow in the worker is named as such (not by a backtrace frame)
 "$bin" --engine supervised --timeout 60000 --diags "$root/tests/fixtures/faults/deep_recursion.lean" \
   >"$out/overflow.out" 2>"$out/overflow.err"
 rc=$?
@@ -417,10 +1102,13 @@ if [ $rc -eq 2 ] && grep -q "^engine error: worker exited: stack overflow (exit 
 else
   fail=$((fail+1)); echo "FAIL worker stack overflow message: exit $rc"; head -3 "$out/overflow.err" | sed 's/^/    /'
 fi
+fi  # overflow
 
-# F-2: the watchdog (fake RSS growth, runaway #eval deleted)
+if lane watchdog; then
+# the watchdog (fake RSS growth, runaway #eval deleted)
 # shellcheck source=/dev/null
 source "$here/watchdog.sh"
+fi  # watchdog
 
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

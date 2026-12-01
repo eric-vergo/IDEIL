@@ -1,0 +1,21 @@
+# Typing then deleting back to the saved text (or undoing to it) leaves the
+# tab clean: no `*`, no recovery copy, Ctrl-Q quits at once.
+env IDEIL_ENGINE=off
+write $TMP/k.lean def k := 1\n
+open $TMP/k.lean
+type x
+expect_row -1 k\.lean\*
+key BS
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
+type y
+expect_row -1 k\.lean\*
+key C-z
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
+key C-y
+expect_row -1 k\.lean\*
+key C-z
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
+sleep 2500
+assert_no_file $RECOVER{$TMP/k.lean}
+key C-q
+wait_exit 0

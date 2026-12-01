@@ -1,5 +1,10 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
-# Fuzzy matching (WP2-P1)
+# Fuzzy matching
 
 Case-insensitive subsequence match with a score, shared by the palette, quick open and the
 outline: every query character must appear in the candidate in order. Points per matched
@@ -44,6 +49,10 @@ private def scoreFrom (q : Array Char) (cs lc : Array Char) (start : Nat) : Opti
 /-- Score of `query` against `cand`, `none` when it is not a subsequence. The empty query
 matches everything with score 0. -/
 def score (query cand : String) : Option Nat := Id.run do
+  -- more characters than the candidate has cannot be a subsequence of it (a byte holds at most
+  -- one character, a character at most four bytes): a pasted query costs no more than the
+  -- candidate's own length per candidate
+  if query.utf8ByteSize > 4 * cand.utf8ByteSize then return none
   let q := (query.toList.map Char.toLower).toArray
   if q.isEmpty then return some 0
   let cs := cand.toList.toArray
@@ -56,19 +65,30 @@ def score (query cand : String) : Option Nat := Id.run do
       | none => pure ()
   return best
 
-/-- F-2 (QA6-204): quick open's path queries. Without `/` this is `score`. With it, the
-query's directories (`Check/`, `Ch/Ba`) match the candidate's leading path segments one by
-one (fuzzy inside each), and the last part matches the rest of the path. -/
-def pathScore (query cand : String) : Option Nat := do
-  if !query.contains '/' then return ← score query cand
-  let qs := query.splitOn "/"
-  let cs := cand.splitOn "/"
+/-- The score of a quick-open path query. The query's directories (`Check/`, `Ch/Ba`) match
+the path segments `cs` one by one (fuzzy inside each), and the last part matches the rest. -/
+def pathScoreAt (qs cs : List String) : Option Nat := do
   let dirs := qs.dropLast
   if cs.length < dirs.length + 1 then none
   let mut total := 0
   for (q, c) in dirs.zip cs do
     total := total + (← score q c) + 1
   return total + (← score (qs.getLast?.getD "") ("/".intercalate (cs.drop dirs.length)))
+
+/-- `pathScoreAt` from the candidate's first segment, else from a later one (`Blueprint/Partial`
+finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open does), the earliest
+start that matches; a match from the first segment scores higher. -/
+def pathScore (query cand : String) : Option Nat := Id.run do
+  -- as `score`: the query's characters other than `/` match the candidate's in order, and each `/`
+  -- needs a segment of the candidate, so a longer query cannot match
+  if query.utf8ByteSize > 5 * cand.utf8ByteSize then return none
+  if !query.contains '/' then return score query cand
+  let qs := query.splitOn "/"
+  let cs := cand.splitOn "/"
+  if let some s := pathScoreAt qs cs then return some (s + 1)
+  for k in [1:cs.length] do
+    if let some s := pathScoreAt qs (cs.drop k) then return some s
+  return none
 
 /-- Indices of the matching candidates with their scores, best first; ties: shorter
 candidate first, then the original order. The empty query keeps the original order.

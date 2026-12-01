@@ -1,0 +1,7 @@
+Oldtc namespace 2:1-21:10
+  Pair declaration 4:1-7:12
+  Lemmas namespace 9:1-17:11
+    pair_fst declaration 12:1-12:68
+    helper declaration 14:1-15:22
+  instance : Inhabited Pair  declaration 19:1-19:38
+example declaration 23:1-23:19

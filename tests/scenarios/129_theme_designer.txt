@@ -1,0 +1,18 @@
+# The theme designer in the terminal (140x40, truecolour, Dark 2026 for the terminal): the preview
+# is the workbench scene drawn by the app's own code; a click on a cell that only token.keyword
+# paints (the perturbation oracle: LeanTests/ThDesigner.lean checks this cell) selects it and says
+# so on the hint row, never on the message line; `3` shows the Syntax page; `v` hides the list.
+env IDEIL_COLORS=24
+env IDEIL_THEME=off
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+expect 1 Palette
+expect SEEDS
+expect LADDER
+click 83 7
+expect token\.keyword · foreground — from the preview
+expect TOKEN\.KEYWORD|KEYWORDS
+shot theme_designer_click
+key Esc

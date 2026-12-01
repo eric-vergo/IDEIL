@@ -1,37 +1,63 @@
 #!/usr/bin/env bash
-# QA-0: run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
-# and print the PNG every `shot` step wrote. Deterministic repros and CI; for real-input QA passes
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
+# and print the PNG every `shot` step wrote. Deterministic repros and CI; for real input
 # use scripts/mac-drive.sh.
 # Usage: bash scripts/gui-drive.sh <script> [file.lean ...]
 #   The files are copied into a temp dir first (the app edits them); none: an empty scratch.lean.
-#   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive).
+#   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive.<checkout name>).
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
+#   GUI_DRIVE_UNSET="K …": variables removed from the app's environment (e.g. HOME: no settings folder).
+#     With no settings folder (IDEIL_HOME=off in GUI_DRIVE_ENV, or HOME unset) and no TMPDIR in GUI_DRIVE_ENV, the
+#     app's TMPDIR is the scratch home's tmp/ (one per run), where its crash-recovery copies then go.
 #   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
-#   GUI_DRIVE_CWD=<dir>: the app's working directory (WP4-W1: with GUI_DRIVE_NOFILE, the Welcome
-#     tab's workspace root; default: the repository)
+#   GUI_DRIVE_CWD=<dir>: the app's working directory (with GUI_DRIVE_NOFILE, the Welcome tab's
+#     workspace root; default: the repository)
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
-# Exit code: the app's (124 when the timeout killed it).
+#   The app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
+#     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
+#     GUI_FOREGROUND=1 gives the visible, frontmost window of before (hold scripts/gui-lock.sh then).
+#   IDEIL_GUI_WATCH=1 (set by scripts/watch.sh drive for a watched flow, under the GUI lock): the
+#     background instance shown on the display (IDEIL_GUI_BACKGROUND=watch, c/ideil_gui_watch.m) on a paced
+#     copy of the script (scripts/watch.sh pace: idle time after shot / expect, before quit).
+#   GUI_DRIVE_PIDFILE=<file>: the app's process id is written there once it is started (a caller that samples
+#     the instance's children reads it; no search of the process table by name).
+#   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
+#   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
+#     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
+#   GUI_DRIVE_GUARD_BIN=<path>: the executable the stale-binary guard checks when GUI_DRIVE_BIN is a wrapper that
+#     replaces itself with the real one (the parity runner's launch stamp); default: the binary itself.
+#   Either way the binary must be built from the checkout's sources (scripts/fresh-binary.sh);
+#     GUI_DRIVE_STALE_OK=1 runs an older one on purpose.
+# Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
+# Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
+# driving it from outside as a black box.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [ -f "$script" ] || { echo "gui-drive: no script $1" >&2; exit 2; }
 shift
 cd "$root" || exit 2
-export PATH="$HOME/.elan/bin:$PATH"
-prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
-lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
-out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive}"
+bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+# a binary that was not just built is checked against the checkout's sources (GUI_DRIVE_STALE_OK=1 runs a
+# stale one on purpose)
+bash "$root/scripts/fresh-binary.sh" "${GUI_DRIVE_GUARD_BIN:-$bin}" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }
+out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
 if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
 files=()
 for f in "$@"; do
-  if [ -d "$f" ]; then files+=("$f"); continue; fi  # WP4-P1: a folder argument as is
+  if [ -d "$f" ]; then files+=("$f"); continue; fi  # a folder argument as is
   cp "$f" "$work/$(basename "$f")" && files+=("$work/$(basename "$f")")
 done
 [ ${#files[@]} -gt 0 ] || [ "${GUI_DRIVE_NOFILE:-0}" = 1 ] || { : > "$work/scratch.lean"; files=("$work/scratch.lean"); }
@@ -43,16 +69,30 @@ while read -r kw path; do
 done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
-[ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
-# WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on)
+[ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }
+# the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
+# IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/design/pixel-chrome.md).
+# A background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
+bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }
+# no settings folder: the crash-recovery copies in this run's own temporary folder, never another run's
+tmpenv=""
+case " ${GUI_DRIVE_ENV:-} ${GUI_DRIVE_UNSET:-} " in
+  *" IDEIL_HOME=off "*|*" HOME "*)
+    case " ${GUI_DRIVE_ENV:-} " in *" TMPDIR="*) ;; *) mkdir -p -m 700 "$HOME/tmp"; tmpenv="TMPDIR=$HOME/tmp" ;; esac ;;
+esac
+unset_args=(); for k in ${GUI_DRIVE_UNSET:-}; do unset_args+=(-u "$k"); done
 # shellcheck disable=SC2086
-env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_OPEN_URL=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
+env ${unset_args[@]+"${unset_args[@]}"} IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" $tmpenv ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
-( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &
+[ -n "${GUI_DRIVE_PIDFILE:-}" ] && echo "$pid" > "$GUI_DRIVE_PIDFILE"  # the instance, for a caller's sampling
+# the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
+# took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it
+( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &
 dog=$!
 wait "$pid"; code=$?
-kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
 [ -e "$work/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
 missing=0
 for s in ${shots[@]+"${shots[@]}"}; do

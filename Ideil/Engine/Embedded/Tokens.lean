@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.SemanticHighlighting
 import Ideil.Engine.Embedded.Requests
@@ -6,11 +10,11 @@ import Ideil.Engine.Embedded.Requests
 # Embedded engine: semantic tokens
 
 `semanticTokens` runs the toolchain's `computeSemanticTokens` on the finished
-commands (docs/plan2/engine.md §2.5) and decodes the LSP delta encoding
+commands and decodes the LSP delta encoding
 (UTF-16 units) into codepoint `Token`s. It never waits for elaboration: while
 the current version is still elaborating it uses the finished prefix; once the
-version is fully reported it uses every command (as `GoTo.finishedSnaps` does,
-docs/decisions/WP2-E2-navigation.md).
+version is fully reported it uses every command (as `finishedSnaps` does for
+navigation).
 -/
 
 namespace Ideil.Engine.Embedded
@@ -28,6 +32,7 @@ def finishedSnapsWithComplete (st : State) (d : DocState) :
     let (snaps, _, complete) ← doc.cmdSnaps.getFinishedPrefix
     return (snaps, complete)
 
+/-- The token kind of an LSP semantic token type name. -/
 def tokenKindOfName : String → TokenKind
   | "keyword" => .keyword
   | "variable" => .variable
