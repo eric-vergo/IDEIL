@@ -17,7 +17,7 @@ never blocks.
 
 ## Main definitions
 
-* `start`, `startWith`: start `lake build` (or any `lake <sub>`) and return at once. Two
+* `start`, `startWith`: start `lake build` (or any `lake <sub>`) and return immediately. Two
   background tasks add stdout and stderr lines to one ref when they arrive. A third task waits for
   the exit code.
 * `Run.cancel`: ends a run and its descendants.

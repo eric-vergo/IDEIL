@@ -292,7 +292,7 @@ def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   return { info with check? := some t, checkFile? := some file }
 
 /-- `info` after its engine moved to `file`, a different file of the same workspace. The answer of
-`file` itself is judged against the setup of the engine. This occurs at once when the answer is
+`file` itself is judged against the setup of the engine. This occurs immediately when the answer is
 cached, else through `checkFile` behind the engine. IDEiL does not change an engine without a
 setup (external, outside a project). It also does not change a workspace whose dependencies are
 missing (no Lake runs there). -/
@@ -352,7 +352,7 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
 
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`), with the command line
 `args` of the worker itself. The arguments of the launcher come first. The built-in engine is the
-fallback of a shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its
+fallback of a shared-runtime worker whose start fails (`SharedRuntime.noteLaunchFailure` gives its
 message). IDEiL asks `gate` before each start of a worker (`Supervised.State.gate`). -/
 def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
     (goalTimeoutMs : Nat) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine.Engine :=

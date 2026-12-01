@@ -13,7 +13,7 @@ import Ideil.Project.ConfigDir
 `~/.config/ideil/config` holds a `UIConfig` (`Ideil/UI/Config.lean`): pane widths, the panel
 height and which panes are shown. `IDEIL_CONFIG` overrides the path. With `IDEIL_CONFIG=off`, IDEiL
 reads and writes nothing (the default of the pty harness). IDEiL reads the file synchronously at
-launch (`initialState`). The job `Cmd.io (.saveConfig cfg)` of the shell writes it, and the
+start (`initialState`). The job `Cmd.io (.saveConfig cfg)` of the shell writes it, and the
 reducer sends this job 2 s after the last change. The module also keeps the list of recently used
 commands of the palette, in a sibling file.
 

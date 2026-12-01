@@ -43,7 +43,7 @@ is open:
 A record on a folder below the subject does not cover it.
 
 The checks read the store on each call (a few hundred bytes). Thus a record that a different
-window writes counts at once.
+window writes counts immediately.
 
 **The subjects of the prompt** (`subjectsOf`): the trust prompt and banner
 (`Ideil/UI/RunTrust.lean`) name the directories above. For an opened folder, these are its Lake

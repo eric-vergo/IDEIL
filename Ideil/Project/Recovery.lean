@@ -45,7 +45,7 @@ system names (`confstr`), never the shared `/tmp` (`userTempDir`, in `c/ideil_er
 IDEiL also checks that the directory belongs to this user and is not a symbolic link (`privateDir`),
 before it uses it. A directory that fails the check means no copies. Such copies survive a crash,
 but not a restart of the machine. The test mains set `dirOverride` to a scratch folder. The
-terminal test harness gives each launch without a settings folder its own `TMPDIR`.
+terminal test harness gives each start without a settings folder its own `TMPDIR`.
 
 ## The pure parts
 

@@ -21,8 +21,8 @@ lookup runs Lake in the workspace root (`lakeFor`: the `lake` of the workspace t
 1. `lake --no-build setup-file <file>`. On Lake 5.0.0-src (Lean 4.36.0), it prints
    `{"importArts": {"<Mod>": [["/abs/.../Mod.olean", ...]]}, "dynlibs": [...], ...}`. The search
    path is the set of `lib/lean` roots of those oleans (the olean path without the path suffix of
-   the module). `--no-build` makes it exit at once (code 3) when an import is out of date. Thus a
-   project that was never built reports "run build", and does not hang in a long build.
+   the module). `--no-build` makes it exit immediately (code 3) when an import is out of date. Thus
+   a project that was never built reports "run build", and does not hang in a long build.
 2. Next to it, one `lake env printenv` (`lakeEnv`). This gives the `LEAN_PATH` of Lake (the library
    directory of each package: the project-wide roots) and `LEAN_SRC_PATH` (for go-to-definition,
    `SetupResult.srcPath`). When `setup-file` fails, `LEAN_PATH` replaces its roots.
@@ -37,7 +37,7 @@ lookup runs Lake in the workspace root (`lakeFor`: the `lake` of the workspace t
 
 The first lookup in a workspace also fills its `ProjectRecord`: the project-wide roots, the source
 path, and if the project has precompiled libraries. `startSetup` lets a later file of the same
-project start its engine at once from that record. `checkFile` then runs the `setup-file` of the
+project start its engine immediately from that record. `checkFile` then runs the `setup-file` of the
 file behind it, at utility class. `lateVerdict` tells what its answer means for the engine that
 runs: nothing, a late warning, or one restart with the setup of the file itself.
 

@@ -70,11 +70,11 @@ them stay in the tab. Each check below applies to each mounted site against its 
   * One accept loop runs in a dedicated task that polls the listening socket every 200 ms, so
     `stop` ends it.
   * One dedicated task runs for each connection, at most `maxConns` (32) at a time. The next
-    connection gets 503 and is closed at once.
+    connection gets 503 and is closed immediately.
   * A connection must send its request head (≤ 64 KiB) in `deadlineMs` (10 s) in total, at any
     speed. Then the server answers it and closes it (`Connection: close`).
-  * The server finds the end of a head in its bytes. Thus it answers a head that is not UTF-8 at
-    once (400), and a head longer than 64 KiB gets 431.
+  * The server finds the end of a head in its bytes. Thus it answers a head that is not UTF-8
+    immediately (400), and a head longer than 64 KiB gets 431.
   * Some errors of the accept loop make it wait and try again. These are all errors other than a
     connection that is gone before the loop took it (a process out of descriptors). The loop ends
     only by `stop`. If the loop of a server ends anyway, `start` replaces the server, and `get?`

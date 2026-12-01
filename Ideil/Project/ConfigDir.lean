@@ -11,8 +11,8 @@ import Std.Sync.Mutex
 The settings files are in the default settings directory `~/.config/ideil/`: `config`,
 `commands`, `scratch`, `theme.conf`, `sessions/`, `recent` and `projects`. Each takes an
 `IDEIL_*` override and can be switched `off`, and IDEiL reads and writes them all in the same way.
-Each module that owns a file keeps its own API (`Config.load`, `Session.save`, …) and its `disabled` ref (set
-by the test mains). The shared parts are here.
+Each module that owns a file keeps its own API (`Config.load`, `Session.save`, …) and its `disabled`
+ref (set by the test mains). The shared parts are here.
 
 **One settings directory.** Each per-user file comes from one directory (`dir`, `dirFor`). The
 first rule that applies gives the directory:
@@ -245,7 +245,7 @@ def note (f : System.FilePath) (msg : String) : IO Unit :=
     if seen.contains f.toString then (seen, msgs) else (seen.push f.toString, msgs.push msg)
 
 /-- The notes not shown yet. This call clears them. The shells put them on the message line (at
-launch, and on the tick after a later read was refused). -/
+start, and on the tick after a later read was refused). -/
 def takeNotes : IO (Array String) :=
   notes.modifyGet fun (seen, msgs) => (msgs, (seen, #[]))
 

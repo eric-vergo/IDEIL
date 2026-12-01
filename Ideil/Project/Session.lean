@@ -13,7 +13,7 @@ There is one file for each workspace root under `~/.config/ideil/sessions/`, nam
 the hash of the root string. It holds a `Session` (`Ideil/UI/SessionText.lean`).
 `IDEIL_SESSION=<dir>` overrides the directory. With `IDEIL_SESSION=off`, IDEiL reads and writes
 nothing. This is the default of the pty harness, the GUI drive script and the test bundle. The
-test executables set `disabled`. IDEiL reads the file synchronously at launch (`initialState`) and
+test executables set `disabled`. IDEiL reads the file synchronously at start (`initialState`) and
 in the `AppJob.loadSession` of the shell. `AppJob.saveSession` writes it synchronously, so that
 the save before a quit is complete.
 -/
