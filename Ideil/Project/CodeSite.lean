@@ -16,58 +16,80 @@ import Ideil.UI.State.Record
 /-!
 # The generated blueprint site of a project without one
 
-A blueprint site for any built Lake project, generated from its compiled code: the declarations
-the auto-blueprint reads from the build (`Ideil.Project.AutoBlueprint`) are handed to the
-verso-blueprint fork's `vbp code-site`, which writes an ordinary blueprint site (a chapter per
-module, a node per declaration, the dependency graph, the summary and the Project Stats page).
-Nothing is written into the project: the data and the site live in the auto-blueprint's cache
-folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
+A blueprint site for any built Lake project, generated from its compiled code. The auto-blueprint
+reads the declarations from the build (`Ideil.Project.AutoBlueprint`). IDEiL gives them to
+`vbp code-site` of the verso-blueprint fork, which writes an ordinary blueprint site. The site has
+a chapter for each module, a node for each declaration, the dependency graph, the summary and the
+Project Stats page. Nothing is written into the project. The data and the site are in the cache
+folder of the auto-blueprint for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 
-* **The data** (`dataJson`): the auto-blueprint's per-module entries in the fork's input format
-  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names; each
-  declaration's constant occurrences (from the `.ilean` file) and, once for the project, the
-  hover of every constant they mention (signature and docstring), so the generated pages show
-  the source excerpts highlighted, with hovers; each declaration's informal statement when the
-  project has one (`CodeSiteStatements.gather`: a Verso blueprint's manifest, a leanblueprint
-  folder's TeX, LeanArchitect's attribute docstrings, docstrings with math) and the TeX macros its
-  formulas need (`texPrelude`), so the node views show the statement beside the Lean side.
-* **The generator** (`generator?`, `Ideil.Project.SiteGenerator.locate`):
-  the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the
-  toolchain's checked shared runtime); else the project's own
-  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site`; an older one is
-  reported as such. The generator lays out and draws the dependency graph itself while it writes
-  the site; the build message ends with the outcome of its kernel replay
-  (`SiteGenerator.replayNote`), an acceptance said as the site says it when the site's Project
-  Stats page says that sources changed since the build (`SiteGenerator.qualifyReplay`).
-* **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
-  package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
-  `existing?` and `check` all answer for it and for the cache folder named after it.
-* **Generation** (`generate`): trust first (the extraction runs the project's code, so
-  `AutoBlueprint.run` refuses in restricted mode), the generator's check of the Comparator layout
-  (`layoutProblems?`: a project off it stops here, and the message line names the rule, with the
-  fork's migration command for the single-challenge layout), each Comparator challenge built from
-  its current source (`buildChallenges`), the data, the generator under the project's root at
-  utility class into an empty folder that then replaces the earlier site (`nextSite`,
-  `replaceSite`), then the record (`site.json`): the module keys the data was read with and the
-  fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
-  the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`; none when it is not installed,
-  and then no checker is found). On every generation it loads the project's compiled modules in a
-  worker process, exports the site's declarations that rest on Lean's standard three axioms alone,
-  with every constant they depend on, and has that installation's two checkers, `con-leche` and
-  `con-ron`, each check the export from its own built-in prelude: the kernel replay behind the
-  site's "proved" and its check marks, which needs both to accept (`replayEnv`: the record of
-  accepted exports stays in the cache folder, the worker is the generator itself, the time limit
-  is inside the generator's, and the environment IDEiL was started with names no checker;
-  `docs/design/site-kernel-replay.md`).
-  For a project with Comparator challenges the worker also compares each solution as a Verso
-  blueprint site does, and the replay covers the judged theorems too; when no challenge could be
-  built, the generator is told why (`--challenge-not-built`, `Comparison`, `comparisonOf`), leaves
-  the comparisons out and the page says why.
-* **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
-  stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
-  HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity
-  (`generatorId`) against the record: fresh, or stale with the reason. The site follows the build:
-  a Lean edit is seen once it is built, a TeX statement as soon as it is saved.
+* **The data** (`dataJson`): the entries of the auto-blueprint for each module, in the input
+  format `verso-blueprint-code-1` of the fork (`code-site.json`). It has these parts:
+  * the same fields, with the axioms as names;
+  * the constant occurrences of each declaration (from the `.ilean` file);
+  * one time for the project, the hover of each constant that they mention (signature and
+    docstring). Thus the generated pages show the highlighted source excerpts, with hovers.
+  * the informal statement of each declaration, when the project has one
+    (`CodeSiteStatements.gather`). The sources are the manifest of a Verso blueprint, the TeX of a
+    leanblueprint folder, the attribute docstrings of LeanArchitect, and docstrings with math.
+  * the TeX macros that its formulas use (`texPrelude`). Thus the node views show the statement
+    next to the Lean side.
+* **The generator** (`generator?`, `Ideil.Project.SiteGenerator.locate`) is the first of these:
+  * `IDEIL_BLUEPRINT_GENERATOR=<vbp>` of the test build;
+  * the generator included in the app (on the checked shared runtime of the toolchain);
+  * the `.lake/packages/VersoBlueprint/.lake/build/bin/vbp` of the project.
+
+  It must know `code-site`. IDEiL reports an older generator as such. The generator lays out and
+  draws the dependency graph itself when it writes the site. The build message ends with the
+  result of its kernel replay (`SiteGenerator.replayNote`). The Project Stats page of the site can
+  say that sources changed after the build. Then IDEiL words an acceptance as the site does
+  (`SiteGenerator.qualifyReplay`).
+* **The project** (`AutoBlueprint.projectRoot`) is the root of the Lake workspace of the folder. A
+  path package with its own lakefile in a workspace belongs to that workspace. Generation,
+  `folder?`, `existing?` and `check` all answer for this root and for the cache folder named after
+  it.
+* **Generation** (`generate`) has these steps:
+  1. Trust first. The extraction runs the code of the project, so `AutoBlueprint.run` refuses in
+     restricted mode.
+  2. The check of the Comparator layout by the generator (`layoutProblems?`). A project that does
+     not follow the layout stops here. The message line names the rule, with the migration command
+     of the fork for the single-challenge layout.
+  3. IDEiL builds each Comparator challenge from its current source (`buildChallenges`).
+  4. The data.
+  5. The generator runs under the root of the project, at utility class, into an empty folder.
+     This folder then replaces the earlier site (`nextSite`, `replaceSite`).
+  6. The record (`site.json`): the module keys that the data was read with, and the fingerprint
+     of the files that the stats page reads (`BlueprintCache.statsInputs`).
+
+  The generator gets the Lean installation of the project as `LEAN_SYSROOT` (`sysrootOf?`). If
+  Lean is not installed, there is no value, and then no checker is found. On each generation, the
+  generator does these steps:
+  * it loads the compiled modules of the project in a worker process;
+  * it exports the declarations of the site that rest on the standard three axioms of Lean alone,
+    with each constant that they depend on;
+  * it has the two checkers of that installation, `con-leche` and `con-ron`, each check the
+    export from its own built-in prelude.
+
+  This is the kernel replay behind the "proved" and the check marks of the site. Both checkers
+  must accept (`replayEnv`; `docs/design/site-kernel-replay.md`). The details are these:
+  * the record of accepted exports stays in the cache folder;
+  * the worker is the generator itself;
+  * the time limit is inside the time limit of the generator;
+  * the environment that IDEiL started with names no checker.
+
+  For a project with Comparator challenges, the worker also compares each solution as a Verso
+  blueprint site does. The replay also covers the judged theorems. When the build failed for each
+  challenge, built, IDEiL tells the generator the reason (`--challenge-not-built`, `Comparison`,
+  `comparisonOf`). The generator then does not do the comparisons, and the page gives the reason.
+* **Freshness** (`check`) compares these inputs against the record:
+  * the current module keys (the `.hash` files that Lake writes, no import);
+  * the stats inputs;
+  * the files that the informal statements were read from. These are the manifest, HTML cache
+    and front page of a Verso blueprint, or the TeX of a leanblueprint folder.
+  * the identity of the generator (`generatorId`).
+
+  The result is fresh, or stale with the reason. The site follows the build. IDEiL sees a Lean
+  edit after it is built, and a TeX statement immediately after it is saved.
 -/
 
 namespace Ideil.Project.CodeSite
@@ -82,7 +104,7 @@ def formatTag : String := "verso-blueprint-code-1"
 generated again). -/
 def recordTag : String := "ideil-code-site-2"
 
-/-- The hovers of `entries`, each constant once (the first module's). -/
+/-- The hovers of `entries`, each constant one time (that of the first module). -/
 def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run do
   let mut seen : NameSet := {}
   let mut out := #[]
@@ -93,10 +115,10 @@ def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run d
         out := out.push h
   return out
 
-/-- The name `n` as a reader is shown it on the generated pages (`Node.display` in the data): a word
-joiner (U+2060, which shows nothing) after every `<` of its components, so that no shown name
-holds a tag-like sequence. The data's `name`, which the site's ids and `lean:` jumps use, stays the
-declaration's own. -/
+/-- The name `n` as the generated pages show it to a reader (`Node.display` in the data). After each
+`<` of its components there is a word joiner (U+2060, which shows nothing). Thus no shown name
+holds a sequence like a tag. The `name` of the data, which the ids and `lean:` jumps of the site
+use, stays the name of the declaration itself. -/
 def shownName : Name → Name
   | .anonymous => .anonymous
   | .str p s => .str (shownName p) (s.replace "<" "<\u2060")
@@ -125,14 +147,15 @@ def dataJson (toolchain : String) (s : Summary) (entries : Array Entry)
     ("skipped", toJson (s.skipped.map fun (m, why) =>
       Json.mkObj [("module", toJson m), ("reason", why)]))]
 
-/-- The folder in the cache directory `cache` of the project `root` belongs to
-(`AutoBlueprint.projectRoot`: a path package inside a workspace is the workspace's), the folder
-`AutoBlueprint.run` and `generate` write into. -/
+/-- The folder in the cache directory `cache` that belongs to the project of `root`
+(`AutoBlueprint.projectRoot`: a path package inside a workspace belongs to the workspace). This
+is the folder that `AutoBlueprint.run` and `generate` write into. -/
 def folderIn (cache root : FilePath) : IO FilePath := do
   let canon ← ConfigDir.canonical (← AutoBlueprint.projectRoot root).toString
   return AutoBlueprint.projectDir cache canon
 
-/-- The project's folder in the auto-blueprint cache (`folderIn`; `none`: no cache directory). -/
+/-- The folder of the project in the auto-blueprint cache (`folderIn`; `none`: no cache directory).
+-/
 def folder? (root : FilePath) : IO (Option FilePath) := do
   match ← AutoBlueprint.dir with
   | some d => return some (← folderIn d root)
@@ -141,15 +164,15 @@ def folder? (root : FilePath) : IO (Option FilePath) := do
 /-- The generated site's pages in a project folder. -/
 def siteDir (folder : FilePath) : FilePath := folder / "site" / "html-multi"
 
-/-- The folder a generation writes its site into before it replaces the site of `folder`
-(`replaceSite`): the generator adds to what an output folder holds and removes nothing, so every
-generation starts from an empty one. -/
+/-- The folder into which a generation writes its site, before it replaces the site of `folder`
+(`replaceSite`). The generator adds to the contents of an output folder and removes nothing. Thus
+each generation starts from an empty folder. -/
 def nextSite (folder : FilePath) : FilePath := folder / "site.next"
 
-/-- The generation in `nextSite folder` put in the place of `folder`'s site: the earlier site
-moved aside, the new one renamed into its place, the earlier one removed. Nothing of an earlier
-generation stays in the site (a module's page that is gone, a drawing of a graph that changed,
-a file an earlier generator wrote). -/
+/-- Puts the generation in `nextSite folder` in the place of the site of `folder`. The earlier site
+is moved to the side, the new site is renamed into its place, and the earlier site is removed.
+Nothing of an earlier generation stays in the site. Examples are the page of a module that is gone,
+a drawing of a graph that changed, and a file that an earlier generator wrote. -/
 def replaceSite (folder : FilePath) : IO Unit := do
   let site := folder / "site"
   let old := folder / "site.old"
@@ -194,28 +217,28 @@ def toolchainOf (root : FilePath) : IO String := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   return ((ws?.bind (·.toolchain?)).getD ideilToolchain).trimAscii.toString
 
-/-- The current module keys of the project at `root` (no module is read; `root` is the project's
-root, `AutoBlueprint.projectRoot`). -/
+/-- The current module keys of the project at `root`. No module is read. `root` is the root of the
+project (`AutoBlueprint.projectRoot`). -/
 def keysOf (root : FilePath) : IO (Array (String × String)) := do
   let toolchain ← toolchainOf root
   let p ← AutoBlueprint.plan root
   p.code.mapM fun m => return (m.file.module.toString, ← AutoBlueprint.keyOf toolchain m)
 
-/-- The blueprint generator: the test build's `IDEIL_BLUEPRINT_GENERATOR`, the generator in the
-app, else the project's own VersoBlueprint build (`SiteGenerator.locate`); the message when there
-is none. -/
+/-- The blueprint generator: `IDEIL_BLUEPRINT_GENERATOR` of the test build, the generator in the
+app, else the VersoBlueprint build of the project (`SiteGenerator.locate`). If there is none, the
+result is the message. -/
 def generator? (root : FilePath) : IO (Except String SiteGenerator.Generator) :=
   SiteGenerator.locate root
 
-/-- The identity of the generator `g`: its program and the files given before its own arguments
-(the app's generator library), each with its `stampOf`, so an update of the app or of the
-project's VersoBlueprint build makes a different identity. -/
+/-- The identity of the generator `g`. It is its program and the files given before its own
+arguments (the generator library of the app), each with its `stampOf`. Thus an update of the app or
+of the VersoBlueprint build of the project makes a different identity. -/
 def generatorId (g : SiteGenerator.Generator) : IO String := do
   let parts ← (#[g.cmd.toString] ++ g.pre).mapM fun (p : String) => return s!"{p}@{← stampOf p}"
   return " ".intercalate parts.toList
 
-/-- The identity of the generator a generation of the project at `root` would run now
-(`generatorId` of `generator?`; the message when there is none). -/
+/-- The identity of the generator that a generation of the project at `root` runs now (`generatorId`
+of `generator?`). If there is none, the result is the message. -/
 def currentGenerator (root : FilePath) : IO String := do
   match ← generator? root with
   | .ok g => generatorId g
@@ -229,32 +252,37 @@ structure Result where
   refused : Bool := false
   /-- One line for the message line. -/
   message : String
-  /-- The message's short form, its qualification first, when its kernel replay clause has one
-  (`SiteGenerator.replayShort?`); empty otherwise. -/
+  /-- The short form of the message, with its qualification first, when its kernel replay clause has
+  one (`SiteGenerator.replayShort?`). Else it is empty. -/
   short : String := ""
   /-- The site's pages when there is a site. -/
   dir? : Option FilePath := none
   /-- How many declarations got an informal statement from each source. -/
   counts : CodeSiteStatements.Counts := {}
-  /-- Another running generation of the project holds the lock and this one did not wait
-  (`withGenerationLock`'s `onBusy`): who holds it. -/
+  /-- A different generation of the project that runs holds the lock, and this one did not wait
+  (`onBusy` of `withGenerationLock`). The value tells who holds it. -/
   busy? : Option String := none
   deriving Inhabited, Repr
 
-/-- The message after a generation and its short form (`Result.message`, `Result.short`): the
-`note` (empty, or ending in "; "), "Blueprint generated from the code: " with `counts` (the
-declarations, modules and statements), the kernel replay's clause `replay` (`qualifyReplay`'s)
-and the comparison's `headline`; the short form, when the replay clause has one
-(`SiteGenerator.replayShort?`), is the note, "Blueprint generated; " and that clause's short
-form, which says its qualification first. -/
+/-- The message after a generation, and its short form (`Result.message`, `Result.short`). The
+message has these parts:
+
+* the `note` (empty, or with "; " at the end);
+* "Blueprint generated from the code: " with `counts` (the declarations, modules and statements);
+* the clause `replay` of the kernel replay (that of `qualifyReplay`);
+* the `headline` of the comparison.
+
+The short form applies when the replay clause has one (`SiteGenerator.replayShort?`). It is the
+note, "Blueprint generated; " and the short form of that clause, which says its qualification
+first. -/
 def generatedMessage (counts replay headline : String) (note : String := "") : String × String :=
   (s!"{note}Blueprint generated from the code: {counts}{replay}{headline}",
     ((SiteGenerator.replayShort? replay).map (s!"{note}Blueprint generated; " ++ ·)).getD "")
 
-/-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default fifteen minutes: the
-generator draws every view of the dependency graph and the neighbourhoods while it writes the
-site, which with the kernel replay took 497 s on PrimeNumberTheoremAnd's 2,866 declarations;
-`docs/design/blueprint.md`, "Measurements"). -/
+/-- The maximum time that the generator can run (`IDEIL_CODE_SITE_TIMEOUT_MS`). The default is
+fifteen minutes. The generator draws each view of the dependency graph and the neighborhoods when
+it writes the site. With the kernel replay, this took 497 s on the 2,866 declarations of
+PrimeNumberTheoremAnd (`docs/design/blueprint.md`, "Measurements"). -/
 def timeoutMs : IO Nat := do
   return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 900000
 
@@ -264,27 +292,37 @@ def replaySecondsVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS"
 /-- The generator's variable for the file that records the exports a kernel replay accepted. -/
 def replayRecordVar : String := Ideil.Project.replayRecordVar
 
-/-- The generator's variable for the program that loads the compiled modules and writes the
-replay's export in a process of its own: the program, then each argument that comes before the
-generator's own, one per line. -/
+/-- The variable of the generator for the program that loads the compiled modules and writes the
+export of the replay in its own process. The value is the program, then each argument that comes
+before the arguments of the generator itself, one on each line. -/
 def replayWorkerVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_WORKER"
 
-/-- The time the generator's kernel replay gets (seconds) inside a generator limit of
-`timeoutMs`: two minutes less, so that a replay that does not finish leaves the generator time to
-write the site, which then says that the replay did not finish. -/
+/-- The time (seconds) for the kernel replay of the generator, inside a generator limit of
+`timeoutMs`. It is two minutes less, so that a replay that does not finish leaves time for the
+generator to write the site. The site then says that the replay did not finish. -/
 def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
 
-/-- The environment of the generator's kernel replay (the generator exports the site's
-declarations that rest on Lean's standard three axioms alone and the judged theorems, with every
-constant they depend on, has the toolchain's `con-leche` and `con-ron`, which it finds in
-`LEAN_SYSROOT`'s `bin`, each check the export, and calls nothing proved unless both accept): its
-record of accepted exports is kept in `folder` (`Build.replayRecordName`), beside the generated
-site in IDEiL's own cache folder, so that generating a site writes nothing into the project and
-nothing into the generator's own default cache folder; its worker, the process that loads the
-compiled modules and writes the export, is the generator `g` itself as IDEiL starts it (the
-launcher's two paths come first for the app's); its time limit fits inside the generator's
-(`replaySeconds`) unless the environment already names one; and the variables that would name
-other checkers are `Build.replayCheckerEnv`'s (removed in the product). -/
+/-- The environment of the kernel replay of the generator. In the replay, the generator does these
+steps:
+
+* it exports the judged theorems, and the declarations of the site that rest on the standard
+  three axioms of Lean alone. Each constant that they depend on is also in the export.
+* it has the `con-leche` and `con-ron` of the toolchain, which it finds in the `bin` of
+  `LEAN_SYSROOT`, each check the export;
+* it calls nothing proved unless both accept.
+
+The environment has these parts:
+
+* The record of accepted exports is kept in `folder` (`Build.replayRecordName`), next to the
+  generated site in the cache folder of IDEiL. Thus a site generation writes nothing into the
+  project and nothing into the default cache folder of the generator.
+* Its worker, the process that loads the compiled modules and writes the export, is the generator
+  `g` itself as IDEiL starts it. For the generator of the app, the two paths of the launcher come
+  first.
+* Its time limit fits inside that of the generator (`replaySeconds`), unless the environment
+  already names one.
+* The variables that can name other checkers are those of `Build.replayCheckerEnv` (removed in the
+  product). -/
 def replayEnv (g : SiteGenerator.Generator) (folder : FilePath) (timeoutMs : Nat) :
     IO (Array (String × Option String)) := do
   let limit := if (← IO.getEnv replaySecondsVar).isSome then #[] else
@@ -299,27 +337,31 @@ def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
   let some ws := ws? | return none
   return (← toolchainBin? ws).bind (·.parent)
 
-/-- The generator's `LEAN_SYSROOT` for a project whose Lean installation is `sysroot?`: that
-installation, or no value at all when it is not installed (an inherited one is removed, so the
-replay then finds no checker rather than those of another installation). -/
+/-- The `LEAN_SYSROOT` of the generator for a project whose Lean installation is `sysroot?`. It is
+that installation, or no value when Lean is not installed. In that case, IDEiL removes an inherited
+value. Thus the replay then finds no checker, instead of those of a different installation. -/
 def sysrootEnv (sysroot? : Option FilePath) : Array (String × Option String) :=
   #[("LEAN_SYSROOT", sysroot?.map (·.toString))]
 
-/-- How the headline's comparison is asked of the generator: made (`compare`), left out because
-the challenge module could not be built (`notBuilt why`: the page says so, with `why`), or left out
-(`off`, for a generator that does not know `--challenge-not-built`). -/
+/-- How IDEiL asks the generator for the comparison of the headline:
+
+* made (`compare`);
+* not made because the build of the challenge module failed (`notBuilt why`: the page says so,
+  with `why`);
+* not made (`off`, for a generator that does not know `--challenge-not-built`). -/
 inductive Comparison where
   /-- The generator compares the challenge with its solution. -/
   | compare
-  /-- The challenge could not be built (why): nothing is compared, and the page says so. -/
+  /-- The build of the challenge failed (why). Nothing is compared, and the page says so. -/
   | notBuilt (why : String)
   /-- Nothing is compared. -/
   | off
   deriving Inhabited, Repr, BEq
 
-/-- The generator's arguments after its own leading ones: `code-site` for the data `data` of the
-project at `root` into `out`, reproducible, with the comparison `c`: `--challenge-not-built why`
-(the reason follows as its own argument), `--no-comparator`, or neither. -/
+/-- The arguments of the generator after its own first arguments. They run `code-site` for the data
+`data` of the project at `root` into `out`, reproducible. The comparison `c` adds
+`--challenge-not-built why` (the reason follows as its own argument), `--no-comparator`, or
+neither. -/
 def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
   #["code-site", "--data", data.toString, "--root", root.toString, "--output", out.toString,
     "--reproducible"] ++
@@ -328,17 +370,17 @@ def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
   | .notBuilt why => #["--challenge-not-built", why]
   | .off => #["--no-comparator"]
 
-/-- The projects whose running generation Build: Cancel stopped (`cancel`), by their roots. -/
+/-- The projects whose generation Build: Cancel stopped (`cancel`), by their roots. -/
 initialize cancelled : IO.Ref (Array String) ← IO.mkRef #[]
 
-/-- Stop the running generation of the project at `root`: its generator and the kernel replay's
-checker processes it started end within 100 ms (`runGenerator`); a generation still reading the
-project's data stops when its generator would start. -/
+/-- Stops the generation of the project at `root`. Its generator and the checker processes
+of the kernel replay that it started end in 100 ms (`runGenerator`). A generation that still
+reads the data of the project stops when its generator is about to start. -/
 def cancel (root : FilePath) : IO Unit := do
   let key := (← AutoBlueprint.projectRoot root).toString
   cancelled.modify fun a => if a.contains key then a else a.push key
 
-/-- Whether a generation of the project at `root` was cancelled since it started. -/
+/-- A generation of the project at `root` was canceled after it started. -/
 def isCancelled (root : FilePath) : IO Bool := do
   return (← cancelled.get).contains (← AutoBlueprint.projectRoot root).toString
 
@@ -350,19 +392,21 @@ def clearCancel (root : FilePath) : IO Unit := do
 /-- The error text of a generation that Build: Cancel stopped. -/
 def cancelledText : String := "cancelled (Build: Cancel)"
 
-/-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
-(`generatorArgs` with the comparison `comparison`): the build message's clause on the kernel
-replay (`SiteGenerator.replayNote`, empty when the generator printed none), or the error text.
-Each line the generator prints goes to `onLine` as it comes. The generator runs in a
-process group of its own (`SpawnArgs.ownGroup`), which also holds the kernel replay's checker
-processes: at the time limit, at Build: Cancel (`cancel`) and when IDEiL ends, the generator and
-everything it started end. A generator that does not know
-`--challenge-not-built` is run again with `--no-comparator`. The generator gets IDEiL's own
-`PATH`. The app's generator is told where the bundle's
-math fonts are (`SiteGenerator.mathFontsDir?`), so it typesets the statements' formulas while it
-builds the site. The generator starts without the dynamic loader's `DYLD_` variables
-(`Ideil.Engine.SharedRuntime.loaderEnv`). `permit`: the proof that workspace trust allows the
-generator to run in the project. -/
+/-- Runs the `code-site` of `g` for the data `data` of the project at `root` into `out`
+(`generatorArgs` with the comparison `comparison`). The result is the clause of the build message
+on the kernel replay (`SiteGenerator.replayNote`, empty when the generator printed none), or the
+error text. Each line that the generator prints goes to `onLine` when it comes.
+
+The generator runs in its own process group (`SpawnArgs.ownGroup`), which also holds the checker
+processes of the kernel replay. The generator and all the processes that it started end in these
+cases: at the time limit, at Build: Cancel (`cancel`) and when IDEiL ends.
+
+A generator that does not know `--challenge-not-built` runs again with `--no-comparator`. The
+generator gets the `PATH` of IDEiL. IDEiL tells the generator of the app where the math fonts of
+the bundle are (`SiteGenerator.mathFontsDir?`). Thus it typesets the formulas of the statements
+when it builds the site. The generator starts without the `DYLD_` variables of the dynamic loader
+(`Ideil.Engine.SharedRuntime.loaderEnv`). `permit` is the proof that workspace trust lets the
+generator run in the project. -/
 partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root data out : FilePath)
     (comparison : Comparison := .compare)
@@ -420,23 +464,26 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
 
 /-! ### The Comparator challenges
 
-The Project Stats page has a headline per Comparator challenge (`ComparatorLayout`: one folder
-`Comparator/<Name>/` each), which compares the challenge, compiled, with its solution, and shows
-each theorem's statement as the challenge's source states it now. A Lake build of the default
-targets does not build a challenge library that is not one of them, so before the generator runs
-each challenge is built from its current source (`buildChallenges`). When none of them could be
-built, the generator leaves every comparison out and each headline says it was not compared and
-why (`Comparison.notBuilt`); when some were built, the generator compares every challenge and
-holds each compiled challenge and solution to its source by Lake's build record, so one that
-failed to build is reported as not compared (out of date, or not built) on its own band while the
-others are compared: a verdict is never shown beside a statement it was not computed for, and one
-challenge never lends its verdict to another. -/
+The Project Stats page has a headline for each Comparator challenge (`ComparatorLayout`: one
+folder `Comparator/<Name>/` for each). The headline compares the compiled challenge with its
+solution. It shows the statement of each theorem as the source of the challenge states it now.
+A Lake build of the default targets does not build a challenge library that is not one of them.
+Thus, before the generator runs, IDEiL builds each challenge from its current source
+(`buildChallenges`).
+
+If the build failed for each challenge, the generator does no comparison. Each headline then
+says that it was not compared, and gives the reason (`Comparison.notBuilt`). If some were built,
+the generator compares each challenge. It holds each compiled challenge and solution to its source
+by the build record of Lake. Thus a challenge that failed to build is reported on its own band as
+not compared (out of date, or not built). The others are compared. A verdict never shows
+next to a statement that it was not calculated for. One challenge never lends its verdict to a
+different challenge. -/
 
 /-- What building one of the project's Comparator challenges gave. -/
 inductive Challenge where
   /-- The challenge module was built from its current source. -/
   | built (module : Name)
-  /-- It could not be built (why): its headline is not compared. -/
+  /-- Its build failed (why). Its headline is not compared. -/
   | notBuilt (module : Name) (why : String)
   deriving Inhabited, Repr, BEq
 
@@ -454,9 +501,10 @@ asks for a check of the generated site when one of them is saved. -/
 def challengeSources (root : FilePath) : IO (Array FilePath) :=
   return (← challengesOf root).map (·.challengeFile root)
 
-/-- Build the Comparator challenge module `m` of the project at `root` with the project's own
-Lake, `lake build <m>`, within `timeoutMs`. Only in a trusted folder (Lake elaborates the folder's
-lakefile): in a restricted one the answer is `notBuilt` without a build. -/
+/-- Builds the Comparator challenge module `m` of the project at `root` with the Lake of the
+project, `lake build <m>`, in `timeoutMs`. This occurs only in a trusted folder, because Lake
+elaborates the lakefile of the folder. In a restricted folder, the answer is `notBuilt` without a
+build. -/
 def buildChallenge (root : FilePath) (m : Name) : IO Challenge := do
   let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake root catch _ => pure none)
     | return .notBuilt m (Ideil.UI.Trust.refusal .lake)
@@ -482,10 +530,12 @@ each (`buildChallenge`), in name order. -/
 def buildChallenges (root : FilePath) : IO (Array Challenge) := do
   (← challengesOf root).mapM fun c => buildChallenge root c.challengeModule
 
-/-- How the generator is asked to compare after the challenges' builds `built`, and the clause of
-the build message on the headlines: every challenge compared when at least one was built (one that
-was not is held to its source by the generator and reported as not compared on its own band); none
-compared, each headline saying why, when none could be built. -/
+/-- How IDEiL asks the generator to compare after the builds `built` of the challenges, and the
+clause of the build message on the headlines:
+
+* if at least one challenge was built, each challenge is compared. The generator holds a challenge
+  that was not built to its source, and reports it as not compared on its own band.
+* if the build failed for each challenge, none is compared, and each headline gives the reason. -/
 def comparisonOf (built : Array Challenge) : Comparison × String :=
   let failed := built.filterMap fun
     | .notBuilt m why => some s!"{m.toString (escape := false)}: {why}"
@@ -498,9 +548,10 @@ def comparisonOf (built : Array Challenge) : Comparison × String :=
     else (.compare, s!"; not built, so not compared on its band: {what}")
 
 /-- The layout check of the Comparator files of the project at `root` by the generator `g`
-(`vbp comparator-check`, which reads the files only and runs nothing of the project), when the
-project has such files (`ComparatorLayout.present`): `none` when they follow the layout (or the
-generator has no such check), else the lines it printed, each line also given to `onLine`. -/
+(`vbp comparator-check`). The check reads the files only, and runs nothing of the project. It
+occurs when the project has such files (`ComparatorLayout.present`). The result is `none` when the
+files follow the layout (or the generator has no such check). Else it is the lines that the check
+printed, and IDEiL also gives each line to `onLine`. -/
 def layoutProblems? {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root : FilePath)
     (onLine : String → IO Unit := fun _ => pure ()) : IO (Option (Array String)) := do
@@ -521,10 +572,10 @@ def layoutProblems? {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
 def migrateLineLimit : Nat := 200
 
 /-- The migration of the single-challenge Comparator layout of the project at `root` by the
-generator `g` (`vbp comparator-migrate --name Main`, `ComparatorLayout.migrateCommand`): with
-`apply` false its `--dry-run`, which prints the changes and makes none; with `apply` the changes
-themselves. The answer: whether it ended with exit code 0, and its non-empty lines (standard
-output, then standard error), at most `migrateLineLimit` of them. -/
+generator `g` (`vbp comparator-migrate --name Main`, `ComparatorLayout.migrateCommand`). With
+`apply` false, it runs its `--dry-run`, which prints the changes and makes none. With `apply`, it
+makes the changes. The answer tells if it ended with exit code 0. It also has its lines that are not
+empty (standard output, then standard error), at most `migrateLineLimit` of them. -/
 def migrateWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root : FilePath) (apply : Bool) :
     IO (Bool × Array String) := do
@@ -538,11 +589,12 @@ def migrateWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (!·.trimAscii.isEmpty)
   return (out.exitCode == 0, lines.extract 0 migrateLineLimit)
 
-/-- Blueprint: Migrate Comparator Layout… for the project `root` belongs to
-(`AutoBlueprint.projectRoot`): trust first (the generator is the project's or the app's, and its
-moves change the project's files), then, when the project is in the single-challenge layout
-(`ComparatorLayout.legacy?`), the generator's migration (`migrateWith`; its dry run unless
-`apply`). Without that layout, or without a generator, nothing runs and the one line says why. -/
+/-- Blueprint: Migrate Comparator Layout… for the project that `root` belongs to
+(`AutoBlueprint.projectRoot`). Trust is first, because the generator belongs to the project or
+to the app, and its moves change the files of the project. Then, when the project is in the
+single-challenge layout (`ComparatorLayout.legacy?`), the migration of the generator runs
+(`migrateWith`, its dry run unless `apply`). Without that layout, or without a generator, nothing
+runs and the one line gives the reason. -/
 def migrate (root : FilePath) (apply : Bool) : IO (Bool × Array String) := do
   let root ← AutoBlueprint.projectRoot root
   let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
@@ -564,22 +616,24 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 
-/-! ### One generation at a time per project
+/-! ### One generation at a time for each project
 
-A generation holds an exclusive lock on the file `lockName` in its project's cache folder (a file
-lock, `flock`: the system gives it back when the holding process ends, however it ends: a quit, a
-kill, a crash, a power cut), and names itself beside it (`ownerName`: process id, start time and
-program), so a generation that has to wait can say for whom. On a file system without file locks
-the name decides: the lock counts as held while the process it names runs. -/
+A generation holds an exclusive lock on the file `lockName` in the cache folder of its project.
+This is a file lock (`flock`), and the system gives it back when the process that holds it ends.
+This is true for each type of end: a quit, a kill, a crash, a power cut. The generation also
+writes its name next to the lock (`ownerName`: process id, start time and program). Thus a
+generation that must wait can say for whom it waits. On a file system without file locks, the
+name decides. The lock counts as held when the process that it names runs. -/
 
 /-- The file whose lock a generation holds, in its project's cache folder. -/
 def lockName : String := "generation.lock"
 
-/-- The file beside the lock that names the generation holding it (`Owner`). -/
+/-- The file next to the lock that names the generation that holds it (`Owner`). -/
 def ownerName : String := "generation.owner"
 
-/-- The process holding a generation lock: its id, its start time as the system reports it (so a
-process id given to another process since does not count), and its program's file name. -/
+/-- The process that holds a generation lock. It has its id, its start time as the system reports
+it, and the file name of its program. With the start time, a process id that the system later gave
+to a different process does not count. -/
 structure Owner where
   /-- The process id. -/
   pid : Nat
@@ -589,8 +643,8 @@ structure Owner where
   program : String := ""
   deriving ToJson, FromJson, Inhabited, Repr, BEq
 
-/-- The start time of the process `pid` as `ps` reports it (`lstart`); `none` when there is no
-such process. -/
+/-- The start time of the process `pid` as `ps` reports it (`lstart`). The result is `none` when
+there is no such process. -/
 def startOf? (pid : Nat) : IO (Option String) := do
   let ps : SpawnArgs := { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] }
   let o? ← try runUngated ps (some 5000)
@@ -605,7 +659,7 @@ def selfOwner : IO Owner := do
   let program := ((← IO.appPath).fileName).getD ""
   return { pid, started := (← startOf? pid).getD "", program }
 
-/-- Whether the process `o` names runs: a process with its id that started when it did. -/
+/-- The process that `o` names runs: a process with its id that started when it did. -/
 def Owner.alive (o : Owner) : IO Bool := do
   match ← startOf? o.pid with
   | some t => return t == o.started
@@ -615,22 +669,24 @@ def Owner.alive (o : Owner) : IO Bool := do
 def Owner.describe (o : Owner) : String :=
   s!"process {o.pid}{if o.program.isEmpty then "" else s!" ({o.program})"}"
 
-/-- The generation named as holding the lock of the cache folder `folder`, if one is. -/
+/-- The generation named as the holder of the lock of the cache folder `folder`, if there is one. -/
 def ownerOf? (folder : FilePath) : IO (Option Owner) := do
   let some text ← ConfigDir.readText? (folder / ownerName) | return none
   return (JsonCap.parse text >>= fromJson?).toOption
 
-/-- How long a generation waits for the lock at most (ms): the challenge's build and the
-generator, each within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a
-minute to spare. -/
+/-- The maximum time (ms) that a generation waits for the lock. It is the build of the challenge and
+the generator, each in `timeoutMs`, and the extraction in `AutoBlueprint.timeoutMs`, with one more
+minute. -/
 def lockLimitMs : IO Nat := return 2 * (← timeoutMs) + (← AutoBlueprint.timeoutMs) + 60000
 
-/-- Run `act` holding the generation lock of the cache folder `folder` (see the section's
-docstring), so that two generations of one project (two jobs of this process, another window,
-`ideil-engine --code-site`) never write its site at once. While another running generation holds
-it, `onBusy` is told once, with its owner when named: answering `false` gives up at once (the
-answer's `busy?` names the owner); else this one waits, at most `limitMs?` (default
-`lockLimitMs`), and then gives up with a message. A lock whose holder ended is free at once. -/
+/-- Runs `act` and holds the generation lock of the cache folder `folder` (see the docstring of the
+section). Thus two generations of one project never write its site at the same time. Examples are
+two jobs of this process, a different window, and `ideil-engine --code-site`.
+
+When a different generation that runs holds the lock, IDEiL tells `onBusy` one time, with the owner
+when it is named. An answer of `false` stops the wait immediately (the `busy?` of the answer names
+the owner). Else this generation waits, at most `limitMs?` (default `lockLimitMs`), and then stops
+with a message. A lock whose holder ended is free immediately. -/
 def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none)
     (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let limit ← match limitMs? with | some l => pure l | none => lockLimitMs
@@ -667,11 +723,11 @@ def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option 
     try remove (folder / ownerName) catch _ => pure ()
     try h.unlock catch _ => pure ()
 
-/-- The site of the project `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
-module docstring): trust first, then, holding the project's generation lock
-(`withGenerationLock`, whose `onBusy` is `onBusy`), the Comparator challenge built
-(`buildChallenge`), the data, the generator. `gen?` replaces the generator (`generator?`) and
-`cache?` the auto-blueprint's cache directory (the tests). -/
+/-- The site of the project that `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
+module docstring). Trust is first. Then IDEiL holds the generation lock of the project
+(`withGenerationLock`, whose `onBusy` is `onBusy`). It builds the Comparator challenge
+(`buildChallenge`), makes the data, and runs the generator. `gen?` replaces the generator
+(`generator?`), and `cache?` replaces the cache directory of the auto-blueprint (the tests). -/
 def generate (root : FilePath) (force : Bool := false)
     (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none)
     (onBusy : Option Owner → IO Bool := fun _ => pure true)
@@ -687,7 +743,7 @@ def generate (root : FilePath) (force : Bool := false)
       (onBusy := onBusy)
   | none => generateHeld permit root force gen? cache?
 where
-  /-- `generate` once the lock is held. -/
+  /-- `generate` after the lock is held. -/
   generateHeld (permit : Ideil.Rt.Permit .blueprint) (root : FilePath) (force : Bool)
       (gen? : Option SiteGenerator.Generator) (cache? : Option FilePath) : IO Result := do
     let exe? ← match gen? with
@@ -742,12 +798,18 @@ where
         {entries.size} modules{unbuilt}; {g.counts.line}" replay headline note
       return { ok := true, dir? := some (siteDir folder), counts := g.counts, message, short }
 
-/-- Freshness of the generated site of the project `root` belongs to
-(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not, as data
-(`Ideil.UI.SiteStale`: no site yet or no record of this format, a module built again, a module
-built or gone, the files of the stats page, the files the informal statements were read from, the
-generator). `folder?` replaces the cache folder
-(`folder?`, the tests) and `gen?` the generator found now (`generator?`, the tests). -/
+/-- The freshness of the generated site of the project that `root` belongs to
+(`AutoBlueprint.projectRoot`). The result is `none` when the site is up to date. Else it is the
+reason, as data (`Ideil.UI.SiteStale`). The reasons are these:
+
+* no site yet, or no record of this format;
+* a module built again, or a module built or gone;
+* the files of the stats page;
+* the files that the informal statements were read from;
+* the generator.
+
+`folder?` replaces the cache folder (`folder?`, the tests). `gen?` replaces the generator found
+now (`generator?`, the tests). -/
 def check (root : FilePath) (folder? : Option FilePath := none)
     (gen? : Option SiteGenerator.Generator := none) : IO (Option Ideil.UI.SiteStale) := do
   let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
@@ -772,9 +834,9 @@ def check (root : FilePath) (folder? : Option FilePath := none)
   if now != r.generator then return some .generatorChanged
   return none
 
-/-- Whether the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`: a
-generator file at the root or `VersoBlueprint` in its Lake manifest; a `blueprint/` folder alone
-is not one, a LaTeX blueprint has one too). -/
+/-- The project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`). That is, it has a
+generator file at the root, or `VersoBlueprint` in its Lake manifest. A `blueprint/` folder alone
+is not one, because a LaTeX blueprint also has one. -/
 def versoBlueprint (root : FilePath) : IO Bool :=
   return (← versoMarker? root).isSome
 
