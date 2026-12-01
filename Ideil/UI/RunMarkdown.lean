@@ -11,26 +11,30 @@ import Ideil.Core.Url
 /-!
 # Markdown preview tabs: open, live refresh, keys and mouse
 
-* `openPreview side` (`Markdown: Open Preview`, Ctrl-Shift-V / Cmd-Shift-V; `… to the Side`,
-  Ctrl-K V) opens (or refreshes and focuses) a read-only tab of kind `DocKind.markdown src` for
-  the active Markdown tab: path `<src> ▸ preview`, name `Preview: README.md`, no engine, no git
-  marks. `side`: in the other editor group (`openInOtherGroup`), or a tab in this group when the
-  window is too narrow for a split.
-* `refreshPreviews` (an `update` hook after `RunChrome.kick`): a preview whose source tab's
-  `editGen` moved re-renders `debounceMs` after the edit (on the tick that passes `md.dueAt`), at
-  once when opened, and when the text area's width changed (resize, sidebar, tab switch). The
-  rows' text is the tab's buffer, so Up/Down/PgDn/Home/End, the wheel and `Ln` work as usual.
+* `openPreview side` (`Markdown: Open Preview`, Ctrl-Shift-V or Cmd-Shift-V; `… to the Side`, Ctrl-K
+  V) opens (or refreshes and focuses) a read-only tab of kind `DocKind.markdown src` for the active
+  Markdown tab. The tab has the path `<src> ▸ preview` and the name `Preview: README.md`, with no
+  engine and no git marks. With `side`, the tab is in the other editor group (`openInOtherGroup`),
+  or in this group when the window is too narrow for a split.
+* `refreshPreviews` (an `update` hook after `RunChrome.kick`): a preview whose source tab has a new
+  `editGen` renders again `debounceMs` after the edit (on the tick that passes `md.dueAt`). It also
+  renders at once when it opens, and when the width of the text area changed (resize, sidebar, tab
+  switch). The text of the rows is the buffer of the tab, so Up, Down, PgDn, Home, End, the wheel
+  and `Ln` work as usual.
 * Row 0 of the editor area is the toolbar `Preview: name  [Edit source] [Open to the side]`
-  (`buttons`); the rows below are `Infoview.layoutLines md.rows width` from `scrollLine`.
-* Keys (`mdKey`): Esc closes the tab; Enter on a heading row folds / unfolds it, on a row with a
-  link follows the first link (`followLink`: `http(s)`/`mailto` → `Cmd.openUrl`, `#anchor` →
-  scroll to the heading, else `.openFile` relative to the source's directory). Mouse (`mdMouse`):
-  the toolbar buttons, a left press on a heading row folds it, on a link opens it; the wheel is
-  the editor's. Closing the source keeps the preview (its last text); `[Edit source]` reopens it.
+  (`buttons`). The rows below are `Infoview.layoutLines md.rows width` from `scrollLine`.
+* Keys (`mdKey`): Esc closes the tab. Enter on a heading row folds or unfolds it. Enter on a row
+  with a link follows the first link (`followLink`): `http(s)` and `mailto` go to `Cmd.openUrl`,
+  `#anchor` scrolls to the heading, and other links give `.openFile` relative to the directory of
+  the source.
+* Mouse (`mdMouse`): the toolbar buttons. A left press on a heading row folds it, and a left press
+  on a link opens it. The wheel is the wheel of the editor.
+* When the source closes, the preview stays (with its last text). `[Edit source]` opens the source
+  again.
 
 ## References
 
-* `docs/design/workspace-and-files.md`: the preview's design.
+* `docs/design/workspace-and-files.md`: the design of the preview.
 -/
 
 namespace Ideil.UI
@@ -42,17 +46,17 @@ namespace RunMarkdown
 /-- The pseudo path of the preview of `src`. -/
 def previewPath (src : System.FilePath) : System.FilePath := ⟨s!"{src} ▸ preview"⟩
 
-/-- `Preview: README.md` (tab and toolbar title). -/
+/-- `Preview: README.md` (the title of the tab and the toolbar). -/
 def displayName (src : System.FilePath) : String := s!"Preview: {src.fileName.getD src.toString}"
 
-/-- Re-render this long after the last edit of the source. -/
+/-- IDEiL renders again this long after the last edit of the source. -/
 def debounceMs : Nat := 300
 
 /-- A preview toolbar button. -/
 inductive Action
-  /-- `[Edit source]`: open (or focus) the source file. -/
+  /-- `[Edit source]`: opens (or focuses) the source file. -/
   | editSource
-  /-- `[Open to the side]`: the source in the other editor group. -/
+  /-- `[Open to the side]`: opens the source in the other editor group. -/
   | openSide
 deriving Repr, BEq, Inhabited
 
@@ -71,7 +75,7 @@ def buttonAt (l : Layout) (src : System.FilePath) (col row : Nat) : Option Actio
     l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map
       (·.2.2)
 
-/-- The buffer row (wrapped preview row) on screen row `row`: the body starts below the toolbar. -/
+/-- The buffer row (wrapped preview row) on screen row `row`. The body starts below the toolbar. -/
 def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
   -- the text area also shows the rows after it in part (`State.textRowOf`, `textRowsAfter`)
   let after := s.textRowsAfter l
@@ -79,9 +83,9 @@ def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
   let i := s.scrollLine + (row - l.text.y - 1)
   if i < s.buf.lineCount then some i else none
 
-/-- The wrapped rows of a preview tab at `width` cells: the ones its render made (`md.built`, the
-preview's per-document layout cache) when they are for these lines and this width, else laid out
-now. -/
+/-- The wrapped rows of a preview tab at `width` cells. These are the rows that its render made
+(`md.built`, the layout cache of the preview for each document), when they are for these lines and
+this width. Otherwise, they are laid out now. -/
 def layoutAt (d : EditorDoc) (width : Nat) : Infoview.Built :=
   if width == d.md.width && samePtr d.md.layFor d.md.rows then d.md.built
   else Infoview.layoutLines d.md.rows width
@@ -99,8 +103,8 @@ def headingAt? (d : EditorDoc) (i : Nat) : Option Nat :=
   | some (.mdHeading k) => some k
   | _ => none
 
-/-- The link URL at cell column `c` of row `i`; `none` for `c`: the row's first link (else its
-line's). -/
+/-- The link URL at cell column `c` of row `i`. For `c = none`, this is the first link of the row
+(otherwise the first link of its line). -/
 def linkAt? (d : EditorDoc) (i : Nat) (c : Option Nat) : Option String :=
   let sp := (layoutOf d).spans.getD i #[]
   match c with
@@ -131,8 +135,8 @@ end RunMarkdown
 
 namespace State
 
-/-- Render preview `d` from its `md.text` at `width`: the rows, and the buffer as their text
-(the cursor row and the scroll kept, clamped). -/
+/-- Renders preview `d` from its `md.text` at `width`: the rows, and the buffer as their text. The
+cursor row and the scroll stay, clamped. -/
 def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.MathLook := none)
     (mathGen : Nat := 0) : EditorDoc :=
   let rows := Markdown.render d.md.text width th d.md.collapsed look
@@ -146,8 +150,8 @@ def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.
            buf := buf.setCursor ⟨min d.buf.cur.line (buf.lineCount - 1), 0⟩,
            scrollLine := min d.scrollLine (buf.lineCount - 1), anchor := none }
 
-/-- The width preview tab `i` renders at: the text area's while it is the active tab, else the
-width it was last rendered at. -/
+/-- The width at which preview tab `i` renders. This is the width of the text area when it is the
+active tab. Otherwise, it is the width of its last render. -/
 def mdWidth (s : State) (i : Nat) : Nat :=
   let w := (layout s).text.w
   if i == s.active then w else ((s.docs[i]?.map (·.md.width)).filter (· > 0)).getD w
@@ -155,8 +159,8 @@ def mdWidth (s : State) (i : Nat) : Nat :=
 /-- The text of an editor tab. -/
 def _root_.Ideil.UI.EditorDoc.text (d : EditorDoc) : String := "\n".intercalate d.buf.lines.toList
 
-/-- Update hook (after `RunChrome.kick`): every preview follows its source tab (300 ms after
-the last edit) and the width of the text area. -/
+/-- Update hook (after `RunChrome.kick`): each preview follows its source tab (300 ms after the last
+edit) and the width of the text area. -/
 def refreshPreviewsGroup (s : State) : State := Id.run do
   if !s.docs.any (·.kind.isMarkdown) then return s
   let mut s := s
@@ -188,8 +192,9 @@ def refreshPreviews (s : State) : State :=
   let s := s.refreshPreviewsGroup
   if s.isSplit then s.swapped.refreshPreviewsGroup.swapped else s
 
-/-- Open the preview of the active Markdown tab (or focus and refresh the one it has). `side`:
-in the other editor group, or a tab here when the window is too narrow for a split. -/
+/-- Opens the preview of the active Markdown tab (or focuses and refreshes its preview). With
+`side`, it opens in the other editor group, or as a tab here when the window is too narrow for a
+split. -/
 def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   if let some src := s.cur.kind.markdownSrc? then
     s.say s!"This is the preview of {src.fileName.getD src.toString}" else
@@ -227,7 +232,7 @@ def openPreview (s : State) (side : Bool) : State × Array Cmd :=
                       message := RunMarkdown.displayName src }
     (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, #[.docSwitched])
 
-/-- Fold / unfold heading `k` of the active preview; the cursor stays on its row. -/
+/-- Folds or unfolds heading `k` of the active preview. The cursor stays on its row. -/
 def mdToggle (s : State) (k : Nat) : State :=
   let w := (layout s).text.w
   let s := s.modifyDoc fun d =>
@@ -240,7 +245,7 @@ def mdToggle (s : State) (k : Nat) : State :=
   | some r => (s.setBuf (s.buf.setCursor ⟨r, 0⟩)).ensureVisible
   | none => s
 
-/-- Follow link `url` of the preview of `src`. -/
+/-- Follows link `url` of the preview of `src`. -/
 def followLink (s : State) (src : System.FilePath) (url : String) : State × Array Cmd :=
   let lower := url.toLower
   if lower.startsWith "http://" || lower.startsWith "https://" || lower.startsWith "mailto:" then
@@ -262,8 +267,8 @@ def followLink (s : State) (src : System.FilePath) (url : String) : State × Arr
       | none => path
     (s, #[.openFile p])
 
-/-- Enter (or a press) on wrapped row `row` (`col?`: the cell column of a press): fold the
-heading there, else follow the link there. -/
+/-- Enter (or a press) on wrapped row `row` (`col?` is the cell column of a press). It folds the
+heading there, or otherwise follows the link there. -/
 def mdActivate (s : State) (row : Nat) (col? : Option Nat) : State × Array Cmd :=
   match s.cur.kind.markdownSrc? with
   | none => (s, #[])
@@ -275,7 +280,7 @@ def mdActivate (s : State) (row : Nat) (col? : Option Nat) : State × Array Cmd 
       | some u => s.followLink src u
       | none => (s, #[])
 
-/-- Keys on a preview tab: Esc closes it, Enter folds / follows on the cursor row. -/
+/-- The keys on a preview tab. Esc closes it, and Enter folds or follows on the cursor row. -/
 def mdKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if s.focus != .editor || !s.cur.kind.isMarkdown || s.overlay.isSome || s.mode != .normal then
     none else
@@ -285,15 +290,17 @@ def mdKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | .enter => some (s.mdActivate s.buf.cur.line none)
   | _ => none
 
-/-- A toolbar button: Edit source opens (or focuses) the source file; Open to the side opens
-it in the other editor group. -/
+/-- A toolbar button. Edit source opens (or focuses) the source file. Open to the side opens it in
+the other editor group. -/
 def mdButton (s : State) (src : System.FilePath) : RunMarkdown.Action → State × Array Cmd
   | .editSource => (s, #[.openFile src])
   | .openSide => s.openFileInOther src
 
-/-- The mouse on a preview tab: toolbar buttons; a left press on a body row puts the cursor
-there and folds a heading / opens a link under it; the wheel and the right button are left to
-the editor (scrolling, the context menu). -/
+/-- The mouse on a preview tab:
+
+* the toolbar buttons;
+* a left press on a body row puts the cursor there, and folds a heading or opens a link under it;
+* the wheel and the right button go to the editor (the scroll, the context menu). -/
 def mdMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !s.cur.kind.isMarkdown || s.overlay.isSome || s.mode != .normal then none else
   match s.cur.kind.markdownSrc? with
@@ -321,8 +328,8 @@ def mdMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .drag | .release => some (s, #[])
   | _ => none
 
-/-- The pointer over a preview tab: `some true` (a hand) over a toolbar button, a heading row or
-a link, `some false` elsewhere in its area, `none` outside or on another tab. -/
+/-- The pointer over a preview tab. `some true` (a hand) is over a toolbar button, a heading row or
+a link. `some false` is in other places in its area. `none` is outside, or on another tab. -/
 def mdPointer? (s : State) (col row : Nat) : Option Bool :=
   if !s.cur.kind.isMarkdown || s.overlay.isSome || s.mode != .normal then none else
   match s.cur.kind.markdownSrc? with

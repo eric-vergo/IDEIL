@@ -8,26 +8,28 @@ import Ideil.UI.RunPanel
 /-!
 # Infoview commands, mouse and keys
 
-* `pinInfoview` (Ctrl-K Ctrl-P): pin the infoview at the cursor (the goals stop following the
-  cursor; the title shows `[pinned]`), or unpin.
-* `toggleInfoview` (F9): RunCore's toggle, plus: a manual toggle ends auto-show for the document,
-  and hiding the focused pane gives the focus back to the editor.
-* `sidebarNarrower` / `sidebarWider` (Ctrl-Shift-Left/Right) while the infoview has the focus:
-  resize the infoview instead (Left narrower, Right wider, 2 columns a step, at least
-  `Layout.minInfoWidth`, at most what still fits the window).
-* `press` (a left press in the pane, from `Update.updateCore` before `mouseEvent`): focus the
-  pane; on a body row select it and toggle its section or goal (as Enter); on a `Messages` /
-  `All messages` row move the cursor to the diagnostic's start (Go Back returns). `key`
-  (from `Update.baseKey`): Enter on such a row jumps the same way; Left/Right collapse/expand.
-  `clickable` tells the GUI pointer (`IdeilGui.shapeAt`) which rows take a click.
+* `pinInfoview` (Ctrl-K Ctrl-P): pins the infoview at the cursor, or unpins it. When it is pinned,
+  the goals stop to follow the cursor, and the title shows `[pinned]`.
+* `toggleInfoview` (F9): the toggle of RunCore, with two more effects. A manual toggle ends the
+  auto-show for the document. When IDEiL hides the focused pane, the focus goes back to the editor.
+* `sidebarNarrower` and `sidebarWider` (Ctrl-Shift-Left and Ctrl-Shift-Right), when the infoview has
+  the focus, resize the infoview instead. Left makes it narrower, and Right makes it wider, by 2
+  columns for each step. The width is at least `Layout.minInfoWidth`, and at most what still fits
+  the window.
+* `press` (a left press in the pane, from `Update.updateCore` before `mouseEvent`) focuses the pane.
+  On a body row, it selects the row and toggles its section or goal (as Enter does). On a `Messages`
+  or `All messages` row, it moves the cursor to the start of the diagnostic (Go Back returns).
+* `key` (from `Update.baseKey`): Enter on such a row jumps in the same way. Left and Right collapse
+  and expand.
+* `clickable` tells the GUI pointer (`IdeilGui.shapeAt`) which rows take a click.
 
-* Hover inside the goals: a press on a hoverable goal span selects it and asks the engine for its
-  hover (Ctrl-click, or Enter on a `const` span: its definition); F4 / Ctrl-K Ctrl-I with the pane
-  focused hovers the span under the span cursor (`hoverCmd`).
-* `infoviewWider` / `infoviewNarrower`: resize the infoview from any pane while it is shown.
+* Hover inside the goals: a press on a goal span that has a hover selects it, and asks the engine
+  for its hover. Ctrl-click, or Enter on a `const` span, goes to its definition. F4 or Ctrl-K Ctrl-I
+  with the pane focused shows the hover of the span under the span cursor (`hoverCmd`).
+* `infoviewWider` and `infoviewNarrower` resize the infoview from any pane when it is shown.
 
-`press` and `key` are hooked in `Update.lean` (as `RunTree.treeMouse` / `treeKey` are), not in
-the `Reduce` `.press` arm: `Reduce` sits below this module in the import graph.
+`press` and `key` are hooked in `Update.lean` (as `RunTree.treeMouse` and `treeKey` are), not in the
+`.press` arm of `Reduce`. The reason is that `Reduce` is below this module in the import graph.
 -/
 
 namespace Ideil.UI
@@ -36,8 +38,8 @@ open Ideil.Core Ideil.Term
 
 namespace RunInfoview
 
-/-- Change the infoview width by `d` columns, between `Layout.minInfoWidth` and what still fits
-beside the sidebar. -/
+/-- Changes the infoview width by `d` columns, between `Layout.minInfoWidth` and what still fits
+next to the sidebar. -/
 def widthBy (s : State) (d : Int) : State × Array Cmd :=
   let fit := Layout.maxInfoWidth s.cols (layout s).sidebar.w
   let w := Int.toNat (Int.ofNat s.prefs.infoWidth + d)
@@ -46,7 +48,7 @@ def widthBy (s : State) (d : Int) : State × Array Cmd :=
             message := s!"Infoview width {w}" }.clampScroll,
    #[.redraw])
 
-/-- Pin the infoview at the cursor, or unpin it (Ctrl-K Ctrl-P). -/
+/-- Pins the infoview at the cursor, or unpins it (Ctrl-K Ctrl-P). -/
 def pin (s : State) : State × Array Cmd :=
   let info := s.cur.info.togglePin s.buf.cur
   let message := match info.pinned with
@@ -55,8 +57,8 @@ def pin (s : State) : State × Array Cmd :=
     | none => "Infoview unpinned"
   ({ s.modifyDoc (fun d => { d with info }) with message }, #[])
 
-/-- The infoview row (`render` indexing, 0 = title) under screen cell `(col, row)`;
-`none` outside the pane's text (its border column is `.infoBorder`). -/
+/-- The infoview row (with the index of `render`, 0 = title) under screen cell `(col, row)`. The
+value is `none` outside the text of the pane (its border column is `.infoBorder`). -/
 def rowUnder (s : State) (col row : Nat) (next : Nat := 0) : Option Nat :=
   let l := layout s
   match l.hit col row with
@@ -69,8 +71,8 @@ def rowUnder (s : State) (col row : Nat) (next : Nat := 0) : Option Nat :=
 
 /-! ### Hover inside the goals -/
 
-/-- The hoverable goal span under screen cell `(col, row)`: its row (`render` indexing) and
-`[c0, c1)` cell columns in the pane, and what it refers to. -/
+/-- The goal span with a hover under screen cell `(col, row)`: its row (with the index of `render`),
+its `[c0, c1)` cell columns in the pane, and what it refers to. -/
 def spanUnder (s : State) (col row : Nat) (next : Nat := 0) :
     Option (Nat × Nat × Nat × SpanRef) := do
   let i ← rowUnder s col row next
@@ -80,8 +82,8 @@ def spanUnder (s : State) (col row : Nat) (next : Nat := 0) :
   let (c0, c1, r) ← s.infoState.spanAtCell? s.infoWidth i (col - rc.x - 1)
   return (i, c0, c1, r)
 
-/-- Ask the engine for the hover of span `r` on infoview row `i` (box anchored at cell
-column `c0`); `jump`: go to its definition instead (Enter / Ctrl-click on a `const`). -/
+/-- Asks the engine for the hover of span `r` on infoview row `i` (the box is anchored at cell
+column `c0`). With `jump`, it goes to the definition instead (Enter or Ctrl-click on a `const`). -/
 def requestGoalHover (s : State) (i c0 : Nat) (r : SpanRef) (jump : Bool := false)
     (auto : Bool := false) : State :=
   let part : UIGoalPart := r.part
@@ -89,14 +91,15 @@ def requestGoalHover (s : State) (i c0 : Nat) (r : SpanRef) (jump : Bool := fals
                              pos := s.infoState.pos, path := s.doc.path, auto },
            navNextId := s.navNextId + 1, goalHoverAnchor? := some (i, c0), hover? := none }
 
-/-- The span F4 / Enter acts on: the span cursor's, else the selected row's first. -/
+/-- The span on which F4 and Enter act: the span of the span cursor, otherwise the first span of the
+selected row. -/
 def cursorSpan? (s : State) : Option (Nat × Nat × SpanRef) :=
   let st := s.infoState
   match st.selectedSpan? s.infoWidth with
   | some x => some x
   | none => (st.hoverSpans s.infoWidth st.sel)[0]?
 
-/-- F4 / Ctrl-K Ctrl-I with the infoview focused: the hover of `cursorSpan?`. -/
+/-- F4 or Ctrl-K Ctrl-I with the infoview focused: the hover of `cursorSpan?`. -/
 def hoverCmd (s : State) : State × Array Cmd :=
   match s.engineRefusal? "Hover in the goals" with
   | some m => s.say m
@@ -104,7 +107,7 @@ def hoverCmd (s : State) : State × Array Cmd :=
   match cursorSpan? s with
   | some (c0, _, r) => (requestGoalHover s s.infoState.sel c0 r, #[])
   | none => s.say "No term on this infoview row (Left/Right select one on a goal row)"
-/-- Whether a click on `(col, row)` acts: a toggle row, a message row or a hoverable goal span. -/
+/-- A click on `(col, row)` acts: a toggle row, a message row or a goal span that has a hover. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   match rowUnder s col row with
   | some i =>
@@ -113,8 +116,8 @@ def clickable (s : State) (col row : Nat) : Bool :=
       ((st.rowTargets s.infoWidth).getD i none).isSome || (spanUnder s col row).isSome)
   | none => false
 
-/-- A left press in the infoview. `none`: not ours (other panes, other buttons, the
-border drag, an open overlay). -/
+/-- A left press in the infoview. `none` means that the press is not for the infoview (other panes,
+other buttons, the border drag, an open overlay). -/
 def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left then none else
   match rowUnder s m.col m.row m.nextRow with
@@ -137,9 +140,9 @@ def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         some (requestGoalHover s i c0 r jump, #[])
       | none => some (s, #[])
 
-/-- Keys while the pane has the focus: Enter on a message row jumps to the diagnostic,
-Left/Right collapse/expand the selected row's toggle. `none`: `paneKey` has the rest (Enter
-on a toggle, movement keys, Esc). -/
+/-- The keys when the pane has the focus. Enter on a message row jumps to the diagnostic. Left and
+Right collapse and expand the toggle of the selected row. `none` means that `paneKey` has the other
+keys (Enter on a toggle, movement keys, Esc). -/
 def key (s : State) (k : Key) : Option (State × Array Cmd) :=
   if s.focus != .infoview then none else
   match k with
@@ -157,8 +160,8 @@ def key (s : State) (k : Key) : Option (State × Array Cmd) :=
     | none => none
   | _ => none
 
-/-- The infoview's commands (see the module doc); `none` for the others, and for the resize keys
-and F4 when the infoview does not have the focus. -/
+/-- The commands of the infoview (see the module doc). The value is `none` for the other commands,
+and for the resize keys and F4 when the infoview does not have the focus. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .pinInfoview => some (pin s)

@@ -11,25 +11,27 @@ import Ideil.UI.TrustPrompt
 import Ideil.UI.RunTreeOps
 
 /-!
-# The Library tab: opening it, its buttons, the dialogs and the shell's answers
+# The Library tab: how it opens, its buttons, the dialogs and the answers of the shell
 
 The reducer side of the Library page (`Ideil/UI/Library.lean`):
 
-* **Help: Library** (`libraryOpen`) opens the tab (or switches to it) and asks the shell for the
-  catalogue and the downloads (`AppJob.libraryScan`; answer `libraryScannedMsg`).
-* **Get** opens the licence dialog (`Library.getDialog`): the licence as the item's files state
-  it, the source and the revision, the size and where it goes. **Accept and Get**
-  (`Command.libraryAccept`) starts the download (`AppJob.libraryFetch`); **Cancel** sends nothing,
-  so a refused licence fetches nothing. **Update** and **Remove** ask first too
-  (`Library.updateDialog`, `removeDialog`); both name the open tabs of the book with unsaved
-  changes (`State.dirtyUnder`), as the Explorer's delete question does. One download runs at a time;
-  its progress (`AppMsg.libraryProgress`) is on the item's row, with **Cancel**.
-* **The download's trust**: a finished Get asks for the trust of the new folder
-  (`AppJob.checkTrust`); when it is restricted the trust prompt opens for exactly its subjects
-  (`State.openTrustPromptFor`), so the user's answer records it or leaves it restricted. The
-  downloaded code runs only after that answer, like any other folder's.
-* **Open Folder** makes the download the workspace (`State.setWorkspace`); a bundled book's
-  **Open** is Help: Documentation; **Website** / **Open in Browser** open the item's page in the
+* **Help: Library** (`libraryOpen`) opens the tab (or switches to it). It asks the shell for the
+  catalog and the downloads (`AppJob.libraryScan`; the answer is `libraryScannedMsg`).
+* **Get** opens the license dialog (`Library.getDialog`). It shows the license as the files of the
+  item give it, the source and the revision, the size, and the destination.
+* **Accept and Get** (`Command.libraryAccept`) starts the download (`AppJob.libraryFetch`).
+  **Cancel** sends nothing, so a refused license downloads nothing.
+* **Update** and **Remove** also ask first (`Library.updateDialog`, `removeDialog`). Both name the
+  open tabs of the book with unsaved changes (`State.dirtyUnder`), as the delete question of the
+  Explorer does.
+* One download runs at a time. Its progress (`AppMsg.libraryProgress`) is on the row of the item,
+  with **Cancel**.
+* **The trust of the download**: a finished Get asks for the trust of the new folder
+  (`AppJob.checkTrust`). When the folder is restricted, the trust prompt opens for exactly its
+  subjects (`State.openTrustPromptFor`). Thus the answer of the user records the trust, or leaves
+  the folder restricted. The downloaded code runs only after that answer, as for any other folder.
+* **Open Folder** makes the download the workspace (`State.setWorkspace`). The **Open** of a bundled
+  book is Help: Documentation. **Website** and **Open in Browser** open the page of the item in the
   browser (`Cmd.openUrl`).
 -/
 
@@ -39,16 +41,16 @@ open Ideil.Core Ideil.Term
 
 namespace Library
 
-/-- The lines of **Get**'s dialog about what item `it` needs that Get does not download (none when
-it needs nothing). -/
+/-- The lines of the dialog of **Get** about what item `it` must have that Get does not download
+(none when it has no such requirement). -/
 def needsLines (it : LibraryItem) : Array String :=
   if it.needs.isEmpty then #[] else
     #["", s!"Its Lean files need {it.needs}.",
       "Get does not download that: Build (F7) in the book's folder does, once you trust it."]
 
-/-- The licence dialog of **Get** for item `it` going into the Library's folder `dir`, with what
-its Lean files need that Get does not download (`LibraryItem.needs`). The selection starts on
-**Cancel**, so Enter alone never accepts. -/
+/-- The license dialog of **Get** for item `it`, which goes into the folder `dir` of the Library. It
+also tells what the Lean files of the item must have that Get does not download
+(`LibraryItem.needs`). The selection starts on **Cancel**, so Enter alone never accepts. -/
 def getDialog (it : LibraryItem) (dir : String) : Dialog :=
   let rev := if it.ref.isEmpty then "its default branch" else it.ref
   let lic := #[s!"Licence: {it.licence}"] ++
@@ -62,13 +64,16 @@ def getDialog (it : LibraryItem) (dir : String) : Dialog :=
       "IDEiL runs none of their code until you trust the folder."],
     buttons := #[("Accept and Get", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
-/-- The most tab names `dirtyLine` lists; the others are counted. -/
+/-- The largest number of tab names that `dirtyLine` lists. It counts the other tabs. -/
 def dirtyShown : Nat := 3
 
-/-- The line about the open tabs `dirty` of a book that hold unsaved changes (`none` without
-any): their names (at most `dirtyShown`, then a count) and that the tabs keep the changes; for
-Update, that Save asks before it writes over the new copy, and for Remove (`removing`), that their
-files go with the folder (the tabs stay open). -/
+/-- The line about the open tabs `dirty` of a book that hold unsaved changes (`none` if there are
+none). It gives their names (at most `dirtyShown`, then a count), and tells that the tabs keep the
+changes.
+
+* For Update, it tells that Save asks before it writes over the new copy.
+* For Remove (`removing`), it tells that their files go away with the folder (the tabs stay open).
+-/
 def dirtyLine (dirty : Array String) (removing : Bool := false) : Option String :=
   if dirty.isEmpty then none else
   let shown := ", ".intercalate (dirty.extract 0 dirtyShown).toList
@@ -81,10 +86,15 @@ def dirtyLine (dirty : Array String) (removing : Bool := false) : Option String 
     some s!"Unsaved changes in {shown}{more}: the {tabs} {keep} them, and Save asks before it \
       writes over the new copy."
 
-/-- The dialog of **Update** for item `it` to tag `tag`, worded by what happens to the current
-copy: with a Trash (`trash`, `State.trashOn`) it goes there and can be restored; without one it is
-deleted for good, which the dialog says as the Explorer's permanent delete does. The open tabs of
-the book with unsaved changes (`dirty`, their names) are named (`dirtyLine`). Cancel selected. -/
+/-- The dialog of **Update** for item `it` to tag `tag`. Its words come from what occurs to the
+current copy:
+
+* With a Trash (`trash`, `State.trashOn`), the copy goes there and can be restored.
+* Without one, it is deleted permanently. The dialog says this as the permanent delete of the
+  Explorer does.
+
+The dialog names the open tabs of the book with unsaved changes (`dirty`, their names; `dirtyLine`).
+Cancel is selected. -/
 def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true)
     (dirty : Array String := #[]) : Dialog :=
   { title := s!"Update {it.title}?",
@@ -98,10 +108,11 @@ def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true)
       ((dirtyLine dirty).map (#[·])).getD #[],
     buttons := #[("Update", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
-/-- The dialog of **Remove** for item `it`, in VS Code's words for a folder's delete: with a
-Trash (`trash`, `State.trashOn`) **Move to Trash**, without one the permanent **Delete** (as the
-Explorer's Delete…, `State.treeDeleteDialog`). The open tabs of the book with unsaved changes
-(`dirty`, their names) are named as Update names them (`dirtyLine`). Cancel selected. -/
+/-- The dialog of **Remove** for item `it`, in the words of VS Code for the delete of a folder. With
+a Trash (`trash`, `State.trashOn`), it is **Move to Trash**. Without one, it is the permanent
+**Delete** (as the Delete… of the Explorer, `State.treeDeleteDialog`). It names the open tabs of the
+book with unsaved changes (`dirty`, their names) as Update names them (`dirtyLine`). Cancel is
+selected. -/
 def removeDialog (it : LibraryItem) (trash : Bool := true) (dirty : Array String := #[]) :
     Dialog :=
   { title := s!"Remove {it.title}?",
@@ -123,7 +134,7 @@ end Library
 
 namespace State
 
-/-- **Help: Library**: open the Library tab, or switch to it, and read the catalogue again. -/
+/-- **Help: Library**: opens the Library tab, or switches to it, and reads the catalog again. -/
 def openLibrary (s : State) : State × Array Cmd :=
   let s := s.refreshLibrary
   let (s, c0) := s.toGroupWith (·.kind == .library)
@@ -135,12 +146,12 @@ def openLibrary (s : State) : State × Array Cmd :=
     ({ s with docs := s.docs.push (Library.doc s.library), active := s.docs.size,
               focus := .editor }, #[.docSwitched] ++ scan)
 
-/-- Select item `i` with button `k` focused. -/
+/-- Selects item `i`, with button `k` focused. -/
 def librarySelect (s : State) (i k : Nat) : State :=
   let s := (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
   { s with library := { s.library with focusBtn? := some (i, k) } }
 
-/-- Press button `k` of item `i` (`Library.actions`). -/
+/-- Presses button `k` of item `i` (`Library.actions`). -/
 def libraryPress (i k : Nat) (s : State) : State × Array Cmd :=
   let s := s.librarySelect i k
   let v := s.library
@@ -181,8 +192,8 @@ def libraryPress (i k : Nat) (s : State) : State × Array Cmd :=
     ({ s with message := s!"Opening {it.title} (Help ▸ Documentation)" }, cs)
   | some .openPage => (s.withMessage s!"Opening {it.page} in the browser", #[.openUrl it.page])
 
-/-- The Library dialog's accept (**Accept and Get**, **Update**, **Remove**): start what the
-dialog asked about (`LibraryView.pending?`). -/
+/-- The accept of the Library dialog (**Accept and Get**, **Update**, **Remove**). This starts what
+the dialog asked about (`LibraryView.pending?`). -/
 def libraryAccept (s : State) : State × Array Cmd :=
   let v := s.library
   let s := { s with library := { v with pending? := none } }
@@ -214,7 +225,7 @@ def libraryScannedMsg (sc : LibraryScan) (s : State) : State × Array Cmd :=
   let s := { s with library := { s.library with loaded := true, scan := sc } }
   (s.refreshLibrary, #[.redraw])
 
-/-- `AppMsg.libraryProgress`: the running download's phase on its row. -/
+/-- `AppMsg.libraryProgress`: the phase of the running download on its row. -/
 def libraryProgressMsg (id phase : String) (pct : Nat) (s : State) : State × Array Cmd :=
   match s.library.busy? with
   | some b =>
@@ -222,8 +233,8 @@ def libraryProgressMsg (id phase : String) (pct : Nat) (s : State) : State × Ar
     ({ s with library := { s.library with busy? := some { b with phase, pct } } }, #[.redraw])
   | none => (s, #[])
 
-/-- `AppMsg.libraryDone`: the row shows the new state; a finished Get or Update asks for the new
-folder's trust, whose answer (`libraryTrustChecked`) opens the trust prompt. -/
+/-- `AppMsg.libraryDone`: the row shows the new state. A finished Get or Update asks for the trust
+of the new folder. The answer (`libraryTrustChecked`) opens the trust prompt. -/
 def libraryDoneMsg (id : String) (op : LibraryOp) (ok : Bool) (message : String)
     (inst? : Option LibraryInstalled) (s : State) : State × Array Cmd :=
   let v : LibraryView := s.library
@@ -249,8 +260,9 @@ def libraryDoneMsg (id : String) (op : LibraryOp) (ok : Bool) (message : String)
     else (s, #[.redraw])
   | _, _, _ => (s, #[.redraw])
 
-/-- The answer of the trust check a finished Get asked for (`LibraryView.trustAsk`): the trust
-prompt for the new folder's restricted subjects. `none`: the answer is not the Library's. -/
+/-- The answer of the trust check that a finished Get asked for (`LibraryView.trustAsk`). This opens
+the trust prompt for the restricted subjects of the new folder. `none` means that the answer is not
+for the Library. -/
 def libraryTrustChecked (i : TrustInfo) (s : State) : Option State :=
   if s.library.trustAsk.isEmpty || i.path != s.library.trustAsk then none else
   let s := { s with library := { s.library with trustAsk := "" } }
@@ -259,16 +271,18 @@ def libraryTrustChecked (i : TrustInfo) (s : State) : Option State :=
   let ts := i.restricted
   if ts.isEmpty then some s else some (s.openTrustPromptFor ts why)
 
-/-- After the trust prompt recorded `ps`: the Library reads its downloads' trust again. -/
+/-- After the trust prompt recorded `ps`, the Library reads the trust of its downloads again. -/
 def libraryAfterGrant (ps : Array String) (r : State × Array Cmd) : State × Array Cmd :=
   let (s, cs) := r
   let lib := s.library.scan.dir
   if !s.library.loaded || lib.isEmpty || !ps.any (·.startsWith (lib ++ "/")) then (s, cs)
   else (s, cs.push (.io .libraryScan))
 
-/-- Keys of the Library tab: Left / Right move between the selected item's buttons, Enter presses
-the focused one, Esc closes the tab when another one exists. `none`: the usual handling
-(movement keys move the selection). -/
+/-- The keys of the Library tab. `none` means the usual handler (movement keys move the selection).
+
+* Left and Right move between the buttons of the selected item.
+* Enter presses the focused button.
+* Esc closes the tab when another tab exists. -/
 def libraryKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if s.focus != .editor || s.cur.kind != .library || s.overlay.isSome || s.mode != .normal then
     none else
@@ -287,9 +301,9 @@ def libraryKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | .esc => if s.docs.size > 1 then some (s.closeTabNow s.active) else some (s, #[])
   | _ => none
 
-/-- The mouse on the Library tab: a left press on a button selects its item and presses it, on
-an item's rows selects it; the wheel scrolls the page and leaves the selection alone. `none`
-elsewhere. -/
+/-- The mouse on the Library tab. A left press on a button selects its item and presses the button.
+A left press on the rows of an item selects it. The wheel scrolls the page, and does not change the
+selection. The value is `none` in other places. -/
 def libraryMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.cur.kind != .library || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
@@ -332,7 +346,7 @@ end State
 
 namespace RunLibrary
 
-/-- The Library's commands; `none`: not ours. -/
+/-- The commands of the Library, or `none` if the command is not of this family. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .libraryOpen => some s.openLibrary

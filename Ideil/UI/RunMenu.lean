@@ -18,20 +18,24 @@ import Ideil.UI.RunGit
 /-!
 # Context menus: the reducer side
 
-`openContextMenu s col row` builds the menu for the region under a screen cell
-(`Layout.hit`) and opens it as `Overlay.contextMenu`: in the text and the gutter the cursor
-moves to the cell first (`pressText`) unless the cell is inside the selection, which is kept;
-an identifier under the cell (`Buffer.wordAt`, not in a comment or string) adds the
-navigation commands. A file tree row, a tab, a panel row and the infoview get their own items
-(`Ideil/UI/ContextMenu.lean`). `Command.contextMenu` (Shift-F10) opens it at the cursor cell.
+`openContextMenu s col row` builds the menu for the region under a screen cell (`Layout.hit`), and
+opens it as `Overlay.contextMenu`.
 
-While it is open, `menuKey` takes Up/Down/Home/End, Enter (runs the row), Esc (closes); any
-other key closes it and is dispatched as usual (`Update.dispatchKey`). `menuMouse` takes every
-mouse event except a press outside the box (which closes the menu and then acts as usual): a
-left press on a row runs it, motion over the box (GUI) moves the selection.
+* In the text and the gutter, the cursor first moves to the cell (`pressText`), unless the cell is
+  inside the selection, which stays.
+* An identifier under the cell (`Buffer.wordAt`, not in a comment or string) adds the navigation
+  commands.
+* A file tree row, a tab, a panel row and the infoview get their own items
+  (`Ideil/UI/ContextMenu.lean`).
+* `Command.contextMenu` (Shift-F10) opens the menu at the cursor cell.
 
-The functions that run a `MenuAction` take the command runner (`Command.run`) as an argument:
-`Run.lean` imports this file for `RunMenu.handle`, so this file cannot import it.
+When the menu is open, `menuKey` takes Up, Down, Home, End, Enter (runs the row) and Esc (closes).
+Any other key closes the menu, and is dispatched as usual (`Update.dispatchKey`). `menuMouse` takes
+each mouse event except a press outside the box, which closes the menu and then acts as usual. A
+left press on a row runs it, and motion over the box (GUI) moves the selection.
+
+The functions that run a `MenuAction` take the command runner (`Command.run`) as an argument.
+`Run.lean` imports this file for `RunMenu.handle`, so this file cannot import `Run.lean`.
 -/
 
 namespace Ideil.UI
@@ -42,19 +46,23 @@ namespace State
 
 -- `identAt` lives in `RunNav.lean` (`renameCmd` uses it too)
 
-/-- View: Toggle Status Bar Visibility: the status bar shown or hidden (`LayoutPrefs.statusBar`;
-the UI config saves the choice as `statusBarVisible`); the scroll stays where it was (clamped to the
-rows the editor now has), as VS Code's layout change leaves the editor's scroll. While it is hidden
-each Lean tab shows its check state (`TabCheck`). -/
+/-- View: Toggle Status Bar Visibility. This shows or hides the status bar
+(`LayoutPrefs.statusBar`). The UI config saves the choice as `statusBarVisible`. The scroll stays
+where it was (clamped to the rows that the editor now has), as a layout change of VS Code leaves the
+scroll of the editor. When the status bar is hidden, each Lean tab shows its check state
+(`TabCheck`). -/
 def toggleStatusBar (s : State) : State :=
   let on := !s.prefs.statusBar
   let s := { s with prefs := { s.prefs with statusBar := on } }.clampScroll
   s.withMessage (if on then "Status bar shown" else
     "Status bar hidden: each Lean tab shows its check state (View > Status Bar shows the bar)")
 
-/-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
-room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
-hover and completion popups close. -/
+/-- Opens `items` as a menu that hangs from screen cell (col, row). The hover and completion popups
+close.
+
+* The menu goes below the row when there is room, and otherwise above.
+* It moves left to stay on the screen.
+* Rows that do not fit are removed. -/
 def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Region) : State :=
   if items.isEmpty then s else
   let rc := Hover.place ⟨0, 0, s.cols, s.rows⟩ col row (ContextMenu.width items) items.size
@@ -63,13 +71,13 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
   { s with overlay := some (.contextMenu { items, rect := rc, «from» := from_ }),
            hover? := none, completion? := none, mouseRest? := none, chord? := none, drag := none }
 
-/-- Open `items` as a context menu at screen cell (col, row), opened on region `from_`
-(`showMenu`'s placement; the entry point for menus that are not a region's own: the command
-bar box, the quick pick). -/
+/-- Opens `items` as a context menu at screen cell (col, row), opened on region `from_`, with the
+placement of `showMenu`. This is the entry point for menus that do not belong to a region: the
+command bar box and the quick pick. -/
 def openMenuWith (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Region) : State :=
   s.showMenu items col row from_
 
-/-- The text menu at buffer position `p` (shown hanging from screen cell (col, row)). -/
+/-- The text menu at buffer position `p`, shown as it hangs from screen cell (col, row). -/
 def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
   let ident := match p with | some p => s.identAt p | none => false
   -- a read-only tab has no engine, so no identifier commands
@@ -77,10 +85,10 @@ def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :
     (quickFix := s.hasCodeActions) (markdown := s.cur.lang == .markdown && !s.cur.kind.isMarkdown)
     (reveal := s.cur.lang == .lean && s.cur.kind == .text && s.blueprint.detected)) col row r
 
-/-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
-Nothing opens where there is nothing to offer (the status bar, the message line, borders). In the
-text, `textRow` is the row drawn under the pointer (`State.textRowOf`; the cell's own row by
-default). -/
+/-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there. Nothing
+opens where there is nothing to offer (the status bar, the message line, borders). In the text,
+`textRow` is the row drawn under the pointer (`State.textRowOf`; by default the own row of the
+cell). -/
 def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) : State :=
   let l := layout s
   match l.hit col row with
@@ -156,8 +164,8 @@ def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) :
         (if l.commandBar.isEmpty then some (col, row) else none)) col row .status
   | _ => s
 
-/-- Shift-F10: the menu of the focused pane, at the cursor (editor), the selected row (tree,
-panel) or the pane's first row (infoview). -/
+/-- Shift-F10: the menu of the focused pane. It opens at the cursor (editor), the selected row
+(tree, panel), or the first row of the pane (infoview). -/
 def openContextMenuAtCursor (s : State) : State :=
   let l := layout s
   match s.focus with
@@ -181,12 +189,12 @@ def openContextMenuAtCursor (s : State) : State :=
     | none => s.textMenu (some p) t.x t.y .text
     | some (cx, ry) => s.textMenu (some p) (t.x + min cx (t.w - min t.w 1)) (t.y + ry) .text
 
-/-- Put `p` on the clipboard (internal and platform). -/
+/-- Puts `p` on the clipboard (the internal clipboard and the platform clipboard). -/
 def copyPathText (s : State) (p : System.FilePath) : State × Array Cmd :=
   let t := (s.absPath p).toString
   ({ s with clipboard := t, message := s!"Copied {t}" }, #[.setClipboard t])
 
-/-- Close every tab but `i` (which becomes active). Tabs with unsaved changes stay open. -/
+/-- Closes each tab except `i` (which becomes active). Tabs with unsaved changes stay open. -/
 def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
   if i ≥ s.docs.size then (s, #[]) else
   let keep := s.docs.zipIdx.filter fun (d, j) => j == i || (d.doc.dirty && !d.readOnly)
@@ -197,8 +205,9 @@ def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
   let s' := { s with docs := keep.map (·.1), active, mode := .normal, message, focus := .editor }
   (s', if i != s.active then #[.docSwitched] else #[])
 
-/-- Close the tabs `drop` selects except the unsaved ones (kept, with a
-message as `closeOthers`); the active tab stays active when kept, else the nearest kept one. -/
+/-- Closes the tabs that `drop` selects, except the unsaved tabs. Those stay, with a message, as in
+`closeOthers`. The active tab stays active when it is kept. Otherwise, the nearest kept tab becomes
+active. -/
 def closeWhere (s : State) (drop : Nat → EditorDoc → Bool) : State × Array Cmd :=
   let keep := s.docs.zipIdx.filter fun (d, j) => !drop j d || (d.doc.dirty && !d.readOnly)
   if keep.size == s.docs.size then (s, #[]) else
@@ -213,13 +222,13 @@ def closeWhere (s : State) (drop : Nat → EditorDoc → Bool) : State × Array 
   ({ s with docs := keep.map (·.1), active, mode := .normal, message },
     if switched then #[.docSwitched] else #[])
 
-/-- Hide the bottom panel. -/
+/-- Hides the bottom panel. -/
 def hidePanel (s : State) : State × Array Cmd :=
   ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
 
-/-! ### The gutter's hunk menu (the apply step is `RunMouse.hunkTreeMsg`) -/
+/-! ### The hunk menu of the gutter (the apply step is `RunMouse.hunkTreeMsg`) -/
 
-/-- `Show diff` on buffer `line`: the hunk's summary. -/
+/-- `Show diff` on buffer `line`: the summary of the hunk. -/
 def hunkShowMsg (s : State) (line : Nat) : State :=
   match s.cur.gitHunks with
   | some hs =>
@@ -228,8 +237,8 @@ def hunkShowMsg (s : State) (line : Nat) : State :=
     | none => s.withMessage "No git hunk on this line"
   | none => s.withMessage "No git information for this file yet"
 
-/-- `Revert hunk` on buffer `line`: ask for the HEAD text; the marks are for the saved
-text, so a dirty tab is refused. -/
+/-- `Revert hunk` on buffer `line`: asks for the HEAD text. The marks are for the saved text, so
+IDEiL refuses this on a dirty tab. -/
 def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
   if s.dirty then s.say "Revert hunk: save the file first (the marks are for the saved text)" else
   match s.gitRoot? with
@@ -238,16 +247,19 @@ def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
     let p := s.absPath s.doc.path
     ({ s with revertHunk? := some (p, line), message := "Reading HEAD…" }, #[.io (.gitShow root p)])
 
-/-! ### The `≡` menu (the menu tree as a two-level context menu), the panel menu's tabs -/
+/-!
+### The `≡` menu (the menu tree as a context menu with two levels), and the tabs of the panel menu
+-/
 
-/-- The `≡` button: the menu names hanging from the bar cell; a row opens its menu
-beside it (`openSubmenu`). -/
+/-- The `≡` button: the menu names, which hang from the bar cell. A row opens its menu next to it
+(`openSubmenu`). -/
 def openMenuBar (s : State) (col row : Nat) : State :=
   s.showMenu MenuTree.topItems col row .commandBar
 
-/-- The box of menu `name`'s rows beside the parent's row `i`: to the right of the
-parent (to its left when that runs off the screen), its first row on the parent's row when the
-rows fit below, else moved up (or clipped) so they fit the screen. -/
+/-- The box of the rows of menu `name`, next to row `i` of the parent. It goes to the right of the
+parent, or to its left when the right side goes off the screen. Its first row is on the row of the
+parent when the rows fit below. Otherwise, it moves up (or is clipped) so that the rows fit the
+screen. -/
 def submenuRect (s : State) (parent : Rect) (i : Nat) (items : Array MenuItem) : Rect :=
   let w := min (ContextMenu.width items) (s.cols - min s.cols 1)
   let h := min items.size s.rows
@@ -256,8 +268,8 @@ def submenuRect (s : State) (parent : Rect) (i : Nat) (items : Array MenuItem) :
   let y := min (parent.y + i) (s.rows - h)
   ⟨x, y, w, h⟩
 
-/-- Open menu `name` (`MenuTree.items`) as the submenu of the open menu `m`'s row
-`i`, which becomes the parent level (kept drawn, its row selected). -/
+/-- Opens menu `name` (`MenuTree.items`) as the submenu of row `i` of the open menu `m`. That menu
+becomes the parent level, which stays drawn with its row selected. -/
 def openSubmenu (s : State) (m : ContextMenu) (i : Nat) (name : String) : State :=
   let parentM := (m.toParent?.getD m)  -- from a sibling submenu: the same parent, another row
   let items := MenuTree.items s.isGui name
@@ -269,12 +281,12 @@ def openSubmenu (s : State) (m : ContextMenu) (i : Nat) (name : String) : State 
   let sub : ContextMenu := { items, rect := rc, «from» := m.«from», parent? := some parent }
   { s with overlay := some (.contextMenu sub) }
 
-/-- Back from a submenu to its parent level (`none`: a one-level menu). -/
+/-- Goes back from a submenu to its parent level (`none` for a menu with one level). -/
 def menuBack? (s : State) (m : ContextMenu) : Option State :=
   m.toParent?.map fun p => { s with overlay := some (.contextMenu p) }
 
-/-- The submenu of the parent's row `j` (clamped; a row that is no submenu is kept
-selected on the parent level). -/
+/-- The submenu of row `j` of the parent (clamped). A row that is not a submenu stays selected on
+the parent level. -/
 def menuSibling (s : State) (m : ContextMenu) (j : Int) : State :=
   match m.toParent? with
   | none => s
@@ -285,9 +297,9 @@ def menuSibling (s : State) (m : ContextMenu) (j : Int) : State :=
     | some (.submenu n) => s.openSubmenu m j n
     | _ => { s with overlay := some (.contextMenu { p with sel := j }) }
 
-/-- Show panel tab `t` from the status bar's menu (`run` is `Command.run`): the
-terminal, the scratchpad and the problems through their commands (unless already shown), the
-others by switching the tab. -/
+/-- Shows panel tab `t` from the menu of the status bar (`run` is `Command.run`). The terminal, the
+scratchpad and the problems open through their commands (if they are not already shown). The other
+tabs open by a switch of the tab. -/
 def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t : PanelTab) :
     State × Array Cmd :=
   if s.build.visible && s.panel.tab == t && !(layout s).panel.isEmpty then
@@ -302,7 +314,7 @@ def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t
     if (layout s).panel.h ≤ 1 then s.say s.panelTooSmallMsg
     else ({ s with focus := .panel }, #[])
 
-/-- Run a menu row's action (`run` is `Command.run`). -/
+/-- Runs the action of a menu row (`run` is `Command.run`). -/
 def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (a : MenuAction) :
     State × Array Cmd :=
   match a with
@@ -359,23 +371,24 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   -- the status menu's `Menu ▸`: the `≡` menu tree hanging from the pressed cell
   | .menuTree c r => (s.openMenuBar c r, #[])
 
-/-- Close the context menu (nothing else changes). -/
+/-- Closes the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=
   match s.overlay with
   | some (.contextMenu _) => { s with overlay := none }
   | _ => s
 
-/-- Run the action of a row of the open menu `m`. A command picked
-in the `≡` menu tree (a submenu: only `MenuTree` menus have a parent level) is recorded in the
-palette's recently used list, as the macOS menu bar's `menuCommand` does; context-menu rows are
-not. `recordCommand` skips `Command.noMru` (palette, quit) itself. -/
+/-- Runs the action of a row of the open menu `m`. A command picked in the `≡` menu tree is recorded
+in the recently used list of the palette, as `menuCommand` of the macOS menu bar does. Such a row is
+in a submenu, because only `MenuTree` menus have a parent level. Context-menu rows are not recorded.
+`recordCommand` itself skips `Command.noMru` (palette, quit). -/
 def runMenuItem (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu)
     (a : MenuAction) : State × Array Cmd :=
   match a with
   | .command c => if m.parent?.isSome then s.recordThen c true (run c) else run c s
   | a => s.runMenuAction run a
 
-/-- Keys while the menu `m` is open; `none`: the key closes the menu and acts as usual. -/
+/-- The keys when the menu `m` is open. `none` means that the key closes the menu and acts as usual.
+-/
 def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu) (k : Key)
     (mods : Mods) : Option (State × Array Cmd) :=
   let put (m : ContextMenu) := some ({ s with overlay := some (.contextMenu m) }, #[])
@@ -411,9 +424,12 @@ def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : Co
     | none => if m.«from» == .commandBar then some (s, #[]) else none
   | _ => none
 
-/-- Mouse events while a menu is open; `none` only for a press outside the box (the caller
-closes the menu and handles the press as usual). A left press on a row runs it; motion (GUI)
-and any other press over a row select it; everything else is swallowed. -/
+/-- Mouse events when a menu is open. The value is `none` only for a press outside the box: the
+caller closes the menu and handles the press as usual.
+
+* A left press on a row runs it.
+* Motion (GUI) and any other press over a row select it.
+* The menu takes all other events. -/
 def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms : Mouse) :
     Option (State × Array Cmd) :=
   match s.overlay with
@@ -465,8 +481,8 @@ end State
 
 namespace RunMenu
 
-/-- The menus' commands (the context menu, Close Other Tabs, the Manage menu and the like);
-`none` for the rest. -/
+/-- The commands of the menus (the context menu, Close Other Tabs, the Manage menu and similar
+commands), or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .contextMenu =>
