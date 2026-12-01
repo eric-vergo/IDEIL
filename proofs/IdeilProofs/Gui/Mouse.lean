@@ -8,24 +8,28 @@ import IdeilProofs.Support
 /-!
 # The packed mouse words
 
-Properties of `IdeilGui.Mouse.decode`, which turns the words the C layer packs for each mouse
-event (`c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c`) into editor events. The packer is C, so it is
-modelled here by `header`, the same expression over the same bits as the C code
-(`kind | button << 3 | mods_of(mods) | amount << 8`, the modifiers as `mods_of` sets them), with
-each field in its range. Decoding a packed event gives back every field the C side packed: the
-kind, the button (none for a motion), the modifiers, the wheel size, and the cell the pointer is
-in; the two words of one scroll event over both axes become one event on the larger axis with the
-other in `cross`; a "pointer left" word is taken out and reported.
+These are properties of `IdeilGui.Mouse.decode`. This function changes the words that the C layer
+packs for each mouse event (`c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c`) into editor events. The
+packer is in C. Thus `header` models it here, with the same expression over the same bits as the C
+code (`kind | button << 3 | mods_of(mods) | amount << 8`). The modifiers are as `mods_of` sets
+them, and each field is in its range. The results are these:
 
-The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
-C code computes what `header` states is read off the source, not proved; the
-floating-point size the C side rounds (`hund`) is taken as given.
+* The decoder gives back each field that the C side packed. These are the kind, the button (none
+  for a motion), the modifiers, the wheel size, and the cell that holds the pointer.
+* The two words of one scroll event over the two axes become one event on the larger axis. The
+  size on the other axis goes in `cross`.
+* The decoder takes out a "pointer left" word and reports it.
+
+The proofs are by hand, over the bits of `UInt32`, because the rule of the package bans
+`bv_decide`. It is not proved that the C code calculates what `header` states. This agreement is
+read from the source. The floating-point size that the C side rounds (`hund`) is an input of the
+model.
 
 ## Main statements
 
 * `IdeilProofs.Gui.Mouse.decode_header`: one packed event decodes to its fields.
-* `IdeilProofs.Gui.Mouse.decode_pair`: a scroll event over both axes decodes to one event on the
-  larger axis.
+* `IdeilProofs.Gui.Mouse.decode_pair`: a scroll event over the two axes decodes to one event on
+  the larger axis.
 * `IdeilProofs.Gui.Mouse.takeLeft_left`: a "pointer left" word is removed and reported.
 -/
 
@@ -105,10 +109,16 @@ private theorem fields (H k b amt : UInt32) (s c a p : Bool) (hk : k.toNat < 8)
   · exact bit_eq H 128 7 rfl a (by rw [hN]; cases s <;> cases c <;> cases a <;> simp <;> omega)
   · exact bit_eq H pairBit 25 rfl p (by rw [hN]; cases p <;> simp <;> omega)
 
-/-- One packed event (its header and the pointer's `x`, `y` in canvas pixels) decodes to one
-editor event with the kind, the button (none for a motion, kind 5), the modifiers and the wheel
-size (for the four wheel kinds) that were packed, at the cell holding the pointer. The fields are
-in their ranges (kind below 8, button below 4, size below 2¹⁶), as the C side packs them. -/
+/-- One packed event decodes to one editor event. The packed event is its header and the `x`, `y`
+of the pointer in canvas pixels. The editor event has these values that were packed:
+
+* the kind;
+* the button (none for a motion, kind 5);
+* the modifiers;
+* the wheel size (for the four wheel kinds).
+
+The event is at the cell that holds the pointer. The fields are in their ranges (kind below 8,
+button below 4, size below 2¹⁶), as the C side packs them. -/
 theorem decode_header (k b amt x y : UInt32) (s c a : Bool) (hk : k.toNat < 8)
     (hb : b.toNat < 4) (ha : amt.toNat < 65536) (cw ch : Nat) (kind : MouseKind)
     (hkind : kindOf k = some kind) :
@@ -121,9 +131,10 @@ theorem decode_header (k b amt x y : UInt32) (s c a : Bool) (hk : k.toNat < 8)
   have h52 : ¬(k = 5 ∧ k = 2) := fun ⟨h5, h2⟩ => by rw [h5] at h2; exact absurd h2 (by decide)
   simp [decode, f7, fb, fa, b5, b6, b7, pairedAt, hkind, h52, or_assoc]
 
-/-- The two words of one scroll event that moved both axes (the vertical one, then the horizontal
-one with `pairBit`, as `ideil_gui_drain_wheel` packs them) decode to one event: on the horizontal
-axis when it moved further, else on the vertical one, the other axis's size in `cross`. -/
+/-- Take the two words of one scroll event that moved the two axes. These are the vertical word,
+and then the horizontal word with `pairBit`, as `ideil_gui_drain_wheel` packs them. They decode to
+one event. The event is on the horizontal axis if that axis moved further, and on the vertical
+axis if not. The size on the other axis goes in `cross`. -/
 theorem decode_pair (kv kh av ah x y : UInt32) (s c a : Bool) (hv : kv = 3 ∨ kv = 4)
     (hh : kh = 6 ∨ kh = 7) (hav : av.toNat < 65536) (hah : ah.toNat < 65536) (cw ch : Nat)
     (kindV kindH : MouseKind) (hkv : kindOf kv = some kindV) (hkh : kindOf kh = some kindH) :
@@ -155,8 +166,9 @@ theorem decode_pair (kv kh av ah x y : UInt32) (s c a : Bool) (hv : kv = 3 ∨ k
     simp [decode, f7, fb, fa, b5, b6, b7, g7, gb, ga', c5, c6, c7, gp', pairedAt, hkv, hkh, hbv,
       show List.range' 0 2 = [0, 1] from rfl]
 
-/-- The word the C side packs when the window moved under a still pointer (kind 5 with `leftBit`,
-no modifiers or position) is taken out of the batch, and reported. -/
+/-- When the window moved under a pointer that did not move, the C side packs a word (kind 5 with
+`leftBit`, no modifiers or position). The decoder takes this word out of the batch and reports it.
+-/
 theorem takeLeft_left :
     takeLeft #[header 5 3 false false false 0 ||| leftBit, 0, 0] = (#[], true) := by
   have h7 : (header 5 3 false false false 0 ||| leftBit) &&& 7 = 5 := by decide

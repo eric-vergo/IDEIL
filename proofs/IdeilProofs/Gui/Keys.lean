@@ -8,17 +8,22 @@ import IdeilProofs.Support
 /-!
 # The packed key words
 
-Properties of `IdeilGui.Keys.decodeEvents`, which turns the words the C layer packs for each key
-and character event (`c/ideil_gui_keys.c`, `c/ideil_gui.c`) into editor events. The packer is C,
-so it is modelled here by `keyWord` and `charWord`, the same expressions over the same bits as the
-C code: a key's code in bits 0 to 15 or a character's code point in bits 0 to 20 with bit 30, and
-the modifiers in bits 24 (Ctrl or Cmd), 25 (Shift), 26 (Alt) and 27 (Cmd). Decoding a packed key
-gives the key `ofKeyCode` names with the modifiers that were packed (Shift dropped on `=`, the zoom
-key); decoding a packed character gives it as typed text, without Alt (Option composes text on
-macOS), and nothing while Ctrl or Cmd is held or for a control character.
+These are properties of `IdeilGui.Keys.decodeEvents`. This function changes the words that the C
+layer packs for each key and character event (`c/ideil_gui_keys.c`, `c/ideil_gui.c`) into editor
+events. The packer is in C. Thus `keyWord` and `charWord` model it here, with the same expressions
+over the same bits as the C code:
 
-The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
-C code computes what `keyWord` and `charWord` state is read off the source, not proved.
+* the code of a key in bits 0 to 15, or the code point of a character in bits 0 to 20 with bit 30;
+* the modifiers in bits 24 (Ctrl or Cmd), 25 (Shift), 26 (Alt) and 27 (Cmd).
+
+The decoder gives a packed key as the key that `ofKeyCode` names, with the modifiers that were
+packed. It drops Shift on `=`, the zoom key. The decoder gives a packed character as typed text
+without Alt, because Option composes text on macOS. It gives nothing while Ctrl or Cmd is held, or
+for a control character.
+
+The proofs are by hand, over the bits of `UInt32`, because the rule of the package bans
+`bv_decide`. It is not proved that the C code calculates what `keyWord` and `charWord` state. This
+agreement is read from the source.
 
 ## Main statements
 
@@ -97,9 +102,10 @@ private theorem flags (e : UInt32) (low : Nat) (ch c s a u : Bool) (hlow : low <
     bit_eq e _ 26 rfl a ?_, bit_eq e _ 27 rfl u ?_⟩ <;>
     rw [he] <;> cases ch <;> cases c <;> cases s <;> cases a <;> cases u <;> simp <;> omega
 
-/-- A packed key (code below 2¹⁶; GLFW's codes stop at 348) decodes to the key `ofKeyCode` gives
-for its code and its Ctrl or Cmd and Alt bits, with every modifier that was packed, Shift dropped
-on `=` (Cmd-+ is Cmd-Shift-= on a US layout); a code `ofKeyCode` does not name gives nothing. -/
+/-- Take a packed key with a code below 2¹⁶ (the codes of GLFW stop at 348). It decodes to the key
+that `ofKeyCode` gives for its code and its Ctrl or Cmd and Alt bits. The event has each modifier
+that was packed, but Shift is dropped on `=` (Cmd-+ is Cmd-Shift-= on a US layout). A code that
+`ofKeyCode` does not name gives nothing. -/
 theorem decode_keyWord (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bool) :
     decodeEvents #[keyWord code shift ctrl alt super] =
       ((ofKeyCode code (ctrl || super) alt).map fun k =>
@@ -117,9 +123,12 @@ theorem decode_keyWord (code : Nat) (hc : code < 65536) (shift ctrl alt super : 
   simp [fch', fcode, fc, fs, fa, fu]
   cases ofKeyCode code (ctrl || super) alt <;> by_cases h61 : code = 61 <;> simp [h61]
 
-/-- A packed character (code point below 2²¹) decodes to that character as typed text, with Shift
-and Cmd as held and without Alt; while Ctrl or Cmd is held (the key event gave the command), and
-for a control character (below U+0020, and U+007F), it gives nothing. -/
+/-- A packed character with a code point below 2²¹ decodes to that character as typed text. The
+event has Shift and Cmd as held, and it does not have Alt. The decoder gives nothing in two cases:
+
+* while Ctrl or Cmd is held (the key event gave the command);
+* for a control character (below U+0020, and U+007F).
+-/
 theorem decode_charWord (cp : Nat) (hc : cp < 2 ^ 21) (shift ctrl alt super : Bool) :
     decodeEvents #[charWord cp shift ctrl alt super] =
       if !(ctrl || super) && 0x20 ≤ cp && cp != 0x7f then
