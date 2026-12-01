@@ -15,8 +15,7 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
 `scripts/feature-coverage.sh` → `scripts/feature-coverage.py`, `LeanTests/FeatureDump.lean`
 (`ideil-features`), `docs/FEATURES.md`; `scripts/docs-build.sh`, `scripts/docs-publish.sh`,
 `scripts/docs-coverage.sh`, `scripts/api-coverage.sh`, `manual/coverage.tsv`; `scripts/brand-check.sh`;
-`scripts/qa.sh`,
-`scripts/par.py`, `LeanTests/Support/Units.lean`, `LeanTests/TestEntryPoints.lean`;
+`scripts/qa.sh`, `scripts/par.py`, `LeanTests/Support/Units.lean`, `LeanTests/TestEntryPoints.lean`;
 `scripts/gate.sh`; `scripts/release-tree.sh`, `scripts/release-check.sh`,
 `scripts/release_check.py`.
 
