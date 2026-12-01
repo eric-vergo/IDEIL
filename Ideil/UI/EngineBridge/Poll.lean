@@ -21,8 +21,8 @@ its numbered comments, and merges the results into `EngineUpdate`s:
   file itself;
 * (2) the debounced edit;
 * (3) the status, error and engine label;
-* (4) the diagnostics, semantic tokens, declaration status and kernel checks, the answers that the
-  background tasks left, and the Lake build and blueprint mirror;
+* (4) the diagnostics, semantic tokens, declaration status and kernel checks;
+* the answers that the background tasks left, and the Lake build and blueprint mirror;
 * (5) the goals at the cursor;
 * (6) the navigation requests.
 
