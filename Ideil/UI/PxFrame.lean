@@ -8,45 +8,52 @@ import Ideil.UI.Panel
 /-!
 # The composed GUI frame
 
-The reducer draws its uniform cell grid (`View.render`); in the
-GUI with pixel chrome the window is composed of VS Code's cards (`PxLayout`, `Layout.compose`):
-the canvas is blitted tile by tile (`Screen.tiles`), the chrome is drawn in points
-(`Screen.chrome`: the cards under the tiles, the pixel elements over them), the decorations, the
-images, the web views and the cursor are moved from their cells to the points of the tiles that
-show those cells.
+The reducer draws its uniform cell grid (`View.render`). In the GUI with pixel chrome, the window is
+composed of the cards of VS Code (`PxLayout`, `Layout.compose`):
+
+* the canvas is blitted tile by tile (`Screen.tiles`);
+* the chrome is drawn in points (`Screen.chrome`: the cards under the tiles, the pixel elements over
+  them);
+* the decorations, the images, the web views and the cursor move from their cells to the points of
+  the tiles that show those cells.
 
 This module is the only place that knows how cells and points meet:
-- `tiles s`: the layout's tiles (every overlay has its pixel widget, so none is a tile);
+
+- `tiles s`: the tiles of the layout (each overlay has its pixel widget, so no overlay is a tile);
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
-- `gridFor s g`: the grid (cols, rows) the point layout derives for the window `g`, and
+- `gridFor s g`: the grid (cols, rows) that the point layout derives for the window `g`; and
   `sized s w h`: the state laid out in a window of `w × h` points;
-- `screen s scr`: the composed frame of `render`'s `scr`, with other composed frames (`Embed`)
+- `screen s scr`: the composed frame of the `scr` of `render`, with other composed frames (`Embed`)
   placed in it.
 
-The other way, a window point → the grid cell a mouse event there stands for, is the frame's hit
-map (`Ideil/UI/VM/Hit.lean`).
+The other way, from a window point to the grid cell for which a mouse event there stands, is the hit
+map of the frame (`Ideil/UI/VM/Hit.lean`).
 -/
 
 namespace Ideil.UI
 
-/-- A composed frame placed in another (`PxFrame.screen`'s `embeds`): the theme designer's
-preview of the app. `x y w h` is the preview rectangle in window points, `col row` the top-left of
-the **host cell rectangle**, the host cells the preview covers (`PxFrame.hostRect`). `frame` is a
-frame of `PxFrame.screen` (its chrome in points from (0, 0), its tiles indexing its own cells), or
-a plain cell frame (no tiles: its whole grid at (0, 0)); its grid must fit in the host cell
-rectangle, and what lies outside is cut off. -/
+/-- A composed frame placed in another (the `embeds` of `PxFrame.screen`): the preview of the app in
+the theme designer.
+
+* `x y w h` is the preview rectangle in window points.
+* `col row` is the top-left of the **host cell rectangle**, the host cells that the preview covers
+  (`PxFrame.hostRect`).
+* `frame` is a frame of `PxFrame.screen` (its chrome in points from (0, 0), its tiles with indices
+  into its own cells), or a plain cell frame (no tiles: its whole grid at (0, 0)).
+
+Its grid must fit in the host cell rectangle, and what is outside is cut off. -/
 structure Embed where
-  /-- The preview rectangle's left edge, in window points. -/
+  /-- The left edge of the preview rectangle, in window points. -/
   x : Nat
-  /-- The preview rectangle's top edge, in window points. -/
+  /-- The top edge of the preview rectangle, in window points. -/
   y : Nat
-  /-- The preview rectangle's width, in points. -/
+  /-- The width of the preview rectangle, in points. -/
   w : Nat
-  /-- The preview rectangle's height, in points. -/
+  /-- The height of the preview rectangle, in points. -/
   h : Nat
-  /-- The host cell rectangle's left column. -/
+  /-- The left column of the host cell rectangle. -/
   col : Nat
-  /-- The host cell rectangle's top row. -/
+  /-- The top row of the host cell rectangle. -/
   row : Nat
   /-- The embedded frame. -/
   frame : Ideil.Term.Screen
@@ -58,27 +65,29 @@ namespace Ideil.UI.PxFrame
 
 open Ideil.Term
 
-/-- Every tile of the frame, bottom to top. -/
+/-- Each tile of the frame, from bottom to top. -/
 def tiles (s : State) (l : Layout := layout s) : Array PxTile :=
   match l.px with
   | none => #[]
   | some p => p.tiles
 
-/-- A cell rectangle in points: its top-left by the tile showing that cell, its size in cells. -/
+/-- A cell rectangle in points: its top-left by the tile that shows that cell, and its size in
+cells. -/
 def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
   let (x, y) := p.cellPt ts r.x r.y
   ⟨x, y, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩
 
-/-- The grid (cols, rows) of the state's layout in the window `g`: the cells the point layout
-derives from the window's points (`Layout.Points.cells`): to the status row, or to the message
-row when the status bar is hidden. -/
+/-- The grid (cols, rows) of the layout of the state in the window `g`. These are the cells that the
+point layout derives from the points of the window (`Layout.Points.cells`), to the status row, or to
+the message row when the status bar is hidden. -/
 def gridFor (s : State) (g : PxGeom) : Nat × Nat :=
   let l := layout { s with pxGeom := some g }
   if l.status.isEmpty then (l.message.w, l.message.y + 1) else (l.status.w, l.status.y + 1)
 
-/-- `s` laid out in a window of `w × h` points (its cell size and the rest of its geometry kept;
-`s` unchanged without one): the geometry and the grid of that window, so `layout`, `View.render`
-and `screen` draw the state into a rectangle of that size, whatever the real window's size. -/
+/-- `s` laid out in a window of `w × h` points. It keeps its cell size and the rest of its geometry.
+Without a geometry, `s` does not change. It gets the geometry and the grid of that window. Thus
+`layout`, `View.render` and `screen` draw the state into a rectangle of that size, for any size of
+the real window. -/
 def sized (s : State) (w h : Nat) : State :=
   match s.pxGeom with
   | none => s
@@ -110,8 +119,8 @@ def decoOps (s : State) (p : PxLayout) (ts : Array PxTile) (d : Deco) : Array Ch
     let q := rectPt p ts ⟨x, y, w, h⟩
     #[.rect q.x q.y q.w q.h (match color with | .default => s.theme.editor.bg | c => c) rad]
 
-/-- The cards under the tiles: the shell (VS Code's `modernUI.shellBackground` = the title bar's
-background), the activity bar, the side bar, the editor and the panel cards. -/
+/-- The cards under the tiles: the shell (the `modernUI.shellBackground` of VS Code = the background
+of the title bar), the activity bar, the side bar, and the editor and panel cards. -/
 def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   -- an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets
   -- the editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active
@@ -129,7 +138,7 @@ def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ card p.panel (s.theme.bgOr .panel s.theme.editor.bg)
   return out
 
-/-- The cards' borders over the tiles (1 point, `widget.border` / `activityBar.border`). -/
+/-- The borders of the cards over the tiles (1 point, `widget.border` or `activityBar.border`). -/
 def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let line := s.theme.borderLine
   let mut out : Array ChromeOp := #[]
@@ -143,16 +152,16 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
 
 /-! ## Embedded frames -/
 
-/-- The host cell rectangle of `e` in a host grid of `cols × rows` cells with cells of the size `g`
-gives: from `(e.col, e.row)`, the cells that `e.w × e.h` points cover (a cell partly covered
-counts), cut at the grid's edge. -/
+/-- The host cell rectangle of `e` in a host grid of `cols × rows` cells, with cells of the size
+that `g` gives. From `(e.col, e.row)`, these are the cells that `e.w × e.h` points cover (a cell
+covered in part counts), cut at the edge of the grid. -/
 def hostRect (g : PxGeom) (cols rows : Nat) (e : Embed) : Rect :=
   let up (n d : Nat) : Nat := (n * 100 + max d 1 - 1) / max d 1
   ⟨e.col, e.row, min (up e.w g.cellW) (cols - min cols e.col),
     min (up e.h g.cellH) (rows - min rows e.row)⟩
 
-/-- The pieces of tile `t` outside the cell rectangle `r`, at most four (above, left, right,
-below), each at the points where `t` shows its cells; `t` itself when they do not meet. -/
+/-- The pieces of tile `t` outside the cell rectangle `r`, at most four (above, left, right, below).
+Each is at the points where `t` shows its cells. The value is `t` itself when they do not meet. -/
 def cutTile (p : PxLayout) (r : Rect) (t : PxTile) : Array PxTile :=
   let s := t.src
   let x0 := max s.x r.x
@@ -167,7 +176,8 @@ def cutTile (p : PxLayout) (r : Rect) (t : PxTile) : Array PxTile :=
     piece s.x s.y s.w (y0 - s.y) ++ piece s.x y0 (x0 - s.x) (y1 - y0) ++
       piece x1 y0 (s.x + s.w - x1) (y1 - y0) ++ piece s.x y1 s.w (s.y + s.h - y1)
 
-/-- `sub`'s cells written into `host` from `(r.x, r.y)`, those inside the rectangle `r` only. -/
+/-- The cells of `sub` written into `host` from `(r.x, r.y)`, only those inside the rectangle `r`.
+-/
 def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
   let mut out := host
   for i in [0:min sub.rows r.h] do
@@ -175,34 +185,38 @@ def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
       out := out.set (r.y + i) (r.x + j) (sub.get i j)
   return out
 
-/-! ## The editor's tiles scrolled by part of a row -/
+/-! ## The tiles of the editor scrolled by part of a row -/
 
-/-- An editor group's tile, whose cells scroll by points (`PxTile.dy`). -/
+/-- The tile of an editor group, whose cells scroll by points (`PxTile.dy`). -/
 def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2"
 
-/-- A tile whose cells scroll by points: an editor group's, the infoview's or the panel's (the
-build output). -/
+/-- A tile whose cells scroll by points: the tile of an editor group, of the infoview, or of the
+panel (the build output). -/
 def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview" || t.name == "panel"
 
-/-- A tile that shows a row in part (`PxTile.inPart`: moved up by part of a row, or a pane taller
-than its whole rows): an editor group's or the infoview's. -/
+/-- A tile that shows a row in part (`PxTile.inPart`): moved up by part of a row, or a pane taller
+than its whole rows. This is the tile of an editor group or of the infoview. -/
 def scrolled (t : PxTile) : Bool := scrollsByPt t && t.inPart
 
-/-- The tiles the frame places cells by: a tile that shows rows after its text in part also holds
-them (`PxTile.rowsAfter`; the first is the canvas row under it, the second the status row, both in
-`Screen.extra`). -/
+/-- The tiles by which the frame places cells. A tile that shows rows after its text in part also
+holds them (`PxTile.rowsAfter`). The first is the canvas row under it, and the second is the status
+row, both in `Screen.extra`. -/
 def placeTiles (ts : Array PxTile) (ch : Nat) : Array PxTile :=
   ts.map fun t => if scrolled t then { t with src := { t.src with h := t.src.h + t.rowsAfter ch } }
     else t
 
-/-- The tiles as laid out before scrolling: an editor tile's rectangle is its text area whatever
-its offset (the clip rectangles of the images drawn in it). -/
+/-- The tiles as laid out before the scroll. The rectangle of an editor tile is its text area, for
+any offset (the clip rectangles of the images drawn in it). -/
 def viewTiles (ts : Array PxTile) : Array PxTile := ts.map fun t => { t with dy := 0 }
 
-/-- A tile that shows a row in part (or the pieces of it outside the embeds, `cutTile`) as ops: the
-tile's rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved
-up by `dy`); the rows after the text (the canvas row under the tile, then the status row) under
-the last row; the tile's `fixed` rows at their place over them; the clip's end. -/
+/-- A tile that shows a row in part (or the pieces of it outside the embeds, `cutTile`) as ops:
+
+* the rectangle of the tile as a clip;
+* the cells of each piece at their exact sub-point origin (the origin of the tile, moved up by
+  `dy`);
+* the rows after the text (the canvas row under the tile, then the status row), under the last row;
+* the `fixed` rows of the tile at their place over them;
+* the end of the clip. -/
 def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array ChromeOp :=
   let r := p.tileRect t
   let (cw, ch) := (p.geom.cellW, p.geom.cellH)
@@ -223,9 +237,9 @@ def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array Chro
   #[.clip r.x r.y r.w r.h] ++ tiles ++
     #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya] ++ second ++ fixed ++ #[.unclip]
 
-/-- `ops` clipped to the rectangle of the scrolled editor tile that holds cell rectangle `c`
-(placed by `placeTiles`), so nothing of a row moved up by part of it shows outside the text
-area; as they are otherwise. -/
+/-- `ops`, clipped to the rectangle of the scrolled editor tile that holds cell rectangle `c`
+(placed by `placeTiles`). Thus nothing of a row moved up by part of a row shows outside the text
+area. Otherwise, the ops stay as they are. -/
 def clipToScrolled (p : PxLayout) (ts : Array PxTile) (c : Rect) (ops : Array ChromeOp) :
     Array ChromeOp :=
   match ts.find? fun t => scrolled t &&
@@ -236,9 +250,10 @@ def clipToScrolled (p : PxLayout) (ts : Array PxTile) (c : Rect) (ops : Array Ch
     #[.clip r.x r.y r.w r.h] ++ ops ++ #[.unclip]
   | none => ops
 
-/-- The editor's caret on a row a scrolled editor tile shows only in part (its first, moved up
-under the tile's top, or the row after the text): a 2 point bar in the cursor colour, clipped to
-the tile; `none` on every other row (the caret is then the backend's cursor at `cursorPt`). -/
+/-- The caret of the editor on a row that a scrolled editor tile shows only in part (its first row,
+moved up under the top of the tile, or the row after the text). This is a 2 point bar in the cursor
+color, clipped to the tile. The value is `none` on each other row (the caret is then the cursor of
+the back end at `cursorPt`). -/
 def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat × Nat)) :
     Option (Array ChromeOp) := do
   let (row, col) ← cur
@@ -251,36 +266,40 @@ def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat
   let color := match (s.theme.get .cursor).fg with | .default => .rgb 0xFF 0xC8 0x00 | c => c
   return #[.clip r.x r.y r.w r.h, .rect x y 2 (p.geom.cellH / 100) color, .unclip]
 
-/-- A frame's ops under its tiles and over them, split at its `.tiles` marker (all over without
-one, as the GUI draws them). -/
+/-- The ops of a frame under its tiles and over them, split at its `.tiles` marker (all over,
+without a marker, as the GUI draws them). -/
 def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
   match scr.chrome.findIdx? (· == .tiles) with
   | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
   | none => (#[], scr.chrome)
 
-/-- A canvas block of an embedded frame (`ChromeOp.tile`: the embed's own cells) re-based to the
-host cell rectangle `r`, where its cells are written (`blitCells`), and cut to it; other ops as
+/-- A canvas block of an embedded frame (`ChromeOp.tile`: the own cells of the embed), moved to the
+host cell rectangle `r` where its cells are written (`blitCells`), and cut to it. Other ops stay as
 they are. -/
 def rebase (r : Rect) : ChromeOp → ChromeOp
   | .tile c rw cs rs x y =>
     .tile (r.x + c) (r.y + rw) (min cs (r.w - min r.w c)) (min rs (r.h - min r.h rw)) x y
   | op => op
 
-/-- A run of `e`'s ops moved to the preview rectangle's origin (`ChromeOp.translate`, every
-constructor) and clipped to it (none for an empty run); its canvas blocks re-based to the host cell
-rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each with
-its own clip stack, so a run never spans the marker. -/
+/-- A run of the ops of `e`, moved to the origin of the preview rectangle (`ChromeOp.translate`,
+each constructor) and clipped to it (none for an empty run). Its canvas blocks are moved to the host
+cell rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each
+with its own clip stack, so a run never spans the marker. -/
 def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
     #[.clip e.x e.y e.w e.h] ++
       ops.filterMap (fun op => (op.translate e.x e.y).map (rebase r)) ++ #[.unclip]
 
-/-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
-re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`, and, with the host's cell size
-(`cellW`, `cellH` in hundredths of a point; 0: not cut), to the cells that start inside the
-embed's points (a scene's grid can be wider than the points it is composed at, and a tile of it
-would otherwise reach past the embed, over whatever is beside it). A frame without tiles is one
-tile of its whole grid at (0, 0). -/
+/-- The tiles of `e` as `Screen.tiles` numbers of the host:
+
+* moved by `(e.x, e.y)`;
+* their cells moved to `(r.x, r.y)`, and cut to the host cell rectangle `r`;
+* with the cell size of the host (`cellW`, `cellH` in hundredths of a point; 0 means not cut), cut
+  to the cells that start inside the points of the embed. The grid of a scene can be wider than the
+  points at which it is composed. Otherwise, a tile of it will go past the embed, over what is next
+  to it.
+
+A frame without tiles is one tile of its whole grid at (0, 0). -/
 def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id.run do
   let f := e.frame
   let nums := if f.tiles.isEmpty then #[0, 0, f.cols, f.rows, 0, 0] else f.tiles
@@ -299,18 +318,21 @@ def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id
 
 /-! ## Formulas -/
 
-/-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
-colour of its own). -/
+/-- `op` in the ink `ink` when it is drawn in `Color.default` (the material of a formula without its
+own color). -/
 def inked (ink : Color) : ChromeOp → ChromeOp := TexMath.inked ink
 
 /-- `v` hundredths of a point on the nearest device pixel at `dpi` percent. -/
 def snapPt (dpi : Nat) (v : Int) : Int := TexMath.snapPt dpi v
 
-/-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
-at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically in the
-rectangle with its `above` rows over `a` (`FormulaDraw.above`); an inline formula (`place` 1, 5,
-9) on the row's text baseline (`PxGeom.monoBase`), centred in its cells, flush right (5) or flush
-left (9), kept within a quarter row above and below the row; on a whole device pixel. -/
+/-- The baseline origin of formula `d` in the window, in hundredths of a point, with its cell
+rectangle at `a` (points). It is on a whole device pixel.
+
+* A display block (`place` 2) is at the left of the rectangle, centered vertically in the rectangle,
+  with its `above` rows over `a` (`FormulaDraw.above`).
+* An inline formula (`place` 1, 5, 9) is on the text baseline of the row (`PxGeom.monoBase`). It is
+  centered in its cells, flush right (5) or flush left (9), and kept inside a quarter row above and
+  below the row. -/
 def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
   let ch : Int := g.cellH
   let base : Int := if g.monoBase > 0 then g.monoBase else g.cellH / 2 + g.fontPt * 35
@@ -330,11 +352,14 @@ def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
       (ox, if oy + desc > bot then bot - desc else oy)
   (snapPt g.dpi ox, snapPt g.dpi oy)
 
-/-- Formula `d`'s ops at their place in the window (`formulaOrigin` of its cell rectangle, placed
-by the tiles `pts`), in its ink, cut at its clip rectangle (placed by `vts`, the text area whatever
-its scroll) when the formula's box crosses it, and the masks they draw: what lies outside the
-window and the clip rectangle left out, a large mask cut to what is shown
-(`TexMath.fitShown`). -/
+/-- The ops of formula `d` at their place in the window, and the masks that they draw.
+
+* The place is the `formulaOrigin` of its cell rectangle, placed by the tiles `pts`. The ops are in
+  its ink.
+* When the box of the formula crosses its clip rectangle (placed by `vts`, the text area for any
+  scroll), the ops are cut there.
+* What is outside the window and the clip rectangle is left out, and a large mask is cut to what is
+  shown (`TexMath.fitShown`). -/
 def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) :
     Array ChromeOp × Array MaskSpec :=
   let a := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
@@ -356,20 +381,21 @@ def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) :
 
 /-! ## The op store -/
 
-/-- The most ops the GUI's op store holds in a frame (`MAXOPS` in `c/ideil_gui_px.c`; the store
-starts smaller and grows as a frame needs). A composed frame stays within it (`screen`). -/
+/-- The largest number of ops that the op store of the GUI holds in a frame (`MAXOPS` in
+`c/ideil_gui_px.c`). The store starts smaller and grows as a frame needs. A composed frame stays
+inside it (`screen`). -/
 def opMax : Nat := 262144
 
-/-- The bytes of text and keys the op store's pool holds in a frame (`MAXPOOL` in
-`c/ideil_gui_px.c`): a frame within `opMax` ops stays far below it. -/
+/-- The bytes of text and keys that the pool of the op store holds in a frame (`MAXPOOL` in
+`c/ideil_gui_px.c`). A frame inside `opMax` ops stays far below it. -/
 def poolMax : Nat := 16777216
 
 /-- The entries `ops` take in the op store (`ChromeOp.storeEntries`). -/
 def storeUse (ops : Array ChromeOp) : Nat := ops.foldl (fun n op => n + op.storeEntries) 0
 
-/-- The formulas' ops in order, each formula's whole, while they fit in `room` entries of the op
-store, and the number of formulas left out: content gives way, so the chrome drawn after the
-formulas always reaches the store. -/
+/-- The ops of the formulas in order, each formula whole, when they fit in `room` entries of the op
+store, and the number of formulas left out. Content gives way, so the chrome drawn after the
+formulas always gets to the store. -/
 def formulaRun (ofs : Array (Array ChromeOp)) (room : Nat) : Array ChromeOp × Nat := Id.run do
   let mut out : Array ChromeOp := #[]
   let mut left := room
@@ -384,20 +410,30 @@ def formulaRun (ofs : Array (Array ChromeOp)) (room : Nat) : Array ChromeOp × N
 
 /-! ## The frame -/
 
-/-- The composed frame of `scr` (`render s`): the tiles, the chrome in three parts (the ops under
-the tiles: the cards; the `.tiles` marker, where the canvas's tiles are drawn; the ops over them:
-the pixel elements, the decorations in points, the cards' borders, the overlays, the caret), and
-the images and the cursor at their points. `scr` unchanged without pixel geometry. The frame fits
-the GUI's op store (`opMax`): were the formulas' ops to fill it, the formulas past the room left by
-everything else are left out (`formulaRun`, counted in `Screen.formulasCut`), never the chrome.
+/-- The composed frame of `scr` (`render s`). `scr` does not change without pixel geometry. The
+frame has these parts:
 
-Each of `embeds` (none by default, which leaves the frame as it is) is placed in it: its cells
-written into the grid at its host cell rectangle (`hostRect`), the host's tiles cut around that
-rectangle (`cutTile`), its tiles appended (`embedTiles`), its ops under its tiles put before the
-host's `.tiles` marker and its ops over them straight after it, each run clipped to the preview
-rectangle (`clipRun`); the host's pixel elements, decorations, borders, overlays and caret stay
-over it. Only an embed's cells, tiles and chrome are taken: a composed frame has its decorations
-as ops, and a preview has no images, web views or cursor. -/
+* the tiles;
+* the chrome in three parts: the ops under the tiles (the cards); the `.tiles` marker, where the
+  tiles of the canvas are drawn; the ops over them (the pixel elements, the decorations in points,
+  the borders of the cards, the overlays, the caret);
+* the images and the cursor at their points.
+
+The frame fits the op store of the GUI (`opMax`). If the ops of the formulas will fill it, the
+formulas after the room that all other items leave are left out (`formulaRun`, counted in
+`Screen.formulasCut`), never the chrome.
+
+Each of `embeds` (none by default, which leaves the frame as it is) is placed in it:
+
+* its cells are written into the grid at its host cell rectangle (`hostRect`);
+* the tiles of the host are cut around that rectangle (`cutTile`), and its tiles are added
+  (`embedTiles`);
+* its ops under its tiles go before the `.tiles` marker of the host, and its ops over them
+  immediately after it. Each run is clipped to the preview rectangle (`clipRun`).
+
+The pixel elements, decorations, borders, overlays and caret of the host stay over it. Only the
+cells, tiles and chrome of an embed are taken: a composed frame has its decorations as ops, and a
+preview has no images, web views or cursor. -/
 def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array Embed := #[]) :
     Screen := Id.run do
   let some p := l.px | return scr
@@ -465,7 +501,7 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas,
                     formulasCut := cut }
 
-/-- A web view's rectangle in points (the tile showing its top-left cell). -/
+/-- The rectangle of a web view in points (the tile that shows its top-left cell). -/
 def webRect (s : State) (d : WebDraw) (l : Layout := layout s) : Option (Nat × Nat × Nat × Nat) :=
   l.px.map fun p =>
     let q := rectPt p (tiles s (l := l)) ⟨d.x, d.y, d.w, d.h⟩
