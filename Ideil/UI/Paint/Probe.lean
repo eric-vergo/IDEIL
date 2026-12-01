@@ -9,29 +9,31 @@ import Std.Data.HashMap
 /-!
 # Paint provenance: the probe specs
 
-The app's own drawing code is run on specs whose slot colours are unique codes, so that each drawn
-colour names the slot channel it came from:
+The app runs its own code that draws on specs whose slot colors are unique codes. Thus each drawn
+color names the slot channel that it came from:
 
-- `valueProbe`: every explicit `.rgb` slot channel coded; `.default`, `std`, `bright`, `idx` and
-  the flags kept. Its decode names the *value that is drawn*;
-- `ownerProbe`: every slot channel coded; the flags kept. Its decode names the *owner*, the first
-  slot the drawing code consulted;
-- `nudge`: the real spec with one slot channel (or a few) alone coded, for the reach of an edit.
+- `valueProbe`: each explicit `.rgb` slot channel is coded. `.default`, `std`, `bright`, `idx` and
+  the flags are kept. Its decode names the *value that is drawn*;
+- `ownerProbe`: each slot channel is coded, and the flags are kept. Its decode names the *owner*,
+  the first slot that the code that draws examined;
+- `nudge`: the real spec with only one slot channel (or a few) coded, for the reach of an edit.
 
-**Codes.** One fixed code per slot channel (`code`), on a lattice of 21 values per channel
-(3, 15, …, 243), scrambled so that neighbouring channels get distant colours, more than 6 from
-every constant the painters draw (`avoid`) in some channel. The tab hover mix
-(`PxTabs.hoverBg`, `(6f + 94g + 50) / 100` per channel) of two lattice values lands on the lattice
-exactly when their three channel differences all lie in {0, ±192, ±204}, so no two codes differ
-that way (`aliases`).
+**Codes.** There is one fixed code for each slot channel (`code`). The codes are on a lattice of 21
+values for each channel (3, 15, …, 243). They are scrambled so that neighboring channels get distant
+colors. In some channel, each code is more than 6 from each constant that the painters draw
+(`avoid`).
 
-**Sides.** The drawing code tests a few colours for light or dark (`sideSites`); a code of a
-tested channel answers every test as the real value does (`answers`; a value that is not `.rgb`
-takes each test's non-`.rgb` arm, dark everywhere today), through one of four variants per tested
-channel.
+The tab hover mix (`PxTabs.hoverBg`, `(6f + 94g + 50) / 100` for each channel) of two lattice values
+lands exactly on the lattice when all three channel differences are in {0, ±192, ±204}. Thus no two
+codes are different in that way (`aliases`).
 
-Probe specs are built by slot index over `ThemeSlot.all`, never through `ThemeSpec.get`'s linear
-search for a complete spec.
+**Sides.** The code that draws tests some colors for light or dark (`sideSites`). A code of a tested
+channel answers each test as the real value does (`answers`), through one of four variants for each
+tested channel. A value that is not `.rgb` takes the arm of each test for values that are not
+`.rgb`, which is dark everywhere now.
+
+Probe specs are built by slot index over `ThemeSlot.all`, never through the linear search of
+`ThemeSpec.get` for a complete spec.
 
 ## References
 
@@ -44,7 +46,7 @@ open Ideil.Term
 
 /-! ## Side tests -/
 
-/-- A light/dark test the drawing code applies to a colour. -/
+/-- A light/dark test that the code that draws applies to a color. -/
 inductive SideTest
   /-- `r + g + b > 384`. -/
   | sum384
@@ -52,13 +54,13 @@ inductive SideTest
   | luma
 deriving BEq, Repr, Inhabited
 
-/-- Whether the test reads the 8-bit colour as light. -/
+/-- The test reads the 8-bit color as light. -/
 def SideTest.light (t : SideTest) (r g b : Nat) : Bool :=
   match t with
   | .sum384 => r + g + b > 384
   | .luma => r * 299 + g * 587 + b * 114 > 128000
 
-/-- A place where the drawing code tests a slot channel's colour for light or dark. -/
+/-- A place where the code that draws tests the color of a slot channel for light or dark. -/
 structure SideSite where
   /-- The slot tested. -/
   slot : ThemeSlot
@@ -66,14 +68,14 @@ structure SideSite where
   ch : Channel
   /-- The test. -/
   test : SideTest
-  /-- What the test answers for a colour that is not `.rgb`. -/
+  /-- What the test answers for a color that is not `.rgb`. -/
   nonRgbLight : Bool := false
-  /-- The drawing code's site. -/
+  /-- The site in the code that draws. -/
   site : String
 deriving Repr, Inhabited
 
-/-- Every light/dark test of a slot colour in the drawing code. A new painter adds no side test; one
-that must exist is added here in the same commit (a unit test checks every code against every
+/-- Each light/dark test of a slot color in the code that draws. A new painter adds no side test. A
+test that must exist is added here in the same commit (a unit test checks each code against each
 site). -/
 def sideSites : Array SideSite := #[
   { slot := .editor, ch := .bg, test := .sum384, site := "PxFrame.cardOps: inactive window shell" },
@@ -84,7 +86,7 @@ def sideSites : Array SideSite := #[
   { slot := .tabActiveBg, ch := .bg, test := .luma,
     site := "IdeilGui.Loop: following the macOS appearance (outside any scene)" }]
 
-/-- What a site's test answers for colour `c`. -/
+/-- What the test of a site answers for color `c`. -/
 def SideSite.answer (s : SideSite) (c : Color) : Bool :=
   match c with
   | .rgb r g b => s.test.light r.toNat g.toNat b.toNat
@@ -93,8 +95,8 @@ def SideSite.answer (s : SideSite) (c : Color) : Bool :=
 /-- The tested channels, in a fixed order (`variant`'s first index). -/
 def sideChannels : Array (ThemeSlot × Channel) := #[(.editor, .bg), (.tabActiveBg, .bg)]
 
-/-- The answers colour `c` gives to both tests as a two-bit class (bit 0 `sum384`, bit 1
-`luma`), with the non-`.rgb` arms for a colour that is not `.rgb`. -/
+/-- The answers that color `c` gives to the two tests as a two-bit class (bit 0 `sum384`, bit 1
+`luma`), with the arms for non-`.rgb` values for a color that is not `.rgb`. -/
 def answers (c : Color) : Nat :=
   match c with
   | .rgb r g b =>
@@ -104,9 +106,9 @@ def answers (c : Color) : Nat :=
 
 /-! ## Codes -/
 
-/-- The constants the painters and the GUI palette draw (`0xRRGGBB`): Seti's file icon colours,
-the key caps, the validation colours, the built-in theme's colours and the palette's built-in
-words, black and white. No code is within 6 of one in every channel. -/
+/-- The constants that the painters and the GUI palette draw (`0xRRGGBB`): the file icon colors of
+Seti, the key caps, the validation colors, the colors of the built-in theme and the built-in words
+of the palette, black and white. No code is in 6 of a constant in each channel. -/
 def avoid : Array Nat :=
   #[0x000000, 0x0DBC79, 0x11A8CD, 0x181818, 0x1E1E1E, 0x202020, 0x23D18B, 0x2472C8, 0x252526,
     0x264F78, 0x282828, 0x29B8DB, 0x2D2D2D, 0x333333, 0x352A05, 0x373D29, 0x3794FF, 0x3A1D1D,
@@ -127,14 +129,14 @@ def pack (r g b : Nat) : Nat := r * 65536 + g * 256 + b
 /-- `|a - b|`. -/
 private def dist (a b : Nat) : Nat := if a ≥ b then a - b else b - a
 
-/-- Whether two packed colours are within `d` of each other in every channel. -/
+/-- Two packed colors are in `d` of each other in each channel. -/
 def near (d a b : Nat) : Bool :=
   let (r, g, bl) := unpack a
   let (r', g', bl') := unpack b
   dist r r' ≤ d && dist g g' ≤ d && dist bl bl' ≤ d
 
-/-- Whether the hover mix of two lattice colours can land on the lattice: every channel
-difference in {0, ±192, ±204}. -/
+/-- The hover mix of two lattice colors can land on the lattice: each channel difference is in {0,
+±192, ±204}. -/
 def aliases (a b : Nat) : Bool :=
   let (r, g, bl) := unpack a
   let (r', g', bl') := unpack b
@@ -160,9 +162,10 @@ def channelCount : Nat := 2 * ThemeSlot.all.size
 /-- A slot channel's position among the codes: `2 * index + (0 for fg, 1 for bg)`. -/
 def chIndex (k : ThemeSlot) (ch : Channel) : Nat := 2 * k.index + (if ch == .fg then 0 else 1)
 
-/-- The code allocation: one code per slot channel (`chIndex` order), then four variants per tested
-channel (`sideChannels` order, class 0 to 3: the code with those `answers`), each the first lattice
-point (`latticeFor avoid`) that is unused, has the class asked for and aliases no code before it. -/
+/-- The code allocation. It gives one code for each slot channel (in the order of `chIndex`). Then
+it gives four variants for each tested channel (in the order of `sideChannels`, class 0 to 3: the
+code with those `answers`). Each code is the first lattice point (`latticeFor avoid`) that is not
+used, has the class asked for, and aliases no code before it. -/
 def allocateCodes (avoid : Array Nat) : Array Nat := Id.run do
   let lat := latticeFor avoid
   let mut used : Array Bool := Array.replicate lat.size false
@@ -228,7 +231,7 @@ def codes : Array Nat :=
     0x93E7B7, 0x6FDBCF, 0x4B8793, 0xF33F6F, 0x6F937B, 0x4BCFE7, 0x277BAB, 0xCF3387, 0x3F9F93,
     0xDBB733]
 
-/-- A packed colour as a theme colour. -/
+/-- A packed color as a theme color. -/
 def colorOfPacked (v : Nat) : Color :=
   let (r, g, b) := unpack v
   .rgb r.toUInt8 g.toUInt8 b.toUInt8
@@ -254,8 +257,8 @@ deriving Inhabited
 def stylesOf (sp : ThemeSpec) : Array Style :=
   if sp.isComplete then sp.styles.map (·.2) else ThemeSlot.all.map sp.get
 
-/-- Recode `sp`'s channels for which `pick` holds (it sees the slot, the channel and the real
-value), keeping everything else; the code book of the codes used. -/
+/-- Codes again the channels of `sp` for which `pick` holds (it sees the slot, the channel and the
+real value), and keeps all of the rest. Returns also the code book of the codes used. -/
 def recode (sp : ThemeSpec) (pick : ThemeSlot → Channel → Color → Bool) :
     ThemeSpec × CodeBook := Id.run do
   let sts := stylesOf sp
@@ -276,22 +279,22 @@ def recode (sp : ThemeSpec) (pick : ThemeSlot → Channel → Color → Bool) :
     styles := styles.push (k, st')
   return ({ sp with styles }, { decode := book })
 
-/-- Whether a colour is an explicit `.rgb`. -/
+/-- A color is an explicit `.rgb`. -/
 def isRgb : Color → Bool
   | .rgb .. => true
   | _ => false
 
-/-- The value probe: every explicit `.rgb` slot channel replaced by its code; `.default`, `std`,
-`bright`, `idx`, the flags and the side of every tested colour kept. -/
+/-- The value probe: each explicit `.rgb` slot channel is replaced by its code. `.default`, `std`,
+`bright`, `idx`, the flags and the side of each tested color are kept. -/
 def valueProbe (sp : ThemeSpec) : ThemeSpec × CodeBook := recode sp fun _ _ c => isRgb c
 
-/-- The owner probe: every slot channel replaced by its code, palette-relative and `.default`
-ones included; the flags kept; each tested channel's code answers the side tests as the real value
-does. -/
+/-- The owner probe: each slot channel is replaced by its code, including channels relative to the
+palette and `.default` channels. The flags are kept. The code of each tested channel answers the
+side tests as the real value does. -/
 def ownerProbe (sp : ThemeSpec) : ThemeSpec × CodeBook := recode sp fun _ _ _ => true
 
-/-- The real spec with the slot channels `chs` alone set to their codes (with the sides of their
-real values): one render shows where an edit of them shows. -/
+/-- The real spec with only the slot channels `chs` set to their codes (with the sides of their real
+values). One render shows where an edit of them shows. -/
 def nudgeAll (sp : ThemeSpec) (chs : Array (ThemeSlot × Channel)) : ThemeSpec :=
   (recode sp fun k ch _ => chs.contains (k, ch)).1
 
@@ -300,7 +303,7 @@ def nudge (sp : ThemeSpec) (k : ThemeSlot) (ch : Channel) : ThemeSpec := nudgeAl
 
 /-! ## Keys -/
 
-/-- A colour's kind for the value probe: `.default`, palette-relative, or explicit. -/
+/-- The kind of a color for the value probe: `.default`, relative to the palette, or explicit. -/
 private def kindOf : Color → UInt64
   | .default => 0
   | .rgb .. => 2
@@ -311,8 +314,8 @@ private def flagsOf (st : Style) : UInt64 :=
   (if st.bold then 1 else 0) + (if st.underline then 2 else 0) + (if st.reverse then 4 else 0) +
     (if st.italic then 8 else 0)
 
-/-- What both probes depend on besides the colours: the flags, the sides of the tested channels,
-the corner radius and the colour depth. -/
+/-- What the two probes depend on in addition to the colors: the flags, the sides of the tested
+channels, the corner radius and the color depth. -/
 private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UInt64 := Id.run do
   let mut h : UInt64 :=
     mixHash (hash sp.radiusPx) (mixHash (hash caps.truecolor) (hash caps.colors))
@@ -323,8 +326,9 @@ private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UI
     h := mixHash h (hash (answers (if ch == .fg then st.fg else st.bg)))
   return h
 
-/-- What the value probe depends on besides the scene: per slot channel, `.default` or
-palette-relative or explicit; the flags; the side of each tested colour; the radius and depth. -/
+/-- What the value probe depends on in addition to the scene. For each slot channel, this is
+`.default`, relative to the palette, or explicit. It also includes the flags, the side of each
+tested color, and the radius and depth. -/
 def valueKey (sp : ThemeSpec) (caps : Ansi.Caps) : UInt64 := Id.run do
   let sts := stylesOf sp
   let mut h := baseKey sp sts caps

@@ -9,19 +9,19 @@ import Ideil.Term.ColorQuery
 /-!
 # Paint provenance: the pairs
 
-The foreground/background pairs a scene really draws, from its decoded map (`SlotMap.pairs`):
+The foreground/background pairs that a scene really draws, from its decoded map (`SlotMap.pairs`):
 
-- a shown cell with ink pairs its foreground with its background (the role `glyph`, or `line`
-  for a mark slot's ink: `cellRole`);
-- a text, icon, glyph, line or outline op pairs its colour with the surface the decode found under
-  its centre: the topmost earlier rect of the same pass, else the cell's background there, else
-  the under-tile rect;
-- a decoration line of the GUI drawn in cells pairs with the cell's background at its start.
+- a shown cell with ink pairs its foreground with its background (the role `glyph`, or `line` for
+  the ink of a mark slot: `cellRole`);
+- a text, icon, glyph, line or outline op pairs its color with the surface that the decode found
+  under its center. This is the topmost earlier rect of the same pass, else the background of the
+  cell there, else the under-tile rect;
+- a decoration line of the GUI drawn in cells pairs with the background of the cell at its start.
 
-Pairs with the same paints and role are one pair, counted, with its first place in reading order.
-A pair's contrast is computed from its provenance under the current spec (`Pair.ratio`), so an
-edit of a colour that changes neither probe key re-scores every scene's pairs without drawing
-anything.
+Pairs with the same paints and role are one pair, counted, with its first place in the order of
+reading. The contrast of a pair is computed from its provenance under the current spec
+(`Pair.ratio`). Thus an edit of a color that changes no probe key scores the pairs of each scene
+again without a new draw.
 
 ## References
 
@@ -33,7 +33,7 @@ namespace Ideil.UI.Paint
 open Ideil.Term
 open Ideil.Core.Color (Rgb contrast)
 
-/-- A colour's digest (the scenes' frame digest's). -/
+/-- The digest of a color (that of the frame digest of the scenes). -/
 private def colorKey (c : Color) : UInt64 := Scene.colorHash c
 
 /-- A source's digest. -/
@@ -49,14 +49,14 @@ def Source.key : Source → UInt64
 /-- A paint's digest. -/
 def Paint.key (p : Paint) : UInt64 := mixHash p.drawn.key (hash p.owner)
 
-/-- The name of the most specific region containing a place (the last one, regions largest
-first). -/
+/-- The name of the most specific region that contains a place (the last region, with the regions
+largest first). -/
 def regionName (names : Array (Box × String)) (b : Box) : String :=
   let (x, y) := b.centre
   ((names.reverse.find? fun (r, _) => r.contains x y).map (·.2)).getD ""
 
-/-- The pairs the scene really draws, merged by paints and role, each with its count and its
-first place in reading order, named from the scene's region table. -/
+/-- The pairs that the scene really draws, merged by paints and role. Each has its count and its
+first place in the order of reading, and is named from the region table of the scene. -/
 def SlotMap.pairs (m : SlotMap) (scene : Scene.Id) (names : Array (Box × String)) :
     Array Pair := Id.run do
   let mut idx : Std.HashMap UInt64 (Array Nat) := {}
@@ -102,15 +102,15 @@ inductive Side
   | bg
 deriving BEq, Repr, Inhabited
 
-/-- Entry `i` of the terminal's reported colours (`#[fg, bg, ansi 0 … 15]`, palette words; an
-entry the terminal did not answer is 0, alpha 0: `Ideil.Term.ColorQuery.Store`). -/
+/-- Entry `i` of the reported colors of the terminal (`#[fg, bg, ansi 0 … 15]`, palette words). An
+entry that the terminal did not answer is 0, alpha 0 (`Ideil.Term.ColorQuery.Store`). -/
 def termRgb? (term? : Option (Array UInt32)) (i : Nat) : Option Rgb :=
   term?.bind fun t => t[i]?.bind fun w =>
     if Ideil.Term.ColorQuery.isKnown w then some (ThemePalette.rgbOf w) else none
 
-/-- The 8-bit colour of a theme colour under the GUI palette `pal` for a role whose default is
-entry `dflt`; under a terminal (`pal` empty) only an explicit colour, or the terminal's reported
-colours `term?` (`termRgb?`). -/
+/-- The 8-bit color of a theme color under the GUI palette `pal`, for a role whose default is entry
+`dflt`. Under a terminal (`pal` empty), there is only an explicit color, or the reported colors of
+the terminal `term?` (`termRgb?`). -/
 def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (dflt : Nat) :
     Option Rgb :=
   if !pal.isEmpty then some (ThemePalette.rgbOf (ThemePalette.wordIn pal c dflt)) else
@@ -125,9 +125,14 @@ def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (
   | .bright n => termRgb? term? (10 + n % 8)
   | .default => termRgb? term? (if dflt == ThemePalette.defaultFg then 0 else 1)
 
-/-- The colour a paint has under the spec `sp` (its styles in `ThemeSlot.all` order, `sts`) and
-the palette `pal` (empty in the terminal): a slot's current value; the palette's default or ANSI
-entry; the terminal's colours from `term?`; a constant as it is; `none` for a computed colour. -/
+/-- The color that a paint has under the spec `sp` (its styles in the order of `ThemeSlot.all`,
+`sts`) and the palette `pal` (empty in the terminal):
+
+* a slot: its current value;
+* the default or ANSI entry of the palette;
+* the colors of the terminal, from `term?`;
+* a constant: as it is;
+* a computed color: `none`. -/
 def Source.rgb? (s : Source) (sts : Array Style) (pal : Array UInt32)
     (term? : Option (Array UInt32)) (side : Side) : Option Rgb :=
   let dflt := if side == .fg then ThemePalette.defaultFg else ThemePalette.defaultBg
@@ -143,12 +148,16 @@ def Source.rgb? (s : Source) (sts : Array Style) (pal : Array UInt32)
   | .derived _ => none
   | .fixed c => colorRgb? pal term? c dflt
 
-/-- The WCAG 2 ratio of a pair resolved from its provenance under the current spec: a `slot`
-side takes the current value of its channel in `sp`, resolved through `pal` (the GUI palette of
-`sp`; empty in the terminal); `viaDefault` and `ansi` take `pal`; `termDefault` and `termAnsi`
-give `none` unless `term?` holds the terminal's reported colours; a computed colour gives `none`.
-Valid while `valueKey` and `ownerKey` are unchanged (the substitution gate then guarantees that
-the slot still paints the element). -/
+/-- The WCAG 2 ratio of a pair, resolved from its provenance under the current spec:
+
+* a `slot` side takes the current value of its channel in `sp`, resolved through `pal` (the GUI
+  palette of `sp`, empty in the terminal);
+* `viaDefault` and `ansi` take `pal`;
+* `termDefault` and `termAnsi` give `none` unless `term?` holds the reported colors of the terminal;
+* a computed color gives `none`.
+
+The ratio is valid when `valueKey` and `ownerKey` did not change. Then the substitution gate makes
+sure that the slot still paints the element. -/
 def Pair.ratio (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32) := none) : Option Float :=
   let sts := stylesOf sp
@@ -156,12 +165,13 @@ def Pair.ratio (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
   | some a, some b => some (contrast a b)
   | _, _ => none
 
-/-- Whether a pair can be measured (neither side computed nor the terminal's unknown colour). -/
+/-- A pair can be measured: no side is computed, and no side is the unknown color of the terminal.
+-/
 def Pair.measurable (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32) := none) : Bool := (p.ratio sp pal term?).isSome
 
-/-- Whether the pair is measured only thanks to the terminal's reported colours `term?`: it has a
-ratio with them and none without. -/
+/-- The pair is measured only because of the reported colors `term?` of the terminal. It has a ratio
+with them, and none without them. -/
 def Pair.termMeasured (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32)) : Bool :=
   term?.isSome && (p.ratio sp pal none).isNone && (p.ratio sp pal term?).isSome

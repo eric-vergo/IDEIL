@@ -10,25 +10,32 @@ import Ideil.UI.UiText
 
 A frame and its probe frame are compared element by element (cells and ops, never pixels):
 
-- **elements**, in a fixed order that depends only on the frame's shape (`elemCount`): per cell,
-  row by row, the shown background then the shown foreground (swapped under `reverse`; a `cont`
-  cell repeats its left neighbour); then every op that carries a colour (`rect`, `stroke`, `line`,
-  `text`, `icon`, `shadow`, `rule`, `glyph`, also under a `shift`); then, in a GUI frame without
-  pixel chrome, the decorations; then, in a GUI frame that shows the text cursor, the cursor
-  (the backend draws it in the palette's cursor colour);
-- **the shape gate** (`shapeError?`): both frames have the same size, glyphs, flags, op count, op
-  geometry (text, weight and alpha included), decorations and tiles, else `ShapeError`;
-- **the value decode** (`decode`): each element of the value probe decodes through the code book
-  (after resolving with the probe palette in the GUI) and is accepted only if the slot channel's
-  real value, resolved as the backend resolves it, reproduces the real element (substitution);
-  otherwise it is `derived` with its known site, or `fixed`;
+- **elements**: they are in a fixed order that depends only on the shape of the frame (`elemCount`).
+  The order is given below;
+- **the shape gate** (`shapeError?`): the two frames have the same size, glyphs, flags, op count, op
+  geometry (with text, weight and alpha), decorations and tiles. Else the result is `ShapeError`;
+- **the value decode** (`decode`): each element of the value probe decodes through the code book. In
+  the GUI, the element is first resolved with the probe palette. It is accepted only if the real
+  value of the slot channel, resolved as the backend resolves it, reproduces the real element
+  (substitution). Else it is `derived` with its known site, or `fixed`;
 - **the owner decode** (`decodeOwners`): each element of the owner probe gives its owner, a known
-  site or none (`OwnerColumn`), merged into a map with `SlotMap.withOwners`;
-- **the reach** (`diffElems`, `diffBoxes`): the elements that differ between two frames.
+  site or none (`OwnerColumn`). `SlotMap.withOwners` merges the column into a map;
+- **the reach** (`diffElems`, `diffBoxes`): the elements that are different between two frames.
 
-A frame is a GUI frame when a palette is given (its colours are resolved with it as the raylib
-backend does) and a terminal frame when the palette is empty (its colours compared as they are).
-The decode builds no strings and keeps lookups in arrays and the code book.
+The order of the elements is this:
+
+1. for each cell, row by row, the shown background, then the shown foreground. These are swapped
+   under `reverse`, and a `cont` cell repeats its left neighbor;
+2. each op that carries a color (`rect`, `stroke`, `line`, `text`, `icon`, `shadow`, `rule`,
+   `glyph`, also under a `shift`);
+3. in a GUI frame without pixel chrome, the decorations;
+4. in a GUI frame that shows the text cursor, the cursor (the backend draws it in the cursor color
+   of the palette).
+
+A frame is a GUI frame when a palette is given. Its colors are resolved with the palette, as the
+raylib backend does. A frame is a terminal frame when the palette is empty, and its colors are
+compared as they are. The decode builds no strings, and it keeps lookups in arrays and the code
+book.
 
 ## References
 
@@ -42,8 +49,8 @@ open Ideil.UI.ThemePalette (wordIn defaultFg defaultBg defaultLine defaultCursor
 
 /-! ## Frames -/
 
-/-- What places a frame's elements: the UI metrics (text extents) and the cell size in hundredths
-of a point (pixel chrome; 0 when cells are the units). -/
+/-- What places the elements of a frame: the UI metrics (text extents) and the cell size in
+hundredths of a point (pixel chrome). The cell size is 0 when cells are the units. -/
 structure Frame where
   /-- The UI metrics the frame was drawn with. -/
   ui : UiMetrics := {}
@@ -89,8 +96,8 @@ instance : ToString ShapeError := ⟨ShapeError.toString⟩
 /-- An op without its `shift` wrappers, and the total offset in hundredths of a point. -/
 def opBase (op : ChromeOp) : Int × Int × ChromeOp := ChromeOp.unshift op
 
-/-- The colour an op carries, its alpha and the palette default it falls back to; `none` for ops
-without one. -/
+/-- The color that an op carries, its alpha and the palette default that it falls back to. The value
+is `none` for ops without a color. -/
 def opColor (op : ChromeOp) : Option (Color × Nat × Nat) :=
   match (opBase op).2.2 with
   | .rect _ _ _ _ c _ a | .stroke _ _ _ _ c _ _ a | .line _ _ _ _ c _ a | .shadow _ _ _ _ c _ _ a
@@ -98,7 +105,7 @@ def opColor (op : ChromeOp) : Option (Color × Nat × Nat) :=
   | .text _ _ _ _ c _ a | .icon _ _ _ _ c a | .glyph _ _ _ _ _ c _ a => some (c, a, defaultFg)
   | _ => none
 
-/-- Whether two ops agree in everything but their colour. -/
+/-- Two ops agree in all but their color. -/
 def sameOpShape (a b : ChromeOp) : Bool :=
   match a, b with
   | .rect x y w h _ r al, .rect x' y' w' h' _ r' al' =>
@@ -120,7 +127,7 @@ def sameOpShape (a b : ChromeOp) : Bool :=
   | .shift dx dy o, .shift dx' dy' o' => dx == dx' && dy == dy' && sameOpShape o o'
   | o, o' => opColor o == none && o == o'
 
-/-- Whether two decorations agree in everything but their colour. -/
+/-- Two decorations agree in all but their color. -/
 def sameDecoShape (a b : Deco) : Bool :=
   match a, b with
   | .hline r c n e _ t, .hline r' c' n' e' _ t' =>
@@ -133,14 +140,14 @@ def sameDecoShape (a b : Deco) : Bool :=
     x == x' && y == y' && w == w' && h == h' && rad == rad'
   | _, _ => false
 
-/-- Whether two cells agree in glyph, continuation and flags. -/
+/-- Two cells agree in glyph, continuation and flags. -/
 def sameCellShape (a b : Cell) : Bool :=
   a.ch == b.ch && a.cont == b.cont && a.style.bold == b.style.bold &&
     a.style.underline == b.style.underline && a.style.reverse == b.style.reverse &&
     a.style.italic == b.style.italic
 
-/-- Why `a` and `b` differ in shape; `none` when they agree. `gui` compares the decorations too
-(the GUI drawn in cells draws them; the terminal ignores them). -/
+/-- Why `a` and `b` are different in shape. The value is `none` when they agree. `gui` also compares
+the decorations (the GUI drawn in cells draws them, and the terminal ignores them). -/
 def shapeError? (a b : Screen) (gui : Bool) : Option ShapeError := Id.run do
   if a.cols != b.cols || a.rows != b.rows || a.cells.size != b.cells.size then return some .size
   for h : r in [0:a.cells.size] do
@@ -181,16 +188,15 @@ def shapeDigest (scr : Screen) : UInt64 := Id.run do
 
 /-! ## Elements -/
 
-/-- The number of ops of a frame that carry a colour. -/
+/-- The number of ops of a frame that carry a color. -/
 def colorOps (scr : Screen) : Nat :=
   scr.chrome.foldl (fun n op => if (opColor op).isSome then n + 1 else n) 0
 
-/-- Whether a GUI frame shows the text cursor (drawn by the backend in the palette's cursor
-colour). -/
+/-- A GUI frame shows the text cursor (the backend draws it in the cursor color of the palette). -/
 def showsCursor (scr : Screen) : Bool := scr.cursor.isSome || scr.cursorPt.isSome
 
-/-- The number of elements of a frame: two per cell, one per op with a colour and, in a GUI
-frame, one per decoration and one for the text cursor. -/
+/-- The number of elements of a frame: two for each cell, one for each op with a color and, in a GUI
+frame, one for each decoration and one for the text cursor. -/
 def elemCount (scr : Screen) (gui : Bool) : Nat :=
   2 * scr.cols * scr.rows + colorOps scr +
     (if gui then scr.decos.size + (if showsCursor scr then 1 else 0) else 0)
@@ -201,7 +207,7 @@ def defaultSlot (dflt : Nat) : ThemeSlot × Channel :=
   if dflt == defaultFg then (.editor, .fg) else if dflt == defaultLine then (.borderLine, .fg)
   else if dflt == defaultCursor then (.cursor, .fg) else (.editor, .bg)
 
-/-- The palette index of a palette-relative colour (`std`, `bright`, `idx` under 16). -/
+/-- The palette index of a color relative to the palette (`std`, `bright`, `idx` under 16). -/
 def ansiIndex? : Color → Option Nat
   | .std n => some (n % 8)
   | .bright n => some (8 + n % 8)
@@ -217,8 +223,8 @@ def mixHover (f g : Nat) : Nat := (f * 6 + g * 94 + 50) / 100
 /-- `PxHover.lighten20`, per channel. -/
 def lighten (v : Nat) : Nat := min 255 (v * 6 / 5)
 
-/-- Whether `v` is the hover mix of `e` and some code of `book` (each channel solved for the
-code's channel). -/
+/-- `v` is the hover mix of `e` and some code of `book` (each channel solved for the channel of the
+code). -/
 def hoverMixOfCode (book : CodeBook) (e v : Nat) : Bool := Id.run do
   let (er, eg, eb) := unpack e
   let (r, g, b) := unpack v
@@ -234,7 +240,7 @@ def hoverMixOfCode (book : CodeBook) (e v : Nat) : Bool := Id.run do
         if book.decode.contains (pack x y z) then return true
   return false
 
-/-- Whether `v` is `lighten20` of some code of `book`. -/
+/-- `v` is `lighten20` of some code of `book`. -/
 def lightenOfCode (book : CodeBook) (v : Nat) : Bool := Id.run do
   let (r, g, b) := unpack v
   let cands (t : Nat) : Array Nat :=
@@ -251,14 +257,14 @@ def editorFgCode (book : CodeBook) : Option Nat := Id.run do
     if k == .editor && ch == .fg then return some c
   return none
 
-/-- The known site of a computed `.rgb` colour `v` of a probe frame: the tab hover mix of the
-editor text's code and another code, a lightened code, or unexplained. -/
+/-- The known site of a computed `.rgb` color `v` of a probe frame. It is the tab hover mix of the
+code of the editor text and a different code, a lightened code, or unexplained. -/
 def computedSite (book : CodeBook) (edFg? : Option Nat) (v : Nat) : KnownSite :=
   if edFg?.any fun e => hoverMixOfCode book e v then .hoverTint
   else if lightenOfCode book v then .hoverLighten
   else .unexplained
 
-/-- A context for decoding one frame pair. -/
+/-- A context to decode one frame pair. -/
 structure Ctx where
   /-- The real frame's palette (empty: a terminal frame). -/
   realPal : Array UInt32
@@ -269,17 +275,16 @@ structure Ctx where
   /-- The probe's editor text code. -/
   edFg? : Option Nat
 
-/-- Whether the frame is a GUI frame (its colours resolved with a palette). -/
+/-- The frame is a GUI frame (its colors are resolved with a palette). -/
 @[inline] def Ctx.gui (x : Ctx) : Bool := !x.realPal.isEmpty
 
-/-- Whether a colour is white or black (the two text colours `ThemePalette.controlText` chooses
-from). -/
+/-- A color is white or black (the two text colors that `ThemePalette.controlText` chooses from). -/
 def blackOrWhite : Color → Bool
   | .rgb 255 255 255 | .rgb 0 0 0 => true
   | _ => false
 
-/-- What is drawn at one element: the probe frame's colour `v` and the real frame's `r`, with the
-palette default `dflt`, the op's alpha (255 for cells) and whether it is a shadow. -/
+/-- What is drawn at one element: the color `v` of the probe frame and `r` of the real frame. It
+also has the palette default `dflt`, the alpha of the op (255 for cells) and if it is a shadow. -/
 def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source :=
   if shadow then .derived .shadow else if alpha < 255 then .derived .alpha else
   if x.gui then
@@ -319,9 +324,10 @@ def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source
     | .bright n => if r == v then .termAnsi (8 + n % 8) else .derived .branch
     | .idx n => if r == v then .termAnsi n else .derived .branch
 
-/-- The owner of one element: the probe frame's colour `v`, the real frame's `r`, the palette
-default and whether it is a shadow. A colour no code reached is a constant (or, where the program in
-the terminal writes, the program's: `decodeOwners`), a computed colour its known site. -/
+/-- The owner of one element: the color `v` of the probe frame, `r` of the real frame, the palette
+default and if it is a shadow. A color that no code reached is a constant. Where the program in the
+terminal writes, it is the color of the program (`decodeOwners`). A computed color is its known
+site. -/
 def classifyOwner (x : Ctx) (v r : Color) (dflt : Nat) (shadow : Bool) : Owner :=
   if shadow then .site .shadow else
   let w := if x.gui then rgbPart (wordIn x.probePal v dflt) else
@@ -360,7 +366,7 @@ def opBox (m : UiMetrics) (op : ChromeOp) : Box :=
   if dx == 0 && dy == 0 then b else
   ⟨ptOf (b.x * 100 + dx), ptOf (b.y * 100 + dy), b.w, b.h⟩
 
-/-- The role of an op's colour. -/
+/-- The role of the color of an op. -/
 def opRole (op : ChromeOp) : Role :=
   match (opBase op).2.2 with
   | .text _ _ _ size _ wt _ => .text size (wt ≥ 600)
@@ -377,14 +383,15 @@ def decoBox : Deco → Box × Nat
   | .box x y w h .. => (⟨x, y, w, h⟩, defaultLine)
   | .boxFill x y w h .. => (⟨x, y, w, h⟩, defaultBg)
 
-/-- A decoration's colour. -/
+/-- The color of a decoration. -/
 def decoColor : Deco → Color
   | .hline _ _ _ _ c _ | .vline _ _ _ _ c _ | .box _ _ _ _ c _ _ | .boxFill _ _ _ _ c _ => c
 
-/-- A frame's tiles (6 numbers each): the canvas's (`Screen.tiles`) and the blocks its chrome draws
-by `tile` operations (a view that shows a row in part), at their whole point. The one-row
-operations are left out: they draw the rows after a view from canvas rows whose grid cells are
-another row's (`Screen.extra`), or a fixed row the block already holds. -/
+/-- The tiles of a frame (6 numbers each), at their whole point. These are the tiles of the canvas
+(`Screen.tiles`) and the blocks that its chrome draws by `tile` operations (a view that shows a row
+in part). The one-row operations are left out. They draw the rows after a view from canvas rows
+whose grid cells are of a different row (`Screen.extra`), or a fixed row that the block already
+holds. -/
 def frameTiles (scr : Screen) : Array Nat :=
   scr.tiles ++ scr.chrome.flatMap fun
     | .tile c r cs rs x y => if rs ≤ 1 then #[] else
@@ -404,8 +411,8 @@ def shownCells (scr : Screen) : Array Bool := Id.run do
         out := out.set! (r * scr.cols + c) true
   return out
 
-/-- Cell (`row`, `col`)'s box in the map's units: points through the tiles, `none` when no tile
-shows it; the cell itself when cells are the units. -/
+/-- The box of cell (`row`, `col`) in the units of the map. It is in points through the tiles, and
+`none` when no tile shows the cell. It is the cell itself when cells are the units. -/
 def SlotMap.cellBox? (m : SlotMap) (row col : Nat) : Option Box := Id.run do
   if m.tiles.isEmpty then return some ⟨col, row, 1, 1⟩
   for t in [0:m.tiles.size / 6] do
@@ -421,7 +428,7 @@ def SlotMap.cellBox? (m : SlotMap) (row col : Nat) : Option Box := Id.run do
       return some ⟨x, y, x1 - x, y1 - y⟩
   return none
 
-/-- The cell at scene point (`x`, `y`) through the tiles (`col`, `row`); the point itself when
+/-- The cell at scene point (`x`, `y`) through the tiles (`col`, `row`). It is the point itself when
 cells are the units. -/
 def SlotMap.cellAt? (m : SlotMap) (x y : Nat) : Option (Nat × Nat) := Id.run do
   if m.tiles.isEmpty then return if x < m.cols && y < m.rows then some (x, y) else none
@@ -438,12 +445,18 @@ def SlotMap.cellAt? (m : SlotMap) (x y : Nat) : Option (Nat × Nat) := Id.run do
       if col < c0 + cs && row < r0 + rs && col < m.cols && row < m.rows then return some (col, row)
   return none
 
-/-! ## Walking two frames -/
+/-! ## Two frames, element by element -/
 
-/-- Walk two frames of the same shape element by element, in element order. `f` gets the colour
-of `a` and of `b`, the palette default, the alpha (255 for cells), whether the element is a shadow
-and whether it is a cell's. A continuation cell repeats its left neighbour's results; under
-`reverse` the shown background is the foreground, resolved with the foreground's default. -/
+/-- Walks two frames of the same shape element by element, in element order. `f` gets these values:
+
+* the color of `a` and of `b`;
+* the palette default;
+* the alpha (255 for cells);
+* if the element is a shadow;
+* if the element is of a cell.
+
+A continuation cell repeats the results of its left neighbor. Under `reverse`, the shown background
+is the foreground, resolved with the default of the foreground. -/
 @[specialize] def walk {α : Type} [Inhabited α] (a b : Screen) (gui : Bool)
     (f : Color → Color → Nat → Nat → Bool → Bool → α) : Array α := Id.run do
   let mut out : Array α := Array.mkEmpty (elemCount a gui)
@@ -479,9 +492,9 @@ and whether it is a cell's. A continuation cell repeats its left neighbour's res
 
 /-! ## The map's skeleton -/
 
-/-- The element of the surface under scene point `(x, y)` for an op of the pass `over`: the
-topmost earlier rect of the same pass there, else (over the tiles) the cell's background, else
-the topmost under-tile rect, else element `dflt`. -/
+/-- The element of the surface under scene point `(x, y)` for an op of the pass `over`. It is the
+topmost earlier rect of the same pass there. Else (over the tiles) it is the background of the cell.
+Else it is the topmost under-tile rect, else element `dflt`. -/
 def surfaceAt (rects : Array (Box × Nat × Bool)) (m : SlotMap) (over : Bool) (x y dflt : Nat) :
     Nat := Id.run do
   let mut i := rects.size
@@ -499,7 +512,7 @@ def surfaceAt (rects : Array (Box × Nat × Bool)) (m : SlotMap) (over : Bool) (
       if !o && b.contains x y then return e
   return dflt
 
-/-- The bucket index over op boxes: per 16-unit band of `y`, the ops meeting it. -/
+/-- The bucket index over op boxes: for each 16-unit band of `y`, the ops that touch it. -/
 def buildIndex (ops : Array OpMark) : Array (Array Nat) := Id.run do
   let bands := ops.foldl (fun n o => max n ((o.box.y + o.box.h) / 16 + 1)) 0
   let mut out : Array (Array Nat) := Array.replicate bands #[]
@@ -510,8 +523,8 @@ def buildIndex (ops : Array OpMark) : Array (Array Nat) := Id.run do
       out := out.modify k (·.push i)
   return out
 
-/-- The map of frame `scr` without paints: which cells show ink and are shown, every colour op's
-and decoration's box, role, pass and background element, and the index. -/
+/-- The map of frame `scr` without paints. It has which cells show ink and are shown, and the box,
+role, pass and background element of each color op and decoration. It also has the index. -/
 def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
   let n := scr.cols * scr.rows
   let ink := scr.cells.flatMap fun row => row.map fun c =>
@@ -572,17 +585,19 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
       ops := ops.push { box := b, role := .line, over := true, elem := e, bgElem }
   return { base with ops, index := buildIndex ops }
 
-/-! ## Decoding -/
+/-! ## The decode -/
 
 /-- The decode context of a frame pair. -/
 def Ctx.of (realPal probePal : Array UInt32) (book : CodeBook) : Ctx :=
   { realPal, probePal, book, edFg? := editorFgCode book }
 
-/-- Decode the value probe of one frame: each element of `value` decodes through `vb` (after
-resolving with `probePal` in the GUI) and is accepted only if the real theme's value of that slot
-channel, resolved with `realPal` as the backend resolves it, reproduces the element of `real`
-(substitution); otherwise it is `derived` (with its known site) or `fixed`. Owners are pending. A
-GUI frame is resolved with the palettes; give empty palettes for a terminal frame. -/
+/-- Decodes the value probe of one frame. Each element of `value` decodes through `vb` (in the GUI,
+after it is resolved with `probePal`). An element is accepted only if the value of that slot channel
+in the real theme, resolved with `realPal` as the backend resolves it, reproduces the element of
+`real` (substitution). Else it is `derived` (with its known site) or `fixed`.
+
+Owners are pending. A GUI frame is resolved with the palettes. Give empty palettes for a terminal
+frame. -/
 def decode (real value : Screen) (vb : CodeBook) (realPal probePal : Array UInt32) (fr : Frame) :
     Except ShapeError SlotMap := do
   let gui := !realPal.isEmpty
@@ -592,10 +607,10 @@ def decode (real value : Screen) (vb : CodeBook) (realPal probePal : Array UInt3
     ({ drawn := classify x v r d al sh } : Paint)
   return { skeleton real fr gui with paints }
 
-/-- Decode the owner probe of one frame to its owner column; `real` is used for the shape gate.
-`probePal` is the owner probe's palette in the GUI, empty in the terminal; `program` are the cell
-rectangles where a program writes (the terminal panel's body), whose constant colours are the
-program's. -/
+/-- Decodes the owner probe of one frame to its owner column. `real` is used for the shape gate.
+`probePal` is the palette of the owner probe in the GUI, and empty in the terminal. `program` is the
+cell rectangles where a program writes (the body of the terminal panel). Their constant colors are
+those of the program. -/
 def decodeOwners (real owner : Screen) (ob : CodeBook) (probePal : Array UInt32)
     (program : Array Box := #[]) : Except ShapeError OwnerColumn := do
   let gui := !probePal.isEmpty
@@ -609,16 +624,16 @@ def decodeOwners (real owner : Screen) (ob : CodeBook) (probePal : Array UInt32)
           if col[e]? == some (.site .constant) then col := col.set! e (.site .program)
   return col
 
-/-- The map with the owner job's column merged in (no re-decode); unchanged when the column does
-not fit the map. -/
+/-- The map with the column of the owner job merged in (no new decode). The map does not change when
+the column does not fit the map. -/
 def SlotMap.withOwners (m : SlotMap) (o : OwnerColumn) : SlotMap :=
   if o.size != m.paints.size then m else
   { m with paints := m.paints.zipWith (fun p w => { p with owner := w }) o, owned := true }
 
 /-! ## Reach -/
 
-/-- The elements of `a` that differ in `b` (shown cells only; a cell's foreground only where it
-shows ink), resolved with each frame's palette in the GUI. -/
+/-- The elements of `a` that are different in `b` (only shown cells, and the foreground of a cell
+only where it shows ink). In the GUI, each frame is resolved with its palette. -/
 def diffElems (a b : Screen) (palA palB : Array UInt32) : Except ShapeError (Array Nat) := do
   let gui := !palA.isEmpty
   if let some e := shapeError? a b gui then throw e
@@ -638,8 +653,8 @@ def diffElems (a b : Screen) (palA palB : Array UInt32) : Except ShapeError (Arr
     out := out.push i
   return out
 
-/-- Boxes merged: runs of boxes side by side on one band become one, then equal runs one above
-the other; in reading order. -/
+/-- Boxes merged, in the order of reading. Runs of boxes side by side on one band become one box.
+Then equal runs one above the other become one box. -/
 def mergeBoxes (bs : Array Box) : Array Box := Id.run do
   let sorted := bs.qsort fun a b => a.y < b.y || (a.y == b.y && a.x < b.x)
   let mut rowRuns : Array Box := #[]
@@ -667,8 +682,8 @@ def SlotMap.elemBox? (m : SlotMap) (i : Nat) : Option Box :=
     if m.shown.getD j false then m.cellBox? (j / max m.cols 1) (j % max m.cols 1) else none
   else (m.ops[i - 2 * n]?).map (·.box)
 
-/-- The elements of `real` that differ in `nudged`, as merged boxes in reading order (points in a
-frame with tiles, cells otherwise). -/
+/-- The elements of `real` that are different in `nudged`, as merged boxes in the order of reading.
+They are in points in a frame with tiles, else in cells. -/
 def diffBoxes (real nudged : Screen) (realPal nudgedPal : Array UInt32) (fr : Frame) :
     Except ShapeError (Array Box) := do
   let es ← diffElems real nudged realPal nudgedPal
@@ -681,9 +696,10 @@ def diffBoxes (real nudged : Screen) (realPal nudgedPal : Array UInt32) (fr : Fr
 def SlotMap.atCell? (m : SlotMap) (col row : Nat) : Option Mark :=
   if col < m.cols && row < m.rows then some (m.cellMark (row * m.cols + col)) else none
 
-/-- What paints scene point (`x`, `y`): the topmost op over the cells there, then the cell, then
-the topmost op under the cells (in the map's units: points with tiles, cells otherwise). An outline
-paints only its line (`OpMark.hits`), so the cells inside a card's border answer for themselves. -/
+/-- What paints scene point (`x`, `y`), in this order: the topmost op over the cells there, then the
+cell, then the topmost op under the cells. The point is in the units of the map: points with tiles,
+else cells. An outline paints only its line (`OpMark.hits`), so the cells in the border of a card
+answer for themselves. -/
 def SlotMap.at? (m : SlotMap) (x y : Nat) : Option Mark := Id.run do
   let band := m.index.getD (y / 16) #[]
   let mut i := band.size
@@ -700,10 +716,10 @@ def SlotMap.at? (m : SlotMap) (x y : Nat) : Option Mark := Id.run do
     if !o.over && o.hits x y then return some (m.opMark o)
   return none
 
-/-- Whether a paint is owned by slot channel `k`/`ch`. -/
+/-- Slot channel `k`/`ch` owns a paint. -/
 def Paint.ownedBy (p : Paint) (k : ThemeSlot) (ch : Channel) : Bool := p.owner == .slot k ch
 
-/-- The places where slot channel `k`/`ch` is the owner, as merged boxes in reading order. -/
+/-- The places where slot channel `k`/`ch` is the owner, as merged boxes in the order of reading. -/
 def SlotMap.regions (m : SlotMap) (k : ThemeSlot) (ch : Channel) : Array Box := Id.run do
   let mut out : Array Box := #[]
   for j in [0:m.cols * m.rows] do
@@ -716,8 +732,8 @@ def SlotMap.regions (m : SlotMap) (k : ThemeSlot) (ch : Channel) : Array Box := 
     if (m.paints.getD o.elem default).ownedBy k ch then out := out.push o.box
   return mergeBoxes out
 
-/-- The distinct marks of the shown cells and the ops, each at its first place, in reading
-order. -/
+/-- The different marks of the shown cells and the ops, each at its first place, in the order of
+reading. -/
 def SlotMap.steps (m : SlotMap) : Array (Box × Mark) := Id.run do
   let mut out : Array (Box × Mark) := #[]
   for j in [0:m.cols * m.rows] do

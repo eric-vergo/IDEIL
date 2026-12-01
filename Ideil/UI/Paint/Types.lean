@@ -8,13 +8,17 @@ import Ideil.UI.ThemeRecipe
 /-!
 # Paint provenance: the types
 
-What paints each element of a frame, as the theme designer holds it: the value that is drawn
-(`Source`), the slot whose edit takes it over (`Owner`), one `Mark` per cell and per drawn op, the
-decoded scene (`SlotMap`) and the foreground/background pairs the app really draws (`Pair`).
+What paints each element of a frame, as the theme designer holds it:
 
-The module imports no `State`, so the designer's state (`Ideil/UI/ColorPicker.lean`) can hold
-these types; the decode is `Ideil/UI/Paint/Decode.lean`, the probe specs
-`Ideil/UI/Paint/Probe.lean` and the pairs `Ideil/UI/Paint/Pairs.lean`.
+* the value that is drawn (`Source`);
+* the slot whose edit takes it over (`Owner`);
+* one `Mark` for each cell and for each drawn op;
+* the decoded scene (`SlotMap`);
+* the foreground/background pairs that the app really draws (`Pair`).
+
+The module imports no `State`, so the state of the designer (`Ideil/UI/ColorPicker.lean`) can hold
+these types. The decode is in `Ideil/UI/Paint/Decode.lean`, the probe specs are in
+`Ideil/UI/Paint/Probe.lean` and the pairs are in `Ideil/UI/Paint/Pairs.lean`.
 
 ## References
 
@@ -39,17 +43,17 @@ structure Box where
   h : Nat
 deriving BEq, Repr, Inhabited, Hashable
 
-/-- Whether the box has no area. -/
+/-- The box has no area. -/
 def Box.isEmpty (b : Box) : Bool := b.w == 0 || b.h == 0
 
-/-- Whether the box lies inside a `w × h` area at the origin. -/
+/-- The box is in a `w × h` area at the origin. -/
 def Box.inside (b : Box) (w h : Nat) : Bool := b.x + b.w ≤ w && b.y + b.h ≤ h
 
-/-- Whether the place `(x, y)` is inside the box. -/
+/-- The place `(x, y)` is in the box. -/
 def Box.contains (b : Box) (x y : Nat) : Bool :=
   b.x ≤ x && x < b.x + b.w && b.y ≤ y && y < b.y + b.h
 
-/-- Whether `a` covers all of `b`. -/
+/-- `a` covers all of `b`. -/
 def Box.covers (a b : Box) : Bool :=
   a.x ≤ b.x && a.y ≤ b.y && b.x + b.w ≤ a.x + a.w && b.y + b.h ≤ a.y + a.h
 
@@ -61,7 +65,7 @@ def Box.inter (a b : Box) : Box :=
   let y1 := min (a.y + a.h) (b.y + b.h)
   ⟨x, y, x1 - min x1 x, y1 - min y1 y⟩
 
-/-- The box's centre. -/
+/-- The center of the box. -/
 def Box.centre (b : Box) : Nat × Nat := (b.x + b.w / 2, b.y + b.h / 2)
 
 /-! ## Provenance -/
@@ -82,9 +86,9 @@ def Channel.key : Channel → String
   | .fg => "fg"
   | .bg => "bg"
 
-/-- The places where the drawing code computes a colour or draws one outside the theme, so that no
-single slot owns what it draws. Each is named with its reason (`KnownSite.label`) and is never
-offered for Fix. -/
+/-- The places where the code that draws computes a color or draws a color outside the theme. Thus
+no single slot owns what such a place draws. Each place is named with its reason
+(`KnownSite.label`), and it is never offered for Fix. -/
 inductive KnownSite
   /-- The tab hover pill (`PxTabs.hoverBg`): 6 % of the editor text mixed into the tab strip
   when both are explicit, else `tab.hoverBackground` or the strip. -/
@@ -92,25 +96,26 @@ inductive KnownSite
   /-- The hover's status band (`PxHover.lighten20`): the hover background lightened by a fifth
   when it is explicit, else the background itself. -/
   | hoverLighten
-  /-- The scroll slider (`PxIcons.sliderUnblend`): the slider colour with VS Code's alpha undone
-  over the background when both are explicit, else the slider colour. -/
+  /-- The scroll slider (`PxIcons.sliderUnblend`). When the slider color and the background are
+  explicit, this is the slider color with the alpha of VS Code undone over the background. Else it
+  is the slider color. -/
   | sliderUnblend
   /-- An op drawn with an alpha below 255: the backend blends it with what is under it. -/
   | alpha
   /-- A soft shadow. -/
   | shadow
-  /-- A colour the program in the terminal wrote (SGR runs: the 16 colours, 256-colour and
+  /-- A color that the program in the terminal wrote (SGR runs: the 16 colors, 256-color and
   24-bit). -/
   | program
-  /-- A constant colour of the drawing code, not part of the theme. -/
+  /-- A constant color of the code that draws, which is not part of the theme. -/
   | constant
-  /-- A colour that a branch chose although it is a slot's value: the slot's own value did not
-  reproduce the element (substitution failed). -/
+  /-- A color that a branch chose although it is the value of a slot. The value of the slot itself
+  did not reproduce the element (substitution failed). -/
   | branch
-  /-- White or black, whichever reads on a control's fill, where the theme sets no text colour for
-  the control (`ThemePalette.controlText`). -/
+  /-- White or black, the one that reads on the fill of a control, where the theme sets no text
+  color for the control (`ThemePalette.controlText`). -/
   | readable
-  /-- A computed colour no other site explains. -/
+  /-- A computed color that no other site explains. -/
   | unexplained
 deriving BEq, Hashable, Repr, Inhabited, DecidableEq
 
@@ -127,22 +132,23 @@ def KnownSite.label : KnownSite → String
   | .readable => "white or black, whichever reads on the control's fill"
   | .unexplained => "computed colour"
 
-/-- What a drawn colour is, as the value probe and substitution establish it. -/
+/-- What a drawn color is, as the value probe and substitution show it. -/
 inductive Source
-  /-- The verbatim value of a slot channel; substitution confirmed it. -/
+  /-- The verbatim value of a slot channel. Substitution confirmed it. -/
   | slot (k : ThemeSlot) (ch : Channel)
-  /-- GUI: a `.default` the backend palette draws as the editor's default (`editor.text`'s
-  channel, or `chrome.borderLine` for a decoration line) while that slot is `.default` too. -/
+  /-- GUI: a `.default` that the backend palette draws as the default of the editor (the channel of
+  `editor.text`, or `chrome.borderLine` for a decoration line), when that slot is also `.default`.
+  -/
   | viaDefault (k : ThemeSlot) (ch : Channel)
   /-- GUI: palette entry `n` (0–15), drawn through the `terminal.ansi*` slot `n`. -/
   | ansi (n : Nat)
-  /-- Terminal: the terminal's own default colour; unknown to IDEiL unless the terminal reports
-  it. -/
+  /-- Terminal: the default color of the terminal itself. IDEiL does not know it unless the terminal
+  reports it. -/
   | termDefault
-  /-- Terminal: entry `n` of the terminal's own 16- or 256-colour palette. -/
+  /-- Terminal: entry `n` of the 16- or 256-color palette of the terminal itself. -/
   | termAnsi (n : Nat)
-  /-- A colour the drawing code computed (blend, lighten, alpha) or chose by a branch
-  substitution rejected; `site` names the known site. Never offered for Fix. -/
+  /-- A color that the code that draws computed (blend, lighten, alpha), or chose by a branch that
+  substitution rejected. `site` names the known site. It is never offered for Fix. -/
   | derived (site : KnownSite)
   /-- A constant outside the theme. -/
   | fixed (c : Color)
@@ -152,7 +158,7 @@ deriving BEq, Repr, Inhabited
 inductive Owner
   /-- The owner job's column is not merged yet. -/
   | pending
-  /-- The first slot channel the drawing code consulted. -/
+  /-- The first slot channel that the code that draws examined. -/
   | slot (k : ThemeSlot) (ch : Channel)
   /-- A known site: no single slot owns it. -/
   | site (s : KnownSite)
@@ -173,8 +179,8 @@ structure Paint where
   owner : Owner := .pending
 deriving BEq, Repr, Inhabited
 
-/-- The owner's slot channel; `none` for constants, blends, elements no slot reaches and while
-the owner column is not merged. -/
+/-- The slot channel of the owner. The value is `none` for constants, blends, elements that no slot
+reaches, and when the owner column is not merged. -/
 def Paint.owner? (p : Paint) : Option (ThemeSlot × Channel) := p.owner.slot?
 
 /-- The known site that paints the element, if one does (from the value or the owner probe). -/
@@ -185,7 +191,7 @@ def Paint.site? (p : Paint) : Option KnownSite :=
   | .fixed _, _ => some .constant
   | _, _ => Option.none
 
-/-- What a drawn element is for; it sets the WCAG target. -/
+/-- What a drawn element is for. It sets the WCAG target. -/
 inductive Role
   /-- Editor cell text: 4.5. -/
   | glyph
@@ -199,8 +205,13 @@ inductive Role
   | surface
 deriving BEq, Hashable, Repr, Inhabited
 
-/-- The WCAG 2 contrast a role needs: 4.5 for text, 3.0 for large text, icons and lines, 1 for a
-surface; with `high` (the designer's Contrast control at High) 7 for text and 4.5 for large text,
+/-- The WCAG 2 contrast that a role must have:
+
+* 4.5 for text;
+* 3.0 for large text, icons and lines;
+* 1 for a surface.
+
+With `high` (the Contrast control of the designer at High), it is 7 for text and 4.5 for large text,
 icons and lines. -/
 def Role.target (r : Role) (high : Bool := false) : Float :=
   match r with
@@ -214,15 +225,15 @@ def Role.target (r : Role) (high : Bool := false) : Float :=
 structure Mark where
   /-- The foreground, for an element with ink (a glyph, text, an icon, a line). -/
   fg? : Option Paint
-  /-- The background (a cell's, a fill's own colour, or the surface under the ink). -/
+  /-- The background (that of a cell, the color of a fill itself, or the surface under the ink). -/
   bg : Paint
   /-- What the element is for. -/
   role : Role
 deriving BEq, Repr, Inhabited
 
-/-- A drawn op or decoration: its box, its role, whether it is drawn over the cells, the element
-of its colour and the element of the surface under it (its own element for a fill). Elements are
-positions in the frame's element order (`SlotMap.paints`). -/
+/-- A drawn op or decoration. It has its box, its role, if it is drawn over the cells, the element
+of its color and the element of the surface under it (its own element for a fill). Elements are
+positions in the element order of the frame (`SlotMap.paints`). -/
 structure OpMark where
   /-- Where it paints (clipped), in the map's units. -/
   box : Box
@@ -230,26 +241,30 @@ structure OpMark where
   role : Role
   /-- Drawn after the cells (over the tiles). -/
   over : Bool
-  /-- Its colour's element. -/
+  /-- The element of its color. -/
   elem : Nat
   /-- The element of the surface under it: the topmost earlier rect of the same pass under its
-  centre, else the cell's background there, else the under-tile rect (its own for a fill). -/
+  center, else the background of the cell there, else the under-tile rect (its own element for a
+  fill). -/
   bgElem : Nat
-  /-- For an outline (a stroke), its line's thickness: it paints only that far inside its box's
-  edges; 0 for everything else, which paints its whole box. -/
+  /-- For an outline (a stroke), the thickness of its line. It paints only that far in from the
+  edges of its box. The value is 0 for all other ops, which paint their full box. -/
   edge : Nat := 0
 deriving BEq, Repr, Inhabited
 
-/-- Whether the op paints the place (`x`, `y`): inside its box, and for an outline within its
-line's thickness of the box's edges. -/
+/-- The op paints the place (`x`, `y`). The place is in its box and, for an outline, in the
+thickness of its line from the edges of the box. -/
 def OpMark.hits (o : OpMark) (x y : Nat) : Bool :=
   o.box.contains x y &&
     (o.edge == 0 || x < o.box.x + o.edge || y < o.box.y + o.edge ||
       x + o.edge ≥ o.box.x + o.box.w || y + o.edge ≥ o.box.y + o.box.h)
 
-/-- The owner of each element of a frame in the decode's element order (per cell, row by row, its
-shown background then its shown foreground; then the ops that carry a colour; then, in the GUI
-drawn in cells, the decorations), as the owner job returns it. -/
+/-- The owner of each element of a frame, in the element order of the decode, as the owner job
+returns it. The order is this:
+
+* for each cell, row by row, its shown background, then its shown foreground;
+* the ops that carry a color;
+* in the GUI drawn in cells, the decorations. -/
 abbrev OwnerColumn := Array Owner
 
 /-- The decoded scene: what paints every element, the cells' and ops' places, and the
@@ -261,13 +276,13 @@ structure SlotMap where
   rows : Nat
   /-- What paints each element, in element order. -/
   paints : Array Paint
-  /-- Per cell, row by row: whether it shows ink (a glyph or an underline). -/
+  /-- For each cell, row by row: the cell shows ink (a glyph or an underline). -/
   ink : Array Bool
-  /-- Per cell, row by row: whether it is shown (inside a tile, or every cell without tiles). -/
+  /-- For each cell, row by row: the cell is shown (in a tile, or each cell without tiles). -/
   shown : Array Bool
-  /-- The drawn ops and decorations, in drawing order (the last is topmost). -/
+  /-- The drawn ops and decorations, in the order that they are drawn (the last is topmost). -/
   ops : Array OpMark
-  /-- The tiles that place cells at points (`Screen.tiles`; empty: cells are the units). -/
+  /-- The tiles that put cells at points (`Screen.tiles`). When it is empty, cells are the units. -/
   tiles : Array Nat
   /-- A cell's width in hundredths of a point (0 when cells are the units). -/
   cellW : Nat := 0
@@ -275,13 +290,13 @@ structure SlotMap where
   cellH : Nat := 0
   /-- A coarse index over `ops`: per 16-unit band of `y`, the positions of the ops that meet it. -/
   index : Array (Array Nat) := #[]
-  /-- Whether the owner column is merged. -/
+  /-- The owner column is merged. -/
   owned : Bool := false
 deriving Inhabited, BEq, Repr
 
-/-- What a cell's ink is for, from the slot whose colour it is (its owner, else the slot whose
-value is drawn): a mark slot's foreground (a border, a guide, a box-drawing line) is a line, judged
-at 3:1 as WCAG 1.4.11 asks; everything else in a cell is a glyph of text. -/
+/-- What the ink of a cell is for, from the slot whose color it is (its owner, else the slot whose
+value is drawn). The foreground of a mark slot (a border, a guide, a box-drawing line) is a line,
+judged at 3:1 as WCAG 1.4.11 asks. All other ink in a cell is a glyph of text. -/
 def cellRole (fg : Paint) : Role :=
   let slot? : Option (ThemeSlot × Channel) := fg.owner?.orElse fun _ =>
     match fg.drawn with
@@ -314,7 +329,7 @@ structure Pair where
   role : Role
   /-- The scene it is drawn in. -/
   scene : Scene.Id
-  /-- One place it is drawn at (the first in reading order). -/
+  /-- One place that it is drawn at (the first in the order of reading). -/
   place : Box
   /-- A human name of the place from the scene's region table ("editor, line 9"). -/
   where_ : String
@@ -326,12 +341,13 @@ deriving BEq, Repr, Inhabited
 
 /-! ## The presets -/
 
-/-- The theme presets every provenance test and acceptance row runs: `ThemeSpec.presets` (Dark
-2026, Dark Modern, Dark+ GUI, dark16, Light+, Light 2026, IDEiL Dark, IDEiL Light) followed by the
-terminal defaults `darkPlus` and `dark2026Term`. -/
+/-- The theme presets that each provenance test and acceptance row runs. These are
+`ThemeSpec.presets` (Dark 2026, Dark Modern, Dark+ GUI, dark16, Light+, Light 2026, IDEiL Dark,
+IDEiL Light), then the terminal defaults `darkPlus` and `dark2026Term`. -/
 def presetMatrix : Array ThemeSpec := ThemeSpec.presets ++ #[.darkPlus, .dark2026Term]
 
-/-- The presets' keys in `presetMatrix` order (several presets share a display name). -/
+/-- The keys of the presets, in the order of `presetMatrix` (some presets share a name that is
+shown). -/
 def presetKeys : Array String :=
   #["dark2026", "darkModern", "darkPlusGui", "dark16", "light", "light2026", "ideilDark",
     "ideilLight", "darkPlus", "dark2026Term"]
