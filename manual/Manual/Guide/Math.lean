@@ -15,22 +15,22 @@ tag := "math"
 htmlSplit := .never
 %%%
 
-Mathematical writing around a formalisation is full of TeX: docstrings that state a lemma the way
-a paper does, module docs that explain the construction, Markdown notes, Verso chapters of a
-blueprint. IDEiL shows those formulas typeset, in place, while you edit: you read a docstring's
-`$\sum_{i<n} a_i \le C$` as mathematics, and the moment the cursor enters the formula its TeX
-source is back, ready to edit.
+The mathematical text around a formalization has much TeX in it. Examples are docstrings that state
+a lemma as a paper does, and module docs that explain the construction. Markdown notes and the Verso
+chapters of a blueprint are also examples. IDEiL shows these formulas typeset, in their place, while
+you edit. For example, you read the `$\sum_{i<n} a_i \le C$` of a docstring as mathematics. When the
+cursor goes into the formula, its TeX source comes back immediately and you can edit it.
 
-The app typesets each formula itself, in KaTeX's fonts and with KaTeX's layout, in the same frame
-that shows it: there is nothing to wait for and no network is used. The terminal editor shows a
-Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by default.
+The app typesets each formula itself, with the fonts and the layout of KaTeX, in the same frame
+that shows it. Thus you do not wait, and IDEiL does not use the network. The terminal editor
+shows a Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by default.
 
 # Where Math Is Recognised
 %%%
 tag := "math-syntax"
 %%%
 
-Math is recognised only in prose, never in code:
+IDEiL recognizes math only in prose, never in code:
 
 :::table +header
 * * Where
@@ -42,21 +42,22 @@ Math is recognised only in prose, never in code:
 * * Markdown files (`.md`), outside code spans and code blocks
   * `$…$`, `\(…\)`
   * `$$…$$`, `\[…\]`
-* * Verso documents: the text after a file's `#doc … =>` line, outside code and `%%%` blocks
+* * Verso documents: the text after the `#doc … =>` line of a file, outside code and `%%%` blocks
   * `` $`…` ``
   * `` $$`…` ``
 :::
 
-A few rules decide what counts:
+These rules decide what is math:
 
-* inline math stays on one line; display math may span several lines (in Markdown a blank line
-  ends an unclosed display formula);
-* an unclosed delimiter is just text, and `\$` is a literal dollar sign;
-* a code span (`` `…` ``) or code block inside a comment holds no math, so `` `$x$` `` stays as
-  typed;
-* in Verso text a plain `$` is text: Verso writes math with its roles `` $`…` `` and `` $$`…` ``.
+* Inline math stays on one line. Display math can continue over more than one line. In Markdown, a
+  blank line ends a display formula that has no closing delimiter.
+* A delimiter without its closing delimiter is only text, and `\$` is a literal dollar sign.
+* A code span (`` `…` ``) or a code block in a comment holds no math. Thus `` `$x$` `` stays as you
+  typed it.
+* In Verso text, a plain `$` is text. Verso writes math with its roles `` $`…` `` and `` $$`…` ``.
 
-For example, this docstring shows its two formulas typeset, the second as a block below the line:
+For example, this docstring shows its two formulas typeset. The second formula is a block below the
+line:
 
 ```
 /-- The geometric series converges for $|x| < 1$:
@@ -74,26 +75,27 @@ rows below its line.
 tag := "math-editing"
 %%%
 
-A rendered formula takes the place of its source on the line, and a display formula gets rows of
-its own below the line it ends on. The source comes back when:
+A rendered formula replaces its source on the line. A display formula gets its own rows below the
+line where it ends. The source comes back in these conditions:
 
-* the cursor is inside the formula (click on it, or move into it with the arrow keys);
-* the selection touches it;
-* a diagnostic, or the current find match, touches it;
-* the line is scrolled sideways so that the formula is cut at the edge.
+* The cursor is in the formula. Click the formula, or move into it with the arrow keys.
+* The selection touches the formula.
+* A diagnostic, or the current find match, touches the formula.
+* You scroll the line sideways, and the edge of the editor cuts the formula.
 
-Moving up or down onto a line with a formula keeps the cursor's column in the source, so the
-cursor does not jump sideways when the source appears. {kbd}[Page Up] and {kbd}[Page Down] count
-the display rows, so a page is still a screenful, and the scrollbar counts them too. A click on a
-display block puts the cursor into its formula.
+When you move up or down onto a line with a formula, the cursor keeps its column in the source.
+Thus the cursor does not jump sideways when the source comes into view. {kbd}[Page Up] and
+{kbd}[Page Down] count the display rows, so a page is still a full screen. The scrollbar also
+counts these rows. A click on a display block puts the cursor into its formula.
 
-While you type inside a formula, the backslash starts a TeX command, not a Unicode abbreviation:
+While you type in a formula, the backslash starts a TeX command, not a Unicode abbreviation. Thus
 `\alpha` stays `\alpha`.
 
-Rest the mouse on a rendered formula to see its source in a hover.
+Put the mouse pointer on a rendered formula to see its source in a hover.
 
-A formula cut by the right edge of the editor is drawn up to the `»` mark that shows the line goes
-on; the partly shown row at the bottom of the editor shows its formulas too.
+If the right edge of the editor cuts a formula, IDEiL draws the formula up to the `»` mark. This
+mark shows that the line continues. The row at the bottom of the editor that is partly shown also
+shows its formulas.
 
 :::shot "math-source" "The cursor in the display formula: its TeX source shown"
 With the cursor in the display formula, its TeX source is back on the line, ready to edit.
@@ -104,103 +106,115 @@ With the cursor in the display formula, its TeX source is back on the line, read
 tag := "math-errors"
 %%%
 
-IDEiL accepts exactly the formulas KaTeX accepts. A formula it cannot typeset — a missing brace,
-an unknown command — is shown in the editor as its source with a red wavy underline, and the hover
-over it gives KaTeX's message. A display formula with an error shows the message on its block row,
-as `KaTeX: …`. In the Markdown preview, hovers and the infoview, such a formula shows its source,
-delimiters included, in the error colour and underlined. Fix the source and the formula renders as
-soon as the cursor leaves it.
+IDEiL accepts exactly the formulas that KaTeX accepts. Some formulas cannot be typeset, for
+example a formula with a missing brace or an unknown command. The editor shows such a formula as
+its source with a red wavy underline. The hover over it gives the message of KaTeX. A display
+formula with an error shows the message on its block row, as `KaTeX: …`.
 
-Looking at a formula costs a bounded amount, whatever it holds. A formula too large to draw is
-shown the same way as one with an error, with IDEiL's reason in its hover and block row, for
-example `IDEiL: formula too large to draw (1,100 em wide; at most 1,000)`. The limits:
+In the Markdown preview,
+in hovers and in the infoview, such a formula shows its source with its delimiters, in the error
+color and underlined. Correct the source. The formula then renders when the cursor goes out of it.
 
-- a size written in a formula is cut to 100 em (KaTeX's `maxSize`);
-- at most 10,000 characters of source, and macros that expand to at most 20,000 tokens;
-- arguments nested in each other read as at most 1,000,000 tokens in all (an argument inside ten
-  others is read eleven times), and at most 1,000 levels of nesting;
-- at most 1,000 em wide and 1,000 em high, and at most 10,000 parts (glyphs, rules and paths).
+The work to show a formula has a limit, whatever the formula holds. IDEiL shows a formula that is
+too large to draw in the same way as a formula with an error. Its hover and its block row give the
+reason of IDEiL, for example `IDEiL: formula too large to draw (1,100 em wide; at most 1,000)`.
 
-A display formula taller than 200 rows is cut there, in the editor's block rows, the Markdown
-preview and the infoview. A hover draws formulas until it has drawn 32,768 drawing operations; the
-formulas after that show their source. A very large path (a stretched delimiter, a root sign) may
-appear a frame after its formula.
+These are the limits:
 
-The supported mathematics is KaTeX's: most of LaTeX's (the AMS symbols and environments such as
-`aligned`, `cases` and `pmatrix` included) but not text-mode LaTeX; for the details see
-[KaTeX's list of supported functions](https://katex.org/docs/supported). Commands that would load
-something (`\href`, `\includegraphics`) are not allowed. A character KaTeX's fonts do not have
-(`‖`, `•`, another script inside `\text{…}`, an emoji) is drawn from the font macOS picks for it,
-as a browser would.
+- IDEiL cuts a size written in a formula to 100 em (the `maxSize` of KaTeX).
+- At most 10,000 characters of source, and macros that expand to at most 20,000 tokens.
+- Arguments nested in other arguments count as at most 1,000,000 tokens in total. (IDEiL reads an
+  argument in ten other arguments eleven times.) At most 1,000 levels of nesting.
+- At most 1,000 em wide and 1,000 em high, and at most 10,000 parts (glyphs, rules and paths).
+
+IDEiL cuts a display formula that is taller than 200 rows at that height. This applies to the block
+rows of the editor, the Markdown preview and the infoview. A hover draws formulas until it has
+32,768 drawing operations. The formulas after that show their source. It is possible that a very
+large path (a stretched delimiter, a root sign) comes into view one frame after its formula.
+
+The supported mathematics is that of KaTeX. This is most of LaTeX, with the AMS symbols and
+environments such as `aligned`, `cases` and `pmatrix`, but not text-mode LaTeX. For the details,
+see [KaTeX's list of supported functions](https://katex.org/docs/supported). IDEiL does not permit
+commands that load something (`\href`, `\includegraphics`). Some characters are not in the fonts of
+KaTeX, for example `‖`, `•`, a different script in `\text{…}`, or an emoji. IDEiL draws such a
+character from the font that macOS selects for it, as a browser does.
 
 # A Project's Own Macros
 %%%
 tag := "math-macros"
 %%%
 
-A blueprint usually defines TeX macros its formulas use, such as `\RR` for `\mathbb{R}`. In the app,
-IDEiL reads the project's own definitions and typesets every formula with them, in the editor, the
-Markdown preview, hovers and the infoview, as the blueprint's site does. It reads them where the
-generated sites do:
+A blueprint usually defines TeX macros that its formulas use, such as `\RR` for `\mathbb{R}`. In
+the app, IDEiL reads the definitions of the project itself. It typesets each formula with them in
+the editor, the Markdown preview, hovers and the infoview, as the site of the blueprint does. It
+reads the definitions from the same places as the generated sites:
 
-- in a Verso blueprint, the `tex_prelude` commands of its Lean files (for example
-  `tex_prelude r#"\newcommand{\Q}{\mathbb{Q}}"#` in `Contents/TeXPrelude.lean`);
-- in a leanblueprint folder, the TeX files of `blueprint/src` and the files they `\input` from
+- In a Verso blueprint, the `tex_prelude` commands of its Lean files (for example
+  `tex_prelude r#"\newcommand{\Q}{\mathbb{Q}}"#` in `Contents/TeXPrelude.lean`).
+- In a leanblueprint folder, the TeX files of `blueprint/src` and the files that they `\input` from
   there, such as `macros/common.tex`.
 
-`\newcommand`, `\renewcommand`, `\providecommand`, `\DeclareMathOperator`, `\def` and `\let` are
-understood, in the order the files are read; a definition with an optional argument's default is
-left out, as on the site. A later definition of a name replaces an earlier one. A macro takes the
-arguments it declares, also those its body does not use (`\newcommand{\first}[2]{#1}` draws
-`\first{a}{b}` as `a`). `\let\A\B` gives `\A` the meaning `\B` has at that point, so the
-leanblueprint template's pair `\let\oldmathbb\mathbb` and `\let\mathbb\oldmathbb` leaves `\mathbb`
-as
-it was; a definition whose body is only its own name is ignored. One case differs from the site:
-when a project lets a name stand for a KaTeX command and then redefines that command
-(`\let\oldbb\mathbb` followed by `\renewcommand{\mathbb}…`), the editor cannot reach KaTeX's own
-command through the copy, so it leaves the copy out, and a formula that uses `\oldbb` shows its
-source in red. When you save a file, or come back to IDEiL from
-another app, the definitions are read again, so a macro you add or change takes effect without a
-restart. A formula that uses a macro nobody defines still shows its source in red
-({ref "math-errors"}[Errors]).
+IDEiL understands `\newcommand`, `\renewcommand`, `\providecommand`, `\DeclareMathOperator`, `\def`
+and `\let`, in the order in which it reads the files. Like the site, it ignores a definition that
+gives a default for an optional argument. A later definition of a name replaces an earlier one. A
+macro takes the arguments that it declares, also those that its body does not use. For example,
+`\newcommand{\first}[2]{#1}` draws `\first{a}{b}` as `a`.
 
-The definitions are the project's text and are read with limits: only files inside the project
-(a link that leads out of it is not followed), at most 2,000 definitions of at most 4,096
-characters each, and at most 4 MiB of macro text in all. A macro whose expansion explodes is
-rejected by the limits above, not laid out. In a folder in restricted mode
-({ref "workspace-trust"}[Workspace Trust]) nothing is read: its formulas use only KaTeX's own macros
-until you trust it.
+`\let\A\B` gives `\A` the meaning that `\B` has at that point. Thus the pair
+`\let\oldmathbb\mathbb` and `\let\mathbb\oldmathbb` of the leanblueprint template leaves `\mathbb`
+as it was. IDEiL ignores a definition whose body is only its own name.
+
+One case is different from the site. A project can let a name stand for a KaTeX command and then
+define that command again (`\let\oldbb\mathbb` followed by `\renewcommand{\mathbb}…`). The editor
+cannot reach the command of KaTeX itself through the copy. Thus it ignores the copy, and a formula
+that uses `\oldbb` shows its source in red.
+
+IDEiL reads the definitions again when you save a file or when you go back to IDEiL from a
+different app. Thus a macro that you add or change has an effect without a restart. A formula that
+uses a macro that nobody defines still shows its source in red ({ref "math-errors"}[Errors]).
+
+The definitions are text of the project, and IDEiL reads them with these limits:
+
+- only files in the project (IDEiL does not follow a link that goes out of it)
+- at most 2,000 definitions, each of at most 4,096 characters
+- at most 4 MiB of macro text in total.
+
+If the expansion of a macro becomes too large, the limits above refuse it, and IDEiL does not lay
+it out. In a folder in restricted mode ({ref "workspace-trust"}[Workspace Trust]), IDEiL reads
+nothing. Its formulas use only the macros of KaTeX itself until you trust the folder.
 
 # The Markdown Preview
 %%%
 tag := "markdown-math"
 %%%
 
-The Markdown preview ({ref "markdown"}[Markdown]) typesets the same formulas: inline math in the
-text, and a paragraph that is one display formula as a block. An inline formula wider than the
-preview breaks between its parts (after a relation such as `=` or an operator such as `+`), as in a
-browser; a display formula wider than the preview starts at the left edge and is cut at the right
-one. In the terminal the preview shows the Unicode approximation.
+The Markdown preview ({ref "markdown"}[Markdown]) typesets the same formulas. It shows inline math
+in the text, and it shows a paragraph that is one display formula as a block. If an inline formula
+is wider than the preview, it breaks between its parts, as in a browser. For example, it breaks
+after a relation such as `=` or an operator such as `+`. A display formula that is wider than the
+preview starts at the left edge, and the right edge cuts it. In the terminal, the preview shows the
+Unicode approximation.
 
 # Turning It On and Off
 %%%
 tag := "math-settings"
 %%%
 
-{cmd}[Lean: Toggle Math Preview] turns the preview off and on; the choice is saved as `mathPreview`
-in the settings file ({ref "config-file"}[The Settings File]). For a single run,
-`IDEIL_MATH_PREVIEW=on` or `off` in the environment overrides the saved choice without changing
-it.
+{cmd}[Lean: Toggle Math Preview] sets the preview to off and on. IDEiL saves the choice as
+`mathPreview` in the settings file ({ref "config-file"}[The Settings File]). For one run,
+`IDEIL_MATH_PREVIEW=on` or `off` in the environment overrides the saved choice. It does not change
+the saved choice.
 
-The formulas follow the theme and the zoom: a theme change or {kbd}[Cmd-=] draws them in the new
-colours and size in the same frame. On a display at 1× (no Retina), an inline formula too tall to
-stay legible in one line — a fraction, stacked scripts — keeps the Unicode approximation.
+The formulas follow the theme and the zoom. After a theme change or {kbd}[Cmd-=], IDEiL draws them
+in the new colors and size in the same frame. On a display at 1× (not Retina), some inline formulas
+are too tall to stay legible in one line. Examples are a fraction or stacked scripts. Such a
+formula keeps the Unicode approximation.
 
 # Hovers and the Infoview
 %%%
 tag := "math-panes"
 %%%
 
-With the preview on, the app also typesets the formulas in hovers (a docstring's TeX) and in the
-infoview's messages. An inline formula wider than the pane breaks between its parts, as in the
-Markdown preview. The terminal shows them as written.
+When the preview is on, the app also typesets the formulas in hovers (the TeX of a docstring) and
+in the messages of the infoview. If an inline formula is wider than the pane, it breaks between
+its parts, as in the Markdown preview. The terminal shows the formulas as they are written.

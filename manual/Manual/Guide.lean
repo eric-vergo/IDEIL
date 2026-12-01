@@ -37,30 +37,34 @@ open IdeilManual
 tag := "user-guide"
 %%%
 
-This part is about using IDEiL: the window and its parts, files and tabs, editing, Lean and the
-infoview, the math preview, blueprints, themes and settings, the terminal editor and the Mac app,
-and complete references of the keys, the commands and the environment variables. It assumes you
-know Lean 4 and have used an editor for it before; it does not assume you know how IDEiL works
-inside.
+This part tells you how to use IDEiL. It has chapters about these topics:
+
+* the window and its parts, files and tabs, and the editor functions
+* Lean and the infoview, the math preview and blueprints
+* themes and settings, the terminal editor and the Mac app
+* complete references of the keys, the commands and the environment variables.
+
+This part assumes that you know Lean 4 and that you used an editor for it before. It does not
+assume that you know how IDEiL works inside.
 
 :::cards
 *{ref "overview"}[IDEiL at a Glance]* The two editors, the parts of the window, and the
 engines that run Lean for you.
 
 *{ref "getting-started"}[Getting Started]* Install the app or build it from source, open your
-first project, and learn the dozen keys that matter on day one.
+first project, and learn the most important keys for the first day.
 
 *{ref "lean"}[Working with Lean]* Diagnostics, hovers, go to definition, completion, code
 actions, building with Lake, the sorry tracker and the scratchpad.
 
-*{ref "infoview"}[The Infoview]* The goals at the cursor, the expected type and the messages;
-pinning and pausing.
+*{ref "infoview"}[The Infoview]* The goals at the cursor, the expected type and the messages.
+How to pin and pause the infoview.
 
 *{ref "math"}[Math Preview]* TeX in comments, docstrings, Markdown and Verso, typeset in place
 while you edit.
 
-*{ref "blueprint"}[Blueprints and Web Tabs]* Build, open and navigate a Verso blueprint beside
-your code, kept fresh as you save.
+*{ref "blueprint"}[Blueprints and Web Tabs]* Build, open and navigate a Verso blueprint next to
+your code. IDEiL keeps it fresh when you save.
 
 *{ref "marks"}[What the Marks Mean]* What a check mark, a green node and the word *proved*
 report, and the one thing no tool checks.
@@ -69,7 +73,7 @@ report, and the one thing no tool checks.
 generated from the code.
 
 *{ref "troubleshooting"}[Troubleshooting]* What to do when Lean, a blueprint, a key or the
-terminal does not behave.
+terminal does not work correctly.
 :::
 
 {include 1 Manual.Guide.Overview}
