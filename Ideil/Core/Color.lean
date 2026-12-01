@@ -145,7 +145,7 @@ namespace RgbF
 /-- Each channel through `f`. -/
 def map (f : Float → Float) (c : RgbF) : RgbF := ⟨f c.r, f c.g, f c.b⟩
 
-/-- Each channel is in `[0, 1]` (with no tolerance). `NaN` is outside. -/
+/-- True if each channel is in `[0, 1]` (with no tolerance). `NaN` is outside. -/
 def inUnit (c : RgbF) : Bool :=
   0 ≤ c.r && c.r ≤ 1 && 0 ≤ c.g && c.g ≤ 1 && 0 ≤ c.b && c.b ≤ 1
 
@@ -321,7 +321,7 @@ def Dir.extreme : Dir → Rgb
   | .lighter => Rgb.white
   | .darker => Rgb.black
 
-/-- `c` is on side `dir` of `bg` and contrasts with it at least `target`. -/
+/-- True if `c` is on side `dir` of `bg` and contrasts with it at least `target`. -/
 def meets (dir : Dir) (bg : Rgb) (target : Float) (c : Rgb) : Bool :=
   let side := match dir with
     | .lighter => relLum c ≥ relLum bg

@@ -22,9 +22,9 @@ whose version is not in the log uses its own comparison.
 
 namespace Ideil.Core
 
-/-- `a` and `b` are the same array object, or are equal. The function compares them only when they
-are not the same object. It compares from the first line on, so two versions that are different
-early are found to be different early. -/
+/-- True if `a` and `b` are the same array object, or are equal. The function compares them only
+when they are not the same object. It compares from the first line on, so two versions that are
+different early are found to be different early. -/
 @[inline] def sameLines (a b : Array String) : Bool :=
   withPtrEq a b (fun _ => a.size == b.size && Nat.all a.size fun i _ => a[i] == b[i]!)
     (fun h => by subst h; simp [Nat.all_eq_finRange_all])
@@ -33,9 +33,9 @@ early are found to be different early. -/
 private unsafe def sameOrEqImpl {α : Type} [DecidableEq α] (a b : α) : Bool :=
   ptrAddrUnsafe a == ptrAddrUnsafe b || decide (a = b)
 
-/-- `a` and `b` are equal. In the logic, this is `decide (a = b)`. At run time, it is one pointer
-comparison when they are the same object, or a full comparison if not. (An example of the same
-object is a cache with a key from parts of a document that a frame does not replace.)
+/-- True if `a` and `b` are equal. In the logic, this is `decide (a = b)`. At run time, it is one
+pointer comparison when they are the same object, or a full comparison if not. (An example of the
+same object is a cache with a key from parts of a document that a frame does not replace.)
 
 Use this function only for a type whose values hold no types or type formers. Such parts are erased
 at run time, so two such values can share one object and still not be equal. Each caller compares
@@ -46,8 +46,8 @@ arrays of strings, positions and messages. -/
 /-- The pointer comparison behind `samePtr`. -/
 private unsafe def samePtrImpl {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
 
-/-- `a` and `b` are the same object in memory. In the logic this is never true. At run time it is a
-pointer comparison.
+/-- True if `a` and `b` are the same object in memory. In the logic this is never true. At run time
+it is a pointer comparison.
 
 Use this function only for a cache that gives back what it calculated from the same object that it
 is asked about. Thus, the answer of the cache is the same as a new calculation, whatever this

@@ -253,10 +253,11 @@ of this many codepoints or more. It draws the line in the text color, and the le
 the line unchanged (the `nullTokenize` of VS Code). -/
 def tokenLimit : Nat := 20000
 
-/-- Line `l` is too long to tokenize (`tokenLimit`). The test takes constant time. -/
+/-- True if line `l` is too long to tokenize (`tokenLimit`). The test takes constant time. -/
 def tooLongToLex (l : String) : Bool := l.length ≥ tokenLimit
 
-/-- Line `l` is longer than what the editor draws (`renderLimit`). The test takes constant time. -/
+/-- True if line `l` is longer than what the editor draws (`renderLimit`). The test takes constant
+time. -/
 def cutForView (l : String) : Bool := l.length > renderLimit
 
 /-- The part of line `l` that the editor draws. That is all of the line up to `renderLimit`

@@ -52,8 +52,8 @@ def lookup (k : String) : Option (String × Option Nat) :=
   | some (k', v, off) => if k' == k then some (v, off) else none
   | none => none
 
-/-- Some key other than `k` starts with `k`. In sorted order, such a key comes directly after `k`
-(or after the place of `k`). Thus, it is enough to examine that one neighbor. -/
+/-- True if some key other than `k` starts with `k`. In sorted order, such a key comes directly
+after `k` (or after the place of `k`). Thus, it is enough to examine that one neighbor. -/
 def hasLongerKey (k : String) : Bool :=
   let i := lowerBound k
   let j := match table[i]? with
@@ -85,8 +85,8 @@ inductive Outcome where
   | cancel (thenHandle : Key)
 deriving Repr, BEq, Inhabited
 
-/-- A typed `\` starts an abbreviation when no abbreviation is pending. The source comments of
-`step` call this rule 7. -/
+/-- True if the key is a typed `\`. Such a key starts an abbreviation when no abbreviation is
+pending. The source comments of `step` call this rule 7. -/
 def startsPending : Key → Bool
   | .char '\\' => true
   | _ => false

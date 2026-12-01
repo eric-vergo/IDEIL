@@ -150,7 +150,7 @@ structure Regex where
   prog : Array Regex.Inst
   /-- The number of capturing groups. -/
   ngroups : Nat
-  /-- Letters are compared as written (if not, both sides are folded with `foldCase`). -/
+  /-- True if letters are compared as written (if not, both sides are folded with `foldCase`). -/
   caseSensitive : Bool
   /-- A run of characters that each match contains (folded unless `caseSensitive`). The search skips
   a line without it, and does not run the VM. -/
@@ -196,8 +196,8 @@ it that is not an identifier character, or a match that starts with one. -/
 def wordEdgeL (cs : Array Char) (i : Nat) : Bool :=
   i == 0 || !isIdentChar (cs[i - 1]!) || !(cs[i]?.any isIdentChar)
 
-/-- Whole word, right edge at column `i`: the end of the line, a non-identifier character after,
-or a match that ends with one. -/
+/-- True if column `i` is the right edge of a whole word: the end of the line, a non-identifier
+character after, or a match that ends with one. -/
 def wordEdgeR (cs : Array Char) (i : Nat) : Bool :=
   i ≥ cs.size || !isIdentChar (cs[i]!) || i == 0 || !isIdentChar (cs[i - 1]!)
 
@@ -208,8 +208,8 @@ private def itemHas (it : ClassItem) (c : Char) : Bool :=
   | .word neg => isWord c != neg
   | .space neg => isSpace c != neg
 
-/-- The class `items` (negated when `neg`) contains `c`. The test is case-insensitive unless `cs` is
-true. -/
+/-- True if the class `items` (negated when `neg`) contains `c`. The test is case-insensitive unless
+`cs` is true. -/
 def classHas (items : Array ClassItem) (neg : Bool) (cs : Bool) (c : Char) : Bool :=
   let has (x : Char) := items.any (itemHas · x)
   let r := if cs then has c else CaseFold.anyCaseVariant has c
@@ -495,7 +495,7 @@ private def requiredLit (cs : Bool) (n : Node) : Array Char := Id.run do
       run := #[]
   return if run.size > best.size then run else best
 
-/-- `pat` occurs in `cs` (folded unless `sens`). -/
+/-- True if `pat` occurs in `cs` (folded unless `sens`). -/
 private def containsRun (cs pat : Array Char) (sens : Bool) : Bool := Id.run do
   if pat.isEmpty then return true
   if cs.size < pat.size then return false
@@ -522,8 +522,8 @@ def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
   return { src, prog := p, ngroups := st.ngroups, caseSensitive,
            lit := requiredLit caseSensitive n }
 
-/-- `src` names a capital (`isCapital`) outside an escape. This is smart case for patterns, so `\W`
-and `É` do not count. -/
+/-- True if `src` names a capital (`isCapital`) outside an escape. This is smart case for patterns,
+so `\W` and `É` do not count. -/
 def hasUpperLiteral (src : String) : Bool := Id.run do
   let cs := src.toList.toArray
   let mut i := 0

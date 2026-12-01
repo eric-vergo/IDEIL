@@ -55,17 +55,17 @@ def normPathRooted (p : System.FilePath) : System.FilePath :=
   | [""] => "/"
   | cs => System.FilePath.mk ("/".intercalate cs)
 
-/-- `p` is strictly below the directory `dir`. This is a textual prefix test on `dir/`, with no
-normalization. `p == dir` is not below it, but `dir/` itself is. -/
+/-- True if `p` is strictly below the directory `dir`. This is a textual prefix test on `dir/`, with
+no normalization. `p == dir` is not below it, but `dir/` itself is. -/
 def isStrictlyUnder (p dir : System.FilePath) : Bool :=
   p.toString.startsWith (withSlash dir.toString)
 
-/-- The path `p` is the directory `base` or is below it. This is the one textual test for "inside"
-(`withSlash`, so `/site2` is not inside `/site`). The function does not normalize the paths. Callers
-give real paths (with links resolved) or normalize first (`isUnder`). -/
+/-- True if the path `p` is the directory `base` or is below it. This is the one textual test for
+"inside" (`withSlash`, so `/site2` is not inside `/site`). The function does not normalize the
+paths. Callers give real paths (with links resolved) or normalize first (`isUnder`). -/
 def within (base p : String) : Bool := p == base || p.startsWith (withSlash base)
 
-/-- `p` is `dir` or is below it, after both are normalized with `normPathRooted`. -/
+/-- True if `p` is `dir` or is below it, after both are normalized with `normPathRooted`. -/
 def isUnder (p dir : System.FilePath) : Bool :=
   within (normPathRooted dir).toString (normPathRooted p).toString
 

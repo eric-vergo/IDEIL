@@ -78,7 +78,7 @@ def kind? (c : Char) : Option Kind :=
     some .invisible
   else none
 
-/-- `c` is a bidirectional control or an invisible format character. -/
+/-- True if `c` is a bidirectional control or an invisible format character. -/
 @[inline] def isFlagged (c : Char) : Bool := (kind? c).isSome
 
 /-- The glyph shown for a character of kind `k`. -/
@@ -106,8 +106,8 @@ def controlShown (c : Char) : Char :=
   else if n < 0x20 then Char.ofNat (0x2400 + n)
   else c
 
-/-- `c` is a space other than U+0020 that the highlight of invisible characters in VS Code puts in a
-box (its `InvisibleCharacters` table). These spaces are:
+/-- True if `c` is a space other than U+0020 that the highlight of invisible characters in VS Code
+puts in a box (its `InvisibleCharacters` table). These spaces are:
 
 * the no-break space U+00A0;
 * the spaces U+2000–U+200A (en quad to hair space);
@@ -183,14 +183,14 @@ def describe (c : Char) : String :=
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
-/-- Byte `b` can start the encoding of a flagged character. Such bytes are `C2`, `CD`, `D8`, `E1`,
-`E2`, `E3`, `EF` and `F3`. The scan skips each other byte (ASCII, continuation bytes, other lead
-bytes) with one read. -/
+/-- True if byte `b` can start the encoding of a flagged character. Such bytes are `C2`, `CD`, `D8`,
+`E1`, `E2`, `E3`, `EF` and `F3`. The scan skips each other byte (ASCII, continuation bytes, other
+lead bytes) with one read. -/
 @[inline] private def leadOf (b : UInt8) : Bool :=
   b == 0xC2 || b == 0xCD || b == 0xD8 || b == 0xE1 || b == 0xE2 || b == 0xE3 || b == 0xEF ||
     b == 0xF3
 
-/-- The encoding of a flagged character starts at byte `i` of `s`. -/
+/-- True if the encoding of a flagged character starts at byte `i` of `s`. -/
 @[inline] private def startsAt (s : String) (i : Nat) : Bool :=
   let b := byteAt s i
   let c := byteAt s (i + 1)
@@ -205,8 +205,8 @@ bytes) with one read. -/
       (c == 0xB8 && 0x80 ≤ d && d ≤ 0x8F))) ||
     (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81 || (0x84 ≤ d && d ≤ 0x87)))
 
-/-- A flagged character starts at a byte of `s` from `i` on, before byte `stop`. The function skips
-a byte that cannot start one (`leadOf`) with one read. -/
+/-- True if a flagged character starts at a byte of `s` from `i` on, before byte `stop`. The
+function skips a byte that cannot start one (`leadOf`) with one read. -/
 private def holdsIn (s : String) (i stop : Nat) : Bool :=
   if h : i < s.utf8ByteSize ∧ i < stop then
     if !leadOf (s.getUTF8Byte ⟨i⟩ h.1) then holdsIn s (i + 1) stop
@@ -214,8 +214,8 @@ private def holdsIn (s : String) (i stop : Nat) : Bool :=
   else false
 termination_by s.utf8ByteSize - i
 
-/-- `line` holds a flagged character. The function reads the UTF-8 bytes of the line and looks for
-these encodings:
+/-- True if `line` holds a flagged character. The function reads the UTF-8 bytes of the line and
+looks for these encodings:
 
 * `C2 AD` U+00AD, `CD 8F` U+034F, `D8 9C` U+061C;
 * `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8B`–`8F`;
@@ -256,8 +256,8 @@ result is false when one of the strings is too short. -/
       (by simp [String.Pos.Raw.le_iff, String.Pos.Raw.offsetBy]; omega)
   else false
 
-/-- Byte `i` of `s` continues a character (it is a UTF-8 continuation byte). Thus, `i` is not a
-character boundary. -/
+/-- True if byte `i` of `s` continues a character (it is a UTF-8 continuation byte). Thus, `i` is
+not a character boundary. -/
 @[inline] private def contAt (s : String) (i : Nat) : Bool := byteAt s i &&& 0xC0 == 0x80
 
 /-- The longest `k ≤ m` such that `same i k` holds for blocks `[i, i + k)`. The function reads

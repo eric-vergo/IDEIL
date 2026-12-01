@@ -156,8 +156,8 @@ def record (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) : Undo :=
 /-- Close the open group: the next edit gets its own undo step. -/
 def breakGroup (u : Undo) : Undo := { u with group := none }
 
-/-- An edit of `kind` that moved the cursor from `prev` to `after` continues the open group. The
-conditions are:
+/-- True if an edit of `kind` that moved the cursor from `prev` to `after` continues the open group.
+The conditions are:
 
 * the kind is the same;
 * the edit is in `gapMs` of the last edit;

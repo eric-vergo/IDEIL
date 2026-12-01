@@ -62,7 +62,7 @@ deriving Repr, Inhabited, BEq
 
 /-! ### Parsing -/
 
-/-- `c` is a separator of path data (white space or a comma). -/
+/-- True if `c` is a separator of path data (white space or a comma). -/
 private def isSep (c : Char) : Bool := c == ' ' || c == ',' || c == '\n' || c == '\t' || c == '\r'
 
 /-- `n` as a float, times `10 ^ e`. -/
@@ -310,7 +310,7 @@ structure Viewport where
   /-- `preserveAspectRatio`: `none`, or `xMinYMin` … `xMaxYMax` with `meet` (the default) or
   `slice`. -/
   aspect : String := "xMidYMid meet"
-  /-- Reflected in the rectangle (left and right swapped). -/
+  /-- True if the view box is reflected in the rectangle (left and right swapped). -/
   mirror : Bool := false
 deriving Repr, Inhabited
 

@@ -29,7 +29,7 @@ def hexVal? (c : Char) : Option Nat :=
   else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
   else none
 
-/-- `c` is a hex digit (either case). -/
+/-- True if `c` is a hex digit (either case). -/
 def isHexDigit (c : Char) : Bool := (hexVal? c).isSome
 
 /-- The upper-case digit of `n % 16`. -/

@@ -36,13 +36,13 @@ structure Document where
   path : System.FilePath
   /-- Name shown in the status bar (path relative to the cwd when inside it). -/
   displayName : String := path.toString
-  /-- The file ends in `\n` (new files have `true` by default). -/
+  /-- True if the file ends in `\n` (new files have `true` by default). -/
   finalNewline : Bool := true
-  /-- The file existed when it was loaded. -/
+  /-- True if the file existed when it was loaded. -/
   existed : Bool := false
-  /-- The buffer has changes that are not saved. -/
+  /-- True if the buffer has changes that are not saved. -/
   dirty : Bool := false
-  /-- The line ends are `\r\n` (the first line end of the file decides this). -/
+  /-- True if the line ends are `\r\n` (the first line end of the file decides this). -/
   crlf : Bool := false
   /-- Modification time at load / last save (`none`: no file was there, or the tab saw it go). -/
   mtime : Option (Nat × Nat) := none  -- (seconds, nanoseconds) from `Ideil.Rt.IO.stat`
@@ -68,7 +68,7 @@ def serialize (b : Buffer) (finalNewline : Bool) : String :=
   let s := b.toString
   if finalNewline then s ++ "\n" else s
 
-/-- The first line end of `text` is `\r\n` (the function reads only the bytes up to it). -/
+/-- True if the first line end of `text` is `\r\n` (the function reads only the bytes up to it). -/
 def detectCrlf (text : String) : Bool := Id.run do
   let byte (i : Nat) : UInt8 :=
     if h : (⟨i⟩ : String.Pos.Raw) < text.rawEndPos then text.getUTF8Byte ⟨i⟩ h else 0

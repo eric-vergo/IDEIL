@@ -47,7 +47,7 @@ def inert : Lex.Kind → Bool
   | .comment | .docComment | .string | .char => true
   | _ => false
 
-/-- Column `col` of a line with spans `sp` is code (not a comment, a string or a char). -/
+/-- True if column `col` of a line with spans `sp` is code (not a comment, a string or a char). -/
 @[inline] def isCode (sp : Array Lex.Span) (col : Nat) : Bool := !inert (Lex.kindAt sp col)
 
 /-- The codepoints `[a, b)` of `text` that the scan reads from column `a`, and a flag. If the line

@@ -68,15 +68,15 @@ structure Stamp where
 def FileId.stamp (id : FileId) : Stamp :=
   { mtime := id.mtime, node := some (id.dev, id.ino, id.size) }
 
-/-- The file `id` is the file that stamp `s` recorded. It has the same modification time and, when
-the stamp knows them, the same device, inode and size. -/
+/-- True if the file `id` is the file that stamp `s` recorded. The test requires the same
+modification time and, when the stamp knows them, the same device, inode and size. -/
 def Stamp.matches (s : Stamp) (id : FileId) : Bool :=
   s.mtime == id.mtime && s.node.all (· == (id.dev, id.ino, id.size))
 
 /-- What a tab recorded of the disk at its path at load or its last save. -/
 inductive Recorded where
-  /-- No file was there. Examples are a tab opened on a path with no file, a Save As target that was
-  free, and a file that the tab saw go away. -/
+  /-- No file was there. An example is a tab opened on a path with no file. Other examples are a
+  Save As target that was free and a file that the tab saw go away. -/
   | absent
   /-- The file of stamp `s`. -/
   | file (s : Stamp)
@@ -104,7 +104,7 @@ def decide : Recorded → Found → SaveStep
   | .absent, .file _ => .conflict
   | .file s, .file id => if s.matches id then .replace id else .conflict
 
-/-- The step writes something. -/
+/-- True if the step writes something. -/
 def writes : SaveStep → Bool
   | .create | .replace _ => true
   | .conflict | .refuse => false

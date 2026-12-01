@@ -68,16 +68,16 @@ auxiliary ones such as `match_1` and the equation lemmas. -/
 def localConstants (env : Environment) : Array Name :=
   env.constants.foldStage2 (fun acc n _ => acc.push n) #[]
 
-/-- Constant `ci` is one that the re-check does not include. It is an unsafe constant (the exporter
-writes none), or a `partial` definition. An example of a `partial` definition is the `_unsafe_rec`
-helper that the compiler adds next to a recursive definition. The kernel of Lean lets no safe
-declaration use either one. Thus, no theorem rests on them. -/
+/-- True if constant `ci` is one that the re-check does not include. Such a constant is an unsafe
+constant (the exporter writes none), or a `partial` definition. An example of a `partial` definition
+is the `_unsafe_rec` helper that the compiler adds next to a recursive definition. The kernel of
+Lean lets no safe declaration use either one. Thus, no theorem rests on them. -/
 def notJudged (ci : ConstantInfo) : Bool :=
   ci.isUnsafe || match ci with
     | .defnInfo d => d.safety == .partial
     | _ => false
 
-/-- `n` is the copy that the compiler makes of a safe definition: `X._unsafe_rec` next to a
+/-- True if `n` is the copy that the compiler makes of a safe definition: `X._unsafe_rec` next to a
 definition `X` of `safe` safety. Structural or well-founded recursion adds such a copy. Its
 equations are those of `X`, which the re-check judges. The copy is only what compiled code runs. The
 helper of a `partial def` is not such a copy, because `X` is then an opaque constant and the helper
@@ -161,14 +161,14 @@ structure Census where
   /-- Of `records`, the `quot` records (the exporter writes one per constant of the quotient
   package: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`). -/
   quotRecords : Nat := 0
-  /-- A `quot` record of kind `type` (the record of `Quot` itself) is one of them. -/
+  /-- True if a `quot` record of kind `type` (the record of `Quot` itself) is one of them. -/
   quotType : Bool := false
   /-- Of `records`, the `axiom` records of `Quot.sound` and `sorryAx`. -/
   builtinAxioms : Nat := 0
   /-- The constants the declaration records name (an inductive record names its types,
   constructors and recursors). -/
   declared : Std.HashSet Name := {}
-  /-- The file is not empty, ends with a newline, and its last line is a JSON object. -/
+  /-- True if the file is not empty, ends with a newline, and its last line is a JSON object. -/
   complete : Bool := false
   /-- The reason why the file cannot be read as an export, if there is one. An example is a line
   that is not JSON where JSON is necessary. Another example is a name record that refers to a name
@@ -361,16 +361,16 @@ def parseAccepted? (out : String) : Option Nat := do
   if !(tail.head? == some "declarations") then none
   n.toNat?
 
-/-- `l` is one of the informational lines of the checker (its progress heartbeat, `--progress`).
-These lines never carry the reason for a verdict. -/
+/-- True if `l` is one of the informational lines of the checker (its progress heartbeat,
+`--progress`). These lines never carry the reason for a verdict. -/
 def informational (l : String) : Bool :=
   ["con-leche: parse done", "con-leche: install ", "con-leche: check ", "con-leche: done:",
     "progress"].any (l.startsWith ·)
 
-/-- Line `l` carries the rejection text of the checker. -/
+/-- True if line `l` carries the rejection text of the checker. -/
 def rejectionLine (l : String) : Bool := l.startsWith "con-leche: invalid: "
 
-/-- Line `l` carries the decline text of the checker. This text is one of these:
+/-- True if line `l` carries the decline text of the checker. This text is one of these:
 
 * `declined: REASON`
 * `not implemented yet: REASON`
@@ -597,8 +597,8 @@ def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     return { outcome := .error, reason := clip (toString e), checker,
              ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
-/-- The reason of a checker for a decline is that the file uses `sorry`. That is, the checker names
-the axiom that a `sorry` elaborates to. -/
+/-- True if the reason of a checker for a decline is that the file uses `sorry`. That is, the
+checker names the axiom that a `sorry` elaborates to. -/
 def declinedForSorry (reason : String) : Bool :=
   (reason.splitOn "sorryAx").length > 1
 

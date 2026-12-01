@@ -35,8 +35,8 @@ namespace Ideil.Core.JsonDepth
 ones nest at most about ten deep (a Verso manifest 10, an `.ilean` file 5). -/
 def maxDepth : Nat := 512
 
-/-- The arrays and objects of the JSON text with the UTF-8 bytes `b` nest at most `limit` deep
-(brackets in strings do not count). -/
+/-- True if the arrays and objects of the JSON text with the UTF-8 bytes `b` nest at most `limit`
+deep (brackets in strings do not count). -/
 def depthWithin (b : ByteArray) (limit : Nat := maxDepth) : Bool := Id.run do
   let mut depth := 0
   let mut inStr := false
