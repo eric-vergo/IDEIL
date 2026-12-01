@@ -45,9 +45,10 @@ public section
 
 namespace IdeilManual
 
-/-- The repository root, from the working directory: `..` when the manual is built in `manual/`,
-`.` when a file is elaborated from the repository root. A directory counts when it holds
-`Ideil.lean` and `manual/lakefile.lean`. -/
+/-- The repository root, relative to the working directory. It is `..` when the manual is built
+in `manual/`, and `.` when a file is elaborated from the repository root. A directory is the root
+if it contains `Ideil.lean` and `manual/lakefile.lean`. If neither directory contains them, the
+function gives an error. -/
 meta def repoRoot : IO System.FilePath := do
   for d in ["..", "."] do
     let p : System.FilePath := d
@@ -56,13 +57,14 @@ meta def repoRoot : IO System.FilePath := do
   throw <| IO.userError "cannot find IDEiL's repository root from the working directory \
     (looked for Ideil.lean and manual/lakefile.lean in .. and .)"
 
-/-- The text of a role's argument, trimmed (its plain text and code pieces). -/
+/-- The text of a role's argument (its plain text and code pieces), without spaces at the two
+ends. -/
 meta def roleArg (args : Array Lean.Syntax) : DocElabM String := do
   return (inlineToString (← Lean.getEnv) (mkNullNode args)).trimAscii.toString
 
-/-- Whether git tracks `path` in the repository at `root`: the path itself, or a directory with
-tracked files under it. The pathspec is literal (`:(literal)`), so `*` and `?` are not patterns.
-An error when git cannot run there. -/
+/-- True if git tracks `path` in the repository at `root`. The path can be a tracked file, or a
+directory with tracked files under it. The pathspec is literal (`:(literal)`), thus `*` and `?`
+are not patterns. If git cannot run there, the function gives an error. -/
 meta def gitTracks (root : System.FilePath) (path : String) : IO Bool := do
   let out ← IO.Process.output
     { cmd := "git", args := #["-C", root.toString, "ls-files", "--", s!":(literal){path}"] }
@@ -81,8 +83,8 @@ meta def fileProblem (root : System.FilePath) (path : String) : IO (Option Strin
       yet added?)"
   return none
 
-/-- A path of the repository, checked to be tracked by git: `{file}` with the path in backticks.
-A Lean, C or Objective-C file links to its source. -/
+/-- A path of the repository that git tracks: `{file}` with the path in backticks. The role makes
+sure that git tracks the path. A Lean, C or Objective-C file links to its source. -/
 @[role]
 meta def file : RoleExpanderOf Unit
   | (), args => do
@@ -93,8 +95,8 @@ meta def file : RoleExpanderOf Unit
     else
       ``(Inline.code $(quote path))
 
-/-- An `IDEIL_*` environment variable of the registry: `{env}` with the name in backticks. Linked
-to the User Guide's Environment Variables chapter. -/
+/-- An `IDEIL_*` environment variable of the registry: `{env}` with the name in backticks. The
+role links the name to the Environment Variables chapter of the User Guide. -/
 @[role]
 meta def env : RoleExpanderOf Unit
   | (), args => do
@@ -106,8 +108,8 @@ meta def env : RoleExpanderOf Unit
     ``(Inline.other (Verso.Genre.Manual.Inline.ref "environment" none none)
         #[Inline.code $(quote name)])
 
-/-- A C function of the purity ledger: `{cfun}` with the name in backticks. Linked to its
-definition in the file the ledger names. -/
+/-- A C function of the purity ledger: `{cfun}` with the name in backticks. The role links the
+name to its definition in the file that the ledger names. -/
 @[role]
 meta def cfun : RoleExpanderOf Unit
   | (), args => do

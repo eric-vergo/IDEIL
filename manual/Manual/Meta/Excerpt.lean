@@ -66,8 +66,9 @@ public section
 
 namespace IdeilManual
 
-/-- The highlighted commands of module `mod`, read from the facet's JSON. A missing JSON leaves the
-module's name in `wantedDir` and fails with what to run. -/
+/-- The highlighted commands of module `mod`, read from the JSON of the facet. If the JSON is
+missing, the function writes the name of the module in `wantedDir`. Then it fails with an error
+that tells what to run. -/
 meta def loadHighlighted (mod : Name) : DocElabM Module := do
   let root ← repoRoot
   let f := highlightedFile root mod
@@ -83,8 +84,8 @@ meta def loadHighlighted (mod : Name) : DocElabM Module := do
   | .ok m => pure m
   | .error e => throwError "the highlighted source of {mod} ({f}) cannot be read: {e}"
 
-/-- The command that defines `n`, from its module's highlighted source, checked against the
-source file (see the module docstring). -/
+/-- The command that defines `n`, from the highlighted source of its module. The function makes
+sure that the command is the same as the text of the source file (see the module docstring). -/
 meta def declCommand (n : Name) : DocElabM DeclSource := do
   let env ← Lean.getEnv
   let some idx := env.getModuleIdxFor? n
@@ -112,8 +113,8 @@ meta def declCommand (n : Name) : DocElabM DeclSource := do
       command of {n} is not the file's text at its range): run `bash scripts/docs-build.sh`"
   return d
 
-/-- The arguments of `declSource`: the declaration, `-docstring` to leave its docstring out, and
-`(fields := "a b")` to keep only those fields or constructors. -/
+/-- The arguments of `declSource`. They are the declaration, `-docstring` to remove its docstring,
+and `(fields := "a b")` to keep only those fields or constructors. -/
 structure DeclSourceArgs where
   name : Lean.Ident × Name
   docstring : Bool

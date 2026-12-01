@@ -51,10 +51,10 @@ public section
 
 namespace IdeilManual
 
-/-- The HTML of a source location `path:line`: a link that IDEiL's web tabs open as a read-only
-editor tab (`ideil:source/<path>:<line>:1`; IDEiL marks every page it shows with
-`<html data-lean-links>`), and the same location as text, which the stylesheet shows instead in an
-ordinary browser. -/
+/-- The HTML of a source location `path:line`, in two forms. The first form is a link
+(`ideil:source/<path>:<line>:1`) that the web tabs of IDEiL open as a read-only editor tab. IDEiL
+marks each page that it shows with `<html data-lean-links>`. The second form is the same location
+as text. In an ordinary browser, the stylesheet shows the text instead of the link. -/
 def sourceHtml (path : String) (line : Nat) : Verso.Output.Html :=
   open Verso.Output.Html in
   let loc := s!"{path}:{line}"
@@ -63,7 +63,7 @@ def sourceHtml (path : String) (line : Nat) : Verso.Output.Html :=
       title="Open the source in IDEiL (read-only)">{.text loc}</a><span
       class="ideil-src-text" data-path={path} data-line={toString line}>{.text loc}</span></div>}
 
-/-- The line stored in a source location's data (`0` when malformed). -/
+/-- The line in the data of a source location (`0` if the data is malformed). -/
 def lineOf (j : Json) : Nat := ((Lean.fromJson? j : Except String Nat).toOption).getD 0
 
 block_extension Block.apiSource (path : String) (line : Nat) where
@@ -78,11 +78,12 @@ block_extension Block.apiSource (path : String) (line : Nat) where
     | .arr #[.str p, l] => return sourceHtml p (lineOf l)
     | _ => return .empty
 
-/-- The repository path of module `mod`'s file: `Ideil.Core.Buffer` → `Ideil/Core/Buffer.lean`. -/
+/-- The repository path of the file of module `mod`, for example `Ideil.Core.Buffer` →
+`Ideil/Core/Buffer.lean`. -/
 meta def modulePath (mod : Lean.Name) : String :=
   "/".intercalate (mod.components.map (·.toString)) ++ ".lean"
 
-/-- The file and line of declaration `n`: its module's file and the line of its name. -/
+/-- The file and the line of declaration `n`: the file of its module and the line of its name. -/
 meta def declSource? (n : Lean.Name) : DocElabM (Option (String × Nat)) := do
   let env ← Lean.getEnv
   let some idx := env.getModuleIdxFor? n | return none
@@ -90,8 +91,8 @@ meta def declSource? (n : Lean.Name) : DocElabM (Option (String × Nat)) := do
   let some r ← Lean.findDeclarationRanges? n | return none
   return some (modulePath mod, r.selectionRange.pos.line)
 
-/-- The parts of `n` that its docstring block shows and that have no docstring: `n` itself, a
-structure's own fields, an inductive type's constructors. -/
+/-- The parts of `n` that its docstring block shows and that have no docstring. These parts can be
+`n` itself, the own fields of a structure and the constructors of an inductive type. -/
 meta def undocumentedParts (n : Lean.Name) : DocElabM (Array Lean.Name) := do
   let env ← Lean.getEnv
   let has (m : Lean.Name) : DocElabM Bool := return (← Lean.findDocString? env m).isSome
@@ -107,10 +108,11 @@ meta def undocumentedParts (n : Lean.Name) : DocElabM (Array Lean.Name) := do
       unless Lean.isPrivateName c || (← has c) do out := out.push c
   return out
 
-/-- The raw HTML tags in Markdown text `s` outside code (a `<` followed by a letter, `/` or `!`,
-outside backtick spans and fenced blocks). A Markdown renderer reads `<language>` as an HTML tag
-and drops it (an editor's hover does), so a placeholder belongs in backticks: the API blocks
-escape such tags in module docstrings and refuse them in declaration docstrings. -/
+/-- The raw HTML tags in Markdown text `s` outside code. A raw tag is a `<` followed by a letter,
+`/` or `!`, outside backtick spans and fenced blocks. A Markdown renderer reads `<language>` as an
+HTML tag and removes it, and the hover of an editor does the same. Thus a placeholder must be in
+backticks. The API blocks escape such tags in module docstrings, and refuse them in declaration
+docstrings. -/
 meta def rawTags (s : String) : Array String := Id.run do
   let mut out := #[]
   let mut fenced := false
@@ -128,7 +130,7 @@ meta def rawTags (s : String) : Array String := Id.run do
             out := out.push (tag ++ ">")
   return out
 
-/-- `s` with every raw HTML tag's `<` escaped (`\\<`), so that it reads as text. -/
+/-- `s` with the `<` of each raw HTML tag escaped (`\\<`), so that the tag is read as text. -/
 meta def escapeRawTags (s : String) : String := Id.run do
   let mut out := ""
   let mut fenced := false
@@ -148,8 +150,8 @@ meta def escapeRawTags (s : String) : String := Id.run do
       out := out.push c
   return out
 
-/-- The raw HTML tags in the docstrings that `n`'s block shows (its own, its fields', its
-constructors'). -/
+/-- The raw HTML tags in the docstrings that the block of `n` shows. These are the docstrings of
+`n`, of its fields and of its constructors. -/
 meta def rawTagsOf (n : Lean.Name) : DocElabM (Array String) := do
   let env ← Lean.getEnv
   let mut names := #[n]
@@ -166,8 +168,8 @@ meta def rawTagsOf (n : Lean.Name) : DocElabM (Array String) := do
 meta def warningBlock (text : String) : DocElabM Lean.Term :=
   ``(Block.other (Block.callout "warning") #[Block.para #[Inline.text $(quote text)]])
 
-/-- The arguments of `apiDecl`: the declaration, and `pending` for a module whose directory is
-still allowed to have undocumented declarations (`manual/api-allow.txt`). -/
+/-- The arguments of `apiDecl`. They are the declaration, and `pending` for a module whose
+directory can still have declarations without docstrings (`manual/api-allow.txt`). -/
 structure ApiDeclArgs where
   name : Lean.Ident × Lean.Name
   pending : Bool
@@ -214,17 +216,22 @@ meta instance : FromArgs ApiModuleArgs DocElabM where
   fromArgs := ApiModuleArgs.mk <$> .positional `name .ident "the module's name" <*>
     .flag `pending false
 
-/-- Whether a module doc comment is only a heading (`/-! ## Requests -/`): a section title of the
-source file, which says nothing on the module's page without the code under it. -/
+/-- True if a module doc comment is only a heading (`/-! ## Requests -/`). Such a comment is a
+section title of the source file. Without the code under it, it gives no information on the page
+of the module. -/
 meta def headingOnly (doc : String) : Bool :=
   match (doc.splitOn "\n").filter (fun l => !l.trimAscii.toString.isEmpty) with
   | [l] => l.trimAscii.toString.startsWith "#"
   | _ => false
 
-/-- A module page's opening: the module's file as a source location, then its module docstring
-(as `moduleDoc` renders it), then the module's later doc comments that say more than a section
-title (`headingOnly` ones are left out). A missing module docstring fails the build unless
-`pending`. -/
+/-- The start of a module page. It has these parts, in this order:
+
+* the file of the module as a source location
+* the module docstring, as `moduleDoc` renders it
+* the later module doc comments that say more than a section title (the build leaves out the
+  `headingOnly` comments).
+
+If the module docstring is missing, the build fails, unless the module is `pending`. -/
 @[block_command]
 meta def apiModule : BlockCommandOf ApiModuleArgs
   | ⟨name, pending⟩ => do
@@ -246,8 +253,9 @@ meta def apiModule : BlockCommandOf ApiModuleArgs
       let note ← warningBlock s!"Not documented yet: the module docstring of {mod}."
       ``(Block.concat #[$src, $note])
 
-/-- Markdown written into the page (an executable root's module docstring, taken from its source
-by the generator), rendered as `moduleDoc` renders a docstring. -/
+/-- Markdown that the generator writes into the page. The Markdown is the module docstring of an
+executable root, which the generator takes from its source. The block renders it as `moduleDoc`
+renders a docstring. -/
 @[code_block]
 meta def apiMarkdown : CodeBlockExpanderOf Unit
   | (), str => do
@@ -263,7 +271,7 @@ structure ApiSourceArgs where
 meta instance : FromArgs ApiSourceArgs DocElabM where
   fromArgs := ApiSourceArgs.mk <$> .positional `path .string <*> .positional `line .nat
 
-/-- A source location written out: `{apiSource "Main.lean" 12}`. -/
+/-- A source location written in the page: `{apiSource "Main.lean" 12}`. -/
 @[block_command]
 meta def apiSource : BlockCommandOf ApiSourceArgs
   | ⟨path, line⟩ => ``(Block.other (Block.apiSource $(quote path) $(quote line)) #[])
