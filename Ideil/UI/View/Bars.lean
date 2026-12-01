@@ -12,8 +12,8 @@ The cell painters of the bars above the editor:
 
 * the tab bar (`drawTabBar`);
 * the breadcrumbs row (`drawBreadcrumbs`);
-* the command bar at the top of the window (`drawCommandBar`), with `barAnchor` and `quickPickRect`,
-  the box of the quick pick that hangs under the command bar.
+* the command bar at the top of the window (`drawCommandBar`), with `barAnchor` and `quickPickRect`.
+  `quickPickRect` is the box of the quick pick under the command bar.
 -/
 
 namespace Ideil.UI

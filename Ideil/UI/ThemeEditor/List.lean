@@ -13,8 +13,8 @@ The rows of the current page in the list column: headings and, for each slot, th
 * its key;
 * its two colors as swatches;
 * where its value comes from;
-* the worst ratio that it is measured at in the scenes (`…` when the pair job runs, `—` for a slot
-  that no scene draws with this theme).
+* the worst ratio that it is measured at in the scenes. It is `…` when the pair job runs, and `—`
+  for a slot that no scene draws with this theme.
 
 The seeds of the Palette page show their color and their ratio against the background.
 
@@ -98,16 +98,16 @@ def marker (s : State) (k : ThemeSlot) : Char :=
     else if (r.linkOf? k).isSome then '=' else if dflt then '▨' else '·'
   | none => if dflt then '▨' else '·'
 
-/-- Where the value of a slot comes from, for the list and the card: the source of the recipe, or
-`preset` before the theme has a recipe (and for an imported theme in the preview). -/
+/-- Where the value of a slot comes from, for the list and the card: the source of the recipe. It is
+`preset` before the theme has a recipe, and for an imported theme in the preview. -/
 def sourceOf (s : State) (k : ThemeSlot) : String :=
   match s.cur.themeEd.recipe?.filter fun _ => s.cur.themeEd.importing?.isNone with
   | some r => r.source r.mode k
   | none => "preset"
 
 /-- The ratio column of a slot: its worst measured ratio with the verdict. It is `…` when the pair
-job runs, `—` when no scene draws the slot with this theme, and empty when it is drawn on no
-measurable pair. -/
+job runs, and `—` when no scene draws the slot with this theme. It is empty when the slot is drawn
+on no measurable pair. -/
 def ratioCol (s : State) (k : ThemeSlot) : String :=
   match cache? s with
   | none => "…"
@@ -132,8 +132,8 @@ def seedColor (s : State) (sd : Seed) : Color :=
 /-- The width of a row's source column, in cells. -/
 def srcW : Nat := 7
 
-/-- The columns of a row in the list column `r`: the width of the key, then the screen columns of
-the swatches, the source and the ratio (the key starts at `r.x + 2`, after the marker). -/
+/-- The columns of a row in list column `r`: the key width, then the screen columns of the swatches,
+the source and the ratio. The key starts at `r.x + 2`, after the marker. -/
 def rowCols (r : Rect) : Nat × Nat × Nat × Nat :=
   let keyW := r.w - min r.w (2 + 3 + srcW + 6 + 1)
   let swX := r.x + 2 + keyW

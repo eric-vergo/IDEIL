@@ -63,14 +63,14 @@ def withoutTick (l : String) : String :=
   if (l.splitOn "✓").length ≤ 1 then l
   else s!"{(l.splitOn ":").headD l}: - (no project settings)"
 
-/-- What the check item reads instead of a `✓` label when the text of the tab is not the text that
-the re-check accepted (an edit and its Undo, a reload). The acceptance was of a different version.
+/-- What the check item reads instead of a `✓` label when the text of the tab is not the accepted
+text. An edit and its Undo, or a reload, cause this. The acceptance was of a different version.
 -/
 def checkTextChanged : String := "check: - (text changed)"
 
-/-- What the check item reads instead of a `✓` label when no finished check of the text of the tab
-by a running engine is on record. The engine checks again, it stopped, or its imports are not
-confirmed now. -/
+/-- What the check item reads instead of a `✓` label when no running engine has a finished check of
+the tab text on record. The engine checks again, it stopped, or its imports are not confirmed now.
+-/
 def checkNotConfirmed : String := "check: - (not confirmed)"
 
 /-- The check label as shown. Two kinds of label state an acceptance:
@@ -349,8 +349,8 @@ def messageRows (full : String) (more : Bool) (short? : Option String) (cols cap
 
 /-- The message line: a transient message, else the diagnostic at the cursor. A long message wraps
 onto up to 3 rows. These rows grow upwards over the editor. They never go over the row of the
-cursor, or over a side bar on the left (the message then wraps right of the side bar). A message
-that does not fit is shown as `messageRows` says: its short form, else cut with `…`. -/
+cursor, or over a side bar on the left. The message then wraps right of the side bar. A message that
+does not fit is shown as `messageRows` says: its short form, else cut with `…`. -/
 def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let th := s.theme
   let cols := l.message.w

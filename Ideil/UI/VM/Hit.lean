@@ -38,9 +38,9 @@ Each pointer question of the frame is a lookup in the map:
 - `pointAt?`: what a pointer at a window point stands for (`none`: a gap between the cards);
 - `cellAt?`: the same, as the grid cell of a mouse event (no cell: the cell immediately outside the
   grid);
-- `actionAt?`: the pixel action of a left press (the chevron of the find widget, the group actions
-  of the tab strips, the overflow button of the panel, the activity bar and the title actions of the
-  side bar);
+- `actionAt?`: the pixel action of a left press. Examples are the chevron of the find widget, the
+  group actions of the tab strips, and the overflow button of the panel. Others are the activity bar
+  and the title actions of the side bar;
 - `frac`: where a point is in its text cell;
 - `targets`, `find?`, `lines`: the named targets (`PxTargets`).
 

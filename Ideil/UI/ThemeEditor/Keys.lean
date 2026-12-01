@@ -17,8 +17,8 @@ Keys when the designer has the focus (before the key map, which never sees them)
 - `t` / `T`: step through the regions of the preview in the order of reading, and the probe line
   follows. `Enter` selects the region that the step reached. `b`: the background of the probed
   element instead of its foreground (or the other channel of the selected slot);
-- `r` resets the slot to its rule, `p` pins or unpins it, `l` links it to the value that it follows
-  (or unlinks it), and `g` goes to that value ("go to source");
+- `r` resets the slot to its rule, and `p` pins or unpins it. `l` links it to the value that it
+  follows (or unlinks it), and `g` goes to that value ("go to source");
 - `f` fixes the worst failing pair of the selected value. It changes only the lightness, never a
   pin, and uses the other side of the surface when its own side cannot reach the target. `a` fixes
   each failing pair on the page in the same way;
@@ -216,7 +216,8 @@ def pickPending (s : State) : State :=
   | none => s
 
 /-- The value that the selection follows: the value drawn where the probed element is drawn in its
-color, else the link of the recipe or of the rule, else the color of the editor for a default color.
+color. Else it is the link of the recipe or of the rule, else the color of the editor for a default
+color.
 -/
 def sourceOfSel? (s : State) : Option Selection :=
   let te := s.cur.themeEd
@@ -293,8 +294,8 @@ def linkSel (s : State) : State × Array Cmd :=
         | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
 
 /-- `f`: on the Check page, fixes the selected failure. On other pages, fixes the worst failure of
-the selected value (`fixFailure`: only the lightness of the ink, on the channel that is really
-drawn, never a pin). -/
+the selected value (`fixFailure`). It changes only the lightness of the ink, on the channel that is
+really drawn, never a pin. -/
 def fixSel (s : State) : State × Array Cmd :=
   if s.cur.themeEd.page == .check then s.fixCheck s.cur.themeEd.checkSel else s.fixSelected
 
@@ -590,8 +591,8 @@ def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := d
 
 /-- The screen row that a pointer at host cell (`col`, `row`) and window point `pt?` stands for in
 the list column. With pixel chrome and the list scrolled by part of a row, it is the drawn row under
-the point (`RowScroll.rowAt`, and the row shown in part under the last whole row is
-`list.y + list.h`). Else it is the row of the cell. -/
+the point (`RowScroll.rowAt`). The row shown in part under the last whole row is `list.y + list.h`.
+Else it is the row of the cell. -/
 def listRowAt (s : State) (rg : Regions) (col row : Nat) (pt? : Option (Nat × Nat))
     (l : Layout) : Nat :=
   let sub := listSub s rg
@@ -607,9 +608,9 @@ def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
   listRowAt s rg m.col m.row m.pt l
 
 /-- `s` after a press on the list of `te` (the designer before the press). The view of the wheel is
-kept where it is drawn when the page stays and no card opened (the pressed row is drawn, and the
-lists of VS Code do not scroll on a press). A card that opens, or a different page, is shown from
-its follow rule (`listTop`). -/
+kept where it is drawn when the page stays and no card opened. The pressed row is drawn, and the
+lists of VS Code do not scroll on a press. A card that opens, or a different page, is shown from its
+follow rule (`listTop`). -/
 def holdListView (s : State) (te : ThemeEditorState) : State :=
   let te' := s.cur.themeEd
   if te.wheelTop?.isNone || te'.page != te.page || (te'.cardOpen && !te.cardOpen) then s else
@@ -771,7 +772,7 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | _, _ => some (s.themeEditorPress m #[])
 
 /-- `AppMsg.themeImported`: an imported VS Code color theme shows in the preview of the designer
-(the designer is first opened, or switched to) until it is accepted or canceled. A file that cannot
+until it is accepted or canceled. The designer is first opened, or switched to. A file that cannot
 be imported gives one message and changes nothing. -/
 def themeImportedMsg (s : State) (p : System.FilePath) (r? : Option (ThemeSpec × ThemeImportReport))
     (err : String) : State × Array Cmd :=

@@ -12,9 +12,9 @@ import Ideil.UI.Panel
 `kick` runs at the end of the step of the reducer (`update`) and in the live resize of the GUI. It
 does nothing unless the active tab is the theme designer. Then it does these tasks:
 
-* When the key of the visible scene is stale, it themes the built scene again, draws it, and decodes
-  it with the value probe (`Paint.valueProbe`, `Paint.decode`). It keeps the previous map when the
-  probe keys did not change (a color edit).
+* When the key of the visible scene is stale, it themes the built scene again and draws it. It
+  decodes it with the value probe (`Paint.valueProbe`, `Paint.decode`). It keeps the previous map
+  when the probe keys did not change (a color edit).
 * When the selection or the keys changed, it draws the reach of the selection. The reach is the
   elements that change when the selection, and the values that follow it through a link, are nudged.
   This is where an edit of the selection shows.
@@ -43,9 +43,10 @@ jobs are these:
   cell rendition under the GUI palette. Else they are terminal pairs. They are kept when their keys
   are current (`pairsMsg`);
 - `runReach` (`AppJob.themeReach`): the reach of the selection, when the step already drew the
-  visible frame again (a color edit, a different scene, a map decoded again). Thus no step pays for
-  both. Until the job answers, the outlines are pending: none are drawn, and never those of a
-  different slot. The reach is kept when it is what the visible cache needs (`reachMsg`).
+  visible frame again. This occurs after a color edit, a different scene, or a map decoded again.
+  Thus no step pays for both. Until the job answers, the outlines are pending: none are drawn, and
+  never those of a different slot. The reach is kept when it is what the visible cache needs
+  (`reachMsg`).
 
 The scenes shown before at the visible size stay parked with their port and cache
 (`ThemeEditorState.parked`). When the designer shows one of these scenes again, it draws the scene
@@ -164,9 +165,9 @@ def reachRecipe? (te : ThemeEditorState) : Option ThemeRecipe :=
 
 /-- The slot channels that an edit of the selection changes. These are its own channels (for a seed,
 each channel that the seed feeds). With the recipe `r?` of the designer, they also include each
-channel that follows one of them through a link of the recipe or of the rules
-(`ThemeRecipe.followers`). Without a recipe (when it is prepared, or for an imported theme in the
-preview), they are only the channels of the selection itself. -/
+channel that follows one of them (`ThemeRecipe.followers`). The link is of the recipe or of the
+rules. Without a recipe (when it is prepared, or for an imported theme in the preview), they are
+only the channels of the selection itself. -/
 def reachChannels (r? : Option ThemeRecipe) (sel : Selection) :
     Array (ThemeSlot × Paint.Channel) :=
   let start := match sel with
@@ -297,9 +298,9 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
         reach := if same then own.reach else none }, moved || !same)
 
 /-- The size that the visible scene is laid out at. In the GUI with pixel chrome, it is the points
-of the preview with the other geometry of the window (with the cell metrics), in focus because a
-scene is frozen. In the terminal, it is the cells of the preview. In other cases, and when the
-preview is hidden, the size is zero. -/
+of the preview with the other geometry of the window (with the cell metrics). It is in focus,
+because a scene is frozen. In the terminal, it is the cells of the preview. In other cases, and when
+the preview is hidden, the size is zero. -/
 def previewSize (s : State) (l : Layout := layout s) : Size :=
   let rg := s.themeRegions l
   match s.frontEnd, s.pxGeom, ThemeEditor.previewPt? s l with
@@ -309,8 +310,8 @@ def previewSize (s : State) (l : Layout := layout s) : Size :=
 
 /-- The second preview of the Pair view, for the designer state `te` of `s`. The key of the visible
 scene of `te` is `key`. The second preview is the scene themed with the other mode of the recipe
-(`ThemeEditor.otherSpec`), which is derived again only where the recipe changed for that mode. The
-same port draws it, so it has the same size. Then it is resolved with the palette of the other mode
+(`ThemeEditor.otherSpec`). That mode is derived again only where the recipe changed for it. The same
+port draws it, so it has the same size. Then it is resolved with the palette of the other mode
 itself, and the terminal keeps its colors.
 
 The preview is kept when its key did not change. There is none without the Pair view, its region,
@@ -448,7 +449,7 @@ def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
     | none => { d with themeEd := te }, #[])
 
 /-- The work of the map job: the scene built for `fe` at `size`, drawn under `sp` and under its
-value probe, and decoded (`Paint.decode`), with the shape digest of the real frame. -/
+value probe. It is decoded (`Paint.decode`), with the shape digest of the real frame. -/
 def runMap (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
     (m : UiMetrics) : Paint.SlotMap × UInt64 :=
   let p := portOf scene size fe m

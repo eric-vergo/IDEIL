@@ -31,8 +31,8 @@ A text row is drawn in one pass over the display map of the line (`State.lineMap
 
 * Text segments are drawn cell by cell, with the decoration layers applied in order. A later layer
   wins.
-* Concealed math spans are drawn as the formula that LeAnTeX laid out (a `FormulaDraw` that the GUI
-  puts over blank cells), or as their Unicode approximation.
+* Concealed math spans are drawn as the formula that LeAnTeX laid out, or as their Unicode
+  approximation. The formula is a `FormulaDraw` that the GUI puts over blank cells.
 
 Display math takes its own block rows below its line (`State.viewRows`).
 -/

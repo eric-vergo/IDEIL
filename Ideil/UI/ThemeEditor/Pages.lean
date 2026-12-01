@@ -18,9 +18,10 @@ A row is a heading, a slot or a seed. On the Check page, a row is one of the two
 a line of information, or the controls of the page.
 
 The counts come from the Check list (`ThemeCheck.failuresOf`). This list has the judged measured
-pairs of each scene below their target, scored again under the edited theme, and the declared pairs
-of the slots that no scene draws. The `✗` count of a page is the number of those whose ink belongs
-to a slot on that page (where Fix acts). It is `none` when the pair job runs (shown as `…`).
+pairs of each scene below their target, scored again under the edited theme. It also has the
+declared pairs of the slots that no scene draws. The `✗` count of a page is the number of those
+whose ink belongs to a slot on that page (where Fix acts). It is `none` when the pair job runs
+(shown as `…`).
 -/
 
 namespace Ideil.UI
@@ -189,9 +190,9 @@ def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
   let ps ← c.pairs
   return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term? high
 
-/-- What the Check list of the active tab is judged from, as a digest: the edited theme, the
-measured pairs and their scores, the front end, the colors of the terminal, and the level of the
-Contrast control. -/
+/-- What the Check list of the active tab is judged from, as a digest. This is the edited theme, the
+measured pairs and their scores, and the front end. It also includes the colors of the terminal and
+the level of the Contrast control. -/
 def failuresKey (s : State) : UInt64 :=
   let te := s.cur.themeEd
   let term? := if s.frontEnd == .terminal then s.termColors? else none
@@ -292,9 +293,9 @@ def noteRows (rp : ThemeCheck.Report) : Array Row := Id.run do
       computed, not judged")
   return out
 
-/-- The rows of the Check page for report `rp?` (`none` when the scenes are measured): the heading
-and the controls, the two lines of each failure (the declared failures under their own heading),
-then the information. -/
+/-- The rows of the Check page for report `rp?` (`none` when the scenes are measured). They are the
+heading and the controls, then the two lines of each failure, then the information. The declared
+failures are under their own heading. -/
 def checkRows (rp? : Option ThemeCheck.Report) (q : String := "") : Array Row :=
   match rp? with
   | none => #[.heading "Contrast check", .controls, .note "The scenes are being measured…"]

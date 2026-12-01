@@ -22,10 +22,10 @@ The toolbar has these items:
 At narrow widths, the toolbar keeps one row. It makes items shorter and drops items in a fixed
 order, and it never cuts a word (`squeezes`).
 
-The pills row has the filter (`/`), then the page pills `1 Palette` … `9 Check`. Each pill has `●N`
-(the slots that the last edit changed on that page) and `✗N` (the contrast problems on that page,
-`…` when the scenes are measured), of the rows that the filter keeps. The labels are full from 94
-columns, short from 70 columns, and `◂ Syntax 3/9 ▸` below that.
+The pills row has the filter (`/`), then the page pills `1 Palette` … `9 Check`. Each pill has `●N`,
+the slots that the last edit changed on that page. It also has `✗N`, the contrast problems on that
+page (`…` when the scenes are measured). Both count the rows that the filter keeps. The labels are
+full from 94 columns, short from 70 columns, and `◂ Syntax 3/9 ▸` below that.
 -/
 
 namespace Ideil.UI
@@ -103,7 +103,7 @@ def termMarks : Array String :=
   #[termMark, "on your terminal's colours", "terminal colours", ""]
 
 /-- The units that a name loses one at a time at narrow widths: its words, with a group in
-parentheses as one unit (`Dark (16 colours)` is `Dark` and `(16 colours)`). -/
+parentheses as one unit. `Dark (16 colours)` is `Dark` and `(16 colours)`. -/
 def nameUnits (n : String) : Array String := Id.run do
   let mut out : Array String := #[]
   let mut cur := ""
@@ -157,8 +157,8 @@ deriving BEq, Repr, Inhabited
 /-- The mode the designer shows (`State.themeEdMode`). -/
 def shownMode (s : State) : ThemeMode := s.themeEdMode
 
-/-- The cells that a header text takes: its length and, in the GUI with pixel chrome, at least what
-the UI font draws it in (12 points, semibold for a control). Thus no drawn text runs into the next
+/-- The cells that a header text takes: its length. In the GUI with pixel chrome, it is at least the
+width in the UI font (12 points, semibold for a control). Thus no drawn text runs into the next
 item. -/
 def partW (s : State) (t : String) (ctl : Bool := false) : Nat :=
   match s.pxGeom with
@@ -246,8 +246,8 @@ def tools (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure) := fail
     Array (Nat × String × Tool) :=
   if importing s then toolsOf false (imp := true) else toolsOf (squeezeFor s w fs?).buttons
 
-/-- The text of the toolbar after the buttons in a row of `w` cells, in parts (`partsAt` at the
-squeeze that fits, `squeezeFor`, or the `importParts` of an imported theme). -/
+/-- The text of the toolbar after the buttons in a row of `w` cells, in parts. This is `partsAt` at
+the squeeze that fits (`squeezeFor`), or the `importParts` of an imported theme. -/
 def toolbarParts (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (String × Option HeaderCtl) :=
@@ -306,8 +306,8 @@ def filterField (s : State) (w : Nat) : Nat × String :=
 /-- The cells at the end of the filter field where a press clears it (its `×`). -/
 def filterClearW (s : State) : Nat := if s.pxGeom.isSome then 4 else 2
 
-/-- The cells of the pills row that the filter field (one cell in from the start of the row, as the
-first button of the toolbar) and its gap take. -/
+/-- The cells of the pills row that the filter field and its gap take. The field is one cell in from
+the start of the row, as the first button of the toolbar. -/
 def filterSpan (s : State) (w : Nat) : Nat := 1 + (filterField s w).1 + 1
 
 /-- The parts of a pill: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…` (empty:

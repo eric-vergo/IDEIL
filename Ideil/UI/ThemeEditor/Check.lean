@@ -17,9 +17,9 @@ The list column shows the heading of the page and its controls: `[q 24-bit]` the
 1. the ratio now and after Fix, with the name of the ink;
 2. the surface, where the pair is seen, and the `[Fix]` button.
 
-A failure that Fix leaves alone tells why on a third line: pinned, no lightness reaches the target
-on that surface, or Fix all cannot meet all the surfaces of the ink at one lightness. A Fix that
-gives a default color its own color says so before it is applied.
+A failure that Fix leaves alone tells why on a third line. It is pinned, or no lightness reaches the
+target on that surface. Or Fix all cannot meet all the surfaces of the ink at one lightness. A Fix
+that gives a default color its own color says so before it is applied.
 
 Under the failures is what is measured but not judged:
 
@@ -157,8 +157,8 @@ namespace State
 
 open Ideil.Core Ideil.Term ThemeEditor ThemeRules ThemePreview
 
-/-- Selects failure `i` of the Check list. The slot of its ink becomes the selection of the designer
-(the preview outlines where it paints), and the preview shows the scene of the failure. -/
+/-- Selects failure `i` of the Check list. The slot of its ink becomes the selection of the
+designer, and the preview outlines where it paints. The preview shows the scene of the failure. -/
 def selectCheck (s : State) (i : Nat) : State :=
   let te := s.cur.themeEd
   match failureAt? te i with

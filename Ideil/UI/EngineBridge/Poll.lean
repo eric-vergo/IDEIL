@@ -479,8 +479,8 @@ structure InputsAsk where
 ends, gave none.
 
 On the same task, the settings of each project in `tokens` are read again (`settingsToken`). Each
-entry has the pool key (`""` for the engine in front), a path of its project, and the number from
-the creation of the engine. The keys whose number is different now are left in
+entry has the pool key (`""` for the engine in front) and a path of its project. It also has the
+number from the creation of the engine. The keys whose number is different now are left in
 `Shared.settingsChanged`, with the number compared. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) : IO Unit := do

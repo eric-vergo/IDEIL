@@ -16,16 +16,16 @@ editor):
 * the tray (seeds and the ladder) along the bottom;
 * the hint row under the tray.
 
-- **Wide** (the preview gets at least `previewMinW × previewMinH` cells, and in the GUI at least
-  `previewMinPt` points of width): list, preview and tray side by side. `v` hides the list column
-  and gives the preview the full width.
+- **Wide**: list, preview and tray side by side. The preview gets at least
+  `previewMinW × previewMinH` cells, and in the GUI at least `previewMinPt` points of width. `v`
+  hides the list column and gives the preview the full width.
 - **Narrow**: the preview is hidden and the list fills the body. `v` swaps the list for the preview
   at the full width, and keeps the probe line and the tray.
 
-- **Pair** (`P`): the preview splits into two of the same size, that of the dark mode on the left
-  and that of the light mode on the right. `preview` is that of the shown mode (the pointer, the
-  probe line and the reach stay on it). `other` is that of the other mode. A preview narrower than
-  two times `pairMinW` shows one mode.
+- **Pair** (`P`): the preview splits into two of the same size. That of the dark mode is on the
+  left, and that of the light mode on the right. `preview` is that of the shown mode (the pointer,
+  the probe line and the reach stay on it). `other` is that of the other mode. A preview narrower
+  than two times `pairMinW` shows one mode.
 
 The row counts are the ones from which `Scene.DesignerFrame` derives the reference preview of the
 GUI (a test keeps the two equal).
@@ -86,9 +86,9 @@ deriving Repr, BEq, Inhabited
 mode. -/
 def pairMinW : Nat := 24
 
-/-- The two previews of the Pair view in the preview rectangle `r`: that of the dark mode on the
-left, and that of the light mode on the right, one cell apart, of the same size. The value is `none`
-when `r` is too narrow. -/
+/-- The two previews of the Pair view in the preview rectangle `r`, one cell apart, of the same
+size. That of the dark mode is on the left, and that of the light mode on the right. The value is
+`none` when `r` is too narrow. -/
 def pairRects (r : Rect) : Option (Rect × Rect) :=
   let hw := (r.w - min r.w 1) / 2
   if hw < pairMinW then none else
@@ -139,8 +139,8 @@ end ThemeEditor
 
 namespace State
 
-/-- The mode that the theme designer shows, for its layout: that of its recipe when the recipe is
-the theme in use, else that of the theme by its editor background. -/
+/-- The mode that the theme designer shows, for its layout. It is that of its recipe when the recipe
+is the theme in use, else that of the theme by its editor background. -/
 def themeEdMode (s : State) : ThemeRules.ThemeMode :=
   let te := s.cur.themeEd
   match te.recipe? with

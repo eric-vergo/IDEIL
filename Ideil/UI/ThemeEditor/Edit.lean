@@ -25,10 +25,10 @@ designer key derives the full theme on the main thread. Edits derive again what 
 and Fix read the spec that the designer holds.
 
 `rederive` derives again only the slots that an edit can reach. These are the slots whose rules use
-the edited seed (or the edited slot itself), closed under what the value of a slot is read from (the
-links of the rule table, the links of the recipe, the surfaces that its text is solved on). A change
-of the background seed or of a control derives all slots again. A test checks the result against a
-full `derive`.
+the edited seed (or the edited slot itself). The set is closed under what the value of a slot is
+read from. This is the links of the rule table, the links of the recipe, and the surfaces that its
+text is solved on. A change of the background seed or of a control derives all slots again. A test
+checks the result against a full `derive`.
 
 Undo and redo keep the theme and its recipe (`ThemeSnap`). Cancel restores the theme that the
 designer opened with.
@@ -128,11 +128,11 @@ def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touc
 
 /-! ### The other mode of a pair -/
 
-/-- What mode `m` of recipe `r` is derived from: the recipe shown in `m`, without what only the
-other mode reads (its overrides, its name) and what derives nothing (pins, the pair and follow
-flags). Two recipes that give mode `m` the same theme compare equal. The background of the other
-mode stays when `m` is not the mode that the seeds were picked in. There, a seed keeps the contrast
-that it has on the background of its own mode. -/
+/-- What mode `m` of recipe `r` is derived from: the recipe shown in `m`. It is without what only
+the other mode reads (its overrides, its name), and without what derives nothing (pins, the pair and
+follow flags). Two recipes that give mode `m` the same theme compare equal. The background of the
+other mode stays when `m` is not the mode that the seeds were picked in. There, a seed keeps the
+contrast that it has on the background of its own mode. -/
 def inputsFor (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
   let o := m.other
   let r := (r.withOverrides o #[]).setName o ""
@@ -178,8 +178,8 @@ def otherSpec (r : ThemeRecipe) (held? : Option (ThemeRecipe × ThemeSpec × The
 
 /-! ### The theme's mode and recipe -/
 
-/-- The mode of a spec: that of its recipe for the presets of IDEiL, else light when the editor
-background is an explicit light color (`ThemeRecipe.modeOfSpec`). -/
+/-- The mode of a spec (`ThemeRecipe.modeOfSpec`): that of its recipe for the presets of IDEiL. Else
+it is light when the editor background is an explicit light color. -/
 def modeOf (sp : ThemeSpec) : ThemeMode :=
   match (ThemeSpec.recipe? sp) with
   | some (_, m) => m
@@ -247,10 +247,10 @@ def queueEdit (s : State) (ed : ThemeRecipe.Edit) (what : String) : State :=
 def themeSnap (s : State) : ThemeSnap := { spec := s.themeSpec, recipe? := s.cur.themeEd.recipe? }
 
 /-- Makes recipe `r'` the theme, live. `r'` is an edit of the recipe `r0` of the designer, and its
-spec in its mode is `sp` with environment `e`. The theme is renamed `<name> (edited)`, the previous
-theme goes on the undo history, and the slots whose style changed are remembered for the `●` counts
-of the page pills. An edit that changes the design but no style (a pin, a link to an equal color) is
-also an undo step of its own. -/
+spec in its mode is `sp` with environment `e`. The theme is renamed `<name> (edited)`, and the
+previous theme goes on the undo history. The slots whose style changed are remembered for the `●`
+counts of the page pills. An edit that changes the design but no style (a pin, a link to an equal
+color) is also an undo step of its own. -/
 def applyDerived (s : State) (r0 r' : ThemeRecipe) (sp : ThemeSpec) (e : ThemeRecipe.Env) :
     State × Array Cmd :=
   let te := s.cur.themeEd
@@ -279,10 +279,9 @@ def applyRecipe (s : State) (r0 r' : ThemeRecipe) (t : Touch) : State × Array C
     | none => deriveAll r'
   s.applyDerived r0 r' sp e
 
-/-- The part of the main thread of a heavier edit `ed` of the recipe of the designer, given the work
-`w` of the recipe job (`ThemeRecipe.work`). The recipe that the job made, and the theme that it
-derived when the shown theme changes, are made the theme live (`applyDerived`, nothing is derived
-here). -/
+/-- The part of the main thread of a heavier edit `ed` of the recipe of the designer. The recipe job
+gave the work `w` (`ThemeRecipe.work`). The recipe that the job made becomes live, with the theme
+that it derived when the shown theme changes (`applyDerived`). Nothing is derived here. -/
 def applyWork (s : State) (ed : ThemeRecipe.Edit) (w : ThemeRecipe.Work) : State × Array Cmd :=
   let shown (s : State) (dflt : Array Cmd) : State × Array Cmd :=
     match w.shown? with
@@ -391,8 +390,8 @@ def setSlotStyle (s : State) (sl : ThemeSlot) (st : Style) : State × Array Cmd 
 def setSeedColor (s : State) (sd : Seed) (c : Rgb) : State × Array Cmd :=
   s.designEdit (.seed sd c) s!"{sd.label} seed"
 
-/-- The color of a seed now: that of the recipe (the last color queued when the recipe is in
-preparation), else that of its anchor slot in the theme. -/
+/-- The color of a seed now: that of the recipe, else that of its anchor slot in the theme. When the
+recipe is in preparation, it is the last color queued. -/
 def seedRgb? (s : State) (sd : Seed) : Option Rgb :=
   let te := s.cur.themeEd
   let queued := te.pending.foldl (init := none) fun acc ed =>
@@ -540,8 +539,8 @@ def workMsg (s : State) (key : UInt64) (w : ThemeRecipe.Work) : State × Array C
 
 /-! ### The contrast control -/
 
-/-- The value of the contrast control now: the last value queued when the recipe is in preparation,
-else that of the recipe, else normal (WCAG AA). -/
+/-- The value of the contrast control now. It is the last value queued when the recipe is in
+preparation, else that of the recipe, else normal (WCAG AA). -/
 def contrastNow (s : State) : Contrast :=
   let te := s.cur.themeEd
   let queued := te.pending.foldl (init := none) fun acc ed =>
@@ -554,7 +553,7 @@ def contrastNow (s : State) : Contrast :=
   | none, none => .normal
 
 /-- The designer checks and fixes against the high targets (`Contrast.high`: text 7, large text and
-marks 4.5), not against those of WCAG AA (text 4.5, large text and marks 3). -/
+marks 4.5). It does not use those of WCAG AA (text 4.5, large text and marks 3). -/
 def contrastHigh (s : State) : Bool := s.contrastNow == .high
 
 /-- The contrast control's name for a value: `Normal` (WCAG AA) or `High` (AAA for text). -/
@@ -596,8 +595,8 @@ def toggleFollow (s : State) : State × Array Cmd :=
     else "No longer following the macOS appearance"
   (if s.cur.themeEd.pending.isEmpty then s.hintMsg what else s, c)
 
-/-- `P` and the Pair control of the tray: the Pair view on or off. When the window has no room for
-the two previews (the preview is hidden, or too narrow for two), the hint row says that a wider
+/-- `P` and the Pair control of the tray: the Pair view on or off. The window can have no room for
+the two previews (the preview is hidden, or too narrow for two). Then the hint row says that a wider
 window is necessary. The view stays on, and it shows after the window is wide enough. -/
 def togglePair (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
@@ -648,9 +647,10 @@ def followSystem (s : State) (light : Bool) (force : Bool := false) : State × A
 
 /-- Preferences: Follow macOS Appearance (GUI), on or off. On the tab of the designer, it is the
 Follow macOS control of the designer (`toggleFollow`: this pair). In other places, the follow starts
-with the pair in use when the theme in use is one (IDEiL Dark or Light, the pair that a designer tab
-holds for it). Else it starts with the themes chosen for each appearance (Dark 2026 and Light 2026
-until one is picked, as VS Code does). The theme for the present appearance is applied immediately.
+with the pair in use when the theme in use is one. This is IDEiL Dark or Light, the pair that a
+designer tab holds for it. Else it starts with the themes chosen for each appearance (Dark 2026 and
+Light 2026 until one is picked, as VS Code does). The theme for the present appearance is applied
+immediately.
 -/
 def followMacCmd (s : State) : State × Array Cmd :=
   if !s.isGui then (s.themeSay "Following the macOS appearance needs the GUI", #[]) else

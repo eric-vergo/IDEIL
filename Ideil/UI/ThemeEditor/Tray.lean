@@ -40,8 +40,8 @@ def chips (w : Nat) : Array (Nat × Nat × Seed) := Id.run do
     x := x + cw
   return out
 
-/-- The Pair control of the tray in a tray of `w` cells: its x offset and label, at the right end of
-the row of the ladder. The value is `none` when the tray is too narrow for it next to the ladder. -/
+/-- The Pair control in a tray of `w` cells: its x offset and label, at the right end of the row of
+the ladder. The value is `none` when the tray is too narrow for it next to the ladder. -/
 def pairCtl (w : Nat) : Option (Nat × String) :=
   let label := "[Pair P]"
   if w < 7 + 6 * Step.all.size + label.length + 2 then none

@@ -16,13 +16,13 @@ The preview shows a built-in scene, drawn by the code of the app itself from the
   cells of the preview empty, and the embed writes the cells of the scene there. The pointer works
   by scene point (`SlotMap.at?`).
 - **Terminal and the GUI drawn in cells**: the cells of the scene are copied into the preview
-  region, and their colors relative to the palette are kept. Thus the palette of the terminal itself
+  region. Their colors relative to the palette are kept. Thus the palette of the terminal itself
   draws them. Where the selection paints (its reach, `Cache.reach`), the cells are underlined, which
   changes no color that is judged. The pointer works by scene cell (`SlotMap.atCell?`).
 - **At a reduced color depth** (`q`, all front ends): the terminal rendition of the scene at that
-  depth (`ThemeEditorState.depthFrame?`) in cells, with the caption "as a 256-colour terminal shows
-  it". In the GUI with pixel chrome, nothing is embedded then, and the preview takes no pointer (its
-  map is that of the composed scene, in points).
+  depth (`ThemeEditorState.depthFrame?`) in cells. Its caption is "as a 256-colour terminal shows
+  it". In the GUI with pixel chrome, nothing is embedded then, and the preview takes no pointer. Its
+  map is that of the composed scene, in points.
 
 The probe line names what paints the element under the probe:
 
@@ -79,9 +79,9 @@ def paintText (p : Paint.Paint) : String :=
   | .pending => s!"drawn as {sourceText p.drawn}"
   | .none => sourceText p.drawn
 
-/-- The selection that a click on mark `mk` makes: the owner of the foreground when it has one, else
-that of the background (`bgSide`: that of the background). Before the owner column is merged, it is
-the slot whose value is drawn. Known sites and constants select nothing. -/
+/-- The selection that a click on mark `mk` makes: the owner of the foreground when it has one. Else
+it is that of the background (`bgSide`: that of the background). Before the owner column is merged,
+it is the slot whose value is drawn. Known sites and constants select nothing. -/
 def pick? (mk : Paint.Mark) (bgSide : Bool := false) : Option Selection :=
   let choose (p : Paint.Paint) : Option Selection :=
     match p.owner with
@@ -90,10 +90,10 @@ def pick? (mk : Paint.Mark) (bgSide : Bool := false) : Option Selection :=
     | _ => none
   if bgSide then choose mk.bg else (mk.fg?.bind choose).orElse fun _ => choose mk.bg
 
-/-- A place in the map `m` (points with tiles, `inPoints`, else cells) where a click names slot
-channel `k`/`ch`, and if it takes `b` (the background under a glyph). The places are those that the
-channel owns: first the centers of their boxes, then each point of them on a 2-point grid (each
-cell). The value is `none` when no element of the scene is of the channel. -/
+/-- A place in the map `m` where a click names slot channel `k`/`ch`, and if it takes `b` (the
+background under a glyph). The map is in points with tiles (`inPoints`), else in cells. The places
+are those that the channel owns: first the centers of their boxes, then each point of them on a
+2-point grid (each cell). The value is `none` when no element of the scene is of the channel. -/
 def clickPlace? (m : Paint.SlotMap) (inPoints : Bool) (k : ThemeSlot) (ch : Paint.Channel) :
     Option ((Nat × Nat) × Bool) := Id.run do
   let want : Selection := .slot k ch
@@ -111,8 +111,9 @@ def clickPlace? (m : Paint.SlotMap) (inPoints : Bool) (k : ThemeSlot) (ch : Pain
       if pick? mk true == some want then return some ((x, y), true)
   return none
 
-/-- The cell rectangle `r` in window points: from the corner of its first cell to that of its last
-cell, plus the whole points of one cell. Thus each point of it stands for one of its cells. -/
+/-- The cell rectangle `r` in window points. It goes from the corner of its first cell to that of
+its last cell, plus the whole points of one cell. Thus each point of it stands for one of its cells.
+-/
 def rectPt (px : PxLayout) (r : Rect) : PxRect :=
   let (x, y) := px.cellPt px.tiles r.x r.y
   if r.w == 0 || r.h == 0 then ⟨x, y, 0, 0⟩ else

@@ -103,7 +103,7 @@ def cardRows (sel : Selection) : Array (Array CardAct) :=
   | .seed _ => #[#[.colour, .close]]
   | .slot .. => #[#[.colour, .reset, .pin], #[.link, .source, .fix]]
 
-/-- The controls at the foot of the card: (row counted from the last row of the card, 0 the last;
+/-- The controls at the foot of the card. Each is (row from the last row of the card, 0 the last;
 column in the card; width in cells; action). The text of the rows is `cardKeys`. The controls are
 its parts, separated by ` · `. -/
 def cardActions (sel : Selection) : Array (Nat × Nat × Nat × CardAct) := Id.run do
@@ -166,8 +166,8 @@ def Comp.row (k : Comp) : Nat := 2 + ((Comp.all.findIdx? (· == k)).getD 0)
 /-- The card's first row of pair lines in the GUI (after the three strips). -/
 def stripRows : Nat := 3
 
-/-- The columns of a strip in a card of width `w`: the first column and width of the strip, then the
-columns of `◂` and `▸` (one cell each, with a cell between). -/
+/-- The columns of a strip in a card of width `w`: the first column and width of the strip. Then
+come the columns of `◂` and `▸` (one cell each, with a cell between). -/
 def stripCols (w : Nat) : Nat × Nat × Nat × Nat :=
   (3, w - min w 16, w - min w 5, w - min w 3)
 
@@ -221,8 +221,8 @@ def cardLines (s : State) : Array String := Id.run do
             out := out.push s!"  {termMark}"
     return out ++ cardKeys te.sel
 
-/-- The rectangle of the card: under the selected row in the list column, over the rows below it
-(`none` when the card is closed or the row is not in view). -/
+/-- The rectangle of the card: under the selected row in the list column, over the rows below it.
+The value is `none` when the card is closed or the row is not in view. -/
 def cardRect? (s : State) (rg : Regions) : Option Rect := do
   if !s.cur.themeEd.cardOpen || rg.list.isEmpty then none
   let y ← selRowY? s rg

@@ -11,8 +11,8 @@ import Ideil.UI.State.Layout
 
 The twin of `VM.Hit.Map` on the cell side (`docs/design/view-models.md`, "Hit testing"). It holds
 the hit rectangles of the cell painters of a frame state, topmost last. Thus the mouse rules of the
-reducer ask what a cell *is* (a find button, the `[×]` of the key reference), and they do not derive
-the geometry of the painters again. The map has only the surfaces on their view models. The other
+reducer ask what a cell *is* (a find button, the `[×]` of the key reference). They do not derive the
+geometry of the painters again. The map has only the surfaces on their view models. The other
 surfaces keep their cell rules (`Layout.hit`, the `buttonAt` of each surface).
 
 `CellMap.of s` builds the map from the layout of the frame. `targetAt? col row` is the topmost

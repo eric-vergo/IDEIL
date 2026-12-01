@@ -28,10 +28,10 @@ The depth frame keeps the shape. Thus each of its elements is attributed by posi
 0 to 15 of the palette are the `terminal.ansi*` colors of the theme. If the terminal reports its own
 colors, these are used. Else the entries are unknown.
 
-An element is labeled "16-colour fallback" when its color is not the quantized value of the slot
-that the 24-bit map names (the 16-color border swap, the `edge` of `Theme.ofSpec`). This work runs
-off the main thread (`AppJob.themeDepth`). The scene of the preview itself at that depth is drawn on
-the step (one render).
+Some elements have a color that is not the quantized value of the slot that the 24-bit map names.
+These are labeled "16-colour fallback" (the 16-color border swap, the `edge` of `Theme.ofSpec`).
+This work runs off the main thread (`AppJob.themeDepth`). The scene of the preview itself at that
+depth is drawn on the step (one render).
 
 **The step** (`kick`) comes after `ThemePreview.kick` at the end of the step of the reducer. When
 the designer is the active tab, the step does these tasks:
