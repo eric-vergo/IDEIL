@@ -10,10 +10,13 @@ import Ideil.Core.Text
 /-!
 # The key reference in cells
 
-The cell painter of the key reference (`VM.Help.HelpVM`; the terminal, and the GUI's canvas under
-the pixel page): a box centred over the window with the status bar kept visible, a `+--+` frame
-(blank cells in the GUI, where `View.decorations` draws a rounded outline), the title row with `[×]`
-at its right, then the rows from `scroll` on.
+The cell painter of the key reference (`VM.Help.HelpVM`). The terminal uses it, and so does the
+canvas of the GUI under the pixel page. It draws these parts:
+
+* a box centered over the window, with the status bar kept visible;
+* a `+--+` frame (blank cells in the GUI, where `View.decorations` draws a rounded outline);
+* the title row with `[×]` at its right;
+* the rows from `scroll` on.
 
 `cells` draws the box and returns its hit rectangles (`cellHits`): the box, the `[×]` cells.
 -/
@@ -22,8 +25,8 @@ namespace Ideil.UI.CellHelp
 
 open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Help
 
-/-- The box in a `cols × rows` grid (the status bar kept visible): as wide as the widest line, as
-high as every line. -/
+/-- The box in a `cols × rows` grid (with the status bar kept visible). It is as wide as the widest
+line, and as high as all the lines. -/
 def rect (vm : HelpVM) (cols rows : Nat) : Rect :=
   let rows := rows - 1
   let wide := vm.rows.foldl (fun m r => max m (listWidth r.line.toList)) (listWidth vm.title.toList)
@@ -31,13 +34,13 @@ def rect (vm : HelpVM) (cols rows : Nat) : Rect :=
   let h := min (vm.rows.size + 3) rows
   ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
 
-/-- The box's hit rectangles in `r`: the box, then `[×]` on the title row (3 cells, with one blank
-cell between it and the right frame). -/
+/-- The hit rectangles of the box in `r`: the box, then `[×]` on the title row. `[×]` is 3 cells,
+with one blank cell between it and the right frame. -/
 def cellHits (r : Rect) : CellHits Target :=
   #[(.box, r), (.close, ⟨r.x + r.w - 5, r.y + 1, 3, 1⟩)]
 
-/-- Draw the reference into its box `r` (`gui`: blank frame cells); returns the hit rectangles. The
-title row stays, the rows scroll by `vm.scroll`. -/
+/-- Draws the reference into its box `r` (`gui`: blank frame cells) and returns the hit rectangles.
+The title row stays, and the rows scroll by `vm.scroll`. -/
 def cells (scr : Screen) (vm : HelpVM) (r : Rect) (th : Theme) (gui : Bool) :
     Screen × CellHits Target :=
   Id.run do

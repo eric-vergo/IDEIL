@@ -8,9 +8,9 @@ import Ideil.Core.Path
 /-!
 # Recovery copy text
 
-A recovery copy (`Ideil.Project.Recovery`) is one unsaved buffer: a header that says what the
-buffer was and where it stood, a blank line, then the buffer's text exactly as a save would write
-it. The header is `key = value` lines after a fixed first line:
+A recovery copy (`Ideil.Project.Recovery`) is one unsaved buffer. It has a header that tells what
+the buffer was and where it was, a blank line, and then the text of the buffer. The text is
+exactly what a save writes. The header is `key = value` lines after a fixed first line:
 
 ```
 IDEiL recovery copy 1
@@ -26,61 +26,71 @@ bytes = 1234
 <1234 bytes of text>
 ```
 
-* `kind`: `file` (a tab of a file, `path` its absolute path), `untitled` (a File ▸ New File tab
-  never saved, `path` its tab name, `untitled-2.lean`) or `scratch` (the scratchpad's input line,
-  no `path`).
-* `root`: the workspace root the buffer was open in (absolute; empty: no folder). A start, or an
-  Open Folder, restores the copies of its root.
-* `time`: when the copy was written, in seconds since 1970 (the notice's "from when").
-* `mtime`: the file's modification time when its tab last loaded or saved it (`none`: there was
-  no file), so a file changed on disk since is noticed.
-* `tab`: the editor group (0 left, 1 right) and the tab's index in it; `cursor`: line and column.
-* `bytes`: the text's length in bytes.
+* `kind`: one of these values:
+  * `file`: a tab of a file, and `path` is its absolute path;
+  * `untitled`: a File ▸ New File tab that was never saved, and `path` is its tab name
+    (`untitled-2.lean`);
+  * `scratch`: the input line of the scratchpad, with no `path`.
+* `root`: the workspace root that the buffer was open in (absolute; empty: no folder). A start, or
+  an Open Folder, restores the copies of its root.
+* `time`: when the copy was written, in seconds since 1970 (the "from when" of the notice).
+* `mtime`: the modification time of the file when its tab last loaded or saved it (`none`: there
+  was no file). Thus IDEiL sees a file that changed on disk after that time.
+* `tab`: the editor group (0 left, 1 right) and the index of the tab in it.
+* `cursor`: line and column.
+* `bytes`: the length of the text in bytes.
 
-**Reading a copy back.** A copy is untrusted input: it may be damaged by a crash of the machine,
-or edited or planted by hand. `decode` refuses, with one reason, a copy that does not start with
-the first line, whose header is longer than `maxHeaderBytes` or not UTF-8, that has an unknown
-`kind`, a key twice, a number that is not one, a path that is not absolute and normalised or that
-holds a control character, a root that is neither empty nor such a path, a text of another length
-than `bytes` or longer than `maxTextBytes`, or a text that is not UTF-8. Unknown keys are skipped,
-so a later IDEiL may add some. Both directions are pure; `decode (encode b) = .ok b` for every `b`
-that `valid` accepts and whose numbers `fits` (at most `maxDigits` digits each); `encode` of a copy
-with a longer number gives a text `decode` refuses (the fuzz target `recovery-copy` checks both).
-The shell reads every copy back after writing it (`Recovery.writeChecked`), so a copy that would be
-refused is never counted as kept.
+**Read a copy back.** A copy is untrusted input. A crash of the machine can damage it, or a person
+can edit it or put it there by hand. `decode` refuses a copy, with one reason, if one of these is
+true:
+
+* it does not start with the first line;
+* its header is longer than `maxHeaderBytes`, or is not UTF-8;
+* it has an unknown `kind`, or a key two times;
+* a number is not a number;
+* a path is not absolute and normalized, or holds a control character;
+* a root is not empty and is not such a path;
+* the text has a length different from `bytes`, or is longer than `maxTextBytes`;
+* the text is not UTF-8.
+
+`decode` skips unknown keys, so a later IDEiL can add some. Both directions are pure. For each `b`
+that `valid` accepts and whose numbers `fits` (at most `maxDigits` digits each),
+`decode (encode b) = .ok b`. `encode` of a copy with a longer number gives a text that `decode`
+refuses. The fuzz target `recovery-copy` checks both. The shell reads each copy back after it
+writes it (`Recovery.writeChecked`). Thus IDEiL never counts a copy as kept if `decode` refuses it.
 -/
 
 namespace Ideil.UI
 
 /-- What a recovery copy holds. -/
 inductive BackupKind where
-  /-- A file's tab. -/
+  /-- The tab of a file. -/
   | file
   /-- A File ▸ New File tab that was never saved. -/
   | untitled
-  /-- The scratchpad's input line. -/
+  /-- The input line of the scratchpad. -/
   | scratch
 deriving Repr, BEq, Inhabited
 
-/-- A recovery copy: the buffer's text and where it stood. -/
+/-- A recovery copy: the text of the buffer and where it was. -/
 structure Backup where
   /-- What the copy holds. -/
   kind : BackupKind
-  /-- A file's absolute path, an untitled tab's name, `""` for the scratchpad. -/
+  /-- The absolute path of a file, the name of an untitled tab, or `""` for the scratchpad. -/
   path : String := ""
-  /-- The workspace root the buffer was open in (`""`: none). -/
+  /-- The workspace root that the buffer was open in (`""`: none). -/
   root : String := ""
   /-- When the copy was written, in seconds since 1970. -/
   time : Nat := 0
-  /-- The file's modification time when its tab last loaded or saved it (`none`: no file). -/
+  /-- The modification time of the file when its tab last loaded or saved it (`none`: no file). -/
   mtime : Option (Nat × Nat) := none
   /-- The editor group (0 left, 1 right). -/
   group : Nat := 0
-  /-- The tab's index in its group. -/
+  /-- The index of the tab in its group. -/
   index : Nat := 0
-  /-- The cursor's line (0-based). -/
+  /-- The line of the cursor (0-based). -/
   line : Nat := 0
-  /-- The cursor's codepoint column (0-based). -/
+  /-- The codepoint column of the cursor (0-based). -/
   col : Nat := 0
   /-- The text, as a save writes it. -/
   text : String := ""
@@ -88,13 +98,13 @@ deriving Repr, BEq, Inhabited
 
 namespace Backup
 
-/-- The first line of every copy. -/
+/-- The first line of each copy. -/
 def magic : String := "IDEiL recovery copy 1"
 
-/-- The longest header read (bytes, the blank line included). -/
+/-- The longest header that `decode` reads (bytes, with the blank line). -/
 def maxHeaderBytes : Nat := 16384
 
-/-- The longest text a copy holds (bytes); a larger buffer gets no copy. -/
+/-- The longest text that a copy holds (bytes). A larger buffer gets no copy. -/
 def maxTextBytes : Nat := 128 * 1024 * 1024
 
 /-- The longest path or root (bytes). -/
@@ -103,27 +113,28 @@ def maxPathBytes : Nat := 4096
 /-- The longest number in a header (digits). -/
 def maxDigits : Nat := 20
 
-/-- `kind`'s word in the header. -/
+/-- The word for `kind` in the header. -/
 def kindName : BackupKind → String
   | .file => "file" | .untitled => "untitled" | .scratch => "scratch"
 
-/-- The kind a header names (`kindName`'s inverse). -/
+/-- The kind that a header names (the inverse of `kindName`). -/
 def kindOf? : String → Option BackupKind
   | "file" => some .file | "untitled" => some .untitled | "scratch" => some .scratch
   | _ => none
 
-/-- A character a header value may not hold: C0, DEL, C1, the line and paragraph separators. -/
+/-- A character that a header value must not hold: C0, DEL, C1, the line and paragraph separators.
+-/
 def badChar (c : Char) : Bool :=
   c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0) || c.toNat == 0x2028 || c.toNat == 0x2029
 
-/-- An absolute, normalised path of at most `maxPathBytes` bytes without `badChar`s or blanks at
-its ends. -/
+/-- An absolute, normalized path of at most `maxPathBytes` bytes, with no `badChar`s and no blanks
+at its ends. -/
 def goodAbsPath (p : String) : Bool :=
   p.startsWith "/" && p.trimAscii.toString == p && p.utf8ByteSize ≤ maxPathBytes &&
     !p.any badChar &&
     (Ideil.Core.Path.normPath p).toString == p
 
-/-- Why `p` is not a `goodAbsPath`, as a message says it (`""` when it is one). -/
+/-- Why `p` is not a `goodAbsPath`, as a message tells it (`""` when it is one). -/
 def pathTrouble (p : String) : String :=
   if !p.startsWith "/" then "its path is not absolute"
   else if p.trimAscii.toString != p then "its path begins or ends with a blank"
@@ -132,15 +143,19 @@ def pathTrouble (p : String) : String :=
   else if (Ideil.Core.Path.normPath p).toString != p then "its path is not normalised"
   else ""
 
-/-- An untitled tab's name: one path component of at most 255 bytes without `badChar`s or blanks
-at its ends, not `.` or `..`. -/
+/-- The name of an untitled tab. It is one path component of at most 255 bytes, with no `badChar`s
+and no blanks at its ends. It is not `.` or `..`. -/
 def goodTabName (n : String) : Bool :=
   !n.isEmpty && n.trimAscii.toString == n && n.utf8ByteSize ≤ 255 && !n.any badChar &&
     !n.any (· == '/') && n != "." &&
     n != ".."
 
-/-- Whether `b` can be written and read back: its path fits its kind, its root is empty or a
-good absolute path, the group is 0 or 1 and the text at most `maxTextBytes` bytes. -/
+/-- `b` can be written and read back. These conditions are true:
+
+* its path agrees with its kind;
+* its root is empty or a good absolute path;
+* the group is 0 or 1;
+* the text is at most `maxTextBytes` bytes. -/
 def valid (b : Backup) : Bool :=
   let pathOk := match b.kind with
     | .file => goodAbsPath b.path
@@ -149,14 +164,14 @@ def valid (b : Backup) : Bool :=
   pathOk && (b.root.isEmpty || goodAbsPath b.root) && b.group ≤ 1 &&
     b.text.utf8ByteSize ≤ maxTextBytes
 
-/-- Whether every number of `b` (the time, the modification time, the tab and the cursor) has at
-most `maxDigits` digits, the longest a header number is read with (`num?`). -/
+/-- Each number of `b` (the time, the modification time, the tab and the cursor) has at most
+`maxDigits` digits. This is the longest number that `num?` reads in a header. -/
 def fits (b : Backup) : Bool :=
   let ok (n : Nat) := n < 10 ^ maxDigits
   ok b.time && ok b.index && ok b.line && ok b.col &&
     (b.mtime.all fun (s, n) => ok s && ok n)
 
-/-- The header's lines (`magic` first), without the blank line. -/
+/-- The lines of the header (`magic` first), without the blank line. -/
 def headerLines (b : Backup) : Array String :=
   #[magic, s!"kind = {kindName b.kind}"] ++
   (if b.path.isEmpty then #[] else #[s!"path = {b.path}"]) ++
@@ -168,14 +183,14 @@ def headerLines (b : Backup) : Array String :=
 def headerFor (b : Backup) (n : Nat) : String :=
   "\n".intercalate (b.headerLines.push s!"bytes = {n}").toList ++ "\n\n"
 
-/-- The copy's whole text: `headerFor` and the text. -/
+/-- The full text of the copy: `headerFor` and the text. -/
 def encode (b : Backup) : String := b.headerFor b.text.utf8ByteSize ++ b.text
 
 /-- A header number: at most `maxDigits` ASCII digits. -/
 def num? (s : String) : Option Nat :=
   if s.isEmpty || s.length > maxDigits || !s.all Char.isDigit then none else s.toNat?
 
-/-- Two header numbers separated by one space. -/
+/-- Two header numbers with one space between them. -/
 def pair? (s : String) : Option (Nat × Nat) :=
   match s.splitOn " " with
   | [a, b] => do return (← num? a, ← num? b)
@@ -188,7 +203,7 @@ def headerEnd? (b : ByteArray) (lim : Nat) : Option Nat := Id.run do
     if i + 1 < b.size && b[i]! == 10 && b[i + 1]! == 10 then return some i
   return none
 
-/-- What the header's keys set, before the text is read. -/
+/-- The values that the keys of the header set, before `decode` reads the text. -/
 structure Head where
   /-- `kind`. -/
   kind : Option BackupKind := none
@@ -207,8 +222,8 @@ structure Head where
   /-- `bytes`. -/
   bytes : Option Nat := none
 
-/-- Read one header line into `h`; `.error` for a line that is not `key = value`, a key seen
-twice or a bad value. -/
+/-- Reads one header line into `h`. It gives `.error` for a line that is not `key = value`, for a
+key that it saw before, or for a bad value. -/
 def readLine (h : Head) (l : String) : Except String Head := do
   let some (k, v) := Ideil.Core.KeyValue.splitKV? l | throw s!"a header line without `=`"
   let once {α} (o : Option α) (x? : Option α) (set : α → Head) : Except String Head :=
@@ -255,10 +270,17 @@ def decode (raw : ByteArray) : Except String Backup := do
   unless group ≤ 1 do throw "a bad `tab`"
   return b
 
-/-- The workspace root a copy's header names (`""`: none), read from the copy's first bytes `raw`
-(at least its header and blank line, at most `maxHeaderBytes` of them are looked at), or why the
-header is refused, as `decode` would refuse it: no blank line within the limit, not UTF-8, not the
-first line, a bad line. A start reads only this much of a copy of another workspace. -/
+/-- The workspace root that the header of a copy names (`""`: none). It reads it from the first
+bytes `raw` of the copy. `raw` holds at least the header and the blank line, and the function
+examines at most `maxHeaderBytes` of them. Else it gives why the header is refused, as `decode`
+refuses it:
+
+* no blank line in the limit;
+* not UTF-8;
+* not the first line;
+* a bad line.
+
+A start reads only this part of a copy of a different workspace. -/
 def headerRoot (raw : ByteArray) : Except String String := do
   let some e := headerEnd? raw maxHeaderBytes | throw "no header"
   let some head := String.fromUTF8? (raw.extract 0 e) | throw "a header that is not UTF-8"
@@ -267,7 +289,7 @@ def headerRoot (raw : ByteArray) : Except String String := do
   let h ← (ls.extract 1 ls.size).foldlM readLine {}
   return h.root.getD ""
 
-/-- `decode` of a string's bytes. -/
+/-- `decode` of the bytes of a string. -/
 def ofText (t : String) : Except String Backup := decode t.toUTF8
 
 end Backup
@@ -276,15 +298,15 @@ end Backup
 structure RestoreItem where
   /-- The copy. -/
   backup : Backup
-  /-- Where the copy is kept. -/
+  /-- Where IDEiL keeps the copy. -/
   copy : String
-  /-- A file copy's file as it is on disk now (`none`: gone, or not readable as text). -/
+  /-- The file of a file copy as it is on disk now (`none`: gone, or not readable as text). -/
   disk : Option String := none
-  /-- That file's modification time now (`none`: gone). -/
+  /-- The modification time of that file now (`none`: gone). -/
   diskMtime : Option (Nat × Nat) := none
-  /-- When the copy was written, as the notice says it (`14:32`, `12 Nov 14:32`). -/
+  /-- When the copy was written, as the notice tells it (`14:32`, `12 Nov 14:32`). -/
   stamp : String := ""
-  /-- The copy is in the per-user temporary folder (a restart of the machine empties it). -/
+  /-- The copy is in the temporary folder of the user (a restart of the machine empties it). -/
   temp : Bool := false
 deriving Repr, BEq, Inhabited
 

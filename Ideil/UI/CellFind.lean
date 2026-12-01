@@ -7,11 +7,11 @@ import Ideil.UI.VM.Find
 /-!
 # The find bar in cells
 
-The cell painter of the find bar (`VM.Find.FindVM`; the terminal, and the GUI's canvas under the
-pixel widget): one or two rows right above the message line (`Layout.find`), the label column
-(` Find:`, ` Replace:`), the field, the count and a hint, and the buttons right-aligned one cell
-from the edge. The right part shortens first: the hint, then the count. On a bar too narrow for the
-buttons the hints name the keys instead.
+The cell painter of the find bar (`VM.Find.FindVM`). The terminal uses it, and so does the canvas
+of the GUI under the pixel widget. The bar is one or two rows immediately above the message line
+(`Layout.find`). It has the label column (` Find:`, ` Replace:`), the field, the count and a hint.
+The buttons are right-aligned one cell from the edge. The right part becomes shorter first: the
+hint, then the count. On a bar that is too narrow for the buttons, the hints name the keys instead.
 
 ```
 | Find:    query                       3/12  Ctrl-F replace [↑] [↓] [Aa] [ab] [.*] [×] |
@@ -26,18 +26,19 @@ namespace Ideil.UI.CellFind
 
 open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Find
 
-/-- Label column width (` Replace: `). -/
+/-- The width of the label column (` Replace: `). -/
 def labelW : Nat := 10
 
-/-- Width of a row of buttons (one space between them). -/
+/-- The width of a row of buttons (one space between them). -/
 def buttonsW (bs : Array ButtonVM) : Nat :=
   bs.foldl (fun n b => n + listWidth b.label.toList) 0 + (bs.size - min bs.size 1)
 
-/-- Whether a bar `w` cells wide has room for a row of buttons `bw` cells wide. -/
+/-- A bar `w` cells wide has space for a row of buttons `bw` cells wide. -/
 private def fits (bw w : Nat) : Bool := labelW + 8 + bw + 2 ≤ w
 
-/-- The bar's hit rectangles in `rc`: the box, the find row, the replace row (when shown), then each
-button's cells (right-aligned one cell from the edge; none on a row too narrow for them). -/
+/-- The hit rectangles of the bar in `rc`. They are the box, the find row, the replace row (when
+shown), then the cells of each button. The buttons are right-aligned one cell from the edge, and a
+row that is too narrow for them has none. -/
 def cellHits (vm : FindVM) (rc : Rect) : CellHits Target := Id.run do
   if rc.isEmpty then return #[]
   let mut out : CellHits Target := #[(.box, rc), (.input, { rc with h := 1 })]
@@ -55,15 +56,15 @@ def cellHits (vm : FindVM) (rc : Rect) : CellHits Target := Id.run do
       x := x + w + 1
   return out
 
-/-- Whether a bar `w` cells wide shows the match count `count` (the reducer then leaves it off the
-message line). -/
+/-- A bar `w` cells wide shows the match count `count`. The reducer then does not put the count on
+the message line. -/
 def showsCount (count : String) (w : Nat) : Bool :=
   let bw := buttonsW (VM.Find.buttonTable.filter (!·.replaceRow))
   let bw := if fits bw w then bw + 1 else 0
   count.length + 12 + bw ≤ w - min w labelW
 
-/-- Draw the bar into `rc` (one or two rows): the screen, the cursor cell when the bar has the keys,
-and the hit rectangles (`cellHits`). -/
+/-- Draws the bar into `rc` (one or two rows). It returns the screen, the cursor cell when the bar
+has the keys, and the hit rectangles (`cellHits`). -/
 def cells (scr : Screen) (vm : FindVM) (rc : Rect) (th : Theme) :
     Screen × Option (Nat × Nat) × CellHits Target := Id.run do
   if rc.isEmpty then return (scr, none, #[])

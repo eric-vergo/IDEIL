@@ -4,15 +4,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Blueprint freshness: the reducer's data
+# Blueprint freshness: the data of the reducer
 
-What the pure reducer keeps about whether the built blueprint site is up to date. The
-fingerprint itself (hashing the sources, the cache file) is `Ideil/Project/BlueprintCache.lean`;
-the reducer only asks (`AppJob.blueprintCheck`) and hears a `BlueprintVerdict` back
-(`AppMsg.blueprintChecked`), and the engine bridge reports each finished blueprint build
-(`BlueprintFinished`: exit code, the pages whose bytes changed). The behaviour is in
-`Ideil/UI/RunBlueprintFresh.lean`; this file holds the types and the pure debounce / queue rules
-(time injected: the reducer's `nowMs`), so `State` can hold them and the tests can drive them.
+What the pure reducer keeps about the freshness of the built blueprint site, that is, if the site
+is up to date. `Ideil/Project/BlueprintCache.lean` holds the fingerprint itself (the hashes of the
+sources, the cache file). The reducer only asks (`AppJob.blueprintCheck`) and gets a
+`BlueprintVerdict` back (`AppMsg.blueprintChecked`). The engine bridge reports each finished
+blueprint build (`BlueprintFinished`: exit code, the pages whose bytes changed).
+
+The behavior is in `Ideil/UI/RunBlueprintFresh.lean`. This file holds the types and the pure rules
+for the debounce and the queue. The time comes in as an argument (the `nowMs` of the reducer), so
+`State` can hold the rules and the tests can drive them.
 
 ## References
 
@@ -23,36 +25,39 @@ namespace Ideil.UI
 
 /-- What a freshness check found (`Project.BlueprintCache.check`). -/
 inductive BlueprintVerdict where
-  /-- No built site (`<outDir>/index.html` missing). -/
+  /-- There is no built site (`<outDir>/index.html` is missing). -/
   | missing
-  /-- The site was built from the current inputs. `adopted`: there was no record of IDEiL's
-  own build, but the site is newer than every input (built outside IDEiL), so it was taken. -/
+  /-- The site was built from the current inputs. `adopted`: there was no record of a build by
+  IDEiL, but the site is newer than each input (built outside IDEiL), so IDEiL accepted it. -/
   | fresh (adopted : Bool)
-  /-- Inputs changed since the site was built: the chapter modules affected (`all`: a global
-  input changed, or nothing is known about the build), and why in a few words. -/
+  /-- Inputs changed after the site was built. It gives the affected chapter modules (`all`: a
+  global input changed, or nothing is known about the build), and why, in a few words. -/
   | stale (chapters : Array String) (all : Bool) (why : String)
-  /-- The check itself failed (no workspace, unreadable files): treated as unknown. -/
+  /-- The check itself failed (no workspace, files that IDEiL cannot read). IDEiL treats this
+  verdict as unknown. -/
   | failed (err : String)
 deriving Repr, BEq, Inhabited
 
-/-- Why a check was asked: what its verdict leads to (`RunBlueprintFresh.checkedMsg`). -/
+/-- Why IDEiL asked for a check: what its verdict leads to (`RunBlueprintFresh.checkedMsg`). -/
 inductive CheckWhy where
-  /-- Blueprint: Open (and the other site opens): the site is already being shown; stale →
-  a background rebuild. -/
+  /-- Blueprint: Open (and the other site opens). The site is already shown, and a stale verdict
+  starts a rebuild in the background. -/
   | opened
-  /-- Rebuild on save (debounced) or after a build that had a save queued: stale → rebuild. -/
+  /-- A rebuild on save (with a debounce), or after a build that had a save in the queue. A stale
+  verdict starts a rebuild. -/
   | auto
 deriving Repr, BEq, Inhabited
 
-/-- Whether the blueprint site shown is up to date (`BlueprintState.freshness`; the status item,
-the banner on the blueprint tabs). -/
+/-- If the blueprint site that IDEiL shows is up to date (`BlueprintState.freshness`; the status
+item, the banner on the blueprint tabs). -/
 inductive Freshness where
-  /-- No verdict: none yet, the check failed, or no site is built. Shown as "freshness unknown"
-  (the status item, a `?` badge, the banner), never as `fresh` is. -/
+  /-- No verdict: there is none yet, the check failed, or no site is built. IDEiL shows it as
+  "freshness unknown" (the status item, a `?` badge, the banner), and never as it shows `fresh`.
+  -/
   | unknown
   /-- The site was built from the current inputs. -/
   | fresh
-  /-- Inputs changed since the build: the chapter modules affected. -/
+  /-- Inputs changed after the build: the affected chapter modules. -/
   | stale (chapters : Array String)
   /-- A rebuild runs (the last stale chapters stay in `BpAuto.stale`). -/
   | building
@@ -60,61 +65,66 @@ deriving Repr, BEq, Inhabited
 
 /-- A finished blueprint build as the engine bridge saw it (`BlueprintUpdate.finished?`). -/
 structure BlueprintFinished where
-  /-- Counts the bridge's blueprint runs (the reducer acts once per run). -/
+  /-- Counts the blueprint runs of the bridge (the reducer acts one time for each run). -/
   seq : Nat
-  /-- The build's exit code (0: success). -/
+  /-- The exit code of the build (0: success). -/
   exit : UInt32
   /-- Site pages (relative to the site directory, `Ch/index.html`) whose bytes changed, or that
-  were added or removed, between the build's start and its end. -/
+  were added or removed, between the start and the end of the build. -/
   pages : Array String := #[]
-  /-- The fingerprint taken at the build's start was recorded as the site's (exit 0). -/
+  /-- The fingerprint taken at the start of the build was recorded as the fingerprint of the site
+  (exit 0). -/
   committed : Bool := false
-  /-- No `vbp` ran: Blueprint: Build found the site up to date (the fingerprint matched). -/
+  /-- No `vbp` ran: Blueprint: Build found that the site is up to date (the fingerprint agreed). -/
   skipped : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- Rebuild-on-save and build-queue bookkeeping (pure). -/
+/-- The records for the rebuild on save and for the build queue (pure). -/
 structure BpAuto where
-  /-- The `blueprintAutoRebuild` setting (UI config; default on). -/
+  /-- The `blueprintAutoRebuild` setting (UI config; the default is on). -/
   enabled : Bool := true
-  /-- A save was seen: check (and rebuild when stale) at this `nowMs` (2 s after the last save). -/
+  /-- A save occurred: check (and rebuild when stale) at this `nowMs` (2 s after the last save). -/
   due? : Option Nat := none
-  /-- A check was wanted while a build ran: check again when it ends (one queued, never two). -/
+  /-- A check was wanted while a build ran. Check again when the build ends (one check in the queue,
+  never two). -/
   queued : Bool := false
-  /-- Rebuild (force) while a build ran: build again when it ends. -/
+  /-- Rebuild (force) was asked for while a build ran. Build again when the build ends. -/
   queuedForce : Bool := false
-  /-- A check is out (its verdict not back yet). -/
+  /-- A check is out, and its verdict is not back yet. -/
   checking : Bool := false
-  /-- The last `BlueprintFinished.seq` acted on. -/
+  /-- The last `BlueprintFinished.seq` that the rules acted on. -/
   seenSeq : Nat := 0
-  /-- The chapters of the last stale verdict (shown while rebuilding). -/
+  /-- The chapters of the last stale verdict (shown during the rebuild). -/
   stale : Array String := #[]
-  /-- The last stale verdict affected every chapter. -/
+  /-- The last stale verdict affected each chapter. -/
   allStale : Bool := false
-  /-- The last rebuild failed with this exit code (the site shown is older than the sources). -/
+  /-- The last rebuild failed with this exit code (the site that IDEiL shows is older than the
+  sources). -/
   failedExit? : Option UInt32 := none
-  /-- The current build was started by the freshness rules in the background (no Build panel
-  pop-up). -/
+  /-- The freshness rules started the current build in the background (the Build panel does not
+  open). -/
   background : Bool := false
-  /-- Web tabs reloaded after a build whose scroll position is restored on their next load. -/
+  /-- Web tabs reloaded after a build. IDEiL restores their scroll position on their next load. -/
   restore : Array Nat := #[]
-  /-- The last `.lean` document a `prepare` hint was sent to the blueprint session for (one per
-  switch of the active document; a finished build clears it). -/
+  /-- The last `.lean` document for which IDEiL sent a `prepare` hint to the blueprint session (one
+  for each change of the active document; a finished build clears it). -/
   preparedPath : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace BpAuto
 
-/-- The rebuild-on-save debounce. -/
+/-- The debounce of the rebuild on save. -/
 def debounceMs : Nat := 2000
 
-/-- A save happened at `now` (`relevant`: a file that can feed the blueprint, `.lean` or a Lake
-file): the check is (re)scheduled `debounceMs` later. Off: nothing. -/
+/-- A save occurred at `now` (`relevant`: a file that can feed the blueprint, `.lean` or a Lake
+file). The check is scheduled again `debounceMs` later. When the setting is off, nothing changes.
+-/
 def noteSave (a : BpAuto) (now : Nat) (relevant : Bool) : BpAuto :=
   if a.enabled && relevant then { a with due? := some (now + debounceMs) } else a
 
-/-- The tick at `now`: `true` when the debounced check fires now. While a build runs (or a check
-is out) the due check becomes the queued one (`queued`), run when the build ends. -/
+/-- The tick at `now`. It gives `true` when the check with the debounce must start now. While a
+build runs (or a check is out), the due check goes into the queue (`queued`). It runs when the
+build ends. -/
 def tick (a : BpAuto) (now : Nat) (building : Bool) : BpAuto × Bool :=
   match a.due? with
   | none => (a, false)
@@ -125,15 +135,15 @@ def tick (a : BpAuto) (now : Nat) (building : Bool) : BpAuto × Bool :=
 
 /-- What to do when a build ended. -/
 inductive AfterBuild where
-  /-- Nothing was queued. -/
+  /-- There was nothing in the queue. -/
   | nothing
   /-- A save came in during the build: check again (and rebuild when stale). -/
   | check
-  /-- Rebuild (force) was asked during the build. -/
+  /-- Rebuild (force) was asked for during the build. -/
   | force
 deriving Repr, BEq, Inhabited
 
-/-- The build ended (`cancelled`: by Build: Cancel, which also drops the queue). -/
+/-- The build ended (`cancelled`: by Build: Cancel, which also clears the queue). -/
 def buildEnded (a : BpAuto) (cancelled : Bool) : BpAuto × AfterBuild :=
   let a' := { a with queued := false, queuedForce := false, background := false }
   if cancelled then (a', .nothing)
@@ -146,38 +156,39 @@ end BpAuto
 /-- The short name of a chapter module (`Chapters.Cayley` → `Cayley`). -/
 def chapterShort (m : String) : String := (m.splitOn ".").getLastD m
 
-/-- `Cayley, Main`, at most `n` names then `+k`; `all` when every chapter is affected. -/
+/-- `Cayley, Main`, at most `n` names and then `+k`. It gives `all` when each chapter is affected.
+-/
 def staleLabel (chapters : Array String) (all : Bool) (n : Nat := 2) : String :=
   if all || chapters.isEmpty then "all" else
   let names := chapters.map chapterShort
   let shown := ", ".intercalate (names.extract 0 n).toList
   if names.size > n then s!"{shown} +{names.size - n}" else shown
 
-/-- Why a generated site is out of date (`Ideil.Project.CodeSite.check`), as data: whether such a
-site may be served is decided from the constructor (`SiteStale.unserved`), never from its words. -/
+/-- Why a generated site is out of date (`Ideil.Project.CodeSite.check`), as data. The constructor
+decides if IDEiL can serve such a site (`SiteStale.unserved`), never its words. -/
 inductive SiteStale where
-  /-- No cache folder for the project's site. -/
+  /-- There is no cache folder for the site of the project. -/
   | noFolder
   /-- No site was generated yet. -/
   | notGenerated
-  /-- The site has no record of the generation that wrote it (or one of another format). -/
+  /-- The site has no record of the generation that wrote it (or a record of a different format). -/
   | noRecord
-  /-- The set of the project's built modules changed. -/
+  /-- The set of the built modules of the project changed. -/
   | modulesChanged
-  /-- Modules were built again (`names`: up to three, and how many more). -/
+  /-- Modules were built again (`names`: up to three, and the number of the others). -/
   | rebuilt (names : String)
-  /-- The README, the licence or the Lean files changed. -/
+  /-- The README, the license or the Lean files changed. -/
   | inputsChanged
-  /-- A file the informal statements were read from changed (`file`: its name). -/
+  /-- A file that the informal statements were read from changed (`file`: its name). -/
   | statementsChanged (file : String)
-  /-- Another generator wrote the site (an update of the app, the project's VersoBlueprint
-  rebuilt). -/
+  /-- A different generator wrote the site (an update of the app, or a rebuild of the VersoBlueprint
+  of the project). -/
   | generatorChanged
   /-- The check itself failed (`why`). -/
   | checkFailed (why : String)
 deriving Repr, BEq, Inhabited
 
-/-- The words of a stale site's reason, as the message and the banner say them. -/
+/-- The words of the reason of a stale site, as the message and the banner tell them. -/
 def SiteStale.text : SiteStale → String
   | .noFolder => "no cache folder"
   | .notGenerated => "not generated yet"
@@ -189,45 +200,61 @@ def SiteStale.text : SiteStale → String
   | .generatorChanged => "the site generator changed"
   | .checkFailed why => why
 
-/-- Whether a site out of date for this reason is shown only after it is generated again: one
-without a record, or one another generator wrote. Such a site's words, marks and colours come from
-a generator whose rules for "proved" may not be the current one's (an earlier generator's kernel
-replay), so it is not served while the new generation runs; any other stale site is. -/
+/-- A site that is out of date for this reason is shown only after it is generated again. This is
+a site without a record, or a site that a different generator wrote. The words, marks and colors
+of such a site come from a generator whose rules for "proved" can be different from the rules of
+the current generator (the kernel replay of an earlier generator). Thus IDEiL does not serve it
+while the new generation runs. IDEiL serves each other stale site. -/
 def SiteStale.unserved : SiteStale → Bool
   | .noRecord | .generatorChanged => true
   | _ => false
 
-/-- Whose rules the marks of a served blueprint site follow, as the site's own record says
-(`ofStatsPage`): those of the generator IDEiL ships, whose "proved" rests on the two-checker
-replay and whose Project Stats page has one headline per Comparator challenge, or not known. Read
-when the site is served, from the generator's Project Stats page (the `data-bp-schema-version` of
-its stats element, `schemaOf`), never from a sentence: only exactly that generator's schema
-(`twoCheckerSchema`) counts, so a site of an earlier generator (schema 8, without the record of
-which sources the build compiled; schema 7, one headline for one challenge) or of a later one IDEiL
-has not read is not known. A generator that writes a false
-record is not detected: the record is the generator's own word. -/
+/-- Whose rules the marks of a served blueprint site follow, as the record of the site itself says
+(`ofStatsPage`). There are two cases:
+
+* the rules of the generator that IDEiL supplies, whose "proved" rests on the two-checker replay
+  and whose Project Stats page has one headline for each Comparator challenge;
+* not known.
+
+IDEiL reads this when it serves the site, from the Project Stats page of the generator (the
+`data-bp-schema-version` of its stats element, `schemaOf`). It never reads it from a sentence.
+Only exactly the schema of that generator (`twoCheckerSchema`) counts. Thus these sites are not
+known:
+
+* a site of an earlier generator (schema 8, without the record of which sources the build
+  compiled; schema 7, one headline for one challenge);
+* a site of a later generator that IDEiL did not read.
+
+IDEiL does not detect a generator that writes a false record: the record is the own word of the
+generator. -/
 inductive SiteMarks where
-  /-- The Project Stats page has the schema of the generator IDEiL ships (9: the replay record
-  names its checkers, each Comparator challenge has its own headline, and a module whose source
-  differs from the build has no positive mark): a "proved" of the site
-  needs both `con-leche` and `con-ron` to accept, and is about its own challenge only. -/
+  /-- The Project Stats page has the schema of the generator that IDEiL supplies (9). In this
+  schema, these are true:
+
+  * the replay record names its checkers;
+  * each Comparator challenge has its own headline;
+  * a module whose source is different from the build has no positive mark.
+
+  A "proved" of the site needs both `con-leche` and `con-ron` to accept, and is about its own
+  challenge only. -/
   | twoChecker
-  /-- Not known (`why`: no Project Stats page, one that states no schema or more than one, another
-  schema): the site's marks are its generator's own, possibly with one checker or none behind a
-  "proved". -/
+  /-- Not known (`why`: no Project Stats page, a page that states no schema or more than one, a
+  different schema). The marks of the site are those of its generator alone. It is possible that
+  one checker or none is behind a "proved". -/
   | unknown (why : String)
 deriving Repr, BEq, Inhabited
 
 namespace SiteMarks
 
-/-- The schema of the Project Stats page that the generator IDEiL ships writes (the two-checker
-replay, one headline per Comparator challenge): the only schema whose marks IDEiL knows. -/
+/-- The schema of the Project Stats page that the generator IDEiL supplies writes (the two-checker
+replay, one headline for each Comparator challenge). It is the only schema whose marks IDEiL
+knows. -/
 def twoCheckerSchema : Nat := 9
 
-/-- One attribute of an HTML start tag as `startTags` reads it: the name in ASCII lower case,
-the value, and whether the value was written in double quotes (the generator's form). -/
+/-- One attribute of an HTML start tag as `startTags` reads it. It has the name in ASCII lower
+case, the value, and if the value was written in double quotes (the form of the generator). -/
 structure Attr where
-  /-- The name, in ASCII lower case (HTML's attribute names are not case-sensitive). -/
+  /-- The name, in ASCII lower case (HTML attribute names are not case-sensitive). -/
   name : String
   /-- The value as written, without its quotes and with no reference decoded. -/
   value : String
@@ -235,16 +262,16 @@ structure Attr where
   quoted : Bool
 deriving Repr, BEq, Inhabited
 
-/-- Whether `c` ends an attribute name or an unquoted value. -/
+/-- `c` ends an attribute name or an unquoted value. -/
 private def isTagSpace (c : UInt8) : Bool :=
   c == ' '.toUInt8 || c == '\t'.toUInt8 || c == '\n'.toUInt8 || c == '\r'.toUInt8 ||
     c == 0x0C
 
-/-- ASCII lower case of a byte. -/
+/-- The ASCII lower case of a byte. -/
 private def lowerByte (c : UInt8) : UInt8 :=
   if 'A'.toUInt8 ≤ c && c ≤ 'Z'.toUInt8 then c + 32 else c
 
-/-- The first index `≥ i` at which the bytes of `pat` occur in `b` (ASCII case ignored), or
+/-- The first index `≥ i` at which the bytes of `pat` occur in `b` (with ASCII case ignored), or
 `b.size`. -/
 private partial def findFrom (b : ByteArray) (pat : ByteArray) (i : Nat) : Nat :=
   if i + pat.size > b.size then b.size
@@ -259,9 +286,9 @@ private partial def scanTo (b : ByteArray) (p : UInt8 → Bool) (i : Nat) : Nat 
 private def slice (b : ByteArray) (i j : Nat) : String :=
   (String.fromUTF8? (b.extract i j)).getD ""
 
-/-- The attributes of the start tag whose name ends before `i`, the index after its `>`, and
-whether the tag was closed: a tag or a quoted value that the end of the text cuts off is not
-(an HTML parser drops such a tag). -/
+/-- The attributes of the start tag whose name ends before `i`, the index after its `>`, and if
+the tag was closed. A tag or a quoted value that the end of the text cuts off is not closed (an
+HTML parser drops such a tag). -/
 private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) :
     Array Attr × Nat × Bool :=
   let i := scanTo b (fun c => !isTagSpace c) i
@@ -286,20 +313,25 @@ private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) :
         attrsFrom b close (acc.push { name, value := slice b k close, quoted := false })
     else attrsFrom b e (acc.push { name, value := "", quoted := false })
 
-/-- The elements whose content is text up to their end tag, not markup (`plaintext` has no end
-tag: the rest of the text is its content). -/
+/-- The elements whose content is text up to their end tag, not markup. `plaintext` has no end
+tag, so the rest of the text is its content. -/
 private def rawTextTags : List String :=
   ["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript",
     "plaintext"]
 
-/-- The start tags of `html` in order, each as its name in ASCII lower case and its attributes,
-read as an HTML parser tokenizes them: comments, declarations, processing instructions and end
-tags are skipped, attribute values are read up to their closing quote (a `<` or `>` inside one is
-text), a tag the end of the text cuts off is dropped, and the content of the raw-text elements
-(`script`, `style`, `iframe` and the like) is text up to the end tag. Text between tags (prose,
-an attribute written out in a sentence) is no tag. Where this reading and a browser's could
-differ (a comment closed by `--!>`, a `title` inside SVG) `schemaOf` also counts the attribute's
-name in the whole text. One pass over the bytes. -/
+/-- The start tags of `html` in order, each as its name in ASCII lower case and its attributes.
+The function reads them as an HTML parser tokenizes them:
+
+* it skips comments, declarations, processing instructions and end tags;
+* it reads attribute values up to their closing quote (a `<` or `>` in a value is text);
+* it drops a tag that the end of the text cuts off;
+* the content of the raw-text elements (`script`, `style`, `iframe` and the like) is text up to
+  the end tag.
+
+Text between tags (prose, an attribute written out in a sentence) is not a tag. This reading and
+the reading of a browser can be different (a comment closed by `--!>`, a `title` in SVG). For
+these cases `schemaOf` also counts the name of the attribute in the full text. The function makes
+one pass over the bytes. -/
 partial def startTags (html : String) : Array (String × Array Attr) :=
   let b := html.toUTF8
   let rec go (i : Nat) (acc : Array (String × Array Attr)) : Array (String × Array Attr) :=
@@ -323,26 +355,31 @@ partial def startTags (html : String) : Array (String × Array Attr) :=
       else go (i + 1) acc
   go 0 #[]
 
-/-- `n` plus the number of places at or after `i` where the bytes of `pat` occur in `b` (ASCII
-case ignored, `findFrom`). -/
+/-- `n` plus the number of places at or after `i` where the bytes of `pat` occur in `b` (with
+ASCII case ignored, `findFrom`). -/
 private partial def countFrom (b pat : ByteArray) (i n : Nat) : Nat :=
   let k := findFrom b pat i
   if k ≥ b.size then n else countFrom b pat (k + 1) (n + 1)
 
-/-- Whether `s` is a number as the generator writes one: decimal digits, no sign, no space, no
+/-- `s` is a number in the form that the generator writes: decimal digits, no sign, no space, no
 leading zero. -/
 def isCanonicalNat (s : String) : Bool :=
   !s.isEmpty && s.all Char.isDigit && (s == "0" || !s.startsWith "0")
 
-/-- The schema the Project Stats page `html` states, or why none is read. It is the value of the
-`data-bp-schema-version` attribute of the page's stats element, the start tag the generator
-writes with the class `bp_project_stats` (`startTags`: never text, a comment or a script): the
-attribute must occur exactly once in the page, on that element, in double quotes, as a number in
-the generator's form (`isCanonicalNat`), and its name, in any case, nowhere else in the text (so a
-copy that a reading of tags unlike a browser's could hide or show counts too). Another attribute
-whose name merely ends in it is not it. Two such attributes, two stats elements or a second
-occurrence of the name are read as more than one schema; anything else (no such attribute,
-another form of the value) as no schema. -/
+/-- The schema that the Project Stats page `html` states, or why the function reads none. The
+schema is the value of the `data-bp-schema-version` attribute of the stats element of the page.
+This element is the start tag that the generator writes with the class `bp_project_stats`
+(`startTags`: never text, a comment or a script). These conditions must be true:
+
+* the attribute occurs exactly one time in the page, on that element;
+* it is in double quotes;
+* it is a number in the form of the generator (`isCanonicalNat`);
+* its name, in any case, occurs nowhere else in the text.
+
+The last condition also counts a copy that a reading of tags unlike that of a browser can hide or
+show. A different attribute whose name only ends in the name is not the attribute. Two such
+attributes, two stats elements or a second occurrence of the name give more than one schema. All
+other cases (no such attribute, a different form of the value) give no schema. -/
 def schemaOf (html : String) : Except String Nat :=
   let tags := startTags html
   let isStats (attrs : Array Attr) : Bool :=
@@ -367,8 +404,9 @@ def schemaOf (html : String) : Except String Nat :=
         else .error "its Project Stats page states no schema"
       | none => .error "its Project Stats page states no schema"
 
-/-- What the Project Stats page `html` (`none`: there is none) says of the site's marks: exactly
-the schema of the generator IDEiL ships (`schemaOf`, `twoCheckerSchema`), or why not known. -/
+/-- What the Project Stats page `html` (`none`: there is none) says about the marks of the site.
+It is exactly the schema of the generator that IDEiL supplies (`schemaOf`, `twoCheckerSchema`), or
+why the marks are not known. -/
 def ofStatsPage (html? : Option String) : SiteMarks :=
   match html? with
   | none => .unknown "it has no Project Stats page"
@@ -379,12 +417,16 @@ def ofStatsPage (html? : Option String) : SiteMarks :=
       if n == twoCheckerSchema then .twoChecker
       else .unknown s!"its Project Stats page has schema {n}, not {twoCheckerSchema}"
 
-/-- Whether the Project Stats page `html` says that sources differ from the build its kernel
-replay checked: its replay band lists modules whose source changed since the build or is not known
-to match it (an element of class `bp_stats_replay_source_changed`), or its replay summary marks
-its acceptance as the compiled build's (a `data-bp-replay-sources` attribute, or the value
-`changed` of `data-bp-replay`). Read from the page's start tags (`startTags`), never from a
-sentence; a page that says none of this is not read as changed. -/
+/-- The Project Stats page `html` says that sources are different from the build that its kernel
+replay checked. One of these is true:
+
+* its replay band lists modules whose source changed after the build, or is not known to agree
+  with the build (an element of class `bp_stats_replay_source_changed`);
+* its replay summary marks its acceptance as that of the compiled build (a
+  `data-bp-replay-sources` attribute, or the value `changed` of `data-bp-replay`).
+
+The function reads this from the start tags of the page (`startTags`), never from a sentence. A
+page that says none of this is not read as changed. -/
 def sourcesChanged (html : String) : Bool :=
   (startTags html).any fun (_, attrs) => attrs.any fun a =>
     (a.name == "class" &&

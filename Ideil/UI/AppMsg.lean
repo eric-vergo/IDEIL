@@ -24,10 +24,10 @@ import Ideil.UI.VerifyBuild
 /-!
 # Async shell answers
 
-`AppMsg` is what the IO shell feeds back into the reducer as `Event.app` once an
-asynchronous job (`Cmd.io`) or a platform request has an answer. It lives in its own
-module, below both `Ideil.UI.Event` (which defines `Event`, whose `app` carries it) and
-`Ideil.UI.State` (whose `Cmd` names the jobs it answers), so neither import makes a cycle.
+`AppMsg` is what the IO shell sends back into the reducer as `Event.app` when an asynchronous job
+(`Cmd.io`) or a platform request has an answer. It is in its own module, below both
+`Ideil.UI.Event` and `Ideil.UI.State`. `Event` (in `Ideil.UI.Event`) carries it in `app`, and
+`Cmd` (in `Ideil.UI.State`) names the jobs that it answers. Thus neither import makes a cycle.
 
 ## References
 
@@ -36,7 +36,7 @@ module, below both `Ideil.UI.Event` (which defines `Event`, whose `app` carries 
 
 namespace Ideil.UI
 
-/-- Raw bytes for the terminal panel's messages and jobs (`ByteArray` has no `Repr`). -/
+/-- Raw bytes for the messages and jobs of the terminal panel (`ByteArray` has no `Repr`). -/
 structure Bytes where
   /-- The bytes. -/
   data : ByteArray
@@ -45,44 +45,46 @@ deriving Inhabited
 instance : BEq Bytes := ⟨fun a b => a.data == b.data⟩
 instance : Repr Bytes := ⟨fun b _ => s!"<{b.data.size} bytes>"⟩
 
-/-- An answer for the reducer from the shell: a job's result, a platform event (a menu command,
-documents sent to the app, a web view's event). The reducer handles each in `Ideil.UI.update`'s
-`.app` case; most name the `AppJob` they answer. -/
+/-- An answer for the reducer from the shell. It is the result of a job or a platform event (a
+menu command, documents sent to the app, an event of a web view). The reducer handles each answer
+in the `.app` case of `Ideil.UI.update`. Most answers name the `AppJob` that they answer. -/
 inductive AppMsg where
   /-- A directory listing for the file tree: `(name, isDir)` entries. -/
   | dirLoaded (path : System.FilePath) (entries : Array (String × Bool))
-  /-- Workspace scan for quick open: relative paths. -/
+  /-- The workspace scan for quick open: relative paths. -/
   | treeScanned (paths : Array String)
-  /-- Platform clipboard contents (answer to `Cmd.requestPaste`). -/
+  /-- The contents of the platform clipboard (the answer to `Cmd.requestPaste`). -/
   | clipboard (text : String)
-  /-- The GUI font changed size; the grid is now `cols × rows`. -/
+  /-- The GUI font changed size, and the grid is now `cols × rows`. -/
   | fontChanged (cols rows : Nat)
-  /-- The crash-recovery copy of `path` (its disk bytes), `none` when there is none. -/
+  /-- The crash-recovery copy of `path` (its disk bytes), or `none` when there is no copy. -/
   | recoveryLoaded (path : System.FilePath) (text : Option String)
-  /-- A command from the macOS menu bar (`IdeilGui.Menu`); the reducer closes any open
-  mode or overlay first, then runs it as a key would. -/
+  /-- A command from the macOS menu bar (`IdeilGui.Menu`). The reducer first closes an open
+  mode or overlay, then runs the command as a key does. -/
   | command (c : Command)
   /-- The theme file was written (`Cmd.io (.saveTheme spec)`). -/
   | themeSaved (ok : Bool) (path : String := "theme.conf")
   /-- The UI config file was written (`Cmd.io (.saveConfig cfg)`). -/
   | configSaved (ok : Bool) (path : String := "~/.config/ideil/config")
-  /-- The terminal panel's shell `id` was started (`ok`), or failed with `err`. -/
+  /-- The shell `id` of the terminal panel started (`ok`), or failed with `err`. -/
   | ptySpawned (id : Nat) (ok : Bool) (err : String)
-  /-- Output of shell `id` (one tick's read, at most 4 MB). -/
+  /-- The output of shell `id` (the read of one tick, at most 4 MB). -/
   | ptyOutput (id : Nat) (bytes : Bytes)
-  /-- Shell `id` ended (its pty reached end of stream) with exit status `code`. -/
+  /-- Shell `id` ended (its pty got to the end of the stream) with exit status `code`. -/
   | ptyExited (id : Nat) (code : UInt32)
-  /-- A command (not the shell itself) holds shell `id`'s terminal, or no longer. -/
+  /-- A command (not the shell itself) holds the terminal of shell `id` (`busy`), or does not hold
+  it now. -/
   | ptyBusy (id : Nat) (busy : Bool)
-  /-- Search job `id` is running: the hits `hits` of the files up to `upTo` (the walk's order),
-  `done` of `total` files searched so far. -/
+  /-- Search job `id` runs. `hits` are the hits of the files up to `upTo` (in the order of the
+  walk). The job searched `done` of `total` files until now. -/
   | searchBatch (id : Nat) (hits : Array SearchHit) (upTo : System.FilePath) (done total : Nat)
-  /-- Search job `id` ended: the hits not sent in a batch yet (`truncated`: the cap was reached,
-  or a regular expression's step budget cut a line). -/
+  /-- Search job `id` ended, with the hits that it did not send in a batch yet. `truncated` means
+  that the job got to the cap, or that the step budget of a regular expression cut a line. -/
   | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
-  /-- The find bar's search job `id` (`AppJob.findSearch`): the matches `hits` of the lines it
-  searched since its previous batch, up to line `upTo`; `done` at its end, `capped` when `Find.cap`
-  stopped it, `cut` lines the regular expression's step budget cut short. -/
+  /-- The search job `id` of the find bar (`AppJob.findSearch`). `hits` are the matches in the lines
+  that it searched since its previous batch, up to line `upTo`. `done` is true at its end, and
+  `capped` is true when `Find.cap` stopped it. `cut` is the number of lines that the step budget
+  of the regular expression cut short. -/
   | findBatch (id : Nat) (hits : Array (Ideil.Core.Pos × Ideil.Core.Pos)) (upTo : Nat)
       (done capped : Bool) (cut : Nat)
   /-- `files` other `.lean` files mention `name` (for the message `msg`). -/
@@ -91,203 +93,229 @@ inductive AppMsg where
   | replacedOnDisk (id : Nat) (files hits : Nat)
   /-- The answer of status job `id` (`Ideil/UI/Git.lean`). -/
   | gitStatus (id : Nat) (ans : GitAnswer)
-  /-- Diff job `id`: the `-U0` hunks of `path` against HEAD (empty when none / failed). -/
+  /-- Diff job `id`: the `-U0` hunks of `path` against HEAD (empty when there are none or when the
+  job failed). -/
   | gitDiff (id : Nat) (path : System.FilePath) (hunks : Array Hunk)
-  /-- `path`'s text at HEAD, `none` when not in git / no HEAD version. -/
+  /-- The text of `path` at HEAD, or `none` when the file is not in git or has no HEAD version. -/
   | gitShown (path : System.FilePath) (text? : Option String)
-  /-- `git <args>` for `what` (`commit`, `stash`) exited with `code`; its output. -/
+  /-- `git <args>` for `what` (`commit`, `stash`) exited with `code`, and gave `output`. -/
   | gitDone (what : String) (code : Nat) (output : String)
-  /-- The text of `path` (`AppJob.readFile`), `none` when it could not be read. -/
+  /-- The text of `path` (`AppJob.readFile`), or `none` when IDEiL cannot read it. -/
   | fileRead (path : System.FilePath) (text? : Option String)
-  /-- The image probe `id` of `path` ended (`App.Files.probeImage`): the header's information, or
-  `none` and the sentence that says why no image tab opens. -/
+  /-- The image probe `id` of `path` ended (`App.Files.probeImage`). It gives the information of the
+  header, or `none` and the sentence that tells why no image tab opens. -/
   | imageProbed (id : Nat) (path : System.FilePath) (info? : Option ImageInfo) (why : String)
-  /-- The image files whose size or modification time changed since their tabs' probes read them
-  (`App.Files.pollImages`), each with the number of the probe that reads it again. -/
+  /-- The image files whose size or modification time changed after the probes of their tabs read
+  them (`App.Files.pollImages`). Each file has the number of the probe that reads it again. -/
   | imagesChanged (changes : Array (System.FilePath × Nat))
   /-- The answer of `AppJob.pickPath` (a native dialog, or `.unsupported`). -/
   | pathPicked (kind : PickKind) (r : PickResult)
   /-- `AppJob.recordProject` wrote the recent-projects file (`ok`). -/
   | projectRecorded (ok : Bool)
-  /-- `AppJob.saveCommandMru` finished (`false`: not written). -/
+  /-- `AppJob.saveCommandMru` finished (`false`: the file is not written). -/
   | commandMruSaved (ok : Bool)
-  /-- `AppJob.loadSession root`: the session saved for `root` (`none`: none, or
-  sessions off), with the tabs whose file is gone dropped (`missing` of them). -/
+  /-- `AppJob.loadSession root`: the session saved for `root`. It is `none` when there is no session
+  or sessions are off. Tabs whose file is gone are removed (`missing` is their number). -/
   | sessionLoaded (root : System.FilePath) (sess? : Option Session) (missing : Nat)
-  /-- `AppJob.loadBackups root`: the recovery copies of `root` with their files as on disk now,
-  and the copies refused (`name: reason`), set aside. -/
+  /-- `AppJob.loadBackups root`: the recovery copies of `root` with their files as they are on disk
+  now. It also gives the refused copies (`name: reason`), which are moved aside. -/
   | backupsLoaded (root : System.FilePath) (items : Array RestoreItem) (bad : Array String)
-  /-- `AppJob.saveSession` finished (`false`: not written; `path` the file). -/
+  /-- `AppJob.saveSession` finished (`false`: the file is not written). `path` is the file. -/
   | sessionSaved (ok : Bool) (path : String)
-  /-- Documents sent to the running GUI (`open -a IDEiL x`, a Dock / Finder drop),
-  each with `true` for a folder: a folder becomes the workspace, a file opens. -/
+  /-- Documents sent to the GUI while it runs (`open -a IDEiL x`, a Dock or Finder drop). Each has
+  `true` for a folder. A folder becomes the workspace, and a file opens. -/
   | openPaths (paths : Array (System.FilePath × Bool))
   /-- The folder typed in the path prompt does not exist (`AppJob.checkPath`). -/
   | pathMissing (path : System.FilePath)
-  /-- The session file of the new root was ignored (`reason`) and moved aside. -/
+  /-- IDEiL ignored the session file of the new root (`reason`) and moved it aside. -/
   | sessionIgnored (reason : String)
-  /-- An event of web tab `id` (`Backend.webViewPoll`, `kind\tid\targ` lines: `nav`, `done`,
-  `title`, `fail` with a URL, `jump` (the `Lean` button or a `lean:` / `ideil:` link), `focus`,
-  `dock`, `closed`), or one of the shell's: `viewerOpened`, `viewerOff`, `unsupported` (no
-  viewer: the browser) and `viewerEnded` with `id` 0, and the terminal's standalone viewer's
-  events as `viewer-<kind>`. -/
+  /-- An event of web tab `id` or of the shell. The events of a web tab come from
+  `Backend.webViewPoll` as `kind\tid\targ` lines. Their kinds are these:
+
+  * `nav`, `done`, `title`;
+  * `fail` with a URL;
+  * `jump` (the `Lean` button, or a `lean:` or `ideil:` link);
+  * `focus`, `dock`, `closed`.
+
+  The events of the shell have `id` 0: `viewerOpened`, `viewerOff`, `unsupported` (no viewer, thus
+  the browser) and `viewerEnded`. The events of the standalone viewer of the terminal come as
+  `viewer-<kind>`. -/
   | webEvent (kind : String) (id : Nat) (arg : String)
-  /-- `AppJob.serveSite`: the site's URL (`none`: the server could not start, `err`) and what
-  the site's own record says of its marks (`marks`, read when it was served; not known when not
-  read). -/
+  /-- `AppJob.serveSite`: the URL of the site (`none`: the server did not start, and `err` tells
+  why). It also gives what the record of the site says about its marks (`marks`). IDEiL reads
+  this record when it serves the site. If IDEiL did not read it, the marks are not known. -/
   | siteServed (dir : System.FilePath) (url? : Option String) (err : String)
       (marks : SiteMarks := .unknown "its record was not read")
-  /-- `AppJob.findNode`: the node's page (relative to the site) and anchor. -/
+  /-- `AppJob.findNode`: the page of the node (relative to the site) and its anchor. -/
   | revealFound (name : String) (loc? : Option (String × String))
-  /-- `AppJob.findReadyPage`: the site's "Ready to Prove" page (relative), if any. -/
+  /-- `AppJob.findReadyPage`: the "Ready to Prove" page of the site (relative), if there is one. -/
   | readyPageFound (page? : Option String)
   /-- `AppJob.loadScratchHistory`: the saved scratchpad history (oldest first). -/
   | scratchHistoryLoaded (lines : Array String)
-  /-- `AppJob.saveScratchHistory` finished (`false`: not written). -/
+  /-- `AppJob.saveScratchHistory` finished (`false`: the file is not written). -/
   | scratchHistorySaved (ok : Bool)
-  /-- `AppJob.createFile` / `createDir` finished (`err` when not `ok`). -/
+  /-- `AppJob.createFile` or `createDir` finished (`err` when not `ok`). -/
   | pathCreated (path : System.FilePath) (isDir ok : Bool) (err : String := "")
   /-- `AppJob.renamePath` finished. -/
   | pathRenamed (src dst : System.FilePath) (ok : Bool) (err : String := "")
   /-- `AppJob.deletePath` finished. -/
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
-  /-- `AppJob.deletePath` to the Trash failed (`err`); nothing was deleted. -/
+  /-- `AppJob.deletePath` to the Trash failed (`err`). Nothing was deleted. -/
   | pathTrashFailed (path : System.FilePath) (err : String)
-  /-- `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
+  /-- `AppJob.findDecl`: the location of declaration `name` (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
-  /-- `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
-  another root is stale and dropped). -/
+  /-- `AppJob.scanSorries root`: each `sorry` on disk under `root`. An answer for a different root
+  is stale, and IDEiL discards it. -/
   | sorriesScanned (root : System.FilePath) (hits : Array SorryHit)
-  /-- `AppJob.readTexMacros root stamp`: the project's TeX macros (name and body) and the stamp of
-  the files they were read from; `none`: the files are unchanged since the stamp asked with. An
-  answer for another root is stale and dropped. -/
+  /-- `AppJob.readTexMacros root stamp`: the TeX macros of the project (name and body), and the
+  stamp of the files that IDEiL read them from. `none` means that the files did not change after the
+  stamp of the request. An answer for a different root is stale, and IDEiL discards it. -/
   | texMacrosRead (root : String) (stamp : UInt64) (defs? : Option (Array (String × String)))
-  /-- `AppJob.blueprintCheck root why`: the site against its sources. -/
+  /-- `AppJob.blueprintCheck root why`: the site compared with its sources. -/
   | blueprintChecked (why : CheckWhy) (v : BlueprintVerdict)
-  /-- `AppJob.readThemeFile`: the theme file's spec (`none`: no file, or
-  `IDEIL_THEME=off`) and its path (empty with no theme file). -/
+  /-- `AppJob.readThemeFile`: the spec of the theme file (`none`: no file, or `IDEIL_THEME=off`)
+  and its path (empty when there is no theme file). -/
   | themeRead (spec? : Option ThemeSpec) (path : String)
-  /-- `AppJob.serveDocs`: the manual's URL (`none`: no manual or no server, `err` says why) and
-  the bundled books served with it (their paths below the URL, `reference`). -/
+  /-- `AppJob.serveDocs`: the URL of the manual (`none`: no manual or no server, and `err` tells
+  why). It also gives the bundled books that are served with it (their paths below the URL, for
+  example `reference`). -/
   | docsServed (url? : Option String) (err : String) (books : List String := [])
-  /-- `AppJob.pageDecls`: each node of web tab `id`'s page `page` with its
-  `data-lean-decls` names, in page order. -/
+  /-- `AppJob.pageDecls`: each node of the page `page` of web tab `id`, with its `data-lean-decls`
+  names, in the order of the page. -/
   | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))
-  /-- `AppJob.findOwnSource`: the file of IDEiL's own source under `root` (empty: no source
-  tree) and the 0-based line, or `none` when the link names no such file. -/
+  /-- `AppJob.findOwnSource`: the file of the source of IDEiL under `root` (empty: no source tree)
+  and the 0-based line. It is `none` when the link names no such file. -/
   | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
-  /-- The shell got quit signal `sig` (SIGTERM, SIGHUP, SIGINT; `Ideil.Rt.Signal`): quit now,
-  without the unsaved-changes prompt (the dirty tabs' recovery copies are written first); the
-  quit writes the settings and the session as a normal quit does. -/
+  /-- The shell got the quit signal `sig` (SIGTERM, SIGHUP, SIGINT; `Ideil.Rt.Signal`). IDEiL quits
+  immediately, without the prompt for unsaved changes. First it writes the recovery copies of the
+  dirty tabs. The quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
-  /-- The terminal answered the start-up colour query (`Ideil.Term.ColorQuery`): its default
-  foreground and background and 16 palette entries as palette words, an unanswered entry 0. -/
+  /-- The terminal answered the color query at start-up (`Ideil.Term.ColorQuery`). The words are its
+  default foreground, its default background and 16 palette entries, as palette words. An entry
+  with no answer is 0. -/
   | termColors (words : Array UInt32)
-  /-- The GUI read the system's appearance, `light` or dark, and it changed (or was read for
-  the first time): while the theme follows the macOS appearance the matching theme is applied
-  (`State.followSystem`). -/
+  /-- The GUI read the appearance of the system, `light` or dark, and it changed (or the GUI read it
+  for the first time). While the theme follows the macOS appearance, IDEiL applies the matching
+  theme (`State.followSystem`). -/
   | appearance (light : Bool)
   -- workspace trust (`Ideil/UI/RunTrust.lean`)
-  /-- `AppJob.checkTrust`: the subjects of the path asked about and their levels. -/
+  /-- `AppJob.checkTrust`: the subjects of the path in the request, and their levels. -/
   | trustChecked (info : TrustInfo)
-  /-- `AppJob.grantTrust`: the subjects recorded as trusted (`ok = false`: no trust file, or it
-  could not be written). -/
+  /-- `AppJob.grantTrust`: the subjects recorded as trusted. `ok = false` means that there is no
+  trust file, or that IDEiL cannot write it. -/
   | trustGranted (paths : Array String) (ok : Bool)
-  /-- `AppJob.revokeTrust`: the records removed (`ok = false`: no trust file, or it could not be
-  written). -/
+  /-- `AppJob.revokeTrust`: the records that IDEiL removed. `ok = false` means that there is no
+  trust file, or that IDEiL cannot write it. -/
   | trustRevoked (records : Array String) (ok : Bool)
-  /-- `AppJob.rememberRestricted`: **Stay restricted** remembered for `paths` (`ok = false`: no
-  file for it, it could not be written, or a path cannot be recorded). -/
+  /-- `AppJob.rememberRestricted`: IDEiL keeps the choice **Stay restricted** for `paths`.
+  `ok = false` means one of these: there is no file for it, IDEiL cannot write the file, or IDEiL
+  cannot record a path. -/
   | restrictedRemembered (paths : Array String) (ok : Bool)
-  /-- `AppJob.forgetRestricted`: the remembered choice of `paths` forgotten (`ok = false`: no file
-  for it, or it could not be written). -/
+  /-- `AppJob.forgetRestricted`: IDEiL removed the remembered choice of `paths`. `ok = false` means
+  that there is no file for it, or that IDEiL cannot write it. -/
   | restrictedForgotten (paths : Array String) (ok : Bool)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
-  /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
-  message line's text. -/
+  /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed). `message` is the text
+  of the message line. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
-  /-- `AppJob.scaffold` ended: the blueprint's folder when it was written (`none`: nothing was), and
-  the message line's text. -/
+  /-- `AppJob.scaffold` ended. It gives the folder of the blueprint when the job wrote it (`none`:
+  the job wrote nothing), and the text of the message line. -/
   | scaffoldDone (root : System.FilePath) (dir? : Option System.FilePath) (message : String)
-  /-- `AppJob.scaffold` found the folder `dir` taken and wrote nothing; `free` is a free name to
-  ask the user about. -/
+  /-- `AppJob.scaffold` found that the folder `dir` is in use, and wrote nothing. `free` is a free
+  name that IDEiL suggests to the user. -/
   | scaffoldAsk (root dir : System.FilePath) (free : String)
-  /-- `AppJob.comparatorMigrate root apply` ended: whether the generator's migration (its dry run
-  unless `apply`) succeeded, and its lines, or the one line that says why it did not run. -/
+  /-- `AppJob.comparatorMigrate root apply` ended. It tells if the migration of the generator was
+  successful (a dry run unless `apply`). It also gives its lines, or the one line that tells why
+  the migration did not run. -/
   | comparatorMigrated (root : System.FilePath) (apply ok : Bool) (lines : Array String)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
-  /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
-  the site's pages when it was generated, and the message's short form (empty: none;
-  `Project.SiteGenerator.replayShort?`, `State.withMessageShort`). -/
+  /-- `AppJob.codeSite root` finished. It gives these values:
+
+  * `ok`;
+  * `refused`: workspace trust refused the job;
+  * the text of the message line;
+  * the pages of the site when the job generated it;
+  * the short form of the message (empty: none; `Project.SiteGenerator.replayShort?`,
+    `State.withMessageShort`). -/
   | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
       (dir? : Option System.FilePath) (short : String := "")
-  /-- `AppJob.codeSiteCheck root`: the project has a Verso blueprint (`verso`); its generated
-  site's pages when there is one, why it is out of date (`none`: up to date), and the source files
-  of the project's Comparator challenges (a save of one asks for a check). -/
+  /-- `AppJob.codeSiteCheck root`. It gives these values:
+
+  * `verso`: the project has a Verso blueprint;
+  * the pages of its generated site, when there is one;
+  * why the site is out of date (`none`: up to date);
+  * the source files of the Comparator challenges of the project (a save of one asks for a check).
+  -/
   | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
       (stale? : Option SiteStale) (challenges : Array System.FilePath := #[])
-  /-- `AppJob.codeSite root`: another running generation of the project holds its generation lock
-  (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
+  /-- `AppJob.codeSite root`: a different generation of the project runs and holds its generation
+  lock (`who` names it). This generation did not start
+  (`Ideil.Project.CodeSite.withGenerationLock`). -/
   | codeSiteBusy (root : System.FilePath) (who : String)
-  /-- `AppJob.codeSite root`: a line the generator printed about its kernel replay while it runs
-  (`Project.SiteGenerator.replayPrefix`: its start, a module, its end), and the short form of
-  its clause when it has one (empty: none; `Project.SiteGenerator.replayShort?`). -/
+  /-- `AppJob.codeSite root`: a line about its kernel replay that the generator printed while it
+  runs (`Project.SiteGenerator.replayPrefix`: its start, a module, its end). It also gives the
+  short form of its clause when there is one (empty: none; `Project.SiteGenerator.replayShort?`).
+  -/
   | codeSiteProgress (root : System.FilePath) (line : String) (short : String := "")
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
-  /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
-  `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/
+  /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for the owner key
+  `ownerKey`. `shape` is the shape digest of the real frame. IDEiL merges the column only into a
+  map of that shape. -/
   | themeOwner (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
       (owners : Paint.OwnerColumn)
-  /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
+  /-- `AppJob.themeProbe`: the measured pairs of each scene, made for the probe keys `keys`. -/
   | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
-  /-- `AppJob.themeReach`: the merged boxes of the selection's reach, made for `key`
+  /-- `AppJob.themeReach`: the merged boxes of the reach of the selection, made for `key`
   (`ThemePreview.ReachKey.digest`). -/
   | themeReach (key : UInt64) (boxes : Array Paint.Box)
-  /-- `AppJob.themeMap`: the decoded value probe of the visible scene and its frame's shape digest,
-  made for `key` (`ThemePreview.mapDigest`). -/
+  /-- `AppJob.themeMap`: the decoded value probe of the visible scene and the shape digest of its
+  frame, made for `key` (`ThemePreview.mapDigest`). -/
   | themeMap (key : UInt64) (map : Paint.SlotMap) (shape : UInt64)
-  /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
-  whose line in the theme file was edited outside the designer (now overrides). -/
+  /-- `AppJob.themeRecipe`: the recipe of the designer for the theme of digest `key`. It also gives
+  the slots whose line in the theme file was edited outside the designer. These slots are now
+  overrides. -/
   | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
-  /-- `AppJob.themeWork`: the work of the designer's edit asked for with `key`. -/
+  /-- `AppJob.themeWork`: the work of the designer edit that the request with `key` asked for. -/
   | themeWork (key : UInt64) (work : ThemeRecipe.Work)
-  /-- `AppJob.themeDepth`: every scene's pairs at a reduced colour depth, made for `key`
+  /-- `AppJob.themeDepth`: the pairs of each scene at a reduced color depth, made for `key`
   (`ThemeCheck.depthKey`). -/
   | themeDepth (key : UInt64) (pairs : Array ThemeCheck.DepthPair)
   -- a VS Code colour theme imported or exported
-  /-- `AppJob.importTheme`: the imported theme and its counts (`none`: the file `path` cannot be
-  imported, and `err` says why). -/
+  /-- `AppJob.importTheme`: the imported theme and its counts. It is `none` when IDEiL cannot import
+  the file `path`, and then `err` tells why. -/
   | themeImported (path : System.FilePath) (result? : Option (ThemeSpec × ThemeImportReport))
       (err : String)
-  /-- `AppJob.exportTheme`: whether the file was written, and the message to show. -/
+  /-- `AppJob.exportTheme`: if the file was written, and the message to show. -/
   | themeExported (ok : Bool) (msg : String)
-  /-- `AppJob.exportTheme`: a colour theme is already at `path` (`link`: the path is a symbolic
-  link to one); nothing was written, the user is asked whether to replace it. -/
+  /-- `AppJob.exportTheme`: a color theme is already at `path` (`link`: the path is a symbolic link
+  to one). The job wrote nothing. IDEiL asks the user if it must replace the file. -/
   | themeExportAsk (path : System.FilePath) (link : Bool)
   -- the Library (`Ideil/UI/RunLibrary.lean`)
-  /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
+  /-- `AppJob.libraryScan`: the catalog, the downloads and the folder of the Library. -/
   | libraryScanned (scan : LibraryScan)
-  /-- A running `AppJob.libraryFetch` of item `id`: git's phase and its percentage. -/
+  /-- An `AppJob.libraryFetch` of item `id` that runs: the phase of git and its percentage. -/
   | libraryProgress (id : String) (phase : String) (pct : Nat)
-  /-- `AppJob.libraryFetch` or `libraryRemove` of item `id` ended (`ok = false`: refused, failed
-  or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
+  /-- `AppJob.libraryFetch` or `libraryRemove` of item `id` ended. `ok = false` means that the job
+  was refused, failed or was cancelled, and nothing changed. `message` is the text of the message
+  line, and `inst?` is the new download. -/
   | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
       (inst? : Option LibraryInstalled := none)
-  /-- `AppJob.leanOutline path gen job`: the syntactic outline of text version `gen` of the tab
-  of `path` that asked for it as job `job`. -/
+  /-- `AppJob.leanOutline path gen job`: the syntactic outline of text version `gen` of the tab of
+  `path`. The tab asked for it as job `job`. -/
   | leanOutline (path : System.FilePath) (gen job : Nat) (symbols : Array UISymbol)
   /-- `AppJob.lexAhead path`: the lexer states and math spans of the tab of `path` to the end of
-  its text, for the version and the job the answer names. -/
+  its text. The answer names the version and the job that it is for. -/
   | lexAhead (path : System.FilePath) (answer : LexAhead.Answer)
   /-- `AppJob.outlineMerge path gen job`: the engine outline of the tab of `path` merged with the
-  syntactic one, for text version `gen`, asked for as job `job`. -/
+  syntactic outline, for text version `gen`. The tab asked for it as job `job`. -/
   | outlineMerge (path : System.FilePath) (gen job : Nat) (symbols : Array UISymbol)
-  /-- `AppJob.symbolAt`: open the workspace symbol at `pos` of `path` (codepoint column). -/
+  /-- `AppJob.symbolAt`: opens the workspace symbol at `pos` of `path` (codepoint column). -/
   | symbolTarget (path : System.FilePath) (pos : Ideil.Core.Pos) (readOnly : Bool)
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)
-  /-- A running `AppJob.verifyBuild run`: how far it is. -/
+  /-- An `AppJob.verifyBuild run` that runs: how far it is. -/
   | verifyProgress (run : Nat) (p : VerifyBuild.Progress)
-  /-- `AppJob.verifyBuild run` ended: its report (cancelled, could not run, or the groups). -/
+  /-- `AppJob.verifyBuild run` ended. It gives its report (cancelled, could not run, or the groups).
+  -/
   | verifyDone (run : Nat) (r : VerifyBuild.Report)
 
 deriving Repr, BEq, Inhabited

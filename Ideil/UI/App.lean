@@ -15,33 +15,39 @@ import Ideil.UI.Panel
 /-!
 # Main loop
 
-The IO shell around the pure reducer: raw mode + alt screen, read events,
-`update`, render, diff, write. Each tick polls stdin and the terminal panel's pty (the wake fds)
-for at most 100 ms, then makes one `read(2)` of what stdin has; the window size and `Hooks.poll`
-are checked once per tick. A lone Esc is sent on after 50 ms of stdin silence (so a split
-`ESC [ A` is not cut). The terminal is restored in a `finally`.
+The IO shell around the pure reducer. It does these steps: raw mode and alt screen, read events,
+`update`, render, diff, write. Each tick polls stdin and the pty of the terminal panel (the wake
+fds) for at most 100 ms. Then it makes one `read(2)` of the data that stdin has. The shell checks
+the window size and `Hooks.poll` once per tick. A lone Esc is sent on after 50 ms with no stdin
+input, so that a split `ESC [ A` is not cut. A `finally` restores the terminal.
 
-Once raw mode is on, the terminal is asked for its colours (`Ideil.Term.ColorQuery`; nothing is
-sent unless both ends are a terminal and no multiplexer is in between). Start-up does not wait
-for the answers: the input decoder takes them out of the input stream as they come, and when the
-terminal's attributes answer arrives or the time limit passes the colours go to the state as
-`AppMsg.termColors`. A quit while answers are outstanding reads them (for the rest of the time
-limit at most) before the terminal goes back to cooked mode, which would echo them to the shell.
+When raw mode is on, the shell asks the terminal for its colors (`Ideil.Term.ColorQuery`). Nothing
+is sent unless both ends are a terminal and no multiplexer is between them. Start-up does not wait
+for the answers. The input decoder takes them out of the input stream when they arrive. The colors
+go to the state as `AppMsg.termColors` when the attributes answer of the terminal arrives or when
+the time limit passes. If the user quits while answers are outstanding, the shell reads them (for
+the rest of the time limit at most). It does this before the terminal goes back to cooked mode,
+because cooked mode echoes them to the shell.
 
-The command dispatch (`runCmds`), the event feed (`applyEvents`), the per-tick
-engine work (`afterTick`) and the loop (`runWith`) are shared with the GUI shell
-(`IdeilGui.Loop`); what differs between the two is a `Platform`.
+These parts are shared with the GUI shell (`IdeilGui.Loop`):
+
+* the command dispatch (`runCmds`);
+* the event feed (`applyEvents`);
+* the engine work of each tick (`afterTick`);
+* the loop (`runWith`).
+
+A `Platform` holds what is different between the two shells.
 
 ## Modules
 
-The shared shell is split by responsibility; importing this module imports all of it, and every
-name stays in the namespace `Ideil.UI`. Bottom first:
+The shared shell is split by responsibility. An import of this module imports all of it, and each
+name stays in the namespace `Ideil.UI`. The lowest module is first:
 
 * `App/Shell.lean`: `Hooks`, `Platform`, `Shell`, `TermConn`.
 * `App/Files.lean`: crash-recovery copies, the disk check, open messages, `openUrl`.
-* `App/Terminal.lean`: the terminal panel's shell process.
+* `App/Terminal.lean`: the shell process of the terminal panel.
 * `App/Jobs.lean`: `runJob`, the asynchronous jobs of `Cmd.io`.
-* `App/Commands.lean`: `runCmds`, the reducer's commands.
+* `App/Commands.lean`: `runCmds`, the commands of the reducer.
 * `App/Loop.lean`: `applyEvents`, `afterTick`, `drainJobs`, `tickOnce`, `runWith`.
 
 This module is the terminal front end on top of them: `tuiPlatform`, `initialState` (shared
@@ -58,18 +64,24 @@ private def termSize : IO (Nat × Nat) := do
   let r := if r == 0 then 24 else r.toNat
   return (c, r)
 
-/-- The terminal's platform: OSC 52 clipboard writes, OSC 2 title (followed by `mark`: the test
-build's ` — test mode`, `Ideil.Rt.TestHooks.titleMark`), the recovery shim. The clipboard is never
-read: a paste arrives as bracketed paste. -/
+/-- The platform of the terminal. It has these parts:
+
+* OSC 52 clipboard writes;
+* the OSC 2 title, followed by `mark` (the ` — test mode` of the test build,
+  `Ideil.Rt.TestHooks.titleMark`);
+* the recovery shim.
+
+The platform never reads the clipboard, because a paste arrives as bracketed paste. -/
 def tuiPlatform (out : IO.FS.Stream) (mark : String := "") : Platform where
   setClipboard t := Ansi.write out (Ansi.osc52 t)
   setTitle t := Ansi.write out (Ansi.osc2 (t ++ mark))
   setRecovery p t := Raw.setRecovery p t
   keepsCrashText := true
 
-/-- Read the terminal's outstanding answers to the colour query before cooked mode: for the rest of
-the query window at most, ending early at the attributes answer (`ColorQuery.Window.exitWaitMs`).
-What is read goes through the decoder and is thrown away. -/
+/-- Reads the outstanding answers of the terminal to the color query before cooked mode. It reads
+for the rest of the query window at most, and stops early at the attributes answer
+(`ColorQuery.Window.exitWaitMs`). The data that it reads goes through the decoder and is discarded.
+-/
 private def drainAnswers (dec : IO.Ref (Input.Decoder × Nat)) (win : ColorQuery.Window) :
     IO Unit := do
   -- each round waits at most 50 ms or reads a chunk; the time limit ends the loop before the
@@ -84,10 +96,11 @@ private def drainAnswers (dec : IO.Ref (Input.Decoder × Nat)) (win : ColorQuery
       if chunk.isEmpty then return
       dec.modify fun (d, l) => ((d.feedEvents chunk).1, l)
 
-/-- Load `paths` into tabs (the first one active), with the open message of the first.
-`root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
-workspace (`Tree.rootOfDir`); with no paths the tab is the Welcome page and the root the working
-directory, except `/` (a Finder launch: no folder until one is opened). -/
+/-- Loads `paths` into tabs, with the first tab active and the open message of the first path.
+`root?` is a folder argument (`Launch.splitArgs`), and the workspace root is its Lake workspace
+(`Tree.rootOfDir`). With no paths, the tab is the Welcome page and the root is the working
+directory. The exception is `/` (a Finder launch), which gives no folder until the user opens one.
+-/
 def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat)
     (root? : Option System.FilePath := none) : IO State := do
   -- the file tree's root (Lake workspace, else the first file's directory), recent files
@@ -247,7 +260,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let m := "  ".intercalate notes.toList
   return { st with message := if st.message.isEmpty then m else s!"{st.message}  ({m})" }
 
-/-- Run the editor on `paths` (one tab each) until the user quits. -/
+/-- Runs the editor on `paths` (one tab for each path) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
     (root? : Option System.FilePath := none) : IO UInt32 := do
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
