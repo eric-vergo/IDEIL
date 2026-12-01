@@ -1,0 +1,2764 @@
+<!DOCTYPE html>
+<html><head><script>(function(){
+  const {protocol:proto, host:hostName, pathname:path, search:srch, hash:hsh} = window.location;
+  if (!(path.endsWith("/") || path.endsWith(".html"))) {
+    window.location.replace(`${proto}//${hostName}${path}/${srch}${hsh}`);
+  }
+})()</script><script>// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved table-of-contents width before the first paint.
+//
+// This is a tiny inline counterpart to toc-resize.js: it runs in the page head so that
+// returning desktop readers do not see the default width flash to their saved width.
+// It only records the width in the --verso-toc-user-width custom property; the
+// stylesheet clamps it and ignores it on mobile, and toc-resize.js then takes over the
+// interactive resizing. Keep the storage key in sync with toc-resize.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-toc-width");
+        // Parse to a number (as toc-resize.js does) and write that back, so a stored
+        // value with stray whitespace becomes a valid length rather than `" 420 px"`.
+        const width = saved === null ? NaN : Number(saved);
+        if (Number.isFinite(width)) {
+            document.documentElement.style.setProperty("--verso-toc-user-width", `${width}px`);
+        }
+    } catch (_) {
+        // Leave the default width in place when local storage is unavailable.
+    }
+})();
+</script><script>/**
+ * Copyright (c) 2026 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Author: Eric Vergo
+ */
+
+// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved color theme before the first paint.
+//
+// This is the inline counterpart to theme-toggle.js: it runs in the page head so that a reader
+// who chose a theme does not see the page flash in the system's theme first. A saved choice of
+// "light" or "dark" becomes the root element's data-theme attribute; without one, the stylesheet
+// follows the system's color scheme. Keep the storage key in sync with theme-toggle.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-theme");
+        if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+        }
+    } catch (_) {
+        // Follow the system's color scheme when local storage is unavailable.
+    }
+})();
+</script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Blueprints and Web Tabs</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/pilean-explorer.js" defer="defer"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #7b8190);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
+</style><style>
+
+.hl.lean {
+  white-space: pre;
+  font-weight: normal;
+  font-style: normal;
+  font-size: inherit;
+}
+
+.hl.lean .keyword {
+  color: var(--verso-code-keyword-color,);
+  font-weight: var(--verso-code-keyword-weight, bold);
+  font-style: var(--verso-code-keyword-style, normal);
+  font-family: var(--verso-code-keyword-font-family,);
+}
+
+.hl.lean .const {
+  color: var(--verso-code-const-color,);
+  font-weight: var(--verso-code-const-weight, normal);
+  font-style: var(--verso-code-const-style, normal);
+  font-family: var(--verso-code-const-font-family,);
+}
+
+.hl.lean .var {
+  color: var(--verso-code-var-color,);
+  font-weight: var(--verso-code-var-weight, normal);
+  font-style: var(--verso-code-var-style, italic);
+  font-family: var(--verso-code-var-font-family,);
+
+  position: relative;
+}
+
+.hl.lean .literal, .hl.lean .unknown {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+/* These lexically-classified token kinds default to the `.unknown` appearance. The rule follows
+   `.const` so it wins for the `anon-ctor` tokens, which also carry the `const` class. */
+.hl.lean .anon-ctor,
+.hl.lean .number,
+.hl.lean .char,
+.hl.lean .comment,
+.hl.lean .punctuation,
+.hl.lean .delim,
+.hl.lean .wildcard {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+.hover-container {
+  width: 0;
+  height: 0;
+  position: relative;
+  display: inline;
+}
+
+.hl.lean a {
+  color: inherit;
+  text-decoration: currentcolor underline dotted;
+}
+
+.hl.lean a:hover {
+  text-decoration: currentcolor underline solid;
+}
+
+/* Links inside tooltips show their underline only when hovered. */
+.tippy-box .hl.lean a {
+  text-decoration: none;
+}
+
+.hl.lean .hover-info {
+  white-space: normal;
+}
+
+.hl.lean .token .hover-info {
+  display: none;
+  position: absolute;
+  color: var(--verso-tooltip-color, black);
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 300;
+}
+
+.hl.lean .hover-info.messages {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 0.5rem 0 0;
+  display: block;
+}
+
+.hl.lean .hover-info code {
+  white-space: pre-wrap;
+  background: none;
+}
+
+.hl.lean .hover-info code:not(.verso-message) {
+  color: var(--verso-tooltip-color, black);
+}
+
+.hl.lean .hover-info.messages > code {
+  padding: 0.5rem;
+  display: block;
+  width: fit-content;
+}
+
+.hl.lean .hover-info.messages > code:only-child {
+  margin: 0;
+}
+
+.hl.lean .hover-info.messages > code {
+  margin: 0.1rem;
+}
+
+.hl.lean .hover-info.messages > code:not(:first-child) {
+  margin-top: 0rem;
+}
+
+.hl.lean {
+}
+
+.hl.lean.block {
+  display: block;
+}
+
+.hl.lean.inline {
+  display: inline;
+  white-space: pre-wrap;
+}
+
+.hl.lean * {
+}
+
+.hl.lean .token {
+  transition: all 0.25s; /* Slight fade for highlights */
+}
+
+@media (hover: hover) {
+  /* Hovered content nested in a collapsed tactic region keeps its plain background: the
+     region's proof state is the tooltip that appears there, and its label is what
+     highlights. `:where` keeps the exclusion out of the specificity computation. */
+  .hl.lean .token.binding-hl,
+  .hl.lean :is(.literal, .token.typed, .token[data-verso-hover]):hover:not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+    border-radius: 2px;
+    transition: none;
+  }
+
+  /* Within a hovered message span, token hover backgrounds are removed so the span's own
+     hover background shows across the whole span. The exception is a hovered documented
+     token, which keeps its background because its tooltip is the one shown. */
+  .hl.lean .has-info:hover .token.binding-hl:not(:hover),
+  .hl.lean .has-info:hover .token.binding-hl:not([data-verso-hover]),
+  .hl.lean .has-info:hover .literal:hover:not([data-verso-hover]),
+  .hl.lean .has-info:hover .token.typed:hover:not([data-verso-hover]) {
+    background-color: transparent;
+  }
+}
+
+
+.hl.lean .has-info .token:not(.tactic-state):not(.tactic-state *), .hl.lean .has-info .inter-text:not(.tactic-state):not(.tactic-state *) {
+  text-decoration-style: wavy;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/*
+The underline color comes from the nearest enclosing message span: each severity's span rule
+sets `--verso--region-indicator-color`, which inherits, so a region nested inside one of
+another severity keeps its own indicator color.
+*/
+.hl.lean .has-info :not(.tactic-state):not(.tactic-state *) {
+  text-decoration-color: var(--verso--region-indicator-color);
+}
+
+.hl.lean .has-info .hover-info {
+  display: none;
+  position: absolute;
+  transform: translate(0.25rem, 0.3rem);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 400;
+  text-align: left;
+}
+
+.hl.lean .has-info.error {
+  --verso--region-indicator-color: var(--verso-error-indicator-color, #ff0000);
+  --verso--region-hover-color: var(--verso-code-error-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-error-hover-bg-color, #ffb3b3);
+  color: var(--verso-code-error-color, currentcolor);
+  background-color: var(--verso-code-error-bg-color, transparent);
+}
+
+/*
+The hover highlight follows the tooltip: a message span highlights only when its own tooltip
+is the one that appears. When a hovered nested message span, a hovered documented token, or
+a hovered collapsed tactic label shows its own tooltip instead, the message span does not
+highlight. A span nested in a collapsed tactic region likewise stays plain, because hovering
+it shows the region's proof state; `:where` keeps that exclusion out of the specificity
+computation.
+
+The hover colors come from `--verso--region-hover-color` and `--verso--region-hover-bg-color`,
+which each severity's span rule sets. This keeps the hover conditions in this one rule, and
+because the properties inherit, a region nested inside one of another severity keeps its own
+hover colors.
+*/
+@media (hover: hover) {
+  .hl.lean .has-info:hover:not(:has(.has-info:hover)):not(:has([data-verso-hover]:hover)):not(:has(.tactic > label:hover + .tactic-toggle:not(:checked))):not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    color: var(--verso--region-hover-color, currentcolor);
+    background-color: var(--verso--region-hover-bg-color, transparent);
+  }
+}
+
+.hl.lean .hover-info.messages > code.error {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+
+/*
+A tooltip that shows only messages of the box's own severity leaves severity styling to the
+box itself. When messages of several severities share the tooltip, or a `mixed` tooltip
+combines messages with other content (such as documentation), each message keeps its
+severity accent to distinguish them.
+*/
+.tippy-box .hl.lean.mixed > .hover-info.messages {
+  margin-bottom: 0.5rem;
+}
+
+.tippy-box[data-theme~='error'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.warning)):not(:has(> code.information)) > code.error {
+  background: none;
+  border: none;
+}
+
+.error .verso-message, .error .verso-message .token, .error .verso-message label {
+  color: var(--verso-message-error-color, #cc0000);
+}
+
+.error .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-error-color, #cc0000) !important;
+}
+
+.hl.lean .has-info.warning {
+  --verso--region-indicator-color: var(--verso-warning-indicator-color, #e7a71d);
+  --verso--region-hover-color: var(--verso-code-warning-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-warning-hover-bg-color, #ffd580);
+  color: var(--verso-code-warning-color, currentcolor);
+  background-color: var(--verso-code-warning-bg-color, transparent);
+}
+
+.hl.lean .hover-info.messages > code.warning {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+
+.lean-output {
+  border-left: 0.2em solid transparent;
+  padding: 0 0 0 0.5em;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lean-output.error {
+  border-color: var(--verso-output-error-color, var(--verso-error-indicator-color, #ff0000));
+}
+
+.lean-output.information {
+  border-color: var(--verso-output-info-color, var(--verso-info-indicator-color, #4777ff));
+}
+
+.lean-output.warning {
+  border-color: var(--verso-output-warning-color, var(--verso-warning-indicator-color, #e7a71d));
+}
+
+.tippy-box[data-theme~='warning'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.information)) > code.warning {
+  background: none;
+  border: none;
+}
+
+.warning .verso-message, .warning .verso-message .token, .warning .verso-message label {
+  color: var(--verso-message-warning-color, currentcolor);
+}
+
+.warning .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-warning-color, currentcolor) !important;
+}
+
+
+.hl.lean .has-info.information {
+  --verso--region-indicator-color: var(--verso-info-indicator-color, #4777ff);
+  --verso--region-hover-color: var(--verso-code-info-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-info-hover-bg-color, #4777ff);
+  color: var(--verso-code-info-color, currentcolor);
+  background-color: var(--verso-code-info-bg-color, transparent);
+}
+
+
+.hl.lean .hover-info.messages > code.information {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+
+.tippy-box[data-theme~='info'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.warning)) > code.information {
+  background: none;
+  border: none;
+}
+
+.information .verso-message, .information .verso-message .token, .information .verso-message label {
+  color: var(--verso-message-info-color, currentcolor);
+}
+
+.information .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-info-color, currentcolor) !important;
+}
+
+.hl.lean div.docstring {
+  font-family: var(--verso-text-font-family, sans-serif);
+  white-space: normal;
+  max-width: calc(min(40rem, 90vw));
+  width: max-content;
+}
+
+.hl.lean div.docstring > :last-child {
+  margin-bottom: 0;
+}
+
+.hl.lean div.docstring > :first-child {
+  margin-top: 0;
+}
+
+.hl.lean .hover-info .sep {
+  display: block;
+  width: auto;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  height: 1px;
+  border-top: 1px solid var(--verso-tooltip-separator-color, #ccc);
+}
+
+.hl.lean code {
+  font-family: var(--verso-code-font-family);
+}
+
+.hl.lean .tactic-state {
+  display: none;
+  position: relative;
+  width: fit-content;
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+  border-radius: 0.1rem;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  color: var(--verso-tactic-state-color, black);
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+.hl.lean.popup .tactic-state {
+  position: static;
+  display: block;
+  width: auto;
+  border: none;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+
+.hl.lean .tactic {
+  position: relative;
+  display: inline;
+  vertical-align: top;
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.hl.lean .tactic:has(> .tactic-toggle:checked) {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+
+.hl.lean .tactic-toggle:checked ~ .tactic-state {
+  display: inline-block;
+  vertical-align: top;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hl.lean .tactic > label {
+  position: relative;
+  grid-row: 1;
+  display: inline;
+}
+
+@media (hover: hover) {
+  /* Highlight a region on hover only when its own toggle is unchecked, and only the innermost
+     hovered region: `label:hover` bubbles to ancestor labels, so suppress the highlight on a region
+     whose label contains a more deeply nested hovered tactic label. The region's proof state is the
+     tooltip for everything else in its label, so the label keeps its highlight while any of that
+     content is hovered. */
+  .hl.lean .tactic:has(> .tactic-toggle:not(:checked)) > label:hover:not(:has(.tactic > label:hover)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+  }
+}
+
+.hl.lean .tactic-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .tactic > label::after {
+  content: "";
+  border: 1px solid var(--verso-tactic-toggle-color, #bbbbbb);
+  /* These need to be em, not rem, to scale with the font */
+  border-radius: 1em;
+  height: 0.25em;
+  vertical-align: middle;
+  width: 0.6em;
+  margin-left: 0.1em;
+  margin-right: 0.1em;
+  display: inline-block;
+  transition: all 0.5s;
+}
+
+/*
+@media (hover: hover) {
+  .hl.lean .tactic > label:hover::after {
+    border: 1px solid #aaaaaa;
+    background-color: #aaaaaa;
+    transition: all 0.5s;
+  }
+}
+*/
+
+.hl.lean .tactic > label:has(+ .tactic-toggle:checked)::after {
+  border: 1px solid var(--verso-tactic-toggle-checked-color, #999999);
+  background-color: var(--verso-tactic-toggle-checked-color, #999999);
+  transition: all 0.5s;
+}
+
+.hl.lean .tactic-state .goal + .goal {
+  margin-top: 1.5em;
+}
+
+/*
+Some CSS frameworks customize details/summary in ways not compatible with Verso's output.
+*/
+
+.hl.lean details {
+  display: block !important;
+  margin: 0;
+}
+
+.hl.lean details summary {
+  display: list-item !important;
+  margin: 0;
+}
+
+.hl.lean details summary:focus {
+  outline: none;
+  outline-offset: none;
+  color: inherit;
+}
+
+.hl.lean ul > li {
+  margin-bottom: 0;
+}
+
+.hl.lean details summary::marker {
+  display: inline !important;
+}
+
+.hl.lean details > summary:first-of-type {
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
+}
+
+.hl.lean details[open] > summary:first-of-type {
+  list-style-type: disclosure-open;
+}
+
+.hl.lean details summary::before, .hl.lean details summary::after {
+  content: "" !important;
+  background: none;
+  display: none;
+}
+
+.hl.lean .tactic-state summary {
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: -0.5em;
+}
+
+.hl.lean .tactic-state details {
+  /* These need to be em, not rem, to scale with the font */
+  padding-left: 0.5em;
+}
+
+.hl.lean .case-label {
+  display: block;
+  position: relative;
+}
+
+.hl.lean .case-label input[type="checkbox"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"])::before {
+  display: inline-block;
+  background-color: currentcolor;
+  content: ' ';
+  transition: ease 0.2s;
+  margin-right: 0.7em;
+  clip-path: polygon(100% 0, 0 0, 50% 100%);
+  width: 0.6em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:not(:checked))::before {
+  transform: rotate(-90deg);
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]) {
+
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:checked) {
+
+}
+
+
+.hl.lean .labeled-case > :not(:first-child) {
+  max-height: 0px;
+  display: block;
+  overflow: hidden;
+  transition: max-height 0.1s ease-in;
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: 0.5em;
+  margin-top: 0.1em;
+}
+
+.hl.lean .labeled-case:has(.case-label input[type="checkbox"]:checked) > :not(:first-child) {
+  max-height: 100%;
+}
+
+
+.hl.lean .goal-name::before {
+  font-style: normal;
+  content: "case ";
+}
+
+.hl.lean .goal-name {
+  font-style: italic;
+  font-family: var(--verso-code-font-family);
+  color: inherit;
+}
+
+.hl.lean .hypotheses {
+  display: table;
+}
+
+.hl.lean .hypothesis {
+  display: table-row;
+}
+
+.hl.lean .hypothesis > * {
+  display: table-cell;
+}
+
+
+.hl.lean .hypotheses .colon {
+  text-align: center;
+  /* This needs to be em, not rem, to scale with the font */
+  min-width: 1em;
+}
+
+.hl.lean .hypotheses .name {
+  text-align: right;
+}
+
+.hl.lean .hypotheses .name,
+.hl.lean .hypotheses .type,
+.hl.lean .conclusion .type {
+  font-family: var(--verso-code-font-family);
+}
+
+.tippy-box {
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+Tippy's stylesheet paints each arrow's fill triangle with the arrow element's `color` (its
+placement-specific `::before` rules use `border-color: initial`, which is `currentcolor`),
+and its border extension paints the outline triangle with the box's border color. Setting
+`color` on the arrow therefore matches it to the tooltip background for every placement.
+*/
+.tippy-box[data-theme~='lean'] {
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+}
+.tippy-box[data-theme~='lean'] > .tippy-arrow {
+  color: var(--verso-tooltip-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::before {
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::after {
+  bottom: -11px;
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::before {
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::after {
+  top: -11px;
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::before {
+  border-width: 11px 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::after {
+  right: -11px;
+  border-width: 11px 0 11px 11px;
+}
+
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::before {
+  border-width: 11px 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::after {
+  left: -11px;
+  border-width: 11px 11px 11px 0;
+}
+
+
+
+.tippy-box[data-theme~='warning'] {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-warning-color, black);
+  border: 3px solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+.tippy-box[data-theme~='warning'] > .tippy-arrow {
+  color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='error'] {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-error-color, black);
+  border: 3px solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+.tippy-box[data-theme~='error'] > .tippy-arrow {
+  color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='info'] {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-info-color, black);
+  border: 3px solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+.tippy-box[data-theme~='info'] > .tippy-arrow {
+  color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='tactic'] {
+  background-color: var(--verso-tactic-state-bg-color, white);
+  color: var(--verso-tactic-state-color, black);
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+}
+.tippy-box[data-theme~='tactic'] > .tippy-arrow {
+  color: var(--verso-tactic-state-bg-color, white);
+}
+
+.extra-doc-links {
+  list-style-type: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.extra-doc-links > li {
+  display: inline-block;
+}
+
+.extra-doc-links > li:not(:last-child)::after {
+  content: '|';
+  display: inline-block;
+  margin: 0 0.25em;
+}
+
+.verso-message .trace {
+  display: block;
+}
+
+.verso-message .trace > summary::marker {
+  color: var(--verso-text-color, black);
+}
+
+.verso-message .trace-children {
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .trace-children > li {
+  list-style-type: none;
+  margin-left: 1.5em;
+}
+
+.verso-message .trace-children > li:not(:has(.trace)) {
+  margin-left: 0;
+}
+
+.verso-message .trace-class {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-weight: bold;
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .text {
+  white-space: pre-wrap;
+}
+
+</style><style>
+table.tabular {
+  margin: auto;
+  border-spacing: 1rem;
+}
+table.tabular.left-align {
+  margin-right: auto;
+  margin-left: 0;
+}
+table.tabular.center-align {
+  margin: auto;
+}
+table.tabular.right-align {
+  margin-left auto;
+  margin-right: 0;
+}
+table.tabular td, table.tabular th {
+  text-align: left;
+  vertical-align: top;
+}
+table.tabular td > p:first-child, table.tabular th > p:first-child {
+  margin-top: 0;
+}
+table.tabular td > p:last-child, table.tabular th > p:first-child {
+  margin-bottom: 0;
+}
+</style><style>:root {
+  --ideil-accent: #0b6c74;
+  --ideil-accent-strong: #13285a;
+  --ideil-gold: #d99a12;
+  --ideil-surface: #f5f7f9;
+  --ideil-border: #d5dbe1;
+  --ideil-muted: #56606b;
+  --ideil-kbd-bg: #f7f8fa;
+  --ideil-kbd-border: #b9c1ca;
+  --ideil-kbd-shadow: #9aa4ae;
+  --ideil-note: #2f6fbd;
+  --ideil-tip: #1f8a5c;
+  --ideil-warning: #b7791f;
+}
+html[data-theme="dark"] {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+  }
+}
+
+#logo img { border-radius: 22%; padding: 4px 0; }
+
+/* Key caps: one group per chord, one cap per key. */
+.ideil-kbd { white-space: nowrap; }
+.ideil-kbd .ideil-chord + .ideil-chord { margin-left: 0.45em; }
+.ideil-kbd .ideil-chord kbd {
+  display: inline-block; min-width: 1.1em; padding: 0.05em 0.4em; margin: 0 0.08em;
+  font: 600 0.82em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+  color: inherit; background: var(--ideil-kbd-bg); border: 1px solid var(--ideil-kbd-border);
+  border-radius: 5px; box-shadow: 0 1px 0 var(--ideil-kbd-shadow);
+}
+.ideil-menu { font-weight: 600; white-space: nowrap; }
+.ideil-cmd {
+  font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.05em 0.35em;
+  border-radius: 4px; background: var(--ideil-surface); border: 1px solid var(--ideil-border);
+  white-space: nowrap;
+}
+
+/* The landing banner: the logo beside the title and the tagline. */
+.ideil-hero {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1.6rem; align-items: center;
+  margin: 0.5rem 0 2rem; padding: 1.6rem 1.8rem; border-radius: 16px; color: #f4f7fb;
+  background: linear-gradient(135deg, #0e7c86 0%, #134a73 55%, #13285a 100%);
+  box-shadow: 0 6px 24px rgb(19 40 90 / 0.25);
+}
+.ideil-hero > * { margin: 0.15rem 0; }
+.ideil-hero > :first-child { grid-row: span 3; margin: 0; line-height: 0; }
+.ideil-hero > :first-child img {
+  width: 112px; height: 112px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+}
+.ideil-hero > :nth-child(2) {
+  font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; color: #fff;
+}
+.ideil-hero > :nth-child(2) strong { color: #ffd479; }
+.ideil-hero > :nth-child(3) { font-size: 1.15rem; opacity: 0.95; }
+.ideil-hero > :nth-child(4) { font-size: 0.95rem; opacity: 0.8; }
+.ideil-hero a:link, .ideil-hero a:visited { color: #ffd479; }
+@media (max-width: 640px) {
+  .ideil-hero { grid-template-columns: 1fr; text-align: center; }
+  .ideil-hero > :first-child { grid-row: auto; }
+  .ideil-hero > :first-child img { width: 84px; height: 84px; }
+}
+
+/* Cards. */
+.ideil-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem;
+  margin: 1.2rem 0 1.6rem;
+}
+.ideil-card {
+  padding: 1rem 1.15rem; border-radius: 12px; background: var(--ideil-surface);
+  border: 1px solid var(--ideil-border); border-top: 3px solid var(--ideil-accent);
+}
+.ideil-card > * { margin: 0; }
+.ideil-card strong:first-child { display: block; margin-bottom: 0.35rem; font-size: 1.08rem; }
+.ideil-card strong:first-child a:link, .ideil-card strong:first-child a:visited {
+  color: var(--ideil-accent); text-decoration: none;
+}
+.ideil-card strong:first-child a:hover { text-decoration: underline; }
+
+/* Callouts. */
+.ideil-callout {
+  margin: 1.2rem 0; padding: 0.75rem 1rem; border-radius: 8px; background: var(--ideil-surface);
+  border-left: 4px solid var(--ideil-note);
+}
+.ideil-callout > :first-child { margin-top: 0; }
+.ideil-callout > :last-child { margin-bottom: 0; }
+.ideil-callout-tip { border-left-color: var(--ideil-tip); }
+.ideil-callout-warning { border-left-color: var(--ideil-warning); }
+
+/* Screenshots: of a dark / light pair, the one matching the page's theme. */
+.ideil-shot { margin: 1.4rem 0; text-align: center; }
+.ideil-shot img {
+  max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ideil-border);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+}
+/* PILean's figures: a screenshot under its callouts looks as a plain screenshot does; the legend
+under it numbers its items with discs like the callouts' (Manual.Figures.Legend). */
+.pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
+  border-radius: 10px;
+}
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
+.pilean-figure-stack { width: 100%; }
+.ideil-legend ol {
+  counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;
+}
+.ideil-legend li {
+  counter-increment: legend; position: relative; padding-left: 2.1em; margin: 0.25rem 0;
+}
+.ideil-legend li::before {
+  content: counter(legend); position: absolute; left: 0; top: 0.05em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--ideil-gold); color: #1d1a12; font-weight: 700;
+  font-size: 0.85em; line-height: 1.5em; text-align: center;
+}
+.ideil-shot figcaption { margin-top: 0.5rem; font-size: 0.9em; color: var(--ideil-muted); }
+.ideil-shot figcaption > p { margin: 0; }
+.ideil-shot-dark { display: none; }
+html[data-theme="dark"] .ideil-shot-dark { display: inline; }
+html[data-theme="dark"] .ideil-shot-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .ideil-shot-dark { display: inline; }
+  html:not([data-theme="light"]) .ideil-shot-light { display: none; }
+}
+
+/* Tables (Verso's `table` directive): ruled rows, compact cells. A table wider than the text
+   column scrolls inside its own box, never the page: the table element is a scrolling block and
+   its rows (thead and the implicit tbody) stay one table inside it, so the columns line up. Long
+   words in a cell may break; one key chord never does (`.ideil-kbd`). */
+table.tabular {
+  border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; max-width: 100%;
+  display: block; overflow-x: auto;
+}
+table.tabular td { overflow-wrap: break-word; }
+
+/* A long dotted name in running text
+   (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
+   the page. */
+main p code.hl.lean.inline { overflow-wrap: anywhere; }
+
+/* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
+   the column instead of being cut off by the panel's hidden overflow. */
+#toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
+   in IDEiL), shows only its first letters' strokes: hide it there. */
+@container header-title (width < 7rem) { .header-title { visibility: hidden; } }
+table.tabular th, table.tabular td {
+  padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
+}
+table.tabular th { text-align: left; background: var(--ideil-surface); }
+
+/* Source locations of the API reference (`Manual.ApiMeta`): inside IDEiL (`data-lean-links`) a
+   link that opens the file read-only, elsewhere the location as text. */
+.ideil-src {
+  margin: 1.2rem 0 -0.6rem; text-align: right; font-size: 0.8em; color: var(--ideil-muted);
+  font-family: var(--verso-code-font-family, monospace);
+}
+.ideil-src-app { display: none; }
+html[data-lean-links] .ideil-src-app { display: inline; }
+html[data-lean-links] .ideil-src-text { display: none; }
+
+/* The build footer of every page; the identity is filled in when the app is bundled. */
+footer.ideil-build {
+  margin: 2.5rem 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--ideil-border);
+  font-size: 0.8em; color: var(--ideil-muted);
+}
+</style><style>
+.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
+.pilean-figure-page li, .pilean-figure-page summary {
+  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+}
+.pilean-page-picture { margin: 1rem 0 0.5rem; }
+.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
+.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
+.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
+.pilean-page-prov-files {
+  margin: 0.3rem 0; padding-left: 1.2rem;
+}
+.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
+.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
+.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
+.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
+.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
+.pilean-standing-words { font-weight: 600; }
+.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
+.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
+.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
+.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
+  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+}
+.pilean-page-kind {
+  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pilean-faint); font-weight: normal;
+}
+.pilean-page-code, .pilean-page-plain {
+  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
+  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
+}
+.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
+.pilean-page-plain code { white-space: pre; }
+.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
+.pilean-page-more summary { cursor: pointer; min-height: 24px; }
+.pilean-page-facts {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
+  margin: 0.4rem 0; font-size: 0.9em;
+}
+.pilean-page-facts dt { color: var(--pilean-faint); }
+.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
+.pilean-page-prov-file { margin: 0.6rem 0; }
+@media (max-width: 600px) {
+  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+}
+</style><style>
+.namedocs {
+  position: relative;
+  border: solid 1px var(--verso-docstring-border-color, #98B2C0);
+  border-radius: .5rem;
+  padding-top: var(--verso--box-padding);
+  margin-top: var(--verso--box-vertical-margin);
+  margin-bottom: var(--verso--box-vertical-margin);
+}
+
+.namedocs .text {
+  /* Causes margins on child elements to collapse inside the element, such
+     that the margins don't extend into parent with the background color.
+     The effect is that weird borders in the definition box don't happen anymore. */
+  display: flow-root;
+  /* Add a padding. this is the same as the margin applied to the first and last child.
+     The effect is that the padding looks the same size on all sides. */
+  padding: 0 var(--verso--box-padding);
+  border-top: 1px solid var(--verso-docstring-border-color, #98B2C0);
+}
+
+.namedocs .text > pre {
+  overflow-x: auto;
+}
+
+.namedocs .signature {
+  font-family: var(--verso-code-font-family);
+  margin-top: 0 !important;
+  margin-left: var(--verso--box-padding) !important;
+  margin-bottom: .75rem !important;
+}
+
+.namedocs .label {
+  display: block;
+  font-size: small;
+  font-family: var(--verso-structure-font-family);
+  position: absolute;
+  top: -0.65rem;
+  left: 1rem;
+  background: var(--verso-background-color, #fff);
+  padding: 0 .5rem .125rem;
+  border: 1px solid var(--verso-docstring-border-color, #98B2C0);
+  border-radius: 1rem;
+  color: var(--verso-muted-color, #555);
+}
+
+.namedocs .docstring-section {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.namedocs .docstring-section-label {
+  font-size: inherit;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.namedocs > .text .constructor {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.namedocs > .text .constructor::before {
+  content: '| ';
+  display: block;
+  font-family: var(--verso-code-font-family);
+  font-weight: bold;
+  float: left;
+  width: 0.5rem;
+  white-space: pre;
+}
+
+.namedocs > .text .constructor .name-and-type {
+  padding-left: 0.5rem;
+  float: left;
+  margin-top: 0;
+  max-width: calc(100% - 1rem);
+}
+.namedocs > .text .constructor .docs {
+  clear: both;
+  padding-left: 1rem;
+}
+
+/* These margins work together with the padding on .text */
+.namedocs .text > :first-child {
+  margin-top: var(--verso--box-padding);
+}
+.namedocs .text > :last-child {
+  margin-bottom: var(--verso--box-padding);
+}
+
+.namedocs .methods td, .namedocs .fields td {
+  vertical-align: top;
+}
+.namedocs .inheritance {
+  vertical-align: top;
+  font-size: smaller;
+  font-family: var(--verso-structure-font-family);
+}
+.namedocs .inheritance ol {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+}
+.namedocs .inheritance ol li {
+  list-style-type: none;
+  display: inline-block;
+}
+.namedocs .inheritance ol li::after {
+  content: " > "
+}
+.namedocs .inheritance ol li:last-child::after {
+  content: "";
+}
+
+.namedocs .extends {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.namedocs .extends li {
+  list-style-type: none;
+  display: inline-block;
+}
+
+.namedocs .extends li label {
+  padding-right: 1rem;
+}
+
+.namedocs .subdocs .name-and-type {
+  font-size: 1rem;
+  margin-left: 0;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs .subdocs .docs {
+  margin-left: 1.5rem;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs:has(input[data-parent-idx]) [data-inherited-from] {
+  transition-property: opacity, display;
+  transition-duration: 0.4s;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: 0 !important; }
+}
+
+#this-page-items .tactic-name { font-weight: bold; }
+.namedocs:has(input[data-parent-idx="0"]) [data-inherited-from="0"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked) [data-inherited-from="0"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked):has(.inheritance[data-inherited-from="0"]:hover) [data-inherited-from]:not([data-inherited-from="0"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="1"]) [data-inherited-from="1"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked) [data-inherited-from="1"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked):has(.inheritance[data-inherited-from="1"]:hover) [data-inherited-from]:not([data-inherited-from="1"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="2"]) [data-inherited-from="2"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked) [data-inherited-from="2"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked):has(.inheritance[data-inherited-from="2"]:hover) [data-inherited-from]:not([data-inherited-from="2"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="3"]) [data-inherited-from="3"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked) [data-inherited-from="3"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked):has(.inheritance[data-inherited-from="3"]:hover) [data-inherited-from]:not([data-inherited-from="3"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="4"]) [data-inherited-from="4"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked) [data-inherited-from="4"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked):has(.inheritance[data-inherited-from="4"]:hover) [data-inherited-from]:not([data-inherited-from="4"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="5"]) [data-inherited-from="5"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked) [data-inherited-from="5"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked):has(.inheritance[data-inherited-from="5"]:hover) [data-inherited-from]:not([data-inherited-from="5"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="6"]) [data-inherited-from="6"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked) [data-inherited-from="6"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked):has(.inheritance[data-inherited-from="6"]:hover) [data-inherited-from]:not([data-inherited-from="6"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="7"]) [data-inherited-from="7"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked) [data-inherited-from="7"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked):has(.inheritance[data-inherited-from="7"]:hover) [data-inherited-from]:not([data-inherited-from="7"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="8"]) [data-inherited-from="8"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked) [data-inherited-from="8"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked):has(.inheritance[data-inherited-from="8"]:hover) [data-inherited-from]:not([data-inherited-from="8"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="9"]) [data-inherited-from="9"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked) [data-inherited-from="9"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked):has(.inheritance[data-inherited-from="9"]:hover) [data-inherited-from]:not([data-inherited-from="9"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="10"]) [data-inherited-from="10"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked) [data-inherited-from="10"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked):has(.inheritance[data-inherited-from="10"]:hover) [data-inherited-from]:not([data-inherited-from="10"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="11"]) [data-inherited-from="11"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked) [data-inherited-from="11"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked):has(.inheritance[data-inherited-from="11"]:hover) [data-inherited-from]:not([data-inherited-from="11"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="12"]) [data-inherited-from="12"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked) [data-inherited-from="12"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked):has(.inheritance[data-inherited-from="12"]:hover) [data-inherited-from]:not([data-inherited-from="12"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="13"]) [data-inherited-from="13"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked) [data-inherited-from="13"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked):has(.inheritance[data-inherited-from="13"]:hover) [data-inherited-from]:not([data-inherited-from="13"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="14"]) [data-inherited-from="14"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked) [data-inherited-from="14"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked):has(.inheritance[data-inherited-from="14"]:hover) [data-inherited-from]:not([data-inherited-from="14"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="15"]) [data-inherited-from="15"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked) [data-inherited-from="15"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked):has(.inheritance[data-inherited-from="15"]:hover) [data-inherited-from]:not([data-inherited-from="15"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="16"]) [data-inherited-from="16"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked) [data-inherited-from="16"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked):has(.inheritance[data-inherited-from="16"]:hover) [data-inherited-from]:not([data-inherited-from="16"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="17"]) [data-inherited-from="17"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked) [data-inherited-from="17"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked):has(.inheritance[data-inherited-from="17"]:hover) [data-inherited-from]:not([data-inherited-from="17"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="18"]) [data-inherited-from="18"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked) [data-inherited-from="18"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked):has(.inheritance[data-inherited-from="18"]:hover) [data-inherited-from]:not([data-inherited-from="18"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="19"]) [data-inherited-from="19"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked) [data-inherited-from="19"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked):has(.inheritance[data-inherited-from="19"]:hover) [data-inherited-from]:not([data-inherited-from="19"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="20"]) [data-inherited-from="20"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked) [data-inherited-from="20"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked):has(.inheritance[data-inherited-from="20"]:hover) [data-inherited-from]:not([data-inherited-from="20"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="21"]) [data-inherited-from="21"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked) [data-inherited-from="21"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked):has(.inheritance[data-inherited-from="21"]:hover) [data-inherited-from]:not([data-inherited-from="21"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="22"]) [data-inherited-from="22"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked) [data-inherited-from="22"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked):has(.inheritance[data-inherited-from="22"]:hover) [data-inherited-from]:not([data-inherited-from="22"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="23"]) [data-inherited-from="23"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked) [data-inherited-from="23"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked):has(.inheritance[data-inherited-from="23"]:hover) [data-inherited-from]:not([data-inherited-from="23"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="24"]) [data-inherited-from="24"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked) [data-inherited-from="24"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked):has(.inheritance[data-inherited-from="24"]:hover) [data-inherited-from]:not([data-inherited-from="24"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="25"]) [data-inherited-from="25"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked) [data-inherited-from="25"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked):has(.inheritance[data-inherited-from="25"]:hover) [data-inherited-from]:not([data-inherited-from="25"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="26"]) [data-inherited-from="26"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked) [data-inherited-from="26"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked):has(.inheritance[data-inherited-from="26"]:hover) [data-inherited-from]:not([data-inherited-from="26"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="27"]) [data-inherited-from="27"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked) [data-inherited-from="27"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked):has(.inheritance[data-inherited-from="27"]:hover) [data-inherited-from]:not([data-inherited-from="27"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="28"]) [data-inherited-from="28"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked) [data-inherited-from="28"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked):has(.inheritance[data-inherited-from="28"]:hover) [data-inherited-from]:not([data-inherited-from="28"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="29"]) [data-inherited-from="29"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked) [data-inherited-from="29"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked):has(.inheritance[data-inherited-from="29"]:hover) [data-inherited-from]:not([data-inherited-from="29"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="30"]) [data-inherited-from="30"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked) [data-inherited-from="30"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked):has(.inheritance[data-inherited-from="30"]:hover) [data-inherited-from]:not([data-inherited-from="30"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="31"]) [data-inherited-from="31"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked) [data-inherited-from="31"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked):has(.inheritance[data-inherited-from="31"]:hover) [data-inherited-from]:not([data-inherited-from="31"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="32"]) [data-inherited-from="32"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked) [data-inherited-from="32"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked):has(.inheritance[data-inherited-from="32"]:hover) [data-inherited-from]:not([data-inherited-from="32"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="33"]) [data-inherited-from="33"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked) [data-inherited-from="33"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked):has(.inheritance[data-inherited-from="33"]:hover) [data-inherited-from]:not([data-inherited-from="33"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="34"]) [data-inherited-from="34"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked) [data-inherited-from="34"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked):has(.inheritance[data-inherited-from="34"]:hover) [data-inherited-from]:not([data-inherited-from="34"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="35"]) [data-inherited-from="35"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked) [data-inherited-from="35"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked):has(.inheritance[data-inherited-from="35"]:hover) [data-inherited-from]:not([data-inherited-from="35"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="36"]) [data-inherited-from="36"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked) [data-inherited-from="36"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked):has(.inheritance[data-inherited-from="36"]:hover) [data-inherited-from]:not([data-inherited-from="36"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="37"]) [data-inherited-from="37"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked) [data-inherited-from="37"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked):has(.inheritance[data-inherited-from="37"]:hover) [data-inherited-from]:not([data-inherited-from="37"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="38"]) [data-inherited-from="38"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked) [data-inherited-from="38"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked):has(.inheritance[data-inherited-from="38"]:hover) [data-inherited-from]:not([data-inherited-from="38"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="39"]) [data-inherited-from="39"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked) [data-inherited-from="39"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked):has(.inheritance[data-inherited-from="39"]:hover) [data-inherited-from]:not([data-inherited-from="39"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="40"]) [data-inherited-from="40"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked) [data-inherited-from="40"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked):has(.inheritance[data-inherited-from="40"]:hover) [data-inherited-from]:not([data-inherited-from="40"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="41"]) [data-inherited-from="41"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked) [data-inherited-from="41"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked):has(.inheritance[data-inherited-from="41"]:hover) [data-inherited-from]:not([data-inherited-from="41"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="42"]) [data-inherited-from="42"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked) [data-inherited-from="42"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked):has(.inheritance[data-inherited-from="42"]:hover) [data-inherited-from]:not([data-inherited-from="42"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="43"]) [data-inherited-from="43"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked) [data-inherited-from="43"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked):has(.inheritance[data-inherited-from="43"]:hover) [data-inherited-from]:not([data-inherited-from="43"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="44"]) [data-inherited-from="44"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked) [data-inherited-from="44"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked):has(.inheritance[data-inherited-from="44"]:hover) [data-inherited-from]:not([data-inherited-from="44"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="45"]) [data-inherited-from="45"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked) [data-inherited-from="45"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked):has(.inheritance[data-inherited-from="45"]:hover) [data-inherited-from]:not([data-inherited-from="45"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="46"]) [data-inherited-from="46"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked) [data-inherited-from="46"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked):has(.inheritance[data-inherited-from="46"]:hover) [data-inherited-from]:not([data-inherited-from="46"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="47"]) [data-inherited-from="47"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked) [data-inherited-from="47"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked):has(.inheritance[data-inherited-from="47"]:hover) [data-inherited-from]:not([data-inherited-from="47"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="48"]) [data-inherited-from="48"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked) [data-inherited-from="48"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked):has(.inheritance[data-inherited-from="48"]:hover) [data-inherited-from]:not([data-inherited-from="48"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="49"]) [data-inherited-from="49"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked) [data-inherited-from="49"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
+  opacity: 0.5;
+}
+</style><style>
+.pilean-inline-svg {
+  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
+}
+.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
+.pilean-inline-narrow { display: none; }
+@media (max-width: 560px) {
+  .pilean-has-narrow .pilean-inline-wide { display: none; }
+  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
+}
+.pilean-has-narrow { width: 100%; min-width: 0; }
+a.pilean-decl-link { cursor: pointer; }
+a.pilean-decl-link:focus { outline: none; }
+a.pilean-decl-link:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
+.pilean-explorer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.pilean-explorer-view { max-width: 100%; border-radius: 6px; }
+.pilean-explorer-live .pilean-explorer-view { touch-action: pan-x pan-y; }
+.pilean-explorer-view:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-frames {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem; justify-items: center;
+}
+.pilean-explorer-frame { margin: 0; min-width: 0; max-width: 100%; }
+.pilean-explorer:not(.pilean-explorer-live) .pilean-explorer-frame[data-poster] {
+  outline: 2px solid var(--pilean-rule, #d9dce3); outline-offset: 4px; border-radius: 4px;
+  order: -1; grid-column: 1 / -1;
+}
+.pilean-explorer-frame-label { margin: 0.2rem 0 0; font-size: 0.85em; text-align: center; }
+.pilean-explorer-live .pilean-explorer-frames { display: block; }
+.pilean-explorer-live .pilean-explorer-frame { display: none; }
+.pilean-explorer-live .pilean-explorer-frame.pilean-explorer-current { display: block; }
+.pilean-explorer-live .pilean-explorer-frame-label, .pilean-explorer-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.pilean-explorer-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.92em; max-width: 100%;
+  text-align: center;
+}
+.pilean-explorer-controls[hidden] { display: none; }
+.pilean-explorer-axis {
+  display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0;
+}
+.pilean-explorer-axis input {
+  width: 16rem; max-width: 100%; min-width: 5rem; flex: 1 1 auto; height: 2.75rem; margin: 0;
+}
+.pilean-explorer-axis-name { min-width: 0; overflow-wrap: anywhere; }
+.pilean-explorer-value, .pilean-explorer-step-value {
+  font-variant-numeric: tabular-nums; min-width: 3ch; overflow-wrap: anywhere;
+}
+.pilean-explorer-controls button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.6rem; border-radius: 6px;
+  border: 1px solid var(--pilean-rule, #d9dce3); background: transparent; color: inherit;
+  font: inherit; cursor: pointer;
+}
+.pilean-explorer-controls button[hidden] { display: none; }
+.pilean-explorer-controls button svg { width: 1.1rem; height: 1.1rem; }
+.pilean-explorer-controls button[aria-pressed="true"] .pilean-icon-play,
+.pilean-explorer-controls button[aria-pressed="false"] .pilean-icon-pause { display: none; }
+.pilean-explorer-controls button:focus-visible,
+.pilean-explorer-controls input:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-steps, .pilean-explorer-zoom {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.3rem; max-width: 100%;
+}
+.pilean-explorer-counter { font-variant-numeric: tabular-nums; }
+.pilean-explorer-caption { font-style: italic; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .pilean-explorer *, .pilean-inline-svg * {
+    transition: none !important; animation: none !important;
+  }
+}
+</style><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
+</script><script>
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        /* Verso generated the HTML from the Markdown at site build time. */
+        const parsed = new DOMParser().parseFromString(data, 'text/html');
+        info.append(...parsed.body.childNodes);
+        if (typeof versoRenderMath === 'function') versoRenderMath(info);
+      } else {
+        info.textContent = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = l['href'];
+                a.title = l.long;
+                a.textContent = l.short;
+                li.appendChild(a);
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script><script>document.addEventListener('DOMContentLoaded', () => {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+  for (const [u, p] of [['https://lean-lang.org/doc/reference/latest/', '../reference/'], ['https://lean-lang.org/learn/', '../']])
+    for (const a of document.querySelectorAll('a[href="' + u + '"]'))
+      a.setAttribute('href', p);
+});
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/main"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="current numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-user-guide" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-user-guide" checked="checked"/></label><span class="number">1.</span> <span class><a href="User-Guide/#user-guide">User Guide</a></span></div><table><tr class="numbered"><td class="num">1.1.</td><td><a href="User-Guide/IDEiL-at-a-Glance/#overview">IDEiL at a Glance</a></td></tr><tr class="numbered"><td class="num">1.2.</td><td><a href="User-Guide/Getting-Started/#getting-started">Getting Started</a></td></tr><tr class="numbered"><td class="num">1.3.</td><td><a href="User-Guide/The-Window/#window">The Window</a></td></tr><tr class="numbered"><td class="num">1.4.</td><td><a href="User-Guide/Files-Tabs-and-Editor-Groups/#files">Files, Tabs and Editor Groups</a></td></tr><tr class="numbered"><td class="num">1.5.</td><td><a href="User-Guide/Opening-Projects-You-Did-Not-Write/#guide-hostile-projects">Opening Projects You Did Not Write</a></td></tr><tr class="numbered"><td class="num">1.6.</td><td><a href="User-Guide/Editing-Text/#editing">Editing Text</a></td></tr><tr class="numbered"><td class="num">1.7.</td><td><a href="User-Guide/Search-and-Replace/#search">Search and Replace</a></td></tr><tr class="numbered"><td class="num">1.8.</td><td><a href="User-Guide/Working-with-Lean/#lean">Working with Lean</a></td></tr><tr class="numbered"><td class="num">1.9.</td><td><a href="User-Guide/The-Infoview/#infoview">The Infoview</a></td></tr><tr class="numbered"><td class="num">1.10.</td><td><a href="User-Guide/Math-Preview/#math">Math Preview</a></td></tr><tr class="current numbered"><td class="num">1.11.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint">Blueprints and Web Tabs</a></td></tr><tr class="numbered"><td class="num">1.12.</td><td><a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks">What IDEiL's Marks Mean and Do Not Mean</a></td></tr><tr class="numbered"><td class="num">1.13.</td><td><a href="User-Guide/Markdown/#markdown">Markdown</a></td></tr><tr class="numbered"><td class="num">1.14.</td><td><a href="User-Guide/Source-Control/#git">Source Control</a></td></tr><tr class="numbered"><td class="num">1.15.</td><td><a href="User-Guide/The-Terminal-Panel/#terminal-panel">The Terminal Panel</a></td></tr><tr class="numbered"><td class="num">1.16.</td><td><a href="User-Guide/Themes/#themes">Themes</a></td></tr><tr class="numbered"><td class="num">1.17.</td><td><a href="User-Guide/Settings-and-Files/#settings">Settings and Files</a></td></tr><tr class="numbered"><td class="num">1.18.</td><td><a href="User-Guide/The-Terminal-Editor/#tui">The Terminal Editor</a></td></tr><tr class="numbered"><td class="num">1.19.</td><td><a href="User-Guide/The-macOS-App/#mac-app">The macOS App</a></td></tr><tr class="numbered"><td class="num">1.20.</td><td><a href="User-Guide/Reading-IDEiLs-Own-Source/#own-source">Reading IDEiL's Own Source</a></td></tr><tr class="numbered"><td class="num">1.21.</td><td><a href="User-Guide/Troubleshooting/#troubleshooting">Troubleshooting</a></td></tr><tr class="numbered"><td class="num">1.22.</td><td><a href="User-Guide/Key-Reference/#key-reference">Key Reference</a></td></tr><tr class="numbered"><td class="num">1.23.</td><td><a href="User-Guide/Command-Reference/#command-reference">Command Reference</a></td></tr><tr class="numbered"><td class="num">1.24.</td><td><a href="User-Guide/Environment-Variables/#environment">Environment Variables</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-blueprint" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-blueprint" checked="checked"/></label><span class="number">1.11.</span> <span class="current"><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint">Blueprints and Web Tabs</a></span></div><table><tr class="numbered"><td class="num">1.11.1.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-open">Opening the Blueprint</a></td></tr><tr class="numbered"><td class="num">1.11.2.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-freshness">Keeping the Blueprint Fresh</a></td></tr><tr class="numbered"><td class="num">1.11.3.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-navigation">From Code to Blueprint and Back</a></td></tr><tr class="numbered"><td class="num">1.11.4.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-ready">Ready to Prove</a></td></tr><tr class="numbered"><td class="num">1.11.5.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-stats">Project Stats</a></td></tr><tr class="numbered"><td class="num">1.11.6.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-from-code">Blueprints from Code</a></td></tr><tr class="numbered"><td class="num">1.11.7.</td><td><a href="User-Guide/Blueprints-and-Web-Tabs/#web-tabs">Web Tabs</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/main">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="User-Guide/Math-Preview/#math" rel="prev" title="1.10. Math Preview"><span class="arrow">←</span><span class="where">1.10. Math Preview</span></a><a class="local-button active" href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks" rel="next" title="1.12. What IDEiL's Marks Mean and Do Not Mean"><span class="where">1.12. What IDEiL's Marks Mean and Do Not Mean</span><span class="arrow">→</span></a></nav><section><h1 id="blueprint">1.11. Blueprints and Web Tabs<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint" title="Permalink">🔗</a></span></h1><p>A <strong>blueprint</strong> is the mathematical companion of a formalization. It is a document with these parts:</p><ul><li><p>the definitions, statements and proofs in ordinary mathematical language</p></li><li><p>their dependency graph</p></li><li><p>for each node, a link to the Lean declaration that formalizes it.</p></li></ul><p>IDEiL works with blueprints written in Verso with
+<a href="https://github.com/leanprover/verso-blueprint">VersoBlueprint</a>. It builds the site with <code>lake exe
+vbp build</code> and serves it from the editor itself. It shows the site in a tab next to your code, with
+links in the two directions.</p><p>A project has a Verso blueprint when it has a <code>BlueprintMain.lean</code> or a <code>VbpMain.lean</code>, or
+VersoBlueprint in its dependencies. A <code>blueprint/</code> folder alone is not a Verso blueprint. Some
+<code>blueprint/</code> folders use the layout of
+<a href="https://github.com/PatrickMassot/leanblueprint">leanblueprint</a>: a <code>src/web.tex</code>, <code>src/plastex.cfg</code>
+or <code>src/content.tex</code>, or TeX with <code>\lean{…}</code> macros. Such a folder is a <strong>LaTeX blueprint</strong>. IDEiL
+recognizes it but does not build it. Its Blueprint commands open the site generated from the build
+of the project instead (<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-generated-site">A Site for Any Project</a>).</p><p>The same web tabs show this manual, documentation pages and all other web pages.</p><section><h2 id="blueprint-open">1.11.1. Opening the Blueprint<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-open" title="Permalink">🔗</a></span></h2><p><span class="ideil-cmd">Blueprint: Open</span> shows the blueprint of the project in a web tab. <span class="ideil-menu">Blueprint ▸ Open</span>,
+the Blueprint button of the activity bar, and a click on <code>▤ blueprint</code> in the status bar (when the
+bar is shown) do the same. The command does one of these:</p><ul><li><p>If the site is built and up to date, it opens immediately. Lake and <code>vbp</code> do not run at all.</p></li><li><p>If the site is built but the sources changed after the build, the existing site opens
+immediately. A small banner on the page says that it is stale, and a rebuild starts in the
+background (see below).</p></li><li><p>If the site was never built, IDEiL builds it first, with the output in the Build tab of the
+panel. It opens the site when the build is complete.</p></li></ul><p>IDEiL itself serves the site, only on your machine (<code>http://127.0.0.1:&lt;port&gt;/&lt;token&gt;/</code>). The token
+is a random string that changes each time IDEiL starts to serve the site, so other web pages cannot
+find it. No other program must run. The blueprint and this manual can be open at the same time. When
+you open the blueprint again, IDEiL uses the same tab.</p><figure id="shot-blueprint" class="pilean-figure pilean-figure-has-dark" data-lean-decl="IdeilManual.Figures.Shots.blueprintTab"><div class="pilean-figure-frame"><div class="pilean-figure-stack"><img class="pilean-backdrop-img pilean-figure-light" src="shots/blueprint-light.png" alt="A Verso blueprint open in a tab, numbered: 1 the tab, 2 back, forward and reload, 3 the Lean code switch." decoding="async"/><img class="pilean-backdrop-img pilean-figure-dark" src="shots/blueprint-dark.png" alt="A Verso blueprint open in a tab, numbered: 1 the tab, 2 back, forward and reload, 3 the Lean code switch." decoding="async"/><div class="pilean-figure-over" aria-hidden="true"><img class="pilean-figure-img pilean-figure-light" src="-verso-data/pilean-figures/Manual/Figures/Shots/IdeilManual.Figures.Shots.blueprintTab.svg" alt title="Generated by IdeilManual.Figures.Shots.blueprintTab (Manual/Figures/Shots.lean:276)" width="1440" height="900" decoding="async"/><img class="pilean-figure-img pilean-figure-dark" src="-verso-data/pilean-figures/Manual/Figures/Shots/IdeilManual.Figures.Shots.blueprintTab-dark.svg" alt title="Generated by IdeilManual.Figures.Shots.blueprintTab (Manual/Figures/Shots.lean:276)" width="1440" height="900" decoding="async"/></div></div></div><figcaption class="pilean-figure-caption" id="shot-blueprint-caption"><span class="pilean-figure-number">Figure 11</span><span class="pilean-figure-text"><p>A blueprint open in a web tab. The navigation of the site is on the left of the page. The slim row
+with the history buttons and Lean is above it.</p></span><span class="pilean-figure-source"><span class="pilean-source-item"><span class="pilean-source-key">Source</span><code class="pilean-decl">IdeilManual.Figures.Shots.blueprintTab</code><a class="ideil-src-app" href="ideil:source/manual/Manual/Figures/Shots.lean:276:1" title="Open the source in IDEiL (read-only)">manual/Manual/Figures/Shots.lean:276</a><span class="ideil-src-text" data-path="manual/Manual/Figures/Shots.lean" data-line="276">manual/Manual/Figures/Shots.lean:276</span></span><span class="pilean-source-item"><span class="pilean-source-key">Fingerprint</span><code class="pilean-fingerprint" title="71c9b18dddbcd5571d760416c6331a0f9ede715e3e56f2627822d07f771e601e">71c9b18dddbcd5571d760416c6331a0f9ede715e3e56f2627822d07f771e601e</code></span><span class="pilean-source-item"><span class="pilean-source-key">Page</span><a class="pilean-page-link" href="Figures/IdeilManual.Figures.Shots.blueprintTab/#figure-page-IdeilManual___Figures___Shots___blueprintTab">code, standing and provenance</a></span></span></figcaption></figure><div class="ideil-legend"><ol start="1"><li><p>The site of the blueprint in a tab.</p></li><li><p>Back, forward and reload.</p></li><li><p>Show the Lean code beside the text.</p></li></ol></div><p><span class="ideil-cmd">Blueprint: Build and Serve</span> runs the preview server of VersoBlueprint itself instead
+(<code>lake exe vbp build --serve</code>), with its output in the Build tab. <span class="ideil-cmd">Blueprint: Open in Web View</span>
+and <span class="ideil-cmd">Blueprint: Open in Browser</span> show the served site in a web tab or in your web browser. If
+no server runs, they start the server first. <span class="ideil-cmd">Blueprint: Stop Server</span> ends the server.</p><p>In the terminal editor, the blueprint opens in a small viewer window when you work at the Mac.
+Otherwise, it opens in your browser (for example, over SSH). See <a href="User-Guide/The-Terminal-Editor/#tui-web">Web Pages</a>.</p></section><section><h2 id="blueprint-freshness">1.11.2. Keeping the Blueprint Fresh<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-freshness" title="Permalink">🔗</a></span></h2><p>IDEiL makes a fingerprint of all that a blueprint build depends on:</p><ul><li><p>the toolchain and the manifest (the version of each dependency)</p></li><li><p>the lakefiles and the generator</p></li><li><p>each Lean file of the project that the blueprint imports, with one fingerprint for each chapter.</p></li></ul><p>IDEiL compares the fingerprint with the fingerprint that the site was built from. The result tells
+if the site is <strong>fresh</strong> or <strong>stale</strong>, and which chapters changed. For a project that did not change,
+the check reads no file at all.</p><p>The blueprint item of the status bar shows the result: <code>fresh</code>, <code>stale: Cayley, Main</code> (the chapters
+that changed), or <code>building</code>. When the bar is hidden, a stale site puts the number of stale chapters
+on the Blueprint button of the activity bar. The hover of the button gives the state. No badge means
+that the check found nothing stale.</p><dl><dt>Rebuild on save</dt><dd><p>While the blueprint is open, a save of a Lean or Lake file starts a new check two seconds later. A
+different save starts the wait again. If the blueprint is stale, IDEiL builds it again.</p><p>IDEiL keeps a save during a build and checks it when the build ends. Builds never overlap.
+<span class="ideil-cmd">Blueprint: Toggle Rebuild on Save</span> sets this function to off and on. IDEiL saves the choice
+(<code>blueprintAutoRebuild</code>).</p></dd><dt>After a rebuild</dt><dd><p>Each blueprint tab whose page changed reloads and keeps its scroll position. IDEiL does not
+change the pages that did not change. A failed rebuild keeps the old site and says
+<code>rebuild failed</code>.</p></dd><dt>By hand</dt><dd><p><span class="ideil-cmd">Blueprint: Build</span> builds when the site is stale, and does nothing when it is fresh.
+<span class="ideil-cmd">Blueprint: Rebuild (force)</span> always builds. <span class="ideil-cmd">Build: Cancel</span> stops a build. While the
+site is stale or building, a click on the status item opens a menu. The menu has the stale
+chapters, <span class="ideil-menu">Rebuild Now</span>, <span class="ideil-menu">Rebuild (force)</span>, <span class="ideil-menu">Cancel Build</span>, <span class="ideil-menu">Open</span> and
+the rebuild-on-save switch.</p></dd><dt>Fast rebuilds</dt><dd><p>If the VersoBlueprint of the project can do it, IDEiL keeps one <strong>resident</strong> build session for each
+project and sends each rebuild to it. Thus a change to the prose of one chapter builds again in a
+few seconds. A full build can take half a minute. IDEiL prepares the chapter that you edit before
+you build.</p><p>The output is the same as the output of a full build. With a VersoBlueprint that has no resident
+mode, each rebuild runs <code>vbp build</code>. A session holds the environments of the blueprint in memory
+(some gigabytes for a large project). Thus it ends after 20 minutes without a build. The next
+build starts a new session.</p></dd></dl></section><section><h2 id="blueprint-navigation">1.11.3. From Code to Blueprint and Back<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-navigation" title="Permalink">🔗</a></span></h2><dl><dt>Reveal in Blueprint</dt><dd><p><span class="ideil-cmd">Blueprint: Reveal in Blueprint</span> opens the blueprint at the node of the declaration at the
+cursor. This is the innermost declaration of the outline, with its namespaces, or the name under
+the cursor. The command is also in the context menu of the text.</p></dd><dt>From a node to its declaration</dt><dd><p>The Lean link of each node opens its declaration in the editor. When the editor is split, it opens
+the declaration in the other editor group, so the blueprint stays visible. A link to a source
+position opens that place.</p><p>A <code>lean:</code> link acts only when you click it. A page cannot follow one automatically. Such a link
+acts only on files in the project and its packages. A link to a path outside them does nothing.</p></dd><dt>From the dependency graph</dt><dd><p>A click on a node of the <strong>Dependency Graph</strong> page opens the view of the node over the graph. The
+view shows the informal statement of the node on the left. It shows its Lean declarations on the
+right, with their source, hovers and status. A node without a statement shows only its Lean side,
+at full width. Its links go to the nodes that it uses and to the nodes that use it.</p><p>The address of the page names the open node. Thus the <strong>Lean</strong> button of the web tab opens the
+declaration of that node, and its <strong>open in editor</strong> link also does this. The border of a node shows
+the status of its statement, and its fill shows the status of its proof. The colors follow the
+light or dark appearance of the page. The legend of the graph and the <strong>Blueprint Summary</strong> page use
+the same colors.</p><p>The generator lays out and draws the graph when it builds the site, not in the page. It draws
+each view in each of the four directions: top to bottom, bottom to top, left to right, and right
+to left. It uses a layered layout written in Lean. Thus the page shows its first drawing when it
+loads, and it needs no layout program, graph library or WebAssembly.</p><p>These controls are available:</p><ul><li><p>The wheel zooms about the pointer.</p></li><li><p>A drag pans, and two fingers pinch.</p></li><li><p>A double click zooms in.</p></li><li><p>When the drawing has the focus, <code>+</code> and <code>-</code> zoom, the arrow keys pan, and <code>0</code> goes back to the
+first view. In the first view, <code>0</code> shows the whole drawing.</p></li><li><p><strong>Graph options</strong> changes the direction. It also selects if separate parts of the graph are
+packed side by side.</p></li></ul><p>A large graph starts at the smallest size at which you can read its labels. The <strong>neighbourhood</strong> of
+a node (the nodes in one to three hops of it) also has its own drawing. The site leaves out the
+neighbourhoods of more than 150 nodes.</p><p>It draws no more of them after they use 192 MiB in total. Thus, on a very large project, some
+neighbourhoods are not drawn. The page then tells you this in a notice under the controls. Or it
+shows the drawing of the other direction, if that drawing exists.</p><p>The design notes of PILean describe the algorithms and their measured comparison with the <code>dot</code>
+of Graphviz, in the section "Graph layout"
+(&lt;https://github.com/eric-vergo/PILean/blob/main/docs/DESIGN.md&gt;). The algorithms are cycle
+removal, network-simplex layers, crossing reduction, coordinates, edge routes and packing. The
+manual of the verso-blueprint fork has the table for blueprint graphs, in "How the graph is laid
+out" (&lt;https://github.com/eric-vergo/verso-blueprint/blob/v4.36.0/doc/MANUAL.md&gt;).</p></dd><dt>Chapter pages</dt><dd><p>On a site built with the side-by-side layout of VersoBlueprint, each node shows its statement on
+the left and its Lean declarations on the right. Each node has its own thin divider between the
+two columns, as tall as the node. There is space between one node and the next.</p><p>In a narrow tab, the columns are stacked instead. <strong>Proof [show]</strong> opens the prose proof and the
+Lean proof together. A node with only a Lean proof keeps its own <strong>Lean proof [show]</strong>. The node
+that a link brought you to has a tint.</p></dd><dt>Figures</dt><dd><p>Some sites show pictures from PILean (the <code>pilean-verso</code> package of PILean). Such a site draws
+each figure in the light or dark style of the page. While the theme control of the page is on
+<strong>Auto</strong>, this style follows the theme of IDEiL.</p><p>The <strong>Source</strong> and <strong>Theorem</strong> names under a figure open the declaration that made the picture and the
+theorem linked to it. The theorem is a statement about the figure for you to read, not a
+certificate of the picture. An image tab can show one of the generated pictures of the site. Its
+bottom row then shows the same declaration (see the status bar section of the window chapter).</p></dd></dl><p>The VersoBlueprint of the project must write these links into its pages. With a site from a
+VersoBlueprint that does not write them, Reveal still finds nodes through the manifest of the site.</p></section><section><h2 id="blueprint-ready">1.11.4. Ready to Prove<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-ready" title="Permalink">🔗</a></span></h2><p><span class="ideil-cmd">Blueprint: Ready to Prove</span> opens the <strong>Ready to Prove</strong> page of the blueprint, if the site has
+one. This page lists the nodes whose dependencies are all done, so that you can work on them next.</p></section><section><h2 id="blueprint-stats">1.11.5. Project Stats<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats" title="Permalink">🔗</a></span></h2><p>In a project that you do not know, read the <strong>Project Stats</strong> page first. This one page tells you what
+the project is and gives its headline result. It tells how far along and how large the project is,
+if it builds, and what its Lean code depends on. Each sentence on the page says what was examined,
+and no more. <a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks">What IDEiL's Marks Mean and Do Not Mean</a> explains the words.</p><p>Each site that the VersoBlueprint of the project generates has this page when that VersoBlueprint is
+the fork of IDEiL. An upstream VersoBlueprint has no such page. The page is the last entry of the
+table of contents of the site, after the dependency graph and the summary. The table of contents is
+the bar on the left of the page. There is no IDEiL menu entry for it, because it is part of the
+site. It ends with a link to the <strong>Blueprint Summary</strong>, which has the detailed breakdown.</p><p>The generator calculates the numbers when it builds the site. It uses the files of the project and
+the Lean environment that the blueprint is generated from. IDEiL calculates none of them. It builds
+and serves the site as it does all other pages.</p><section><h3 id="blueprint-stats-sections">1.11.5.1. What the Page Shows<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats-sections" title="Permalink">🔗</a></span></h3><dl><dt>Identity</dt><dd><ul><li><p>The name and description of the project: the first heading and the first paragraph of prose of
+its README. The README can have no heading, or a heading that names no project (such as
+"Readme"). Then the name is the title of the blueprint, or else the name of the Lake package.</p></li><li><p>Its license: the license file at the root of the project. The page names it by its SPDX
+identifier when the generator knows the text (<code>Apache-2.0</code> for Rokicki's constant). Otherwise
+it says <strong>No license file</strong>.</p></li><li><p>The Lean version from <code>lean-toolchain</code>.</p></li><li><p>The packages that the project needs directly. Each has the revision that its lakefile asks
+for and the commit that <code>lake-manifest.json</code> locks (<code>mathlib v4.36.0 · fc4f59e</code>).</p></li><li><p>Then the sentence "This page reports on one build, made with Lean v4.36.0 and the package
+revisions above. No other toolchain or revision was checked.". A site made from a port of a
+project reports on the port.</p></li><li><p>The links of the sidebar of the site, such as the repository.</p></li></ul></dd><dt>Headline result</dt><dd><p>The main theorems, from the Comparator challenge of the project
+(<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-stats-headline">below</a>). A project without a challenge gets one line instead of
+the card. The line says that a challenge adds one.</p></dd><dt>How far along</dt><dd><p>Three sentences, then a bar:</p><ul><li><p>How many nodes are theorems and how many are definitions (<code>58 nodes: 46 theorems, 12
+    definitions</code>).</p></li><li><p>How many of each are <strong>Lean complete</strong> (<code>46 of 46 theorems, 12 of 12 definitions</code>). This means
+that the Lean declarations of the node, with all that they use, contain no <code>sorry</code>. A
+definition is never called proved. The count says nothing about axioms or about a second
+checker.</p></li><li><p>How many nodes have an informal statement, followed by "No tool has checked any of them
+against the Lean statements". A site without statements says "Informal statements: none. Every
+node shows its Lean code alone."</p></li></ul><p>The bar shows the nodes by the status that the dependency graph fills them with, with the count of
+each. The statuses are <strong>Lean complete, dependencies too</strong>, <strong>Lean complete, a dependency is not</strong>,
+<strong>Lean code incomplete</strong>, <strong>ready to formalize</strong> and <strong>not ready</strong>. Then comes a link to <strong>Ready to
+Prove</strong> with its count, when the site has that page. Last comes a table with one row for each
+chapter, in the order of the chapters.</p></dd><dt>How big</dt><dd><ul><li><p>The Lean files under the root of the project (outside <code>.lake</code>) and their lines, split into
+code, comment and blank lines. Docstrings and nested block comments count as comment. A last
+line without a final newline counts, so the total can be one more than <code>wc -l</code> gives.</p></li><li><p>The declarations of the modules of the project itself, by kind, without the declarations that
+Lean generates. The kinds are theorems, definitions, instances, structures, classes, inductive
+types, axioms and opaque constants.</p></li><li><p>The nodes of the blueprint by kind, and the chapters that have nodes. The dependencies between
+nodes, split into uses in statements and uses in proofs.</p></li></ul></dd><dt>Does it build</dt><dd><ul><li><p>How many of the Lean files are compiled. A file is compiled if the site imports it, so that its
+module is in the environment that the blueprint is generated from. A file is also compiled if a
+different target of the project builds it. Lake then wrote its <code>.olean</code> into the build folder of
+the project.</p></li><li><p>The Lean declarations of the nodes that have a <code>sorry</code> of their own.</p></li><li><p>By name, the Lean files on disk that are in no build. These are often files that the lakefile
+does not include by mistake.</p></li></ul><p><strong>Compiled</strong> means that the build output is there, not that it is current.</p></dd><dt>What the Lean code rests on</dt><dd><p>The nodes whose Lean declarations depend on more than the three standard axioms of Lean:</p><ul><li><p>a <code>sorry</code> of their own</p></li><li><p>a <code>sorry</code> through a declaration that they use</p></li><li><p>an axiom other than <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code></p></li><li><p>the result of compiled code (<code>native_decide</code>).</p></li></ul><p>Then come the Lean names that nodes refer to but that do not exist, and the references to labels
+that no node has. Each row gives its count and links its nodes. The axioms are the axioms that
+<code>#print axioms</code> reports for each declaration. The page puts them into kinds as the node view
+does (<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-navigation">From the dependency graph</a>).</p></dd><dt>What this page reports, and what it does not</dt><dd><p>Seven short entries:</p><ol start="1"><li><p>what <strong>Lean complete</strong> means</p></li><li><p>what is drawn green</p></li><li><p>the kernel replay and the check mark on a node</p></li><li><p>the axioms</p></li><li><p>the <strong>Lean statement proved</strong> of the headline</p></li><li><p>the one build that the page is about</p></li><li><p>what no tool checks: that a Lean statement says what an informal statement, a docstring or a
+manuscript says.</p></li></ol><p>The notes in other parts of the site link here (<strong>What this means</strong>). In IDEiL, the entry <strong>More in
+the viewer's guide</strong> opens <a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks">the manual's page on the marks</a>.</p></dd></dl><p>The bars use the status colors of the dependency graph. Each status also has its own pattern and
+its count in text, so color is never the only signal. The page follows the light or dark appearance
+of the site and fits the width of a phone. Its bars, patterns and counts are plain HTML and CSS and
+need no script. The page has the common scripts of the site (search, the theme switch), as all
+other pages do.</p></section><section><h3 id="blueprint-stats-headline">1.11.5.2. The Headline and the Comparator Challenge<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats-headline" title="Permalink">🔗</a></span></h3><p>The Project Stats page has one headline band for each <strong>Comparator challenge</strong> of the project. The
+title of each band is the name of its challenge. A challenge is the convention that
+<code>lake comparator</code> checks. A <strong>challenge module</strong> states each main theorem with <code>sorry</code>, together
+with each definition that its statement needs. A <strong>solution module</strong> declares the same theorems with
+the same statements and proves them. A reader then must read only the few lines of the challenge to
+know which Lean statement was proved.</p><p>For each theorem, a band shows these items in this order:</p><ol start="1"><li><p>the verdict</p></li><li><p>the Lean statement as the challenge writes it</p></li><li><p>the axioms of the proof of the solution</p></li><li><p>the docstring of the challenge, under the caption "Docstring in the challenge (not checked
+against the Lean statement)"</p></li><li><p>the claim of the author about a paper, when the project has one
+(<a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks-claims">Saying Which Result a Declaration Is Meant to State</a>).</p></li></ol><p>On a written blueprint, a link "This site's Theorem 6.1" goes to the node of the theorem. The number
+is the number of the blueprint itself.</p><p>Next to "Lean statement proved", the axioms line says "Axioms of the solution's proof", with "no
+axioms" or "the standard axioms of Lean's logic only". Next to all other verdicts, it says "Axioms
+of the solution's proof, as the build reports them, not confirmed by the kernel checkers", with
+"none reported" or "only the standard axioms of Lean's logic reported". Thus nobody reads it as a
+finding. The verdicts:</p><dl><dt>Lean statement proved</dt><dd><p>All of these conditions are true:</p><ul><li><p>The solution has the same Lean statement.</p></li><li><p>Its proof uses no <code>sorry</code>, directly or through what it uses.</p></li><li><p>It uses no axiom that the challenge does not permit (the <code>permitted_axioms</code> of the
+<code>comparator.json</code> of the challenge).</p></li><li><p>The kernel replay checked the theorem with each constant that it depends on. These constants are
+in the project, in its dependencies and in the library of Lean itself. The two checkers of the
+replay, <code>con-leche</code> and <code>con-ron</code>, accepted it.</p></li></ul><p>A line under the verdict names the two checkers.</p></dd><dt>Not accepted: a kernel checker rejected this build</dt><dd><p>The three conditions are true, and the kernel replay rejected the build: one checker or the two
+rejected it, and neither accepted. The card shows the messages of the checkers in the error
+color. The messages name the declaration. The card also says that the replay covers the whole
+build. A checker stops at the first declaration that it rejects. Thus the rejection applies to
+each theorem judged on the site, also one whose proof does not use the rejected declaration.</p></dd><dt>Not accepted: the two kernel checkers disagree on this build</dt><dd><p>One checker accepted the build, and the other rejected it. That counts as a rejection. The card
+tells which checker accepted and which rejected, and it shows the message of the checker that
+rejected.</p></dd><dt>Same Lean statement as the challenge; not checked by the kernel replay; it rests on an axiom …</dt><dd><p>The three conditions are true as the compiled files report. But the theorem depends on an axiom
+outside the three standard axioms of Lean, which the verdict names. The two checkers decline an
+export that uses such an axiom. Thus the theorem is not exported and not checked, and it is not
+shown as proved. This is also true when the challenge permits the axiom. The replay still checks
+the other parts of the project.</p></dd><dt>Same Lean statement as the challenge; no sorry; permitted axioms …</dt><dd><p>The full text is one of these:</p><ul><li><p>"Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files
+report, with no verdict of a kernel replay", when a replay started and was stopped (at a limit
+of time or memory, or on an error)</p></li><li><p>"…, not replayed by a kernel", when there was no replay. Possible reasons: the Lean of the
+project includes no <code>con-leche</code> or <code>con-ron</code>, or the export is over its size limit. Or the
+replay is set to off, the site was built without a replay, or the replay did not cover the
+theorem.</p></li></ul><p>The line under the verdict gives the reason.</p></dd><dt>Not a theorem in the challenge</dt><dd><p>The challenge declares a judged name as a definition. Only a theorem is judged as proved.</p></dd><dt>Same Lean statement as the challenge; the proof uses sorry</dt><dd><p>The statement is the same, but the proof is not complete.</p></dd><dt>Same Lean statement as the challenge; the proof rests on an axiom …</dt><dd><p>The statement is the same and there is no <code>sorry</code>, but the proof uses an axiom that is not
+permitted. The verdict names the axiom.</p></dd><dt>Lean statement differs from the challenge</dt><dd><p>The theorem of the solution, or a definition of the challenge that its type uses, is not
+declared in the same way. The card names the first declaration that is different.</p></dd><dt>Not in the solution</dt><dd><p>The solution declares no theorem with that name.</p></dd></dl><p>The page lists the definitions that the challenge introduces under the theorems. It marks each as
+the same or not. When IDEiL cannot make a comparison, the card gives the reason and lists the
+theorems without a verdict. The reasons are these:</p><ul><li><p>The challenge was not compiled, or was compiled from a different source.</p></li><li><p>A module that the proof uses changed after the build, or it is not known if the build matches
+it. This module is the solution module, or a module of the project that the challenge or the
+solution imports, directly or not: "Not compared: a module the proof uses changed since the build
+(Demo.Basic in Demo/Basic.lean); build it again after an edit."</p></li><li><p>The environment of the site does not have the solution.</p></li><li><p><code>comparator.json</code> is not valid.</p></li><li><p>The compiled modules were not loaded for the replay. For example, the compiled file of a module is
+in two folders of the search path. Or a replay stopped at a limit before it loaded them.</p></li></ul><p>Each band judges its own challenge. One challenge can be proved while a different challenge is not
+compared.</p><p>Under the cards, the page tells you what the comparison is.</p><p>"Compared by this site's generator from
+the compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does.
+The comparison runs no kernel: a verdict says "proved" only when a kernel replay accepted the
+theorem with everything it depends on."</p><p>The band <strong>Kernel replay</strong> below the headline gives these items:</p><ul><li><p>The result of the replay. Next to a source that changed after the build, or that is not known to
+match it, the result is "Accepted for the compiled build, not for the sources shown: …". It has
+the mark ◌, no check mark, and it is not in the success color.</p></li><li><p>The answer of each checker (<code>con-leche</code> and <code>con-ron</code>), each with its Lean version and the first
+digits of the SHA-256 of its program file.</p></li><li><p>The message of a checker that rejected the build.</p></li><li><p>How many constants were checked and where they come from (the project, each dependency, the
+library of Lean itself).</p></li><li><p>The declarations checked, the declarations left out with the reason, and the declarations that
+depend on an axiom and thus were not checked.</p></li><li><p>What a replay accepts on trust.</p></li></ul><p>A replay accepts these items on trust:</p><ul><li><p>the export, which the generator writes from the modules that it loaded</p></li><li><p><code>con-leche</code>, a checker written in Lean, with the Lean compiler and runtime that it is built with</p></li><li><p><code>con-ron</code>, a checker written in Rust, with the Rust compiler and the memory allocator that it is
+built with</p></li><li><p>the elaborator of Lean, for the step from the source to the compiled module.</p></li></ul><p>The two checkers come with the Lean of the project. <code>con-ron</code> is a second implementation of the
+design of <code>con-leche</code>. Thus the pair protects against a fault of one implementation or its tools,
+but not against a flaw of the shared design.</p><p>The replay runs during the generation of the site, at a low priority. One process loads the compiled
+modules. It writes the declarations, with all that they depend on, to a file. Then each checker
+checks that file, from its own built-in prelude.</p><p>The replay accepts only when the two checkers accept. Together they have a time limit. Each checker
+has a memory limit (a quarter of the memory of the Mac), and the file has a size limit. If a replay
+stops at a limit, the site tells you this, with the limit. It never says "proved".</p><p>A project that uses a large part of Mathlib has tens of thousands of constants to check. For
+Rokicki's constant (59,220 constants), the checkers took 14 s and 17 s on an M2 Ultra. The worker
+that loads and exports took about half a minute. The replay does not check an unchanged project two
+times. The file is written again. When it is byte for byte the file that the two checkers accepted
+before, the checkers do not run, and the page tells you this.</p><p>IDEiL passes no checker setting from its own environment to the generator. Thus the environment that
+IDEiL started with cannot select the programs whose acceptance a site reports. While IDEiL generates
+a site from code, the message line tells what the replay does.</p><p>Build: Cancel stops the generation with its replay. For a site that IDEiL generates from code, IDEiL
+keeps the record of accepted checks with the generated site. For a blueprint that IDEiL builds, it
+keeps the record in the cache of IDEiL itself. It never keeps the record in the project, because
+then a project can bring a record with it.</p><p><code>lake comparator</code> builds the project from its sources in a sandbox. Run it before you rely on a
+result. Neither tool compares the Lean statement with the theorem of a paper. A reader must do that
+(<a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks">What IDEiL's Marks Mean and Do Not Mean</a>).</p><p>A project gets a band for each challenge that it has in the one layout that the generator accepts.
+Each challenge is a folder <code>Comparator/&lt;Name&gt;/</code> with three files: <code>Challenge.lean</code>, <code>Solution.lean</code>
+and <code>comparator.json</code>. The modules are <code>Comparator.&lt;Name&gt;.Challenge</code> and
+<code>Comparator.&lt;Name&gt;.Solution</code>.</p><p>The chapter "Comparator challenges" of the manual of the fork gives the rules of the layout. The
+rules are about the name of a challenge, the files and the fields of <code>comparator.json</code>. The
+generator checks these rules before it builds anything, and refuses a project that breaks one. IDEiL
+does not parse <code>comparator.json</code> itself.</p><p>The generator refuses a project in the single-challenge layout (<code>Comparator/Challenge.lean</code>,
+<code>Comparator/Solution.lean</code> and a <code>comparator.json</code> at the root). The message line of IDEiL then
+names rule L1 and the palette command <span class="ideil-cmd">Blueprint: Migrate Comparator Layout…</span>. That command
+runs the migration of the generator itself (<code>lake exe vbp comparator-migrate --name Main</code>) in two
+steps:</p><ol start="1"><li><p>Its dry run, which changes nothing. A dialog shows its list of moves, with
+<code>[Move Files] [Cancel]</code> and Cancel selected.</p></li><li><p>Only after <strong>Move Files</strong>, the moves themselves. They put the challenge into <code>Comparator/Main/</code>.
+They put the new module names into the Lean files and the <code>lakefile.toml</code> of the project. You
+must change a <a class="ideil-src-app" href="ideil:source/lakefile.lean:1:1" title="Open the source in IDEiL (read-only)"><code>lakefile.lean</code></a><span class="ideil-src-text" data-path="lakefile.lean" data-line="1"><code>lakefile.lean</code></span> yourself.</p></li></ol><p>IDEiL moves nothing in a project without that confirmation. The command is off in restricted mode.</p><p>A project gets its bands when it has these three things:</p><ul><li><p>The challenge folders, in that layout.</p></li><li><p>A library of its own for each challenge in the lakefile. Nothing imports the challenge (it
+declares the same names as the solution), so no other target builds it. <code>lake exe vbp build</code>
+builds it before the site, and thus each blueprint build in IDEiL builds it.</p></li><li><p>An import of the solution in the blueprint, so that the environment that the site is generated
+from has its declarations. A chapter that presents the main theorem can import it. The
+generator reads the challenge from its compiled module, without an import.</p></li></ul><p>For example, the Rokicki project has one challenge in <code>Comparator/Main/</code>, with these libraries in
+its <code>lakefile.toml</code>. Its band shows <code>rho_irrational</code>, <strong>Lean statement proved</strong>, on the three standard
+axioms:</p><pre>[[lean_lib]]
+name = "Comparator"
+roots = ["Comparator.Main.Solution"]
+
+[[lean_lib]]
+name = "ComparatorChallenge"
+roots = ["Comparator.Main.Challenge"]
+</pre><p>Next to Project Stats, the site has a <strong>Comparator</strong> page, which is an index of the challenges. It
+also has one page for each challenge (<code>Comparator/&lt;Name&gt;/</code>) with these items:</p><ul><li><p>the band exactly as Project Stats shows it</p></li><li><p>the two files in full, and its <code>comparator.json</code></p></li><li><p>links to Project Stats and to the neighbourhood of the challenge in the graph</p></li><li><p>a section "What this means" and the repository links.</p></li></ul><p>These pages come from the same statistics as Project Stats. A "proved" about a challenge is only
+ever the page of the site itself. IDEiL calculates no verdict of its own.</p></section><section><h3 id="blueprint-stats-off">1.11.5.3. Turning the Page Off or Moving It<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats-off" title="Permalink">🔗</a></span></h3><p>If a project does not want the page, it passes <code>(statsPage := false)</code> to <code>blueprintMain</code> or
+<code>blueprintMainWithPreviewData</code> in its generator file (<code>BlueprintMain.lean</code> or <code>VbpMain.lean</code>). The
+next build leaves the page out of the site and out of its table of contents. The generator also
+accepts the flag <code>--no-stats-page</code>, and <code>lake exe vbp build --no-stats-page</code> passes it on. The
+builds of IDEiL do not add the flag.</p><p>Thus, for these builds, use the option in the generator file. To put the page in a different part of
+the document, write <code>{blueprint_stats}</code> at that position. The generator then does not add a second
+page. TeX and PDF output never has the page.</p></section><section><h3 id="blueprint-stats-nogit">1.11.5.4. No Version-Control Data<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats-nogit" title="Permalink">🔗</a></span></h3><p>The page has no git data at all: no commits, contributors, dates or activity. Its paths are
+relative to the root of the project. Thus two builds of the same files give the same page. The
+builds of IDEiL depend on this. They run <code>vbp build --reproducible</code>, which also leaves the build
+time and the git metadata out of the other pages of the site. The revisions in the identity come
+from <code>lake-manifest.json</code>, a file of the project, not from git.</p></section><section><h3 id="blueprint-stats-fresh">1.11.5.5. When the Numbers Change<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-stats-fresh" title="Permalink">🔗</a></span></h3><p>The page shows the project as it was at the last build. Each time the generator runs, it reads the
+README, the license file and the Lean files on disk. Thus a rebuild uses the edits to them, also
+when no Lean module imports them. When the site has the page, the freshness check of IDEiL
+(<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-freshness">Keeping the Blueprint Fresh</a>) also counts these files. After an edit to
+one of these files, the site is <strong>stale</strong> and the status item names <code>Project Stats</code>:</p><ul><li><p>the README or the license</p></li><li><p>a <code>comparator.json</code> or a file under <code>Comparator/</code></p></li><li><p>a Lean file that nothing imports.</p></li></ul></section></section><section><h2 id="blueprint-from-code">1.11.6. Blueprints from Code<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-from-code" title="Permalink">🔗</a></span></h2><p>A project without a blueprint still has its declarations and their dependencies.
+<span class="ideil-cmd">Blueprint: Extract from Code</span> reads them from the build of the project. It reads each theorem,
+definition, structure, class and instance of the modules of the project itself. For each, it reads
+these items:</p><ul><li><p>its signature and docstring</p></li><li><p>if it is proved, has a <code>sorry</code>, depends on a <code>sorry</code> or uses other axioms</p></li><li><p>which declarations of the project it uses.</p></li></ul><p>The message line then gives the counts, for example
+<code>Auto-blueprint: 805 declarations, 3679 dependencies in 47 modules</code>. It also tells you when some
+modules of the project are not built yet.</p><ul><li><p>The command writes nothing into the project and builds nothing. Build the project first
+(<span class="ideil-cmd">Lean: Build Project (lake build)</span>). The command lists modules without build output as not
+built.</p></li><li><p>To read the build, the command loads the modules of the project, which runs the code of the
+project. Thus it works only in a folder that you trust (<a href="User-Guide/Files-Tabs-and-Editor-Groups/#workspace-trust">Workspace Trust</a>).
+In restricted mode, the command opens the trust prompt instead, and runs after you select <strong>Trust</strong>.</p></li><li><p>For a project on a different Lean version, the command uses the <code>lean</code> of that version, which
+must be installed (through elan).</p></li><li><p>IDEiL keeps the data in the cache folder (<a href="User-Guide/Settings-and-Files/#caches">Caches</a>), with one file for each module.
+Thus a second run reads only the modules that were built again after the first run.</p></li></ul><section><h3 id="blueprint-generated-site">1.11.6.1. A Site for Any Project<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-generated-site" title="Permalink">🔗</a></span></h3><p>In a project without a Verso blueprint, <span class="ideil-cmd">Blueprint: Open</span> opens a blueprint site generated
+from the build of the project. The site shows the declarations above, drawn by the verso-blueprint
+generator. The first time, the command reads the build and generates the site. The message line
+tells you this. While the kernel replay of the generator runs, the message line tells what the
+replay does. Later, the command shows the site immediately.</p><p>After the generation, the message line ends with the outcome of the replay. Some sources changed
+after the build, or are not known to match it. For such a source, the message line gives an
+acceptance in the words of the site: "both checkers accepted the compiled build (N constants), not
+the sources". It never gives a bare acceptance.</p><p>If the message does not fit (a narrow terminal, a short window), it shows "Blueprint generated;
+kernel replay: sources changed since the build — only the compiled build was accepted (N
+constants)", with the qualification first. <span class="ideil-cmd">Notifications: Show Recent Messages</span> shows the full
+message. <span class="ideil-cmd">Build: Cancel</span> stops a running generation with its replay. <span class="ideil-cmd">Blueprint: Open Site
+Generated from Code</span> opens the generated site in all projects, also in a project with a Verso
+blueprint.</p><ul><li><p><strong>Home</strong> tells what the site covers and lists the modules that are not built yet.</p></li><li><p>There is one chapter for each module. It starts with the docstrings of the module. IDEiL shows
+HTML-like text in them as written. It typesets <code>$…$</code>, <code>$$…$$</code> and the <code>$`…`</code> and
+<code>$$`…`</code> of Verso.</p></li><li><p>There is one node for each declaration. Theorems are theorems, and all other declarations are
+definitions. Nothing has a number. The title of a node is its kind and the name of its
+declaration (<code>Theorem Project.main_theorem</code>). A number such as "Theorem 2.28" can be mistaken
+for the number of a result in the paper of the project.</p></li><li><p>Each node shows its Lean side: the signature, the docstring (as Markdown), and the source
+(folded). The source is highlighted, with a hover on each constant (its signature and docstring).
+The node also shows a <strong>Neighbourhood</strong> link, its status mark, and where the declaration is defined.
+When the project is a GitHub checkout, that place is a link to GitHub. The status mark tells if
+its Lean code has no <code>sorry</code> (<a href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks-site">On a Generated Site</a>). Local variables have no
+hover, and there are no tactic states, because these need a new elaboration of the file.</p></li><li><p>The project can have an <strong>informal statement</strong> for a declaration. The site then shows it next to its
+Lean side, as on a written blueprint. It shows it in its card and in the node view of the graph.
+Its formulas are typeset, its proof is below it, and its title is bold. IDEiL takes it from the
+first place that has one, in this order:</p><ol start="1"><li><p>a built Verso blueprint of the project</p></li><li><p>the TeX of a leanblueprint folder: the environment whose <code>\lean{…}</code> names the declaration.
+Each formula uses the <code>\newcommand</code> macros of the folder.</p></li><li><p>a LeanArchitect <code>@[blueprint (statement := /-- … -/)]</code> attribute on the declaration</p></li><li><p>a docstring with math (<code>$…$</code>).</p></li></ol></li><li><p>Under the statement, a line names that source and says that nothing compared it with the Lean
+statement ("Informal statement from the docstring · not checked against the Lean statement"). A
+declaration without an informal statement shows Lean at full width. After the generation, the
+message line counts the statements for each source.</p></li><li><p>The generator typesets the formulas of the informal statement when it builds the site. It leaves
+a formula that it does not accept to the KaTeX script of the page. The docstring of a declaration
+in the formal column of the node view stays as TeX for the KaTeX script of the site. This script
+renders it in the page from the folder of the site, and nothing is downloaded from other places.
+Thus a theorem whose docstring is also its informal statement shows its formulas two times in the
+node view. The site shows the text of the project as text. HTML in it does not run, and links go
+only to web and mail addresses.</p></li><li><p><strong>Dependency Graph</strong>: the nodes in one box for each module, colored as on all blueprints, laid out
+and drawn when the site is generated (<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-navigation">From the dependency graph</a>). A
+click opens the node view, with the declarations that it uses and that use it, and the axioms that
+it depends on. With more than 300 declarations, the graph opens on the module view.
+<strong>Neighbourhood</strong> is in the node view and on the card of each declaration. It shows only the
+declaration, what it uses and what uses it, at one to three hops (the <strong>Hops</strong> list).</p></li><li><p>The search box finds declarations by name, modules by name, and words of the docstrings.</p></li><li><p><strong>Blueprint Summary</strong> and <strong>Project Stats</strong> (<a href="User-Guide/Blueprints-and-Web-Tabs/#blueprint-stats">Project Stats</a>), as on a Verso
+blueprint.</p></li><li><p>A project with Comparator challenges gets a headline band for each, compared as on a Verso
+blueprint. The generation then takes longer, because the generator loads the solutions from the
+build. Before it generates, IDEiL runs the layout check of the generator on the Comparator files
+of the project. A project that does not obey the layout stops there. The message line names the
+first rule that it breaks and how many problems there are. The lines of the generator are in the
+Build panel. For the single-challenge layout, it names rule L1 and the migration command of the
+fork as text. A written Verso blueprint whose <code>vbp build</code> the generator refuses for the same
+reason gets the same message line.</p></li><li><p>Then IDEiL builds each challenge module (<code>lake build</code> of <code>Comparator.&lt;Name&gt;.Challenge</code>). Thus a
+band always compares a challenge built from its current source. When no challenge builds, no band
+is compared. Each band then says "Not compared: the challenge module has not been built
+(&lt;module&gt;: &lt;why&gt;).", and the message line after the generation ends with "; the headline was not
+compared (…)". When some challenges build, each challenge is compared, and the generator holds
+each to its source. A challenge that did not build shows "not compared" on its own band, and the
+message line says "not built, so not compared on its band: …". Without a challenge, there is no
+band. When the comparison cannot be made, the band gives the reason.</p></li><li><p>The site leaves the challenge modules out of its chapters and counts, because their <code>sorry</code>s are
+there by design. It counts their solutions. The front page lists each challenge module as
+skipped, "a Comparator challenge, sorry by design".</p></li><li><p>The <code>lean:</code> links open the declaration in the editor. The <code>Lean</code> button of the toolbar lists the
+declarations of the page (read again each time that the site is built again).
+<span class="ideil-cmd">Blueprint: Reveal in Blueprint</span> goes from the cursor to the node.</p></li></ul><p>The site follows the build. When a Lake build ends while the site is shown, IDEiL checks the site. A
+module can be built again. Or the README, the license, or a Lean file that the Project Stats page
+counts can change. Then these things occur:</p><ul><li><p>The page gets the <strong>out of date</strong> banner.</p></li><li><p>IDEiL generates the site again from the changed modules.</p></li><li><p>The open pages reload where they were.</p></li></ul><p>The site is also out of date in these cases:</p><ul><li><p>A file that its informal statements were read from changes. This can be a leanblueprint TeX
+file, as soon as you save it. It can also be the manifest, the HTML cache or the front page of a
+Verso blueprint.</p></li><li><p>While the site is shown, IDEiL checks a saved file of the project that is not a Lean file two
+seconds after the last save. Examples are a TeX statement, the README and the license. IDEiL
+also checks the Comparator challenges of the project in this way, because no build of the
+default targets builds them again.</p></li><li><p>The generator changes (an update of the app, or the VersoBlueprint of the project built again).</p></li></ul><p>The banner then says "the informal statements' source changed: &lt;file&gt;" or "the site generator
+changed". A stale site opened with <span class="ideil-cmd">Blueprint: Open</span> shows the regenerating banner on its
+pages. The exception is a site that a different generator wrote, or a site without a record of its
+generation. Its words and marks can obey the rules of a different generator for <strong>proved</strong>. Thus
+IDEiL does not show it until it generates it again. The answer of a check generates the site again
+in the background only while the site is shown.</p><p><span class="ideil-cmd">Blueprint: Build</span> generates the site again from the changed modules. <span class="ideil-cmd">Blueprint: Rebuild
+(force)</span> generates it from all modules. <span class="ideil-cmd">Blueprint: Build and Serve</span> serves it, and generates
+it first if there is none.</p><p>Two generations of one project never run at the same time. The second waits for the first. A Rebuild
+(force) during a generation says "Blueprint: Rebuild (force) runs once the running generation ends".
+It then runs forced, also when the running generation failed.</p><p>A generation can find a different generation of the same site that runs, in this window or in a
+different IDEiL. It then shows "Blueprint: waiting for another generation of this site (process N
+(program)); Build: Cancel stops waiting" and starts when the other generation ends. <span class="ideil-cmd">Build:
+Cancel</span> (<span class="ideil-menu">Lean ▸ Cancel Build</span>) stops the wait ("Blueprint: stopped waiting for the other
+generation; this site was not generated").</p><p>A generation ended by a kill, a crash or a quit never blocks the next one. <code>ideil-engine
+--code-site</code> prints the same wait on its error output. A folder can be a path package of a Lake
+workspace, such as a library of a project kept in its own folder. Such a folder shows the generated
+site of the workspace.</p><p>A project with a LaTeX blueprint (leanblueprint) gets the same generated site. Its Blueprint
+commands first say <code>This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it</code>,
+and no <code>lake exe vbp</code> runs. In a restricted folder, the trust prompt comes first and says the same.</p><p>IDEiL writes nothing into the project. The site is in the cache folder (<a href="User-Guide/Settings-and-Files/#caches">Caches</a>),
+next to the declarations that it was drawn from. The generation reads the build of the project,
+which runs the code of the project. Thus, like the site of a Verso blueprint, IDEiL generates and
+shows it only in a folder that you trust (<a href="User-Guide/Files-Tabs-and-Editor-Groups/#workspace-trust">Workspace Trust</a>). In restricted
+mode, <span class="ideil-cmd">Blueprint: Open</span> opens the trust prompt first.</p><p>The generator is the <code>vbp</code> of the verso-blueprint fork (its <code>code-site</code> command), and the app
+includes one. IDEiL uses the first of these generators that it finds:</p><ol start="1"><li><p>the generator that <a href="User-Guide/Environment-Variables/#environment"><code>IDEIL_BLUEPRINT_GENERATOR</code></a> names</p></li><li><p>its own generator</p></li><li><p>the VersoBlueprint build of the project itself.</p></li></ol><p>Without a generator, the message line tells you this. The generator of the app runs on the Lean
+toolchain that IDEiL itself uses (4.36.0). It runs after the runtime of that toolchain passed the
+check that the engine worker makes. If it does not pass, the message line tells what is wrong.</p><p>The generator lays out and draws the dependency graph itself, so you install nothing else for it.
+Each generation writes the site into an empty folder, which then replaces the earlier folder. Thus
+nothing of an earlier site stays in it. For example, a page of a module that is gone, or a drawing
+of a graph that changed, does not stay.</p></section><section><h3 id="blueprint-create-from-code">1.11.6.2. Creating a Blueprint from Code<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=blueprint-create-from-code" title="Permalink">🔗</a></span></h3><p><span class="ideil-cmd">Blueprint: Create from Code</span> makes the generated site into your own Verso blueprint, which
+you can then continue by hand. It writes a new folder <code>blueprint/</code> next to the library of the
+project. If that name is in use, a dialog asks if it can use <code>blueprint-2/</code> instead. Cancel writes
+nothing, and the command never replaces anything that exists. The folder has these parts:</p><ul><li><p>One chapter for each module and one node for each declaration. The Lean side of a node is linked
+(<code>(lean := …)</code>), with the declarations that its statement and proof use (<code>(uses := …)</code>).</p></li><li><p>The text of a node is the informal statement that the generated site found, or else the
+docstring, or else nothing. A node without text stays empty for you to write. Until then, the new
+site counts it as a node without an informal statement ("Informal statements: 19 of 51 nodes have
+one"). Each theorem gets a proof block, with the proof that the site found or "Proof to be
+written.".</p></li><li><p>The dependency graph and the summary pages. The command leaves out private declarations. It also
+leaves out a module whose name cannot be written in an <code>import</code> line. The README of the folder
+lists such a module.</p></li><li><p>Its own Lake package. <code>lakefile.toml</code> names the project as a dependency by path. It also names the
+verso-blueprint, verso and subverso forks at the revisions that the generator of IDEiL is built
+from. <code>lake-manifest.json</code> takes the dependencies of the project itself (Mathlib and the
+others) from where the project keeps them. Thus a build of the blueprint uses the build of the
+project.</p></li><li><p><code>BlueprintMain.lean</code>, which <code>lake exe vbp build</code> runs.</p></li></ul><p>The lakefile names the folder of the project as the project that the site reports on
+(<code>weak.verso.blueprint.projectRoot = ".."</code>). Thus the Project Stats page of the new site shows the
+license, sources and Comparator headline of the project, not those of the blueprint folder. If the
+project brings its own older VersoBlueprint, that VersoBlueprint ignores the option, and the page
+reports on the blueprint folder.</p><p>The command writes the text of the project (names, docstrings, statements, TeX) as text. This text
+cannot change the structure of the generated files. When the folder is written, its
+<code>BlueprintMain.lean</code> opens. The Blueprint commands act on the open folder. Thus, to build the new
+blueprint, open the new folder (<span class="ideil-menu">File ▸ Open Folder…</span>). <span class="ideil-cmd">Blueprint: Build</span> there builds
+the new blueprint.</p><p>The first build downloads the forks, unless the project already has them. <span class="ideil-cmd">Blueprint: Open</span>
+opens it. The command changes nothing outside the new folder. To undo the command, delete the
+folder. The command needs the generated site (<span class="ideil-cmd">Blueprint: Open Site Generated from Code</span> first)
+and a folder that you trust (<a href="User-Guide/Files-Tabs-and-Editor-Groups/#workspace-trust">Workspace Trust</a>). <code>ideil-engine
+--create-blueprint DIR [--folder NAME]</code> does the same from a terminal.</p></section></section><section><h2 id="web-tabs">1.11.7. Web Tabs<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=web-tabs" title="Permalink">🔗</a></span></h2><p>A web tab holds a web page in the app. The page can be a blueprint, this manual
+(<span class="ideil-menu">Help ▸ Documentation</span>), a documentation page (<span class="ideil-cmd">Go: Open Documentation</span>), or an
+address that you give to <span class="ideil-cmd">View: Open URL in Web View…</span>. A path opens as a local file, and a
+bare host name gets <code>https://</code>.</p><p>On the pages of IDEiL itself (this manual, the bundled books, a blueprint, a site generated from
+code), the row above the page is slim. It has <code>◀</code> <code>▶</code> <code>⟳</code> on the left and <strong>Lean</strong> on the right, with
+no address and no breadcrumbs. <strong>Open in Browser</strong> and <strong>Detach</strong> are then in the <span class="ideil-menu">View</span> menu
+(<span class="ideil-menu">Open Web Page in Browser</span>, <span class="ideil-menu">Move Web Page to New Window</span>), in the palette and in the
+right-click menu of the tab. All other pages, and an own page that did not load, have the full
+toolbar with the address. Thus you always see where a page from outside comes from. The full
+toolbar has these parts:</p><dl><dt><code>◀</code> <code>▶</code> <code>⟳</code></dt><dd><p>Back, forward (dimmed when there is no history) and reload.</p></dd><dt>The address</dt><dd><p>Where the page is. A page of the sites of IDEiL itself can show the full toolbar when it did not
+load. Such a page shows only its path in the site: <code>/</code> for the first page, <code>/Chapter-One/</code>,
+<code>/Dependency-Graph/#node=…</code>. Its escapes are decoded (<code>/It's ü dir/</code>, not
+<code>/It%27s%20%C3%BC%20dir/</code>). The query after <code>?</code> stays as it is.</p><p>A part that decodes to an invisible control character, or to a character that reverses the
+direction of the text, also stays as it is. The messages (<strong>Opening …</strong>, <strong>Cannot load …</strong>, <strong>Blueprint
+served at /</strong>) name these pages in the same way. All other pages show their whole address
+(<code>https://…</code>, <code>file:///…</code>). After a failed load, the address has a warning sign, and reload tries
+again. <strong>Open in Browser</strong> always uses the full address of the page.</p></dd><dt>Lean</dt><dd><p>Opens the Lean declaration that the blueprint page documents. This is the node that the address
+points to (after <span class="ideil-cmd">Blueprint: Reveal in Blueprint</span> or a link to a node), or else the nodes of
+the page. One declaration opens immediately.</p><p>A pick lists more than one, and <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Enter</kbd></kbd></span> opens the selected one. Some pages document no
+declaration: the dependency graph, the index, a page of a different site. On such a page, the
+button is dimmed and its tooltip tells you this. The Lean link of each node also opens its
+declaration.</p></dd><dt>Open in Browser</dt><dd><p>Opens the page in your web browser (<span class="ideil-cmd">View: Open Web Page in Browser</span>, also on the menu of
+the tab).</p></dd><dt>⧉ Detach</dt><dd><p>Moves the page into its own window (<span class="ideil-cmd">View: Move Web Page to New Window</span>). The page keeps its
+state. The <span class="ideil-menu">Dock</span> button of the window (<span class="ideil-cmd">View: Dock Web Page</span>) puts it back into the
+focused editor group. When you close the window, the tab closes.</p></dd></dl><p>A link to a different site opens in your web browser, so the tab stays on its pages. The same is
+true for a script or a refresh of a page that goes to a different site. It is also true for a page
+that asks for a new window. The <code>lean:</code> links of a page and its links to other sites act only when
+you click them.</p><p>IDEiL acts on such a link only immediately after you press in that page, one link for each press.
+From one tab, it opens at most three pages of other sites in ten seconds. After that, a message says
+that it ignored the remaining links. The script of a page cannot open your browser or move the
+editor itself.</p><p>What a link can do depends on where its page comes from:</p><ul><li><p><strong>Open in Scratchpad</strong> acts only on the pages of the books that come with IDEiL
+(<a href="User-Guide/Working-with-Lean/#scratchpad">The Scratchpad</a>).</p></li><li><p><code>lean:</code> links open a declaration or a source file. They act on the pages of IDEiL itself: this
+manual, the bundled books, a blueprint site and a site generated from code.</p></li><li><p>On all other pages, an internet page or a local file, neither link acts, and the message tells you
+this: "Only IDEiL's own pages (its manual and books, a blueprint site) can open files: this page's
+link was ignored".</p></li></ul><p>IDEiL opens only <code>http</code>, <code>https</code> and <code>mailto</code> addresses outside IDEiL. It refuses all other
+addresses ("Not opened: a vnc: address (only http, https and mailto addresses are opened outside
+IDEiL)"). A pressed <code>mailto:</code> link, also one with a target, opens in your mail application
+("Opening mailto:… in the browser"), and the tab shows its page again. A <code>mailto:</code> navigation of a
+page script without a press does nothing. If a page tries to load a different kind of address in
+the tab, IDEiL refuses it, and the tab shows its page again ("The page tried to load a data: address
+in the tab; only http and https pages load there").</p><p>The pages that IDEiL serves itself (this manual, the books, blueprint sites) run only their own
+scripts. These are the scripts in their files and the inline scripts of the head of a page. An
+inline script in a different part of the page runs only when its text is that of one of those
+scripts. IDEiL follows a redirect of the address that you opened. A local file can link to other
+local files. What IDEiL opens outside itself (<span class="ideil-menu">Open in Browser</span>, a link to a different site,
+a mail link) is only an <code>http</code>, <code>https</code> or <code>mailto</code> address.</p><p>When the page has the focus, <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>C</kbd></kbd></span>, <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>V</kbd></kbd></span>, <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>A</kbd></kbd></span> and <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>F</kbd></kbd></span> (find in
+the page) work on the page. <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>W</kbd></kbd></span>, <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>Q</kbd></kbd></span> and the other menu keys still go to IDEiL.
+<span class="ideil-cmd">View: Close Web View</span> (or <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Cmd</kbd><kbd>W</kbd></kbd></span>) closes the tab.</p><p>You can show two web tabs side by side in the two editor groups. Pages follow the light or dark
+appearance of the app where they can, as this manual and blueprints do.</p></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->development build, not stamped<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="User-Guide/Math-Preview/#math" rel="prev" title="1.10. Math Preview"><span class="arrow">←</span><span class="where">1.10. Math Preview</span></a><a class="local-button active" href="User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/#marks" rel="next" title="1.12. What IDEiL's Marks Mean and Do Not Mean"><span class="where">1.12. What IDEiL's Marks Mean and Do Not Mean</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

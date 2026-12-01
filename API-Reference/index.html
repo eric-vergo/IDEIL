@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html><head><script>(function(){
+  const {protocol:proto, host:hostName, pathname:path, search:srch, hash:hsh} = window.location;
+  if (!(path.endsWith("/") || path.endsWith(".html"))) {
+    window.location.replace(`${proto}//${hostName}${path}/${srch}${hsh}`);
+  }
+})()</script><script>// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved table-of-contents width before the first paint.
+//
+// This is a tiny inline counterpart to toc-resize.js: it runs in the page head so that
+// returning desktop readers do not see the default width flash to their saved width.
+// It only records the width in the --verso-toc-user-width custom property; the
+// stylesheet clamps it and ignores it on mobile, and toc-resize.js then takes over the
+// interactive resizing. Keep the storage key in sync with toc-resize.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-toc-width");
+        // Parse to a number (as toc-resize.js does) and write that back, so a stored
+        // value with stray whitespace becomes a valid length rather than `" 420 px"`.
+        const width = saved === null ? NaN : Number(saved);
+        if (Number.isFinite(width)) {
+            document.documentElement.style.setProperty("--verso-toc-user-width", `${width}px`);
+        }
+    } catch (_) {
+        // Leave the default width in place when local storage is unavailable.
+    }
+})();
+</script><script>/**
+ * Copyright (c) 2026 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Author: Eric Vergo
+ */
+
+// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved color theme before the first paint.
+//
+// This is the inline counterpart to theme-toggle.js: it runs in the page head so that a reader
+// who chose a theme does not see the page flash in the system's theme first. A saved choice of
+// "light" or "dark" becomes the root element's data-theme attribute; without one, the stylesheet
+// follows the system's color scheme. Keep the storage key in sync with theme-toggle.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-theme");
+        if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+        }
+    } catch (_) {
+        // Follow the system's color scheme when local storage is unavailable.
+    }
+})();
+</script><base href="./../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>API Reference</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/pilean-explorer.js" defer="defer"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #7b8190);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
+</style><style>
+
+.hl.lean {
+  white-space: pre;
+  font-weight: normal;
+  font-style: normal;
+  font-size: inherit;
+}
+
+.hl.lean .keyword {
+  color: var(--verso-code-keyword-color,);
+  font-weight: var(--verso-code-keyword-weight, bold);
+  font-style: var(--verso-code-keyword-style, normal);
+  font-family: var(--verso-code-keyword-font-family,);
+}
+
+.hl.lean .const {
+  color: var(--verso-code-const-color,);
+  font-weight: var(--verso-code-const-weight, normal);
+  font-style: var(--verso-code-const-style, normal);
+  font-family: var(--verso-code-const-font-family,);
+}
+
+.hl.lean .var {
+  color: var(--verso-code-var-color,);
+  font-weight: var(--verso-code-var-weight, normal);
+  font-style: var(--verso-code-var-style, italic);
+  font-family: var(--verso-code-var-font-family,);
+
+  position: relative;
+}
+
+.hl.lean .literal, .hl.lean .unknown {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+/* These lexically-classified token kinds default to the `.unknown` appearance. The rule follows
+   `.const` so it wins for the `anon-ctor` tokens, which also carry the `const` class. */
+.hl.lean .anon-ctor,
+.hl.lean .number,
+.hl.lean .char,
+.hl.lean .comment,
+.hl.lean .punctuation,
+.hl.lean .delim,
+.hl.lean .wildcard {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+.hover-container {
+  width: 0;
+  height: 0;
+  position: relative;
+  display: inline;
+}
+
+.hl.lean a {
+  color: inherit;
+  text-decoration: currentcolor underline dotted;
+}
+
+.hl.lean a:hover {
+  text-decoration: currentcolor underline solid;
+}
+
+/* Links inside tooltips show their underline only when hovered. */
+.tippy-box .hl.lean a {
+  text-decoration: none;
+}
+
+.hl.lean .hover-info {
+  white-space: normal;
+}
+
+.hl.lean .token .hover-info {
+  display: none;
+  position: absolute;
+  color: var(--verso-tooltip-color, black);
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 300;
+}
+
+.hl.lean .hover-info.messages {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 0.5rem 0 0;
+  display: block;
+}
+
+.hl.lean .hover-info code {
+  white-space: pre-wrap;
+  background: none;
+}
+
+.hl.lean .hover-info code:not(.verso-message) {
+  color: var(--verso-tooltip-color, black);
+}
+
+.hl.lean .hover-info.messages > code {
+  padding: 0.5rem;
+  display: block;
+  width: fit-content;
+}
+
+.hl.lean .hover-info.messages > code:only-child {
+  margin: 0;
+}
+
+.hl.lean .hover-info.messages > code {
+  margin: 0.1rem;
+}
+
+.hl.lean .hover-info.messages > code:not(:first-child) {
+  margin-top: 0rem;
+}
+
+.hl.lean {
+}
+
+.hl.lean.block {
+  display: block;
+}
+
+.hl.lean.inline {
+  display: inline;
+  white-space: pre-wrap;
+}
+
+.hl.lean * {
+}
+
+.hl.lean .token {
+  transition: all 0.25s; /* Slight fade for highlights */
+}
+
+@media (hover: hover) {
+  /* Hovered content nested in a collapsed tactic region keeps its plain background: the
+     region's proof state is the tooltip that appears there, and its label is what
+     highlights. `:where` keeps the exclusion out of the specificity computation. */
+  .hl.lean .token.binding-hl,
+  .hl.lean :is(.literal, .token.typed, .token[data-verso-hover]):hover:not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+    border-radius: 2px;
+    transition: none;
+  }
+
+  /* Within a hovered message span, token hover backgrounds are removed so the span's own
+     hover background shows across the whole span. The exception is a hovered documented
+     token, which keeps its background because its tooltip is the one shown. */
+  .hl.lean .has-info:hover .token.binding-hl:not(:hover),
+  .hl.lean .has-info:hover .token.binding-hl:not([data-verso-hover]),
+  .hl.lean .has-info:hover .literal:hover:not([data-verso-hover]),
+  .hl.lean .has-info:hover .token.typed:hover:not([data-verso-hover]) {
+    background-color: transparent;
+  }
+}
+
+
+.hl.lean .has-info .token:not(.tactic-state):not(.tactic-state *), .hl.lean .has-info .inter-text:not(.tactic-state):not(.tactic-state *) {
+  text-decoration-style: wavy;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/*
+The underline color comes from the nearest enclosing message span: each severity's span rule
+sets `--verso--region-indicator-color`, which inherits, so a region nested inside one of
+another severity keeps its own indicator color.
+*/
+.hl.lean .has-info :not(.tactic-state):not(.tactic-state *) {
+  text-decoration-color: var(--verso--region-indicator-color);
+}
+
+.hl.lean .has-info .hover-info {
+  display: none;
+  position: absolute;
+  transform: translate(0.25rem, 0.3rem);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 400;
+  text-align: left;
+}
+
+.hl.lean .has-info.error {
+  --verso--region-indicator-color: var(--verso-error-indicator-color, #ff0000);
+  --verso--region-hover-color: var(--verso-code-error-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-error-hover-bg-color, #ffb3b3);
+  color: var(--verso-code-error-color, currentcolor);
+  background-color: var(--verso-code-error-bg-color, transparent);
+}
+
+/*
+The hover highlight follows the tooltip: a message span highlights only when its own tooltip
+is the one that appears. When a hovered nested message span, a hovered documented token, or
+a hovered collapsed tactic label shows its own tooltip instead, the message span does not
+highlight. A span nested in a collapsed tactic region likewise stays plain, because hovering
+it shows the region's proof state; `:where` keeps that exclusion out of the specificity
+computation.
+
+The hover colors come from `--verso--region-hover-color` and `--verso--region-hover-bg-color`,
+which each severity's span rule sets. This keeps the hover conditions in this one rule, and
+because the properties inherit, a region nested inside one of another severity keeps its own
+hover colors.
+*/
+@media (hover: hover) {
+  .hl.lean .has-info:hover:not(:has(.has-info:hover)):not(:has([data-verso-hover]:hover)):not(:has(.tactic > label:hover + .tactic-toggle:not(:checked))):not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    color: var(--verso--region-hover-color, currentcolor);
+    background-color: var(--verso--region-hover-bg-color, transparent);
+  }
+}
+
+.hl.lean .hover-info.messages > code.error {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+
+/*
+A tooltip that shows only messages of the box's own severity leaves severity styling to the
+box itself. When messages of several severities share the tooltip, or a `mixed` tooltip
+combines messages with other content (such as documentation), each message keeps its
+severity accent to distinguish them.
+*/
+.tippy-box .hl.lean.mixed > .hover-info.messages {
+  margin-bottom: 0.5rem;
+}
+
+.tippy-box[data-theme~='error'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.warning)):not(:has(> code.information)) > code.error {
+  background: none;
+  border: none;
+}
+
+.error .verso-message, .error .verso-message .token, .error .verso-message label {
+  color: var(--verso-message-error-color, #cc0000);
+}
+
+.error .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-error-color, #cc0000) !important;
+}
+
+.hl.lean .has-info.warning {
+  --verso--region-indicator-color: var(--verso-warning-indicator-color, #e7a71d);
+  --verso--region-hover-color: var(--verso-code-warning-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-warning-hover-bg-color, #ffd580);
+  color: var(--verso-code-warning-color, currentcolor);
+  background-color: var(--verso-code-warning-bg-color, transparent);
+}
+
+.hl.lean .hover-info.messages > code.warning {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+
+.lean-output {
+  border-left: 0.2em solid transparent;
+  padding: 0 0 0 0.5em;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lean-output.error {
+  border-color: var(--verso-output-error-color, var(--verso-error-indicator-color, #ff0000));
+}
+
+.lean-output.information {
+  border-color: var(--verso-output-info-color, var(--verso-info-indicator-color, #4777ff));
+}
+
+.lean-output.warning {
+  border-color: var(--verso-output-warning-color, var(--verso-warning-indicator-color, #e7a71d));
+}
+
+.tippy-box[data-theme~='warning'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.information)) > code.warning {
+  background: none;
+  border: none;
+}
+
+.warning .verso-message, .warning .verso-message .token, .warning .verso-message label {
+  color: var(--verso-message-warning-color, currentcolor);
+}
+
+.warning .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-warning-color, currentcolor) !important;
+}
+
+
+.hl.lean .has-info.information {
+  --verso--region-indicator-color: var(--verso-info-indicator-color, #4777ff);
+  --verso--region-hover-color: var(--verso-code-info-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-info-hover-bg-color, #4777ff);
+  color: var(--verso-code-info-color, currentcolor);
+  background-color: var(--verso-code-info-bg-color, transparent);
+}
+
+
+.hl.lean .hover-info.messages > code.information {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+
+.tippy-box[data-theme~='info'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.warning)) > code.information {
+  background: none;
+  border: none;
+}
+
+.information .verso-message, .information .verso-message .token, .information .verso-message label {
+  color: var(--verso-message-info-color, currentcolor);
+}
+
+.information .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-info-color, currentcolor) !important;
+}
+
+.hl.lean div.docstring {
+  font-family: var(--verso-text-font-family, sans-serif);
+  white-space: normal;
+  max-width: calc(min(40rem, 90vw));
+  width: max-content;
+}
+
+.hl.lean div.docstring > :last-child {
+  margin-bottom: 0;
+}
+
+.hl.lean div.docstring > :first-child {
+  margin-top: 0;
+}
+
+.hl.lean .hover-info .sep {
+  display: block;
+  width: auto;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  height: 1px;
+  border-top: 1px solid var(--verso-tooltip-separator-color, #ccc);
+}
+
+.hl.lean code {
+  font-family: var(--verso-code-font-family);
+}
+
+.hl.lean .tactic-state {
+  display: none;
+  position: relative;
+  width: fit-content;
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+  border-radius: 0.1rem;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  color: var(--verso-tactic-state-color, black);
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+.hl.lean.popup .tactic-state {
+  position: static;
+  display: block;
+  width: auto;
+  border: none;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+
+.hl.lean .tactic {
+  position: relative;
+  display: inline;
+  vertical-align: top;
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.hl.lean .tactic:has(> .tactic-toggle:checked) {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+
+.hl.lean .tactic-toggle:checked ~ .tactic-state {
+  display: inline-block;
+  vertical-align: top;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hl.lean .tactic > label {
+  position: relative;
+  grid-row: 1;
+  display: inline;
+}
+
+@media (hover: hover) {
+  /* Highlight a region on hover only when its own toggle is unchecked, and only the innermost
+     hovered region: `label:hover` bubbles to ancestor labels, so suppress the highlight on a region
+     whose label contains a more deeply nested hovered tactic label. The region's proof state is the
+     tooltip for everything else in its label, so the label keeps its highlight while any of that
+     content is hovered. */
+  .hl.lean .tactic:has(> .tactic-toggle:not(:checked)) > label:hover:not(:has(.tactic > label:hover)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+  }
+}
+
+.hl.lean .tactic-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .tactic > label::after {
+  content: "";
+  border: 1px solid var(--verso-tactic-toggle-color, #bbbbbb);
+  /* These need to be em, not rem, to scale with the font */
+  border-radius: 1em;
+  height: 0.25em;
+  vertical-align: middle;
+  width: 0.6em;
+  margin-left: 0.1em;
+  margin-right: 0.1em;
+  display: inline-block;
+  transition: all 0.5s;
+}
+
+/*
+@media (hover: hover) {
+  .hl.lean .tactic > label:hover::after {
+    border: 1px solid #aaaaaa;
+    background-color: #aaaaaa;
+    transition: all 0.5s;
+  }
+}
+*/
+
+.hl.lean .tactic > label:has(+ .tactic-toggle:checked)::after {
+  border: 1px solid var(--verso-tactic-toggle-checked-color, #999999);
+  background-color: var(--verso-tactic-toggle-checked-color, #999999);
+  transition: all 0.5s;
+}
+
+.hl.lean .tactic-state .goal + .goal {
+  margin-top: 1.5em;
+}
+
+/*
+Some CSS frameworks customize details/summary in ways not compatible with Verso's output.
+*/
+
+.hl.lean details {
+  display: block !important;
+  margin: 0;
+}
+
+.hl.lean details summary {
+  display: list-item !important;
+  margin: 0;
+}
+
+.hl.lean details summary:focus {
+  outline: none;
+  outline-offset: none;
+  color: inherit;
+}
+
+.hl.lean ul > li {
+  margin-bottom: 0;
+}
+
+.hl.lean details summary::marker {
+  display: inline !important;
+}
+
+.hl.lean details > summary:first-of-type {
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
+}
+
+.hl.lean details[open] > summary:first-of-type {
+  list-style-type: disclosure-open;
+}
+
+.hl.lean details summary::before, .hl.lean details summary::after {
+  content: "" !important;
+  background: none;
+  display: none;
+}
+
+.hl.lean .tactic-state summary {
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: -0.5em;
+}
+
+.hl.lean .tactic-state details {
+  /* These need to be em, not rem, to scale with the font */
+  padding-left: 0.5em;
+}
+
+.hl.lean .case-label {
+  display: block;
+  position: relative;
+}
+
+.hl.lean .case-label input[type="checkbox"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"])::before {
+  display: inline-block;
+  background-color: currentcolor;
+  content: ' ';
+  transition: ease 0.2s;
+  margin-right: 0.7em;
+  clip-path: polygon(100% 0, 0 0, 50% 100%);
+  width: 0.6em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:not(:checked))::before {
+  transform: rotate(-90deg);
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]) {
+
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:checked) {
+
+}
+
+
+.hl.lean .labeled-case > :not(:first-child) {
+  max-height: 0px;
+  display: block;
+  overflow: hidden;
+  transition: max-height 0.1s ease-in;
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: 0.5em;
+  margin-top: 0.1em;
+}
+
+.hl.lean .labeled-case:has(.case-label input[type="checkbox"]:checked) > :not(:first-child) {
+  max-height: 100%;
+}
+
+
+.hl.lean .goal-name::before {
+  font-style: normal;
+  content: "case ";
+}
+
+.hl.lean .goal-name {
+  font-style: italic;
+  font-family: var(--verso-code-font-family);
+  color: inherit;
+}
+
+.hl.lean .hypotheses {
+  display: table;
+}
+
+.hl.lean .hypothesis {
+  display: table-row;
+}
+
+.hl.lean .hypothesis > * {
+  display: table-cell;
+}
+
+
+.hl.lean .hypotheses .colon {
+  text-align: center;
+  /* This needs to be em, not rem, to scale with the font */
+  min-width: 1em;
+}
+
+.hl.lean .hypotheses .name {
+  text-align: right;
+}
+
+.hl.lean .hypotheses .name,
+.hl.lean .hypotheses .type,
+.hl.lean .conclusion .type {
+  font-family: var(--verso-code-font-family);
+}
+
+.tippy-box {
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+Tippy's stylesheet paints each arrow's fill triangle with the arrow element's `color` (its
+placement-specific `::before` rules use `border-color: initial`, which is `currentcolor`),
+and its border extension paints the outline triangle with the box's border color. Setting
+`color` on the arrow therefore matches it to the tooltip background for every placement.
+*/
+.tippy-box[data-theme~='lean'] {
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+}
+.tippy-box[data-theme~='lean'] > .tippy-arrow {
+  color: var(--verso-tooltip-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::before {
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::after {
+  bottom: -11px;
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::before {
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::after {
+  top: -11px;
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::before {
+  border-width: 11px 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::after {
+  right: -11px;
+  border-width: 11px 0 11px 11px;
+}
+
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::before {
+  border-width: 11px 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::after {
+  left: -11px;
+  border-width: 11px 11px 11px 0;
+}
+
+
+
+.tippy-box[data-theme~='warning'] {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-warning-color, black);
+  border: 3px solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+.tippy-box[data-theme~='warning'] > .tippy-arrow {
+  color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='error'] {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-error-color, black);
+  border: 3px solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+.tippy-box[data-theme~='error'] > .tippy-arrow {
+  color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='info'] {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-info-color, black);
+  border: 3px solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+.tippy-box[data-theme~='info'] > .tippy-arrow {
+  color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='tactic'] {
+  background-color: var(--verso-tactic-state-bg-color, white);
+  color: var(--verso-tactic-state-color, black);
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+}
+.tippy-box[data-theme~='tactic'] > .tippy-arrow {
+  color: var(--verso-tactic-state-bg-color, white);
+}
+
+.extra-doc-links {
+  list-style-type: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.extra-doc-links > li {
+  display: inline-block;
+}
+
+.extra-doc-links > li:not(:last-child)::after {
+  content: '|';
+  display: inline-block;
+  margin: 0 0.25em;
+}
+
+.verso-message .trace {
+  display: block;
+}
+
+.verso-message .trace > summary::marker {
+  color: var(--verso-text-color, black);
+}
+
+.verso-message .trace-children {
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .trace-children > li {
+  list-style-type: none;
+  margin-left: 1.5em;
+}
+
+.verso-message .trace-children > li:not(:has(.trace)) {
+  margin-left: 0;
+}
+
+.verso-message .trace-class {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-weight: bold;
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .text {
+  white-space: pre-wrap;
+}
+
+</style><style>
+table.tabular {
+  margin: auto;
+  border-spacing: 1rem;
+}
+table.tabular.left-align {
+  margin-right: auto;
+  margin-left: 0;
+}
+table.tabular.center-align {
+  margin: auto;
+}
+table.tabular.right-align {
+  margin-left auto;
+  margin-right: 0;
+}
+table.tabular td, table.tabular th {
+  text-align: left;
+  vertical-align: top;
+}
+table.tabular td > p:first-child, table.tabular th > p:first-child {
+  margin-top: 0;
+}
+table.tabular td > p:last-child, table.tabular th > p:first-child {
+  margin-bottom: 0;
+}
+</style><style>:root {
+  --ideil-accent: #0b6c74;
+  --ideil-accent-strong: #13285a;
+  --ideil-gold: #d99a12;
+  --ideil-surface: #f5f7f9;
+  --ideil-border: #d5dbe1;
+  --ideil-muted: #56606b;
+  --ideil-kbd-bg: #f7f8fa;
+  --ideil-kbd-border: #b9c1ca;
+  --ideil-kbd-shadow: #9aa4ae;
+  --ideil-note: #2f6fbd;
+  --ideil-tip: #1f8a5c;
+  --ideil-warning: #b7791f;
+}
+html[data-theme="dark"] {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+  }
+}
+
+#logo img { border-radius: 22%; padding: 4px 0; }
+
+/* Key caps: one group per chord, one cap per key. */
+.ideil-kbd { white-space: nowrap; }
+.ideil-kbd .ideil-chord + .ideil-chord { margin-left: 0.45em; }
+.ideil-kbd .ideil-chord kbd {
+  display: inline-block; min-width: 1.1em; padding: 0.05em 0.4em; margin: 0 0.08em;
+  font: 600 0.82em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+  color: inherit; background: var(--ideil-kbd-bg); border: 1px solid var(--ideil-kbd-border);
+  border-radius: 5px; box-shadow: 0 1px 0 var(--ideil-kbd-shadow);
+}
+.ideil-menu { font-weight: 600; white-space: nowrap; }
+.ideil-cmd {
+  font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.05em 0.35em;
+  border-radius: 4px; background: var(--ideil-surface); border: 1px solid var(--ideil-border);
+  white-space: nowrap;
+}
+
+/* The landing banner: the logo beside the title and the tagline. */
+.ideil-hero {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1.6rem; align-items: center;
+  margin: 0.5rem 0 2rem; padding: 1.6rem 1.8rem; border-radius: 16px; color: #f4f7fb;
+  background: linear-gradient(135deg, #0e7c86 0%, #134a73 55%, #13285a 100%);
+  box-shadow: 0 6px 24px rgb(19 40 90 / 0.25);
+}
+.ideil-hero > * { margin: 0.15rem 0; }
+.ideil-hero > :first-child { grid-row: span 3; margin: 0; line-height: 0; }
+.ideil-hero > :first-child img {
+  width: 112px; height: 112px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+}
+.ideil-hero > :nth-child(2) {
+  font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; color: #fff;
+}
+.ideil-hero > :nth-child(2) strong { color: #ffd479; }
+.ideil-hero > :nth-child(3) { font-size: 1.15rem; opacity: 0.95; }
+.ideil-hero > :nth-child(4) { font-size: 0.95rem; opacity: 0.8; }
+.ideil-hero a:link, .ideil-hero a:visited { color: #ffd479; }
+@media (max-width: 640px) {
+  .ideil-hero { grid-template-columns: 1fr; text-align: center; }
+  .ideil-hero > :first-child { grid-row: auto; }
+  .ideil-hero > :first-child img { width: 84px; height: 84px; }
+}
+
+/* Cards. */
+.ideil-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem;
+  margin: 1.2rem 0 1.6rem;
+}
+.ideil-card {
+  padding: 1rem 1.15rem; border-radius: 12px; background: var(--ideil-surface);
+  border: 1px solid var(--ideil-border); border-top: 3px solid var(--ideil-accent);
+}
+.ideil-card > * { margin: 0; }
+.ideil-card strong:first-child { display: block; margin-bottom: 0.35rem; font-size: 1.08rem; }
+.ideil-card strong:first-child a:link, .ideil-card strong:first-child a:visited {
+  color: var(--ideil-accent); text-decoration: none;
+}
+.ideil-card strong:first-child a:hover { text-decoration: underline; }
+
+/* Callouts. */
+.ideil-callout {
+  margin: 1.2rem 0; padding: 0.75rem 1rem; border-radius: 8px; background: var(--ideil-surface);
+  border-left: 4px solid var(--ideil-note);
+}
+.ideil-callout > :first-child { margin-top: 0; }
+.ideil-callout > :last-child { margin-bottom: 0; }
+.ideil-callout-tip { border-left-color: var(--ideil-tip); }
+.ideil-callout-warning { border-left-color: var(--ideil-warning); }
+
+/* Screenshots: of a dark / light pair, the one matching the page's theme. */
+.ideil-shot { margin: 1.4rem 0; text-align: center; }
+.ideil-shot img {
+  max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ideil-border);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+}
+/* PILean's figures: a screenshot under its callouts looks as a plain screenshot does; the legend
+under it numbers its items with discs like the callouts' (Manual.Figures.Legend). */
+.pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
+  border-radius: 10px;
+}
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
+.pilean-figure-stack { width: 100%; }
+.ideil-legend ol {
+  counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;
+}
+.ideil-legend li {
+  counter-increment: legend; position: relative; padding-left: 2.1em; margin: 0.25rem 0;
+}
+.ideil-legend li::before {
+  content: counter(legend); position: absolute; left: 0; top: 0.05em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--ideil-gold); color: #1d1a12; font-weight: 700;
+  font-size: 0.85em; line-height: 1.5em; text-align: center;
+}
+.ideil-shot figcaption { margin-top: 0.5rem; font-size: 0.9em; color: var(--ideil-muted); }
+.ideil-shot figcaption > p { margin: 0; }
+.ideil-shot-dark { display: none; }
+html[data-theme="dark"] .ideil-shot-dark { display: inline; }
+html[data-theme="dark"] .ideil-shot-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .ideil-shot-dark { display: inline; }
+  html:not([data-theme="light"]) .ideil-shot-light { display: none; }
+}
+
+/* Tables (Verso's `table` directive): ruled rows, compact cells. A table wider than the text
+   column scrolls inside its own box, never the page: the table element is a scrolling block and
+   its rows (thead and the implicit tbody) stay one table inside it, so the columns line up. Long
+   words in a cell may break; one key chord never does (`.ideil-kbd`). */
+table.tabular {
+  border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; max-width: 100%;
+  display: block; overflow-x: auto;
+}
+table.tabular td { overflow-wrap: break-word; }
+
+/* A long dotted name in running text
+   (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
+   the page. */
+main p code.hl.lean.inline { overflow-wrap: anywhere; }
+
+/* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
+   the column instead of being cut off by the panel's hidden overflow. */
+#toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
+   in IDEiL), shows only its first letters' strokes: hide it there. */
+@container header-title (width < 7rem) { .header-title { visibility: hidden; } }
+table.tabular th, table.tabular td {
+  padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
+}
+table.tabular th { text-align: left; background: var(--ideil-surface); }
+
+/* Source locations of the API reference (`Manual.ApiMeta`): inside IDEiL (`data-lean-links`) a
+   link that opens the file read-only, elsewhere the location as text. */
+.ideil-src {
+  margin: 1.2rem 0 -0.6rem; text-align: right; font-size: 0.8em; color: var(--ideil-muted);
+  font-family: var(--verso-code-font-family, monospace);
+}
+.ideil-src-app { display: none; }
+html[data-lean-links] .ideil-src-app { display: inline; }
+html[data-lean-links] .ideil-src-text { display: none; }
+
+/* The build footer of every page; the identity is filled in when the app is bundled. */
+footer.ideil-build {
+  margin: 2.5rem 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--ideil-border);
+  font-size: 0.8em; color: var(--ideil-muted);
+}
+</style><style>
+.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
+.pilean-figure-page li, .pilean-figure-page summary {
+  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+}
+.pilean-page-picture { margin: 1rem 0 0.5rem; }
+.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
+.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
+.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
+.pilean-page-prov-files {
+  margin: 0.3rem 0; padding-left: 1.2rem;
+}
+.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
+.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
+.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
+.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
+.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
+.pilean-standing-words { font-weight: 600; }
+.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
+.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
+.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
+.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
+  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+}
+.pilean-page-kind {
+  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pilean-faint); font-weight: normal;
+}
+.pilean-page-code, .pilean-page-plain {
+  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
+  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
+}
+.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
+.pilean-page-plain code { white-space: pre; }
+.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
+.pilean-page-more summary { cursor: pointer; min-height: 24px; }
+.pilean-page-facts {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
+  margin: 0.4rem 0; font-size: 0.9em;
+}
+.pilean-page-facts dt { color: var(--pilean-faint); }
+.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
+.pilean-page-prov-file { margin: 0.6rem 0; }
+@media (max-width: 600px) {
+  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+}
+</style><style>
+.namedocs {
+  position: relative;
+  border: solid 1px var(--verso-docstring-border-color, #98B2C0);
+  border-radius: .5rem;
+  padding-top: var(--verso--box-padding);
+  margin-top: var(--verso--box-vertical-margin);
+  margin-bottom: var(--verso--box-vertical-margin);
+}
+
+.namedocs .text {
+  /* Causes margins on child elements to collapse inside the element, such
+     that the margins don't extend into parent with the background color.
+     The effect is that weird borders in the definition box don't happen anymore. */
+  display: flow-root;
+  /* Add a padding. this is the same as the margin applied to the first and last child.
+     The effect is that the padding looks the same size on all sides. */
+  padding: 0 var(--verso--box-padding);
+  border-top: 1px solid var(--verso-docstring-border-color, #98B2C0);
+}
+
+.namedocs .text > pre {
+  overflow-x: auto;
+}
+
+.namedocs .signature {
+  font-family: var(--verso-code-font-family);
+  margin-top: 0 !important;
+  margin-left: var(--verso--box-padding) !important;
+  margin-bottom: .75rem !important;
+}
+
+.namedocs .label {
+  display: block;
+  font-size: small;
+  font-family: var(--verso-structure-font-family);
+  position: absolute;
+  top: -0.65rem;
+  left: 1rem;
+  background: var(--verso-background-color, #fff);
+  padding: 0 .5rem .125rem;
+  border: 1px solid var(--verso-docstring-border-color, #98B2C0);
+  border-radius: 1rem;
+  color: var(--verso-muted-color, #555);
+}
+
+.namedocs .docstring-section {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.namedocs .docstring-section-label {
+  font-size: inherit;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.namedocs > .text .constructor {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.namedocs > .text .constructor::before {
+  content: '| ';
+  display: block;
+  font-family: var(--verso-code-font-family);
+  font-weight: bold;
+  float: left;
+  width: 0.5rem;
+  white-space: pre;
+}
+
+.namedocs > .text .constructor .name-and-type {
+  padding-left: 0.5rem;
+  float: left;
+  margin-top: 0;
+  max-width: calc(100% - 1rem);
+}
+.namedocs > .text .constructor .docs {
+  clear: both;
+  padding-left: 1rem;
+}
+
+/* These margins work together with the padding on .text */
+.namedocs .text > :first-child {
+  margin-top: var(--verso--box-padding);
+}
+.namedocs .text > :last-child {
+  margin-bottom: var(--verso--box-padding);
+}
+
+.namedocs .methods td, .namedocs .fields td {
+  vertical-align: top;
+}
+.namedocs .inheritance {
+  vertical-align: top;
+  font-size: smaller;
+  font-family: var(--verso-structure-font-family);
+}
+.namedocs .inheritance ol {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+}
+.namedocs .inheritance ol li {
+  list-style-type: none;
+  display: inline-block;
+}
+.namedocs .inheritance ol li::after {
+  content: " > "
+}
+.namedocs .inheritance ol li:last-child::after {
+  content: "";
+}
+
+.namedocs .extends {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.namedocs .extends li {
+  list-style-type: none;
+  display: inline-block;
+}
+
+.namedocs .extends li label {
+  padding-right: 1rem;
+}
+
+.namedocs .subdocs .name-and-type {
+  font-size: 1rem;
+  margin-left: 0;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs .subdocs .docs {
+  margin-left: 1.5rem;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs:has(input[data-parent-idx]) [data-inherited-from] {
+  transition-property: opacity, display;
+  transition-duration: 0.4s;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: 0 !important; }
+}
+
+#this-page-items .tactic-name { font-weight: bold; }
+.namedocs:has(input[data-parent-idx="0"]) [data-inherited-from="0"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked) [data-inherited-from="0"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked):has(.inheritance[data-inherited-from="0"]:hover) [data-inherited-from]:not([data-inherited-from="0"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="1"]) [data-inherited-from="1"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked) [data-inherited-from="1"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked):has(.inheritance[data-inherited-from="1"]:hover) [data-inherited-from]:not([data-inherited-from="1"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="2"]) [data-inherited-from="2"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked) [data-inherited-from="2"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked):has(.inheritance[data-inherited-from="2"]:hover) [data-inherited-from]:not([data-inherited-from="2"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="3"]) [data-inherited-from="3"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked) [data-inherited-from="3"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked):has(.inheritance[data-inherited-from="3"]:hover) [data-inherited-from]:not([data-inherited-from="3"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="4"]) [data-inherited-from="4"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked) [data-inherited-from="4"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked):has(.inheritance[data-inherited-from="4"]:hover) [data-inherited-from]:not([data-inherited-from="4"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="5"]) [data-inherited-from="5"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked) [data-inherited-from="5"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked):has(.inheritance[data-inherited-from="5"]:hover) [data-inherited-from]:not([data-inherited-from="5"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="6"]) [data-inherited-from="6"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked) [data-inherited-from="6"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked):has(.inheritance[data-inherited-from="6"]:hover) [data-inherited-from]:not([data-inherited-from="6"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="7"]) [data-inherited-from="7"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked) [data-inherited-from="7"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked):has(.inheritance[data-inherited-from="7"]:hover) [data-inherited-from]:not([data-inherited-from="7"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="8"]) [data-inherited-from="8"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked) [data-inherited-from="8"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked):has(.inheritance[data-inherited-from="8"]:hover) [data-inherited-from]:not([data-inherited-from="8"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="9"]) [data-inherited-from="9"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked) [data-inherited-from="9"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked):has(.inheritance[data-inherited-from="9"]:hover) [data-inherited-from]:not([data-inherited-from="9"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="10"]) [data-inherited-from="10"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked) [data-inherited-from="10"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked):has(.inheritance[data-inherited-from="10"]:hover) [data-inherited-from]:not([data-inherited-from="10"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="11"]) [data-inherited-from="11"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked) [data-inherited-from="11"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked):has(.inheritance[data-inherited-from="11"]:hover) [data-inherited-from]:not([data-inherited-from="11"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="12"]) [data-inherited-from="12"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked) [data-inherited-from="12"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked):has(.inheritance[data-inherited-from="12"]:hover) [data-inherited-from]:not([data-inherited-from="12"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="13"]) [data-inherited-from="13"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked) [data-inherited-from="13"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked):has(.inheritance[data-inherited-from="13"]:hover) [data-inherited-from]:not([data-inherited-from="13"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="14"]) [data-inherited-from="14"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked) [data-inherited-from="14"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked):has(.inheritance[data-inherited-from="14"]:hover) [data-inherited-from]:not([data-inherited-from="14"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="15"]) [data-inherited-from="15"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked) [data-inherited-from="15"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked):has(.inheritance[data-inherited-from="15"]:hover) [data-inherited-from]:not([data-inherited-from="15"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="16"]) [data-inherited-from="16"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked) [data-inherited-from="16"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked):has(.inheritance[data-inherited-from="16"]:hover) [data-inherited-from]:not([data-inherited-from="16"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="17"]) [data-inherited-from="17"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked) [data-inherited-from="17"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked):has(.inheritance[data-inherited-from="17"]:hover) [data-inherited-from]:not([data-inherited-from="17"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="18"]) [data-inherited-from="18"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked) [data-inherited-from="18"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked):has(.inheritance[data-inherited-from="18"]:hover) [data-inherited-from]:not([data-inherited-from="18"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="19"]) [data-inherited-from="19"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked) [data-inherited-from="19"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked):has(.inheritance[data-inherited-from="19"]:hover) [data-inherited-from]:not([data-inherited-from="19"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="20"]) [data-inherited-from="20"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked) [data-inherited-from="20"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked):has(.inheritance[data-inherited-from="20"]:hover) [data-inherited-from]:not([data-inherited-from="20"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="21"]) [data-inherited-from="21"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked) [data-inherited-from="21"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked):has(.inheritance[data-inherited-from="21"]:hover) [data-inherited-from]:not([data-inherited-from="21"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="22"]) [data-inherited-from="22"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked) [data-inherited-from="22"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked):has(.inheritance[data-inherited-from="22"]:hover) [data-inherited-from]:not([data-inherited-from="22"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="23"]) [data-inherited-from="23"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked) [data-inherited-from="23"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked):has(.inheritance[data-inherited-from="23"]:hover) [data-inherited-from]:not([data-inherited-from="23"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="24"]) [data-inherited-from="24"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked) [data-inherited-from="24"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked):has(.inheritance[data-inherited-from="24"]:hover) [data-inherited-from]:not([data-inherited-from="24"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="25"]) [data-inherited-from="25"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked) [data-inherited-from="25"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked):has(.inheritance[data-inherited-from="25"]:hover) [data-inherited-from]:not([data-inherited-from="25"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="26"]) [data-inherited-from="26"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked) [data-inherited-from="26"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked):has(.inheritance[data-inherited-from="26"]:hover) [data-inherited-from]:not([data-inherited-from="26"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="27"]) [data-inherited-from="27"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked) [data-inherited-from="27"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked):has(.inheritance[data-inherited-from="27"]:hover) [data-inherited-from]:not([data-inherited-from="27"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="28"]) [data-inherited-from="28"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked) [data-inherited-from="28"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked):has(.inheritance[data-inherited-from="28"]:hover) [data-inherited-from]:not([data-inherited-from="28"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="29"]) [data-inherited-from="29"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked) [data-inherited-from="29"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked):has(.inheritance[data-inherited-from="29"]:hover) [data-inherited-from]:not([data-inherited-from="29"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="30"]) [data-inherited-from="30"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked) [data-inherited-from="30"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked):has(.inheritance[data-inherited-from="30"]:hover) [data-inherited-from]:not([data-inherited-from="30"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="31"]) [data-inherited-from="31"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked) [data-inherited-from="31"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked):has(.inheritance[data-inherited-from="31"]:hover) [data-inherited-from]:not([data-inherited-from="31"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="32"]) [data-inherited-from="32"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked) [data-inherited-from="32"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked):has(.inheritance[data-inherited-from="32"]:hover) [data-inherited-from]:not([data-inherited-from="32"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="33"]) [data-inherited-from="33"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked) [data-inherited-from="33"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked):has(.inheritance[data-inherited-from="33"]:hover) [data-inherited-from]:not([data-inherited-from="33"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="34"]) [data-inherited-from="34"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked) [data-inherited-from="34"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked):has(.inheritance[data-inherited-from="34"]:hover) [data-inherited-from]:not([data-inherited-from="34"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="35"]) [data-inherited-from="35"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked) [data-inherited-from="35"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked):has(.inheritance[data-inherited-from="35"]:hover) [data-inherited-from]:not([data-inherited-from="35"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="36"]) [data-inherited-from="36"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked) [data-inherited-from="36"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked):has(.inheritance[data-inherited-from="36"]:hover) [data-inherited-from]:not([data-inherited-from="36"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="37"]) [data-inherited-from="37"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked) [data-inherited-from="37"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked):has(.inheritance[data-inherited-from="37"]:hover) [data-inherited-from]:not([data-inherited-from="37"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="38"]) [data-inherited-from="38"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked) [data-inherited-from="38"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked):has(.inheritance[data-inherited-from="38"]:hover) [data-inherited-from]:not([data-inherited-from="38"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="39"]) [data-inherited-from="39"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked) [data-inherited-from="39"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked):has(.inheritance[data-inherited-from="39"]:hover) [data-inherited-from]:not([data-inherited-from="39"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="40"]) [data-inherited-from="40"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked) [data-inherited-from="40"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked):has(.inheritance[data-inherited-from="40"]:hover) [data-inherited-from]:not([data-inherited-from="40"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="41"]) [data-inherited-from="41"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked) [data-inherited-from="41"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked):has(.inheritance[data-inherited-from="41"]:hover) [data-inherited-from]:not([data-inherited-from="41"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="42"]) [data-inherited-from="42"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked) [data-inherited-from="42"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked):has(.inheritance[data-inherited-from="42"]:hover) [data-inherited-from]:not([data-inherited-from="42"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="43"]) [data-inherited-from="43"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked) [data-inherited-from="43"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked):has(.inheritance[data-inherited-from="43"]:hover) [data-inherited-from]:not([data-inherited-from="43"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="44"]) [data-inherited-from="44"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked) [data-inherited-from="44"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked):has(.inheritance[data-inherited-from="44"]:hover) [data-inherited-from]:not([data-inherited-from="44"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="45"]) [data-inherited-from="45"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked) [data-inherited-from="45"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked):has(.inheritance[data-inherited-from="45"]:hover) [data-inherited-from]:not([data-inherited-from="45"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="46"]) [data-inherited-from="46"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked) [data-inherited-from="46"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked):has(.inheritance[data-inherited-from="46"]:hover) [data-inherited-from]:not([data-inherited-from="46"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="47"]) [data-inherited-from="47"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked) [data-inherited-from="47"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked):has(.inheritance[data-inherited-from="47"]:hover) [data-inherited-from]:not([data-inherited-from="47"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="48"]) [data-inherited-from="48"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked) [data-inherited-from="48"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked):has(.inheritance[data-inherited-from="48"]:hover) [data-inherited-from]:not([data-inherited-from="48"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="49"]) [data-inherited-from="49"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked) [data-inherited-from="49"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
+  opacity: 0.5;
+}
+</style><style>
+.pilean-inline-svg {
+  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
+}
+.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
+.pilean-inline-narrow { display: none; }
+@media (max-width: 560px) {
+  .pilean-has-narrow .pilean-inline-wide { display: none; }
+  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
+}
+.pilean-has-narrow { width: 100%; min-width: 0; }
+a.pilean-decl-link { cursor: pointer; }
+a.pilean-decl-link:focus { outline: none; }
+a.pilean-decl-link:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
+.pilean-explorer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.pilean-explorer-view { max-width: 100%; border-radius: 6px; }
+.pilean-explorer-live .pilean-explorer-view { touch-action: pan-x pan-y; }
+.pilean-explorer-view:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-frames {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem; justify-items: center;
+}
+.pilean-explorer-frame { margin: 0; min-width: 0; max-width: 100%; }
+.pilean-explorer:not(.pilean-explorer-live) .pilean-explorer-frame[data-poster] {
+  outline: 2px solid var(--pilean-rule, #d9dce3); outline-offset: 4px; border-radius: 4px;
+  order: -1; grid-column: 1 / -1;
+}
+.pilean-explorer-frame-label { margin: 0.2rem 0 0; font-size: 0.85em; text-align: center; }
+.pilean-explorer-live .pilean-explorer-frames { display: block; }
+.pilean-explorer-live .pilean-explorer-frame { display: none; }
+.pilean-explorer-live .pilean-explorer-frame.pilean-explorer-current { display: block; }
+.pilean-explorer-live .pilean-explorer-frame-label, .pilean-explorer-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.pilean-explorer-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.92em; max-width: 100%;
+  text-align: center;
+}
+.pilean-explorer-controls[hidden] { display: none; }
+.pilean-explorer-axis {
+  display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0;
+}
+.pilean-explorer-axis input {
+  width: 16rem; max-width: 100%; min-width: 5rem; flex: 1 1 auto; height: 2.75rem; margin: 0;
+}
+.pilean-explorer-axis-name { min-width: 0; overflow-wrap: anywhere; }
+.pilean-explorer-value, .pilean-explorer-step-value {
+  font-variant-numeric: tabular-nums; min-width: 3ch; overflow-wrap: anywhere;
+}
+.pilean-explorer-controls button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.6rem; border-radius: 6px;
+  border: 1px solid var(--pilean-rule, #d9dce3); background: transparent; color: inherit;
+  font: inherit; cursor: pointer;
+}
+.pilean-explorer-controls button[hidden] { display: none; }
+.pilean-explorer-controls button svg { width: 1.1rem; height: 1.1rem; }
+.pilean-explorer-controls button[aria-pressed="true"] .pilean-icon-play,
+.pilean-explorer-controls button[aria-pressed="false"] .pilean-icon-pause { display: none; }
+.pilean-explorer-controls button:focus-visible,
+.pilean-explorer-controls input:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-steps, .pilean-explorer-zoom {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.3rem; max-width: 100%;
+}
+.pilean-explorer-counter { font-variant-numeric: tabular-nums; }
+.pilean-explorer-caption { font-style: italic; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .pilean-explorer *, .pilean-inline-svg * {
+    transition: none !important; animation: none !important;
+  }
+}
+</style><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
+</script><script>
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        /* Verso generated the HTML from the Markdown at site build time. */
+        const parsed = new DOMParser().parseFromString(data, 'text/html');
+        info.append(...parsed.body.childNodes);
+        if (typeof versoRenderMath === 'function') versoRenderMath(info);
+      } else {
+        info.textContent = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = l['href'];
+                a.title = l.long;
+                a.textContent = l.short;
+                li.appendChild(a);
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script><script>document.addEventListener('DOMContentLoaded', () => {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+  for (const [u, p] of [['https://lean-lang.org/doc/reference/latest/', '../reference/'], ['https://lean-lang.org/learn/', '../']])
+    for (const a of document.querySelectorAll('a[href="' + u + '"]'))
+      a.setAttribute('href', p);
+});
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/main"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference" checked="checked"/></label><span class="number">3.</span> <span class="current"><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/main">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/The-Manual-and-Its-Checks/#arch-docs" rel="prev" title="2.27. The Manual and Its Checks"><span class="arrow">←</span><span class="where">2.27. The Manual and Its Checks</span></a><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="next" title="3.1. Core"><span class="where">3.1. Core</span><span class="arrow">→</span></a></nav><section><h1 id="api-reference">3. API Reference<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-reference" title="Permalink">🔗</a></span></h1><p>This part documents the modules of IDEiL, with one page for each module. A page starts with the
+docstring of the module. Then it gives each public declaration with its signature and docstring.
+The manual build takes this text from the source. Names in signatures link to their definitions.
+When you hover over a name, its type comes into view. Each module and each declaration has a
+<strong>source</strong> link. In IDEiL, this link opens the file read-only at that line, from the source that the
+app includes. In an ordinary browser, it shows the file and the line.</p><p>A script generates the pages (<code>scripts/api-coverage.sh</code>). Thus the reference cannot fall behind
+the code. A new or renamed module or public declaration makes a check fail until the script
+generates its page again. A public declaration without a docstring makes the manual build fail.</p><p>The modules are in groups by layer, with the bottom layer first. A module can use the modules of
+its own layer and of the layers below it. The layer table is <code>scripts/layers.txt</code>, and the
+<a href="Architecture/The-Overall-Picture/#arch-overview">Architecture overview</a> explains it. The page of each layer lists its modules,
+each with a summary of one line.</p><ul><li><p><a href="API-Reference/Core/#api-layer-core">Core</a> — text, buffers, undo, regex, small pure helpers</p></li><li><p><a href="API-Reference/Lang/#api-layer-lang">Lang</a> — lexers, scanners, the abbreviation and TeX tables</p></li><li><p><a href="API-Reference/Term/#api-layer-term">Term</a> — screen model, display width, keys and input decoding, terminal
+output, VT</p></li><li><p><a href="API-Reference/Edit/#api-layer-edit">Edit</a> — editing operations on buffers</p></li><li><p><a href="API-Reference/The-UI-Core/#api-layer-ui">The UI Core</a> — the UI core: state, reducer, commands, key maps, views, pixel
+chrome (pure)</p></li><li><p><a href="API-Reference/Runtime/#api-layer-rt">Runtime</a> — IDEiL's own runtime calls over C shims (the only raw IO), the IR
+interpreter</p></li><li><p><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a> — the verified re-check</p></li><li><p><a href="API-Reference/Engine/#api-layer-engine">Engine</a> — the engine interface and its implementations</p></li><li><p><a href="API-Reference/Project/#api-layer-project">Project</a> — workspaces, builds, files, search, git, settings and sessions
+on disk, sites</p></li><li><p><a href="API-Reference/Shell/#api-layer-shell">Shell</a> — the loop the terminal and the GUI share, and the engine bridge</p></li><li><p><a href="API-Reference/Gui/#api-layer-gui">Gui</a> — the macOS shell</p></li><li><p><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">Programs and Umbrella Modules</a> — the executables' roots and the umbrella
+modules</p></li></ul><ol class="section-toc"><li><a href="API-Reference/Core/#api-layer-core"><span class="number">3.1.</span> Core</a><ol><li><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer"><span class="number">3.1.1.</span> Ideil.Core.Buffer</a></li><li><a href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold"><span class="number">3.1.2.</span> Ideil.Core.CaseFold</a></li><li><a href="API-Reference/Core/Ideil___Core___Color/#api-Ideil___Core___Color"><span class="number">3.1.3.</span> Ideil.Core.Color</a></li><li><a href="API-Reference/Core/Ideil___Core___CssColor/#api-Ideil___Core___CssColor"><span class="number">3.1.4.</span> Ideil.Core.CssColor</a></li><li><a href="API-Reference/Core/Ideil___Core___Document/#api-Ideil___Core___Document"><span class="number">3.1.5.</span> Ideil.Core.Document</a></li><li><a href="API-Reference/Core/Ideil___Core___Hex/#api-Ideil___Core___Hex"><span class="number">3.1.6.</span> Ideil.Core.Hex</a></li><li><a href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident"><span class="number">3.1.7.</span> Ideil.Core.Ident</a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible"><span class="number">3.1.8.</span> Ideil.Core.Invisible</a></li><li><a href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth"><span class="number">3.1.9.</span> Ideil.Core.JsonDepth</a></li><li><a href="API-Reference/Core/Ideil___Core___KeyValue/#api-Ideil___Core___KeyValue"><span class="number">3.1.10.</span> Ideil.Core.KeyValue</a></li><li><a href="API-Reference/Core/Ideil___Core___LineDiff/#api-Ideil___Core___LineDiff"><span class="number">3.1.11.</span> Ideil.Core.LineDiff</a></li><li><a href="API-Reference/Core/Ideil___Core___Num/#api-Ideil___Core___Num"><span class="number">3.1.12.</span> Ideil.Core.Num</a></li><li><a href="API-Reference/Core/Ideil___Core___Path/#api-Ideil___Core___Path"><span class="number">3.1.13.</span> Ideil.Core.Path</a></li><li><a href="API-Reference/Core/Ideil___Core___PathFill/#api-Ideil___Core___PathFill"><span class="number">3.1.14.</span> Ideil.Core.PathFill</a></li><li><a href="API-Reference/Core/Ideil___Core___Regex/#api-Ideil___Core___Regex"><span class="number">3.1.15.</span> Ideil.Core.Regex</a></li><li><a href="API-Reference/Core/Ideil___Core___SaveCheck/#api-Ideil___Core___SaveCheck"><span class="number">3.1.16.</span> Ideil.Core.SaveCheck</a></li><li><a href="API-Reference/Core/Ideil___Core___Text/#api-Ideil___Core___Text"><span class="number">3.1.17.</span> Ideil.Core.Text</a></li><li><a href="API-Reference/Core/Ideil___Core___Undo/#api-Ideil___Core___Undo"><span class="number">3.1.18.</span> Ideil.Core.Undo</a></li><li><a href="API-Reference/Core/Ideil___Core___Url/#api-Ideil___Core___Url"><span class="number">3.1.19.</span> Ideil.Core.Url</a></li><li><a href="API-Reference/Core/Ideil___Core___Version/#api-Ideil___Core___Version"><span class="number">3.1.20.</span> Ideil.Core.Version</a></li></ol></li><li><a href="API-Reference/Lang/#api-layer-lang"><span class="number">3.2.</span> Lang</a><ol><li><a href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable"><span class="number">3.2.1.</span> Ideil.Lang.AbbrevTable</a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars"><span class="number">3.2.2.</span> Ideil.Lang.Chars</a></li><li><a href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex"><span class="number">3.2.3.</span> Ideil.Lang.JsonLex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___Lang/#api-Ideil___Lang___Lang"><span class="number">3.2.4.</span> Ideil.Lang.Lang</a></li><li><a href="API-Reference/Lang/Ideil___Lang___LeanDecl/#api-Ideil___Lang___LeanDecl"><span class="number">3.2.5.</span> Ideil.Lang.LeanDecl</a></li><li><a href="API-Reference/Lang/Ideil___Lang___Lex/#api-Ideil___Lang___Lex"><span class="number">3.2.6.</span> Ideil.Lang.Lex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___MarkdownLex/#api-Ideil___Lang___MarkdownLex"><span class="number">3.2.7.</span> Ideil.Lang.MarkdownLex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___MathScan/#api-Ideil___Lang___MathScan"><span class="number">3.2.8.</span> Ideil.Lang.MathScan</a></li><li><a href="API-Reference/Lang/Ideil___Lang___PythonLex/#api-Ideil___Lang___PythonLex"><span class="number">3.2.9.</span> Ideil.Lang.PythonLex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___Scan/#api-Ideil___Lang___Scan"><span class="number">3.2.10.</span> Ideil.Lang.Scan</a></li><li><a href="API-Reference/Lang/Ideil___Lang___ScanUtil/#api-Ideil___Lang___ScanUtil"><span class="number">3.2.11.</span> Ideil.Lang.ScanUtil</a></li><li><a href="API-Reference/Lang/Ideil___Lang___ShellLex/#api-Ideil___Lang___ShellLex"><span class="number">3.2.12.</span> Ideil.Lang.ShellLex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___TexUnicode/#api-Ideil___Lang___TexUnicode"><span class="number">3.2.13.</span> Ideil.Lang.TexUnicode</a></li><li><a href="API-Reference/Lang/Ideil___Lang___TomlLex/#api-Ideil___Lang___TomlLex"><span class="number">3.2.14.</span> Ideil.Lang.TomlLex</a></li><li><a href="API-Reference/Lang/Ideil___Lang___YamlLex/#api-Ideil___Lang___YamlLex"><span class="number">3.2.15.</span> Ideil.Lang.YamlLex</a></li></ol></li><li><a href="API-Reference/Term/#api-layer-term"><span class="number">3.3.</span> Term</a><ol><li><a href="API-Reference/Term/Ideil___Term___Ansi/#api-Ideil___Term___Ansi"><span class="number">3.3.1.</span> Ideil.Term.Ansi</a></li><li><a href="API-Reference/Term/Ideil___Term___Base64/#api-Ideil___Term___Base64"><span class="number">3.3.2.</span> Ideil.Term.Base64</a></li><li><a href="API-Reference/Term/Ideil___Term___ColorQuery/#api-Ideil___Term___ColorQuery"><span class="number">3.3.3.</span> Ideil.Term.ColorQuery</a></li><li><a href="API-Reference/Term/Ideil___Term___Encode/#api-Ideil___Term___Encode"><span class="number">3.3.4.</span> Ideil.Term.Encode</a></li><li><a href="API-Reference/Term/Ideil___Term___Input/#api-Ideil___Term___Input"><span class="number">3.3.5.</span> Ideil.Term.Input</a></li><li><a href="API-Reference/Term/Ideil___Term___Raw/#api-Ideil___Term___Raw"><span class="number">3.3.6.</span> Ideil.Term.Raw</a></li><li><a href="API-Reference/Term/Ideil___Term___Screen/#api-Ideil___Term___Screen"><span class="number">3.3.7.</span> Ideil.Term.Screen</a></li><li><a href="API-Reference/Term/Ideil___Term___Vt/#api-Ideil___Term___Vt"><span class="number">3.3.8.</span> Ideil.Term.Vt</a></li><li><a href="API-Reference/Term/Ideil___Term___Width/#api-Ideil___Term___Width"><span class="number">3.3.9.</span> Ideil.Term.Width</a></li></ol></li><li><a href="API-Reference/Edit/#api-layer-edit"><span class="number">3.4.</span> Edit</a><ol><li><a href="API-Reference/Edit/Ideil___Edit___Abbrev/#api-Ideil___Edit___Abbrev"><span class="number">3.4.1.</span> Ideil.Edit.Abbrev</a></li><li><a href="API-Reference/Edit/Ideil___Edit___Brackets/#api-Ideil___Edit___Brackets"><span class="number">3.4.2.</span> Ideil.Edit.Brackets</a></li><li><a href="API-Reference/Edit/Ideil___Edit___Comment/#api-Ideil___Edit___Comment"><span class="number">3.4.3.</span> Ideil.Edit.Comment</a></li><li><a href="API-Reference/Edit/Ideil___Edit___Diff/#api-Ideil___Edit___Diff"><span class="number">3.4.4.</span> Ideil.Edit.Diff</a></li><li><a href="API-Reference/Edit/Ideil___Edit___Indent/#api-Ideil___Edit___Indent"><span class="number">3.4.5.</span> Ideil.Edit.Indent</a></li><li><a href="API-Reference/Edit/Ideil___Edit___LineOps/#api-Ideil___Edit___LineOps"><span class="number">3.4.6.</span> Ideil.Edit.LineOps</a></li><li><a href="API-Reference/Edit/Ideil___Edit___Words/#api-Ideil___Edit___Words"><span class="number">3.4.7.</span> Ideil.Edit.Words</a></li></ol></li><li><a href="API-Reference/The-UI-Core/#api-layer-ui"><span class="number">3.5.</span> The UI Core</a><ol><li><a href="API-Reference/The-UI-Core/Ideil___UI___AppMsg/#api-Ideil___UI___AppMsg"><span class="number">3.5.1.</span> Ideil.UI.AppMsg</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___BackupText/#api-Ideil___UI___BackupText"><span class="number">3.5.2.</span> Ideil.UI.BackupText</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___BlueprintFresh/#api-Ideil___UI___BlueprintFresh"><span class="number">3.5.3.</span> Ideil.UI.BlueprintFresh</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___BuildPanel/#api-Ideil___UI___BuildPanel"><span class="number">3.5.4.</span> Ideil.UI.BuildPanel</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___CellFind/#api-Ideil___UI___CellFind"><span class="number">3.5.5.</span> Ideil.UI.CellFind</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___CellHelp/#api-Ideil___UI___CellHelp"><span class="number">3.5.6.</span> Ideil.UI.CellHelp</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Chrome/#api-Ideil___UI___Chrome"><span class="number">3.5.7.</span> Ideil.UI.Chrome</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___CodeActions/#api-Ideil___UI___CodeActions"><span class="number">3.5.8.</span> Ideil.UI.CodeActions</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Codicon/#api-Ideil___UI___Codicon"><span class="number">3.5.9.</span> Ideil.UI.Codicon</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ColorPicker/#api-Ideil___UI___ColorPicker"><span class="number">3.5.10.</span> Ideil.UI.ColorPicker</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Commands/#api-Ideil___UI___Commands"><span class="number">3.5.11.</span> Ideil.UI.Commands</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ComparatorText/#api-Ideil___UI___ComparatorText"><span class="number">3.5.12.</span> Ideil.UI.ComparatorText</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Completion/#api-Ideil___UI___Completion"><span class="number">3.5.13.</span> Ideil.UI.Completion</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Config/#api-Ideil___UI___Config"><span class="number">3.5.14.</span> Ideil.UI.Config</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ContextMenu/#api-Ideil___UI___ContextMenu"><span class="number">3.5.15.</span> Ideil.UI.ContextMenu</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Debounce/#api-Ideil___UI___Debounce"><span class="number">3.5.16.</span> Ideil.UI.Debounce</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___DeclStatus/#api-Ideil___UI___DeclStatus"><span class="number">3.5.17.</span> Ideil.UI.DeclStatus</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Dialog/#api-Ideil___UI___Dialog"><span class="number">3.5.18.</span> Ideil.UI.Dialog</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Diff/#api-Ideil___UI___Diff"><span class="number">3.5.19.</span> Ideil.UI.Diff</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___DisplayMap/#api-Ideil___UI___DisplayMap"><span class="number">3.5.20.</span> Ideil.UI.DisplayMap</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___DocsUrl/#api-Ideil___UI___DocsUrl"><span class="number">3.5.21.</span> Ideil.UI.DocsUrl</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Draw___Embed/#api-Ideil___UI___Draw___Embed"><span class="number">3.5.22.</span> Ideil.UI.Draw.Embed</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Draw___Frame/#api-Ideil___UI___Draw___Frame"><span class="number">3.5.23.</span> Ideil.UI.Draw.Frame</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___EngineReport/#api-Ideil___UI___EngineReport"><span class="number">3.5.24.</span> Ideil.UI.EngineReport</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___EngineWorkers/#api-Ideil___UI___EngineWorkers"><span class="number">3.5.25.</span> Ideil.UI.EngineWorkers</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Event/#api-Ideil___UI___Event"><span class="number">3.5.26.</span> Ideil.UI.Event</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___FileIcons/#api-Ideil___UI___FileIcons"><span class="number">3.5.27.</span> Ideil.UI.FileIcons</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___FileTree/#api-Ideil___UI___FileTree"><span class="number">3.5.28.</span> Ideil.UI.FileTree</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Find/#api-Ideil___UI___Find"><span class="number">3.5.29.</span> Ideil.UI.Find</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Fuzzy/#api-Ideil___UI___Fuzzy"><span class="number">3.5.30.</span> Ideil.UI.Fuzzy</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___FuzzyScore/#api-Ideil___UI___FuzzyScore"><span class="number">3.5.31.</span> Ideil.UI.FuzzyScore</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Git/#api-Ideil___UI___Git"><span class="number">3.5.32.</span> Ideil.UI.Git</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Highlight/#api-Ideil___UI___Highlight"><span class="number">3.5.33.</span> Ideil.UI.Highlight</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Hover/#api-Ideil___UI___Hover"><span class="number">3.5.34.</span> Ideil.UI.Hover</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___HoverFlow/#api-Ideil___UI___HoverFlow"><span class="number">3.5.35.</span> Ideil.UI.HoverFlow</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___HoverItems/#api-Ideil___UI___HoverItems"><span class="number">3.5.36.</span> Ideil.UI.HoverItems</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___IconGap/#api-Ideil___UI___IconGap"><span class="number">3.5.37.</span> Ideil.UI.IconGap</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Image/#api-Ideil___UI___Image"><span class="number">3.5.38.</span> Ideil.UI.Image</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ImageManifest/#api-Ideil___UI___ImageManifest"><span class="number">3.5.39.</span> Ideil.UI.ImageManifest</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ImageSource/#api-Ideil___UI___ImageSource"><span class="number">3.5.40.</span> Ideil.UI.ImageSource</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Infoview/#api-Ideil___UI___Infoview"><span class="number">3.5.41.</span> Ideil.UI.Infoview</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___KeyMap/#api-Ideil___UI___KeyMap"><span class="number">3.5.42.</span> Ideil.UI.KeyMap</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout/#api-Ideil___UI___Layout"><span class="number">3.5.43.</span> Ideil.UI.Layout</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Cells/#api-Ideil___UI___Layout___Cells"><span class="number">3.5.44.</span> Ideil.UI.Layout.Cells</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Points/#api-Ideil___UI___Layout___Points"><span class="number">3.5.45.</span> Ideil.UI.Layout.Points</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Px/#api-Ideil___UI___Layout___Px"><span class="number">3.5.46.</span> Ideil.UI.Layout.Px</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#api-Ideil___UI___Layout___Rect"><span class="number">3.5.47.</span> Ideil.UI.Layout.Rect</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___SplitView/#api-Ideil___UI___Layout___SplitView"><span class="number">3.5.48.</span> Ideil.UI.Layout.SplitView</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___LexAhead/#api-Ideil___UI___LexAhead"><span class="number">3.5.49.</span> Ideil.UI.LexAhead</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Library/#api-Ideil___UI___Library"><span class="number">3.5.50.</span> Ideil.UI.Library</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___LibraryState/#api-Ideil___UI___LibraryState"><span class="number">3.5.51.</span> Ideil.UI.LibraryState</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ListSlider/#api-Ideil___UI___ListSlider"><span class="number">3.5.52.</span> Ideil.UI.ListSlider</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Markdown/#api-Ideil___UI___Markdown"><span class="number">3.5.53.</span> Ideil.UI.Markdown</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___MarkdownState/#api-Ideil___UI___MarkdownState"><span class="number">3.5.54.</span> Ideil.UI.MarkdownState</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___MathView/#api-Ideil___UI___MathView"><span class="number">3.5.55.</span> Ideil.UI.MathView</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___MenuTree/#api-Ideil___UI___MenuTree"><span class="number">3.5.56.</span> Ideil.UI.MenuTree</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Nav/#api-Ideil___UI___Nav"><span class="number">3.5.57.</span> Ideil.UI.Nav</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Outline/#api-Ideil___UI___Outline"><span class="number">3.5.58.</span> Ideil.UI.Outline</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___OutlineLean/#api-Ideil___UI___OutlineLean"><span class="number">3.5.59.</span> Ideil.UI.OutlineLean</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Paint___Decode/#api-Ideil___UI___Paint___Decode"><span class="number">3.5.60.</span> Ideil.UI.Paint.Decode</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Paint___Pairs/#api-Ideil___UI___Paint___Pairs"><span class="number">3.5.61.</span> Ideil.UI.Paint.Pairs</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Paint___Probe/#api-Ideil___UI___Paint___Probe"><span class="number">3.5.62.</span> Ideil.UI.Paint.Probe</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Paint___Types/#api-Ideil___UI___Paint___Types"><span class="number">3.5.63.</span> Ideil.UI.Paint.Types</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Panel/#api-Ideil___UI___Panel"><span class="number">3.5.64.</span> Ideil.UI.Panel</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PanelRows/#api-Ideil___UI___PanelRows"><span class="number">3.5.65.</span> Ideil.UI.PanelRows</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PickKind/#api-Ideil___UI___PickKind"><span class="number">3.5.66.</span> Ideil.UI.PickKind</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxChrome/#api-Ideil___UI___PxChrome"><span class="number">3.5.67.</span> Ideil.UI.PxChrome</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxCrumbs/#api-Ideil___UI___PxCrumbs"><span class="number">3.5.68.</span> Ideil.UI.PxCrumbs</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxDialog/#api-Ideil___UI___PxDialog"><span class="number">3.5.69.</span> Ideil.UI.PxDialog</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxDiff/#api-Ideil___UI___PxDiff"><span class="number">3.5.70.</span> Ideil.UI.PxDiff</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxFind/#api-Ideil___UI___PxFind"><span class="number">3.5.71.</span> Ideil.UI.PxFind</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxFrame/#api-Ideil___UI___PxFrame"><span class="number">3.5.72.</span> Ideil.UI.PxFrame</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxGutter/#api-Ideil___UI___PxGutter"><span class="number">3.5.73.</span> Ideil.UI.PxGutter</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxHelp/#api-Ideil___UI___PxHelp"><span class="number">3.5.74.</span> Ideil.UI.PxHelp</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxHover/#api-Ideil___UI___PxHover"><span class="number">3.5.75.</span> Ideil.UI.PxHover</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxIcons/#api-Ideil___UI___PxIcons"><span class="number">3.5.76.</span> Ideil.UI.PxIcons</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxImage/#api-Ideil___UI___PxImage"><span class="number">3.5.77.</span> Ideil.UI.PxImage</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxInfo/#api-Ideil___UI___PxInfo"><span class="number">3.5.78.</span> Ideil.UI.PxInfo</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxInfoBody/#api-Ideil___UI___PxInfoBody"><span class="number">3.5.79.</span> Ideil.UI.PxInfoBody</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxLibrary/#api-Ideil___UI___PxLibrary"><span class="number">3.5.80.</span> Ideil.UI.PxLibrary</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxMenu/#api-Ideil___UI___PxMenu"><span class="number">3.5.81.</span> Ideil.UI.PxMenu</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxPanel/#api-Ideil___UI___PxPanel"><span class="number">3.5.82.</span> Ideil.UI.PxPanel</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxPanelList/#api-Ideil___UI___PxPanelList"><span class="number">3.5.83.</span> Ideil.UI.PxPanelList</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxPick/#api-Ideil___UI___PxPick"><span class="number">3.5.84.</span> Ideil.UI.PxPick</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxPicker/#api-Ideil___UI___PxPicker"><span class="number">3.5.85.</span> Ideil.UI.PxPicker</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxScroll/#api-Ideil___UI___PxScroll"><span class="number">3.5.86.</span> Ideil.UI.PxScroll</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxSide/#api-Ideil___UI___PxSide"><span class="number">3.5.87.</span> Ideil.UI.PxSide</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxTabs/#api-Ideil___UI___PxTabs"><span class="number">3.5.88.</span> Ideil.UI.PxTabs</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxTargets/#api-Ideil___UI___PxTargets"><span class="number">3.5.89.</span> Ideil.UI.PxTargets</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxThemeEd/#api-Ideil___UI___PxThemeEd"><span class="number">3.5.90.</span> Ideil.UI.PxThemeEd</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxThemeSample/#api-Ideil___UI___PxThemeSample"><span class="number">3.5.91.</span> Ideil.UI.PxThemeSample</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxTitle/#api-Ideil___UI___PxTitle"><span class="number">3.5.92.</span> Ideil.UI.PxTitle</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxTrust/#api-Ideil___UI___PxTrust"><span class="number">3.5.93.</span> Ideil.UI.PxTrust</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxWeb/#api-Ideil___UI___PxWeb"><span class="number">3.5.94.</span> Ideil.UI.PxWeb</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___PxWelcome/#api-Ideil___UI___PxWelcome"><span class="number">3.5.95.</span> Ideil.UI.PxWelcome</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___QuickPick/#api-Ideil___UI___QuickPick"><span class="number">3.5.96.</span> Ideil.UI.QuickPick</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Reduce/#api-Ideil___UI___Reduce"><span class="number">3.5.97.</span> Ideil.UI.Reduce</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RowScroll/#api-Ideil___UI___RowScroll"><span class="number">3.5.98.</span> Ideil.UI.RowScroll</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Run/#api-Ideil___UI___Run"><span class="number">3.5.99.</span> Ideil.UI.Run</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunAutoBlueprint/#api-Ideil___UI___RunAutoBlueprint"><span class="number">3.5.100.</span> Ideil.UI.RunAutoBlueprint</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunBackup/#api-Ideil___UI___RunBackup"><span class="number">3.5.101.</span> Ideil.UI.RunBackup</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunBlueprint/#api-Ideil___UI___RunBlueprint"><span class="number">3.5.102.</span> Ideil.UI.RunBlueprint</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunBlueprintFresh/#api-Ideil___UI___RunBlueprintFresh"><span class="number">3.5.103.</span> Ideil.UI.RunBlueprintFresh</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunBounds/#api-Ideil___UI___RunBounds"><span class="number">3.5.104.</span> Ideil.UI.RunBounds</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunChrome/#api-Ideil___UI___RunChrome"><span class="number">3.5.105.</span> Ideil.UI.RunChrome</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunCodeSite/#api-Ideil___UI___RunCodeSite"><span class="number">3.5.106.</span> Ideil.UI.RunCodeSite</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunComparatorMigrate/#api-Ideil___UI___RunComparatorMigrate"><span class="number">3.5.107.</span> Ideil.UI.RunComparatorMigrate</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunCore/#api-Ideil___UI___RunCore"><span class="number">3.5.108.</span> Ideil.UI.RunCore</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunDialog/#api-Ideil___UI___RunDialog"><span class="number">3.5.109.</span> Ideil.UI.RunDialog</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunDiff/#api-Ideil___UI___RunDiff"><span class="number">3.5.110.</span> Ideil.UI.RunDiff</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunDisk/#api-Ideil___UI___RunDisk"><span class="number">3.5.111.</span> Ideil.UI.RunDisk</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunDocs/#api-Ideil___UI___RunDocs"><span class="number">3.5.112.</span> Ideil.UI.RunDocs</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunEdit/#api-Ideil___UI___RunEdit"><span class="number">3.5.113.</span> Ideil.UI.RunEdit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunGit/#api-Ideil___UI___RunGit"><span class="number">3.5.114.</span> Ideil.UI.RunGit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunHelp/#api-Ideil___UI___RunHelp"><span class="number">3.5.115.</span> Ideil.UI.RunHelp</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunImage/#api-Ideil___UI___RunImage"><span class="number">3.5.116.</span> Ideil.UI.RunImage</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunImageSource/#api-Ideil___UI___RunImageSource"><span class="number">3.5.117.</span> Ideil.UI.RunImageSource</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunInfoview/#api-Ideil___UI___RunInfoview"><span class="number">3.5.118.</span> Ideil.UI.RunInfoview</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunLang/#api-Ideil___UI___RunLang"><span class="number">3.5.119.</span> Ideil.UI.RunLang</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunLexAhead/#api-Ideil___UI___RunLexAhead"><span class="number">3.5.120.</span> Ideil.UI.RunLexAhead</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunLibrary/#api-Ideil___UI___RunLibrary"><span class="number">3.5.121.</span> Ideil.UI.RunLibrary</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunMarkdown/#api-Ideil___UI___RunMarkdown"><span class="number">3.5.122.</span> Ideil.UI.RunMarkdown</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunMenu/#api-Ideil___UI___RunMenu"><span class="number">3.5.123.</span> Ideil.UI.RunMenu</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunMouse/#api-Ideil___UI___RunMouse"><span class="number">3.5.124.</span> Ideil.UI.RunMouse</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunMru/#api-Ideil___UI___RunMru"><span class="number">3.5.125.</span> Ideil.UI.RunMru</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunNav/#api-Ideil___UI___RunNav"><span class="number">3.5.126.</span> Ideil.UI.RunNav</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunPanel/#api-Ideil___UI___RunPanel"><span class="number">3.5.127.</span> Ideil.UI.RunPanel</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunPick/#api-Ideil___UI___RunPick"><span class="number">3.5.128.</span> Ideil.UI.RunPick</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunScaffold/#api-Ideil___UI___RunScaffold"><span class="number">3.5.129.</span> Ideil.UI.RunScaffold</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunScratch/#api-Ideil___UI___RunScratch"><span class="number">3.5.130.</span> Ideil.UI.RunScratch</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunSearch/#api-Ideil___UI___RunSearch"><span class="number">3.5.131.</span> Ideil.UI.RunSearch</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunSmooth/#api-Ideil___UI___RunSmooth"><span class="number">3.5.132.</span> Ideil.UI.RunSmooth</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunSorries/#api-Ideil___UI___RunSorries"><span class="number">3.5.133.</span> Ideil.UI.RunSorries</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunSplit/#api-Ideil___UI___RunSplit"><span class="number">3.5.134.</span> Ideil.UI.RunSplit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunSymbols/#api-Ideil___UI___RunSymbols"><span class="number">3.5.135.</span> Ideil.UI.RunSymbols</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTerminal/#api-Ideil___UI___RunTerminal"><span class="number">3.5.136.</span> Ideil.UI.RunTerminal</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTexMacros/#api-Ideil___UI___RunTexMacros"><span class="number">3.5.137.</span> Ideil.UI.RunTexMacros</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTheme/#api-Ideil___UI___RunTheme"><span class="number">3.5.138.</span> Ideil.UI.RunTheme</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTree/#api-Ideil___UI___RunTree"><span class="number">3.5.139.</span> Ideil.UI.RunTree</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTreeOps/#api-Ideil___UI___RunTreeOps"><span class="number">3.5.140.</span> Ideil.UI.RunTreeOps</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunTrust/#api-Ideil___UI___RunTrust"><span class="number">3.5.141.</span> Ideil.UI.RunTrust</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunVerify/#api-Ideil___UI___RunVerify"><span class="number">3.5.142.</span> Ideil.UI.RunVerify</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunWeb/#api-Ideil___UI___RunWeb"><span class="number">3.5.143.</span> Ideil.UI.RunWeb</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunWebJump/#api-Ideil___UI___RunWebJump"><span class="number">3.5.144.</span> Ideil.UI.RunWebJump</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunWebTab/#api-Ideil___UI___RunWebTab"><span class="number">3.5.145.</span> Ideil.UI.RunWebTab</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___RunWorkspace/#api-Ideil___UI___RunWorkspace"><span class="number">3.5.146.</span> Ideil.UI.RunWorkspace</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene/#api-Ideil___UI___Scene"><span class="number">3.5.147.</span> Ideil.UI.Scene</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Build/#api-Ideil___UI___Scene___Build"><span class="number">3.5.148.</span> Ideil.UI.Scene.Build</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Completion/#api-Ideil___UI___Scene___Completion"><span class="number">3.5.149.</span> Ideil.UI.Scene.Completion</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Dialog/#api-Ideil___UI___Scene___Dialog"><span class="number">3.5.150.</span> Ideil.UI.Scene.Dialog</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Diff/#api-Ideil___UI___Scene___Diff"><span class="number">3.5.151.</span> Ideil.UI.Scene.Diff</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Hover/#api-Ideil___UI___Scene___Hover"><span class="number">3.5.152.</span> Ideil.UI.Scene.Hover</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Id/#api-Ideil___UI___Scene___Id"><span class="number">3.5.153.</span> Ideil.UI.Scene.Id</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Markdown/#api-Ideil___UI___Scene___Markdown"><span class="number">3.5.154.</span> Ideil.UI.Scene.Markdown</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Menu/#api-Ideil___UI___Scene___Menu"><span class="number">3.5.155.</span> Ideil.UI.Scene.Menu</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Search/#api-Ideil___UI___Scene___Search"><span class="number">3.5.156.</span> Ideil.UI.Scene.Search</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Split/#api-Ideil___UI___Scene___Split"><span class="number">3.5.157.</span> Ideil.UI.Scene.Split</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Terminal/#api-Ideil___UI___Scene___Terminal"><span class="number">3.5.158.</span> Ideil.UI.Scene.Terminal</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scene___Workbench/#api-Ideil___UI___Scene___Workbench"><span class="number">3.5.159.</span> Ideil.UI.Scene.Workbench</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scratch/#api-Ideil___UI___Scratch"><span class="number">3.5.160.</span> Ideil.UI.Scratch</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Scrollbar/#api-Ideil___UI___Scrollbar"><span class="number">3.5.161.</span> Ideil.UI.Scrollbar</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Search/#api-Ideil___UI___Search"><span class="number">3.5.162.</span> Ideil.UI.Search</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___SearchHit/#api-Ideil___UI___SearchHit"><span class="number">3.5.163.</span> Ideil.UI.SearchHit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Session/#api-Ideil___UI___Session"><span class="number">3.5.164.</span> Ideil.UI.Session</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___SessionText/#api-Ideil___UI___SessionText"><span class="number">3.5.165.</span> Ideil.UI.SessionText</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___SmoothScroll/#api-Ideil___UI___SmoothScroll"><span class="number">3.5.166.</span> Ideil.UI.SmoothScroll</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Sorries/#api-Ideil___UI___Sorries"><span class="number">3.5.167.</span> Ideil.UI.Sorries</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State/#api-Ideil___UI___State"><span class="number">3.5.168.</span> Ideil.UI.State</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Access/#api-Ideil___UI___State___Access"><span class="number">3.5.169.</span> Ideil.UI.State.Access</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Blueprint/#api-Ideil___UI___State___Blueprint"><span class="number">3.5.170.</span> Ideil.UI.State.Blueprint</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Cmd/#api-Ideil___UI___State___Cmd"><span class="number">3.5.171.</span> Ideil.UI.State.Cmd</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Doc/#api-Ideil___UI___State___Doc"><span class="number">3.5.172.</span> Ideil.UI.State.Doc</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Engine/#api-Ideil___UI___State___Engine"><span class="number">3.5.173.</span> Ideil.UI.State.Engine</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Frame/#api-Ideil___UI___State___Frame"><span class="number">3.5.174.</span> Ideil.UI.State.Frame</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Groups/#api-Ideil___UI___State___Groups"><span class="number">3.5.175.</span> Ideil.UI.State.Groups</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Layout/#api-Ideil___UI___State___Layout"><span class="number">3.5.176.</span> Ideil.UI.State.Layout</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Math/#api-Ideil___UI___State___Math"><span class="number">3.5.177.</span> Ideil.UI.State.Math</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Nav/#api-Ideil___UI___State___Nav"><span class="number">3.5.178.</span> Ideil.UI.State.Nav</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Problems/#api-Ideil___UI___State___Problems"><span class="number">3.5.179.</span> Ideil.UI.State.Problems</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___Record/#api-Ideil___UI___State___Record"><span class="number">3.5.180.</span> Ideil.UI.State.Record</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___TabCheck/#api-Ideil___UI___State___TabCheck"><span class="number">3.5.181.</span> Ideil.UI.State.TabCheck</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___State___TabStrip/#api-Ideil___UI___State___TabStrip"><span class="number">3.5.182.</span> Ideil.UI.State.TabStrip</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Terminal/#api-Ideil___UI___Terminal"><span class="number">3.5.183.</span> Ideil.UI.Terminal</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___TexMath/#api-Ideil___UI___TexMath"><span class="number">3.5.184.</span> Ideil.UI.TexMath</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Theme/#api-Ideil___UI___Theme"><span class="number">3.5.185.</span> Ideil.UI.Theme</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeCheck/#api-Ideil___UI___ThemeCheck"><span class="number">3.5.186.</span> Ideil.UI.ThemeCheck</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeCheck___Depth/#api-Ideil___UI___ThemeCheck___Depth"><span class="number">3.5.187.</span> Ideil.UI.ThemeCheck.Depth</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor/#api-Ideil___UI___ThemeEditor"><span class="number">3.5.188.</span> Ideil.UI.ThemeEditor</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Card/#api-Ideil___UI___ThemeEditor___Card"><span class="number">3.5.189.</span> Ideil.UI.ThemeEditor.Card</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Check/#api-Ideil___UI___ThemeEditor___Check"><span class="number">3.5.190.</span> Ideil.UI.ThemeEditor.Check</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Edit/#api-Ideil___UI___ThemeEditor___Edit"><span class="number">3.5.191.</span> Ideil.UI.ThemeEditor.Edit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Header/#api-Ideil___UI___ThemeEditor___Header"><span class="number">3.5.192.</span> Ideil.UI.ThemeEditor.Header</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Import/#api-Ideil___UI___ThemeEditor___Import"><span class="number">3.5.193.</span> Ideil.UI.ThemeEditor.Import</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Keys/#api-Ideil___UI___ThemeEditor___Keys"><span class="number">3.5.194.</span> Ideil.UI.ThemeEditor.Keys</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Layout/#api-Ideil___UI___ThemeEditor___Layout"><span class="number">3.5.195.</span> Ideil.UI.ThemeEditor.Layout</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___List/#api-Ideil___UI___ThemeEditor___List"><span class="number">3.5.196.</span> Ideil.UI.ThemeEditor.List</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Pages/#api-Ideil___UI___ThemeEditor___Pages"><span class="number">3.5.197.</span> Ideil.UI.ThemeEditor.Pages</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Preview/#api-Ideil___UI___ThemeEditor___Preview"><span class="number">3.5.198.</span> Ideil.UI.ThemeEditor.Preview</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeEditor___Tray/#api-Ideil___UI___ThemeEditor___Tray"><span class="number">3.5.199.</span> Ideil.UI.ThemeEditor.Tray</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeImportReport/#api-Ideil___UI___ThemeImportReport"><span class="number">3.5.200.</span> Ideil.UI.ThemeImportReport</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemePalette/#api-Ideil___UI___ThemePalette"><span class="number">3.5.201.</span> Ideil.UI.ThemePalette</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemePreview___Cache/#api-Ideil___UI___ThemePreview___Cache"><span class="number">3.5.202.</span> Ideil.UI.ThemePreview.Cache</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemePreview___Kick/#api-Ideil___UI___ThemePreview___Kick"><span class="number">3.5.203.</span> Ideil.UI.ThemePreview.Kick</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeRecipe/#api-Ideil___UI___ThemeRecipe"><span class="number">3.5.204.</span> Ideil.UI.ThemeRecipe</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeRules/#api-Ideil___UI___ThemeRules"><span class="number">3.5.205.</span> Ideil.UI.ThemeRules</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeSlot/#api-Ideil___UI___ThemeSlot"><span class="number">3.5.206.</span> Ideil.UI.ThemeSlot</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeSpec/#api-Ideil___UI___ThemeSpec"><span class="number">3.5.207.</span> Ideil.UI.ThemeSpec</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___ThemeVsCode/#api-Ideil___UI___ThemeVsCode"><span class="number">3.5.208.</span> Ideil.UI.ThemeVsCode</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___TrustPolicy/#api-Ideil___UI___TrustPolicy"><span class="number">3.5.209.</span> Ideil.UI.TrustPolicy</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___TrustPrompt/#api-Ideil___UI___TrustPrompt"><span class="number">3.5.210.</span> Ideil.UI.TrustPrompt</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___TrustState/#api-Ideil___UI___TrustState"><span class="number">3.5.211.</span> Ideil.UI.TrustState</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___UiText/#api-Ideil___UI___UiText"><span class="number">3.5.212.</span> Ideil.UI.UiText</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Update/#api-Ideil___UI___Update"><span class="number">3.5.213.</span> Ideil.UI.Update</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VM___CellHit/#api-Ideil___UI___VM___CellHit"><span class="number">3.5.214.</span> Ideil.UI.VM.CellHit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VM___Find/#api-Ideil___UI___VM___Find"><span class="number">3.5.215.</span> Ideil.UI.VM.Find</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VM___Help/#api-Ideil___UI___VM___Help"><span class="number">3.5.216.</span> Ideil.UI.VM.Help</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VM___Hit/#api-Ideil___UI___VM___Hit"><span class="number">3.5.217.</span> Ideil.UI.VM.Hit</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VM___Types/#api-Ideil___UI___VM___Types"><span class="number">3.5.218.</span> Ideil.UI.VM.Types</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___VerifyBuild/#api-Ideil___UI___VerifyBuild"><span class="number">3.5.219.</span> Ideil.UI.VerifyBuild</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View/#api-Ideil___UI___View"><span class="number">3.5.220.</span> Ideil.UI.View</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View___Bars/#api-Ideil___UI___View___Bars"><span class="number">3.5.221.</span> Ideil.UI.View.Bars</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View___Editor/#api-Ideil___UI___View___Editor"><span class="number">3.5.222.</span> Ideil.UI.View.Editor</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View___Overlays/#api-Ideil___UI___View___Overlays"><span class="number">3.5.223.</span> Ideil.UI.View.Overlays</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View___Panes/#api-Ideil___UI___View___Panes"><span class="number">3.5.224.</span> Ideil.UI.View.Panes</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___View___StatusBar/#api-Ideil___UI___View___StatusBar"><span class="number">3.5.225.</span> Ideil.UI.View.StatusBar</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___WebPolicy/#api-Ideil___UI___WebPolicy"><span class="number">3.5.226.</span> Ideil.UI.WebPolicy</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Welcome/#api-Ideil___UI___Welcome"><span class="number">3.5.227.</span> Ideil.UI.Welcome</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___Wheel/#api-Ideil___UI___Wheel"><span class="number">3.5.228.</span> Ideil.UI.Wheel</a></li><li><a href="API-Reference/The-UI-Core/Ideil___UI___WorkspaceSymbols/#api-Ideil___UI___WorkspaceSymbols"><span class="number">3.5.229.</span> Ideil.UI.WorkspaceSymbols</a></li></ol></li><li><a href="API-Reference/Runtime/#api-layer-rt"><span class="number">3.6.</span> Runtime</a><ol><li><a href="API-Reference/Runtime/Ideil___Rt___CheckedWrite/#api-Ideil___Rt___CheckedWrite"><span class="number">3.6.1.</span> Ideil.Rt.CheckedWrite</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___IO/#api-Ideil___Rt___IO"><span class="number">3.6.2.</span> Ideil.Rt.IO</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Interp/#api-Ideil___Rt___Interp"><span class="number">3.6.3.</span> Ideil.Rt.Interp</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Interp___Env/#api-Ideil___Rt___Interp___Env"><span class="number">3.6.4.</span> Ideil.Rt.Interp.Env</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Interp___Eval/#api-Ideil___Rt___Interp___Eval"><span class="number">3.6.5.</span> Ideil.Rt.Interp.Eval</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Interp___Prim/#api-Ideil___Rt___Interp___Prim"><span class="number">3.6.6.</span> Ideil.Rt.Interp.Prim</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Interp___Value/#api-Ideil___Rt___Interp___Value"><span class="number">3.6.7.</span> Ideil.Rt.Interp.Value</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Net/#api-Ideil___Rt___Net"><span class="number">3.6.8.</span> Ideil.Rt.Net</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Permit/#api-Ideil___Rt___Permit"><span class="number">3.6.9.</span> Ideil.Rt.Permit</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Proc/#api-Ideil___Rt___Proc"><span class="number">3.6.10.</span> Ideil.Rt.Proc</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Pty/#api-Ideil___Rt___Pty"><span class="number">3.6.11.</span> Ideil.Rt.Pty</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Qos/#api-Ideil___Rt___Qos"><span class="number">3.6.12.</span> Ideil.Rt.Qos</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___SharedRuntime/#api-Ideil___Rt___SharedRuntime"><span class="number">3.6.13.</span> Ideil.Rt.SharedRuntime</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Signal/#api-Ideil___Rt___Signal"><span class="number">3.6.14.</span> Ideil.Rt.Signal</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___Sysroot/#api-Ideil___Rt___Sysroot"><span class="number">3.6.15.</span> Ideil.Rt.Sysroot</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___TestBuild/#api-Ideil___Rt___TestBuild"><span class="number">3.6.16.</span> Ideil.Rt.TestBuild</a></li><li><a href="API-Reference/Runtime/Ideil___Rt___TestHooks/#api-Ideil___Rt___TestHooks"><span class="number">3.6.17.</span> Ideil.Rt.TestHooks</a></li></ol></li><li><a href="API-Reference/Kernel/#api-layer-kernel"><span class="number">3.7.</span> Kernel</a><ol><li><a href="API-Reference/Kernel/Ideil___Kernel___BuildHash/#api-Ideil___Kernel___BuildHash"><span class="number">3.7.1.</span> Ideil.Kernel.BuildHash</a></li><li><a href="API-Reference/Kernel/Ideil___Kernel___CheckerPins/#api-Ideil___Kernel___CheckerPins"><span class="number">3.7.2.</span> Ideil.Kernel.CheckerPins</a></li><li><a href="API-Reference/Kernel/Ideil___Kernel___Types/#api-Ideil___Kernel___Types"><span class="number">3.7.3.</span> Ideil.Kernel.Types</a></li><li><a href="API-Reference/Kernel/Ideil___Kernel___Verify/#api-Ideil___Kernel___Verify"><span class="number">3.7.4.</span> Ideil.Kernel.Verify</a></li></ol></li><li><a href="API-Reference/Engine/#api-layer-engine"><span class="number">3.8.</span> Engine</a><ol><li><a href="API-Reference/Engine/Ideil___Engine/#api-Ideil___Engine"><span class="number">3.8.1.</span> Ideil.Engine</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Beam/#api-Ideil___Engine___Beam"><span class="number">3.8.2.</span> Ideil.Engine.Beam</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Client/#api-Ideil___Engine___Client"><span class="number">3.8.3.</span> Ideil.Engine.Client</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded/#api-Ideil___Engine___Embedded"><span class="number">3.8.4.</span> Ideil.Engine.Embedded</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___CodeActions/#api-Ideil___Engine___Embedded___CodeActions"><span class="number">3.8.5.</span> Ideil.Engine.Embedded.CodeActions</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Completion/#api-Ideil___Engine___Embedded___Completion"><span class="number">3.8.6.</span> Ideil.Engine.Embedded.Completion</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___GoTo/#api-Ideil___Engine___Embedded___GoTo"><span class="number">3.8.7.</span> Ideil.Engine.Embedded.GoTo</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___GoalHover/#api-Ideil___Engine___Embedded___GoalHover"><span class="number">3.8.8.</span> Ideil.Engine.Embedded.GoalHover</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Goals/#api-Ideil___Engine___Embedded___Goals"><span class="number">3.8.9.</span> Ideil.Engine.Embedded.Goals</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Plugins/#api-Ideil___Engine___Embedded___Plugins"><span class="number">3.8.10.</span> Ideil.Engine.Embedded.Plugins</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Requests/#api-Ideil___Engine___Embedded___Requests"><span class="number">3.8.11.</span> Ideil.Engine.Embedded.Requests</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Spans/#api-Ideil___Engine___Embedded___Spans"><span class="number">3.8.12.</span> Ideil.Engine.Embedded.Spans</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Status/#api-Ideil___Engine___Embedded___Status"><span class="number">3.8.13.</span> Ideil.Engine.Embedded.Status</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Embedded___Tokens/#api-Ideil___Engine___Embedded___Tokens"><span class="number">3.8.14.</span> Ideil.Engine.Embedded.Tokens</a></li><li><a href="API-Reference/Engine/Ideil___Engine___External/#api-Ideil___Engine___External"><span class="number">3.8.15.</span> Ideil.Engine.External</a></li><li><a href="API-Reference/Engine/Ideil___Engine___External___Limits/#api-Ideil___Engine___External___Limits"><span class="number">3.8.16.</span> Ideil.Engine.External.Limits</a></li><li><a href="API-Reference/Engine/Ideil___Engine___External___Nav/#api-Ideil___Engine___External___Nav"><span class="number">3.8.17.</span> Ideil.Engine.External.Nav</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Pool/#api-Ideil___Engine___Pool"><span class="number">3.8.18.</span> Ideil.Engine.Pool</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Protocol/#api-Ideil___Engine___Protocol"><span class="number">3.8.19.</span> Ideil.Engine.Protocol</a></li><li><a href="API-Reference/Engine/Ideil___Engine___RuntimePins/#api-Ideil___Engine___RuntimePins"><span class="number">3.8.20.</span> Ideil.Engine.RuntimePins</a></li><li><a href="API-Reference/Engine/Ideil___Engine___SharedRuntime/#api-Ideil___Engine___SharedRuntime"><span class="number">3.8.21.</span> Ideil.Engine.SharedRuntime</a></li><li><a href="API-Reference/Engine/Ideil___Engine___SrcPath/#api-Ideil___Engine___SrcPath"><span class="number">3.8.22.</span> Ideil.Engine.SrcPath</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Supervised/#api-Ideil___Engine___Supervised"><span class="number">3.8.23.</span> Ideil.Engine.Supervised</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Types/#api-Ideil___Engine___Types"><span class="number">3.8.24.</span> Ideil.Engine.Types</a></li><li><a href="API-Reference/Engine/Ideil___Engine___Worker/#api-Ideil___Engine___Worker"><span class="number">3.8.25.</span> Ideil.Engine.Worker</a></li></ol></li><li><a href="API-Reference/Project/#api-layer-project"><span class="number">3.9.</span> Project</a><ol><li><a href="API-Reference/Project/Ideil___Project___AutoBlueprint/#api-Ideil___Project___AutoBlueprint"><span class="number">3.9.1.</span> Ideil.Project.AutoBlueprint</a></li><li><a href="API-Reference/Project/Ideil___Project___AutoBlueprintCache/#api-Ideil___Project___AutoBlueprintCache"><span class="number">3.9.2.</span> Ideil.Project.AutoBlueprintCache</a></li><li><a href="API-Reference/Project/Ideil___Project___AutoBlueprintCore/#api-Ideil___Project___AutoBlueprintCore"><span class="number">3.9.3.</span> Ideil.Project.AutoBlueprintCore</a></li><li><a href="API-Reference/Project/Ideil___Project___BlueprintAnchors/#api-Ideil___Project___BlueprintAnchors"><span class="number">3.9.4.</span> Ideil.Project.BlueprintAnchors</a></li><li><a href="API-Reference/Project/Ideil___Project___BlueprintCache/#api-Ideil___Project___BlueprintCache"><span class="number">3.9.5.</span> Ideil.Project.BlueprintCache</a></li><li><a href="API-Reference/Project/Ideil___Project___BlueprintManifest/#api-Ideil___Project___BlueprintManifest"><span class="number">3.9.6.</span> Ideil.Project.BlueprintManifest</a></li><li><a href="API-Reference/Project/Ideil___Project___BookLinks/#api-Ideil___Project___BookLinks"><span class="number">3.9.7.</span> Ideil.Project.BookLinks</a></li><li><a href="API-Reference/Project/Ideil___Project___Build/#api-Ideil___Project___Build"><span class="number">3.9.8.</span> Ideil.Project.Build</a></li><li><a href="API-Reference/Project/Ideil___Project___BuildVerify/#api-Ideil___Project___BuildVerify"><span class="number">3.9.9.</span> Ideil.Project.BuildVerify</a></li><li><a href="API-Reference/Project/Ideil___Project___CacheDir/#api-Ideil___Project___CacheDir"><span class="number">3.9.10.</span> Ideil.Project.CacheDir</a></li><li><a href="API-Reference/Project/Ideil___Project___CodeSite/#api-Ideil___Project___CodeSite"><span class="number">3.9.11.</span> Ideil.Project.CodeSite</a></li><li><a href="API-Reference/Project/Ideil___Project___CodeSiteStatements/#api-Ideil___Project___CodeSiteStatements"><span class="number">3.9.12.</span> Ideil.Project.CodeSiteStatements</a></li><li><a href="API-Reference/Project/Ideil___Project___CodeSiteTex/#api-Ideil___Project___CodeSiteTex"><span class="number">3.9.13.</span> Ideil.Project.CodeSiteTex</a></li><li><a href="API-Reference/Project/Ideil___Project___ComparatorLayout/#api-Ideil___Project___ComparatorLayout"><span class="number">3.9.14.</span> Ideil.Project.ComparatorLayout</a></li><li><a href="API-Reference/Project/Ideil___Project___Config/#api-Ideil___Project___Config"><span class="number">3.9.15.</span> Ideil.Project.Config</a></li><li><a href="API-Reference/Project/Ideil___Project___ConfigDir/#api-Ideil___Project___ConfigDir"><span class="number">3.9.16.</span> Ideil.Project.ConfigDir</a></li><li><a href="API-Reference/Project/Ideil___Project___DefaultTarget/#api-Ideil___Project___DefaultTarget"><span class="number">3.9.17.</span> Ideil.Project.DefaultTarget</a></li><li><a href="API-Reference/Project/Ideil___Project___Docs/#api-Ideil___Project___Docs"><span class="number">3.9.18.</span> Ideil.Project.Docs</a></li><li><a href="API-Reference/Project/Ideil___Project___Document/#api-Ideil___Project___Document"><span class="number">3.9.19.</span> Ideil.Project.Document</a></li><li><a href="API-Reference/Project/Ideil___Project___ElanToolchain/#api-Ideil___Project___ElanToolchain"><span class="number">3.9.20.</span> Ideil.Project.ElanToolchain</a></li><li><a href="API-Reference/Project/Ideil___Project___Engines/#api-Ideil___Project___Engines"><span class="number">3.9.21.</span> Ideil.Project.Engines</a></li><li><a href="API-Reference/Project/Ideil___Project___Git/#api-Ideil___Project___Git"><span class="number">3.9.22.</span> Ideil.Project.Git</a></li><li><a href="API-Reference/Project/Ideil___Project___Ignore/#api-Ideil___Project___Ignore"><span class="number">3.9.23.</span> Ideil.Project.Ignore</a></li><li><a href="API-Reference/Project/Ideil___Project___Ilean/#api-Ideil___Project___Ilean"><span class="number">3.9.24.</span> Ideil.Project.Ilean</a></li><li><a href="API-Reference/Project/Ideil___Project___IleanRefs/#api-Ideil___Project___IleanRefs"><span class="number">3.9.25.</span> Ideil.Project.IleanRefs</a></li><li><a href="API-Reference/Project/Ideil___Project___JsonCap/#api-Ideil___Project___JsonCap"><span class="number">3.9.26.</span> Ideil.Project.JsonCap</a></li><li><a href="API-Reference/Project/Ideil___Project___Library/#api-Ideil___Project___Library"><span class="number">3.9.27.</span> Ideil.Project.Library</a></li><li><a href="API-Reference/Project/Ideil___Project___OwnSource/#api-Ideil___Project___OwnSource"><span class="number">3.9.28.</span> Ideil.Project.OwnSource</a></li><li><a href="API-Reference/Project/Ideil___Project___Recovery/#api-Ideil___Project___Recovery"><span class="number">3.9.29.</span> Ideil.Project.Recovery</a></li><li><a href="API-Reference/Project/Ideil___Project___Scaffold/#api-Ideil___Project___Scaffold"><span class="number">3.9.30.</span> Ideil.Project.Scaffold</a></li><li><a href="API-Reference/Project/Ideil___Project___ScratchFile/#api-Ideil___Project___ScratchFile"><span class="number">3.9.31.</span> Ideil.Project.ScratchFile</a></li><li><a href="API-Reference/Project/Ideil___Project___Search/#api-Ideil___Project___Search"><span class="number">3.9.32.</span> Ideil.Project.Search</a></li><li><a href="API-Reference/Project/Ideil___Project___Serve/#api-Ideil___Project___Serve"><span class="number">3.9.33.</span> Ideil.Project.Serve</a></li><li><a href="API-Reference/Project/Ideil___Project___Session/#api-Ideil___Project___Session"><span class="number">3.9.34.</span> Ideil.Project.Session</a></li><li><a href="API-Reference/Project/Ideil___Project___Setup/#api-Ideil___Project___Setup"><span class="number">3.9.35.</span> Ideil.Project.Setup</a></li><li><a href="API-Reference/Project/Ideil___Project___SiteGenerator/#api-Ideil___Project___SiteGenerator"><span class="number">3.9.36.</span> Ideil.Project.SiteGenerator</a></li><li><a href="API-Reference/Project/Ideil___Project___SiteMarks/#api-Ideil___Project___SiteMarks"><span class="number">3.9.37.</span> Ideil.Project.SiteMarks</a></li><li><a href="API-Reference/Project/Ideil___Project___TexMacros/#api-Ideil___Project___TexMacros"><span class="number">3.9.38.</span> Ideil.Project.TexMacros</a></li><li><a href="API-Reference/Project/Ideil___Project___ThemeFile/#api-Ideil___Project___ThemeFile"><span class="number">3.9.39.</span> Ideil.Project.ThemeFile</a></li><li><a href="API-Reference/Project/Ideil___Project___ThemeImport/#api-Ideil___Project___ThemeImport"><span class="number">3.9.40.</span> Ideil.Project.ThemeImport</a></li><li><a href="API-Reference/Project/Ideil___Project___Tree/#api-Ideil___Project___Tree"><span class="number">3.9.41.</span> Ideil.Project.Tree</a></li><li><a href="API-Reference/Project/Ideil___Project___Trust/#api-Ideil___Project___Trust"><span class="number">3.9.42.</span> Ideil.Project.Trust</a></li><li><a href="API-Reference/Project/Ideil___Project___Viewer/#api-Ideil___Project___Viewer"><span class="number">3.9.43.</span> Ideil.Project.Viewer</a></li><li><a href="API-Reference/Project/Ideil___Project___Workspace/#api-Ideil___Project___Workspace"><span class="number">3.9.44.</span> Ideil.Project.Workspace</a></li><li><a href="API-Reference/Project/Ideil___Project___WorkspaceSymbols/#api-Ideil___Project___WorkspaceSymbols"><span class="number">3.9.45.</span> Ideil.Project.WorkspaceSymbols</a></li></ol></li><li><a href="API-Reference/Shell/#api-layer-shell"><span class="number">3.10.</span> Shell</a><ol><li><a href="API-Reference/Shell/Ideil___UI___App/#api-Ideil___UI___App"><span class="number">3.10.1.</span> Ideil.UI.App</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Commands/#api-Ideil___UI___App___Commands"><span class="number">3.10.2.</span> Ideil.UI.App.Commands</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Files/#api-Ideil___UI___App___Files"><span class="number">3.10.3.</span> Ideil.UI.App.Files</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___ImageStore/#api-Ideil___UI___App___ImageStore"><span class="number">3.10.4.</span> Ideil.UI.App.ImageStore</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Jobs/#api-Ideil___UI___App___Jobs"><span class="number">3.10.5.</span> Ideil.UI.App.Jobs</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Loop/#api-Ideil___UI___App___Loop"><span class="number">3.10.6.</span> Ideil.UI.App.Loop</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Shell/#api-Ideil___UI___App___Shell"><span class="number">3.10.7.</span> Ideil.UI.App.Shell</a></li><li><a href="API-Reference/Shell/Ideil___UI___App___Terminal/#api-Ideil___UI___App___Terminal"><span class="number">3.10.8.</span> Ideil.UI.App.Terminal</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge/#api-Ideil___UI___EngineBridge"><span class="number">3.10.9.</span> Ideil.UI.EngineBridge</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Build/#api-Ideil___UI___EngineBridge___Build"><span class="number">3.10.10.</span> Ideil.UI.EngineBridge.Build</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Config/#api-Ideil___UI___EngineBridge___Config"><span class="number">3.10.11.</span> Ideil.UI.EngineBridge.Config</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Convert/#api-Ideil___UI___EngineBridge___Convert"><span class="number">3.10.12.</span> Ideil.UI.EngineBridge.Convert</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Goals/#api-Ideil___UI___EngineBridge___Goals"><span class="number">3.10.13.</span> Ideil.UI.EngineBridge.Goals</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___GoalsPace/#api-Ideil___UI___EngineBridge___GoalsPace"><span class="number">3.10.14.</span> Ideil.UI.EngineBridge.GoalsPace</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Guard/#api-Ideil___UI___EngineBridge___Guard"><span class="number">3.10.15.</span> Ideil.UI.EngineBridge.Guard</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Kernel/#api-Ideil___UI___EngineBridge___Kernel"><span class="number">3.10.16.</span> Ideil.UI.EngineBridge.Kernel</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Ops/#api-Ideil___UI___EngineBridge___Ops"><span class="number">3.10.17.</span> Ideil.UI.EngineBridge.Ops</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Poll/#api-Ideil___UI___EngineBridge___Poll"><span class="number">3.10.18.</span> Ideil.UI.EngineBridge.Poll</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Requests/#api-Ideil___UI___EngineBridge___Requests"><span class="number">3.10.19.</span> Ideil.UI.EngineBridge.Requests</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Symbols/#api-Ideil___UI___EngineBridge___Symbols"><span class="number">3.10.20.</span> Ideil.UI.EngineBridge.Symbols</a></li><li><a href="API-Reference/Shell/Ideil___UI___EngineBridge___Types/#api-Ideil___UI___EngineBridge___Types"><span class="number">3.10.21.</span> Ideil.UI.EngineBridge.Types</a></li><li><a href="API-Reference/Shell/Ideil___UI___Launch/#api-Ideil___UI___Launch"><span class="number">3.10.22.</span> Ideil.UI.Launch</a></li></ol></li><li><a href="API-Reference/Gui/#api-layer-gui"><span class="number">3.11.</span> Gui</a><ol><li><a href="API-Reference/Gui/IdeilGui___Backend/#api-IdeilGui___Backend"><span class="number">3.11.1.</span> IdeilGui.Backend</a></li><li><a href="API-Reference/Gui/IdeilGui___FileIconStore/#api-IdeilGui___FileIconStore"><span class="number">3.11.2.</span> IdeilGui.FileIconStore</a></li><li><a href="API-Reference/Gui/IdeilGui___FrameTrace/#api-IdeilGui___FrameTrace"><span class="number">3.11.3.</span> IdeilGui.FrameTrace</a></li><li><a href="API-Reference/Gui/IdeilGui___Keys/#api-IdeilGui___Keys"><span class="number">3.11.4.</span> IdeilGui.Keys</a></li><li><a href="API-Reference/Gui/IdeilGui___Loop/#api-IdeilGui___Loop"><span class="number">3.11.5.</span> IdeilGui.Loop</a></li><li><a href="API-Reference/Gui/IdeilGui___MaskStore/#api-IdeilGui___MaskStore"><span class="number">3.11.6.</span> IdeilGui.MaskStore</a></li><li><a href="API-Reference/Gui/IdeilGui___Menu/#api-IdeilGui___Menu"><span class="number">3.11.7.</span> IdeilGui.Menu</a></li><li><a href="API-Reference/Gui/IdeilGui___Mouse/#api-IdeilGui___Mouse"><span class="number">3.11.8.</span> IdeilGui.Mouse</a></li><li><a href="API-Reference/Gui/IdeilGui___Palette/#api-IdeilGui___Palette"><span class="number">3.11.9.</span> IdeilGui.Palette</a></li><li><a href="API-Reference/Gui/IdeilGui___Probe/#api-IdeilGui___Probe"><span class="number">3.11.10.</span> IdeilGui.Probe</a></li><li><a href="API-Reference/Gui/IdeilGui___Raylib/#api-IdeilGui___Raylib"><span class="number">3.11.11.</span> IdeilGui.Raylib</a></li><li><a href="API-Reference/Gui/IdeilGui___Render/#api-IdeilGui___Render"><span class="number">3.11.12.</span> IdeilGui.Render</a></li><li><a href="API-Reference/Gui/IdeilGui___Script/#api-IdeilGui___Script"><span class="number">3.11.13.</span> IdeilGui.Script</a></li><li><a href="API-Reference/Gui/IdeilGui___Stub/#api-IdeilGui___Stub"><span class="number">3.11.14.</span> IdeilGui.Stub</a></li><li><a href="API-Reference/Gui/IdeilGui___WebSync/#api-IdeilGui___WebSync"><span class="number">3.11.15.</span> IdeilGui.WebSync</a></li><li><a href="API-Reference/Gui/IdeilGui___WebTest/#api-IdeilGui___WebTest"><span class="number">3.11.16.</span> IdeilGui.WebTest</a></li></ol></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app"><span class="number">3.12.</span> Programs and Umbrella Modules</a><ol><li><a href="API-Reference/Programs-and-Umbrella-Modules/ideil-engine___-the-engine-and-its-worker/#api-EngineMain"><span class="number">3.12.1.</span> ideil-engine: the engine and its worker</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/Ideil/#api-Ideil"><span class="number">3.12.2.</span> Ideil</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/Ideil___Cli/#api-Ideil___Cli"><span class="number">3.12.3.</span> Ideil.Cli</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/IdeilGui/#api-IdeilGui"><span class="number">3.12.4.</span> IdeilGui</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/IdeilGui___Entry/#api-IdeilGui___Entry"><span class="number">3.12.5.</span> IdeilGui.Entry</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/ideil-gui___-the-macOS-app-_LPAR_test-build_RPAR_/#api-IdeilGui___Main"><span class="number">3.12.6.</span> ideil-gui: the macOS app (test build)</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/#api-IdeilGui___ProductMain"><span class="number">3.12.7.</span> ideil-gui-product: the macOS app</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/#api-Main"><span class="number">3.12.8.</span> ideil: the terminal editor (test build)</a></li><li><a href="API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/#api-ProductMain"><span class="number">3.12.9.</span> ideil-product: the terminal editor</a></li></ol></li></ol></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->development build, not stamped<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/The-Manual-and-Its-Checks/#arch-docs" rel="prev" title="2.27. The Manual and Its Checks"><span class="arrow">←</span><span class="where">2.27. The Manual and Its Checks</span></a><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="next" title="3.1. Core"><span class="where">3.1. Core</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

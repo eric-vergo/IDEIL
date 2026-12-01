@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html><head><script>(function(){
+  const {protocol:proto, host:hostName, pathname:path, search:srch, hash:hsh} = window.location;
+  if (!(path.endsWith("/") || path.endsWith(".html"))) {
+    window.location.replace(`${proto}//${hostName}${path}/${srch}${hsh}`);
+  }
+})()</script><script>// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved table-of-contents width before the first paint.
+//
+// This is a tiny inline counterpart to toc-resize.js: it runs in the page head so that
+// returning desktop readers do not see the default width flash to their saved width.
+// It only records the width in the --verso-toc-user-width custom property; the
+// stylesheet clamps it and ignores it on mobile, and toc-resize.js then takes over the
+// interactive resizing. Keep the storage key in sync with toc-resize.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-toc-width");
+        // Parse to a number (as toc-resize.js does) and write that back, so a stored
+        // value with stray whitespace becomes a valid length rather than `" 420 px"`.
+        const width = saved === null ? NaN : Number(saved);
+        if (Number.isFinite(width)) {
+            document.documentElement.style.setProperty("--verso-toc-user-width", `${width}px`);
+        }
+    } catch (_) {
+        // Leave the default width in place when local storage is unavailable.
+    }
+})();
+</script><script>/**
+ * Copyright (c) 2026 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Author: Eric Vergo
+ */
+
+// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved color theme before the first paint.
+//
+// This is the inline counterpart to theme-toggle.js: it runs in the page head so that a reader
+// who chose a theme does not see the page flash in the system's theme first. A saved choice of
+// "light" or "dark" becomes the root element's data-theme attribute; without one, the stylesheet
+// follows the system's color scheme. Keep the storage key in sync with theme-toggle.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-theme");
+        if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+        }
+    } catch (_) {
+        // Follow the system's color scheme when local storage is unavailable.
+    }
+})();
+</script><base href="./../../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Ideil.Core.Invisible</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/pilean-explorer.js" defer="defer"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #7b8190);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
+</style><style>
+
+.hl.lean {
+  white-space: pre;
+  font-weight: normal;
+  font-style: normal;
+  font-size: inherit;
+}
+
+.hl.lean .keyword {
+  color: var(--verso-code-keyword-color,);
+  font-weight: var(--verso-code-keyword-weight, bold);
+  font-style: var(--verso-code-keyword-style, normal);
+  font-family: var(--verso-code-keyword-font-family,);
+}
+
+.hl.lean .const {
+  color: var(--verso-code-const-color,);
+  font-weight: var(--verso-code-const-weight, normal);
+  font-style: var(--verso-code-const-style, normal);
+  font-family: var(--verso-code-const-font-family,);
+}
+
+.hl.lean .var {
+  color: var(--verso-code-var-color,);
+  font-weight: var(--verso-code-var-weight, normal);
+  font-style: var(--verso-code-var-style, italic);
+  font-family: var(--verso-code-var-font-family,);
+
+  position: relative;
+}
+
+.hl.lean .literal, .hl.lean .unknown {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+/* These lexically-classified token kinds default to the `.unknown` appearance. The rule follows
+   `.const` so it wins for the `anon-ctor` tokens, which also carry the `const` class. */
+.hl.lean .anon-ctor,
+.hl.lean .number,
+.hl.lean .char,
+.hl.lean .comment,
+.hl.lean .punctuation,
+.hl.lean .delim,
+.hl.lean .wildcard {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+.hover-container {
+  width: 0;
+  height: 0;
+  position: relative;
+  display: inline;
+}
+
+.hl.lean a {
+  color: inherit;
+  text-decoration: currentcolor underline dotted;
+}
+
+.hl.lean a:hover {
+  text-decoration: currentcolor underline solid;
+}
+
+/* Links inside tooltips show their underline only when hovered. */
+.tippy-box .hl.lean a {
+  text-decoration: none;
+}
+
+.hl.lean .hover-info {
+  white-space: normal;
+}
+
+.hl.lean .token .hover-info {
+  display: none;
+  position: absolute;
+  color: var(--verso-tooltip-color, black);
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 300;
+}
+
+.hl.lean .hover-info.messages {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 0.5rem 0 0;
+  display: block;
+}
+
+.hl.lean .hover-info code {
+  white-space: pre-wrap;
+  background: none;
+}
+
+.hl.lean .hover-info code:not(.verso-message) {
+  color: var(--verso-tooltip-color, black);
+}
+
+.hl.lean .hover-info.messages > code {
+  padding: 0.5rem;
+  display: block;
+  width: fit-content;
+}
+
+.hl.lean .hover-info.messages > code:only-child {
+  margin: 0;
+}
+
+.hl.lean .hover-info.messages > code {
+  margin: 0.1rem;
+}
+
+.hl.lean .hover-info.messages > code:not(:first-child) {
+  margin-top: 0rem;
+}
+
+.hl.lean {
+}
+
+.hl.lean.block {
+  display: block;
+}
+
+.hl.lean.inline {
+  display: inline;
+  white-space: pre-wrap;
+}
+
+.hl.lean * {
+}
+
+.hl.lean .token {
+  transition: all 0.25s; /* Slight fade for highlights */
+}
+
+@media (hover: hover) {
+  /* Hovered content nested in a collapsed tactic region keeps its plain background: the
+     region's proof state is the tooltip that appears there, and its label is what
+     highlights. `:where` keeps the exclusion out of the specificity computation. */
+  .hl.lean .token.binding-hl,
+  .hl.lean :is(.literal, .token.typed, .token[data-verso-hover]):hover:not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+    border-radius: 2px;
+    transition: none;
+  }
+
+  /* Within a hovered message span, token hover backgrounds are removed so the span's own
+     hover background shows across the whole span. The exception is a hovered documented
+     token, which keeps its background because its tooltip is the one shown. */
+  .hl.lean .has-info:hover .token.binding-hl:not(:hover),
+  .hl.lean .has-info:hover .token.binding-hl:not([data-verso-hover]),
+  .hl.lean .has-info:hover .literal:hover:not([data-verso-hover]),
+  .hl.lean .has-info:hover .token.typed:hover:not([data-verso-hover]) {
+    background-color: transparent;
+  }
+}
+
+
+.hl.lean .has-info .token:not(.tactic-state):not(.tactic-state *), .hl.lean .has-info .inter-text:not(.tactic-state):not(.tactic-state *) {
+  text-decoration-style: wavy;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/*
+The underline color comes from the nearest enclosing message span: each severity's span rule
+sets `--verso--region-indicator-color`, which inherits, so a region nested inside one of
+another severity keeps its own indicator color.
+*/
+.hl.lean .has-info :not(.tactic-state):not(.tactic-state *) {
+  text-decoration-color: var(--verso--region-indicator-color);
+}
+
+.hl.lean .has-info .hover-info {
+  display: none;
+  position: absolute;
+  transform: translate(0.25rem, 0.3rem);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 400;
+  text-align: left;
+}
+
+.hl.lean .has-info.error {
+  --verso--region-indicator-color: var(--verso-error-indicator-color, #ff0000);
+  --verso--region-hover-color: var(--verso-code-error-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-error-hover-bg-color, #ffb3b3);
+  color: var(--verso-code-error-color, currentcolor);
+  background-color: var(--verso-code-error-bg-color, transparent);
+}
+
+/*
+The hover highlight follows the tooltip: a message span highlights only when its own tooltip
+is the one that appears. When a hovered nested message span, a hovered documented token, or
+a hovered collapsed tactic label shows its own tooltip instead, the message span does not
+highlight. A span nested in a collapsed tactic region likewise stays plain, because hovering
+it shows the region's proof state; `:where` keeps that exclusion out of the specificity
+computation.
+
+The hover colors come from `--verso--region-hover-color` and `--verso--region-hover-bg-color`,
+which each severity's span rule sets. This keeps the hover conditions in this one rule, and
+because the properties inherit, a region nested inside one of another severity keeps its own
+hover colors.
+*/
+@media (hover: hover) {
+  .hl.lean .has-info:hover:not(:has(.has-info:hover)):not(:has([data-verso-hover]:hover)):not(:has(.tactic > label:hover + .tactic-toggle:not(:checked))):not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    color: var(--verso--region-hover-color, currentcolor);
+    background-color: var(--verso--region-hover-bg-color, transparent);
+  }
+}
+
+.hl.lean .hover-info.messages > code.error {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+
+/*
+A tooltip that shows only messages of the box's own severity leaves severity styling to the
+box itself. When messages of several severities share the tooltip, or a `mixed` tooltip
+combines messages with other content (such as documentation), each message keeps its
+severity accent to distinguish them.
+*/
+.tippy-box .hl.lean.mixed > .hover-info.messages {
+  margin-bottom: 0.5rem;
+}
+
+.tippy-box[data-theme~='error'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.warning)):not(:has(> code.information)) > code.error {
+  background: none;
+  border: none;
+}
+
+.error .verso-message, .error .verso-message .token, .error .verso-message label {
+  color: var(--verso-message-error-color, #cc0000);
+}
+
+.error .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-error-color, #cc0000) !important;
+}
+
+.hl.lean .has-info.warning {
+  --verso--region-indicator-color: var(--verso-warning-indicator-color, #e7a71d);
+  --verso--region-hover-color: var(--verso-code-warning-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-warning-hover-bg-color, #ffd580);
+  color: var(--verso-code-warning-color, currentcolor);
+  background-color: var(--verso-code-warning-bg-color, transparent);
+}
+
+.hl.lean .hover-info.messages > code.warning {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+
+.lean-output {
+  border-left: 0.2em solid transparent;
+  padding: 0 0 0 0.5em;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lean-output.error {
+  border-color: var(--verso-output-error-color, var(--verso-error-indicator-color, #ff0000));
+}
+
+.lean-output.information {
+  border-color: var(--verso-output-info-color, var(--verso-info-indicator-color, #4777ff));
+}
+
+.lean-output.warning {
+  border-color: var(--verso-output-warning-color, var(--verso-warning-indicator-color, #e7a71d));
+}
+
+.tippy-box[data-theme~='warning'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.information)) > code.warning {
+  background: none;
+  border: none;
+}
+
+.warning .verso-message, .warning .verso-message .token, .warning .verso-message label {
+  color: var(--verso-message-warning-color, currentcolor);
+}
+
+.warning .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-warning-color, currentcolor) !important;
+}
+
+
+.hl.lean .has-info.information {
+  --verso--region-indicator-color: var(--verso-info-indicator-color, #4777ff);
+  --verso--region-hover-color: var(--verso-code-info-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-info-hover-bg-color, #4777ff);
+  color: var(--verso-code-info-color, currentcolor);
+  background-color: var(--verso-code-info-bg-color, transparent);
+}
+
+
+.hl.lean .hover-info.messages > code.information {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+
+.tippy-box[data-theme~='info'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.warning)) > code.information {
+  background: none;
+  border: none;
+}
+
+.information .verso-message, .information .verso-message .token, .information .verso-message label {
+  color: var(--verso-message-info-color, currentcolor);
+}
+
+.information .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-info-color, currentcolor) !important;
+}
+
+.hl.lean div.docstring {
+  font-family: var(--verso-text-font-family, sans-serif);
+  white-space: normal;
+  max-width: calc(min(40rem, 90vw));
+  width: max-content;
+}
+
+.hl.lean div.docstring > :last-child {
+  margin-bottom: 0;
+}
+
+.hl.lean div.docstring > :first-child {
+  margin-top: 0;
+}
+
+.hl.lean .hover-info .sep {
+  display: block;
+  width: auto;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  height: 1px;
+  border-top: 1px solid var(--verso-tooltip-separator-color, #ccc);
+}
+
+.hl.lean code {
+  font-family: var(--verso-code-font-family);
+}
+
+.hl.lean .tactic-state {
+  display: none;
+  position: relative;
+  width: fit-content;
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+  border-radius: 0.1rem;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  color: var(--verso-tactic-state-color, black);
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+.hl.lean.popup .tactic-state {
+  position: static;
+  display: block;
+  width: auto;
+  border: none;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+
+.hl.lean .tactic {
+  position: relative;
+  display: inline;
+  vertical-align: top;
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.hl.lean .tactic:has(> .tactic-toggle:checked) {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+
+.hl.lean .tactic-toggle:checked ~ .tactic-state {
+  display: inline-block;
+  vertical-align: top;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hl.lean .tactic > label {
+  position: relative;
+  grid-row: 1;
+  display: inline;
+}
+
+@media (hover: hover) {
+  /* Highlight a region on hover only when its own toggle is unchecked, and only the innermost
+     hovered region: `label:hover` bubbles to ancestor labels, so suppress the highlight on a region
+     whose label contains a more deeply nested hovered tactic label. The region's proof state is the
+     tooltip for everything else in its label, so the label keeps its highlight while any of that
+     content is hovered. */
+  .hl.lean .tactic:has(> .tactic-toggle:not(:checked)) > label:hover:not(:has(.tactic > label:hover)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+  }
+}
+
+.hl.lean .tactic-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .tactic > label::after {
+  content: "";
+  border: 1px solid var(--verso-tactic-toggle-color, #bbbbbb);
+  /* These need to be em, not rem, to scale with the font */
+  border-radius: 1em;
+  height: 0.25em;
+  vertical-align: middle;
+  width: 0.6em;
+  margin-left: 0.1em;
+  margin-right: 0.1em;
+  display: inline-block;
+  transition: all 0.5s;
+}
+
+/*
+@media (hover: hover) {
+  .hl.lean .tactic > label:hover::after {
+    border: 1px solid #aaaaaa;
+    background-color: #aaaaaa;
+    transition: all 0.5s;
+  }
+}
+*/
+
+.hl.lean .tactic > label:has(+ .tactic-toggle:checked)::after {
+  border: 1px solid var(--verso-tactic-toggle-checked-color, #999999);
+  background-color: var(--verso-tactic-toggle-checked-color, #999999);
+  transition: all 0.5s;
+}
+
+.hl.lean .tactic-state .goal + .goal {
+  margin-top: 1.5em;
+}
+
+/*
+Some CSS frameworks customize details/summary in ways not compatible with Verso's output.
+*/
+
+.hl.lean details {
+  display: block !important;
+  margin: 0;
+}
+
+.hl.lean details summary {
+  display: list-item !important;
+  margin: 0;
+}
+
+.hl.lean details summary:focus {
+  outline: none;
+  outline-offset: none;
+  color: inherit;
+}
+
+.hl.lean ul > li {
+  margin-bottom: 0;
+}
+
+.hl.lean details summary::marker {
+  display: inline !important;
+}
+
+.hl.lean details > summary:first-of-type {
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
+}
+
+.hl.lean details[open] > summary:first-of-type {
+  list-style-type: disclosure-open;
+}
+
+.hl.lean details summary::before, .hl.lean details summary::after {
+  content: "" !important;
+  background: none;
+  display: none;
+}
+
+.hl.lean .tactic-state summary {
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: -0.5em;
+}
+
+.hl.lean .tactic-state details {
+  /* These need to be em, not rem, to scale with the font */
+  padding-left: 0.5em;
+}
+
+.hl.lean .case-label {
+  display: block;
+  position: relative;
+}
+
+.hl.lean .case-label input[type="checkbox"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"])::before {
+  display: inline-block;
+  background-color: currentcolor;
+  content: ' ';
+  transition: ease 0.2s;
+  margin-right: 0.7em;
+  clip-path: polygon(100% 0, 0 0, 50% 100%);
+  width: 0.6em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:not(:checked))::before {
+  transform: rotate(-90deg);
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]) {
+
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:checked) {
+
+}
+
+
+.hl.lean .labeled-case > :not(:first-child) {
+  max-height: 0px;
+  display: block;
+  overflow: hidden;
+  transition: max-height 0.1s ease-in;
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: 0.5em;
+  margin-top: 0.1em;
+}
+
+.hl.lean .labeled-case:has(.case-label input[type="checkbox"]:checked) > :not(:first-child) {
+  max-height: 100%;
+}
+
+
+.hl.lean .goal-name::before {
+  font-style: normal;
+  content: "case ";
+}
+
+.hl.lean .goal-name {
+  font-style: italic;
+  font-family: var(--verso-code-font-family);
+  color: inherit;
+}
+
+.hl.lean .hypotheses {
+  display: table;
+}
+
+.hl.lean .hypothesis {
+  display: table-row;
+}
+
+.hl.lean .hypothesis > * {
+  display: table-cell;
+}
+
+
+.hl.lean .hypotheses .colon {
+  text-align: center;
+  /* This needs to be em, not rem, to scale with the font */
+  min-width: 1em;
+}
+
+.hl.lean .hypotheses .name {
+  text-align: right;
+}
+
+.hl.lean .hypotheses .name,
+.hl.lean .hypotheses .type,
+.hl.lean .conclusion .type {
+  font-family: var(--verso-code-font-family);
+}
+
+.tippy-box {
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+Tippy's stylesheet paints each arrow's fill triangle with the arrow element's `color` (its
+placement-specific `::before` rules use `border-color: initial`, which is `currentcolor`),
+and its border extension paints the outline triangle with the box's border color. Setting
+`color` on the arrow therefore matches it to the tooltip background for every placement.
+*/
+.tippy-box[data-theme~='lean'] {
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+}
+.tippy-box[data-theme~='lean'] > .tippy-arrow {
+  color: var(--verso-tooltip-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::before {
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::after {
+  bottom: -11px;
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::before {
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::after {
+  top: -11px;
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::before {
+  border-width: 11px 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::after {
+  right: -11px;
+  border-width: 11px 0 11px 11px;
+}
+
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::before {
+  border-width: 11px 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::after {
+  left: -11px;
+  border-width: 11px 11px 11px 0;
+}
+
+
+
+.tippy-box[data-theme~='warning'] {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-warning-color, black);
+  border: 3px solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+.tippy-box[data-theme~='warning'] > .tippy-arrow {
+  color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='error'] {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-error-color, black);
+  border: 3px solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+.tippy-box[data-theme~='error'] > .tippy-arrow {
+  color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='info'] {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-info-color, black);
+  border: 3px solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+.tippy-box[data-theme~='info'] > .tippy-arrow {
+  color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='tactic'] {
+  background-color: var(--verso-tactic-state-bg-color, white);
+  color: var(--verso-tactic-state-color, black);
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+}
+.tippy-box[data-theme~='tactic'] > .tippy-arrow {
+  color: var(--verso-tactic-state-bg-color, white);
+}
+
+.extra-doc-links {
+  list-style-type: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.extra-doc-links > li {
+  display: inline-block;
+}
+
+.extra-doc-links > li:not(:last-child)::after {
+  content: '|';
+  display: inline-block;
+  margin: 0 0.25em;
+}
+
+.verso-message .trace {
+  display: block;
+}
+
+.verso-message .trace > summary::marker {
+  color: var(--verso-text-color, black);
+}
+
+.verso-message .trace-children {
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .trace-children > li {
+  list-style-type: none;
+  margin-left: 1.5em;
+}
+
+.verso-message .trace-children > li:not(:has(.trace)) {
+  margin-left: 0;
+}
+
+.verso-message .trace-class {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-weight: bold;
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .text {
+  white-space: pre-wrap;
+}
+
+</style><style>
+table.tabular {
+  margin: auto;
+  border-spacing: 1rem;
+}
+table.tabular.left-align {
+  margin-right: auto;
+  margin-left: 0;
+}
+table.tabular.center-align {
+  margin: auto;
+}
+table.tabular.right-align {
+  margin-left auto;
+  margin-right: 0;
+}
+table.tabular td, table.tabular th {
+  text-align: left;
+  vertical-align: top;
+}
+table.tabular td > p:first-child, table.tabular th > p:first-child {
+  margin-top: 0;
+}
+table.tabular td > p:last-child, table.tabular th > p:first-child {
+  margin-bottom: 0;
+}
+</style><style>:root {
+  --ideil-accent: #0b6c74;
+  --ideil-accent-strong: #13285a;
+  --ideil-gold: #d99a12;
+  --ideil-surface: #f5f7f9;
+  --ideil-border: #d5dbe1;
+  --ideil-muted: #56606b;
+  --ideil-kbd-bg: #f7f8fa;
+  --ideil-kbd-border: #b9c1ca;
+  --ideil-kbd-shadow: #9aa4ae;
+  --ideil-note: #2f6fbd;
+  --ideil-tip: #1f8a5c;
+  --ideil-warning: #b7791f;
+}
+html[data-theme="dark"] {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+  }
+}
+
+#logo img { border-radius: 22%; padding: 4px 0; }
+
+/* Key caps: one group per chord, one cap per key. */
+.ideil-kbd { white-space: nowrap; }
+.ideil-kbd .ideil-chord + .ideil-chord { margin-left: 0.45em; }
+.ideil-kbd .ideil-chord kbd {
+  display: inline-block; min-width: 1.1em; padding: 0.05em 0.4em; margin: 0 0.08em;
+  font: 600 0.82em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+  color: inherit; background: var(--ideil-kbd-bg); border: 1px solid var(--ideil-kbd-border);
+  border-radius: 5px; box-shadow: 0 1px 0 var(--ideil-kbd-shadow);
+}
+.ideil-menu { font-weight: 600; white-space: nowrap; }
+.ideil-cmd {
+  font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.05em 0.35em;
+  border-radius: 4px; background: var(--ideil-surface); border: 1px solid var(--ideil-border);
+  white-space: nowrap;
+}
+
+/* The landing banner: the logo beside the title and the tagline. */
+.ideil-hero {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1.6rem; align-items: center;
+  margin: 0.5rem 0 2rem; padding: 1.6rem 1.8rem; border-radius: 16px; color: #f4f7fb;
+  background: linear-gradient(135deg, #0e7c86 0%, #134a73 55%, #13285a 100%);
+  box-shadow: 0 6px 24px rgb(19 40 90 / 0.25);
+}
+.ideil-hero > * { margin: 0.15rem 0; }
+.ideil-hero > :first-child { grid-row: span 3; margin: 0; line-height: 0; }
+.ideil-hero > :first-child img {
+  width: 112px; height: 112px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+}
+.ideil-hero > :nth-child(2) {
+  font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; color: #fff;
+}
+.ideil-hero > :nth-child(2) strong { color: #ffd479; }
+.ideil-hero > :nth-child(3) { font-size: 1.15rem; opacity: 0.95; }
+.ideil-hero > :nth-child(4) { font-size: 0.95rem; opacity: 0.8; }
+.ideil-hero a:link, .ideil-hero a:visited { color: #ffd479; }
+@media (max-width: 640px) {
+  .ideil-hero { grid-template-columns: 1fr; text-align: center; }
+  .ideil-hero > :first-child { grid-row: auto; }
+  .ideil-hero > :first-child img { width: 84px; height: 84px; }
+}
+
+/* Cards. */
+.ideil-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem;
+  margin: 1.2rem 0 1.6rem;
+}
+.ideil-card {
+  padding: 1rem 1.15rem; border-radius: 12px; background: var(--ideil-surface);
+  border: 1px solid var(--ideil-border); border-top: 3px solid var(--ideil-accent);
+}
+.ideil-card > * { margin: 0; }
+.ideil-card strong:first-child { display: block; margin-bottom: 0.35rem; font-size: 1.08rem; }
+.ideil-card strong:first-child a:link, .ideil-card strong:first-child a:visited {
+  color: var(--ideil-accent); text-decoration: none;
+}
+.ideil-card strong:first-child a:hover { text-decoration: underline; }
+
+/* Callouts. */
+.ideil-callout {
+  margin: 1.2rem 0; padding: 0.75rem 1rem; border-radius: 8px; background: var(--ideil-surface);
+  border-left: 4px solid var(--ideil-note);
+}
+.ideil-callout > :first-child { margin-top: 0; }
+.ideil-callout > :last-child { margin-bottom: 0; }
+.ideil-callout-tip { border-left-color: var(--ideil-tip); }
+.ideil-callout-warning { border-left-color: var(--ideil-warning); }
+
+/* Screenshots: of a dark / light pair, the one matching the page's theme. */
+.ideil-shot { margin: 1.4rem 0; text-align: center; }
+.ideil-shot img {
+  max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ideil-border);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+}
+/* PILean's figures: a screenshot under its callouts looks as a plain screenshot does; the legend
+under it numbers its items with discs like the callouts' (Manual.Figures.Legend). */
+.pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
+  border-radius: 10px;
+}
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
+.pilean-figure-stack { width: 100%; }
+.ideil-legend ol {
+  counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;
+}
+.ideil-legend li {
+  counter-increment: legend; position: relative; padding-left: 2.1em; margin: 0.25rem 0;
+}
+.ideil-legend li::before {
+  content: counter(legend); position: absolute; left: 0; top: 0.05em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--ideil-gold); color: #1d1a12; font-weight: 700;
+  font-size: 0.85em; line-height: 1.5em; text-align: center;
+}
+.ideil-shot figcaption { margin-top: 0.5rem; font-size: 0.9em; color: var(--ideil-muted); }
+.ideil-shot figcaption > p { margin: 0; }
+.ideil-shot-dark { display: none; }
+html[data-theme="dark"] .ideil-shot-dark { display: inline; }
+html[data-theme="dark"] .ideil-shot-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .ideil-shot-dark { display: inline; }
+  html:not([data-theme="light"]) .ideil-shot-light { display: none; }
+}
+
+/* Tables (Verso's `table` directive): ruled rows, compact cells. A table wider than the text
+   column scrolls inside its own box, never the page: the table element is a scrolling block and
+   its rows (thead and the implicit tbody) stay one table inside it, so the columns line up. Long
+   words in a cell may break; one key chord never does (`.ideil-kbd`). */
+table.tabular {
+  border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; max-width: 100%;
+  display: block; overflow-x: auto;
+}
+table.tabular td { overflow-wrap: break-word; }
+
+/* A long dotted name in running text
+   (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
+   the page. */
+main p code.hl.lean.inline { overflow-wrap: anywhere; }
+
+/* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
+   the column instead of being cut off by the panel's hidden overflow. */
+#toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
+   in IDEiL), shows only its first letters' strokes: hide it there. */
+@container header-title (width < 7rem) { .header-title { visibility: hidden; } }
+table.tabular th, table.tabular td {
+  padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
+}
+table.tabular th { text-align: left; background: var(--ideil-surface); }
+
+/* Source locations of the API reference (`Manual.ApiMeta`): inside IDEiL (`data-lean-links`) a
+   link that opens the file read-only, elsewhere the location as text. */
+.ideil-src {
+  margin: 1.2rem 0 -0.6rem; text-align: right; font-size: 0.8em; color: var(--ideil-muted);
+  font-family: var(--verso-code-font-family, monospace);
+}
+.ideil-src-app { display: none; }
+html[data-lean-links] .ideil-src-app { display: inline; }
+html[data-lean-links] .ideil-src-text { display: none; }
+
+/* The build footer of every page; the identity is filled in when the app is bundled. */
+footer.ideil-build {
+  margin: 2.5rem 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--ideil-border);
+  font-size: 0.8em; color: var(--ideil-muted);
+}
+</style><style>
+.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
+.pilean-figure-page li, .pilean-figure-page summary {
+  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+}
+.pilean-page-picture { margin: 1rem 0 0.5rem; }
+.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
+.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
+.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
+.pilean-page-prov-files {
+  margin: 0.3rem 0; padding-left: 1.2rem;
+}
+.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
+.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
+.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
+.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
+.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
+.pilean-standing-words { font-weight: 600; }
+.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
+.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
+.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
+.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
+  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+}
+.pilean-page-kind {
+  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pilean-faint); font-weight: normal;
+}
+.pilean-page-code, .pilean-page-plain {
+  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
+  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
+}
+.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
+.pilean-page-plain code { white-space: pre; }
+.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
+.pilean-page-more summary { cursor: pointer; min-height: 24px; }
+.pilean-page-facts {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
+  margin: 0.4rem 0; font-size: 0.9em;
+}
+.pilean-page-facts dt { color: var(--pilean-faint); }
+.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
+.pilean-page-prov-file { margin: 0.6rem 0; }
+@media (max-width: 600px) {
+  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+}
+</style><style>
+.namedocs {
+  position: relative;
+  border: solid 1px var(--verso-docstring-border-color, #98B2C0);
+  border-radius: .5rem;
+  padding-top: var(--verso--box-padding);
+  margin-top: var(--verso--box-vertical-margin);
+  margin-bottom: var(--verso--box-vertical-margin);
+}
+
+.namedocs .text {
+  /* Causes margins on child elements to collapse inside the element, such
+     that the margins don't extend into parent with the background color.
+     The effect is that weird borders in the definition box don't happen anymore. */
+  display: flow-root;
+  /* Add a padding. this is the same as the margin applied to the first and last child.
+     The effect is that the padding looks the same size on all sides. */
+  padding: 0 var(--verso--box-padding);
+  border-top: 1px solid var(--verso-docstring-border-color, #98B2C0);
+}
+
+.namedocs .text > pre {
+  overflow-x: auto;
+}
+
+.namedocs .signature {
+  font-family: var(--verso-code-font-family);
+  margin-top: 0 !important;
+  margin-left: var(--verso--box-padding) !important;
+  margin-bottom: .75rem !important;
+}
+
+.namedocs .label {
+  display: block;
+  font-size: small;
+  font-family: var(--verso-structure-font-family);
+  position: absolute;
+  top: -0.65rem;
+  left: 1rem;
+  background: var(--verso-background-color, #fff);
+  padding: 0 .5rem .125rem;
+  border: 1px solid var(--verso-docstring-border-color, #98B2C0);
+  border-radius: 1rem;
+  color: var(--verso-muted-color, #555);
+}
+
+.namedocs .docstring-section {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.namedocs .docstring-section-label {
+  font-size: inherit;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.namedocs > .text .constructor {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.namedocs > .text .constructor::before {
+  content: '| ';
+  display: block;
+  font-family: var(--verso-code-font-family);
+  font-weight: bold;
+  float: left;
+  width: 0.5rem;
+  white-space: pre;
+}
+
+.namedocs > .text .constructor .name-and-type {
+  padding-left: 0.5rem;
+  float: left;
+  margin-top: 0;
+  max-width: calc(100% - 1rem);
+}
+.namedocs > .text .constructor .docs {
+  clear: both;
+  padding-left: 1rem;
+}
+
+/* These margins work together with the padding on .text */
+.namedocs .text > :first-child {
+  margin-top: var(--verso--box-padding);
+}
+.namedocs .text > :last-child {
+  margin-bottom: var(--verso--box-padding);
+}
+
+.namedocs .methods td, .namedocs .fields td {
+  vertical-align: top;
+}
+.namedocs .inheritance {
+  vertical-align: top;
+  font-size: smaller;
+  font-family: var(--verso-structure-font-family);
+}
+.namedocs .inheritance ol {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+}
+.namedocs .inheritance ol li {
+  list-style-type: none;
+  display: inline-block;
+}
+.namedocs .inheritance ol li::after {
+  content: " > "
+}
+.namedocs .inheritance ol li:last-child::after {
+  content: "";
+}
+
+.namedocs .extends {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.namedocs .extends li {
+  list-style-type: none;
+  display: inline-block;
+}
+
+.namedocs .extends li label {
+  padding-right: 1rem;
+}
+
+.namedocs .subdocs .name-and-type {
+  font-size: 1rem;
+  margin-left: 0;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs .subdocs .docs {
+  margin-left: 1.5rem;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs:has(input[data-parent-idx]) [data-inherited-from] {
+  transition-property: opacity, display;
+  transition-duration: 0.4s;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: 0 !important; }
+}
+
+#this-page-items .tactic-name { font-weight: bold; }
+.namedocs:has(input[data-parent-idx="0"]) [data-inherited-from="0"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked) [data-inherited-from="0"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked):has(.inheritance[data-inherited-from="0"]:hover) [data-inherited-from]:not([data-inherited-from="0"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="1"]) [data-inherited-from="1"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked) [data-inherited-from="1"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked):has(.inheritance[data-inherited-from="1"]:hover) [data-inherited-from]:not([data-inherited-from="1"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="2"]) [data-inherited-from="2"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked) [data-inherited-from="2"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked):has(.inheritance[data-inherited-from="2"]:hover) [data-inherited-from]:not([data-inherited-from="2"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="3"]) [data-inherited-from="3"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked) [data-inherited-from="3"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked):has(.inheritance[data-inherited-from="3"]:hover) [data-inherited-from]:not([data-inherited-from="3"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="4"]) [data-inherited-from="4"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked) [data-inherited-from="4"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked):has(.inheritance[data-inherited-from="4"]:hover) [data-inherited-from]:not([data-inherited-from="4"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="5"]) [data-inherited-from="5"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked) [data-inherited-from="5"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked):has(.inheritance[data-inherited-from="5"]:hover) [data-inherited-from]:not([data-inherited-from="5"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="6"]) [data-inherited-from="6"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked) [data-inherited-from="6"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked):has(.inheritance[data-inherited-from="6"]:hover) [data-inherited-from]:not([data-inherited-from="6"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="7"]) [data-inherited-from="7"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked) [data-inherited-from="7"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked):has(.inheritance[data-inherited-from="7"]:hover) [data-inherited-from]:not([data-inherited-from="7"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="8"]) [data-inherited-from="8"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked) [data-inherited-from="8"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked):has(.inheritance[data-inherited-from="8"]:hover) [data-inherited-from]:not([data-inherited-from="8"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="9"]) [data-inherited-from="9"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked) [data-inherited-from="9"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked):has(.inheritance[data-inherited-from="9"]:hover) [data-inherited-from]:not([data-inherited-from="9"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="10"]) [data-inherited-from="10"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked) [data-inherited-from="10"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked):has(.inheritance[data-inherited-from="10"]:hover) [data-inherited-from]:not([data-inherited-from="10"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="11"]) [data-inherited-from="11"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked) [data-inherited-from="11"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked):has(.inheritance[data-inherited-from="11"]:hover) [data-inherited-from]:not([data-inherited-from="11"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="12"]) [data-inherited-from="12"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked) [data-inherited-from="12"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked):has(.inheritance[data-inherited-from="12"]:hover) [data-inherited-from]:not([data-inherited-from="12"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="13"]) [data-inherited-from="13"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked) [data-inherited-from="13"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked):has(.inheritance[data-inherited-from="13"]:hover) [data-inherited-from]:not([data-inherited-from="13"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="14"]) [data-inherited-from="14"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked) [data-inherited-from="14"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked):has(.inheritance[data-inherited-from="14"]:hover) [data-inherited-from]:not([data-inherited-from="14"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="15"]) [data-inherited-from="15"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked) [data-inherited-from="15"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked):has(.inheritance[data-inherited-from="15"]:hover) [data-inherited-from]:not([data-inherited-from="15"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="16"]) [data-inherited-from="16"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked) [data-inherited-from="16"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked):has(.inheritance[data-inherited-from="16"]:hover) [data-inherited-from]:not([data-inherited-from="16"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="17"]) [data-inherited-from="17"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked) [data-inherited-from="17"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked):has(.inheritance[data-inherited-from="17"]:hover) [data-inherited-from]:not([data-inherited-from="17"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="18"]) [data-inherited-from="18"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked) [data-inherited-from="18"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked):has(.inheritance[data-inherited-from="18"]:hover) [data-inherited-from]:not([data-inherited-from="18"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="19"]) [data-inherited-from="19"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked) [data-inherited-from="19"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked):has(.inheritance[data-inherited-from="19"]:hover) [data-inherited-from]:not([data-inherited-from="19"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="20"]) [data-inherited-from="20"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked) [data-inherited-from="20"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked):has(.inheritance[data-inherited-from="20"]:hover) [data-inherited-from]:not([data-inherited-from="20"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="21"]) [data-inherited-from="21"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked) [data-inherited-from="21"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked):has(.inheritance[data-inherited-from="21"]:hover) [data-inherited-from]:not([data-inherited-from="21"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="22"]) [data-inherited-from="22"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked) [data-inherited-from="22"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked):has(.inheritance[data-inherited-from="22"]:hover) [data-inherited-from]:not([data-inherited-from="22"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="23"]) [data-inherited-from="23"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked) [data-inherited-from="23"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked):has(.inheritance[data-inherited-from="23"]:hover) [data-inherited-from]:not([data-inherited-from="23"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="24"]) [data-inherited-from="24"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked) [data-inherited-from="24"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked):has(.inheritance[data-inherited-from="24"]:hover) [data-inherited-from]:not([data-inherited-from="24"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="25"]) [data-inherited-from="25"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked) [data-inherited-from="25"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked):has(.inheritance[data-inherited-from="25"]:hover) [data-inherited-from]:not([data-inherited-from="25"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="26"]) [data-inherited-from="26"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked) [data-inherited-from="26"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked):has(.inheritance[data-inherited-from="26"]:hover) [data-inherited-from]:not([data-inherited-from="26"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="27"]) [data-inherited-from="27"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked) [data-inherited-from="27"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked):has(.inheritance[data-inherited-from="27"]:hover) [data-inherited-from]:not([data-inherited-from="27"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="28"]) [data-inherited-from="28"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked) [data-inherited-from="28"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked):has(.inheritance[data-inherited-from="28"]:hover) [data-inherited-from]:not([data-inherited-from="28"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="29"]) [data-inherited-from="29"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked) [data-inherited-from="29"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked):has(.inheritance[data-inherited-from="29"]:hover) [data-inherited-from]:not([data-inherited-from="29"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="30"]) [data-inherited-from="30"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked) [data-inherited-from="30"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked):has(.inheritance[data-inherited-from="30"]:hover) [data-inherited-from]:not([data-inherited-from="30"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="31"]) [data-inherited-from="31"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked) [data-inherited-from="31"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked):has(.inheritance[data-inherited-from="31"]:hover) [data-inherited-from]:not([data-inherited-from="31"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="32"]) [data-inherited-from="32"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked) [data-inherited-from="32"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked):has(.inheritance[data-inherited-from="32"]:hover) [data-inherited-from]:not([data-inherited-from="32"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="33"]) [data-inherited-from="33"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked) [data-inherited-from="33"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked):has(.inheritance[data-inherited-from="33"]:hover) [data-inherited-from]:not([data-inherited-from="33"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="34"]) [data-inherited-from="34"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked) [data-inherited-from="34"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked):has(.inheritance[data-inherited-from="34"]:hover) [data-inherited-from]:not([data-inherited-from="34"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="35"]) [data-inherited-from="35"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked) [data-inherited-from="35"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked):has(.inheritance[data-inherited-from="35"]:hover) [data-inherited-from]:not([data-inherited-from="35"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="36"]) [data-inherited-from="36"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked) [data-inherited-from="36"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked):has(.inheritance[data-inherited-from="36"]:hover) [data-inherited-from]:not([data-inherited-from="36"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="37"]) [data-inherited-from="37"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked) [data-inherited-from="37"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked):has(.inheritance[data-inherited-from="37"]:hover) [data-inherited-from]:not([data-inherited-from="37"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="38"]) [data-inherited-from="38"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked) [data-inherited-from="38"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked):has(.inheritance[data-inherited-from="38"]:hover) [data-inherited-from]:not([data-inherited-from="38"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="39"]) [data-inherited-from="39"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked) [data-inherited-from="39"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked):has(.inheritance[data-inherited-from="39"]:hover) [data-inherited-from]:not([data-inherited-from="39"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="40"]) [data-inherited-from="40"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked) [data-inherited-from="40"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked):has(.inheritance[data-inherited-from="40"]:hover) [data-inherited-from]:not([data-inherited-from="40"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="41"]) [data-inherited-from="41"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked) [data-inherited-from="41"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked):has(.inheritance[data-inherited-from="41"]:hover) [data-inherited-from]:not([data-inherited-from="41"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="42"]) [data-inherited-from="42"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked) [data-inherited-from="42"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked):has(.inheritance[data-inherited-from="42"]:hover) [data-inherited-from]:not([data-inherited-from="42"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="43"]) [data-inherited-from="43"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked) [data-inherited-from="43"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked):has(.inheritance[data-inherited-from="43"]:hover) [data-inherited-from]:not([data-inherited-from="43"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="44"]) [data-inherited-from="44"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked) [data-inherited-from="44"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked):has(.inheritance[data-inherited-from="44"]:hover) [data-inherited-from]:not([data-inherited-from="44"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="45"]) [data-inherited-from="45"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked) [data-inherited-from="45"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked):has(.inheritance[data-inherited-from="45"]:hover) [data-inherited-from]:not([data-inherited-from="45"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="46"]) [data-inherited-from="46"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked) [data-inherited-from="46"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked):has(.inheritance[data-inherited-from="46"]:hover) [data-inherited-from]:not([data-inherited-from="46"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="47"]) [data-inherited-from="47"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked) [data-inherited-from="47"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked):has(.inheritance[data-inherited-from="47"]:hover) [data-inherited-from]:not([data-inherited-from="47"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="48"]) [data-inherited-from="48"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked) [data-inherited-from="48"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked):has(.inheritance[data-inherited-from="48"]:hover) [data-inherited-from]:not([data-inherited-from="48"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="49"]) [data-inherited-from="49"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked) [data-inherited-from="49"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
+  opacity: 0.5;
+}
+</style><style>
+.pilean-inline-svg {
+  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
+}
+.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
+.pilean-inline-narrow { display: none; }
+@media (max-width: 560px) {
+  .pilean-has-narrow .pilean-inline-wide { display: none; }
+  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
+}
+.pilean-has-narrow { width: 100%; min-width: 0; }
+a.pilean-decl-link { cursor: pointer; }
+a.pilean-decl-link:focus { outline: none; }
+a.pilean-decl-link:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
+.pilean-explorer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.pilean-explorer-view { max-width: 100%; border-radius: 6px; }
+.pilean-explorer-live .pilean-explorer-view { touch-action: pan-x pan-y; }
+.pilean-explorer-view:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-frames {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem; justify-items: center;
+}
+.pilean-explorer-frame { margin: 0; min-width: 0; max-width: 100%; }
+.pilean-explorer:not(.pilean-explorer-live) .pilean-explorer-frame[data-poster] {
+  outline: 2px solid var(--pilean-rule, #d9dce3); outline-offset: 4px; border-radius: 4px;
+  order: -1; grid-column: 1 / -1;
+}
+.pilean-explorer-frame-label { margin: 0.2rem 0 0; font-size: 0.85em; text-align: center; }
+.pilean-explorer-live .pilean-explorer-frames { display: block; }
+.pilean-explorer-live .pilean-explorer-frame { display: none; }
+.pilean-explorer-live .pilean-explorer-frame.pilean-explorer-current { display: block; }
+.pilean-explorer-live .pilean-explorer-frame-label, .pilean-explorer-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.pilean-explorer-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.92em; max-width: 100%;
+  text-align: center;
+}
+.pilean-explorer-controls[hidden] { display: none; }
+.pilean-explorer-axis {
+  display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0;
+}
+.pilean-explorer-axis input {
+  width: 16rem; max-width: 100%; min-width: 5rem; flex: 1 1 auto; height: 2.75rem; margin: 0;
+}
+.pilean-explorer-axis-name { min-width: 0; overflow-wrap: anywhere; }
+.pilean-explorer-value, .pilean-explorer-step-value {
+  font-variant-numeric: tabular-nums; min-width: 3ch; overflow-wrap: anywhere;
+}
+.pilean-explorer-controls button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.6rem; border-radius: 6px;
+  border: 1px solid var(--pilean-rule, #d9dce3); background: transparent; color: inherit;
+  font: inherit; cursor: pointer;
+}
+.pilean-explorer-controls button[hidden] { display: none; }
+.pilean-explorer-controls button svg { width: 1.1rem; height: 1.1rem; }
+.pilean-explorer-controls button[aria-pressed="true"] .pilean-icon-play,
+.pilean-explorer-controls button[aria-pressed="false"] .pilean-icon-pause { display: none; }
+.pilean-explorer-controls button:focus-visible,
+.pilean-explorer-controls input:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-steps, .pilean-explorer-zoom {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.3rem; max-width: 100%;
+}
+.pilean-explorer-counter { font-variant-numeric: tabular-nums; }
+.pilean-explorer-caption { font-style: italic; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .pilean-explorer *, .pilean-inline-svg * {
+    transition: none !important; animation: none !important;
+  }
+}
+</style><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
+</script><script>
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        /* Verso generated the HTML from the Markdown at site build time. */
+        const parsed = new DOMParser().parseFromString(data, 'text/html');
+        info.append(...parsed.body.childNodes);
+        if (typeof versoRenderMath === 'function') versoRenderMath(info);
+      } else {
+        info.textContent = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = l['href'];
+                a.title = l.long;
+                a.textContent = l.short;
+                li.appendChild(a);
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script><script>document.addEventListener('DOMContentLoaded', () => {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+  for (const [u, p] of [['https://lean-lang.org/doc/reference/latest/', '../reference/'], ['https://lean-lang.org/learn/', '../']])
+    for (const a of document.querySelectorAll('a[href="' + u + '"]'))
+      a.setAttribute('href', p);
+});
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/main"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference"/></label><span class="number">3.</span> <span class><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="current numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-layer-core" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-layer-core" checked="checked"/></label><span class="number">3.1.</span> <span class><a href="API-Reference/Core/#api-layer-core">Core</a></span></div><table><tr class="numbered"><td class="num">3.1.1.</td><td><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer">Core.Buffer</a></td></tr><tr class="numbered"><td class="num">3.1.2.</td><td><a href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold">Core.CaseFold</a></td></tr><tr class="numbered"><td class="num">3.1.3.</td><td><a href="API-Reference/Core/Ideil___Core___Color/#api-Ideil___Core___Color">Core.Color</a></td></tr><tr class="numbered"><td class="num">3.1.4.</td><td><a href="API-Reference/Core/Ideil___Core___CssColor/#api-Ideil___Core___CssColor">Core.CssColor</a></td></tr><tr class="numbered"><td class="num">3.1.5.</td><td><a href="API-Reference/Core/Ideil___Core___Document/#api-Ideil___Core___Document">Core.Document</a></td></tr><tr class="numbered"><td class="num">3.1.6.</td><td><a href="API-Reference/Core/Ideil___Core___Hex/#api-Ideil___Core___Hex">Core.Hex</a></td></tr><tr class="numbered"><td class="num">3.1.7.</td><td><a href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident">Core.Ident</a></td></tr><tr class="current numbered"><td class="num">3.1.8.</td><td><a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible">Core.Invisible</a></td></tr><tr class="numbered"><td class="num">3.1.9.</td><td><a href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth">Core.JsonDepth</a></td></tr><tr class="numbered"><td class="num">3.1.10.</td><td><a href="API-Reference/Core/Ideil___Core___KeyValue/#api-Ideil___Core___KeyValue">Core.KeyValue</a></td></tr><tr class="numbered"><td class="num">3.1.11.</td><td><a href="API-Reference/Core/Ideil___Core___LineDiff/#api-Ideil___Core___LineDiff">Core.LineDiff</a></td></tr><tr class="numbered"><td class="num">3.1.12.</td><td><a href="API-Reference/Core/Ideil___Core___Num/#api-Ideil___Core___Num">Core.Num</a></td></tr><tr class="numbered"><td class="num">3.1.13.</td><td><a href="API-Reference/Core/Ideil___Core___Path/#api-Ideil___Core___Path">Core.Path</a></td></tr><tr class="numbered"><td class="num">3.1.14.</td><td><a href="API-Reference/Core/Ideil___Core___PathFill/#api-Ideil___Core___PathFill">Core.PathFill</a></td></tr><tr class="numbered"><td class="num">3.1.15.</td><td><a href="API-Reference/Core/Ideil___Core___Regex/#api-Ideil___Core___Regex">Core.Regex</a></td></tr><tr class="numbered"><td class="num">3.1.16.</td><td><a href="API-Reference/Core/Ideil___Core___SaveCheck/#api-Ideil___Core___SaveCheck">Core.SaveCheck</a></td></tr><tr class="numbered"><td class="num">3.1.17.</td><td><a href="API-Reference/Core/Ideil___Core___Text/#api-Ideil___Core___Text">Core.Text</a></td></tr><tr class="numbered"><td class="num">3.1.18.</td><td><a href="API-Reference/Core/Ideil___Core___Undo/#api-Ideil___Core___Undo">Core.Undo</a></td></tr><tr class="numbered"><td class="num">3.1.19.</td><td><a href="API-Reference/Core/Ideil___Core___Url/#api-Ideil___Core___Url">Core.Url</a></td></tr><tr class="numbered"><td class="num">3.1.20.</td><td><a href="API-Reference/Core/Ideil___Core___Version/#api-Ideil___Core___Version">Core.Version</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-Ideil___Core___Invisible" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-Ideil___Core___Invisible" checked="checked"/></label><span class="number">3.1.8.</span> <span class="current"><a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible">Core.Invisible</a></span></div><ol><li><span class="header head-1"><span class="level-num">1.</span> <a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible-types">Types</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi"><code>Kind</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk"><code>Found</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk"><code>Scan</code></a></li><li><span class="header head-1"><span class="level-num">2.</span> <a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible-defs">Definitions</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___kind___"><code>kind?</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isFlagged"><code>isFlagged</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___marker"><code>marker</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___markerOf"><code>markerOf</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___controlShown"><code>controlShown</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isOtherSpace"><code>isOtherSpace</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___spaceMarker"><code>spaceMarker</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___name"><code>name</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___describe"><code>describe</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___mayHold"><code>mayHold</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCount"><code>lineCount</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___countIn"><code>countIn</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___sharedEnds"><code>sharedEnds</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCountAfter"><code>lineCountAfter</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___firstIn___"><code>firstIn?</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___summarize"><code>summarize</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___update"><code>update</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___ofLines"><code>ofLines</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/main">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident" rel="prev" title="3.1.7. Ideil.Core.Ident"><span class="arrow">←</span><span class="where">3.1.7. Ideil.Core.Ident</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth" rel="next" title="3.1.9. Ideil.Core.JsonDepth"><span class="where">3.1.9. Ideil.Core.JsonDepth</span><span class="arrow">→</span></a></nav><section><h1 id="api-Ideil___Core___Invisible">3.1.8. Ideil.Core.Invisible<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Core.Invisible" title="Permalink">🔗</a></span></h1><p><strong>Layer:</strong> <a href="API-Reference/Core/#api-layer-core">Core</a> · <strong>Architecture:</strong> <a href="Architecture/The-Text-Core/#arch-core">The Text Core</a></p><p><strong>Proved properties:</strong>
+<a href="Proved-Properties/Bidirectional-and-invisible-characters/#proved-IdeilProofs___Core___Invisible">Bidirectional and invisible characters</a>:
+<code>controlShown_safe</code>, <code>isFlagged_iff</code>, <code>markerOf_not_flagged</code>;
+<a href="Proved-Properties/Terminal-cells-and-moved-chrome/#proved-IdeilProofs___Term___Screen">Terminal cells and moved chrome</a>: <code>safeChar_safe</code></p><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:1:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:1</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="1">Ideil/Core/Invisible.lean:1</span></div><p><strong>Bidirectional and invisible characters</strong></p><p>Some characters make source text read differently from what the compiler reads ("Trojan Source").
+These are the bidirectional controls, which change the order of the text around them, and the
+invisible format characters, which take no space. IDEiL draws each of them as a visible marker of
+one cell (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>marker</span></code>, in the warning color of the editor). It lists each open file that holds such
+characters in the Problems panel, as <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>editor.unicodeHighlight</span></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>editor.renderControlCharacters</span></code>
+of VS Code do.</p><ul><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>kind?</span></code>: the class of a character.</p><ul><li><p>Bidirectional (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Kind.bidi</span></code>): the <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Bidi_Control</span></code> set of Unicode, that is U+061C, U+200E, U+200F,
+U+202A–U+202E and U+2066–U+2069.</p></li><li><p>Invisible (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Kind.invisible</span></code>): characters that show as nothing (or as a blank) in a name or a
+line of text. Thus, the text reads as a different text. These are the format characters
+U+200B–U+200D, U+2060–U+2064 and U+FEFF, the soft hyphen U+00AD, and the combining grapheme
+joiner U+034F. Also the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, and the Khmer inherent
+vowels U+17B4 and U+17B5. Also the Mongolian free variation selectors and vowel separator
+U+180B–U+180F, and the line and paragraph separators U+2028 and U+2029. Also the deprecated
+format characters U+206A–U+206F, the variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF, and
+the tag characters U+E0000–U+E007F. The variation selectors include the presentation selector of
+an emoji, because two characters can be different by one selector alone.</p></li></ul></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>marker</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>markerOf</span></code>: the glyph that a cell shows in place of the character (<code>⇄</code> for
+bidirectional, <code>▯</code> for invisible). It is one cell wide in all places (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Ideil.Term.charWidth</span></code> gives
+one cell to each such character).</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>controlShown</span></code>: the glyph for a C0 control character or DEL, as <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>editor.renderControlCharacters</span></code>
+of VS Code draws them. It is the picture of the character from the Control Pictures block of
+Unicode (<code>␇</code> for BEL, <code>␛</code> for ESC, <code>␡</code> for DEL). A tab is a blank. Each name and each line of text
+marks this set, the C1 controls and the flagged characters. (See <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Ideil.Term.Screen.safeChar</span></code>, the
+painter of the editor.)</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>isOtherSpace</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>spaceMarker</span></code>: the spaces other than U+0020 that VS Code puts in a box when it
+highlights invisible characters. These are U+00A0, U+2000–U+200A, U+202F, U+205F and U+3000.</p><ul><li><p>A cell shows each of them as a blank of one cell (two for U+3000), which reads as a gap.</p></li><li><p>A text drawn in a proportional font shows each of them as <code>␣</code> (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Ideil.Term.Screen.safeText</span></code>).
+This is the pixel chrome of the GUI, which draws each file name outside the editor: tabs, the
+Explorer, the title, dialogs and search results. In such a font, a hair space or a thin space is
+one point wide, and a name can read as a different name.</p></li></ul></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>describe</span></code>: <code>U+202E RIGHT-TO-LEFT OVERRIDE</code>, for messages.</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Scan</span></code>: the counts for each line of a document, and the summary that the Problems row uses
+(<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Scan.found</span></code>). The scan brings the counts up to date and reads only the lines that changed. It
+keeps the common prefix and suffix of the old and the new line arrays.</p></li></ul><p><strong>References</strong></p><ul><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>docs</span><span class="punctuation operator token" data-binding="kw-occ-«term_/_»-0">/</span><span class="unknown token" data-binding>SECURITY.md</span></code>, finding S-10.</p></li><li><p>N. Boucher and R. Anderson, <em>Trojan Source: Invisible Vulnerabilities</em> (2021).</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>docs</span><span class="punctuation operator token" data-binding="kw-occ-«term_/_»-0">/</span><span class="unknown token" data-binding>design</span><span class="punctuation operator token" data-binding="kw-occ-«term_/_»-0">/</span><span class="unknown token" data-binding>editor</span><span class="punctuation operator token" data-binding="kw-occ-«term_-_»-0">-</span><span class="unknown token" data-binding>buffer.md</span></code>: the marker, the set and the Problems row.</p></li></ul><section><h2 id="api-Ideil___Core___Invisible-types">3.1.8.1. Types<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Core.Invisible-types" title="Permalink">🔗</a></span></h2><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:60:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:60</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="60">Ideil/Core/Invisible.lean:60</span></div><div class="namedocs" id="Ideil___Core___Invisible___Kind___bidi"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Kind.invisible" title="Permalink">🔗</a></span><span class="label">inductive type</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div></pre><div class="text"><p>What a flagged character does.</p><div class="docstring-section" role="group" aria-labelledby="docstring-section-Constructors-next-next-next-next"><p class="docstring-section-label" id="docstring-section-Constructors-next-next-next-next">Constructors</p><div class="constructor"><pre class="name-and-type hl lean"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind.bidi"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind.bidi" data-verso-hover="2341">Ideil.Core.Invisible.Kind.bidi</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a></pre><div class="docs"><p>A bidirectional control: it reorders the text that follows it.</p></div></div><div class="constructor"><pre class="name-and-type hl lean"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind.invisible"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind.invisible" data-verso-hover="2342">Ideil.Core.Invisible.Kind.invisible</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a></pre><div class="docs"><p>An invisible format character: it takes no room.</p></div></div></div></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:311:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:311</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="311">Ideil/Core/Invisible.lean:311</span></div><div class="namedocs" id="Ideil___Core___Invisible___Found___mk"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Found.line" title="Permalink">🔗</a></span><span class="label">structure</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found" data-verso-hover="2343">Ideil.Core.Invisible.Found</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found" data-verso-hover="2343">Ideil.Core.Invisible.Found</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div></pre><div class="text"><p>A document's flagged characters: the total, and the first one's line, column and character.</p><div class="docstring-section" role="group" aria-labelledby="docstring-section-Constructor-next-next-next-next-next-next-next-next"><p class="docstring-section-label" id="docstring-section-Constructor-next-next-next-next-next-next-next-next">Constructor</p><section class="subdocs"><pre class="name-and-type hl lean"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found.mk"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found.mk" data-verso-hover="2344">Ideil.Core.Invisible.Found.mk</span></a></pre><div class="docs"></div></section></div><div class="docstring-section" role="group" aria-labelledby="docstring-section-Fields-next-next-next-next-next-next-next-next"><p class="docstring-section-label" id="docstring-section-Fields-next-next-next-next-next-next-next-next">Fields</p><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found.count" data-verso-hover="2345">count</span> : <span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></pre><div class="docs"><p>Flagged characters in the document.</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found.line" data-verso-hover="2346">line</span> : <span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></pre><div class="docs"><p>The first one's line (0-based).</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found.col" data-verso-hover="2347">col</span> : <span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></pre><div class="docs"><p>The first one's column (0-based, codepoints).</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found.first" data-verso-hover="2348">first</span> : <span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></pre><div class="docs"><p>The first one.</p></div></section></div></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:323:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:323</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="323">Ideil/Core/Invisible.lean:323</span></div><div class="namedocs" id="Ideil___Core___Invisible___Scan___mk"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Scan.counts" title="Permalink">🔗</a></span><span class="label">structure</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span></div></pre><div class="text"><p>The flagged characters of each line of a document, kept up to date by <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>update</span></code>.</p><div class="docstring-section" role="group" aria-labelledby="docstring-section-Constructor-next-next-next-next-next-next-next-next-next"><p class="docstring-section-label" id="docstring-section-Constructor-next-next-next-next-next-next-next-next-next">Constructor</p><section class="subdocs"><pre class="name-and-type hl lean"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan.mk"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.mk" data-verso-hover="2349">Ideil.Core.Invisible.Scan.mk</span></a></pre><div class="docs"></div></section></div><div class="docstring-section" role="group" aria-labelledby="docstring-section-Fields-next-next-next-next-next-next-next-next-next"><p class="docstring-section-label" id="docstring-section-Fields-next-next-next-next-next-next-next-next-next">Fields</p><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.snap" data-verso-hover="2350">snap</span> : <span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span></pre><div class="docs"><p>The lines <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.2384" data-verso-hover="2351">counts</span></code> describes.</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.counts" data-verso-hover="2352">counts</span> : <span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></pre><div class="docs"><p>The number of flagged characters in each line of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.2387" data-verso-hover="285">snap</span></code>. The array is empty when no line has
+one.</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.found" data-verso-hover="2353">found</span> : <span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found" data-verso-hover="2343">Ideil.Core.Invisible.Found</span></a></pre><div class="docs"><p>The summary: <code class="hl lean inline" data-lean-context="docstring-examples"><span class="const token" data-binding="const-Option.none" data-verso-hover="234">none</span></code> when no line holds a flagged character.</p></div></section><section class="subdocs"><pre class="name-and-type hl lean"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.tag" data-verso-hover="2354">tag</span> : <span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></pre><div class="docs"><p>The version number of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.2396" data-verso-hover="285">snap</span></code> that the caller uses (the version of the highlight cache,
+<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>State.refreshInvisible</span></code>). With it, the caller can give the next <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>update</span></code> the change after that
+version. It is <code class="hl lean inline" data-lean-context="docstring-examples"><span class="const token" data-binding="const-Option.none" data-verso-hover="234">none</span></code> when it is not known.</p></div></section></div></div></div></section><section><h2 id="api-Ideil___Core___Invisible-defs">3.1.8.2. Definitions<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Core.Invisible-defs" title="Permalink">🔗</a></span></h2><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:68:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:68</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="68">Ideil/Core/Invisible.lean:68</span></div><div class="namedocs" id="Ideil___Core___Invisible___kind___"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.kind%3F" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___kind___" title="Documentation for Ideil.Core.Invisible.kind?"><span class="const token" data-binding="const-Ideil.Core.Invisible.kind?" data-verso-hover="131">Ideil.Core.Invisible.kind?</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.2963" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___kind___" title="Documentation for Ideil.Core.Invisible.kind?"><span class="const token" data-binding="const-Ideil.Core.Invisible.kind?" data-verso-hover="131">Ideil.Core.Invisible.kind?</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.2963" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a></div></pre><div class="text"><p>The class of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.2961" data-verso-hover="80">c</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="const token" data-binding="const-Option.none" data-verso-hover="234">none</span></code> for every other character.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:82:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:82</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="82">Ideil/Core/Invisible.lean:82</span></div><div class="namedocs" id="Ideil___Core___Invisible___isFlagged"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.isFlagged" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isFlagged" title="Documentation for Ideil.Core.Invisible.isFlagged"><span class="const token" data-binding="const-Ideil.Core.Invisible.isFlagged" data-verso-hover="2355">Ideil.Core.Invisible.isFlagged</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3104" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isFlagged" title="Documentation for Ideil.Core.Invisible.isFlagged"><span class="const token" data-binding="const-Ideil.Core.Invisible.isFlagged" data-verso-hover="2355">Ideil.Core.Invisible.isFlagged</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3104" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div></pre><div class="text"><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3103" data-verso-hover="80">c</span></code> is a bidirectional control or an invisible format character.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:85:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:85</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="85">Ideil/Core/Invisible.lean:85</span></div><div class="namedocs" id="Ideil___Core___Invisible___marker"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.marker" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___marker" title="Documentation for Ideil.Core.Invisible.marker"><span class="const token" data-binding="const-Ideil.Core.Invisible.marker" data-verso-hover="2356">Ideil.Core.Invisible.marker</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>→</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___marker" title="Documentation for Ideil.Core.Invisible.marker"><span class="const token" data-binding="const-Ideil.Core.Invisible.marker" data-verso-hover="2356">Ideil.Core.Invisible.marker</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Kind___bidi" title="Documentation for Ideil.Core.Invisible.Kind"><span class="const token" data-binding="const-Ideil.Core.Invisible.Kind" data-verso-hover="2340">Ideil.Core.Invisible.Kind</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>→</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div></pre><div class="text"><p>The glyph shown for a character of kind <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>k</span></code>.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:90:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:90</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="90">Ideil/Core/Invisible.lean:90</span></div><div class="namedocs" id="Ideil___Core___Invisible___markerOf"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.markerOf" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___markerOf" title="Documentation for Ideil.Core.Invisible.markerOf"><span class="const token" data-binding="const-Ideil.Core.Invisible.markerOf" data-verso-hover="132">Ideil.Core.Invisible.markerOf</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3322" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___markerOf" title="Documentation for Ideil.Core.Invisible.markerOf"><span class="const token" data-binding="const-Ideil.Core.Invisible.markerOf" data-verso-hover="132">Ideil.Core.Invisible.markerOf</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3322" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div></pre><div class="text"><p>The glyph a cell shows for <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3321" data-verso-hover="80">c</span></code>: its marker when it is flagged, else <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3321" data-verso-hover="80">c</span></code> itself.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:102:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:102</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="102">Ideil/Core/Invisible.lean:102</span></div><div class="namedocs" id="Ideil___Core___Invisible___controlShown"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.controlShown" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___controlShown" title="Documentation for Ideil.Core.Invisible.controlShown"><span class="const token" data-binding="const-Ideil.Core.Invisible.controlShown" data-verso-hover="137">Ideil.Core.Invisible.controlShown</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3466" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___controlShown" title="Documentation for Ideil.Core.Invisible.controlShown"><span class="const token" data-binding="const-Ideil.Core.Invisible.controlShown" data-verso-hover="137">Ideil.Core.Invisible.controlShown</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3466" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div></pre><div class="text"><p>The glyph shown for a C0 control character or DEL <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3455" data-verso-hover="80">c</span></code> (and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3455" data-verso-hover="80">c</span></code> itself for all other characters).
+These are the rules, as <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>editor.renderControlCharacters</span></code> of VS Code draws them:</p><ul><li><p>a tab is a blank (it is layout, as in VS Code);</p></li><li><p>DEL is <code>␡</code> (U+2421);</p></li><li><p>each other character is its picture in the Control Pictures block of Unicode, that is U+2400 plus
+its code. These pictures are <code>␀</code> … <code>␟</code>, for example <code>␇</code> for BEL and <code>␛</code> for ESC.</p></li></ul></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:117:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:117</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="117">Ideil/Core/Invisible.lean:117</span></div><div class="namedocs" id="Ideil___Core___Invisible___isOtherSpace"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.isOtherSpace" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isOtherSpace" title="Documentation for Ideil.Core.Invisible.isOtherSpace"><span class="const token" data-binding="const-Ideil.Core.Invisible.isOtherSpace" data-verso-hover="400">Ideil.Core.Invisible.isOtherSpace</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3726" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___isOtherSpace" title="Documentation for Ideil.Core.Invisible.isOtherSpace"><span class="const token" data-binding="const-Ideil.Core.Invisible.isOtherSpace" data-verso-hover="400">Ideil.Core.Invisible.isOtherSpace</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.3726" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div></pre><div class="text"><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.3715" data-verso-hover="80">c</span></code> is a space other than U+0020 that the highlight of invisible characters in VS Code puts in a
+box (its <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>InvisibleCharacters</span></code> table). These spaces are:</p><ul><li><p>the no-break space U+00A0;</p></li><li><p>the spaces U+2000–U+200A (en quad to hair space);</p></li><li><p>the narrow no-break space U+202F;</p></li><li><p>the medium mathematical space U+205F;</p></li><li><p>the ideographic space U+3000.</p></li></ul></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:123:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:123</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="123">Ideil/Core/Invisible.lean:123</span></div><div class="namedocs" id="Ideil___Core___Invisible___spaceMarker"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.spaceMarker" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___spaceMarker" title="Documentation for Ideil.Core.Invisible.spaceMarker"><span class="const token" data-binding="const-Ideil.Core.Invisible.spaceMarker" data-verso-hover="401">Ideil.Core.Invisible.spaceMarker</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___spaceMarker" title="Documentation for Ideil.Core.Invisible.spaceMarker"><span class="const token" data-binding="const-Ideil.Core.Invisible.spaceMarker" data-verso-hover="401">Ideil.Core.Invisible.spaceMarker</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></div></pre><div class="text"><p>The glyph a text drawn in a proportional font shows for a space of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>isOtherSpace</span></code>: <code>␣</code>
+(U+2423 OPEN BOX, the visible space).</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:126:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:126</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="126">Ideil/Core/Invisible.lean:126</span></div><div class="namedocs" id="Ideil___Core___Invisible___name"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.name" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___name" title="Documentation for Ideil.Core.Invisible.name"><span class="const token" data-binding="const-Ideil.Core.Invisible.name" data-verso-hover="2357">Ideil.Core.Invisible.name</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4058" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___name" title="Documentation for Ideil.Core.Invisible.name"><span class="const token" data-binding="const-Ideil.Core.Invisible.name" data-verso-hover="2357">Ideil.Core.Invisible.name</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4058" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span></div></pre><div class="text"><p>The Unicode name of a flagged character (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="literal string token" data-binding data-verso-hover="77">""</span></code> for any other).</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:172:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:172</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="172">Ideil/Core/Invisible.lean:172</span></div><div class="namedocs" id="Ideil___Core___Invisible___describe"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.describe" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___describe" title="Documentation for Ideil.Core.Invisible.describe"><span class="const token" data-binding="const-Ideil.Core.Invisible.describe" data-verso-hover="2358">Ideil.Core.Invisible.describe</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4357" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___describe" title="Documentation for Ideil.Core.Invisible.describe"><span class="const token" data-binding="const-Ideil.Core.Invisible.describe" data-verso-hover="2358">Ideil.Core.Invisible.describe</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4357" data-verso-hover="80">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span></div></pre><div class="text"><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>U</span><span class="punctuation operator token" data-binding="kw-occ-«term_+_»-0">+</span><span class="unknown token" data-binding>XXXX</span></code> (at least four upper-case digits) and the name: <code>U+202E RIGHT-TO-LEFT OVERRIDE</code>.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:232:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:232</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="232">Ideil/Core/Invisible.lean:232</span></div><div class="namedocs" id="Ideil___Core___Invisible___mayHold"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.mayHold" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___mayHold" title="Documentation for Ideil.Core.Invisible.mayHold"><span class="const token" data-binding="const-Ideil.Core.Invisible.mayHold" data-verso-hover="136">Ideil.Core.Invisible.mayHold</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4644" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___mayHold" title="Documentation for Ideil.Core.Invisible.mayHold"><span class="const token" data-binding="const-Ideil.Core.Invisible.mayHold" data-verso-hover="136">Ideil.Core.Invisible.mayHold</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.4644" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool" data-verso-hover="2156">Bool</span></div></pre><div class="text"><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.4473" data-verso-hover="32">line</span></code> holds a flagged character. The function reads the UTF-8 bytes of the line and looks for
+these encodings:</p><ul><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>C2</span><span class="inter-text"> </span><span class="unknown token" data-binding>AD</span></code> U+00AD, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>CD</span><span class="inter-text"> </span><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>F</span></code> U+034F, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>D8</span><span class="inter-text"> </span><span class="literal number token" data-binding>9</span><span class="unknown token" data-binding>C</span></code> U+061C;</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E1</span><span class="inter-text"> </span><span class="literal number token" data-binding>85</span><span class="inter-text"> </span><span class="literal number token" data-binding>9</span><span class="unknown token" data-binding>F</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E1</span><span class="inter-text"> </span><span class="literal number token" data-binding>85</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span></code>, <code>E1 9E B4</code>, <code>E1 9E B5</code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E1</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span><span class="inter-text"> </span><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>B</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>F</span></code>;</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E2</span><span class="inter-text"> </span><span class="literal number token" data-binding>80</span><span class="inter-text"> </span><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>B</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>F</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E2</span><span class="inter-text"> </span><span class="literal number token" data-binding>80</span><span class="inter-text"> </span><span class="unknown token" data-binding>A8</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>AE</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E2</span><span class="inter-text"> </span><span class="literal number token" data-binding>81</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>A4</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E2</span><span class="inter-text"> </span><span class="literal number token" data-binding>81</span><span class="inter-text"> </span><span class="unknown token" data-binding>A6</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>AF</span></code>;</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>E3</span><span class="inter-text"> </span><span class="literal number token" data-binding>85</span><span class="inter-text"> </span><span class="unknown token" data-binding>A4</span></code> U+3164;</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>EF</span><span class="inter-text"> </span><span class="unknown token" data-binding>BB</span><span class="inter-text"> </span><span class="unknown token" data-binding>BF</span></code> U+FEFF, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>EF</span><span class="inter-text"> </span><span class="unknown token" data-binding>BE</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span></code> U+FFA0, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>EF</span><span class="inter-text"> </span><span class="unknown token" data-binding>B8</span><span class="inter-text"> </span><span class="literal number token" data-binding>80</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="literal number token" data-binding>8</span><span class="unknown token" data-binding>F</span></code> (the variation selectors);</p></li><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>F3</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span><span class="inter-text"> </span><span class="literal number token" data-binding>80</span></code>, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>F3</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span><span class="inter-text"> </span><span class="literal number token" data-binding>81</span></code> (the tags), <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>F3</span><span class="inter-text"> </span><span class="unknown token" data-binding>A0</span><span class="inter-text"> </span><span class="literal number token" data-binding>84</span></code>–<code class="hl lean inline" data-lean-context="docstring-examples"><span class="literal number token" data-binding data-verso-hover="63">87</span></code> (the supplementary variation selectors).</p></li></ul><p>The function is a loop over the bytes with no allocation. Thus, a line without such a character
+costs one pass over its bytes. Almost all lines have none, also lines with Unicode notation. Each
+flagged character is outside ASCII. Thus, an ASCII line holds none, and the function does not read
+it at all. (A line is ASCII when its codepoint count, a stored number, is equal to its byte count.)</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:236:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:236</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="236">Ideil/Core/Invisible.lean:236</span></div><div class="namedocs" id="Ideil___Core___Invisible___lineCount"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.lineCount" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCount" title="Documentation for Ideil.Core.Invisible.lineCount"><span class="const token" data-binding="const-Ideil.Core.Invisible.lineCount" data-verso-hover="2359">Ideil.Core.Invisible.lineCount</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5292" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCount" title="Documentation for Ideil.Core.Invisible.lineCount"><span class="const token" data-binding="const-Ideil.Core.Invisible.lineCount" data-verso-hover="2359">Ideil.Core.Invisible.lineCount</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5292" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div></pre><div class="text"><p>How many flagged characters <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5291" data-verso-hover="32">line</span></code> holds.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:242:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:242</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="242">Ideil/Core/Invisible.lean:242</span></div><div class="namedocs" id="Ideil___Core___Invisible___countIn"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.countIn" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___countIn" title="Documentation for Ideil.Core.Invisible.countIn"><span class="const token" data-binding="const-Ideil.Core.Invisible.countIn" data-verso-hover="2360">Ideil.Core.Invisible.countIn</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5419" data-verso-hover="32">s</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5420" data-verso-hover="63">lo</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.5421" data-verso-hover="63">hi</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___countIn" title="Documentation for Ideil.Core.Invisible.countIn"><span class="const token" data-binding="const-Ideil.Core.Invisible.countIn" data-verso-hover="2360">Ideil.Core.Invisible.countIn</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5419" data-verso-hover="32">s</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5420" data-verso-hover="63">lo</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.5421" data-verso-hover="63">hi</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div></pre><div class="text"><p>The number of flagged characters in the bytes <code class="hl lean inline" data-lean-context="docstring-examples"><span class="punctuation bracket token" data-binding>[</span><span class="unknown token" data-binding>lo</span><span class="punctuation separator token" data-binding>,</span><span class="inter-text"> </span><span class="unknown token" data-binding>hi</span><span class="punctuation bracket token" data-binding>)</span></code> of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5407" data-verso-hover="32">s</span></code>. <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5408" data-verso-hover="63">lo</span></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5409" data-verso-hover="63">hi</span></code> must be at
+character boundaries. If one of them is not, the function counts all of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5407" data-verso-hover="32">s</span></code>. It reads the bytes
+first as <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>mayHold</span></code> reads them, and it reads the characters only when one of them can be there.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:282:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:282</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="282">Ideil/Core/Invisible.lean:282</span></div><div class="namedocs" id="Ideil___Core___Invisible___sharedEnds"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.sharedEnds" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___sharedEnds" title="Documentation for Ideil.Core.Invisible.sharedEnds"><span class="const token" data-binding="const-Ideil.Core.Invisible.sharedEnds" data-verso-hover="2361">Ideil.Core.Invisible.sharedEnds</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5913" data-verso-hover="32">o</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.5914" data-verso-hover="32">w</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___sharedEnds" title="Documentation for Ideil.Core.Invisible.sharedEnds"><span class="const token" data-binding="const-Ideil.Core.Invisible.sharedEnds" data-verso-hover="2361">Ideil.Core.Invisible.sharedEnds</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.5913" data-verso-hover="32">o</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.5914" data-verso-hover="32">w</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div></pre><div class="text"><p>The bytes that line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5686" data-verso-hover="32">o</span></code> and line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5687" data-verso-hover="32">w</span></code> share at their start and at their end. The result cuts each
+line into three parts at character boundaries. The result is <code class="hl lean inline" data-lean-context="docstring-examples"><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.hygienicLParen-0">(</span><span class="unknown token" data-binding>p</span><span class="punctuation separator token" data-binding="kw-occ-Lean.Parser.Term.tuple-0">,</span><span class="inter-text"> </span><span class="unknown token" data-binding>q</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.tuple-0">)</span></code>. <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5686" data-verso-hover="32">o</span></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.5687" data-verso-hover="32">w</span></code> agree on their
+first <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>p</span></code> bytes and on their last <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>q</span></code> bytes, and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>p</span><span class="inter-text"> </span><span class="punctuation operator token" data-binding="kw-occ-«term_+_»-0">+</span><span class="inter-text"> </span><span class="unknown token" data-binding>q</span></code> is at most the size of each line. After an
+edit in a line, these two parts hold all of the line except the edited part.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:296:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:296</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="296">Ideil/Core/Invisible.lean:296</span></div><div class="namedocs" id="Ideil___Core___Invisible___lineCountAfter"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.lineCountAfter" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCountAfter" title="Documentation for Ideil.Core.Invisible.lineCountAfter"><span class="const token" data-binding="const-Ideil.Core.Invisible.lineCountAfter" data-verso-hover="135">Ideil.Core.Invisible.lineCountAfter</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6221" data-verso-hover="32">o</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.6222" data-verso-hover="32">w</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6223" data-verso-hover="63">co</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___lineCountAfter" title="Documentation for Ideil.Core.Invisible.lineCountAfter"><span class="const token" data-binding="const-Ideil.Core.Invisible.lineCountAfter" data-verso-hover="135">Ideil.Core.Invisible.lineCountAfter</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6221" data-verso-hover="32">o</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.6222" data-verso-hover="32">w</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6223" data-verso-hover="63">co</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span></div></pre><div class="text"><p>The number of flagged characters in line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6210" data-verso-hover="32">w</span></code>, calculated from <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6211" data-verso-hover="63">co</span></code>, the number in line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6209" data-verso-hover="32">o</span></code>. The
+characters in the shared start and end of the two lines (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>sharedEnds</span></code>) count the same in both lines.
+Thus, the function reads only the part between them in each line (in <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6209" data-verso-hover="32">o</span></code> only when <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6211" data-verso-hover="63">co</span></code> is not 0).
+An edit of a long line then costs a comparison of its bytes at memory speed and a read of the edited
+part. It does not cost a read of each character.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:303:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:303</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="303">Ideil/Core/Invisible.lean:303</span></div><div class="namedocs" id="Ideil___Core___Invisible___firstIn___"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.firstIn%3F" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___firstIn___" title="Documentation for Ideil.Core.Invisible.firstIn?"><span class="const token" data-binding="const-Ideil.Core.Invisible.firstIn?" data-verso-hover="2362">Ideil.Core.Invisible.firstIn?</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6488" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">(</span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">)</span></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___firstIn___" title="Documentation for Ideil.Core.Invisible.firstIn?"><span class="const token" data-binding="const-Ideil.Core.Invisible.firstIn?" data-verso-hover="2362">Ideil.Core.Invisible.firstIn?</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6488" data-verso-hover="32">line</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">(</span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">)</span></div></pre><div class="text"><p>The column (in codepoints) and the character of the first flagged character of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6487" data-verso-hover="32">line</span></code>.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:341:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:341</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="341">Ideil/Core/Invisible.lean:341</span></div><div class="namedocs" id="Ideil___Core___Invisible___Scan___summarize"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Scan.summarize" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___summarize" title="Documentation for Ideil.Core.Invisible.Scan.summarize"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.summarize" data-verso-hover="2363">Ideil.Core.Invisible.Scan.summarize</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6645" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6646" data-verso-hover="2351">counts</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found" data-verso-hover="2343">Ideil.Core.Invisible.Found</span></a></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___summarize" title="Documentation for Ideil.Core.Invisible.Scan.summarize"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.summarize" data-verso-hover="2363">Ideil.Core.Invisible.Scan.summarize</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6645" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6646" data-verso-hover="2351">counts</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Found___mk" title="Documentation for Ideil.Core.Invisible.Found"><span class="const token" data-binding="const-Ideil.Core.Invisible.Found" data-verso-hover="2343">Ideil.Core.Invisible.Found</span></a></div></pre><div class="text"><p>The summary of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6644" data-verso-hover="2351">counts</span></code> over <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6643" data-verso-hover="285">lines</span></code> (the first line with a hit is read again for its
+column).</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:374:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:374</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="374">Ideil/Core/Invisible.lean:374</span></div><div class="namedocs" id="Ideil___Core___Invisible___Scan___update"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Scan.update" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___update" title="Documentation for Ideil.Core.Invisible.Scan.update"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.update" data-verso-hover="1518">Ideil.Core.Invisible.Scan.update</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6881" data-verso-hover="2364">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6882" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6884" data-verso-hover="2365">diff?</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___LineDiff/#Ideil___Core___LineDiff___mk" title="Documentation for Ideil.Core.LineDiff"><span class="const token" data-binding="const-Ideil.Core.LineDiff" data-verso-hover="72">Ideil.Core.LineDiff</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option.none" data-verso-hover="234">none</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___update" title="Documentation for Ideil.Core.Invisible.Scan.update"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.update" data-verso-hover="1518">Ideil.Core.Invisible.Scan.update</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6881" data-verso-hover="2364">c</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6882" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.6884" data-verso-hover="2365">diff?</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___LineDiff/#Ideil___Core___LineDiff___mk" title="Documentation for Ideil.Core.LineDiff"><span class="const token" data-binding="const-Ideil.Core.LineDiff" data-verso-hover="72">Ideil.Core.LineDiff</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>:=</span><span class="inter-text">
+    </span><span class="const token" data-binding="const-Option.none" data-verso-hover="234">none</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a></div></pre><div class="text"><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6833" data-verso-hover="2364">c</span></code> brought up to date with <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6834" data-verso-hover="285">lines</span></code>.</p><ul><li><p>The function does not read again the lines before the first changed line and after the last
+changed line. Equal strings compare by pointer first, so a document that did not change costs one
+comparison for each line.</p></li><li><p>The function reads the lines between them. If the number of lines did not change, it counts each
+line from the line that it replaced (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>lineCountAfter</span></code>). Thus, an edit in a very long line reads
+the edited part and compares the remaining bytes at memory speed.</p></li><li><p>A document without flagged characters (almost all documents) keeps no counts for each line. Thus,
+an edit costs the comparisons and the changed lines.</p></li><li><p>If the document has flagged characters, the function replaces the counts of the changed lines and
+updates the summary from them. It does not do this if the first flagged character was in or after
+the changed lines.</p></li></ul><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6850" data-verso-hover="2365">diff?</span></code>, when it is given, is the change from <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6848" data-verso-hover="2364">c</span><span class="built-in delim token" data-binding>.</span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan.snap"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.snap" data-verso-hover="2366">snap</span></a></code> to <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6849" data-verso-hover="285">lines</span></code> (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>LineDiff</span></code>). Then the function
+compares no line at all.</p><p>The scan always ends with <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.6861" data-verso-hover="285">lines</span></code> itself as its <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>snap</span></code>. This is also true when the text did not
+change (the same lines as different strings, or a file loaded again with the same text). Thus, the
+caller can tell with one pointer comparison that the scan is up to date (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>State.refreshInvisible</span></code>).</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Invisible.lean:407:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Invisible.lean:407</a><span class="ideil-src-text" data-path="Ideil/Core/Invisible.lean" data-line="407">Ideil/Core/Invisible.lean:407</span></div><div class="namedocs" id="Ideil___Core___Invisible___Scan___ofLines"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Invisible.Scan.ofLines" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___ofLines" title="Documentation for Ideil.Core.Invisible.Scan.ofLines"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.ofLines" data-verso-hover="2367">Ideil.Core.Invisible.Scan.ofLines</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.7386" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___ofLines" title="Documentation for Ideil.Core.Invisible.Scan.ofLines"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan.ofLines" data-verso-hover="2367">Ideil.Core.Invisible.Scan.ofLines</span></a><span class="inter-text">
+  </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.7386" data-verso-hover="285">lines</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-String" data-verso-hover="201">String</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
+  </span><a href="API-Reference/Core/Ideil___Core___Invisible/#Ideil___Core___Invisible___Scan___mk" title="Documentation for Ideil.Core.Invisible.Scan"><span class="const token" data-binding="const-Ideil.Core.Invisible.Scan" data-verso-hover="134">Ideil.Core.Invisible.Scan</span></a></div></pre><div class="text"><p>The scan of <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.7385" data-verso-hover="285">lines</span></code> from nothing.</p></div></div></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->development build, not stamped<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident" rel="prev" title="3.1.7. Ideil.Core.Ident"><span class="arrow">←</span><span class="where">3.1.7. Ideil.Core.Ident</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth" rel="next" title="3.1.9. Ideil.Core.JsonDepth"><span class="where">3.1.9. Ideil.Core.JsonDepth</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

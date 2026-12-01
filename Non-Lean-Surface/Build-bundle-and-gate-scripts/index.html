@@ -1,0 +1,2667 @@
+<!DOCTYPE html>
+<html><head><script>(function(){
+  const {protocol:proto, host:hostName, pathname:path, search:srch, hash:hsh} = window.location;
+  if (!(path.endsWith("/") || path.endsWith(".html"))) {
+    window.location.replace(`${proto}//${hostName}${path}/${srch}${hsh}`);
+  }
+})()</script><script>// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved table-of-contents width before the first paint.
+//
+// This is a tiny inline counterpart to toc-resize.js: it runs in the page head so that
+// returning desktop readers do not see the default width flash to their saved width.
+// It only records the width in the --verso-toc-user-width custom property; the
+// stylesheet clamps it and ignores it on mobile, and toc-resize.js then takes over the
+// interactive resizing. Keep the storage key in sync with toc-resize.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-toc-width");
+        // Parse to a number (as toc-resize.js does) and write that back, so a stored
+        // value with stray whitespace becomes a valid length rather than `" 420 px"`.
+        const width = saved === null ? NaN : Number(saved);
+        if (Number.isFinite(width)) {
+            document.documentElement.style.setProperty("--verso-toc-user-width", `${width}px`);
+        }
+    } catch (_) {
+        // Leave the default width in place when local storage is unavailable.
+    }
+})();
+</script><script>/**
+ * Copyright (c) 2026 Lean FRO LLC. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Author: Eric Vergo
+ */
+
+// Enable TypeScript checking.
+// @ts-check
+
+// Applies a saved color theme before the first paint.
+//
+// This is the inline counterpart to theme-toggle.js: it runs in the page head so that a reader
+// who chose a theme does not see the page flash in the system's theme first. A saved choice of
+// "light" or "dark" becomes the root element's data-theme attribute; without one, the stylesheet
+// follows the system's color scheme. Keep the storage key in sync with theme-toggle.js.
+
+(function () {
+    try {
+        const saved = localStorage.getItem("verso-theme");
+        if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+        }
+    } catch (_) {
+        // Follow the system's color scheme when local storage is unavailable.
+    }
+})();
+</script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Build, bundle and gate scripts</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/pilean-explorer.js" defer="defer"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #7b8190);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
+</style><style>
+
+.hl.lean {
+  white-space: pre;
+  font-weight: normal;
+  font-style: normal;
+  font-size: inherit;
+}
+
+.hl.lean .keyword {
+  color: var(--verso-code-keyword-color,);
+  font-weight: var(--verso-code-keyword-weight, bold);
+  font-style: var(--verso-code-keyword-style, normal);
+  font-family: var(--verso-code-keyword-font-family,);
+}
+
+.hl.lean .const {
+  color: var(--verso-code-const-color,);
+  font-weight: var(--verso-code-const-weight, normal);
+  font-style: var(--verso-code-const-style, normal);
+  font-family: var(--verso-code-const-font-family,);
+}
+
+.hl.lean .var {
+  color: var(--verso-code-var-color,);
+  font-weight: var(--verso-code-var-weight, normal);
+  font-style: var(--verso-code-var-style, italic);
+  font-family: var(--verso-code-var-font-family,);
+
+  position: relative;
+}
+
+.hl.lean .literal, .hl.lean .unknown {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+/* These lexically-classified token kinds default to the `.unknown` appearance. The rule follows
+   `.const` so it wins for the `anon-ctor` tokens, which also carry the `const` class. */
+.hl.lean .anon-ctor,
+.hl.lean .number,
+.hl.lean .char,
+.hl.lean .comment,
+.hl.lean .punctuation,
+.hl.lean .delim,
+.hl.lean .wildcard {
+  color: var(--verso-code-color,);
+  font-weight: normal;
+  font-style: normal;
+  font-family: var(--verso-code-font-family,);
+}
+
+.hover-container {
+  width: 0;
+  height: 0;
+  position: relative;
+  display: inline;
+}
+
+.hl.lean a {
+  color: inherit;
+  text-decoration: currentcolor underline dotted;
+}
+
+.hl.lean a:hover {
+  text-decoration: currentcolor underline solid;
+}
+
+/* Links inside tooltips show their underline only when hovered. */
+.tippy-box .hl.lean a {
+  text-decoration: none;
+}
+
+.hl.lean .hover-info {
+  white-space: normal;
+}
+
+.hl.lean .token .hover-info {
+  display: none;
+  position: absolute;
+  color: var(--verso-tooltip-color, black);
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 300;
+}
+
+.hl.lean .hover-info.messages {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 0 0.5rem 0 0;
+  display: block;
+}
+
+.hl.lean .hover-info code {
+  white-space: pre-wrap;
+  background: none;
+}
+
+.hl.lean .hover-info code:not(.verso-message) {
+  color: var(--verso-tooltip-color, black);
+}
+
+.hl.lean .hover-info.messages > code {
+  padding: 0.5rem;
+  display: block;
+  width: fit-content;
+}
+
+.hl.lean .hover-info.messages > code:only-child {
+  margin: 0;
+}
+
+.hl.lean .hover-info.messages > code {
+  margin: 0.1rem;
+}
+
+.hl.lean .hover-info.messages > code:not(:first-child) {
+  margin-top: 0rem;
+}
+
+.hl.lean {
+}
+
+.hl.lean.block {
+  display: block;
+}
+
+.hl.lean.inline {
+  display: inline;
+  white-space: pre-wrap;
+}
+
+.hl.lean * {
+}
+
+.hl.lean .token {
+  transition: all 0.25s; /* Slight fade for highlights */
+}
+
+@media (hover: hover) {
+  /* Hovered content nested in a collapsed tactic region keeps its plain background: the
+     region's proof state is the tooltip that appears there, and its label is what
+     highlights. `:where` keeps the exclusion out of the specificity computation. */
+  .hl.lean .token.binding-hl,
+  .hl.lean :is(.literal, .token.typed, .token[data-verso-hover]):hover:not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+    border-radius: 2px;
+    transition: none;
+  }
+
+  /* Within a hovered message span, token hover backgrounds are removed so the span's own
+     hover background shows across the whole span. The exception is a hovered documented
+     token, which keeps its background because its tooltip is the one shown. */
+  .hl.lean .has-info:hover .token.binding-hl:not(:hover),
+  .hl.lean .has-info:hover .token.binding-hl:not([data-verso-hover]),
+  .hl.lean .has-info:hover .literal:hover:not([data-verso-hover]),
+  .hl.lean .has-info:hover .token.typed:hover:not([data-verso-hover]) {
+    background-color: transparent;
+  }
+}
+
+
+.hl.lean .has-info .token:not(.tactic-state):not(.tactic-state *), .hl.lean .has-info .inter-text:not(.tactic-state):not(.tactic-state *) {
+  text-decoration-style: wavy;
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-decoration-skip-ink: none;
+}
+
+/*
+The underline color comes from the nearest enclosing message span: each severity's span rule
+sets `--verso--region-indicator-color`, which inherits, so a region nested inside one of
+another severity keeps its own indicator color.
+*/
+.hl.lean .has-info :not(.tactic-state):not(.tactic-state *) {
+  text-decoration-color: var(--verso--region-indicator-color);
+}
+
+.hl.lean .has-info .hover-info {
+  display: none;
+  position: absolute;
+  transform: translate(0.25rem, 0.3rem);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+  padding: 0.5rem;
+  z-index: 400;
+  text-align: left;
+}
+
+.hl.lean .has-info.error {
+  --verso--region-indicator-color: var(--verso-error-indicator-color, #ff0000);
+  --verso--region-hover-color: var(--verso-code-error-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-error-hover-bg-color, #ffb3b3);
+  color: var(--verso-code-error-color, currentcolor);
+  background-color: var(--verso-code-error-bg-color, transparent);
+}
+
+/*
+The hover highlight follows the tooltip: a message span highlights only when its own tooltip
+is the one that appears. When a hovered nested message span, a hovered documented token, or
+a hovered collapsed tactic label shows its own tooltip instead, the message span does not
+highlight. A span nested in a collapsed tactic region likewise stays plain, because hovering
+it shows the region's proof state; `:where` keeps that exclusion out of the specificity
+computation.
+
+The hover colors come from `--verso--region-hover-color` and `--verso--region-hover-bg-color`,
+which each severity's span rule sets. This keeps the hover conditions in this one rule, and
+because the properties inherit, a region nested inside one of another severity keeps its own
+hover colors.
+*/
+@media (hover: hover) {
+  .hl.lean .has-info:hover:not(:has(.has-info:hover)):not(:has([data-verso-hover]:hover)):not(:has(.tactic > label:hover + .tactic-toggle:not(:checked))):not(:where(.tactic:has(> .tactic-toggle:not(:checked)) > label *)) {
+    color: var(--verso--region-hover-color, currentcolor);
+    background-color: var(--verso--region-hover-bg-color, transparent);
+  }
+}
+
+.hl.lean .hover-info.messages > code.error {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+
+/*
+A tooltip that shows only messages of the box's own severity leaves severity styling to the
+box itself. When messages of several severities share the tooltip, or a `mixed` tooltip
+combines messages with other content (such as documentation), each message keeps its
+severity accent to distinguish them.
+*/
+.tippy-box .hl.lean.mixed > .hover-info.messages {
+  margin-bottom: 0.5rem;
+}
+
+.tippy-box[data-theme~='error'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.warning)):not(:has(> code.information)) > code.error {
+  background: none;
+  border: none;
+}
+
+.error .verso-message, .error .verso-message .token, .error .verso-message label {
+  color: var(--verso-message-error-color, #cc0000);
+}
+
+.error .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-error-color, #cc0000) !important;
+}
+
+.hl.lean .has-info.warning {
+  --verso--region-indicator-color: var(--verso-warning-indicator-color, #e7a71d);
+  --verso--region-hover-color: var(--verso-code-warning-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-warning-hover-bg-color, #ffd580);
+  color: var(--verso-code-warning-color, currentcolor);
+  background-color: var(--verso-code-warning-bg-color, transparent);
+}
+
+.hl.lean .hover-info.messages > code.warning {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+
+.lean-output {
+  border-left: 0.2em solid transparent;
+  padding: 0 0 0 0.5em;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.lean-output.error {
+  border-color: var(--verso-output-error-color, var(--verso-error-indicator-color, #ff0000));
+}
+
+.lean-output.information {
+  border-color: var(--verso-output-info-color, var(--verso-info-indicator-color, #4777ff));
+}
+
+.lean-output.warning {
+  border-color: var(--verso-output-warning-color, var(--verso-warning-indicator-color, #e7a71d));
+}
+
+.tippy-box[data-theme~='warning'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.information)) > code.warning {
+  background: none;
+  border: none;
+}
+
+.warning .verso-message, .warning .verso-message .token, .warning .verso-message label {
+  color: var(--verso-message-warning-color, currentcolor);
+}
+
+.warning .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-warning-color, currentcolor) !important;
+}
+
+
+.hl.lean .has-info.information {
+  --verso--region-indicator-color: var(--verso-info-indicator-color, #4777ff);
+  --verso--region-hover-color: var(--verso-code-info-hover-color, currentcolor);
+  --verso--region-hover-bg-color: var(--verso-code-info-hover-bg-color, #4777ff);
+  color: var(--verso-code-info-color, currentcolor);
+  background-color: var(--verso-code-info-bg-color, transparent);
+}
+
+
+.hl.lean .hover-info.messages > code.information {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  border-left: 0.2rem solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+
+.tippy-box[data-theme~='info'] .hl.lean:not(.mixed) .hover-info.messages:not(:has(> code.error)):not(:has(> code.warning)) > code.information {
+  background: none;
+  border: none;
+}
+
+.information .verso-message, .information .verso-message .token, .information .verso-message label {
+  color: var(--verso-message-info-color, currentcolor);
+}
+
+.information .verso-message .case-label:has(input[type="checkbox"])::before {
+  background-color: var(--verso-message-info-color, currentcolor) !important;
+}
+
+.hl.lean div.docstring {
+  font-family: var(--verso-text-font-family, sans-serif);
+  white-space: normal;
+  max-width: calc(min(40rem, 90vw));
+  width: max-content;
+}
+
+.hl.lean div.docstring > :last-child {
+  margin-bottom: 0;
+}
+
+.hl.lean div.docstring > :first-child {
+  margin-top: 0;
+}
+
+.hl.lean .hover-info .sep {
+  display: block;
+  width: auto;
+  margin-left: 1rem;
+  margin-right: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  height: 1px;
+  border-top: 1px solid var(--verso-tooltip-separator-color, #ccc);
+}
+
+.hl.lean code {
+  font-family: var(--verso-code-font-family);
+}
+
+.hl.lean .tactic-state {
+  display: none;
+  position: relative;
+  width: fit-content;
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+  border-radius: 0.1rem;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  color: var(--verso-tactic-state-color, black);
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+.hl.lean.popup .tactic-state {
+  position: static;
+  display: block;
+  width: auto;
+  border: none;
+  padding: 0.5rem;
+  font-family: sans-serif;
+  background-color: var(--verso-tactic-state-bg-color, white);
+}
+
+
+.hl.lean .tactic {
+  position: relative;
+  display: inline;
+  vertical-align: top;
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.hl.lean .tactic:has(> .tactic-toggle:checked) {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+}
+
+.hl.lean .tactic-toggle:checked ~ .tactic-state {
+  display: inline-block;
+  vertical-align: top;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hl.lean .tactic > label {
+  position: relative;
+  grid-row: 1;
+  display: inline;
+}
+
+@media (hover: hover) {
+  /* Highlight a region on hover only when its own toggle is unchecked, and only the innermost
+     hovered region: `label:hover` bubbles to ancestor labels, so suppress the highlight on a region
+     whose label contains a more deeply nested hovered tactic label. The region's proof state is the
+     tooltip for everything else in its label, so the label keeps its highlight while any of that
+     content is hovered. */
+  .hl.lean .tactic:has(> .tactic-toggle:not(:checked)) > label:hover:not(:has(.tactic > label:hover)) {
+    background-color: var(--verso-code-hover-bg-color, #eeeeee);
+  }
+}
+
+.hl.lean .tactic-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .tactic > label::after {
+  content: "";
+  border: 1px solid var(--verso-tactic-toggle-color, #bbbbbb);
+  /* These need to be em, not rem, to scale with the font */
+  border-radius: 1em;
+  height: 0.25em;
+  vertical-align: middle;
+  width: 0.6em;
+  margin-left: 0.1em;
+  margin-right: 0.1em;
+  display: inline-block;
+  transition: all 0.5s;
+}
+
+/*
+@media (hover: hover) {
+  .hl.lean .tactic > label:hover::after {
+    border: 1px solid #aaaaaa;
+    background-color: #aaaaaa;
+    transition: all 0.5s;
+  }
+}
+*/
+
+.hl.lean .tactic > label:has(+ .tactic-toggle:checked)::after {
+  border: 1px solid var(--verso-tactic-toggle-checked-color, #999999);
+  background-color: var(--verso-tactic-toggle-checked-color, #999999);
+  transition: all 0.5s;
+}
+
+.hl.lean .tactic-state .goal + .goal {
+  margin-top: 1.5em;
+}
+
+/*
+Some CSS frameworks customize details/summary in ways not compatible with Verso's output.
+*/
+
+.hl.lean details {
+  display: block !important;
+  margin: 0;
+}
+
+.hl.lean details summary {
+  display: list-item !important;
+  margin: 0;
+}
+
+.hl.lean details summary:focus {
+  outline: none;
+  outline-offset: none;
+  color: inherit;
+}
+
+.hl.lean ul > li {
+  margin-bottom: 0;
+}
+
+.hl.lean details summary::marker {
+  display: inline !important;
+}
+
+.hl.lean details > summary:first-of-type {
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
+}
+
+.hl.lean details[open] > summary:first-of-type {
+  list-style-type: disclosure-open;
+}
+
+.hl.lean details summary::before, .hl.lean details summary::after {
+  content: "" !important;
+  background: none;
+  display: none;
+}
+
+.hl.lean .tactic-state summary {
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: -0.5em;
+}
+
+.hl.lean .tactic-state details {
+  /* These need to be em, not rem, to scale with the font */
+  padding-left: 0.5em;
+}
+
+.hl.lean .case-label {
+  display: block;
+  position: relative;
+}
+
+.hl.lean .case-label input[type="checkbox"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  height: 0;
+  width: 0;
+  z-index: -10;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"])::before {
+  display: inline-block;
+  background-color: currentcolor;
+  content: ' ';
+  transition: ease 0.2s;
+  margin-right: 0.7em;
+  clip-path: polygon(100% 0, 0 0, 50% 100%);
+  width: 0.6em;
+  height: 0.6em;
+  vertical-align: middle;
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:not(:checked))::before {
+  transform: rotate(-90deg);
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]) {
+
+}
+
+.hl.lean .case-label:has(input[type="checkbox"]:checked) {
+
+}
+
+
+.hl.lean .labeled-case > :not(:first-child) {
+  max-height: 0px;
+  display: block;
+  overflow: hidden;
+  transition: max-height 0.1s ease-in;
+  /* These need to be em, not rem, to scale with the font */
+  margin-left: 0.5em;
+  margin-top: 0.1em;
+}
+
+.hl.lean .labeled-case:has(.case-label input[type="checkbox"]:checked) > :not(:first-child) {
+  max-height: 100%;
+}
+
+
+.hl.lean .goal-name::before {
+  font-style: normal;
+  content: "case ";
+}
+
+.hl.lean .goal-name {
+  font-style: italic;
+  font-family: var(--verso-code-font-family);
+  color: inherit;
+}
+
+.hl.lean .hypotheses {
+  display: table;
+}
+
+.hl.lean .hypothesis {
+  display: table-row;
+}
+
+.hl.lean .hypothesis > * {
+  display: table-cell;
+}
+
+
+.hl.lean .hypotheses .colon {
+  text-align: center;
+  /* This needs to be em, not rem, to scale with the font */
+  min-width: 1em;
+}
+
+.hl.lean .hypotheses .name {
+  text-align: right;
+}
+
+.hl.lean .hypotheses .name,
+.hl.lean .hypotheses .type,
+.hl.lean .conclusion .type {
+  font-family: var(--verso-code-font-family);
+}
+
+.tippy-box {
+  /* Without these, mobile Safari will start making font sizes inconsistent when its text size adjustment feature is triggered.*/
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+Tippy's stylesheet paints each arrow's fill triangle with the arrow element's `color` (its
+placement-specific `::before` rules use `border-color: initial`, which is `currentcolor`),
+and its border extension paints the outline triangle with the box's border color. Setting
+`color` on the arrow therefore matches it to the tooltip background for every placement.
+*/
+.tippy-box[data-theme~='lean'] {
+  background-color: var(--verso-tooltip-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-color, black);
+  border: 1px solid var(--verso-tooltip-border-color, black);
+}
+.tippy-box[data-theme~='lean'] > .tippy-arrow {
+  color: var(--verso-tooltip-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::before {
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='top'] > .tippy-arrow::after {
+  bottom: -11px;
+  border-width: 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::before {
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='bottom'] > .tippy-arrow::after {
+  top: -11px;
+  border-width: 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::before {
+  border-width: 11px 0 11px 11px;
+}
+.tippy-box[data-theme~='message'][data-placement^='left'] > .tippy-arrow::after {
+  right: -11px;
+  border-width: 11px 0 11px 11px;
+}
+
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::before {
+  border-width: 11px 11px 11px 0;
+}
+.tippy-box[data-theme~='message'][data-placement^='right'] > .tippy-arrow::after {
+  left: -11px;
+  border-width: 11px 11px 11px 0;
+}
+
+
+
+.tippy-box[data-theme~='warning'] {
+  background-color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-warning-color, black);
+  border: 3px solid var(--verso-tooltip-warning-border-color, #ffd580);
+}
+.tippy-box[data-theme~='warning'] > .tippy-arrow {
+  color: var(--verso-tooltip-warning-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='error'] {
+  background-color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-error-color, black);
+  border: 3px solid var(--verso-tooltip-error-border-color, #ffb3b3);
+}
+.tippy-box[data-theme~='error'] > .tippy-arrow {
+  color: var(--verso-tooltip-error-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='info'] {
+  background-color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+  color: var(--verso-tooltip-info-color, black);
+  border: 3px solid var(--verso-tooltip-info-border-color, #4777ff);
+}
+.tippy-box[data-theme~='info'] > .tippy-arrow {
+  color: var(--verso-tooltip-info-bg-color, #e5e5e5);
+}
+
+.tippy-box[data-theme~='tactic'] {
+  background-color: var(--verso-tactic-state-bg-color, white);
+  color: var(--verso-tactic-state-color, black);
+  border: 1px solid var(--verso-tactic-state-border-color, #888888);
+}
+.tippy-box[data-theme~='tactic'] > .tippy-arrow {
+  color: var(--verso-tactic-state-bg-color, white);
+}
+
+.extra-doc-links {
+  list-style-type: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.extra-doc-links > li {
+  display: inline-block;
+}
+
+.extra-doc-links > li:not(:last-child)::after {
+  content: '|';
+  display: inline-block;
+  margin: 0 0.25em;
+}
+
+.verso-message .trace {
+  display: block;
+}
+
+.verso-message .trace > summary::marker {
+  color: var(--verso-text-color, black);
+}
+
+.verso-message .trace-children {
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .trace-children > li {
+  list-style-type: none;
+  margin-left: 1.5em;
+}
+
+.verso-message .trace-children > li:not(:has(.trace)) {
+  margin-left: 0;
+}
+
+.verso-message .trace-class {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-weight: bold;
+  margin: 0;
+  padding: 0;
+}
+
+.verso-message .text {
+  white-space: pre-wrap;
+}
+
+</style><style>
+table.tabular {
+  margin: auto;
+  border-spacing: 1rem;
+}
+table.tabular.left-align {
+  margin-right: auto;
+  margin-left: 0;
+}
+table.tabular.center-align {
+  margin: auto;
+}
+table.tabular.right-align {
+  margin-left auto;
+  margin-right: 0;
+}
+table.tabular td, table.tabular th {
+  text-align: left;
+  vertical-align: top;
+}
+table.tabular td > p:first-child, table.tabular th > p:first-child {
+  margin-top: 0;
+}
+table.tabular td > p:last-child, table.tabular th > p:first-child {
+  margin-bottom: 0;
+}
+</style><style>:root {
+  --ideil-accent: #0b6c74;
+  --ideil-accent-strong: #13285a;
+  --ideil-gold: #d99a12;
+  --ideil-surface: #f5f7f9;
+  --ideil-border: #d5dbe1;
+  --ideil-muted: #56606b;
+  --ideil-kbd-bg: #f7f8fa;
+  --ideil-kbd-border: #b9c1ca;
+  --ideil-kbd-shadow: #9aa4ae;
+  --ideil-note: #2f6fbd;
+  --ideil-tip: #1f8a5c;
+  --ideil-warning: #b7791f;
+}
+html[data-theme="dark"] {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+  --ideil-accent: #5cc4cb;
+  --ideil-accent-strong: #9fd8ff;
+  --ideil-gold: #f4c25b;
+  --ideil-surface: #1f242c;
+  --ideil-border: #363d47;
+  --ideil-muted: #9aa5b1;
+  --ideil-kbd-bg: #2a3039;
+  --ideil-kbd-border: #4a5360;
+  --ideil-kbd-shadow: #14171c;
+  --ideil-note: #6ea8f0;
+  --ideil-tip: #54c08e;
+  --ideil-warning: #e3a64a;
+  }
+}
+
+#logo img { border-radius: 22%; padding: 4px 0; }
+
+/* Key caps: one group per chord, one cap per key. */
+.ideil-kbd { white-space: nowrap; }
+.ideil-kbd .ideil-chord + .ideil-chord { margin-left: 0.45em; }
+.ideil-kbd .ideil-chord kbd {
+  display: inline-block; min-width: 1.1em; padding: 0.05em 0.4em; margin: 0 0.08em;
+  font: 600 0.82em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+  color: inherit; background: var(--ideil-kbd-bg); border: 1px solid var(--ideil-kbd-border);
+  border-radius: 5px; box-shadow: 0 1px 0 var(--ideil-kbd-shadow);
+}
+.ideil-menu { font-weight: 600; white-space: nowrap; }
+.ideil-cmd {
+  font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.05em 0.35em;
+  border-radius: 4px; background: var(--ideil-surface); border: 1px solid var(--ideil-border);
+  white-space: nowrap;
+}
+
+/* The landing banner: the logo beside the title and the tagline. */
+.ideil-hero {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1.6rem; align-items: center;
+  margin: 0.5rem 0 2rem; padding: 1.6rem 1.8rem; border-radius: 16px; color: #f4f7fb;
+  background: linear-gradient(135deg, #0e7c86 0%, #134a73 55%, #13285a 100%);
+  box-shadow: 0 6px 24px rgb(19 40 90 / 0.25);
+}
+.ideil-hero > * { margin: 0.15rem 0; }
+.ideil-hero > :first-child { grid-row: span 3; margin: 0; line-height: 0; }
+.ideil-hero > :first-child img {
+  width: 112px; height: 112px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+}
+.ideil-hero > :nth-child(2) {
+  font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; color: #fff;
+}
+.ideil-hero > :nth-child(2) strong { color: #ffd479; }
+.ideil-hero > :nth-child(3) { font-size: 1.15rem; opacity: 0.95; }
+.ideil-hero > :nth-child(4) { font-size: 0.95rem; opacity: 0.8; }
+.ideil-hero a:link, .ideil-hero a:visited { color: #ffd479; }
+@media (max-width: 640px) {
+  .ideil-hero { grid-template-columns: 1fr; text-align: center; }
+  .ideil-hero > :first-child { grid-row: auto; }
+  .ideil-hero > :first-child img { width: 84px; height: 84px; }
+}
+
+/* Cards. */
+.ideil-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem;
+  margin: 1.2rem 0 1.6rem;
+}
+.ideil-card {
+  padding: 1rem 1.15rem; border-radius: 12px; background: var(--ideil-surface);
+  border: 1px solid var(--ideil-border); border-top: 3px solid var(--ideil-accent);
+}
+.ideil-card > * { margin: 0; }
+.ideil-card strong:first-child { display: block; margin-bottom: 0.35rem; font-size: 1.08rem; }
+.ideil-card strong:first-child a:link, .ideil-card strong:first-child a:visited {
+  color: var(--ideil-accent); text-decoration: none;
+}
+.ideil-card strong:first-child a:hover { text-decoration: underline; }
+
+/* Callouts. */
+.ideil-callout {
+  margin: 1.2rem 0; padding: 0.75rem 1rem; border-radius: 8px; background: var(--ideil-surface);
+  border-left: 4px solid var(--ideil-note);
+}
+.ideil-callout > :first-child { margin-top: 0; }
+.ideil-callout > :last-child { margin-bottom: 0; }
+.ideil-callout-tip { border-left-color: var(--ideil-tip); }
+.ideil-callout-warning { border-left-color: var(--ideil-warning); }
+
+/* Screenshots: of a dark / light pair, the one matching the page's theme. */
+.ideil-shot { margin: 1.4rem 0; text-align: center; }
+.ideil-shot img {
+  max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ideil-border);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+}
+/* PILean's figures: a screenshot under its callouts looks as a plain screenshot does; the legend
+under it numbers its items with discs like the callouts' (Manual.Figures.Legend). */
+.pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
+  border-radius: 10px;
+}
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
+.pilean-figure-stack { width: 100%; }
+.ideil-legend ol {
+  counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;
+}
+.ideil-legend li {
+  counter-increment: legend; position: relative; padding-left: 2.1em; margin: 0.25rem 0;
+}
+.ideil-legend li::before {
+  content: counter(legend); position: absolute; left: 0; top: 0.05em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--ideil-gold); color: #1d1a12; font-weight: 700;
+  font-size: 0.85em; line-height: 1.5em; text-align: center;
+}
+.ideil-shot figcaption { margin-top: 0.5rem; font-size: 0.9em; color: var(--ideil-muted); }
+.ideil-shot figcaption > p { margin: 0; }
+.ideil-shot-dark { display: none; }
+html[data-theme="dark"] .ideil-shot-dark { display: inline; }
+html[data-theme="dark"] .ideil-shot-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .ideil-shot-dark { display: inline; }
+  html:not([data-theme="light"]) .ideil-shot-light { display: none; }
+}
+
+/* Tables (Verso's `table` directive): ruled rows, compact cells. A table wider than the text
+   column scrolls inside its own box, never the page: the table element is a scrolling block and
+   its rows (thead and the implicit tbody) stay one table inside it, so the columns line up. Long
+   words in a cell may break; one key chord never does (`.ideil-kbd`). */
+table.tabular {
+  border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; max-width: 100%;
+  display: block; overflow-x: auto;
+}
+table.tabular td { overflow-wrap: break-word; }
+
+/* A long dotted name in running text
+   (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
+   the page. */
+main p code.hl.lean.inline { overflow-wrap: anywhere; }
+
+/* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
+   the column instead of being cut off by the panel's hidden overflow. */
+#toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
+   in IDEiL), shows only its first letters' strokes: hide it there. */
+@container header-title (width < 7rem) { .header-title { visibility: hidden; } }
+table.tabular th, table.tabular td {
+  padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
+}
+table.tabular th { text-align: left; background: var(--ideil-surface); }
+
+/* Source locations of the API reference (`Manual.ApiMeta`): inside IDEiL (`data-lean-links`) a
+   link that opens the file read-only, elsewhere the location as text. */
+.ideil-src {
+  margin: 1.2rem 0 -0.6rem; text-align: right; font-size: 0.8em; color: var(--ideil-muted);
+  font-family: var(--verso-code-font-family, monospace);
+}
+.ideil-src-app { display: none; }
+html[data-lean-links] .ideil-src-app { display: inline; }
+html[data-lean-links] .ideil-src-text { display: none; }
+
+/* The build footer of every page; the identity is filled in when the app is bundled. */
+footer.ideil-build {
+  margin: 2.5rem 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--ideil-border);
+  font-size: 0.8em; color: var(--ideil-muted);
+}
+</style><style>
+.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
+.pilean-figure-page li, .pilean-figure-page summary {
+  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+}
+.pilean-page-picture { margin: 1rem 0 0.5rem; }
+.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
+.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
+.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
+.pilean-page-prov-files {
+  margin: 0.3rem 0; padding-left: 1.2rem;
+}
+.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
+.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
+.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
+.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
+.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
+.pilean-standing-words { font-weight: 600; }
+.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
+.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
+.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
+.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
+  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+}
+.pilean-page-kind {
+  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pilean-faint); font-weight: normal;
+}
+.pilean-page-code, .pilean-page-plain {
+  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
+  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
+}
+.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
+.pilean-page-plain code { white-space: pre; }
+.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
+.pilean-page-more summary { cursor: pointer; min-height: 24px; }
+.pilean-page-facts {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
+  margin: 0.4rem 0; font-size: 0.9em;
+}
+.pilean-page-facts dt { color: var(--pilean-faint); }
+.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
+.pilean-page-prov-file { margin: 0.6rem 0; }
+@media (max-width: 600px) {
+  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+}
+</style><style>
+.namedocs {
+  position: relative;
+  border: solid 1px var(--verso-docstring-border-color, #98B2C0);
+  border-radius: .5rem;
+  padding-top: var(--verso--box-padding);
+  margin-top: var(--verso--box-vertical-margin);
+  margin-bottom: var(--verso--box-vertical-margin);
+}
+
+.namedocs .text {
+  /* Causes margins on child elements to collapse inside the element, such
+     that the margins don't extend into parent with the background color.
+     The effect is that weird borders in the definition box don't happen anymore. */
+  display: flow-root;
+  /* Add a padding. this is the same as the margin applied to the first and last child.
+     The effect is that the padding looks the same size on all sides. */
+  padding: 0 var(--verso--box-padding);
+  border-top: 1px solid var(--verso-docstring-border-color, #98B2C0);
+}
+
+.namedocs .text > pre {
+  overflow-x: auto;
+}
+
+.namedocs .signature {
+  font-family: var(--verso-code-font-family);
+  margin-top: 0 !important;
+  margin-left: var(--verso--box-padding) !important;
+  margin-bottom: .75rem !important;
+}
+
+.namedocs .label {
+  display: block;
+  font-size: small;
+  font-family: var(--verso-structure-font-family);
+  position: absolute;
+  top: -0.65rem;
+  left: 1rem;
+  background: var(--verso-background-color, #fff);
+  padding: 0 .5rem .125rem;
+  border: 1px solid var(--verso-docstring-border-color, #98B2C0);
+  border-radius: 1rem;
+  color: var(--verso-muted-color, #555);
+}
+
+.namedocs .docstring-section {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.namedocs .docstring-section-label {
+  font-size: inherit;
+  font-weight: bold;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.namedocs > .text .constructor {
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.namedocs > .text .constructor::before {
+  content: '| ';
+  display: block;
+  font-family: var(--verso-code-font-family);
+  font-weight: bold;
+  float: left;
+  width: 0.5rem;
+  white-space: pre;
+}
+
+.namedocs > .text .constructor .name-and-type {
+  padding-left: 0.5rem;
+  float: left;
+  margin-top: 0;
+  max-width: calc(100% - 1rem);
+}
+.namedocs > .text .constructor .docs {
+  clear: both;
+  padding-left: 1rem;
+}
+
+/* These margins work together with the padding on .text */
+.namedocs .text > :first-child {
+  margin-top: var(--verso--box-padding);
+}
+.namedocs .text > :last-child {
+  margin-bottom: var(--verso--box-padding);
+}
+
+.namedocs .methods td, .namedocs .fields td {
+  vertical-align: top;
+}
+.namedocs .inheritance {
+  vertical-align: top;
+  font-size: smaller;
+  font-family: var(--verso-structure-font-family);
+}
+.namedocs .inheritance ol {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+}
+.namedocs .inheritance ol li {
+  list-style-type: none;
+  display: inline-block;
+}
+.namedocs .inheritance ol li::after {
+  content: " > "
+}
+.namedocs .inheritance ol li:last-child::after {
+  content: "";
+}
+
+.namedocs .extends {
+  display: inline;
+  margin: 0;
+  padding: 0;
+}
+
+.namedocs .extends li {
+  list-style-type: none;
+  display: inline-block;
+}
+
+.namedocs .extends li label {
+  padding-right: 1rem;
+}
+
+.namedocs .subdocs .name-and-type {
+  font-size: 1rem;
+  margin-left: 0;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs .subdocs .docs {
+  margin-left: 1.5rem;
+  margin-top: 0;
+  margin-right: 0;
+  margin-bottom: 0.5rem;
+}
+
+.namedocs:has(input[data-parent-idx]) [data-inherited-from] {
+  transition-property: opacity, display;
+  transition-duration: 0.4s;
+  transition-behavior: allow-discrete;
+  @starting-style { opacity: 0 !important; }
+}
+
+#this-page-items .tactic-name { font-weight: bold; }
+.namedocs:has(input[data-parent-idx="0"]) [data-inherited-from="0"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked) [data-inherited-from="0"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="0"]:checked):has(.inheritance[data-inherited-from="0"]:hover) [data-inherited-from]:not([data-inherited-from="0"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="1"]) [data-inherited-from="1"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked) [data-inherited-from="1"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="1"]:checked):has(.inheritance[data-inherited-from="1"]:hover) [data-inherited-from]:not([data-inherited-from="1"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="2"]) [data-inherited-from="2"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked) [data-inherited-from="2"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="2"]:checked):has(.inheritance[data-inherited-from="2"]:hover) [data-inherited-from]:not([data-inherited-from="2"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="3"]) [data-inherited-from="3"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked) [data-inherited-from="3"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="3"]:checked):has(.inheritance[data-inherited-from="3"]:hover) [data-inherited-from]:not([data-inherited-from="3"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="4"]) [data-inherited-from="4"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked) [data-inherited-from="4"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="4"]:checked):has(.inheritance[data-inherited-from="4"]:hover) [data-inherited-from]:not([data-inherited-from="4"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="5"]) [data-inherited-from="5"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked) [data-inherited-from="5"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="5"]:checked):has(.inheritance[data-inherited-from="5"]:hover) [data-inherited-from]:not([data-inherited-from="5"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="6"]) [data-inherited-from="6"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked) [data-inherited-from="6"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="6"]:checked):has(.inheritance[data-inherited-from="6"]:hover) [data-inherited-from]:not([data-inherited-from="6"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="7"]) [data-inherited-from="7"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked) [data-inherited-from="7"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="7"]:checked):has(.inheritance[data-inherited-from="7"]:hover) [data-inherited-from]:not([data-inherited-from="7"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="8"]) [data-inherited-from="8"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked) [data-inherited-from="8"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="8"]:checked):has(.inheritance[data-inherited-from="8"]:hover) [data-inherited-from]:not([data-inherited-from="8"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="9"]) [data-inherited-from="9"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked) [data-inherited-from="9"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="9"]:checked):has(.inheritance[data-inherited-from="9"]:hover) [data-inherited-from]:not([data-inherited-from="9"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="10"]) [data-inherited-from="10"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked) [data-inherited-from="10"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="10"]:checked):has(.inheritance[data-inherited-from="10"]:hover) [data-inherited-from]:not([data-inherited-from="10"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="11"]) [data-inherited-from="11"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked) [data-inherited-from="11"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="11"]:checked):has(.inheritance[data-inherited-from="11"]:hover) [data-inherited-from]:not([data-inherited-from="11"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="12"]) [data-inherited-from="12"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked) [data-inherited-from="12"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="12"]:checked):has(.inheritance[data-inherited-from="12"]:hover) [data-inherited-from]:not([data-inherited-from="12"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="13"]) [data-inherited-from="13"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked) [data-inherited-from="13"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="13"]:checked):has(.inheritance[data-inherited-from="13"]:hover) [data-inherited-from]:not([data-inherited-from="13"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="14"]) [data-inherited-from="14"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked) [data-inherited-from="14"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="14"]:checked):has(.inheritance[data-inherited-from="14"]:hover) [data-inherited-from]:not([data-inherited-from="14"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="15"]) [data-inherited-from="15"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked) [data-inherited-from="15"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="15"]:checked):has(.inheritance[data-inherited-from="15"]:hover) [data-inherited-from]:not([data-inherited-from="15"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="16"]) [data-inherited-from="16"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked) [data-inherited-from="16"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="16"]:checked):has(.inheritance[data-inherited-from="16"]:hover) [data-inherited-from]:not([data-inherited-from="16"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="17"]) [data-inherited-from="17"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked) [data-inherited-from="17"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="17"]:checked):has(.inheritance[data-inherited-from="17"]:hover) [data-inherited-from]:not([data-inherited-from="17"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="18"]) [data-inherited-from="18"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked) [data-inherited-from="18"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="18"]:checked):has(.inheritance[data-inherited-from="18"]:hover) [data-inherited-from]:not([data-inherited-from="18"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="19"]) [data-inherited-from="19"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked) [data-inherited-from="19"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="19"]:checked):has(.inheritance[data-inherited-from="19"]:hover) [data-inherited-from]:not([data-inherited-from="19"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="20"]) [data-inherited-from="20"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked) [data-inherited-from="20"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="20"]:checked):has(.inheritance[data-inherited-from="20"]:hover) [data-inherited-from]:not([data-inherited-from="20"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="21"]) [data-inherited-from="21"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked) [data-inherited-from="21"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="21"]:checked):has(.inheritance[data-inherited-from="21"]:hover) [data-inherited-from]:not([data-inherited-from="21"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="22"]) [data-inherited-from="22"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked) [data-inherited-from="22"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="22"]:checked):has(.inheritance[data-inherited-from="22"]:hover) [data-inherited-from]:not([data-inherited-from="22"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="23"]) [data-inherited-from="23"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked) [data-inherited-from="23"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="23"]:checked):has(.inheritance[data-inherited-from="23"]:hover) [data-inherited-from]:not([data-inherited-from="23"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="24"]) [data-inherited-from="24"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked) [data-inherited-from="24"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="24"]:checked):has(.inheritance[data-inherited-from="24"]:hover) [data-inherited-from]:not([data-inherited-from="24"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="25"]) [data-inherited-from="25"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked) [data-inherited-from="25"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="25"]:checked):has(.inheritance[data-inherited-from="25"]:hover) [data-inherited-from]:not([data-inherited-from="25"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="26"]) [data-inherited-from="26"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked) [data-inherited-from="26"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="26"]:checked):has(.inheritance[data-inherited-from="26"]:hover) [data-inherited-from]:not([data-inherited-from="26"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="27"]) [data-inherited-from="27"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked) [data-inherited-from="27"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="27"]:checked):has(.inheritance[data-inherited-from="27"]:hover) [data-inherited-from]:not([data-inherited-from="27"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="28"]) [data-inherited-from="28"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked) [data-inherited-from="28"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="28"]:checked):has(.inheritance[data-inherited-from="28"]:hover) [data-inherited-from]:not([data-inherited-from="28"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="29"]) [data-inherited-from="29"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked) [data-inherited-from="29"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="29"]:checked):has(.inheritance[data-inherited-from="29"]:hover) [data-inherited-from]:not([data-inherited-from="29"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="30"]) [data-inherited-from="30"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked) [data-inherited-from="30"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="30"]:checked):has(.inheritance[data-inherited-from="30"]:hover) [data-inherited-from]:not([data-inherited-from="30"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="31"]) [data-inherited-from="31"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked) [data-inherited-from="31"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="31"]:checked):has(.inheritance[data-inherited-from="31"]:hover) [data-inherited-from]:not([data-inherited-from="31"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="32"]) [data-inherited-from="32"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked) [data-inherited-from="32"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="32"]:checked):has(.inheritance[data-inherited-from="32"]:hover) [data-inherited-from]:not([data-inherited-from="32"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="33"]) [data-inherited-from="33"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked) [data-inherited-from="33"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="33"]:checked):has(.inheritance[data-inherited-from="33"]:hover) [data-inherited-from]:not([data-inherited-from="33"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="34"]) [data-inherited-from="34"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked) [data-inherited-from="34"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="34"]:checked):has(.inheritance[data-inherited-from="34"]:hover) [data-inherited-from]:not([data-inherited-from="34"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="35"]) [data-inherited-from="35"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked) [data-inherited-from="35"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="35"]:checked):has(.inheritance[data-inherited-from="35"]:hover) [data-inherited-from]:not([data-inherited-from="35"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="36"]) [data-inherited-from="36"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked) [data-inherited-from="36"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="36"]:checked):has(.inheritance[data-inherited-from="36"]:hover) [data-inherited-from]:not([data-inherited-from="36"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="37"]) [data-inherited-from="37"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked) [data-inherited-from="37"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="37"]:checked):has(.inheritance[data-inherited-from="37"]:hover) [data-inherited-from]:not([data-inherited-from="37"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="38"]) [data-inherited-from="38"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked) [data-inherited-from="38"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="38"]:checked):has(.inheritance[data-inherited-from="38"]:hover) [data-inherited-from]:not([data-inherited-from="38"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="39"]) [data-inherited-from="39"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked) [data-inherited-from="39"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="39"]:checked):has(.inheritance[data-inherited-from="39"]:hover) [data-inherited-from]:not([data-inherited-from="39"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="40"]) [data-inherited-from="40"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked) [data-inherited-from="40"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="40"]:checked):has(.inheritance[data-inherited-from="40"]:hover) [data-inherited-from]:not([data-inherited-from="40"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="41"]) [data-inherited-from="41"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked) [data-inherited-from="41"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="41"]:checked):has(.inheritance[data-inherited-from="41"]:hover) [data-inherited-from]:not([data-inherited-from="41"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="42"]) [data-inherited-from="42"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked) [data-inherited-from="42"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="42"]:checked):has(.inheritance[data-inherited-from="42"]:hover) [data-inherited-from]:not([data-inherited-from="42"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="43"]) [data-inherited-from="43"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked) [data-inherited-from="43"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="43"]:checked):has(.inheritance[data-inherited-from="43"]:hover) [data-inherited-from]:not([data-inherited-from="43"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="44"]) [data-inherited-from="44"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked) [data-inherited-from="44"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="44"]:checked):has(.inheritance[data-inherited-from="44"]:hover) [data-inherited-from]:not([data-inherited-from="44"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="45"]) [data-inherited-from="45"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked) [data-inherited-from="45"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="45"]:checked):has(.inheritance[data-inherited-from="45"]:hover) [data-inherited-from]:not([data-inherited-from="45"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="46"]) [data-inherited-from="46"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked) [data-inherited-from="46"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="46"]:checked):has(.inheritance[data-inherited-from="46"]:hover) [data-inherited-from]:not([data-inherited-from="46"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="47"]) [data-inherited-from="47"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked) [data-inherited-from="47"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="47"]:checked):has(.inheritance[data-inherited-from="47"]:hover) [data-inherited-from]:not([data-inherited-from="47"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="48"]) [data-inherited-from="48"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked) [data-inherited-from="48"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="48"]:checked):has(.inheritance[data-inherited-from="48"]:hover) [data-inherited-from]:not([data-inherited-from="48"]) {
+  opacity: 0.5;
+}
+.namedocs:has(input[data-parent-idx="49"]) [data-inherited-from="49"] {
+  display: none;
+  opacity: 0;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked) [data-inherited-from="49"] {
+  display: block;
+  transform: none;
+  opacity: 1;
+}
+.namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
+  opacity: 0.5;
+}
+</style><style>
+.pilean-inline-svg {
+  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
+}
+.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
+.pilean-inline-narrow { display: none; }
+@media (max-width: 560px) {
+  .pilean-has-narrow .pilean-inline-wide { display: none; }
+  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
+}
+.pilean-has-narrow { width: 100%; min-width: 0; }
+a.pilean-decl-link { cursor: pointer; }
+a.pilean-decl-link:focus { outline: none; }
+a.pilean-decl-link:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
+.pilean-explorer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.pilean-explorer-view { max-width: 100%; border-radius: 6px; }
+.pilean-explorer-live .pilean-explorer-view { touch-action: pan-x pan-y; }
+.pilean-explorer-view:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-frames {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem; justify-items: center;
+}
+.pilean-explorer-frame { margin: 0; min-width: 0; max-width: 100%; }
+.pilean-explorer:not(.pilean-explorer-live) .pilean-explorer-frame[data-poster] {
+  outline: 2px solid var(--pilean-rule, #d9dce3); outline-offset: 4px; border-radius: 4px;
+  order: -1; grid-column: 1 / -1;
+}
+.pilean-explorer-frame-label { margin: 0.2rem 0 0; font-size: 0.85em; text-align: center; }
+.pilean-explorer-live .pilean-explorer-frames { display: block; }
+.pilean-explorer-live .pilean-explorer-frame { display: none; }
+.pilean-explorer-live .pilean-explorer-frame.pilean-explorer-current { display: block; }
+.pilean-explorer-live .pilean-explorer-frame-label, .pilean-explorer-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.pilean-explorer-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.92em; max-width: 100%;
+  text-align: center;
+}
+.pilean-explorer-controls[hidden] { display: none; }
+.pilean-explorer-axis {
+  display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0;
+}
+.pilean-explorer-axis input {
+  width: 16rem; max-width: 100%; min-width: 5rem; flex: 1 1 auto; height: 2.75rem; margin: 0;
+}
+.pilean-explorer-axis-name { min-width: 0; overflow-wrap: anywhere; }
+.pilean-explorer-value, .pilean-explorer-step-value {
+  font-variant-numeric: tabular-nums; min-width: 3ch; overflow-wrap: anywhere;
+}
+.pilean-explorer-controls button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.6rem; border-radius: 6px;
+  border: 1px solid var(--pilean-rule, #d9dce3); background: transparent; color: inherit;
+  font: inherit; cursor: pointer;
+}
+.pilean-explorer-controls button[hidden] { display: none; }
+.pilean-explorer-controls button svg { width: 1.1rem; height: 1.1rem; }
+.pilean-explorer-controls button[aria-pressed="true"] .pilean-icon-play,
+.pilean-explorer-controls button[aria-pressed="false"] .pilean-icon-pause { display: none; }
+.pilean-explorer-controls button:focus-visible,
+.pilean-explorer-controls input:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
+}
+.pilean-explorer-steps, .pilean-explorer-zoom {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0.3rem; max-width: 100%;
+}
+.pilean-explorer-counter { font-variant-numeric: tabular-nums; }
+.pilean-explorer-caption { font-style: italic; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .pilean-explorer *, .pilean-inline-svg * {
+    transition: none !important; animation: none !important;
+  }
+}
+</style><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
+</script><script>
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        /* Verso generated the HTML from the Markdown at site build time. */
+        const parsed = new DOMParser().parseFromString(data, 'text/html');
+        info.append(...parsed.body.childNodes);
+        if (typeof versoRenderMath === 'function') versoRenderMath(info);
+      } else {
+        info.textContent = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = l['href'];
+                a.title = l.long;
+                a.textContent = l.short;
+                li.appendChild(a);
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script><script>document.addEventListener('DOMContentLoaded', () => {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+  for (const [u, p] of [['https://lean-lang.org/doc/reference/latest/', '../reference/'], ['https://lean-lang.org/learn/', '../']])
+    for (const a of document.querySelectorAll('a[href="' + u + '"]'))
+      a.setAttribute('href', p);
+});
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/main"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="current numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-non-lean-surface" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-non-lean-surface" checked="checked"/></label><span class="number">6.</span> <span class><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></span></div><table><tr class="numbered"><td class="num">6.1.</td><td><a href="Non-Lean-Surface/Terminal-and-system-shims-C/#non-lean-terminal-and-system-shims-c">Terminal and system shims (C)</a></td></tr><tr class="numbered"><td class="num">6.2.</td><td><a href="Non-Lean-Surface/Test-only-native-code-C/#non-lean-test-only-native-code-c">Test-only native code (C)</a></td></tr><tr class="numbered"><td class="num">6.3.</td><td><a href="Non-Lean-Surface/GUI-shims-C-raylib/#non-lean-gui-shims-c-raylib">GUI shims (C, raylib)</a></td></tr><tr class="current numbered"><td class="num">6.4.</td><td><a href="Non-Lean-Surface/Build-bundle-and-gate-scripts/#non-lean-build-bundle-and-gate-scripts">Build, bundle and gate scripts</a></td></tr><tr class="numbered"><td class="num">6.5.</td><td><a href="Non-Lean-Surface/GUI-shims-C-CoreFoundation/#non-lean-gui-shims-c-corefoundation">GUI shims (C, CoreFoundation)</a></td></tr><tr class="numbered"><td class="num">6.6.</td><td><a href="Non-Lean-Surface/GUI-shims-Objective-C-AppKit-and-WebKit/#non-lean-gui-shims-objective-c-appkit-and-webkit">GUI shims (Objective-C, AppKit and WebKit)</a></td></tr><tr class="numbered"><td class="num">6.7.</td><td><a href="Non-Lean-Surface/macOS-app-shell/#non-lean-macos-app-shell">macOS app shell</a></td></tr><tr class="numbered"><td class="num">6.8.</td><td><a href="Non-Lean-Surface/Generators/#non-lean-generators">Generators</a></td></tr><tr class="numbered"><td class="num">6.9.</td><td><a href="Non-Lean-Surface/Test-suites-and-harness/#non-lean-test-suites-and-harness">Test suites and harness</a></td></tr><tr class="numbered"><td class="num">6.10.</td><td><a href="Non-Lean-Surface/QA-and-review-tools/#non-lean-qa-and-review-tools">QA and review tools</a></td></tr><tr class="numbered"><td class="num">6.11.</td><td><a href="Non-Lean-Surface/Test-only-native-code-Swift/#non-lean-test-only-native-code-swift">Test-only native code (Swift)</a></td></tr><tr class="numbered"><td class="num">6.12.</td><td><a href="Non-Lean-Surface/Test-only-native-code-Objective-C/#non-lean-test-only-native-code-objective-c">Test-only native code (Objective-C)</a></td></tr><tr class="numbered"><td class="num">6.13.</td><td><a href="Non-Lean-Surface/Test-data/#non-lean-test-data">Test data</a></td></tr><tr class="numbered"><td class="num">6.14.</td><td><a href="Non-Lean-Surface/Vendored-third-party/#non-lean-vendored-third-party">Vendored third-party</a></td></tr><tr class="numbered"><td class="num">6.15.</td><td><a href="Non-Lean-Surface/Documentation/#non-lean-documentation">Documentation</a></td></tr><tr class="numbered"><td class="num">6.16.</td><td><a href="Non-Lean-Surface/Manual/#non-lean-manual">Manual</a></td></tr><tr class="numbered"><td class="num">6.17.</td><td><a href="Non-Lean-Surface/Configuration/#non-lean-configuration">Configuration</a></td></tr></table></div><div class="split-toc"><div class="title"><span class="no-toggle"></span><span class="number">6.4.</span> <span class="current"><a href="Non-Lean-Surface/Build-bundle-and-gate-scripts/#non-lean-build-bundle-and-gate-scripts">Build, bundle and gate scripts</a></span></div></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/main">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Non-Lean-Surface/GUI-shims-C-raylib/#non-lean-gui-shims-c-raylib" rel="prev" title="6.3. GUI shims (C, raylib)"><span class="arrow">←</span><span class="where">6.3. GUI shims (C, raylib)</span></a><a class="local-button active" href="Non-Lean-Surface/GUI-shims-C-CoreFoundation/#non-lean-gui-shims-c-corefoundation" rel="next" title="6.5. GUI shims (C, CoreFoundation)"><span class="where">6.5. GUI shims (C, CoreFoundation)</span><span class="arrow">→</span></a></nav><section><h1 id="non-lean-build-bundle-and-gate-scripts">6.4. Build, bundle and gate scripts<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=non-lean-build-bundle-and-gate-scripts" title="Permalink">🔗</a></span></h1><dl><dt><code>scripts/books-build.sh</code> (code)</dt><dd><p>The script builds offline the Lean books that IDEiL bundles (the Language Reference, Theorem
+Proving in Lean). It uses the forks of verso and subverso. It uses pinned shallow sources,
+patched copies, the Open in Scratchpad links (<code>ideil-book-links</code>) and offline checks. It reuses
+output that is still current.</p><p>Why not Lean: Shell, not Lean: the script controls git, lake and the generators of the books on
+third-party trees. It must run without a built IDEiL. Its JSON and text edits use the standard
+library of Python.</p><p>License: Apache-2.0. The file defines <code>pin</code>, <code>fork_pins</code>, <code>fingerprint</code>, <code>setup_print</code>,
+<code>fetch_src</code>, <code>patch_manifest</code>, <code>edit</code>, <code>packages</code>, <code>setup</code>, <code>generate</code>, <code>check</code>.</p></dd><dt><code>scripts/generator-build.sh</code> (code)</dt><dd><p>The script builds offline the blueprint site generator that IDEiL supplies. This is the Lake
+package generator/: the vbp of verso-blueprint as a library on the shared runtime of the
+toolchain. The script fills each package that <code>generator/lake-manifest.json</code> pins from a checkout
+that is already on the machine. These checkouts are <code>IDEIL_GENERATOR_SOURCES</code>, the main checkout,
+the checkout of the manual and this checkout. Others are the clones beside it of the forks and
+PILean, and the test projects. Only with --fetch does the script use the URL of the package.</p><p>Then Lake builds the generator, with git limited to local transports and no cache downloads. The
+script records a hash of the inputs of the library (manifest, lakefile, toolchain) beside it. The
+option --check compares that record with the inputs. The option --fresh builds when they are
+different. The gate and <code>qa.sh --quick</code> use --fresh as a stage.</p><p>Why not Lean: Shell, not Lean: the script controls git and lake over third-party checkouts, and
+must run before any IDEiL binary exists. It reads the manifest with the standard library of
+Python.</p><p>License: Apache-2.0. The file defines <code>inputs_hash</code>, <code>check_stamp</code>, <code>packages</code>, <code>candidates</code>,
+<code>at_rev</code>, <code>fill</code>, <code>slim_slides</code>.</p></dd><dt><code>scripts/dmg-layout.py</code> (code)</dt><dd><p>Writer of the window layout of the disk image: the <code>.DS_Store</code> of the volume. It contains a buddy
+allocator, a DSDB and one B-tree leaf. It holds icon positions, window bounds with each bar off,
+and icon-view options. It also holds the classic alias record of the background picture, made
+from the mounted image, never a home path.</p><p>Why not Lean: Python, not Lean: byte packing with struct and plistlib from the standard library.
+The bundle step runs it with no build.</p><p>License: Apache-2.0. The file defines <code>LayoutError</code>, <code>AliasTarget</code>, <code>Layout</code>, <code>alias_target</code>,
+<code>hfs_local_seconds</code>, <code>hfs_hires</code>, <code>mac_roman</code>, <code>pascal</code>, <code>tag</code>, <code>utf16_counted</code>, <code>alias_record</code>,
+<code>bplist</code>, <code>window_records</code>, <code>check_layout</code>, <code>records</code>, <code>encode_record</code>, <code>free_blocks</code>,
+<code>ds_store</code>, <code>write_file</code>, <code>pair</code>, <code>item</code>, <code>main</code>.</p></dd><dt><code>scripts/dmg-layout-read.py</code> (code)</dt><dd><p>Independent reader of the <code>.DS_Store</code> of the disk image. It parses the file with a bounds check
+on each read, and rejects truncated, oversized or inconsistent files. It compares the file with
+the expected layout. With a mounted image, it also checks the CNIDs of the alias.</p><p>Why not Lean: Python, not Lean: byte parsing with the standard library. The check of the bundle
+step and the test run it with no build.</p><p>License: Apache-2.0. The file defines <code>StoreError</code>, <code>Bytes</code>, <code>read_allocator</code>, <code>block</code>,
+<code>read_record</code>, <code>read_tree</code>, <code>read_alias</code>, <code>utf16_tag</code>, <code>plist</code>, <code>jsonable</code>, <code>read_store</code>,
+<code>tiling_problems</code>, <code>bounds</code>, <code>alias_problems</code>, <code>same</code>, <code>problems</code>, <code>summary</code>, <code>pair</code>, <code>item</code>,
+<code>main</code>.</p></dd><dt><code>scripts/dmg-build.sh</code> (code)</dt><dd><p>The script builds the disk image of IDEiL without Finder (<code>bundle-app.sh --dmg</code>). It makes the
+art for the version of the build (<code>ideil-art dmg</code>) as a Retina TIFF. It attaches a read-write
+HFS+ image of volume IDEiL under <code>/tmp</code> with -nobrowse -noautoopen. It adds the hidden picture
+and the volume icon, the custom-icon bit and the layout (<code>scripts/dmg-layout.py</code>). Then it makes
+the compressed image and its .sha256.</p><p>The <code>check</code> command attaches the supplied image read-only. It checks the items, the link, the
+picture, the volume icon and the signature of the app. It also checks the layout, read back with
+<code>scripts/dmg-layout-read.py</code>. A trap detaches each image on each exit.</p><p>Why not Lean: Shell, not Lean: it controls hdiutil, tiffutil, chflags, xattr, codesign and the
+Python tools in the bundle step, before any IDEiL binary is used.</p><p>License: Apache-2.0. The file defines <code>cleanup</code>, <code>die</code>, <code>usage</code>, <code>scratch</code>, <code>attach</code>, <code>detach</code>,
+<code>hidden</code>, <code>custom_icon_bit</code>, <code>set_custom_icon_bit</code>, <code>volume_problems</code>, <code>check_image</code>,
+<code>build_image</code>, <code>attached</code>, <code>detach_rw</code>.</p></dd><dt><code>scripts/accept.sh</code> (code)</dt><dd><p>The full acceptance of a package for this checkout, in the fastest valid order. It does one
+build, all lock-free checks at the same time, the short locked real-input tail, and the
+crash-dump check. It gives one table.</p><p>Why not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.</p><p>License: Apache-2.0. The file defines <code>now</code>, <code>row</code>, <code>want</code>, <code>skip</code>, <code>verdict</code>, <code>accept_selftest</code>,
+<code>reused</code>, <code>summary</code>, <code>watchnote</code>, <code>job</code>, <code>add_rows</code>, <code>tjob</code>, <code>handover</code>, <code>only_needs_bundles</code>,
+<code>check_only_bundles</code>.</p></dd><dt><code>scripts/api-coverage.sh</code> (code)</dt><dd><p>The generator and gate of the API reference. It makes one manual page for each production module
+from <code>ideil-doc-check --tsv</code>, in a scratch directory. It compares these pages with the committed
+pages. Thus a new or renamed module or public declaration cannot be missing.</p><p>Why not Lean: Shell, not Lean: it chains lake, the doc-check dump and the --help of the built
+programs into an embedded python3. The python3 code writes Verso source text, like
+<code>scripts/docs-reference.sh</code>.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/bootstrap.sh</code> (code)</dt><dd><p>The script installs the base of IDEiL: the Lean toolchain, the test tools and the vendored kernel
+checker.</p><p>Why not Lean: Shell, not Lean: it runs before any part of IDEiL can be built, and only controls
+installers (elan, pip, npm, curl, git).</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/brand-check.sh</code> (code)</dt><dd><p>Brand gate: the product is "IDEiL" in all text that a person reads.</p><p>Why not Lean: Shell, not Lean: it is a gate that must run without a build. It is a pipe from git
+grep into one perl program.</p><p>License: Apache-2.0. The file defines <code>check</code>, <code>selftest</code>.</p></dd><dt><code>scripts/bundle-app.sh</code> (code)</dt><dd><p>The script builds <code>dist/IDEiL.app</code> (macOS, Apple Silicon): the raylib editor as a
+double-clickable app. By default it builds the product. With --flavour test or --test, it builds
+the test build (with the test hooks) in <code>dist/test</code>/.</p><p>Why not Lean: Shell, not Lean: it controls lake, <code>install_name_tool</code>, codesign, hdiutil, open and
+cp to assemble a bundle. It must work before any IDEiL binary exists.</p><p>License: Apache-2.0. The file defines <code>unstamped_pages</code>, <code>licence_problems</code>, <code>books_problems</code>,
+<code>provenance_check</code>, <code>manifest_field</code>, <code>generator_problems</code>, <code>slide_font_problems</code>.</p></dd><dt><code>scripts/crashdump-check.sh</code> (code)</dt><dd><p>Crash-dump guard: it fails if a test run left new crash dumps in a Crashpad folder, and it names
+them. By default, the folder is the folder of VS Code.</p><p>Why not Lean: Shell, not Lean: it wraps any test command. It examines the crash folders of the OS
+with find, stat, strings and awk, with no IDEiL built.</p><p>License: Apache-2.0. The file defines <code>dirs</code>, <code>list</code>, <code>inspect</code>, <code>compare</code>, <code>selftest</code>.</p></dd><dt><code>scripts/crashpad-off.sh</code> (code)</dt><dd><p>Each test entry script sources this file first. The file executes the script again, detached from
+an inherited crash handler (the Crashpad of VS Code). Thus test children that abort write no 1-2
+GiB dumps.</p><p>Why not Lean: Shell, not Lean: the calling shell scripts source it, and it replaces their process
+before anything runs.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/crashpad_off.py</code> (code)</dt><dd><p>Detaches this process from an inherited crash handler, then calls exec. Thus each process that it
+starts is also detached.</p><p>Why not Lean: Python because it uses ctypes to call the Mach task exception-port APIs before
+exec. This method has no build and uses no Lean binding.</p><p>License: Apache-2.0. The file defines <code>_libc_task</code>, <code>detach</code>, <code>QuietCrashes</code>, <code>inherited</code>.</p></dd><dt><code>scripts/docs-build.sh</code> (code)</dt><dd><p>The script builds the IDEiL manual and checks it (the docs gate). It builds the highlighted
+sources of the quoted modules. It elaborates again each page that uses checked roles, if what the
+page reads changed. Then it builds the manual, runs the role checks and builds the site.</p><p>Why not Lean: Shell, not Lean: it controls lake, shasum and grep over the generated site, and
+must run without a built IDEiL.</p><p>License: Apache-2.0. The file defines <code>generator_problems</code>, <code>example_messages</code>, <code>selftest</code>,
+<code>fingerprint</code>, <code>hl_modules</code>, <code>hl_stamp</code>, <code>checking_pages</code>, <code>checks_stamp</code>, <code>highlight</code>,
+<code>role_checks</code>.</p></dd><dt><code>scripts/docs-ratchet.py</code> (code)</dt><dd><p>The ratchet of the manual on plain names. For each chapter, it counts the spans in backticks that
+can be a checked role ({file}, {env}, {cfun}, {api}, {name}). The chapters of
+<code>manual/ratchet.tsv</code> must not get more of them. The script has a self-test.</p><p>Why not Lean: Python, not Lean: it is a gate over the sources of the manual, git and two Markdown
+tables, run without a build. The tools of the repository are Python and shell.</p><p>License: Apache-2.0. The file defines <code>read</code>, <code>table_cells</code>, <code>unquote</code>, <code>env_registry</code>,
+<code>ledger_functions</code>, <code>tracked_paths</code>, <code>api_modules</code>, <code>declarations</code>, <code>suffix_index</code>, <code>Registries</code>,
+<code>prose_spans</code>, <code>chapters</code>, <code>count</code>, <code>load_ratchet</code>, <code>save_ratchet</code>, <code>run</code>, <code>selftest</code>,
+<code>update_rows</code>, <code>main</code>.</p></dd><dt><code>scripts/docs-coverage.sh</code> (code)</dt><dd><p>The coverage gate of the manual. Each feature of <code>docs/FEATURES.md</code> must be documented in a
+section of the manual, and the generated reference chapters must be current.</p><p>Why not Lean: Shell, not Lean: it is a gate that chains python3 and <code>scripts/docs-reference.sh</code>
+over the sources, and must run without a build of IDEiL.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/docs-publish.sh</code> (code)</dt><dd><p>The script publishes the IDEiL manual to GitHub Pages, on the branch gh-pages. It refuses a
+working tree with changes or untracked files, and a HEAD that is not <code>origin/main</code>. It runs
+<code>scripts/docs-build.sh</code>, refuses a site with an address from the server's root, a file: address
+or a path of this machine, and commits the site with .nojekyll in a temporary worktree of
+gh-pages. Then it pushes the commit as a fast-forward.</p><p>Why not Lean: Shell, not Lean: it controls git, <code>scripts/docs-build.sh</code> and grep over the
+generated site, and must run without a built IDEiL.</p><p>License: Apache-2.0. The file defines <code>free_slot</code>, <code>cleanup</code>.</p></dd><dt><code>scripts/docs-reference.sh</code> (code)</dt><dd><p>The script generates the Key Reference and Command Reference chapters of the manual from the
+registry of IDEiL. Thus the tables cannot become different from the code.</p><p>Why not Lean: Shell, not Lean: it builds the dump with lake and gives it to an embedded python3
+that writes the chapters. The generator must run when the Lean sources that it documents are
+fresh from the build.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/docs-shots.sh</code> (code)</dt><dd><p>The script makes the screenshots of the manual (<code>manual/static/shots</code>/) again with the scripted
+GUI.</p><p>Why not Lean: Shell, not Lean: it controls the built app from outside through gui-drive.sh,
+attaches the image with hdiutil and resizes the pictures with sips.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/env.sh</code> (code)</dt><dd><p>Source this file to put the Lean toolchain on PATH. The toolchain is the one that the
+lean-toolchain of this checkout names. The script finds it by name in the folder of elan, and
+puts it first on PATH without a question to elan. Thus no suite depends on <code>elan default</code>.
+home-isolate.sh sources this file. <code>ideil_toolchain_dir</code> finds another installed toolchain by
+name.</p><p>Why not Lean: Shell, not Lean: it sets the environment variables of the calling shell, and only a
+sourced file can do that. This must occur before a Lean program can be found.</p><p>License: Apache-2.0. The file defines <code>ideil_toolchain_dir</code>, <code>ideil_drop_elan_bins</code>.</p></dd><dt><code>scripts/feature-coverage.py</code> (code)</dt><dd><p>Checker that keeps <code>docs/FEATURES.md</code> (the matrix of features by test layer) complete and honest.</p><p>Why not Lean: Python because it does text processing over Markdown tables, Lean test sources and
+shell scripts with the standard library. The gate must run without a build.</p><p>License: Apache-2.0. The file defines <code>read</code>, <code>join_string_gaps</code>, <code>load_registry</code>, <code>strip_code</code>,
+<code>split_row</code>, <code>load_matrix</code>, <code>split_refs</code>, <code>Tests</code>, <code>asserting</code>, <code>check_cells</code>, <code>check_matrix</code>,
+<code>harness_tokens</code>, <code>scan_lean_checks</code>, <code>cmd_refs_in</code>, <code>suggest</code>, <code>missing</code>, <code>main</code>, <code>name_words</code>,
+<code>unit_name_error</code>, <code>selftest</code>.</p></dd><dt><code>scripts/feature-coverage.sh</code> (code)</dt><dd><p>The feature-coverage gate. Each row of <code>docs/FEATURES.md</code> must have the tests that its layers
+claim. lake builds the dump, and <code>scripts/feature-coverage.py</code> checks it.</p><p>Why not Lean: Shell, not Lean: it builds the dump with lake and gives it to
+<code>scripts/feature-coverage.py</code>, which does the text processing of the Markdown matrix.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/fuzz-long.sh</code> (code)</dt><dd><p>The long fuzz run, on request. It runs ideil-fuzz (<code>LeanTests/FuzzMain.lean</code>) with new random
+seeds and longer inputs until the time is up, and prints each seed. It shrinks each input that
+fails, and writes it to <code>tests/fixtures/fuzz/&lt;target&gt;</code>/ as a regression case.</p><p>Why not Lean: Shell, not Lean: it builds the executable and starts it with crash dumps off
+(<code>scripts/crashpad-off.sh</code>).</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/gui-drive.sh</code> (code)</dt><dd><p>The script runs ideil-gui under a step script (<code>IDEIL_GUI_SCRIPT</code>, <code>IdeilGui/Script.lean</code>,
+<code>docs/QA-GUI.md</code>). It prints the PNG that each <code>shot</code> step wrote.</p><p>Why not Lean: Shell, not Lean: it builds and starts the app, stops it after a timeout and
+collects its shots. It controls the app from outside, as a black box.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/gui-lock.sh</code> (code)</dt><dd><p>The GUI real-input lock <code>/tmp/ideil-gui.lock</code>. It permits one holder at a time for each action
+that activates an app, posts real input or uses the frontmost window. It has a holder record, the
+detection of a stale lock, a bounded wait and a re-entrant run.</p><p>Why not Lean: Shell, not Lean: it is part of the test runners. mkdir is the atomic step, and
+older worktrees also use it.</p><p>License: Apache-2.0. The file defines <code>field</code>, <code>started</code>, <code>holder</code>, <code>stale</code>, <code>try_take</code>,
+<code>release</code>, <code>acquire</code>.</p></dd><dt><code>scripts/gui-regress.sh</code> (code)</dt><dd><p>GUI regression tests for fixes that must have the real raylib app (scripted input through
+<code>scripts/gui-drive.sh</code>, <code>docs/QA-GUI.md</code>). The tests do pixel checks on the window shots.</p><p>Why not Lean: Shell, not Lean: it controls the built app from outside through gui-drive.sh and
+calls the Python pixel probes, as a black-box regression run.</p><p>License: Apache-2.0. The file defines <code>isnum</code>, <code>run</code>, <code>flow</code>.</p></dd><dt><code>scripts/gui-session-check.sh</code> (code)</dt><dd><p>Session restore by mouse: two ideil-gui runs on the same folder through <code>scripts/gui-drive.sh</code>.
+<code>scripts/gui-smoke.sh</code> runs this check.</p><p>Why not Lean: Shell, not Lean: it runs the built app two times from outside and examines the
+session file that the app left.</p><p>License: Apache-2.0. The file defines <code>fail</code>, <code>check_file</code>.</p></dd><dt><code>scripts/gui-smoke.sh</code> (code)</dt><dd><p>GUI smoke test (macOS with a display): ideil-gui under the step scripts of <code>tests/gui</code> through
+<code>scripts/gui-drive.sh</code>, with full-window shots and their checks. Each flow is a parallel job of
+background instances.</p><p>Why not Lean: Shell, not Lean: it is the suite runner around the built app, which it controls
+from outside through gui-drive.sh. It also calls the other scripted GUI checks.</p><p>License: Apache-2.0. The file defines <code>flow</code>, <code>wk_workers</code>, <code>fakebp_track</code>, <code>fakebp_alive</code>,
+<code>fakebp_stop_pids</code>, <code>fakebp_stop</code>, <code>gui_smoke_cleanup</code>.</p></dd><dt><code>scripts/home-leak-check.sh</code> (code)</dt><dd><p>The script runs a test executable with a temporary HOME, and fails if the executable wrote
+anything there.</p><p>Why not Lean: Shell, not Lean: the script runs another program from outside under a different
+HOME. Then it examines the files that the program left (mktemp, find).</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/home-isolate.sh</code> (code)</dt><dd><p>Each script that starts IDEiL or a test executable sources this file. HOME and
+<code>CFFIXED_USER_HOME</code> become a scratch directory for each run. <code>ELAN_HOME</code>, the Python user base
+and the Playwright browsers continue to name the real ones. Thus no test or QA run can write the
+real home.</p><p>Why not Lean: Shell, not Lean: it sets the environment of the calling shell before a program
+starts, and only a sourced file can do that.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/home_guard.py</code> (code)</dt><dd><p>Home guard. Before an acceptance run, it records the real ~<code>/.config/ideil</code> and
+~<code>/Library/*/*ideil*</code> (names, sizes, mtimes, hashes). After the run, it fails on any change and
+names the path. A self-test plants a write in a fake home.</p><p>Why not Lean: Python, not Lean: it runs around the test suites before anything is built, and must
+work when the Lean build is broken.</p><p>License: Apache-2.0. The file defines <code>guard_home</code>, <code>roots</code>, <code>digest</code>, <code>entry</code>, <code>scan</code>, <code>diff</code>,
+<code>snapshot</code>, <code>compare</code>, <code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/home_isolate.py</code> (code)</dt><dd><p>The Python side of home-isolate.sh. Before the pty and QA suites start anything, they set HOME to
+a scratch directory for each run. They also name the workspace trust of the suites. They put the
+toolchain of the checkout first on PATH (the twin of env.sh).</p><p>Why not Lean: Python, not Lean: the pty and QA suites are Python, and must set the environment of
+their own process before they start anything.</p><p>License: Apache-2.0. The file defines <code>isolate</code>, <code>toolchain_name</code>, <code>toolchain_dir</code>,
+<code>drop_elan_bins</code>, <code>pin_toolchain</code>, <code>trust</code>.</p></dd><dt><code>scripts/identity.sh</code> (code)</dt><dd><p>The build identity of a bundle: commit, source hash, input manifest hash, toolchain and date. The
+script supplies the source with its manifest, and writes the stamp into the identity slot of the
+binaries. It puts the identity into the bundled HTML, and verifies the manifest. It sets the
+Source links of the bundled manual to the build commit (main for a dirty tree).</p><p>Why not Lean: Shell, not Lean: it runs when <code>scripts/bundle-app.sh</code> assembles the bundle, on
+files that git lists and on the bytes of built binaries. The byte patch and the hashing are a few
+lines of python3.</p><p>License: Apache-2.0. The file defines <code>usage</code>, <code>shipped_files</code>, <code>dirty</code>, <code>identity_of</code>,
+<code>link_ref</code>, <code>source_url</code>, <code>entries</code>.</p></dd><dt><code>scripts/build-manifest.py</code> (code)</dt><dd><p>The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the source, the toolchain,
+the Lake packages pinned by git, vendored dependencies, raylib, compilers, SDK and settings.
+BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In Mach-O files,
+the hash is of the normalized file, with the signature cut off and the identity slot reset. The
+script compares the manifests with a bundle. It also makes sure that no binary holds a <code>/Users</code>/
+path except the paths of the toolchain itself.</p><p>Why not Lean: Python, not Lean: it runs when <code>scripts/bundle-app.sh</code> assembles the bundle, before
+a binary of the build can run. It reads git, the compilers and the bytes of the binaries.</p><p>License: Apache-2.0. The file defines <code>sha256_bytes</code>, <code>sha256_file</code>, <code>mapped</code>, <code>run</code>,
+<code>tree_hash</code>, <code>macho_load_commands</code>, <code>reset_slot</code>, <code>normal_macho</code>, <code>file_entry</code>, <code>raylib_pin</code>,
+<code>toolchain_dir</code>, <code>sdk_of</code>, <code>lake_packages</code>, <code>generator_packages</code>, <code>inputs</code>, <code>write_json</code>,
+<code>value_problems</code>, <code>extras</code>, <code>bundle_files</code>, <code>outputs_doc</code>, <code>outputs</code>, <code>identity_of</code>, <code>check</code>,
+<code>report</code>, <code>user_strings</code>, <code>allowed_strings</code>, <code>paths</code>, <code>selftest</code>, <code>fake_macho</code>, <code>argparse_ns</code>,
+<code>quiet</code>, <code>raises</code>, <code>main</code>, <code>stamped_slot</code>, <code>editor_problems</code>, <code>codesign_problem</code>.</p></dd><dt><code>scripts/layer-check.sh</code> (code)</dt><dd><p>Layer gate. The production Lean modules import only downward in the layer table
+<code>scripts/layers.txt</code>, and the UI core imports nothing of the <code>Lean</code> library.</p><p>Why not Lean: Shell, not Lean: it is a gate that must run without a build. The work is in
+<code>scripts/layer_check.py</code>.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/layer_check.py</code> (code)</dt><dd><p>Layer gate: the import graph of the production Lean modules against the layer table. It finds
+upward imports, cycles between layers, modules without a layer and forbidden imports of the UI
+core. It compares the result with <code>lean --deps-json</code>.</p><p>Why not Lean: Python, not Lean: it is a gate that must run before a build and without a build,
+over plain source text.</p><p>License: Apache-2.0. The file defines <code>strip_comments</code>, <code>tokens</code>, <code>parse_header</code>, <code>Table</code>,
+<code>parse_table</code>, <code>reach</code>, <code>module_files</code>, <code>read_graph</code>, <code>lean_graph</code>, <code>match_score</code>, <code>assign</code>,
+<code>layer_cycles</code>, <code>forbidden</code>, <code>check</code>, <code>load</code>, <code>cross_check</code>, <code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/mac-drive.js</code> (code)</dt><dd><p>Helper for <code>scripts/mac-drive.sh</code> (JXA: <code>osascript -l JavaScript mac-drive.js &lt;cmd&gt; ...</code>). It
+gives window queries and real mouse and keyboard events for the IDEiL app. The query commands are
+window, webwindow, frontpid, display, screens and visible. The input commands are click, tap,
+drag, move, wheel, key, type, edgedrag and release. The key command holds the modifier keys for
+60 ms, because raylib reads <code>Ctrl/Shift/Alt</code> as key state at frame time. Coordinates are screen
+points.</p><p>Why not Lean: JXA because it reaches Quartz (CGEvent, CGWindowList) through the Objective-C
+bridge. The system Python has no Quartz module, and AppleScript cannot right-click or drag.</p><p>License: Apache-2.0. The file defines <code>env</code>, <code>sleepMs</code>, <code>refuse</code>, <code>allWindows</code>, <code>frames</code>,
+<code>guardFront</code>, <code>guardPt</code>, <code>emit</code>, <code>post</code>, <code>displaySig</code>, <code>postDrag</code>, <code>passive</code>, <code>guardTop</code>,
+<code>release</code>, <code>speedFn</code>, <code>edgeDrag</code>, <code>scroll</code>, <code>keyEv</code>, <code>chordOk</code>, <code>run</code>, <code>main</code>, <code>screenRects</code>.</p></dd><dt><code>scripts/mac-drive.sh</code> (code)</dt><dd><p>The script controls the real IDEiL app with real input (<code>docs/QA-GUI.md</code>).</p><p>Why not Lean: Shell, not Lean: it controls osascript, screencapture and ps to watch and control
+the app from outside. It must work with any build of the app, installed or not.</p><p>License: Apache-2.0. The file defines <code>die</code>, <code>build_path</code>, <code>jxa</code>, <code>ev</code>, <code>ideil_pid</code>, <code>need_pid</code>,
+<code>window</code>, <code>geometry_file</code>, <code>targets_file</code>, <code>content_origin</code>, <code>target</code>, <code>cell_tiles</code>, <code>cell</code>,
+<code>keycode</code>, <code>lettercode</code>, <code>shiftcode</code>, <code>key</code>, <code>under_lock</code>, <code>zone_point</code>, <code>edgedrag</code>,
+<code>edge_target</code>, <code>screens</code>, <code>on_a_screen</code>, <code>checkout_of</code>, <code>path_rule</code>, <code>rule_selftest</code>.</p></dd><dt><code>scripts/mac-menu-check.sh</code> (code)</dt><dd><p>Menu-bar check of <code>dist/IDEiL.app</code> on a copy of ok.lean. It examines the menus of the menu bar
+through System Events, View &gt; Toggle Sidebar, and File &gt; Save to the disk. Then it uses Quit.</p><p>Why not Lean: Shell, not Lean: it starts the bundled app with open, and controls its real menu
+bar from outside (System Events through mac-drive.sh).</p><p>License: Apache-2.0. The file defines <code>app_pids</code>, <code>step</code>.</p></dd><dt><code>scripts/mac-smoke.sh</code> (code)</dt><dd><p>The morning smoke test on the Mac, one command for a person. It does an environment check,
+<code>lake build --wfail</code>, the TUI under the harness, gui-smoke, bundle-app --test and mathlib-check.
+It times each step, then gives a <code>PASS/FAIL/SKIP</code> table.</p><p>Why not Lean: Shell, not Lean: it is the suite runner that chains lake, the harness, the other
+scripts and the built app. It must work when a build is broken.</p><p>License: Apache-2.0. The file defines <code>now</code>, <code>record</code>, <code>elapsed</code>, <code>have</code>, <code>section</code>, <code>free</code>,
+<code>locked</code>, <code>step</code>, <code>reuse</code>, <code>last_passed</code>, <code>reuse_bundle</code>, <code>mac_selftest</code>.</p></dd><dt><code>scripts/mac-window-shot.sh</code> (code)</dt><dd><p>The script captures only the IDEiL window (<code>screencapture -l &lt;window id&gt;</code>). If the terminal does
+not have the Screen Recording permission, it gives a clear message.</p><p>Why not Lean: Shell, not Lean: it is a thin wrapper over mac-drive.sh (osascript, screencapture)
+that watches the app from outside.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/mathlib-check.sh</code> (code)</dt><dd><p>The dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).</p><p>Why not Lean: Shell, not Lean: it controls lake, the engine and the Node harness around a Mathlib
+project and times them, from outside the app.</p><p>License: Apache-2.0. The file defines <code>now</code>, <code>since</code>, <code>say</code>, <code>det</code>, <code>fail</code>, <code>dump</code>, <code>rss_mb</code>,
+<code>open_file</code>, <code>no_import_error</code>.</p></dd><dt><code>scripts/par.py</code> (code)</dt><dd><p>The script runs a list of shell jobs on N workers, with one log for each job, and reports them in
+list order. Under load, it runs fewer jobs at the same time. It runs at most a few heavy jobs
+together, and late jobs last. The process group of each job ends with the job.</p><p>Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
+macOS has no <code>wait -n</code>).</p><p>License: Apache-2.0. The file defines <code>default_jobs</code>, <code>slot_count</code>, <code>try_slot</code>, <code>give_slot</code>,
+<code>heavy_cap</code>, <code>load_avg</code>, <code>end_group</code>, <code>Reaper</code>, <code>allowed_jobs</code>, <code>read_jobs</code>, <code>main</code>.</p></dd><dt><code>scripts/trace-stats.py</code> (code)</dt><dd><p>The reader of the frame trace. It changes an <code>IDEIL_GUI_TRACE</code>=1 log into the figures of the
+parity metrics, for the two versions of the C line. The figures are live-resize pace and layout,
+scroll distance and rate, and input to swap. Others are the wait from an idle wake to the
+dispatch of the event, and frame work. The script has a self-test.</p><p>Why not Lean: Python, not Lean: a test tool that reads logs from outside the app, run without a
+build. No part of it is supplied in the app.</p><p>License: Apache-2.0. The file defines <code>parse</code>, <code>num</code>, <code>frames</code>, <code>pct</code>, <code>summary</code>, <code>bursts</code>,
+<code>pacing</code>, <code>input_latency</code>, <code>position</code>, <code>has_pane</code>, <code>wheel</code>, <code>resize</code>, <code>stats</code>, <code>selftest</code>,
+<code>main</code>.</p></dd><dt><code>scripts/preflight.sh</code> (code)</dt><dd><p>IDEiL preflight. It checks that this machine can build, test, start and examine IDEiL. It makes
+the Mathlib test project that the Mathlib checks use. It tries each function in the order that a
+build, a test run and a manual inspection use it. Thus permission prompts and problems of the
+environment show at this time.</p><p>Why not Lean: Shell, not Lean: it examines the machine itself (elan, lake, git, pmset, screen
+capture, sockets), and must run before any part of IDEiL is built.</p><p>License: Apache-2.0. The file defines <code>ok</code>, <code>warn</code>, <code>bad</code>, <code>section</code>, <code>have</code>.</p></dd><dt><code>scripts/purity-check.sh</code> (code)</dt><dd><p>The purity gate. Runtime IO under Ideil/ must be on the allow list. Each C / Objective-C file
+must be under 100 lines and built with -Werror. The gate also runs the ledger and documentation
+checks of <code>scripts/purity-doc.py</code>.</p><p>Why not Lean: Shell, not Lean: it greps the sources and the ledger, and must run without a build.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/qa.sh</code> (code)</dt><dd><p>IDEiL QA gate: the build, unit tests, GUI stub tests, the purity ledger, the style gate, the
+feature matrix and PTY tests (editor, scenarios, stress).</p><p>Why not Lean: Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and
+the other gates.</p><p>License: Apache-2.0. The file defines <code>run_bounded</code>, <code>stage</code>, <code>tstage</code>, <code>first_failures</code>,
+<code>preflight_tools</code>, <code>tools_selftest</code>.</p></dd><dt><code>scripts/tree-stamp.sh</code> (code)</dt><dd><p>Result stamps with the tree state as the key. Thus a check that passed on exactly this tree does
+not run a second time.</p><p>Why not Lean: Shell, not Lean: it combines git and shasum output for the shell test runners.</p><p>License: Apache-2.0. The file defines <code>key</code>.</p></dd><dt><code>scripts/trust-suites-check.py</code> (code)</dt><dd><p>Trust gate. Each script that starts IDEiL must use the workspace trust of the suites
+(<code>scripts/home-isolate.sh</code>, <code>home_isolate.py</code>, or a launcher that uses them). Each Lean test main
+must set it. The count of migrated suites must be equal to the count of suites.</p><p>Why not Lean: Python, not Lean: a gate over plain source text that must run without a build.</p><p>License: Apache-2.0. The file defines <code>code_lines</code>, <code>launchers</code>, <code>through</code>, <code>test_mains</code>,
+<code>main_ok</code>, <code>check</code>, <code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/gen-registry.py</code> (code)</dt><dd><p>The shared lists that many branches add to. The script writes the imports of the stub suite from
+its unit lines (<code>LeanTests/StubUnits.lean</code>). It checks the union-merged lists: no line or key is
+kept two times, and each listed GUI flow has its arm. Each list must also have its merge rule in
+.gitattributes. In a self-test, two scratch branches append to each list and merge.</p><p>Why not Lean: Python, not Lean: a gate over plain source text and git that must run without a
+build.</p><p>License: Apache-2.0. The file defines <code>read</code>, <code>decls</code>, <code>parse_stub</code>, <code>unit_name</code>, <code>stub_imports</code>,
+<code>render_stub</code>, <code>check_stub</code>, <code>write_stub</code>, <code>list_lines</code>, <code>check_flows</code>, <code>keyed</code>, <code>ledger_rows</code>,
+<code>table_rows</code>, <code>check_all</code>, <code>check_attributes</code>, <code>git</code>, <code>append</code>, <code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/fresh-binary.sh</code> (code)</dt><dd><p>Stale-binary guard of the test drivers. A binary of the build of the checkout is fresh when the
+trace of Lake says that no rebuild of its target is necessary. Another binary (a copy, or the
+binary of a bundle) is fresh when it has the content of a fresh GUI build. That is, it has the
+same normalized sha256, at any time.</p><p>The script caches a fresh verdict by the time of the binary, the commit and the diff. It caches
+the hash of a binary by its path, size and time. <code>GUI_DRIVE_STALE_OK</code>=1 runs a stale binary on
+purpose.</p><p>Why not Lean: Shell, not Lean: it runs before the app that it checks, from the drivers, which are
+shell scripts.</p><p>License: Apache-2.0. The file defines <code>lake_fresh</code>, <code>normal</code>, <code>verdict</code>, <code>key</code>, <code>check</code>,
+<code>selftest</code>.</p></dd><dt><code>scripts/gate-slot.py</code> (code)</dt><dd><p>Machine-wide gate places under <code>/tmp/ideil-gate</code>. At most two heavy runs (a whole suite, qa.sh,
+the full manual build) can run at the same time across all checkouts. The commands are take, free
+and status.</p><p>Why not Lean: Python, not Lean: a gate helper that must run without a build, from any checkout.</p><p>License: Apache-2.0. The file defines <code>owner</code>, <code>drop_stale</code>, <code>main</code>, <code>selftest</code>.</p></dd><dt><code>scripts/gate.sh</code> (code)</dt><dd><p>The one gate that a change runs before it lands. It does the build with warnings as errors, and
+the own tests of the change with the units that pin recorded values. It runs each fast static and
+documentation check of <code>qa.sh --quick</code>. It runs the proofs if the branch changed them.</p><p>On request, it runs the guards of the digests and the manual build. The summary names the
+<code>qa.sh --quick</code> stages that did not run, and has one PASS or FAIL line. A self-test makes sure
+that the gate names each <code>qa.sh</code> stage.</p><p>Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.</p><p>License: Apache-2.0. The file defines <code>step</code>, <code>cover</code>, <code>qa_stages</code>, <code>not_run</code>, <code>summary</code>,
+<code>main_branch</code>, <code>proofs_touched</code>.</p></dd><dt><code>scripts/merge-marker-check.py</code> (code)</dt><dd><p>Merge-marker gate: no tracked text file can hold the opening or closing marker line of an
+unresolved merge. A self-test plants a conflict in a scratch repository.</p><p>Why not Lean: Python, not Lean: a gate over plain source text that must run without a build.</p><p>License: Apache-2.0. The file defines <code>tracked</code>, <code>scan</code>, <code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/release-tree.sh</code> (code)</dt><dd><p>The tree that is published: the files of the commit <code>HEAD</code>, written into an empty folder. The
+script refuses a commit that tracks a path that <code>.gitignore</code> ignores. It never exports an
+untracked file.</p><p>Why not Lean: Shell, not Lean: it runs git and tar on the checkout, and must work without a
+build.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/release-build.sh</code> (code)</dt><dd><p>The script makes a release. It makes the published tree as one commit with a reproducible hash.
+It builds the product bundle and the disk image from that commit, checks them and describes them.
+It pushes and installs nothing.</p><p>Why not Lean: Shell, not Lean: it runs git, the export and the bundle script around a checkout
+that has no build yet.</p><p>License: Apache-2.0. The file defines <code>usage</code>, <code>fail</code>, <code>step</code>, <code>clean_git</code>, <code>size_hash</code>.</p></dd><dt><code>scripts/release-check.sh</code> (code)</dt><dd><p>The entry point of the release check. It checks an exported tree, or the tracked files of this
+checkout as they will be published (<code>--tracked</code>).</p><p>Why not Lean: Shell, not Lean: an entry point for a check that must run on an exported tree
+without a build.</p><p>License: Apache-2.0. The file defines <code>tracked_list</code>, <code>list_selftest</code>.</p></dd><dt><code>scripts/release_check.py</code> (code)</dt><dd><p>Release check. A published tree must not contain machine paths, session and branch names, or work
+identifiers. It also must not contain short work tags in names and texts, workflow words or
+history wording. Mail addresses outside the example domains and words of matters that are not
+public are also refused.</p><p>Paths that do not exist and files over 1 MiB are also refused. The tree must contain README,
+LICENSE and SECURITY.md. The check has an allow-list and a self-test of planted faults.</p><p>Why not Lean: Python, not Lean: a check over plain files that must run on an exported tree
+without a build.</p><p>License: Apache-2.0. The file defines <code>rot</code>, <code>files</code>, <code>text_of</code>, <code>line_hits</code>, <code>ref_exists</code>,
+<code>scan</code>, <code>allow_rows</code>, <code>check</code>, <code>selftest</code>, <code>main</code>, <code>lean_prose</code>, <code>tag_hits</code>.</p></dd><dt><code>scripts/release-allow.txt</code> (data)</dt><dd><p>The allow-list of the release check. Each accepted hit has a rule, a path glob and an expression.
+The reason is above each group.</p><p>Why not Lean: Data read by the release check.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/gui-flow-check.py</code> (code)</dt><dd><p>GUI flow gate. These rules apply to the scripted GUI flows (<code>tests/gui/*.txt</code>, and the step lines
+that the runners print). No flow aims at a window position. Each flow that acts has an <code>expect</code>,
+and no <code>expect</code> pattern holds a sequence of spaces. A <code>*_mouse.txt</code> flow has no <code>key</code> or <code>type</code>
+step. <code>scripts/docs-shots.sh</code> without names takes no mouse-only flow.</p><p>An allow-list names the few exceptions, with reasons.</p><p>Why not Lean: Python, not Lean: a gate over plain text that must run without a build.</p><p>License: Apache-2.0. The file defines <code>flow_errors</code>, <code>embed_errors</code>, <code>docs_shots_errors</code>,
+<code>check</code>, <code>selftest</code>, <code>main</code>, <code>runs_inline</code>, <code>body_script_errors</code>, <code>web_fixture_errors</code>,
+<code>source_line_errors</code>, <code>pinned_source_errors</code>.</p></dd><dt><code>scripts/product-check.sh</code> (code)</dt><dd><p>The product build obeys no test hook (SECURITY S-12). <code>static</code> looks in a product bundle or
+binary for three types of names. These are the name of a hook variable, a symbol of
+Ideil.Rt.TestBuild, and a symbol that only the C test objects define. It must find none (with a
+self-test on the test build). <code>names</code> compares each <code>IDEIL_*</code> variable that the sources of the
+product name with the environment page of the manual.</p><p>Each variable must be documented and must not be a test hook, and <code>names</code> does the same check on
+the strings of the binaries. <code>launch</code> starts the product once under the GUI lock with each hook
+set. It expects that the product obeys none, and quits it by its pid. <code>--control</code> does the same
+on a test bundle, hidden, and expects that the bundle obeys them.</p><p>Why not Lean: Shell, not Lean: it examines built binaries with strings and nm, and starts the
+bundle as a black box.</p><p>License: Apache-2.0. The file defines <code>hook_names</code>, <code>hook_sources</code>, <code>hook_symbols</code>,
+<code>check_binary</code>, <code>binaries_of</code>, <code>static_check</code>, <code>static_selftest</code>, <code>launch_probe</code>,
+<code>documented_names</code>, <code>source_names</code>, <code>names_check</code>, <code>names_selftest</code>.</p></dd><dt><code>scripts/c-symbols.txt</code> (data)</dt><dd><p>The symbols that each object built from c/ imports and defines, as <code>nm</code> prints them. The reach
+gate (<code>lake exe ideil-reach check</code>, <code>LeanTests/Reach/CObjects.lean</code>) compares the built objects
+with this record. Thus a new call out of the C layer fails until it is recorded.
+<code>lake exe ideil-reach c-record</code> writes the file again.</p><p>Why not Lean: Data, not Lean: one line for each symbol, so that the additions of two branches
+merge.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/verdict-plants.py</code> (code)</dt><dd><p>Planted faults for the checks of the marks. The script puts one old behavior at a time into a
+scratch copy of the checkout. Examples are a board merged and never replaced, and an engine that
+gives no answer and keeps its statement. Others are settings told apart only by time, and the
+settings of a project read only from its own folder.</p><p>The script builds the copy and runs the verdict oracle, the currency units and the settings
+units. On request, it also runs the terminal ground tests. A stub check must catch each plant.
+<code>check</code> compares the text of each plant with the source.</p><p>Why not Lean: Python, not Lean: it edits Lean sources as text and builds the copy with Lake. A
+Lean program of that same tree cannot do this to itself.</p><p>License: Apache-2.0. The file defines <code>fail</code>, <code>tracked</code>, <code>make_copy</code>, <code>plant</code>, <code>check</code>,
+<code>run_plant</code>, <code>main</code>.</p></dd><dt><code>scripts/toolchain-suites-check.py</code> (code)</dt><dd><p>Toolchain gate: no suite can use the toolchain that <code>elan default</code> names. The gate refuses a bare
+<code>lean</code> / <code>lake</code> outside the toolchain setup (env.sh, home-isolate.sh, <code>home_isolate.py</code>). It also
+refuses one in a script under a scratch HOME, including the command of a stage runner or of
+<code>bash -c</code>. It refuses a bare <code>elan</code>, and the proxies of elan before the pinned toolchain on PATH.
+It refuses a fixture or a project made by a script without a lean-toolchain.</p><p>It probes the setup under a fake elan whose default is another toolchain. It refuses
+<code>elan default</code> in any script, and runs the toolchain step of the bootstrap under a scratch
+<code>ELAN_HOME</code>. It runs the proofs gate under recording elan proxies with the toolchain missing. It
+makes sure that qa.sh stops when env.sh fails. It makes sure that the nested Lake packages
+(proofs/, manual/) pin the toolchain of the checkout and shared git revisions.</p><p>Why not Lean: Python, not Lean: a gate over plain source text and four shell probes, which must
+run without a build.</p><p>License: Apache-2.0. The file defines <code>strip_comment</code>, <code>code_lines</code>, <code>bare_calls</code>,
+<code>scratch_findings</code>, <code>scripts</code>, <code>script_findings</code>, <code>fixture_findings</code>, <code>nested_findings</code>,
+<code>default_findings</code>, <code>write</code>, <code>setup_findings</code>, <code>fail_closed_findings</code>, <code>gate_findings</code>, <code>check</code>,
+<code>selftest</code>, <code>main</code>.</p></dd><dt><code>scripts/elan-default-check.sh</code> (code)</dt><dd><p>The proof that the suites do not depend on <code>elan default</code>. The script makes a scratch <code>ELAN_HOME</code>
+whose default is the 4.36.0-rc2 toolchain. Its toolchains are links to the installed toolchains,
+in read-only folders. qa.sh --quick and the engine suite run under it. Nothing under the real
+<code>ELAN_HOME</code> must change.</p><p>Why not Lean: Shell, not Lean: it prepares a scratch elan folder and runs the shell suite runners
+under it.</p><p>License: Apache-2.0. The file defines <code>dirname_of</code>, <code>cleanup</code>, <code>under</code>.</p></dd><dt><code>scripts/purity-doc.py</code> (code)</dt><dd><p>The ledger, documentation and self-test checks of the purity gate, and the Non-Lean Surface
+chapter of the manual. <code>scripts/purity-check.sh</code> calls it.</p><p>Why not Lean: Python because the parsing is text processing with the standard library: the <code>ast</code>
+of Python itself, the C / shell / JavaScript definitions, and this Markdown table. The gate must
+run without a build.</p><p>License: Apache-2.0. The file defines <code>words</code>, <code>leading_comment</code>, <code>header_problems</code>,
+<code>trailing_comment</code>, <code>is_comment_end</code>, <code>comment_above</code>, <code>run_comment</code>, <code>names_for</code>, <code>documented</code>,
+<code>c_definitions</code>, <code>sh_definitions</code>, <code>js_definitions</code>, <code>py_problems</code>, <code>file_problems</code>,
+<code>count_functions</code>, <code>top_level_names</code>, <code>listed_names</code>, <code>ledger_rows</code>, <code>matches</code>,
+<code>tracked_non_lean</code>, <code>code_files</code>, <code>ledger_problems</code>, <code>esc</code>, <code>wrap</code>, <code>chapter_text</code>, <code>chapter</code>,
+<code>totals</code>, <code>selftest</code>, <code>main</code>, <code>header_text</code>, <code>cut_short</code>, <code>swift_definitions</code>.</p></dd><dt><code>scripts/style-check.py</code> (code)</dt><dd><p>The checker of the style gate for the Lean files of IDEiL (<code>docs/STYLE.md</code>). It checks the
+header, the module docstring, 100 columns, no ticket references in comments, and whitespace
+rules. It gives the report for each rule and style-pass package, the enforced paths, the safe
+mechanical fixes and the rule explanations. It has a self-test.</p><p>Why not Lean: Python because the gate must run in a second without a build. It must have a
+scanner that tells the comments of Lean from its string literals, and this is text processing
+with the standard library.</p><p>License: Apache-2.0. The file defines <code>scan</code>, <code>Violation</code>, <code>line_starts</code>, <code>header_attempt</code>,
+<code>check_header</code>, <code>check_module_doc</code>, <code>check_text</code>, <code>fix_safe</code>, <code>glob_re</code>, <code>under</code>, <code>group_of</code>,
+<code>lean_files</code>, <code>enforced_entries</code>, <code>read</code>, <code>doc_rows</code>, <code>select</code>, <code>collect</code>, <code>report</code>,
+<code>parse_sels</code>, <code>main</code>, <code>code_tokens</code>, <code>selftest</code>, <code>rot</code>.</p></dd><dt><code>scripts/style-check.sh</code> (code)</dt><dd><p>The entry point of the style gate (the <code>style</code> stage of qa.sh). It runs <code>scripts/style-check.py</code>
+with the same arguments.</p><p>Why not Lean: Shell, not Lean: qa.sh and the gates call this entry point. The Python file next to
+it does the checks, and runs without a build.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/style-enforced.txt</code> (config)</dt><dd><p>The paths where the style gate and ideil-doc-check fail instead of only a report. Each line has
+one directory, glob or file. The style pass adds a line when it completes each package.</p><p>Why not Lean: A list that <code>scripts/style-check.py</code> and <code>LeanTests/DocCheck.lean</code> read.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/brand-allow.txt</code> (config)</dt><dd><p>The allow list of the brand gate: files and occurrences where the old spelling stays, each with
+its reason.</p><p>Why not Lean: A list that <code>scripts/brand-check.sh</code> reads.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/layers.txt</code> (config)</dt><dd><p>The layer table. It lists the layers with the bottom layer first, the layers that each layer can
+import, and the modules of each layer. It also lists the accepted exceptions with their reasons,
+and what the UI core must not import.</p><p>Why not Lean: A table that <code>scripts/layer_check.py</code> reads.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/reference-shots.sh</code> (code)</dt><dd><p>The reference state for the chrome shots (the base of the golden images). It runs ideil-gui on a
+new copy of <code>tests/fixtures/review</code> (folder argument, <code>Review/Basic.lean</code> open), Dark 2026
+(<code>IDEIL_THEME</code>=off), with the engine off. The window is 1440 x 900 points (the
+<code>resize 1440 900 pt</code> of the script), under a mouse-only step script. The script prints the PNGs
+that it wrote.</p><p>Why not Lean: Shell, not Lean: it prepares a copy of a project, and controls the built app from
+outside through gui-drive.sh.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/watch.sh</code> (code)</dt><dd><p>Watch mode, the toggle of the user. It is off by default, and its state is in the ideil-watch
+file of the git common directory. It shows exactly one scripted GUI suite on the display, one
+flow at a time with a caption. Each flow is under the GUI lock and a machine-wide watch slot. All
+other suites stay hidden and parallel. The script has on / off / status, the want / drive / pace
+of the suites, the slot claim, the history and the self-test.</p><p>Why not Lean: Shell, not Lean: it is part of the shell test runners (par.py's jobs, gui-lock.sh,
+git, ps).</p><p>License: Apache-2.0. The file defines <code>statefile</code>, <code>slotdir</code>, <code>get</code>, <code>now_s</code>, <code>active</code>, <code>suite</code>,
+<code>put</code>, <code>record</code>, <code>started</code>, <code>slot_holder</code>, <code>claim</code>, <code>release</code>, <code>lockdir</code>, <code>lock_busy</code>, <code>front</code>,
+<code>pace_ms</code>, <code>pace</code>, <code>want</code>, <code>drive</code>, <code>status</code>, <code>selftest</code>.</p></dd><dt><code>scripts/proofs-check.sh</code> (code)</dt><dd><p>The proofs gate (stage <code>proofs</code> of <code>scripts/qa.sh</code>). It builds the theorems about the code of
+IDEiL (the Lake package proofs/, warnings as errors) with the pinned toolchain by full path. It
+exports the built modules with leanexport, and con-leche checks the export. It runs the self-test
+of the check on the planted faults. The re-check must reject the fault that the kernel never
+checked.</p><p>The gate checks the axioms of each declaration against the allow-list. It examines the sources
+for banned tactics and options, and the docstring of each theorem. It compares the generated
+chapter and index with the committed ones.</p><p>Why not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files.
+The Lean program <code>proofs/ProofsCheck.lean</code> does the checks.</p><p>License: Apache-2.0. The file defines <code>step</code>, <code>modules</code>, <code>recheck</code>.</p></dd></dl></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->development build, not stamped<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Non-Lean-Surface/GUI-shims-C-raylib/#non-lean-gui-shims-c-raylib" rel="prev" title="6.3. GUI shims (C, raylib)"><span class="arrow">←</span><span class="where">6.3. GUI shims (C, raylib)</span></a><a class="local-button active" href="Non-Lean-Surface/GUI-shims-C-CoreFoundation/#non-lean-gui-shims-c-corefoundation" rel="next" title="6.5. GUI shims (C, CoreFoundation)"><span class="where">6.5. GUI shims (C, CoreFoundation)</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
