@@ -6,9 +6,13 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Rectangles
 
-The two rectangle types of the UI: `Rect` in cells of the reducer's grid (the terminal's screen,
-the GUI's canvas) and `PxRect` in window points (the GUI's pixel chrome). No imports: the
-view-model types (`Ideil/UI/VM/Types.lean`) and both layouts build on them.
+The two rectangle types of the UI:
+
+* `Rect`, in cells of the grid of the reducer (the screen of the terminal, the canvas of the GUI);
+* `PxRect`, in window points (the pixel chrome of the GUI).
+
+The module has no imports. The view-model types (`Ideil/UI/VM/Types.lean`) and the two layouts build
+on these types.
 -/
 
 namespace Ideil.UI
@@ -25,9 +29,9 @@ structure Rect where
   h : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- Whether the rectangle has no cell (a hidden pane's rectangle). -/
+/-- The rectangle has no cell (the rectangle of a hidden pane). -/
 def Rect.isEmpty (r : Rect) : Bool := r.w == 0 || r.h == 0
-/-- Whether cell `(col, row)` lies in the rectangle. -/
+/-- Cell `(col, row)` is in the rectangle. -/
 def Rect.contains (r : Rect) (col row : Nat) : Bool :=
   r.x ≤ col && col < r.x + r.w && r.y ≤ row && row < r.y + r.h
 
@@ -43,12 +47,12 @@ structure PxRect where
   h : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- Whether the rectangle has no area. -/
+/-- The rectangle has no area. -/
 def PxRect.isEmpty (r : PxRect) : Bool := r.w == 0 || r.h == 0
-/-- Whether point `(x, y)` lies in the rectangle. -/
+/-- Point `(x, y)` is in the rectangle. -/
 def PxRect.contains (r : PxRect) (x y : Nat) : Bool := r.x ≤ x && x < r.x + r.w && r.y ≤ y &&
   y < r.y + r.h
-/-- The centre of a rectangle. -/
+/-- The center of a rectangle. -/
 def PxRect.centre (r : PxRect) : Nat × Nat := (r.x + r.w / 2, r.y + r.h / 2)
 
 end Ideil.UI

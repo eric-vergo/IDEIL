@@ -7,26 +7,31 @@ import Ideil.UI.Layout.Rect
 /-!
 # The pixel layout's types
 
-What the GUI shell measures (`PxGeom`), VS Code's metrics in points (`VsM`), and the composed
-layout in window points (`PxTile`, `PxLayout`, its point/cell mapping). `Layout.compose`
-(`Ideil/UI/Layout/Cells.lean`) builds a `PxLayout` from the cell layout.
+This module has these types:
+
+* what the GUI shell measures (`PxGeom`);
+* the metrics of VS Code in points (`VsM`);
+* the composed layout in window points (`PxTile`, `PxLayout`, and its mapping between points and
+  cells).
+
+`Layout.compose` (`Ideil/UI/Layout/Cells.lean`) builds a `PxLayout` from the cell layout.
 
 ## Implementation notes
 
-Units: a `PxGeom` cell is in hundredths of a point (so a 7.22 point wide cell is 722), every
-other length here is in whole points; the DPI scale is a percentage (200 on a Retina display).
+Units: a `PxGeom` cell is in hundredths of a point, so a cell 7.22 points wide is 722. Each other
+length here is in whole points. The DPI scale is a percentage (200 on a Retina screen).
 
 ## References
 
 * `docs/design/pixel-chrome.md`: the pixel chrome.
-* `docs/design/chrome.md`: the composed layout ("Layout model") and the source of each
-  VS Code metric.
+* `docs/design/chrome.md`: the composed layout ("Layout model") and the source of each VS Code
+  metric.
 -/
 
 namespace Ideil.UI
 
-/-- What the GUI shell measures each frame: the window in points, the editor cell in hundredths of
-a point (Menlo 12: about 722 × 1800), the DPI scale (percent). -/
+/-- What the GUI shell measures in each frame: the window in points, the editor cell in hundredths
+of a point (Menlo 12: about 722 × 1800), and the DPI scale (percent). -/
 structure PxGeom where
   /-- The window's width in points. -/
   winW : Nat
@@ -36,27 +41,28 @@ structure PxGeom where
   cellW : Nat
   /-- The editor cell's height in hundredths of a point. -/
   cellH : Nat
-  /-- The backing scale in percent (100: 1×, 200: Retina). -/
+  /-- The backing scale in percent (100 is 1×, 200 is Retina). -/
   dpi : Nat := 100
-  /-- The status band of the uncomposed grid, in points (the shell's window sizing uses it;
-  the composed layout's status area is `VsM.statusAreaH`). -/
+  /-- The status band of the uncomposed grid, in points. The shell uses it to size the window. The
+  status area of the composed layout is `VsM.statusAreaH`. -/
   statusH : Nat := 22
-  /-- The traffic lights' inset at the title row's left (unified title bar; 0: none). -/
+  /-- The inset of the traffic lights at the left of the title row (unified title bar). The value 0
+  means none. -/
   titleInset : Nat := 0
   /-- The window is the key window. -/
   focused : Bool := true
-  /-- The editor font's em in points (Menlo 12; zoom changes it): the pixel popups'
-  code is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
+  /-- The em of the editor font in points (Menlo 12, and zoom changes it). The code of the pixel
+  popups is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
   fontPt : Nat := 12
-  /-- The editor row's text baseline below the cell's top, in hundredths of a point (where an
-  inline formula's baseline goes); 0: unknown (half the cell plus 0.35 em, as the backend's
-  estimate). -/
+  /-- The text baseline of the editor row below the top of the cell, in hundredths of a point (where
+  the baseline of an inline formula goes). The value 0 means unknown: the backend then estimates
+  half the cell plus 0.35 em. -/
   monoBase : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-! VS Code 1.145.2's floating-panels ("modern UI") metrics in points, measured on the
-reference capture of this Mac's VS Code (Dark 2026) and read from its workbench CSS / JS
-(the module's references have the source of each). -/
+/-! The metrics in points of the floating panels ("modern UI") of VS Code 1.145.2. They are measured
+on the reference capture of the VS Code of this Mac (Dark 2026), and read from its workbench CSS /
+JS. The references of the module give the source of each metric. -/
 namespace VsM
 /-- The title bar (IDEiL: the command bar row). -/
 def titleH : Nat := 32
@@ -78,7 +84,7 @@ def bcH : Nat := 22
 /-- Pane composite title / header (`TITLE_HEIGHT`, `HEADER_HEIGHT`): the side bar title, the
 panel header. -/
 def paneTitleH : Nat := 35
-/-- List and tree rows (`ITEM_HEIGHT`), section headers. -/
+/-- List and tree rows (`ITEM_HEIGHT`), and section headers. -/
 def rowH : Nat := 22
 /-- The panel body's left padding (VS Code's terminal / output views). -/
 def panelPad : Nat := 12
@@ -104,8 +110,8 @@ def windowFor (g : PxGeom) (cols rows : Nat) : Nat × Nat :=
   ((cols * g.cellW + 99) / 100, ((rows - min rows 1) * g.cellH + 99) / 100 + g.statusH)
 end PxGeom
 
-/-- A block of cells of the canvas (the reducer's grid) drawn at a point of the window:
-the GUI blits the canvas tile by tile (`c/ideil_gui_tiles.c`). -/
+/-- A block of cells of the canvas (the grid of the reducer) drawn at a point of the window. The GUI
+blits the canvas tile by tile (`c/ideil_gui_tiles.c`). -/
 structure PxTile where
   /-- The cells of the canvas. -/
   src : Rect
@@ -113,35 +119,42 @@ structure PxTile where
   x : Nat
   /-- Where its top-left corner goes: the y, in window points. -/
   y : Nat
-  /-- What the tile shows (`text`, `tabs`, …; tests and the probe read it). -/
+  /-- What the tile shows (`text`, `tabs`, …). Tests and the probe read it. -/
   name : String := ""
-  /-- The cells are drawn this many hundredths of a point above `y` (an editor scrolled by part of
-  a row, `EditorDoc.scrollSub`); the tile's rectangle, the part of the window it shows, stays at
-  `y`. -/
+  /-- The cells are drawn this many hundredths of a point above `y` (an editor scrolled by part of a
+  row, `EditorDoc.scrollSub`). The rectangle of the tile, the part of the window that it shows,
+  stays at `y`. -/
   dy : Nat := 0
-  /-- The tile's first rows that stay in place while its cells are moved up by `dy` (a Markdown
-  preview's toolbar row); the rows under them are drawn moved up. -/
+  /-- The first rows of the tile that stay in place when its cells are moved up by `dy` (the toolbar
+  row of a Markdown preview). The rows under them are drawn moved up. -/
   fixed : Nat := 0
-  /-- The hundredths of a point of its pane under its whole rows (less than a row): the row after
-  the last is drawn there in part, at rest too, as VS Code draws the line under the last whole
-  one cut by the view. -/
+  /-- The hundredths of a point of its pane under its whole rows (less than a row). The row after
+  the last row is drawn there in part, also at rest. VS Code also draws the line under the last
+  whole line, cut by the view. -/
   tail : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- Whether a tile shows a row in part: moved up by part of a row (`dy`) or with a pane taller
-than its whole rows (`tail`). -/
+/-- A tile shows a row in part. It is moved up by part of a row (`dy`), or it has a pane taller than
+its whole rows (`tail`). -/
 def PxTile.inPart (t : PxTile) : Bool := t.dy > 0 || t.tail > 0
 
-/-- The rows after a tile's last that it shows in part, for rows `ch` hundredths of a point high:
-none at rest without a `tail`, else one or two (the cells moved up by `dy` and the `tail` under
-them can reach into the second). -/
+/-- The rows after the last row of a tile that the tile shows in part, for rows `ch` hundredths of a
+point high. At rest without a `tail`, there are none. Else there are one or two, because the cells
+moved up by `dy` and the `tail` under them can reach into the second row. -/
 def PxTile.rowsAfter (t : PxTile) (ch : Nat) : Nat := (t.dy + t.tail + max ch 1 - 1) / max ch 1
 
-/-- Every region in window points. The reducer's grid stays a uniform cell grid (the canvas); the
-window is composed of VS Code's cards: the title bar (the command bar row), the activity bar, the
-side bar, the editor card (tab strips, breadcrumbs, the text, the infoview), the panel card, the
-status area. `rowY` gives every row of the grid its band in the editor column (`(y, h)`; the find
-and message rows have none: they are overlays), `colX` every column its x. The cell regions are
+/-- Each region in window points. The grid of the reducer stays a uniform cell grid (the canvas).
+The window is composed of the cards of VS Code:
+
+* the title bar (the command bar row);
+* the activity bar;
+* the side bar;
+* the editor card (tab strips, breadcrumbs, the text, the infoview);
+* the panel card;
+* the status area.
+
+`rowY` gives each row of the grid its band in the editor column (`(y, h)`). The find and message
+rows have no band, because they are overlays. `colX` gives each column its x. The cell regions are
 `tiles`. -/
 structure PxLayout where
   /-- The measurements it was composed for. -/
@@ -174,9 +187,9 @@ structure PxLayout where
   /-- Every grid row's band `(y, h)` in the editor column (`(0, 0)`: none, as for the overlay
   rows). -/
   rowY : Array (Nat × Nat) := #[]
-  /-- The cell regions, in drawing order. -/
+  /-- The cell regions, in the order that they are drawn. -/
   tiles : Array PxTile := #[]
-  /-- A point-exact split: the border column (`0`: none, or placed by cells). -/
+  /-- A point-exact split. The border column is `0` for none, or the column placed by cells. -/
   splitCol : Nat := 0
   /-- The split border's x. -/
   splitX : Nat := 0
@@ -190,8 +203,8 @@ deriving Repr, BEq, Inhabited
 
 namespace PxLayout
 
-/-- The x of grid column `c` (the side bar's columns from the activity bar's right edge, the
-editor area's from the editor card's inner left edge). -/
+/-- The x of grid column `c`. The columns of the side bar start from the right edge of the activity
+bar. The columns of the editor area start from the inner left edge of the editor card. -/
 def colX (p : PxLayout) (c : Nat) : Nat :=
   let cw := p.geom.cellW
   if c < p.sideW then VsM.actX + VsM.actW + c * cw / 100
@@ -208,8 +221,8 @@ def _root_.Ideil.UI.Layout.splitCellsOf (pt cw : Nat) : Nat :=
 /-- The points `splitCellsOf` gives back `w` cells for (rounded up). -/
 def _root_.Ideil.UI.Layout.splitPtOf (w cw : Nat) : Nat := 1 + ((w - min w 1) * cw + 99) / 100
 
-/-- The width in points of `w` columns from `c`; a left group's (ending at the split's
-border column) reaches the split's point. -/
+/-- The width in points of `w` columns from `c`. The width of a left group (which ends at the border
+column of the split) reaches the point of the split. -/
 def spanW (p : PxLayout) (c w : Nat) : Nat :=
   if p.splitCol > 0 && c < p.splitCol && c + w == p.splitCol then
     p.splitX - min p.splitX (p.colX c)
@@ -220,20 +233,20 @@ def spanW (p : PxLayout) (c w : Nat) : Nat :=
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
 
-/-- A tile's rectangle in points: the part of the window it shows, its whole rows and the `tail`
-under them (its cells moved up by `dy` are cut there). -/
+/-- The rectangle of a tile in points: the part of the window that it shows, its whole rows and the
+`tail` under them. Its cells moved up by `dy` are cut there. -/
 def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
   ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, (t.src.h * p.geom.cellH + t.tail) / 100⟩
 
-/-- The point of a cell's top-left corner inside tile `t` (moved up by its `dy`, to the whole
-point at or above; a row past the tile's last continues its rows). -/
+/-- The point of the top-left corner of a cell in tile `t`. It is moved up by the `dy` of the tile,
+to the whole point at or above. A row past the last row of the tile continues its rows. -/
 def tilePt (p : PxLayout) (t : PxTile) (col row : Nat) : Nat × Nat :=
   let k := row - min row t.src.y
   let down : Int := Int.ofNat (k * p.geom.cellH) - (if k < t.fixed then 0 else t.dy)
   (t.x + (col - min col t.src.x) * p.geom.cellW / 100,
     Int.toNat (t.y + Int.fdiv down 100))
 
-/-- The last tile of `ts` holding cell (col, row). -/
+/-- The last tile of `ts` that holds cell (col, row). -/
 def tileOf? (ts : Array PxTile) (col row : Nat) : Option PxTile :=
   ts.reverse.find? (·.src.contains col row)
 
@@ -263,15 +276,15 @@ def bandCell (p : PxLayout) (x y : Nat) : Nat × Nat := Id.run do
     if d < best then best := d; row := i
   return (col, row)
 
-/-- The row of tile `t` drawn under point `y` (inside its rectangle), from its first: the rows
-under its `fixed` ones moved up by `dy`; the part of the row after its last that a scrolled tile
-shows at its bottom is `t.src.h`. -/
+/-- The row of tile `t` drawn under point `y` (in its rectangle), counted from its first row. The
+rows under its `fixed` rows are moved up by `dy`. The part of the row after its last row, which a
+scrolled tile shows at its bottom, is `t.src.h`. -/
 def tileRowAt (p : PxLayout) (t : PxTile) (y : Nat) : Nat :=
   let ch := max p.geom.cellH 1
   let d := (y - min y t.y) * 100
   if d < t.fixed * ch then d / ch else (d + t.dy) / ch
 
-/-- The cell under a point: the topmost tile holding it, else (`strict = false`) by the bands. -/
+/-- The cell under a point: the topmost tile that holds it, else (`strict = false`) by the bands. -/
 def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := false) :
     Option (Nat × Nat) :=
   match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
@@ -282,8 +295,9 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     t.src.y + min (t.src.h - min t.src.h 1) (p.tileRowAt t y))
   | none => if strict then none else some (p.bandCell x y)
 
-/-- Which row after a tile's last row (1 the first, 2 the second; 0: none) a point is on, of those
-the tile shows in part at its bottom (`cellAt?` gives the last row's cell there). -/
+/-- Which row after the last row of a tile a point is on (1 the first, 2 the second, 0 none). These
+are the rows that the tile shows in part at its bottom. There, `cellAt?` gives the cell of the last
+row. -/
 def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Nat :=
   match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
   | some t =>

@@ -11,12 +11,13 @@ import Ideil.UI.Layout.SplitView
 /-!
 # Layout
 
-Where every pane goes, as rectangles in screen cells. `Layout.compute` is pure geometry over
-the preferences, the window size, the number of open documents and the build panel: the
-terminal's layout. `Ideil.UI.layout (s : State)` (in `State/Layout.lean`) feeds it the state.
-With pixel chrome the cell layout is derived from the panes' points instead
-(`Layout/Points.lean`, on the placement code shared here: `Layout.place`, `Layout.belowTop`), and
-`Layout.compose` places the cards and the tiles in window points (`PxLayout`).
+Where each pane goes, as rectangles in screen cells. `Layout.compute` is pure geometry over the
+preferences, the window size, the number of open documents and the build panel. It gives the layout
+of the terminal. `Ideil.UI.layout (s : State)` (in `State/Layout.lean`) gives it the state.
+
+With pixel chrome, the cell layout is derived from the points of the panes instead
+(`Layout/Points.lean`, on the placement code shared here: `Layout.place`, `Layout.belowTop`).
+`Layout.compose` puts the cards and the tiles in window points (`PxLayout`).
 
 ```
 | sidebar | tab bar (only with 2+ documents)            | infoview |
@@ -26,12 +27,17 @@ With pixel chrome the cell layout is derived from the panes' points instead
 | status bar                                                       |
 ```
 
-At 80x24 with one document and the sidebar and infoview off the geometry is
-`text = ⟨6, 0, 74, 22⟩`, message row 22, status row 23, which the terminal tests pin.
-When space runs out the panes collapse in the order panel (fewer than 12 rows), sidebar
-(fewer than 100 columns), infoview (fewer than `infoWidth + 17` columns). The panes that are shown
-are laid out by the same split views as the GUI's, in cells (`cellRow`, `cellGroups`,
-`cellColumn`; `Ideil/UI/Layout/SplitView.lean`).
+At 80x24 with one document, and with the sidebar and infoview off, the geometry is
+`text = ⟨6, 0, 74, 22⟩`, message row 22, status row 23. The terminal tests fix these values.
+
+When the space is too small, the panes collapse in this order:
+
+1. the panel (fewer than 12 rows);
+2. the sidebar (fewer than 100 columns);
+3. the infoview (fewer than `infoWidth + 17` columns).
+
+The same split views as in the GUI lay out the shown panes, in cells (`cellRow`, `cellGroups`,
+`cellColumn`, `Ideil/UI/Layout/SplitView.lean`).
 
 ## References
 
@@ -42,8 +48,8 @@ are laid out by the same split views as the GUI's, in cells (`cellRow`, `cellGro
 namespace Ideil.UI
 
 -- one truncation rule for labels, rows and names
-/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell, so width 1
-gives `…` alone; compare `UiMetrics.ellipsize`, `Ideil/Core/Text.lean`). -/
+/-- `t` cut to at most `w` cells. A cut text ends in `…`, which takes the last cell, so width 1
+gives only `…`. Compare `UiMetrics.ellipsize` (`Ideil/Core/Text.lean`). -/
 def ellipsize (t : String) (w : Nat) : String := Id.run do
   -- one pass over the text's start, ended by the first character past `w` cells, so a row cut from
   -- a very long text reads only what it shows: `kept` is `takeWithin`'s prefix within `w - 1`
@@ -69,9 +75,10 @@ inductive Focus
   /-- The bottom panel. -/
   | panel deriving Repr, BEq, Inhabited
 
-/-- The VS Code chrome, each part on its own (all off: the plain terminal look; `IdeilGui.run`
-turns them on, `IDEIL_CHROME=on|off` forces both shells, `UIConfig.chrome` overrides the shell's
-default). The declaration marks in the gutter are not gated. -/
+/-- The VS Code chrome, each part separately. When all parts are off, this is the plain terminal
+look. `IdeilGui.run` turns the parts on, `IDEIL_CHROME=on|off` forces the two shells, and
+`UIConfig.chrome` overrides the default of the shell. The declaration marks in the gutter are not
+gated. -/
 structure ChromePrefs where
   /-- The breadcrumbs row under the tab bar. -/
   breadcrumbs : Bool := false
@@ -87,8 +94,8 @@ structure ChromePrefs where
   infoButtons : Bool := false
   /-- The panel header's tabs and buttons (` ⤢ ×`, `[+]`, `[⟳]`). -/
   panelButtons : Bool := false
-  /-- The GUI scrollbars (a 1-cell track at the right edge of the editor, the tree,
-  the infoview and the panel; `Ideil/UI/Scrollbar.lean`). The terminal draws none. -/
+  /-- The GUI scrollbars (a 1-cell track at the right edge of the editor, the tree, the infoview and
+  the panel, `Ideil/UI/Scrollbar.lean`). The terminal draws none. -/
   scrollbars : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -110,58 +117,64 @@ structure LayoutPrefs where
   infoWidth : Nat := 40
   /-- `none`: the build panel's own rule (a third of the rows, at most 10). -/
   panelRows : Option Nat := none
-  /-- The command bar on the top row (GUI on; the terminal with `IDEIL_CHROME=on`). -/
+  /-- The command bar on the top row (on in the GUI, and in the terminal with `IDEIL_CHROME=on`). -/
   commandBar : Bool := false
   /-- The bar is dropped in windows narrower than this (the terminal's 100). -/
   commandBarMinCols : Nat := 0
   /-- The VS Code chrome (all off by default). -/
   chrome : ChromePrefs := {}
-  /-- The split editor's right group width including its border column (0: half). -/
+  /-- The width of the right group of the split editor, with its border column (0: half). -/
   splitWidth : Nat := 0
   /-- The tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
   tabsAlways : Bool := false
-  /-- The pane sizes in points, the GUI's truth: the point layout (`Layout.Points`) lays the
-  window out from them, and the cell sizes above are derived (`State.syncPanePts`: a zoom changes
-  the cells, not the points; a change of the cells by the reducer's rules sets the points; the
-  sizes a layout gave are kept). 0: not known yet. This is the side bar card's width. -/
+  /-- The pane sizes in points, which are the truth of the GUI. The point layout (`Layout.Points`)
+  lays out the window from them, and the cell sizes above are derived (`State.syncPanePts`):
+
+  * a zoom changes the cells, not the points;
+  * a change of the cells by the rules of the reducer sets the points;
+  * the sizes that a layout gave are kept.
+
+  The value 0 means not known yet. This is the width of the side bar card. -/
   sidebarPt : Nat := 0
-  /-- The infoview's width in points (its border column included; 0: not known yet). -/
+  /-- The width of the infoview in points, with its border column (0: not known yet). -/
   infoPt : Nat := 0
-  /-- The panel card's height in points (its border, the 35 point header and the body; 0: not
+  /-- The height of the panel card in points: its border, the 35-point header and the body (0: not
   known yet). -/
   panelPt : Nat := 0
-  /-- The workspace-trust banner row is shown (under the command bar; `State.trust`). -/
+  /-- The workspace-trust banner row is shown (under the command bar, `State.trust`). -/
   banner : Bool := false
-  /-- The status bar is shown (the `statusBarVisible` setting, VS Code's
-  `workbench.statusBar.visible`). The record's default is on, as the test harnesses keep it; a
-  launch without the setting hides it (`State.statusBarAtLaunch`). Hidden, its row goes to the
-  panes above (the message line takes the last row). -/
+  /-- The status bar is shown (the `statusBarVisible` setting, the `workbench.statusBar.visible` of
+  VS Code). The default of the record is on, and the test harnesses keep it on. A start of the app
+  without the setting hides it (`State.statusBarAtLaunch`). When it is hidden, its row goes to the
+  panes above, and the message line takes the last row. -/
   statusBar : Bool := true
-  /-- The side bar's OUTLINE section's height in points, its header included, as its sash was
-  dragged (VS Code's pane size; the session stores it); 0: the automatic height (one row per
-  symbol, at most half the side bar). Kept while the section is folded. -/
+  /-- The height of the OUTLINE section of the side bar in points, with its header, as its sash was
+  dragged (the pane size of VS Code, which the session stores). The value 0 means the automatic
+  height: one row for each symbol, at most half the side bar. It is kept when the section is folded.
+  -/
   outlinePt : Nat := 0
-  /-- The split's right group width in points (its border column included), as last laid out;
-  the session stores it. 0: none (even when `splitWidth` is 0). -/
+  /-- The width of the right group of the split in points (with its border column), as last laid
+  out. The session stores it. The value 0 means none (also when `splitWidth` is 0). -/
   splitPt : Nat := 0
-  /-- The editor groups' saved proportions, `(left, right)` in points as they were when saved (a
-  border drag, a session's split); the groups keep this ratio at any window size. `none`: an
-  even split. -/
+  /-- The saved proportions of the editor groups, `(left, right)` in points as they were when saved
+  (a border drag, the split of a session). The groups keep this ratio at any window size. `none`
+  means an even split. -/
   splitProp : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 /-- Every pane's rectangle in cells for one window size and state (`Layout.compute`). A hidden
 pane's rectangle is empty. -/
 structure Layout where
-  /-- The window is too small for any layout; every rectangle is empty and the view says so. -/
+  /-- The window is too small for any layout. Each rectangle is empty, and the view tells the user.
+  -/
   tooSmall : Bool := false
-  /-- The command bar (row 0, full width; `h = 0` when off). Every other pane is one
-  row lower when it is shown. -/
+  /-- The command bar (row 0, full width, `h = 0` when off). When it is shown, each other pane is
+  one row lower. -/
   commandBar : Rect := {}
-  /-- The workspace-trust banner (the row under the command bar, full width; `h = 0` when off).
-  Every pane below it is one row lower when it is shown. -/
+  /-- The workspace-trust banner (the row under the command bar, full width, `h = 0` when off). When
+  it is shown, each pane below it is one row lower. -/
   banner : Rect := {}
-  /-- `w = 0` when hidden; includes its right border column. -/
+  /-- `w = 0` when hidden. It includes its right border column. -/
   sidebar : Rect := {}
   /-- `h = 0` when hidden (one document). -/
   tabBar : Rect := {}
@@ -171,19 +184,19 @@ structure Layout where
   gutter : Rect := {}
   /-- The text area (the focused group's). -/
   text : Rect := {}
-  /-- `w = 0` when hidden; `x` is the border column. -/
+  /-- `w = 0` when hidden. `x` is the border column. -/
   infoview : Rect := {}
-  /-- `h = 0` when hidden; the first row is the header. -/
+  /-- `h = 0` when hidden. The first row is the header. -/
   panel : Rect := {}
   /-- The find bar, right above the message line (`h = 0` when closed). -/
   find : Rect := {}
-  /-- One row; long messages still wrap upward over `text`. -/
+  /-- One row. Long messages still wrap upward over `text`. -/
   message : Rect := {}
   /-- The status bar (the last row). -/
   status : Rect := {}
-  /-- The split editor's other (not focused) group; the focused group's rectangles
-  are `gutter`/`text`/`tabBar`/`breadcrumbs` whichever side it is on. Empty without a split
-  (or when the editor is narrower than `splitMinCols`). This is its gutter. -/
+  /-- The other group of the split editor (the group without the focus). The rectangles of the
+  focused group are `gutter`/`text`/`tabBar`/`breadcrumbs`, on whichever side it is. This is empty
+  without a split, or when the editor is narrower than `splitMinCols`. This field is its gutter. -/
   gutter2 : Rect := {}
   /-- The other group's text area. -/
   text2 : Rect := {}
@@ -193,22 +206,23 @@ structure Layout where
   breadcrumbs2 : Rect := {}
   /-- The column between the groups (`x`), the editor's rows. -/
   splitBorder : Rect := {}
-  /-- The regions in window points (GUI with pixel chrome; `none` in the terminal). -/
+  /-- The regions in window points (the GUI with pixel chrome). The value is `none` in the terminal.
+  -/
   px : Option PxLayout := none
-  /-- The side bar card's width in points (the point layout's, `Layout.Points`; 0: hidden, or
-  no pixel chrome). -/
+  /-- The width of the side bar card in points (that of the point layout, `Layout.Points`). The
+  value 0 means hidden, or no pixel chrome. -/
   sidePt : Nat := 0
   /-- The panel card's height in points (0: hidden, or no pixel chrome). -/
   panelPt : Nat := 0
-  /-- The infoview's width in points, its border column included (0: hidden, or no pixel
-  chrome): `compose` puts its tile that far from the editor card's right edge, and the cells
-  inside take what fits. -/
+  /-- The width of the infoview in points, with its border column (0: hidden, or no pixel chrome).
+  `compose` puts its tile that far from the right edge of the editor card, and the cells in it take
+  what fits. -/
   infoPt : Nat := 0
-  /-- The split's right group in points, its border column included (0: no split): `compose`
-  puts the border that far from the groups' right edge. -/
+  /-- The right group of the split in points, with its border column (0: no split). `compose` puts
+  the border that far from the right edge of the groups. -/
   splitPt : Nat := 0
-  /-- The editor part's width in points: the editor card from its left edge to the infoview's
-  tile, or to its right edge without an infoview (0: no pixel chrome). -/
+  /-- The width of the editor part in points. This is the editor card from its left edge to the tile
+  of the infoview, or to its right edge without an infoview (0: no pixel chrome). -/
   editorPt : Nat := 0
   /-- The editor card's height in points (0: no pixel chrome). -/
   editorHPt : Nat := 0
@@ -273,8 +287,8 @@ def gutterWidthFor (lineCount : Nat) : Nat := max gutterWidth ((toString lineCou
 def gutterColsFor (lineCount : Nat) : Nat := gutterWidthFor lineCount + 1
 /-- The sidebar is hidden in narrower windows. -/
 def sidebarMinCols : Nat := 100
-/-- Text columns the editor keeps next to the infoview (with the default width 40, the infoview
-needs 57 columns). -/
+/-- The text columns that the editor keeps next to the infoview. With the default width 40, the
+infoview must have 57 columns. -/
 def infoReserve : Nat := gutterCols + 11
 /-- The narrowest sidebar, in cells. -/
 def minSidebarWidth : Nat := 16
@@ -291,56 +305,62 @@ def sidebarWidthFor (p : LayoutPrefs) (cols : Nat) : Nat :=
   max minSidebarWidth (min p.sidebarWidth (cols / 2))
 /-- The narrowest infoview, in cells. -/
 def minInfoWidth : Nat := 20
-/-- The split editor needs this many editor columns (without sidebar and infoview). -/
+/-- The split editor must have this many editor columns (without sidebar and infoview). -/
 def splitMinCols : Nat := 80
 /-- Each group keeps at least this many columns. -/
 def splitMinGroup : Nat := 30
 
-/-- Whether the infoview fits next to the editor in `cols` columns. -/
+/-- The infoview fits next to the editor in `cols` columns. -/
 def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + infoReserve
 
-/-- The infoview opens by itself only when the editor next to it keeps at least
-this many columns (gutter included); F9 still shows it whenever `infoFits`. -/
+/-- The infoview opens without a command only when the editor next to it keeps at least this many
+columns (with the gutter). F9 still shows it when `infoFits` is true. -/
 def autoInfoMinEditor : Nat := 60
 
-/-- Whether the infoview may open by itself: it fits and the editor (and a shown sidebar) keep
+/-- The infoview can open without a command. It fits, and the editor (and a shown sidebar) keep
 `autoInfoMinEditor` columns. -/
 def infoAutoFits (p : LayoutPrefs) (cols : Nat) : Bool :=
   infoFits p cols && cols ≥ p.infoWidth + autoInfoMinEditor +
     (if p.sidebar && sidebarMinCols ≤ cols then sidebarWidthFor p cols else 0)
 
-/-- The infoview width an auto-show uses in `cols` columns: the preference when
-`infoAutoFits`, else the widest narrower one (down to the default 40) that fits; `none`: none
-fits. -/
+/-- The infoview width that an automatic show uses in `cols` columns. It is the preference when
+`infoAutoFits` is true. Else it is the widest narrower width that fits (down to the default 40). The
+value `none` means that no width fits. -/
 def autoInfoWidth (p : LayoutPrefs) (cols : Nat) : Option Nat :=
   let lo := min p.infoWidth ({} : LayoutPrefs).infoWidth
   ((List.range (p.infoWidth + 1 - lo)).map (p.infoWidth - ·)).find? fun w =>
     infoAutoFits { p with infoWidth := w } cols
 
-/-- Whether the sidebar fits, given the infoview's width. -/
+/-- The sidebar fits, with the given width of the infoview. -/
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
   cols ≥ sidebarMinCols && cols ≥ sidebarWidthFor p cols + infoW + gutterCols + 20
 
-/-- The widest infoview a drag or Ctrl-Alt-Left gives in `cols` columns next to
-a shown sidebar of `sideW` columns (0: none): the sidebar keeps fitting (`sidebarFits`), else
-the editor keeps `infoReserve` columns. -/
+/-- The widest infoview that a drag or Ctrl-Alt-Left gives in `cols` columns, next to a shown
+sidebar of `sideW` columns (0: none). The sidebar continues to fit (`sidebarFits`). Else the editor
+keeps `infoReserve` columns. -/
 def maxInfoWidth (cols sideW : Nat) : Nat :=
   if sideW > 0 then cols - min cols (sideW + gutterCols + 20) else cols - min cols infoReserve
 
-/-- Panel height: hidden below 12 rows; otherwise `panelRows` (at least 2, leaving the editor 3
-rows) or a third of the rows, at most 10. -/
+/-- The panel height. It is hidden below 12 rows. Else it is `panelRows` (at least 2, and the editor
+keeps 3 rows) or a third of the rows, at most 10. -/
 def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
   if !b.visible || rows < 12 then 0 else
   match p.panelRows with
   | none => b.height rows
   | some n => max 2 (min n (rows - 5))
 
-/-- Every rectangle of a `cols × rows` grid whose pane sizes are decided: the side bar `sideW`
-columns (0: hidden), the infoview `infoW`, the split's right group `(rw, activeRight)` (its width
-with the border column), the tab bar, breadcrumbs, panel and find rows; the gutters are
-`gutterCols` and `gutterCols2` wide; the status bar `statusH` rows (1, or 0 when hidden: the
-message line is then the last row and the status rectangle empty). The editor takes the columns
-between the side bar and the infoview, and the rows the others leave. -/
+/-- Each rectangle of a `cols × rows` grid whose pane sizes are decided:
+
+* the side bar: `sideW` columns (0: hidden);
+* the infoview: `infoW`;
+* the right group of the split: `(rw, activeRight)` (its width with the border column);
+* the tab bar, breadcrumbs, panel and find rows;
+* the gutters: `gutterCols` and `gutterCols2` wide;
+* the status bar: `statusH` rows (1, or 0 when hidden). When it is hidden, the message line is the
+  last row and the status rectangle is empty.
+
+The editor takes the columns between the side bar and the infoview, and the rows that the others
+leave. -/
 def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
     (tabH bcH panelH findH gutterCols gutterCols2 : Nat) (statusH : Nat := 1) : Layout :=
   let bottom := 1 + min statusH 1
@@ -374,24 +394,37 @@ def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
                 tabBar2 := t2, breadcrumbs2 := b2, gutter2 := g2, text2 := x2,
                 splitBorder := ⟨bx, 0, 1, paneH⟩ }
 
-/-! The terminal's split views. The terminal lays its panes out with the GUI's `SplitView`, in
-cells: a row (the side bar, the editor, the infoview), the editor groups (proportional) and a
-column (the editor over the panel). What differs is the narrow window: the GUI lets the panes run
-past the window's edge, where the window clips them; a terminal has no edge to clip at, so it
-decides first which panes it shows (the side bar under 100 columns or beside a too narrow editor,
-the infoview under `infoWidth + infoReserve` columns, the split under `splitMinCols` editor
-columns and the panel under 12 rows are hidden) and lays out only those, the editor giving up what
-the others' minimums leave over. -/
+/-! The terminal's split views. The terminal lays out its panes with the `SplitView` of the GUI, in
+cells:
+
+* a row (the side bar, the editor, the infoview);
+* the editor groups (proportional);
+* a column (the editor over the panel).
+
+The difference is the narrow window. The GUI lets the panes go past the edge of the window, where
+the window clips them. A terminal has no edge to clip at. Thus it first decides which panes it
+shows, and it lays out only those. These panes are hidden:
+
+* the side bar under 100 columns, or next to an editor that is too narrow;
+* the infoview under `infoWidth + infoReserve` columns;
+* the split under `splitMinCols` editor columns;
+* the panel under 12 rows.
+
+The editor gives up what the minimums of the others leave over. -/
 
 /-- The editor columns the terminal keeps beside the infoview: the infoview gives way (down to
 `minInfoWidth`) before the editor gets fewer. -/
 def editorMinCols : Nat := 30
 
-/-- The terminal's row in cells laid out in `cols` (`SplitView.laidOut`): the side bar fixed at
-`sideW` (0: hidden), the editor (High, at least `edMin`) taking what the others leave, the
-infoview (Low, at least `minInfoWidth`) at `infoW` (0: hidden), which gives way first when the
-editor is at its minimum. Where even the minimums do not fit, the editor has what is left. The
-editor's and the infoview's widths. -/
+/-- The row of the terminal in cells, laid out in `cols` (`SplitView.laidOut`):
+
+* the side bar, fixed at `sideW` (0: hidden);
+* the editor (High, at least `edMin`), which takes what the others leave;
+* the infoview (Low, at least `minInfoWidth`) at `infoW` (0: hidden). It gives way first when the
+  editor is at its minimum.
+
+Where the minimums do not fit, the editor has what is left. Returns the widths of the editor and the
+infoview. -/
 def cellRow (cols sideW edMin infoW : Nat) : Nat × Nat :=
   let ed := max edMin (cols - min cols (sideW + infoW))
   let items := [SplitView.fixedItem sideW (sideW > 0),
@@ -401,9 +434,9 @@ def cellRow (cols sideW edMin infoW : Nat) : Nat × Nat :=
   let inf := (SplitView.itemAt sv.items 2).size
   (cols - min cols (sideW + inf), inf)
 
-/-- The terminal's editor column in rows: the editor (High, at least `edMin`) over the panel
-(Normal, at least 2) at `panelH` (0: hidden), laid out in `h` rows; the panel's height. The panel
-is hidden when fewer than 2 rows are left under the editor's minimum. -/
+/-- The editor column of the terminal in rows: the editor (High, at least `edMin`) over the panel
+(Normal, at least 2) at `panelH` (0: hidden), laid out in `h` rows. Returns the height of the panel.
+The panel is hidden when fewer than 2 rows are left under the minimum of the editor. -/
 def cellColumn (h edMin panelH : Nat) : Nat :=
   if panelH == 0 || h - min h edMin < 2 then 0 else
   let ed : SplitView.Item :=
@@ -411,9 +444,9 @@ def cellColumn (h edMin panelH : Nat) : Nat :=
   let items := [ed, { view := { minimumSize := 2 }, size := panelH }]
   (SplitView.itemAt (SplitView.laidOut { items, size := (items.map (·.size)).sum } h).items 1).size
 
-/-- The right editor group's width in cells (its border column included) in an editor `ew` wide,
-for the preference `want` (0: half): the groups' proportional split view (each group at least
-`splitMinGroup`) with the proportions `(ew - want, want)`, laid out in `ew`. -/
+/-- The width in cells of the right editor group (with its border column) in an editor `ew` wide,
+for the preference `want` (0: half). It is the proportional split view of the groups (each group at
+least `splitMinGroup`) with the proportions `(ew - want, want)`, laid out in `ew`. -/
 def cellGroups (want ew : Nat) : Nat :=
   let g : SplitView.View := { minimumSize := splitMinGroup }
   let (l, r) := if want == 0 then (1, 1) else
@@ -421,11 +454,13 @@ def cellGroups (want ew : Nat) : Nat :=
     (max 1 (ew - min ew r), r)
   SplitView.sizes (SplitView.laidOut (SplitView.proportionalOf [(g, l), (g, r)]) ew) |>.getD 1 0
 
-/-- The terminal's layout of a `cols × rows` grid. `findRows`: rows of the find bar (0 closed, 1,
-or 2 with the replace row); it takes the rows right above the message line, and is dropped when
-the editor would keep fewer than 2 rows. First the panes that fit are chosen (the module's
-section on the terminal's split views), then the row, the editor groups and the column are laid
-out by their split views (`cellRow`, `cellGroups`, `cellColumn`), then `place`. -/
+/-- The layout of the terminal for a `cols × rows` grid. `findRows` is the rows of the find bar (0
+closed, 1, or 2 with the replace row). The find bar takes the rows immediately above the message
+line. It is dropped when the editor keeps fewer than 2 rows.
+
+First the panes that fit are chosen (the section of the module on the split views of the terminal).
+Then the split views lay out the row, the editor groups and the column (`cellRow`, `cellGroups`,
+`cellColumn`). Then `place` runs. -/
 def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount
@@ -458,11 +493,11 @@ def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
 /-- `r` `n` rows lower. -/
 def _root_.Ideil.UI.Rect.downBy (r : Rect) (n : Nat) : Rect := { r with y := r.y + n }
 
-/-- Whether the command bar is shown (it needs 8 rows and `commandBarMinCols`). -/
+/-- The command bar is shown (it must have 8 rows and `commandBarMinCols`). -/
 def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
   p.commandBar && cols ≥ p.commandBarMinCols && rows ≥ 8
 
-/-- Whether the trust banner is shown: asked for, and the window keeps 8 rows for the rest. -/
+/-- The trust banner is shown: it was asked for, and the window keeps 8 rows for the rest. -/
 def bannerShown (p : LayoutPrefs) (rows : Nat) : Bool :=
   p.banner && rows ≥ 8 + (if p.commandBar then 1 else 0)
 
@@ -486,17 +521,17 @@ def downBy (l : Layout) (n : Nat) : Layout :=
     breadcrumbs2 := opt l.breadcrumbs2
     splitBorder := opt l.splitBorder }
 
-/-- `l` (a layout of the rows under the top rows) below the command bar (`bar`: row 0) and the
-trust banner (`ban`: the row under it), each `cols` wide: every rectangle of `l` that many rows
-lower. -/
+/-- `l` (a layout of the rows under the top rows) below the command bar (`bar`: row 0) and the trust
+banner (`ban`: the row under it), each `cols` wide. Each rectangle of `l` is that many rows lower.
+-/
 def belowTop (l : Layout) (cols : Nat) (bar ban : Bool) : Layout :=
   let top := (if bar then 1 else 0) + (if ban then 1 else 0)
   { l.downBy top with
     commandBar := if bar then ⟨0, 0, cols, 1⟩ else {}
     banner := if ban then ⟨0, top - 1, cols, 1⟩ else {} }
 
-/-- `computeBase`, with the command bar and the trust banner when shown: the bar on row 0, the
-banner under it, and every other rectangle of the shorter layout that many rows lower. -/
+/-- `computeBase`, with the command bar and the trust banner when they are shown. The bar is on row
+0 and the banner is under it. Each other rectangle of the shorter layout is that many rows lower. -/
 def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
   let bar := barShown p cols rows
@@ -507,8 +542,9 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
   let l := computeBase p cols (rows - top) docCount b findRows lineCount split lineCount2
   if l.tooSmall then l else l.belowTop cols bar ban
 
-/-- The GUI's wide border hits: the sidebar's border from two cells left of it to one
-cell right, the infoview's from one cell left to one right (rows of the pane only). -/
+/-- The wide border hits of the GUI. The border of the sidebar is from two cells left of it to one
+cell right. The border of the infoview is from one cell left to one cell right. They are only on the
+rows of the pane. -/
 def wideBorder? (l : Layout) (col row : Nat) : Option Region :=
   let s := l.sidebar
   let i := l.infoview
@@ -523,9 +559,9 @@ def wideBorder? (l : Layout) (col row : Nat) : Option Region :=
       some .splitBorder
     else none
 
-/-- The region under a screen cell. Borders are the sidebar's last column, the infoview's first
-column and the panel's first row; with `wide` (the GUI's pointer and presses) the
-borders take ±1 cell more (`wideBorder?`). -/
+/-- The region under a screen cell. The borders are the last column of the sidebar, the first column
+of the infoview and the first row of the panel. With `wide` (the pointer and presses of the GUI),
+the borders take ±1 cell more (`wideBorder?`). -/
 def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   if l.tooSmall then none
   else if l.commandBar.contains col row then some .commandBar
@@ -551,28 +587,28 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.text2.contains col row then some .text2
   else none
 
-/-- The cards' top edge in points: under the title row (`titled`: the command bar is shown, or
-the unified title bar has the traffic lights on it), else the window's margin; and under the
-trust banner when `banner`. -/
+/-- The top edge of the cards in points. It is under the title row when `titled` is true (the
+command bar is shown, or the unified title bar has the traffic lights on it). Else it is the margin
+of the window. It is also under the trust banner when `banner` is true. -/
 def cardsTop (titled banner : Bool) : Nat :=
   (if titled then VsM.titleH else VsM.gap) + (if banner then VsM.bannerH else 0)
 
-/-- The top of the status area in a window `winH` high: `VsM.statusAreaH` over the bottom, or
-the bottom itself when the status bar is hidden (`status = false`). -/
+/-- The top of the status area in a window `winH` high: `VsM.statusAreaH` over the bottom, or the
+bottom itself when the status bar is hidden (`status = false`). -/
 def statusTopOf (winH : Nat) (status : Bool := true) : Nat :=
   if status then winH - min winH VsM.statusAreaH else winH
 
-/-- The cards' bottom edge in points in a window `winH` high: the margin over the status area
-(over the window's bottom when the status bar is hidden, VS Code's floating card margin). -/
+/-- The bottom edge of the cards in points in a window `winH` high: the margin over the status area.
+When the status bar is hidden, it is the margin over the bottom of the window (the floating card
+margin of VS Code). -/
 def cardsBottom (winH : Nat) (status : Bool := true) : Nat :=
   let statusTop := statusTopOf winH status
   statusTop - min statusTop VsM.gap
 
-/-- The composed layout of `l` in the window `g` (`PxLayout`; the composition is described in
-the module's references). The cards take the sizes in points of `l` (`sidePt`, `editorPt`,
-`infoPt`, `splitPt`, `editorHPt`, `panelPt`: the point layout's, `Layout.Points`); where those
-add up to more than the window, the cards run past its edges and are clipped there, as in VS
-Code. -/
+/-- The composed layout of `l` in the window `g` (`PxLayout`). The references of the module describe
+the composition. The cards take the sizes in points of `l` (`sidePt`, `editorPt`, `infoPt`,
+`splitPt`, `editorHPt`, `panelPt`: those of the point layout, `Layout.Points`). Where these sizes
+add up to more than the window, the cards go past its edges and are clipped there, as in VS Code. -/
 def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let ch := g.cellH
   let W := g.winW
@@ -680,9 +716,9 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     statusItems := if shown then ⟨0, statusTop + 2, W, VsM.statusItemH⟩ else ⟨0, H, W, 0⟩
     tiles }
 
-/-- The region under a window point (the GUI's pixel chrome): the status area is the
-status row, a cell of a tile its region (`hit`), elsewhere the nearest band's cell; `none`
-without `px`. -/
+/-- The region under a window point (the pixel chrome of the GUI). The status area is the status
+row. A cell of a tile is its region (`hit`). In other places it is the cell of the nearest band. The
+value is `none` without `px`. -/
 def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
   match l.px with
   | none => none
@@ -692,9 +728,9 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
       | some (c, r) => l.hit c r wide
       | none => none
 
-/-- The side bar's rows in the composed layout: under its 35 point title, as many 22
-point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to
-them. -/
+/-- The rows of the side bar in the composed layout: under its 35-point title, as many 22-point rows
+(the list rows of VS Code) as its card holds. The sidebar rectangle of the reducer is cut to them.
+-/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
   let top := cardsTop (!l.commandBar.isEmpty || g.titleInset > 0) (!l.banner.isEmpty)
   let bottom := cardsBottom g.winH (!l.status.isEmpty)
@@ -721,8 +757,8 @@ def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
   | some g => if l.tooSmall then l else { l with px := some (compose l g) }
   | none => l
 
-/-! The command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
-`min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at
+/-! The parts of the command bar. Row 0 has ` ◀ ▶` on the left, the center box (width
+`min 60 (cols / 2)`, centered), and the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at
 `cols - 6`, `cols - 4`, `cols - 2`. -/
 
 /-- A part of the command bar under the pointer (`barHit?`). -/
@@ -731,7 +767,7 @@ inductive BarHit
   | back
   /-- The `▶` (forward). -/
   | forward
-  /-- The centre box (opens the quick pick). -/
+  /-- The center box (it opens the quick pick). -/
   | centre
   /-- The sidebar glyph `▯`. -/
   | sidebar
@@ -743,18 +779,18 @@ inductive BarHit
   | menu
 deriving Repr, BEq, Inhabited
 
-/-- The column of the bar's `≡` button (after ` ◀ ▶`; its hit takes 5..7). -/
+/-- The column of the `≡` button of the bar (after ` ◀ ▶`, its hit takes 5..7). -/
 def barMenuCol : Nat := 6
 
-/-- The centre box of the command bar (empty when the bar is off). -/
+/-- The center box of the command bar (empty when the bar is off). -/
 def barBox (l : Layout) : Rect :=
   let r := l.commandBar
   if r.isEmpty then {} else
   let w := min 60 (r.w / 2)
   ⟨r.x + (r.w - w) / 2, r.y, w, 1⟩
 
-/-- The command bar's centre box `(x, y, w)` as the quick
-pick's anchor; `none` when the bar is off (the pick is centred). -/
+/-- The center box `(x, y, w)` of the command bar as the anchor of the quick pick. The value is
+`none` when the bar is off (the pick is centered). -/
 def barAnchor? (l : Layout) : Option (Nat × Nat × Nat) :=
   let b := l.barBox
   if b.isEmpty then none else some (b.x, b.y, b.w)
@@ -793,10 +829,10 @@ inductive ScrollPane
   | editor2
 deriving Repr, BEq, Inhabited
 
-/-- The 1-cell tracks at the right edge of the editor's text, the tree (the column left of the
-sidebar's border), the infoview's body and the panel's body; the empty panes are left out.
-`State.scrollTracks` trims the tree's track above the OUTLINE section and the panel's under its
-button row. -/
+/-- The 1-cell tracks at the right edge of the text of the editor, the tree (the column left of the
+border of the sidebar), the body of the infoview and the body of the panel. The empty panes are left
+out. `State.scrollTracks` trims the track of the tree above the OUTLINE section, and the track of
+the panel under its button row. -/
 def scrollbars (l : Layout) : Array (ScrollPane × Rect) := Id.run do
   let mut out := #[]
   if !l.text.isEmpty && l.text.w ≥ 2 then

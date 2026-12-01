@@ -8,45 +8,49 @@ import Ideil.UI.Layout.SplitView
 /-!
 # The point-first layout of the GUI
 
-The GUI's panes are laid out in points by `SplitView`, as VS Code's workbench grid lays out its
-parts, and the reducer's cell grid is derived from them. Three split views:
+`SplitView` lays out the panes of the GUI in points, as the workbench grid of VS Code lays out its
+parts. The cell grid of the reducer is derived from them. There are three split views:
 
-* the **root row**, not proportional: the activity bar (fixed), the side bar (Low, at least 170,
-  snaps on a sash drag), the gap after it (fixed), the editor part (High, at least its groups'
-  minimum), the infoview (Low, at least 170), the window's right margin (fixed);
-* the **editor groups**, proportional: the left and the right group (each at least 220) keep the
-  ratio they were given at any width;
+* the **root row**, not proportional. It has these views:
+  - the activity bar (fixed);
+  - the side bar (Low, at least 170, snaps on a sash drag);
+  - the gap after the side bar (fixed);
+  - the editor part (High, at least the minimum of its groups);
+  - the infoview (Low, at least 170);
+  - the right margin of the window (fixed);
+* the **editor groups**, proportional. The left and the right group (each at least 220) keep the
+  ratio that they were given at any width;
 * the **editor column**, not proportional: the editor card (High, at least 70 high), the gap, the
   panel card (Normal, at least 77).
 
-A window resize goes to the High view first: the editor part takes the whole change while it is
-above its minimum, so its left edge, and the text in it, do not move; then the side bar gives way,
-then the infoview (Code-OSS visits the Low views in order). Below the sum of the minimums the views
-overflow the window and are clipped at its edge, as in VS Code: nothing is hidden by a resize. A
-snap (the side bar hidden) happens only on a sash drag far enough below its minimum.
+A window resize goes to the High view first. When the editor part is above its minimum, it takes the
+full change, so its left edge, and the text in it, do not move. Then the side bar gives way, then
+the infoview (Code-OSS visits the Low views in order). Below the sum of the minimums, the views go
+past the window and are clipped at its edge, as in VS Code. A resize hides nothing. A snap (the side
+bar hidden) occurs only on a sash drag far enough below its minimum.
 
-Each split view is rebuilt from the sizes the panes had (`Input`), so the layout is a pure
-function of the state's sizes and a window size in points (`panes`), and it can be laid out for
-any rectangle. Since the High view is unbounded, rebuilding gives exactly the split view Code-OSS
-keeps between layouts: the editor part takes what the others leave, or sits at its minimum with
-the content overflowing.
+Each split view is built again from the sizes that the panes had (`Input`). Thus the layout is a
+pure function of the sizes of the state and a window size in points (`panes`), and it can be laid
+out for any rectangle. Because the High view has no bound, the new build gives exactly the split
+view that Code-OSS keeps between layouts. The editor part takes what the others leave, or it is at
+its minimum and the content goes past the window.
 
-The cells follow (`cells`): a pane's columns are those that fit in its points (the side bar's
-rounded: it is drawn in points and has no tile), the remainder is a padding inside the pane; the
-rows are those that fit in the editor card and the panel card. `Layout.compose` then places the
-cards at the points.
+The cells follow (`cells`). The columns of a pane are those that fit in its points. For the side bar
+they are rounded, because it is drawn in points and has no tile. The remainder is a padding in the
+pane. The rows are those that fit in the editor card and the panel card. `Layout.compose` then puts
+the cards at the points.
 
 ## Main definitions
 
 * `Points.Input`, `Points.Panes`, `Points.Split`: the sizes in, the panes out.
 * `Points.row`, `Points.groups`, `Points.column`: the three split views, laid out
   (`SplitView.laidOut`).
-* `Points.panes`: every pane in points; `Points.cells`: the cell `Layout` of the panes.
+* `Points.panes`: each pane in points. `Points.cells`: the cell `Layout` of the panes.
 * `Points.sideSash`, `Points.infoSash`, `Points.splitSash`: the sash indexes of a drag.
 
 ## References
 
-* `Ideil/UI/Layout/SplitView.lean`: the port of Code-OSS `splitview.ts` this module drives, and
+* `Ideil/UI/Layout/SplitView.lean`: the port of Code-OSS `splitview.ts` that this module drives, and
   the part table (Code-OSS `layout.ts`, the parts under `src/vs/workbench/browser/parts/`).
 * `docs/design/split-view-layout.md`: points first in the GUI.
 * `docs/design/split-view-layout.md`: this layout, the overflow rule and the measurements.
@@ -65,16 +69,16 @@ inductive Split where
   | one
   /-- Two groups, half the room each (VS Code's new split). -/
   | even
-  /-- Two groups, the right one this many points wide (its border included): a split whose
-  proportions are not known yet (a session's, a terminal width), taken at this room. -/
+  /-- Two groups, with the right group this many points wide (with its border). This is for a split
+  whose proportions are not known yet (from a session, or a terminal width), taken at this room. -/
   | right (pt : Nat)
   /-- Two groups with saved proportions `(left, right)`. -/
   | ratio (left right : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- What the point layout is laid out from: the window in points, where the cards start and end
-vertically, and each pane's size and whether it is shown (a hidden pane's size is the one it
-comes back at). -/
+vertically, and the size of each pane and if it is shown. The size of a hidden pane is the size that
+it comes back at. -/
 structure Input where
   /-- The window's width. -/
   winW : Nat
@@ -138,8 +142,8 @@ def editorMin (i : Input) : Nat :=
   let groups := if i.split == .one then 1 else 2
   max Part.editorMinW (groups * Part.editorMinW + borders i.infoShown)
 
-/-- The root row as the last layout left it (the editor part takes what the others leave, at
-least its minimum), before it is laid out at `i.winW`. -/
+/-- The root row as the last layout left it, before it is laid out at `i.winW`. The editor part
+takes what the others leave, at least its minimum. -/
 def rowOf (i : Input) : SplitView :=
   let sd := if i.sideShown then i.side else 0
   let inf := if i.infoShown then i.info else 0
@@ -172,12 +176,12 @@ def proportionsOf (sp : Split) (room : Nat) : Option (Nat × Nat) :=
   | .right pt => let r := max 1 (min pt room); some (max 1 (room - min room r), r)
   | .ratio l r => if l + r == 0 then some (1, 1) else some (l, r)
 
-/-- The editor groups laid out in `room` points (proportional: the saved ratio survives any
-size; each group at least 220, overflowing below that). -/
+/-- The editor groups laid out in `room` points. They are proportional, so the saved ratio stays at
+any size. Each group is at least 220, and goes past the room below that. -/
 def groups (l r room : Nat) : SplitView := laidOut (groupsOf l r) room
 
-/-- The editor column before it is laid out in `h` points: the editor card takes what the panel
-and the gap leave, at least its 70. -/
+/-- The editor column before it is laid out in `h` points. The editor card takes what the panel and
+the gap leave, at least its 70. -/
 def columnOf (i : Input) (h : Nat) : SplitView :=
   let rest := if i.panelShown then VsM.gap + i.panel else 0
   let ed := max Part.editorMinH (h - min h rest)
@@ -202,13 +206,17 @@ def panes (i : Input) : Panes :=
   { side := if i.sideShown then sizeAt r 1 else 0, editor, info := if i.infoShown then sizeAt r 4
       else 0, left, right, editorH := sizeAt c 0, panel := if i.panelShown then sizeAt c 2 else 0 }
 
-/-- The cell layout of the panes `pn` (window cell `cw × ch`, hundredths of a point): each pane's
-columns are those that fit in its points (the side bar's rounded), the editor's rows those that
-fit in its card under the tab strip and the breadcrumbs, the panel's those that fit in its card
-under its header; the find bar's rows and the message and status rows are the overlays' and the
-status area's (no status row when `p.statusBar` is off). `cmd`: the command bar is on row 0;
-`ban`: the trust banner is on the row under it; `split`: two groups, and whether the right one is
-focused. The sizes in points go with it for `compose`. -/
+/-- The cell layout of the panes `pn` (window cell `cw × ch`, hundredths of a point):
+
+* the columns of each pane are those that fit in its points (rounded for the side bar);
+* the rows of the editor are those that fit in its card, under the tab strip and the breadcrumbs;
+* the rows of the panel are those that fit in its card, under its header;
+* the rows of the find bar are those of the overlays. The message and status rows are those of the
+  status area (no status row when `p.statusBar` is off).
+
+`cmd` means that the command bar is on row 0. `ban` means that the trust banner is on the row under
+it. `split` means two groups, and tells if the right group has the focus. The sizes in points go
+with the layout for `compose`. -/
 def cells (p : LayoutPrefs) (i : Input) (pn : Panes) (cw ch : Nat) (cmd ban : Bool)
     (docCount findRows lineCount : Nat) (split : Option Bool) (lineCount2 : Nat) : Layout :=
   let cw := max cw 1

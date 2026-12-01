@@ -6,71 +6,84 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # The split view: VS Code's layout of a row or a column of panes
 
-A `SplitView` is a row (or a column) of views, each with a minimum, an optional maximum, a layout
-`Priority`, a snap flag and a size. It answers the questions a workbench layout asks: how a new
-container size is shared out (`layout`), how a pane is resized by a dragged sash (`dragStart`,
-`dragTo`, `dragEnd`; a snap view hidden and shown again at the size it had, the cached size), and
-how sizes are made equal (`distributeViewSizes`). The unit is whatever the caller uses: points in
-the GUI, cells in the terminal.
+A `SplitView` is a row (or a column) of views. Each view has a minimum, an optional maximum, a
+layout `Priority`, a snap flag and a size. The split view answers the questions that a workbench
+layout asks:
 
-**Not proportional** (VS Code's workbench grid: the root row and the editor column): a new
-container size goes to the views in priority order, `High` first and `Low` last, each clamped to
-its limits. So on a window resize the editor (High) takes the whole change, the side bar and the
-infoview (Low) keep their widths until the editor is at its minimum, and the editor's left edge
+* how a new container size is shared out (`layout`);
+* how a dragged sash resizes a pane (`dragStart`, `dragTo`, `dragEnd`). A snap view can be hidden,
+  and it is then shown again at the size that it had (the cached size);
+* how sizes are made equal (`distributeViewSizes`).
+
+The unit is the unit of the caller: points in the GUI, cells in the terminal.
+
+**Not proportional** (the workbench grid of VS Code: the root row and the editor column). A new
+container size goes to the views in priority order, `High` first and `Low` last, each clamped to its
+limits. Thus, on a window resize, the editor (High) takes the full change. The side bar and the
+infoview (Low) keep their widths until the editor is at its minimum, and the left edge of the editor
 does not move.
 
-**Proportional** (VS Code's editor-group grid): each view keeps the share of the container it had
-when the proportions were last saved (after a sash drag), rounded
-to a whole unit and clamped; what rounding and clamping leave over goes out by priority. So a
-split's ratio survives any window size.
+**Proportional** (the editor-group grid of VS Code). Each view keeps the share of the container that
+it had when the proportions were last saved (after a sash drag). The share is rounded to a whole
+unit and clamped. What rounding and clamping leave over goes out by priority. Thus the ratio of a
+split stays at any window size.
 
-**Snap** applies to sash drags, as in Code-OSS: dragging a snap view more than half its minimum
-below that minimum hides it (remembering its size), dragging back shows it. `layout` never hides a
-view; when the container is smaller than the sum of the minimums the views overflow it (the GUI
-clips them at the window's edge; the terminal, which cannot, decides what to show before it lays
-the row out: `Layout.computeBase`).
+**Snap** applies to sash drags, as in Code-OSS. A drag of a snap view more than half its minimum
+below that minimum hides it, and the view keeps its size. A drag back shows it. `layout` never hides
+a view. When the container is smaller than the sum of the minimums, the views go past it. The GUI
+clips them at the edge of the window. The terminal cannot clip, so it decides what to show before it
+lays out the row (`Layout.computeBase`).
 
-Every function is total and pure, written with folds over lists and structural recursion (no
-`partial`, no loops with exit conditions), so the properties the tests check
-(`LeanTests/SplitView.lean`) can be stated and proved about these definitions: the sizes sum to
-the container when its size is between the sums of the minimums and maximums; every visible view
-is within its limits; a resize changes only the High view while that view is within its limits;
-a layout to `s'` and back to `s` returns the first sizes when nothing was clamped; a proportional
-layout depends only on the saved proportions and the size.
+Each function is total and pure, written with folds over lists and structural recursion (no
+`partial`, no loops with exit conditions). Thus the properties that the tests check
+(`LeanTests/SplitView.lean`) can be stated and proved about these definitions:
+
+* the sizes sum to the container when its size is between the sums of the minimums and maximums;
+* each visible view is in its limits;
+* a resize changes only the High view when that view is in its limits;
+* a layout to `s'` and back to `s` returns the first sizes when nothing was clamped;
+* a proportional layout depends only on the saved proportions and the size.
 
 ## Main definitions
 
-* `SplitView.Priority`, `SplitView.View`, `SplitView.Item`: a view's description and its state.
-* `SplitView`: the views and the container size; `contentSize`, `minimumSize`, `maximumSize`
-  (what a split view nested in another one reports as its own limits), `sizes`, `offsets`.
-* `SplitView.layout`, `SplitView.laidOut`, `SplitView.distributeEmptySpace`,
-  `SplitView.relayout`, `SplitView.distributeViewSizes`, `SplitView.ofViews`,
-  `SplitView.proportionalOf`.
-* `SplitView.fixedItem`, `SplitView.item`: a fixed view, a view shown or hidden at a size.
+* `SplitView.Priority`, `SplitView.View`, `SplitView.Item`: the description of a view and its state.
+* `SplitView`: the views and the container size. Also `contentSize`, `minimumSize`, `maximumSize`
+  (what a split view in another one reports as its own limits), `sizes`, `offsets`.
+* `SplitView.layout`, `SplitView.laidOut`, `SplitView.distributeEmptySpace`, `SplitView.relayout`,
+  `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
+* `SplitView.fixedItem`, `SplitView.item`: a fixed view, and a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
-* `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap;
-  editor High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220).
+* `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap; editor
+  High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220).
 
 ## Implementation notes
 
-Sizes are natural numbers, deltas integers; an absent maximum is unbounded (Code-OSS's
-`Number.POSITIVE_INFINITY`), and the delta bounds that can be infinite are `Option Int`. Code-OSS
-keeps proportions as fractions of the content size in floating point; here the saved proportion
-of a view is its size at the time of saving, so a view's new size is the exact
-`round (w × size / Σ w)` (half up, as `Math.round`). Not ported: the Alt-drag that resizes both
-sides of a sash, sash enablement and the DOM (`layoutViews` here only computes `offsets`).
+Sizes are natural numbers, and deltas are integers. An absent maximum has no bound (the
+`Number.POSITIVE_INFINITY` of Code-OSS), and the delta bounds that can be infinite are `Option Int`.
+Code-OSS keeps proportions as fractions of the content size in floating point. Here the saved
+proportion of a view is its size at the time of the save. Thus the new size of a view is the exact
+`round (w × size / Σ w)` (half up, as `Math.round`).
+
+These parts are not ported:
+
+* the Alt-drag that resizes the two sides of a sash;
+* sash enablement;
+* the DOM (`layoutViews` here only computes `offsets`).
 
 ## References
 
-The algorithms are ported (logic, not text) from Code-OSS,
-`src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`,
-`distributeEmptySpace`, `relayout`, `distributeViewSizes`,
-`saveProportions`, `onSashStart`, `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`)
-and `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`); the part table from
-`src/vs/workbench/browser/layout.ts` and the parts under `src/vs/workbench/browser/parts/`
-(`sidebarPart.ts`, `editorPart.ts`, `editor.ts`'s `DEFAULT_EDITOR_MIN_DIMENSIONS`, `panelPart.ts`,
-`auxiliaryBarPart.ts`), commit `ba311972`; Copyright (c) 2015 - present Microsoft Corporation,
-MIT licence (`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)"). The design:
+The algorithms are ported (logic, not text) from Code-OSS:
+
+* `src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`,
+  `distributeEmptySpace`, `relayout`, `distributeViewSizes`, `saveProportions`, `onSashStart`,
+  `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`);
+* `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`);
+* the part table from `src/vs/workbench/browser/layout.ts` and the parts under
+  `src/vs/workbench/browser/parts/` (`sidebarPart.ts`, `editorPart.ts`, the
+  `DEFAULT_EDITOR_MIN_DIMENSIONS` of `editor.ts`, `panelPart.ts`, `auxiliaryBarPart.ts`).
+
+The source is commit `ba311972`; Copyright (c) 2015 - present Microsoft Corporation, MIT license
+(`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)"). The design is in
 `docs/design/split-view-layout.md`.
 -/
 
@@ -91,9 +104,9 @@ deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- What a view asks of its split view (Code-OSS `IView`'s layout fields). -/
 structure View where
-  /-- The smallest size the view accepts while it is shown. -/
+  /-- The smallest size that the view accepts when it is shown. -/
   minimumSize : Nat := 0
-  /-- The largest size; `none` is unbounded. -/
+  /-- The largest size. `none` means that there is no bound. -/
   maximumSize : Option Nat := none
   /-- Who changes first when the container changes size (not proportional split views). -/
   priority : Priority := .normal
@@ -107,21 +120,23 @@ deriving Repr, BEq, DecidableEq, Inhabited
 structure Item where
   /-- The view's limits and flags. -/
   view : View := {}
-  /-- The current size; 0 while hidden. -/
+  /-- The current size. It is 0 when the view is hidden. -/
   size : Nat := 0
-  /-- Whether the view is shown. -/
+  /-- The view is shown. -/
   visible : Bool := true
-  /-- While hidden: the size the view comes back at (Code-OSS `_cachedVisibleSize`). -/
+  /-- When the view is hidden: the size that the view comes back at (the `_cachedVisibleSize` of
+  Code-OSS). -/
   cachedSize : Option Nat := none
 deriving Repr, BEq, DecidableEq, Inhabited
 
-/-- The effective minimum: the view's while shown, 0 while hidden. -/
+/-- The effective minimum: that of the view when it is shown, 0 when it is hidden. -/
 def Item.minimum (it : Item) : Nat := if it.visible then it.view.minimumSize else 0
 
-/-- The effective maximum: the view's while shown, 0 while hidden (`none`: unbounded). -/
+/-- The effective maximum: that of the view when it is shown, 0 when it is hidden (`none` means no
+bound). -/
 def Item.maximum (it : Item) : Option Nat := if it.visible then it.view.maximumSize else some 0
 
-/-- Code-OSS's `clamp (value, lo, hi)` = `min (max value lo) hi` (so `hi` wins when `lo > hi`);
+/-- The `clamp (value, lo, hi)` of Code-OSS = `min (max value lo) hi`, so `hi` wins when `lo > hi`.
 `none` is no upper bound. -/
 def clampSize (value : Int) (lo : Nat) (hi : Option Nat) : Nat :=
   let v := max value (lo : Int)
@@ -129,8 +144,9 @@ def clampSize (value : Int) (lo : Nat) (hi : Option Nat) : Nat :=
   | none => v.toNat
   | some h => (min v (h : Int)).toNat
 
-/-- Show or hide (Code-OSS `ViewItem.setVisible`): shown again at the cached size clamped to the
-view's limits; hidden with its size (or `size?`) cached. No change when already so. -/
+/-- Shows or hides the view (Code-OSS `ViewItem.setVisible`). A view shown again gets the cached
+size, clamped to the limits of the view. A hidden view has its size (or `size?`) cached. Nothing
+changes when the view is already in that state. -/
 def Item.setVisible (it : Item) (visible : Bool) (size? : Option Nat := none) : Item :=
   if visible == it.visible then it
   else if visible then
@@ -138,10 +154,10 @@ def Item.setVisible (it : Item) (visible : Bool) (size? : Option Nat := none) : 
               size := clampSize (it.cachedSize.getD 0) it.view.minimumSize it.view.maximumSize }
   else { it with visible := false, cachedSize := some (size?.getD it.size), size := 0 }
 
-/-- Move `v` to the front of `l` if it is there (Code-OSS `pushToStart`). -/
+/-- Moves `v` to the front of `l` if it is there (Code-OSS `pushToStart`). -/
 def pushToStart (l : List Nat) (v : Nat) : List Nat := if l.contains v then v :: l.erase v else l
 
-/-- Move `v` to the back of `l` if it is there (Code-OSS `pushToEnd`). -/
+/-- Moves `v` to the back of `l` if it is there (Code-OSS `pushToEnd`). -/
 def pushToEnd (l : List Nat) (v : Nat) : List Nat := if l.contains v then l.erase v ++ [v] else l
 
 /-- The order in which `resize` visits `l`: each of `highs` moved to the front, then each of
@@ -149,7 +165,7 @@ def pushToEnd (l : List Nat) (v : Nat) : List Nat := if l.contains v then l.eras
 def priorityOrder (l lows highs : List Nat) : List Nat :=
   lows.foldl pushToEnd (highs.foldl pushToStart l)
 
-/-- The sum of optional terms; `none` (an infinite term) absorbs. -/
+/-- The sum of optional terms. `none` (an infinite term) absorbs. -/
 def sumOpt (l : List (Option Int)) : Option Int :=
   l.foldl (fun acc x => do return (← acc) + (← x)) (some 0)
 
@@ -164,7 +180,7 @@ def minOpt (l : List (Option Int)) : Option Int :=
 def maxOpt (lo : Int) (l : List (Option Int)) : Int :=
   l.foldl (fun acc x => match x with | none => acc | some b => max acc b) lo
 
-/-- `d` clamped to `[lo, hi]` (Code-OSS `clamp`; `none` is +∞). -/
+/-- `d` clamped to `[lo, hi]` (Code-OSS `clamp`, `none` is +∞). -/
 def clampDelta (d lo : Int) (hi : Option Int) : Int :=
   match hi with
   | none => max d lo
@@ -177,22 +193,27 @@ def itemAt (items : List Item) (i : Nat) : Item := items.getD i default
 def setSize (items : List Item) (i s : Nat) : List Item :=
   items.set i { itemAt items i with size := s }
 
-/-- The snap state of a sash drag (Code-OSS `ISashDragSnapState`): the view that may snap, the
-delta at which it changes visibility (`none`: +∞), its size at the drag's start. -/
+/-- The snap state of a sash drag (Code-OSS `ISashDragSnapState`). It has the view that can snap,
+the delta at which the visibility of the view changes (`none` means +∞), and its size at the start
+of the drag. -/
 structure Snap where
   /-- The view's index. -/
   index : Nat
-  /-- The delta at which the view is shown or hidden; `none` is +∞. -/
+  /-- The delta at which the view is shown or hidden. `none` is +∞. -/
   limitDelta : Option Int
   /-- The view's size at the start of the drag (cached when it snaps). -/
   size : Nat
 deriving Repr, BEq, Inhabited
 
-/-- Code-OSS `SplitView.resize` without its snap part: move the sash after view `index` by `delta`
-starting from `sizes`. The views at and before `index` ("up") grow by the delta and those after it
-("down") shrink by it, each list visited in `priorityOrder`, every view clamped to its limits; the
-delta is first clamped to what both sides (and `overMin`, `overMax`) allow. Returns the items and
-the delta applied. -/
+/-- Code-OSS `SplitView.resize` without its snap part. It moves the sash after view `index` by
+`delta` from `sizes`:
+
+* the views at and before `index` ("up") grow by the delta;
+* the views after `index` ("down") shrink by the delta.
+
+Each list is visited in `priorityOrder`, and each view is clamped to its limits. The delta is first
+clamped to what the two sides (and `overMin`, `overMax`) permit. Returns the items and the delta
+applied. -/
 def resizeCore (items : List Item) (index : Nat) (delta : Int) (sizes : List Nat)
     (lows highs : List Nat) (overMin overMax : Option Int) : List Item × Int :=
   let n := items.length
@@ -219,9 +240,9 @@ def resizeCore (items : List Item) (index : Nat) (delta : Int) (sizes : List Nat
     (setSize acc i s, dd + ((s : Int) - sz i))
   (items, d)
 
-/-- Code-OSS `SplitView.resize`: `resizeCore` after the drag's snap views are shown or hidden
-(the view before the sash is shown while `delta ≥` its limit, the view after it while
-`delta <` its limit; only the first that changes is applied). -/
+/-- Code-OSS `SplitView.resize`: `resizeCore` after the snap views of the drag are shown or hidden.
+The view before the sash is shown when `delta ≥` its limit. The view after the sash is shown when
+`delta <` its limit. Only the first that changes is applied. -/
 def resizeSnap (items : List Item) (index : Nat) (delta : Int) (sizes : List Nat)
     (lows highs : List Nat) (overMin overMax : Option Int) (snapBefore snapAfter : Option Snap) :
     List Item × Int :=
@@ -248,8 +269,9 @@ structure SplitView where
   size : Nat := 0
   /-- A proportional split view (Code-OSS's `proportionalLayout` option): saves proportions. -/
   proportionalLayout : Bool := false
-  /-- The saved proportions: per view its size when they were saved (`none`: the view keeps its
-  size); `none` until saved, and always in a split view that is not proportional. -/
+  /-- The saved proportions. For each view, this is its size when they were saved (`none`: the view
+  keeps its size). The value is `none` until a save, and always in a split view that is not
+  proportional. -/
   proportions : Option (List (Option Nat)) := none
 deriving Repr, BEq, Inhabited
 
@@ -258,13 +280,15 @@ namespace SplitView
 /-- The views' sizes. -/
 def sizes (sv : SplitView) : List Nat := sv.items.map (·.size)
 
-/-- The sum of the views' sizes (Code-OSS `contentSize`); above `size` when the views overflow. -/
+/-- The sum of the sizes of the views (Code-OSS `contentSize`). It is above `size` when the views go
+past the container. -/
 def contentSize (sv : SplitView) : Nat := sv.sizes.sum
 
 /-- The sum of the effective minimums: a nested split view's own minimum. -/
 def minimumSize (sv : SplitView) : Nat := (sv.items.map (·.minimum)).sum
 
-/-- The sum of the effective maximums (`none`: unbounded): a nested split view's own maximum. -/
+/-- The sum of the effective maximums (`none` means no bound). This is the maximum of a split view
+in another split view. -/
 def maximumSize (sv : SplitView) : Option Nat :=
   sv.items.foldl (fun acc it => do return (← acc) + (← it.maximum)) (some 0)
 
@@ -276,9 +300,9 @@ def offsets (sv : SplitView) : List Nat :=
 def indexesOf (sv : SplitView) (p : Priority) (order : List Nat) : List Nat :=
   order.filter fun i => (itemAt sv.items i).view.priority == p
 
-/-- Code-OSS `distributeEmptySpace`: hand the difference between the container and the content
-to the views, High first, then the others from the last, Low last (and `lowPriorityIndex` after
-them all), each clamped to its limits, until nothing is left. -/
+/-- Code-OSS `distributeEmptySpace`: gives the difference between the container and the content to
+the views until nothing is left. The order is High first, then the others from the last, and Low
+last (and `lowPriorityIndex` after them all). Each view is clamped to its limits. -/
 def distributeEmptySpace (sv : SplitView) (lowPriorityIndex : Option Nat := none) : SplitView :=
   let n := sv.items.length
   let desc := (List.range n).reverse
@@ -301,16 +325,19 @@ def saveProportions (sv : SplitView) : SplitView :=
     { sv with proportions := some ps }
   else sv
 
-/-- `round (w × rest / total)`, half up (`Math.round`); 0 when `rest ≤ 0` (the clamp that follows
-gives the minimum either way). -/
+/-- `round (w × rest / total)`, half up (`Math.round`). It is 0 when `rest ≤ 0` (the clamp that
+follows gives the minimum in the two cases). -/
 def share (w : Nat) (rest : Int) (total : Nat) : Int :=
   if rest ≤ 0 then 0 else ((2 * w * rest.toNat + total) / (2 * total) : Nat)
 
-/-- Code-OSS `SplitView.layout`: lay the views out in a container of `size`. Not proportional (or
-no proportions saved yet): the change from the previous size (or the content, when it overflowed)
-goes through `resizeCore` at the last sash, High views first and Low views last. Proportional:
-each view with a saved proportion gets its share of what the others leave, clamped. Then
-`distributeEmptySpace`. -/
+/-- Code-OSS `SplitView.layout`: lays out the views in a container of `size`.
+
+* Not proportional (or no proportions saved yet): the change from the previous size (or from the
+  content, when it went past the container) goes through `resizeCore` at the last sash, High views
+  first and Low views last.
+* Proportional: each view with a saved proportion gets its share of what the others leave, clamped.
+
+Then `distributeEmptySpace` runs. -/
 def layout (sv : SplitView) (size : Nat) : SplitView :=
   let previous := max sv.size sv.contentSize
   let n := sv.items.length
@@ -342,35 +369,44 @@ def relayout (sv : SplitView) (lows highs : List Nat) : SplitView :=
     highs none none
   ({ sv with items }.distributeEmptySpace).saveProportions
 
-/-- The Low and High indexes of the views, ascending (the priority lists of a whole relayout). -/
+/-- The Low and High indexes of the views, in ascending order (the priority lists of a full
+relayout). -/
 def priorityLists (sv : SplitView) : List Nat × List Nat :=
   let asc := List.range sv.items.length
   (sv.indexesOf .low asc, sv.indexesOf .high asc)
 
-/-- A split view of `views` (each with its initial size, shown) in a container of `size`, laid
-out once (`relayout` with the views' priorities); proportional when `proportional`. -/
+/-- A split view of `views` (each with its initial size, shown) in a container of `size`. It is laid
+out one time (`relayout` with the priorities of the views). It is proportional when `proportional`
+is true. -/
 def ofViews (views : List (View × Nat)) (size : Nat) (proportional : Bool := false) : SplitView :=
   let sv : SplitView := { items := views.map fun (v, s) => { view := v, size := s }, size,
                           proportionalLayout := proportional }
   let (lows, highs) := sv.priorityLists
   sv.relayout lows highs
 
-/-- A proportional split view of `views` (each with its size) whose saved proportions are those
-sizes, before it is laid out: laid out in any container, the views keep their ratio (each clamped to
-its limits). Sizes that are all 0 give no ratio (`layout` would leave the sizes wherever the last
-layout put them, so the result would depend on the path): they are saved as equal proportions, as
-an even split. -/
+/-- A proportional split view of `views` (each with its size), with those sizes as its saved
+proportions, before it is laid out. In any container, the views keep their ratio (each clamped to
+its limits).
+
+Sizes that are all 0 give no ratio. Then `layout` leaves the sizes where the last layout put them,
+so the result depends on the path. Thus such sizes are saved as equal proportions, as an even split.
+-/
 def proportionalOf (views : List (View × Nat)) : SplitView :=
   let items := views.map fun (v, s) => ({ view := v, size := s } : Item)
   let even := items.all (·.size == 0)
   { items, size := (items.map (·.size)).sum, proportionalLayout := true,
     proportions := some (items.map fun it => some (if even then 1 else it.size)) }
 
-/-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden; below the
-minimums the views overflow). When `sv` is that size already, its views add up to it, each shown
-view is within its limits and the saved proportions are the sizes, `layout` has nothing to hand out
-and clamps nothing, so `sv` is the answer as it stands. That is every layout in which no pane has
-to give way, and a layout is run many times a frame. -/
+/-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden, and below the
+minimums the views go past the container). In some cases, `layout` has nothing to give out and
+clamps nothing, so `sv` is the answer as it is. These are the cases where:
+
+* `sv` is already that size;
+* its views add up to it;
+* each shown view is in its limits;
+* the saved proportions are the sizes.
+
+This is each layout in which no pane must give way, and a layout runs many times in a frame. -/
 def laidOut (sv : SplitView) (size : Nat) : SplitView :=
   let within (it : Item) : Bool :=
     !it.visible || (it.view.minimumSize ≤ it.size && it.view.maximumSize.all (it.size ≤ ·))
@@ -394,8 +430,8 @@ def distributeViewSizes (sv : SplitView) : SplitView :=
     if flexible it then { it with size := clampSize each it.minimum it.maximum } else it
   { sv with items }.relayout lows highs
 
-/-- Code-OSS `findFirstSnapIndex`: among `indexes`, the first shown snap view; else, scanning on,
-the first hidden snap view before any shown view that can change size. -/
+/-- Code-OSS `findFirstSnapIndex`: among `indexes`, the first shown snap view. Else, as the scan
+continues, the first hidden snap view before any shown view that can change size. -/
 def firstSnapIndex (items : List Item) : List Nat → Bool → Option Nat
   | [], _ => none
   | i :: rest, true =>
@@ -412,8 +448,8 @@ def firstSnapIndex (items : List Item) : List Nat → Bool → Option Nat
 def findFirstSnapIndex (items : List Item) (indexes : List Nat) : Option Nat :=
   (firstSnapIndex items indexes true).orElse fun _ => firstSnapIndex items indexes false
 
-/-- A sash drag in progress (Code-OSS `ISashDragState`): the sash after view `index`, the sizes at
-the drag's start, the bounds of the delta, the snap views on either side. -/
+/-- A sash drag that is in progress (Code-OSS `ISashDragState`). It has the sash after view `index`,
+the sizes at the start of the drag, the bounds of the delta, and the snap views on the two sides. -/
 structure Drag where
   /-- The sash is after this view. -/
   index : Nat
@@ -460,10 +496,10 @@ def dragTo (sv : SplitView) (d : Drag) (delta : Int) : SplitView :=
     d.snapBefore d.snapAfter
   { sv with items }.distributeEmptySpace
 
-/-- Code-OSS `onSashEnd`: the drag is over; save the proportions. -/
+/-- Code-OSS `onSashEnd`: the drag is over, and the proportions are saved. -/
 def dragEnd (sv : SplitView) : SplitView := sv.saveProportions
 
-/-! The workbench part table (Code-OSS `layout.ts` and the parts; VSCODE-PARITY §1.3). -/
+/-! The workbench part table (Code-OSS `layout.ts` and the parts). -/
 namespace Part
 
 /-- The side bar's minimum width (`sidebarPart.ts`). -/
@@ -487,8 +523,9 @@ def activityBar (w : Nat) : View := { minimumSize := w, maximumSize := some w }
 /-- The side bar: Low, at least 170, snaps. -/
 def sideBar : View := { minimumSize := sideBarMin, priority := .low, snap := true }
 
-/-- The editor part across: High, at least 220 (or `groupsMin`, the minimum of its groups' split
-view, when larger: a nested split view's minimum is the sum of its views'). -/
+/-- The editor part across: High, at least 220. If `groupsMin` is larger, it is at least
+`groupsMin`, the minimum of the split view of its groups. The minimum of a nested split view is the
+sum of the minimums of its views. -/
 def editorW (groupsMin : Nat := 0) : View :=
   { minimumSize := max editorMinW groupsMin, priority := .high }
 
@@ -506,7 +543,7 @@ def editorGroup : View := { minimumSize := editorMinW }
 
 end Part
 
-/-- A fixed view of `w`, shown or not (an activity bar, a gap; a terminal side bar). -/
+/-- A fixed view of `w`, shown or not (an activity bar, a gap, a side bar in the terminal). -/
 def fixedItem (w : Nat) (shown : Bool := true) : Item :=
   if shown then { view := Part.activityBar w, size := w }
   else { view := Part.activityBar w, visible := false, cachedSize := some w }
