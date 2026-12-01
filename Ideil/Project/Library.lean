@@ -14,44 +14,59 @@ import Ideil.Rt.TestHooks
 import Ideil.UI.LibraryState
 
 /-!
-# The Library on disk: its folder, the catalogue, Get, Update and Remove
+# The Library on disk: its folder, the catalog, Get, Update and Remove
 
-The shell's side of the Library page (`Ideil.UI.LibraryState` has the types and the catalogue's
-format).
+The side of the Library page that the shell runs (`Ideil.UI.LibraryState` has the types and the
+format of the catalog).
 
-**The folder** (`dir`): `IDEIL_LIBRARY=<dir>` or `off` (downloads are off; the page still lists
-the catalogue and opens its links); unset, the rule of IDEiL's caches
-(`Ideil.Project.CacheDir.dirFor`): `IDEIL_HOME/library`, beside `IDEIL_CONFIG`, else
-`~/Library/Caches/ideil/library` on macOS. The test harnesses set `IDEIL_LIBRARY=off` unless a
-test names its own folder, and the test executables set `disabled`, so no suite reaches a user's
-folder. Each downloaded item is a folder named by its id; its record (`recordName`, inside the
-folder's `.git`) says what was fetched.
+**The folder** (`dir`) comes from these rules:
 
-**The catalogue** (`locateCatalogue`): the test build's `IDEIL_LIBRARY_CATALOGUE`
-(`Ideil.Rt.TestHooks.Hook.libraryCatalogue`), else next to the running executable in an app bundle
-(`Contents/Resources/library/catalogue.txt`), in an `IDEiL.app` beside it, or in the source tree
-(`mac/library/catalogue.txt`, for a binary run from `.lake/build/bin`).
+* `IDEIL_LIBRARY=<dir>`, or `off`. With `off`, downloads are off, but the page still lists the
+  catalog and opens its links.
+* If that is unset, the rule of the caches of IDEiL applies (`Ideil.Project.CacheDir.dirFor`):
+  `IDEIL_HOME/library`, next to `IDEIL_CONFIG`, else `~/Library/Caches/ideil/library` on macOS.
 
-**Get and Update** (`fetch`) run `git` as IDEiL's own call in IDEiL's own folder: a new repository
-(`git init` with no template, so no hook) in a partial folder beside the item's, then one
-shallow `git fetch` of the ref from the catalogue's source, then a checkout of what was fetched.
-Every call has the guarded arguments of IDEiL's own git calls (`Ideil.Project.Git.guardedArgs`:
-no file system monitor, the repository's own filters switched off) and more for a fetch: only the
-source's protocol (`https`, or `file` for a test's local repository), no hooks, no submodules,
-symbolic links checked out as plain files (`core.symlinks=false`), and `--end-of-options` before
-the source and the ref. The processes start at utility class (`Ideil.Rt.IO.SpawnQos.utility`),
-report git's progress lines (`Ideil.UI.Progress.parse`) and end at once on Cancel (`cancel`: the
-process and its descendants). Only a whole fetch replaces anything: the partial folder becomes
-the item's folder by a rename; for Update the old copy first goes to the Trash, and its trust
-record is dropped (the new revision is other code). A refused, cancelled or failed fetch leaves
+The test harnesses set `IDEIL_LIBRARY=off` unless a test names its own folder. The test
+executables set `disabled`. Thus no suite gets to a folder of the user. Each downloaded item is a
+folder named by its id. Its record (`recordName`, inside the `.git` of the folder) tells what was
+downloaded.
+
+**The catalog** (`locateCatalogue`) is the first of these:
+
+* the `IDEIL_LIBRARY_CATALOGUE` of the test build (`Ideil.Rt.TestHooks.Hook.libraryCatalogue`);
+* next to the executable that runs, in an app bundle (`Contents/Resources/library/catalogue.txt`);
+* in an `IDEiL.app` next to it;
+* in the source tree (`mac/library/catalogue.txt`), for a binary run from `.lake/build/bin`.
+
+**Get and Update** (`fetch`) run `git` as a call of IDEiL in the folder of IDEiL. These are the
+steps:
+
+1. A new repository (`git init` with no template, so no hook) in a partial folder next to that of
+   the item.
+2. One shallow `git fetch` of the ref from the source of the catalog.
+3. A checkout of what was downloaded.
+
+Each call has the guarded arguments of the git calls of IDEiL (`Ideil.Project.Git.guardedArgs`): no
+file system monitor, and the filters of the repository switched off. A fetch also gets these:
+
+* only the protocol of the source (`https`, or `file` for the local repository of a test);
+* no hooks and no submodules;
+* symbolic links checked out as plain files (`core.symlinks=false`);
+* `--end-of-options` before the source and the ref.
+
+The processes start at utility class (`Ideil.Rt.IO.SpawnQos.utility`). They report the progress
+lines of git (`Ideil.UI.Progress.parse`). They end immediately on Cancel (`cancel`: the process
+and its descendants). Only a full fetch replaces anything. A rename makes the partial folder the
+folder of the item. For Update, the old copy first goes to the Trash, and IDEiL drops its trust
+record, because the new revision is different code. A refused, canceled or failed fetch leaves
 only what was there before.
 
-**Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrashWith`) and drops the
-trust record IDEiL wrote for it on **Trust** (`Ideil.Project.Trust.revoke`). Where there is no
-Trash (`IDEIL_TRASH=off`) the folder is deleted without following a symbolic link out of it
-(`Ideil.Rt.IO.removeAll`).
+**Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrashWith`). It drops the trust
+record that IDEiL wrote for the folder on **Trust** (`Ideil.Project.Trust.revoke`). Where there is
+no Trash (`IDEIL_TRASH=off`), IDEiL deletes the folder and does not follow a symbolic link out of
+it (`Ideil.Rt.IO.removeAll`).
 
-Nothing here runs the downloaded code: Get runs only git, and the folder is a workspace like any
+Nothing here runs the downloaded code. Get runs only git. The folder is a workspace like any
 other, restricted until the user trusts it through the trust prompt.
 -/
 
@@ -62,8 +77,8 @@ open Ideil.UI Ideil.Rt.IO System
 /-- Set by the test executables: no Library folder (downloads are off). -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
-/-- The Library's folder for these values of `IDEIL_LIBRARY` (`env`), `IDEIL_CONFIG`, `HOME`,
-`XDG_CACHE_HOME` and `IDEIL_HOME` (`none`: downloads are off); see the module docstring. -/
+/-- The folder of the Library for these values of `IDEIL_LIBRARY` (`env`), `IDEIL_CONFIG`, `HOME`,
+`XDG_CACHE_HOME` and `IDEIL_HOME` (`none`: downloads are off). See the module docstring. -/
 def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Option String := none) :
     Option FilePath :=
   CacheDir.dirFor "library" env config home xdg mac ideilHome
@@ -82,20 +97,20 @@ def offWhy : IO String := do
   | some w => return s!"no settings folder: {w}"
   | none => return "IDEIL_LIBRARY=off"
 
-/-! ## The catalogue -/
+/-! ## The catalog -/
 
-/-- The catalogue inside an app bundle at `app`. -/
+/-- The catalog inside an app bundle at `app`. -/
 def inApp (app : FilePath) : FilePath :=
   app / "Contents" / "Resources" / "library" / "catalogue.txt"
 
-/-- The places the catalogue is looked for, for an executable at `exe`: the bundle's resources,
-an `IDEiL.app` beside the executable, the source tree. -/
+/-- The places where IDEiL looks for the catalog, for an executable at `exe`. These are the
+resources of the bundle, an `IDEiL.app` next to the executable, and the source tree. -/
 def candidates (exe : FilePath) : List FilePath :=
   let d := exe.parent.getD "."
   [d / ".." / "Resources" / "library" / "catalogue.txt", inApp (d / "IDEiL.app"),
    d / ".." / ".." / ".." / "mac" / "library" / "catalogue.txt"]
 
-/-- The catalogue file in use (`none`: none was found). -/
+/-- The catalog file in use (`none`: none was found). -/
 def locateCatalogue : IO (Option FilePath) := do
   if let some f ← Ideil.Rt.TestHooks.get .libraryCatalogue then
     return if ← fileExists f then some f else none
@@ -109,29 +124,32 @@ def locateCatalogue : IO (Option FilePath) := do
 /-- The record's file name, inside the item's `.git` (moved and removed with the folder). -/
 def recordName : String := "ideil-library"
 
-/-- Whether `v` may be a value of the Library's record: at most 256 characters, its own trimmed
-form (so it reads back as written), no control character (C0, DEL, C1: no line break, so a value
-cannot add a line) and no bidirectional or invisible character
-(`Ideil.Core.Invisible.isFlagged`). -/
+/-- `v` can be a value of the record of the Library. These are the rules:
+
+* at most 256 characters;
+* equal to its own trimmed form, so it reads back as written;
+* no control character (C0, DEL, C1), thus no line break, so a value cannot add a line;
+* no bidirectional or invisible character (`Ideil.Core.Invisible.isFlagged`). -/
 def recordValueOk (v : String) : Bool :=
   v.length ≤ 256 && v.trimAscii.toString == v &&
     v.all fun c => 0x20 ≤ c.toNat && !(0x7f ≤ c.toNat && c.toNat ≤ 0x9f) &&
       !Ideil.Core.Invisible.isFlagged c
 
-/-- Whether `c` is a commit as the record keeps it: 40 lowercase hexadecimal digits. -/
+/-- `c` is a commit as the record keeps it: 40 lowercase hexadecimal digits. -/
 def commitOk (c : String) : Bool :=
   c.length == 40 && c.all fun ch => ch.isDigit || ('a' ≤ ch && ch ≤ 'f')
 
-/-- The record's values of the download `i` that keep their rules, the others emptied: the commit
-`commitOk`, the ref `Catalogue.refOk`, every value `recordValueOk`. What the record holds and what
-the page shows go through it, when the record is written and when it is read. -/
+/-- The values of the record of the download `i` that keep their rules, with the others emptied. The
+rules are `commitOk` for the commit, `Catalogue.refOk` for the ref, and `recordValueOk` for each
+value. What the record holds and what the page shows go through it, at the write and at the read
+of the record. -/
 def recordSafe (i : LibraryInstalled) : LibraryInstalled :=
   let keep (v : String) (ok : Bool) := if ok && recordValueOk v then v else ""
   { i with commit := keep i.commit (commitOk i.commit), ref := keep i.ref (Catalogue.refOk i.ref),
            toolchain := keep i.toolchain true }
 
-/-- The record of a download: `key = value` lines (`id`, `commit`, `ref`, `toolchain`, `bytes`),
-each value within its rule (`recordSafe`; an id that is not `Catalogue.idOk` is written empty), so
+/-- The record of a download: `key = value` lines (`id`, `commit`, `ref`, `toolchain`, `bytes`).
+Each value obeys its rule (`recordSafe`). An id that is not `Catalogue.idOk` is written empty. Thus
 the text has exactly these five lines. -/
 def recordText (i : LibraryInstalled) : String :=
   let i := recordSafe i
@@ -139,10 +157,10 @@ def recordText (i : LibraryInstalled) : String :=
     #[s!"id = {if Catalogue.idOk i.id then i.id else ""}", s!"commit = {i.commit}",
       s!"ref = {i.ref}", s!"toolchain = {i.toolchain}", s!"bytes = {i.bytes}"]
 
-/-- The download of item `id` in folder `path` from its record's text. The first line of a key
-counts and a later line with the same key is ignored, so a line added after IDEiL's own cannot
-change what it says; a value that breaks its rule is read as empty (`recordSafe`), a size of more
-than 20 digits as 0. -/
+/-- The download of item `id` in folder `path`, from the text of its record. The first line of a key
+counts, and IDEiL ignores a later line with the same key. Thus a line added after those of IDEiL
+cannot change what the record says. A value that breaks its rule is read as empty (`recordSafe`),
+and a size of more than 20 digits as 0. -/
 def parseRecord (id path text : String) : LibraryInstalled := Id.run do
   let mut i : LibraryInstalled := { id, path }
   let mut seen : Array String := #[]
@@ -158,10 +176,11 @@ def parseRecord (id path text : String) : LibraryInstalled := Id.run do
     | _ => pure ()
   return recordSafe i
 
-/-- The downloads in folder `d` among `items` (an item's folder with a record), with their
-folders' trust, and one line for each record that is there but cannot be read (not a regular file,
-larger than a control file, a read error): such a download is listed with an empty record, and the
-line says why, so that it is never shown without a word. -/
+/-- The downloads in folder `d` among `items` (the folder of an item with a record), with the trust
+of their folders. The result also has one line for each record that is there but cannot be read.
+Examples are not a regular file, larger than a control file, and a read error. Such a download is
+listed with an empty record, and the line gives the reason. Thus IDEiL never shows it without a
+word. -/
 def installedScan (d : FilePath) (items : Array LibraryItem) :
     IO (Array LibraryInstalled × Array String) := do
   let mut out := #[]
@@ -187,8 +206,8 @@ def installedIn (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryIn
 
 /-! ## Partial folders -/
 
-/-- The item id of a partial folder's name, `.<id>.partial-<digits>` (`partialDir`), with `id` a
-catalogue id (`Catalogue.idOk`, which has no `.`); `none` for every other name. -/
+/-- The item id of the name of a partial folder, `.<id>.partial-<digits>` (`partialDir`), with `id`
+a catalog id (`Catalogue.idOk`, which has no `.`). The result is `none` for all other names. -/
 def partialId? (n : String) : Option String :=
   if !n.startsWith "." then none else
   match ((n.drop 1).toString.splitOn ".partial-") with
@@ -199,23 +218,25 @@ def partialId? (n : String) : Option String :=
 def partialDir (d : FilePath) (id : String) : IO FilePath := do
   return d / s!".{id}.partial-{← monoNanos}"
 
-/-- The file in a partial folder's `.git` that names the process fetching into it (its pid). -/
+/-- The file in the `.git` of a partial folder that names the process that downloads into it (its
+pid). -/
 def ownerName : String := "ideil-library-owner"
 
-/-- This process's id (`getpid(2)`, which the C shim does not have; the runtime's call returns at
-once). -/
+/-- The id of this process (`getpid(2)`, which the C shim does not have). The call of the runtime
+returns immediately. -/
 def selfPid : IO Nat := return (← IO.Process.getPID).toNat
 
-/-- The partial folders of this process's running fetches, with their items' ids. -/
+/-- The partial folders of the fetches of this process that run, with the ids of their items. -/
 initialize running : IO.Ref (Array (String × FilePath)) ← IO.mkRef #[]
 
-/-- How long a partial folder that names no process may be left alone, in seconds: a fetch names
-itself right after `git init` made the folder. -/
+/-- The time, in seconds, that IDEiL leaves alone a partial folder that names no process. A fetch
+names itself immediately after `git init` made the folder. -/
 def unnamedGraceS : Nat := 60
 
-/-- Whether the partial folder `p` belongs to a fetch that is still running: one of this process
-(`running`), or the living process its owner file names (another IDEiL using the same folder); a
-folder that names no process counts as running while it is younger than `unnamedGraceS`. -/
+/-- The partial folder `p` belongs to a fetch that still runs. This is a fetch of this process
+(`running`), or the process that its owner file names, if it is alive (a different IDEiL that uses
+the same folder). A folder that names no process counts as running if it is younger than
+`unnamedGraceS`. -/
 def partialOwned (p : FilePath) : IO Bool := do
   if (← running.get).any (·.2 == p) then return true
   let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""
@@ -229,11 +250,15 @@ def partialOwned (p : FilePath) : IO Bool := do
     let now := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val.toNat
     return secs + unnamedGraceS > now
 
-/-- Remove the partial folders in the Library's folder `d` that no running fetch owns
-(`partialOwned`): a fetch that never returned (IDEiL quit or crashed during the download) leaves
-one. Only names of exactly `partialId?`'s pattern directly in `d` are touched, each a real folder
-(by `lstat`: a symbolic link is never followed), removed by `Ideil.Rt.IO.removeAll`, which never
-follows a link out of it. The names removed; errors are ignored. -/
+/-- Removes the partial folders in the Library folder `d` that no fetch that runs owns
+(`partialOwned`). A fetch that never returned (IDEiL quit or crashed during the download) leaves
+one. These rules apply:
+
+* only names of exactly the pattern of `partialId?` directly in `d` are touched;
+* each must be a real folder (by `lstat`: a symbolic link is never followed);
+* `Ideil.Rt.IO.removeAll` removes it, and never follows a link out of it.
+
+The result is the names removed. Errors are ignored. -/
 def sweepPartials (d : FilePath) : IO (Array String) := do
   let mut gone := #[]
   for n in ← (try listDir d catch _ => pure #[]) do
@@ -245,22 +270,22 @@ def sweepPartials (d : FilePath) : IO (Array String) := do
     try removeAll p; gone := gone.push n catch _ => pure ()
   return gone
 
-/-- The downloads in folder `d` among `items` and the records that could not be read
-(`installedScan`), after the partial folders that no running fetch owns are removed
-(`sweepPartials`): what a scan of the page reads. -/
+/-- The downloads in folder `d` among `items`, and the records that cannot be read
+(`installedScan`). IDEiL reads them after it removes the partial folders that no fetch that runs
+owns (`sweepPartials`). This is what a scan of the page reads. -/
 def scanDir (d : FilePath) (items : Array LibraryItem) :
     IO (Array LibraryInstalled × Array String) := do
   discard <| sweepPartials d
   installedScan d items
 
-/-- The message of a catalogue that is there but cannot be read (not UTF-8, a read error); the
-error names the file. -/
+/-- The message for a catalog that is there but cannot be read (not UTF-8, a read error). The error
+names the file. -/
 def unreadableCatalogue (e : IO.Error) : String :=
   s!"The Library catalogue could not be read: {e}"
 
-/-- What the page shows: the catalogue, the downloads, the folder and IDEiL's Lean version. A
-catalogue that is missing or cannot be read is an error the page shows (`errors`), as a bad row
-is; it never reads as an empty catalogue. -/
+/-- What the page shows: the catalog, the downloads, the folder and the Lean version of IDEiL. A
+catalog that is missing or cannot be read is an error that the page shows (`errors`), as for a
+bad row. It never reads as an empty catalog. -/
 def scan : IO LibraryScan := do
   let lean := Lean.versionStringCore
   let d? ← dir
@@ -281,9 +306,10 @@ def scan : IO LibraryScan := do
 
 /-! ## Git, for a fetch -/
 
-/-- The options that keep a fetch from starting anything but git itself: only the protocol of
-`source` (`file` for a `file://` source, else `https`), no hooks, no submodules, symbolic links as
-plain files. They go before the guarded arguments of IDEiL's own git calls. -/
+/-- The options that stop a fetch from the start of anything other than git itself. They permit only
+the protocol of `source` (`file` for a `file://` source, else `https`). They permit no hooks and
+no submodules, and they check out symbolic links as plain files. They go before the guarded
+arguments of the git calls of IDEiL. -/
 def fetchGuards (source : String) : Array String :=
   let proto := if source.startsWith "file://" then "file" else "https"
   #["-c", "protocol.allow=never", "-c", s!"protocol.{proto}.allow=always",
@@ -295,30 +321,30 @@ def fetchCmd (source ref : String) : Array String :=
   #["fetch", "--depth", "1", "--progress", "--no-tags", "--no-recurse-submodules",
     "--end-of-options", source, if ref.isEmpty then "HEAD" else ref]
 
-/-- The environment of the Library's git calls: no prompt for a password, git's own words, and
-none of the variables that would point a call at another repository or configuration
-(`Git.envCleared`). -/
+/-- The environment of the git calls of the Library. It has no prompt for a password, and the words
+of git itself. It has none of the variables that can send a call to a different repository or
+configuration (`Git.envCleared`). -/
 def gitEnv : Array (String × Option String) :=
   Git.envCleared.map (·, none) ++
     #[("GIT_TERMINAL_PROMPT", some "0"), ("LC_ALL", some "C"), ("GIT_OPTIONAL_LOCKS", some "0")]
 
-/-- The items whose fetch was cancelled and not yet ended. -/
+/-- The items whose fetch was canceled and did not end yet. -/
 initialize cancelled : IO.Ref (Array String) ← IO.mkRef #[]
 
-/-- Cancel the fetch of item `id` (it ends at its next check, within 50 ms). -/
+/-- Cancels the fetch of item `id`. The fetch ends at its next check, in 50 ms. -/
 def cancel (id : String) : IO Unit :=
   cancelled.modify fun a => if a.contains id then a else a.push id
 
-/-- Whether the fetch of `id` was cancelled. -/
+/-- The fetch of `id` was canceled. -/
 def isCancelled (id : String) : IO Bool := return (← cancelled.get).contains id
 
 /-- How a git call of a fetch ended. -/
 inductive Ran where
-  /-- It exited with this code; the end of its error output. -/
+  /-- It exited with this code. The value also has the end of its error output. -/
   | exited (code : Nat) (err : String)
   /-- Cancel ended it. -/
   | cancelled
-  /-- It could not start. -/
+  /-- It did not start. -/
   | failed (why : String)
 deriving Repr, BEq, Inhabited
 
@@ -330,8 +356,8 @@ def errTail (s : String) : String :=
   let t := "; ".intercalate (ls.drop (ls.length - min ls.length 3))
   if t.length > 300 then (t.drop (t.length - 300)).toString else t
 
-/-- Run git with `argv` in `cwd` at utility class for the fetch of item `id`: its progress goes
-to `emit`; Cancel (`cancel id`) ends it and everything it started. -/
+/-- Runs git with `argv` in `cwd` at utility class, for the fetch of item `id`. Its progress goes to
+`emit`. Cancel (`cancel id`) ends it and all the processes that it started. -/
 def runGit (cwd : FilePath) (argv : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
   let c ← try
@@ -369,18 +395,18 @@ def runGit (cwd : FilePath) (argv : Array String) (id : String)
   | some s => return .exited s.toNat (errTail (← err.get))
   | none => return .cancelled
 
-/-- A short git call in a repository of IDEiL's own Library folder (never a folder the user
-opened: no workspace trust applies), with the environment of every git call
-(`Ideil.Project.Git.callEnv`); `none` when it could not start or took more than 5 s. -/
+/-- A short git call in a repository of the Library folder of IDEiL. This is never a folder that the
+user opened, so no workspace trust applies. The call has the environment of each git call
+(`Ideil.Project.Git.callEnv`). The result is `none` when it did not start or took more than 5 s. -/
 def ownGit (repo : FilePath) (argv : Array String) : IO (Option Output) := do
   let a : SpawnArgs :=
     { cmd := "git", args := argv, cwd := some repo, env := Ideil.Project.Git.callEnv }
   try runUngated a (timeoutMs? := some 5000) catch _ => pure none
 
-/-- Run a git call of a fetch with the guarded arguments of IDEiL's own git calls and the fetch's
-guards for `source`: the repository's own filters are read first (configuration only) and
-switched off, by the one rule of IDEiL's own git calls (`Ideil.Project.Git.guardedArgv`): when the
-read fails, no call is made. -/
+/-- Runs a git call of a fetch with the guarded arguments of the git calls of IDEiL, and the guards
+of the fetch for `source`. First, IDEiL reads the filters of the repository (configuration only) and
+switches them off. This is the one rule of the git calls of IDEiL (`Ideil.Project.Git.guardedArgv`).
+When the read fails, IDEiL makes no call. -/
 def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
   let read (a : Array String) : IO (Option (Nat × String)) := do
@@ -389,9 +415,9 @@ def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : S
     | return .failed "the repository's filters could not be read or switched off; git did not run"
   runGit repo (fetchGuards source ++ argv) id emit
 
-/-- The size of the files under `p` in bytes, at most `depth` levels deep. A symbolic link counts
-nothing and is not followed (a download holds none, `fetchGuards`, but a folder the user built in
-may). -/
+/-- The size of the files under `p` in bytes, at most `depth` levels deep. A symbolic link counts as
+nothing and is not followed. A download holds none (`fetchGuards`), but a folder in which the
+user built can hold one. -/
 def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
   match depth with
   | 0 => return 0
@@ -406,9 +432,9 @@ def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
     return n
 termination_by structural depth
 
-/-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with
-`Ideil.Rt.IO.removeAll` (which never follows a symbolic link out of it);
-`true`: it went to a Trash. -/
+/-- Moves `p` to the Trash (`trash`: the `IDEIL_TRASH` value). Else deletes it with
+`Ideil.Rt.IO.removeAll`, which never follows a symbolic link out of it. The result is `true` when
+it went to a Trash. -/
 def trashOrRemove (trash : Option String) (p : FilePath) : IO Bool := do
   if ← Ideil.Project.Tree.trashAvailableWith trash then
     Ideil.Project.Tree.moveToTrashWith trash p
@@ -422,24 +448,25 @@ def failure (what : String) : Ran → String
   | .cancelled => "Cancelled"
   | .failed w => w
 
-/-- Whether the trust store holds a record of exactly `p` (not one of a folder above it, which the
-user made and which covers what is below it). -/
+/-- The trust store holds a record of exactly `p`. A record of a folder above it does not count,
+because the user made that record, and it covers what is below it. -/
 def trustRecorded (p : FilePath) : IO Bool := do
   let c := Ideil.UI.TrustStore.dropSlashes (← Ideil.Project.Trust.canonical p)
   return (← Ideil.Project.Trust.recordsFor p).any (Ideil.UI.TrustStore.dropSlashes · == c)
 
-/-- **Get** (`update = false`) or **Update** of `item` at `ref` into the Library's folder `d`:
-`(ok, message, the download)` (see the module docstring); `emit` gets git's progress, `trash` is
-the `IDEIL_TRASH` value Update's old copy goes by (`Ideil.Project.Tree.moveToTrashWith`).
+/-- **Get** (`update = false`) or **Update** of `item` at `ref` into the Library folder `d`. The
+result is `(ok, message, the download)` (see the module docstring). `emit` gets the progress of
+git. `trash` is the `IDEIL_TRASH` value for the old copy of Update
+(`Ideil.Project.Tree.moveToTrashWith`).
 
-The fetch works in a partial folder (`partialDir`), named in `running` while it runs and naming
-this process in its `.git` (`ownerName`), so no sweep removes it (`sweepPartials`, also run here
-first). Nothing in `d` changes unless the whole fetch succeeded, except the partial folder while
-the fetch runs: a refused, cancelled or failed fetch removes it, and one that never returns (IDEiL
-quit or crashed) leaves it to the next sweep (Quit cancels a running fetch first: `stopAll`). For
-Update the old copy goes aside first (to the Trash, or deleted when there is none), and only once
-it has gone is its trust record dropped: the new revision is other code, and the user is asked
-again. -/
+The fetch works in a partial folder (`partialDir`). The folder is named in `running` when the
+fetch runs, and it names this process in its `.git` (`ownerName`). Thus no sweep removes it
+(`sweepPartials`, which also runs here first). Nothing in `d` changes unless the full fetch
+succeeded, except the partial folder during the fetch. A refused, canceled or failed fetch
+removes it. A fetch that never returns (IDEiL quit or crashed) leaves it to the next sweep. Quit
+cancels a fetch that runs first (`stopAll`). For Update, the old copy first goes to the side (to the
+Trash, or deleted when there is none). Only after it is gone does IDEiL drop its trust record. The
+new revision is different code, and IDEiL asks the user again. -/
 def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
     (trash : Option String) (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
     IO (Bool × String × Option LibraryInstalled) := do
@@ -521,7 +548,7 @@ where
     return (true, s!"{what} {item.title} ({commit.take 7}, {Ideil.UI.Library.sizeText bytes})",
       some { inst with trust })
 
-/-- `fetchInto` the Library's folder of this process; refused when downloads are off. -/
+/-- `fetchInto` the Library folder of this process. IDEiL refuses it when downloads are off. -/
 def fetch (item : LibraryItem) (ref : String) (update : Bool)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
     IO (Bool × String × Option LibraryInstalled) := do
@@ -532,10 +559,11 @@ def fetch (item : LibraryItem) (ref : String) (update : Bool)
   cancelled.modify (·.filter (· != item.id))
   return r
 
-/-- **Remove** item `id`'s folder `path` from the Library's folder `d`: to the Trash (`trash` as
-for `fetchInto`; deleted for good when there is none), and once it has gone, the trust record IDEiL
-wrote for it dropped; `(ok, what happened or why not)`. When the folder could not be moved or
-deleted, its trust record stays. Only the item's own folder in `d` is touched. -/
+/-- **Remove** the folder `path` of item `id` from the Library folder `d`. The folder goes to the
+Trash (`trash` as for `fetchInto`), or is deleted permanently when there is none. After it is gone,
+IDEiL drops the trust record that it wrote for the folder. The result is
+`(ok, what occurred or the reason)`. When IDEiL cannot move or delete the folder, its trust record
+stays. IDEiL touches only the folder of the item in `d`. -/
 def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePath) :
     IO (Bool × String) := do
   if !Catalogue.idOk id || path != d / id then return (false, s!"{path} is not in the Library")
@@ -549,9 +577,10 @@ def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePa
     return (true, s!"{what}; IDEiL could not forget that you trusted it")
   return (true, what)
 
-/-- At quit: cancel every running fetch of this process (each ends git and everything it started,
-`runGit`) and wait, at most `ms` milliseconds, until they have ended and removed their partial
-folders. A fetch still running then is left to the next sweep (`sweepPartials`). -/
+/-- At quit: cancels each fetch that runs in this process. Each fetch ends git and all the processes
+that it started (`runGit`). Then waits, at most `ms` milliseconds, until the fetches ended and
+removed their partial folders. The next sweep (`sweepPartials`) handles a fetch that still runs
+then. -/
 def stopAll (ms : Nat := 5000) : IO Unit := do
   let rs ← running.get
   if rs.isEmpty then return
