@@ -357,10 +357,12 @@ the interface of the tests.
 
 Some variables drive the app or run a program in its place. These variables are *test hooks*. Only
 the test build honors them. The test build is `lake build ideil ideil-gui ideil-engine-hooks` and
-`scripts/bundle-app.sh --flavour test`. Its window and terminal titles then end with "test mode".
-The shipped app (`dist/`, `lake build ideil-product ideil-gui-product ideil-engine`) ignores them.
-Thus a program that can change your environment cannot use them to drive IDEiL, or to run
-something whenever IDEiL opens a link. The other variables here are diagnostics and work in both.
+`scripts/bundle-app.sh --flavour test`.
+
+Its window and terminal titles then end with "test mode". The shipped app (`dist/`, `lake build
+ideil-product ideil-gui-product ideil-engine`) ignores them. Thus a program that can change your
+environment cannot use them to drive IDEiL, or to run something whenever IDEiL opens a link. The
+other variables here are diagnostics and work in both.
 
 These are the test hooks:
 

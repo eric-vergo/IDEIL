@@ -65,8 +65,10 @@ tag := "verify-this-build"
 {menu}[Help ▸ Verify This Build] ({cmd}[Help: Verify This Build]) is in the app and in the terminal
 editor. It checks the app that you run against the two records that were written into it when it was
 assembled. It shows the result in a dialog. It reads only the app (and the terminal editor next to
-it). It needs no network and no settings folder. The check runs next to the editor. The dialog shows
-how many files and megabytes it read, and {kbd}[Esc] or *Cancel* stops it. An app with the Language
+it).
+
+It needs no network and no settings folder. The check runs next to the editor. The dialog shows how
+many files and megabytes it read, and {kbd}[Esc] or *Cancel* stops it. An app with the Language
 Reference and the manual (about 2,200 files and 900 MB with the terminal editor) takes one or two
 seconds.
 

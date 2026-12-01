@@ -77,10 +77,12 @@ text, the last goals stay, with `(updating…)` in the title.
 {kbd}[Cmd-R] starts the engine again and checks the file from the start. The same command is
 {cmd}[Lean: Restart Engine], a click on the status item of the engine, or the {menu}[Restart File]
 button of the infoview. Use it after you build a dependency again outside IDEiL, so that Lean
-imports the new version. After a build that IDEiL ran itself, the engine restarts automatically if
-the file needs it. A file needs it if its imports failed: it has an error on its first line, or
-the import warning of the project. This is also true for a file whose tab is not shown. That file
-restarts when its tab is shown again.
+imports the new version.
+
+After a build that IDEiL ran itself, the engine restarts automatically if the file needs it. A file
+needs it if its imports failed: it has an error on its first line, or the import warning of the
+project. This is also true for a file whose tab is not shown. That file restarts when its tab is
+shown again.
 
 When you change the `import` lines of a file, Lean must load the imports again. This takes a short
 time, and a few seconds for Mathlib.
@@ -93,10 +95,11 @@ tag := "engine-workers"
 Each open Lean file has its own engine process (a *worker*), as with the server of Lean in VS Code.
 IDEiL starts it the first time that the tab is shown and keeps it until you close the tab. You can
 go back to a file through a different tab or the other editor group. You can also use {menu}[Go ▸
-Back] after Go to Definition into a different file of the project. The file then shows as it was,
-checked, and Lean does not check it again. This includes the marks of its declarations. A worker
-whose file is not shown runs at a lower priority. Thus it never makes the file in which you work
-slower.
+Back] after Go to Definition into a different file of the project.
+
+The file then shows as it was, checked, and Lean does not check it again. This includes the marks of
+its declarations. A worker whose file is not shown runs at a lower priority. Thus it never makes the
+file in which you work slower.
 
 There is no limit on the number of workers or on their total memory. Each worker keeps the imports
 of its file in memory (some gigabytes for a file that imports Mathlib). Thus memory increases with
@@ -105,11 +108,13 @@ worker, the status item of the engine shows how many there are and their total m
 `supervised idle (pid 4711, 3 workers) rss=9312M`.
 
 When you put the pointer on that item, it shows `3 engine workers, 9312 MB resident in total`. It
-then shows the file and the size of each worker. The Lean server of a project shows as
-`Lean server: <folder>`. With two or more workers, the hover also tells you this. The pages that
-the workers share, the imported `.olean` files, count in the size of each worker. Thus the total is
-more than the memory that they use together. {cmd}[Lean: Show Engine Workers] shows the same list
-on the message line (in the window and in the terminal).
+then shows the file and the size of each worker. The Lean server of a project shows as `Lean server:
+<folder>`.
+
+With two or more workers, the hover also tells you this. The pages that the workers share, the
+imported `.olean` files, count in the size of each worker. Thus the total is more than the memory
+that they use together. {cmd}[Lean: Show Engine Workers] shows the same list on the message line (in
+the window and in the terminal).
 
 If you delete, move or rename a file outside IDEiL, its worker stays while its tab is open. When
 IDEiL reloads the file of a tab that is not shown from the disk, the tab sends the new text to its
@@ -187,14 +192,15 @@ tag := "navigation"
 
 : Find All References
 
-  {kbd}[Shift-F12] lists each use of the name at the cursor in the *References* tab of the panel,
-  in groups by file. A click goes to one. The uses in the open file come first. Then come the uses
-  in each other built module of the project and its packages. The server of Lean finds them in the
-  `.ilean` files of the build. A file that changed after the last build has the mark *edited
-  since its build*, because its lines can have moved. The message tells how many modules of the
-  project are not built. Their uses are not known until you build. If you ask while Lean still
-  checks the file, the request waits (*Finding references when the file is checked…*) and then
-  lists them all.
+  {kbd}[Shift-F12] lists each use of the name at the cursor in the *References* tab of the panel, in
+  groups by file. A click goes to one. The uses in the open file come first. Then come the uses in
+  each other built module of the project and its packages.
+
+  The server of Lean finds them in the `.ilean` files of the build. A file that changed after the
+  last build has the mark *edited since its build*, because its lines can have moved. The message
+  tells how many modules of the project are not built. Their uses are not known until you build. If
+  you ask while Lean still checks the file, the request waits (*Finding references when the file is
+  checked…*) and then lists them all.
 
 # Rename
 %%%
@@ -211,10 +217,11 @@ tag := "completion"
 %%%
 
 The completion list opens automatically after a `.`, and after you type two characters of a name
-(not in comments and strings). {kbd}[Ctrl-Space] also opens it. Lean ranks the candidates. While
-you continue to type, IDEiL filters them. The names that start with what you typed come first, and
-then the other near matches. Each row shows the kind of the name. The selected row shows its type
-next to the list.
+(not in comments and strings). {kbd}[Ctrl-Space] also opens it. Lean ranks the candidates.
+
+While you continue to type, IDEiL filters them. The names that start with what you typed come first,
+and then the other near matches. Each row shows the kind of the name. The selected row shows its
+type next to the list.
 
 {kbd}[Up] and {kbd}[Down] select. {kbd}[Tab] or {kbd}[Enter] inserts the selected name. A click
 inserts the name that you click. {kbd}[Esc] closes the list. {kbd}[Ctrl-Space] stays {kbd}[Ctrl] on
@@ -245,10 +252,11 @@ tag := "outline"
 
 The *Outline* section under the Explorer lists the namespaces, sections and declarations of the
 active file. It indents them by nesting, and each has an icon for its kind. A click goes to a
-declaration, and the wheel scrolls the list. The section does not follow the cursor. This is the
-same as the Outline view of VS Code with *Follow Cursor* off, its default. The section starts at
-the first symbol and stays where the wheel leaves it. The symbol that the cursor is in stays
-highlighted. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…]; {kbd}[Ctrl-T] in the terminal)
+declaration, and the wheel scrolls the list. The section does not follow the cursor.
+
+This is the same as the Outline view of VS Code with *Follow Cursor* off, its default. The section
+starts at the first symbol and stays where the wheel leaves it. The symbol that the cursor is in
+stays highlighted. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…]; {kbd}[Ctrl-T] in the terminal)
 shows the same list in a quick pick, filtered while you type.
 
 In the GUI, the section has one row for each symbol until you drag its sash. It then has at most
@@ -268,17 +276,20 @@ tag := "workspace-symbols"
 {kbd}[Cmd-T] ({cmd}[Go to Symbol in Workspace…], or `#` typed in {cmd}[Go to File…]) searches the
 declarations of the whole workspace. These are the declarations of the project, of its packages
 (Mathlib, Batteries and others) and of the Lean toolchain. VS Code does the same search with the
-language server of Lean. Type part of a name. The search starts 200 ms after the last key (as in
-VS Code), and only one search runs at a time. The best matches come first, each with its file. A
-port of the fuzzy scorer of VS Code sets their order. Enter opens the declaration at its name (a
-file of a package or of the toolchain opens read-only). Esc closes the list, and the cursor stays
-where it was. {cmd}[Back] goes back.
+language server of Lean. Type part of a name. The search starts 200 ms after the last key (as in VS
+Code), and only one search runs at a time.
+
+The best matches come first, each with its file. A port of the fuzzy scorer of VS Code sets their
+order. Enter opens the declaration at its name (a file of a package or of the toolchain opens
+read-only). Esc closes the list, and the cursor stays where it was. {cmd}[Back] goes back.
 
 The declarations come from the `.ilean` files that Lake writes next to each built module. IDEiL
-reads them in the background when the list first opens. This takes a few seconds for a project
-on Mathlib. Each search after that answers immediately. A module that is not built has no
-`.ilean` file. A row above the results tells how many modules of the project are missing, for
-example `104 modules not built: their symbols are missing`. {cmd}[Build Project] adds them.
+reads them in the background when the list first opens. This takes a few seconds for a project on
+Mathlib.
+
+Each search after that answers immediately. A module that is not built has no `.ilean` file. A row
+above the results tells how many modules of the project are missing, for example `104 modules not
+built: their symbols are missing`. {cmd}[Build Project] adds them.
 
 The outline of an open Lean file replaces the declarations of its built module. Thus the search
 finds a declaration that you added after the last build. A file can be edited after its build
@@ -361,13 +372,15 @@ See {ref "environment"}[Environment Variables] for the choices. See
 tag := "lake-build"
 %%%
 
-{kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)]; {kbd}[F7] in the terminal) runs
-`lake build` in the folder of the project with the toolchain of the project itself. The output goes
-into the *Build* tab of the panel while the build runs. The header of the tab has a summary, for
-example `exit 1 in 0.9 s, 1 error`. A failure that names no file gives its last error line
-instead, for example `exit 1 in 0.4 s: error: package 'p' has no target 'X'`. The errors also go to
-the Problems tab, and {kbd}[F8] goes through them. A `file:line:col` in the output is a link. A
-click opens the place, and the pointer shows the link under the mouse.
+{kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)]; {kbd}[F7] in the terminal) runs `lake
+build` in the folder of the project with the toolchain of the project itself. The output goes into
+the *Build* tab of the panel while the build runs. The header of the tab has a summary, for example
+`exit 1 in 0.9 s, 1 error`.
+
+A failure that names no file gives its last error line instead, for example `exit 1 in 0.4 s: error:
+package 'p' has no target 'X'`. The errors also go to the Problems tab, and {kbd}[F8] goes through
+them. A `file:line:col` in the output is a link. A click opens the place, and the pointer shows the
+link under the mouse.
 
 {menu}[Cancel] in the Build tab (or {cmd}[Build: Cancel], {menu}[Lean ▸ Cancel Build]) stops the
 build and all that it started. The {menu}[⟳] button runs it again. If you quit IDEiL, or if IDEiL
@@ -381,13 +394,15 @@ names the first import that is not built and tells you how to build it:
 * `imports not built: A.C is outside the default target; run lake build A.C`, when it does not (a
   module that nothing in the default target of the project imports).
 
-The same message comes when a built import was edited and not built again. In that state, Lake
-gives no options for the file. Thus the engine works without the settings of the project
-(`autoImplicit`, the linters, all options of the lakefile). The name of the engine is followed by
-`[no project settings]`, and IDEiL shows errors. The tab, a declaration and the check item do not
-show a dash or a tick, whatever con-leche said ({ref "marks-editor"}[What the Marks Mean]). When a
-build finishes and the open file had that problem, IDEiL restarts its engine. Lean then uses the
-new build. {cmd}[Lean: Restart Engine] also asks Lake again.
+The same message comes when a built import was edited and not built again. In that state, Lake gives
+no options for the file. Thus the engine works without the settings of the project (`autoImplicit`,
+the linters, all options of the lakefile). The name of the engine is followed by `[no project
+settings]`, and IDEiL shows errors.
+
+The tab, a declaration and the check item do not show a dash or a tick, whatever con-leche said
+({ref "marks-editor"}[What the Marks Mean]). When a build finishes and the open file had that
+problem, IDEiL restarts its engine. Lean then uses the new build. {cmd}[Lean: Restart Engine] also
+asks Lake again.
 
 The lookup of a file by Lake has a limit of 30 seconds. A lookup that took longer tells you this.
 The trust of the folder can also be removed while a lookup runs. That lookup stops and tells you
@@ -419,9 +434,11 @@ tag := "library"
 
 {cmd}[Help: Library] ({menu}[Help ▸ Library]) opens the *Library* tab. This tab lists Lean books and
 games from their authors ("Lean books (community)"), each with its authors. Some books IDEiL
-downloads or bundles. For such a book, the tab shows its license as its own files state it. It also
-shows where the book comes from, its size and what IDEiL has of it. Each other item is a link, shown
-with its address. IDEiL downloads nothing until you tell it to.
+downloads or bundles.
+
+For such a book, the tab shows its license as its own files state it. It also shows where the book
+comes from, its size and what IDEiL has of it. Each other item is a link, shown with its address.
+IDEiL downloads nothing until you tell it to.
 
 :::annotated IdeilManual.Figures.Shots.library
 The Library page.
@@ -585,13 +602,14 @@ IDEiL has three ways to run Lean, the *engines*:
 
 : Embedded
 
-  The elaborator of Lean in the editor itself. It starts the fastest, but it uses the memory of
-  the editor. Thus, after a few import changes, IDEiL changes the file to the external engine. This
-  engine checks one file at a time. A tab that is not shown says `?`, and Lean checks it again when
-  it is shown. Its Scratchpad runs no `#eval`, and a crash in the code of a file ends the editor.
-  IDEiL uses this engine automatically when it cannot start a worker, and it then gives these
-  differences on the message line. The terminal editor that `bundle-app.sh` writes next to the app
-  has no worker next to it.
+  The elaborator of Lean in the editor itself. It starts the fastest, but it uses the memory of the
+  editor. Thus, after a few import changes, IDEiL changes the file to the external engine. This
+  engine checks one file at a time.
+
+  A tab that is not shown says `?`, and Lean checks it again when it is shown. Its Scratchpad runs
+  no `#eval`, and a crash in the code of a file ends the editor. IDEiL uses this engine
+  automatically when it cannot start a worker, and it then gives these differences on the message
+  line. The terminal editor that `bundle-app.sh` writes next to the app has no worker next to it.
 
 : External
 
@@ -789,13 +807,15 @@ it.
 
 A {file}`lean-toolchain` can name a toolchain that is not installed. Then the Lean 4.36.0 of IDEiL
 checks the project *outside the project*. Lean does not find imports from the project, and IDEiL
-builds nothing of the project. The warning tells you this and how to install the toolchain:
-"toolchain v4.20.0 is not installed (install it with `elan toolchain install v4.20.0`; IDEiL does
-not install toolchains): IDEiL checks this file with its own Lean 4.36.0 outside the project, so
-imports from the project are not found and nothing of the project is built". An empty, malformed or
-unreadable {file}`lean-toolchain` gets the same warning, with its reason first. In the own
-{file}`lean-toolchain` of a project, the short forms of elan (`v4.34.1`) work as in a terminal. Its
-channels (`stable`: the newest installed release) also work.
+builds nothing of the project.
+
+The warning tells you this and how to install the toolchain: "toolchain v4.20.0 is not installed
+(install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
+this file with its own Lean 4.36.0 outside the project, so imports from the project are not found
+and nothing of the project is built". An empty, malformed or unreadable {file}`lean-toolchain` gets
+the same warning, with its reason first. In the own {file}`lean-toolchain` of a project, the short
+forms of elan (`v4.34.1`) work as in a terminal. Its channels (`stable`: the newest installed
+release) also work.
 
 A Lake project without a {file}`lean-toolchain` file uses the Lean version that elan selects for
 its folder. `lake build` in a terminal and VS Code do the same. elan uses the first of these:
@@ -805,7 +825,8 @@ its folder. `lake build` in a terminal and VS Code do the same. elan uses the fi
 3. the default toolchain of elan (the newest installed release for `stable`).
 
 IDEiL only reads the settings of elan. It never changes them and never downloads a toolchain. When
-that version is not 4.36.0, the project runs on its own Lean server as above. The first message
-then says that the version came from elan. Builds use the same version. When elan has no default,
-or names a version that is not installed, IDEiL starts no engine and no build for the project. It
-tells you the reason (`engine: - (no toolchain)`).
+that version is not 4.36.0, the project runs on its own Lean server as above.
+
+The first message then says that the version came from elan. Builds use the same version. When elan
+has no default, or names a version that is not installed, IDEiL starts no engine and no build for
+the project. It tells you the reason (`engine: - (no toolchain)`).

@@ -83,16 +83,19 @@ IDEiL makes a fingerprint of all that a blueprint build depends on:
 
 IDEiL compares the fingerprint with the fingerprint that the site was built from. The result tells
 if the site is *fresh* or *stale*, and which chapters changed. For a project that did not change,
-the check reads no file at all. The blueprint item of the status bar shows the result: `fresh`,
-`stale: Cayley, Main` (the chapters that changed), or `building`. When the bar is hidden, a stale
-site puts the number of stale chapters on the Blueprint button of the activity bar. The hover of
-the button gives the state. No badge means that the check found nothing stale.
+the check reads no file at all.
+
+The blueprint item of the status bar shows the result: `fresh`, `stale: Cayley, Main` (the chapters
+that changed), or `building`. When the bar is hidden, a stale site puts the number of stale chapters
+on the Blueprint button of the activity bar. The hover of the button gives the state. No badge means
+that the check found nothing stale.
 
 : Rebuild on save
 
-  While the blueprint is open, a save of a Lean or Lake file starts a new check two seconds later.
-  A different save starts the wait again. If the blueprint is stale, IDEiL builds it again. IDEiL
-  keeps a save during a build and checks it when the build ends. Builds never overlap.
+  While the blueprint is open, a save of a Lean or Lake file starts a new check two seconds later. A
+  different save starts the wait again. If the blueprint is stale, IDEiL builds it again.
+
+  IDEiL keeps a save during a build and checks it when the build ends. Builds never overlap.
   {cmd}[Blueprint: Toggle Rebuild on Save] sets this function to off and on. IDEiL saves the choice
   (`blueprintAutoRebuild`).
 
@@ -112,13 +115,15 @@ the button gives the state. No badge means that the check found nothing stale.
 
 : Fast rebuilds
 
-  If the VersoBlueprint of the project can do it, IDEiL keeps one *resident* build session for
-  each project and sends each rebuild to it. Thus a change to the prose of one chapter builds again
-  in a few seconds. A full build can take half a minute. IDEiL prepares the chapter that you edit
-  before you build. The output is the same as the output of a full build. With a VersoBlueprint
-  that has no resident mode, each rebuild runs `vbp build`. A session holds the environments of
-  the blueprint in memory (some gigabytes for a large project). Thus it ends after 20 minutes
-  without a build. The next build starts a new session.
+  If the VersoBlueprint of the project can do it, IDEiL keeps one *resident* build session for each
+  project and sends each rebuild to it. Thus a change to the prose of one chapter builds again in a
+  few seconds. A full build can take half a minute. IDEiL prepares the chapter that you edit before
+  you build.
+
+  The output is the same as the output of a full build. With a VersoBlueprint that has no resident
+  mode, each rebuild runs `vbp build`. A session holds the environments of the blueprint in memory
+  (some gigabytes for a large project). Thus it ends after 20 minutes without a build. The next
+  build starts a new session.
 
 # From Code to Blueprint and Back
 %%%
@@ -133,23 +138,25 @@ tag := "blueprint-navigation"
 
 : From a node to its declaration
 
-  The Lean link of each node opens its declaration in the editor. When the editor is split, it
-  opens the declaration in the other editor group, so the blueprint stays visible. A link to a
-  source position opens that place. A `lean:` link acts only when you click it. A page cannot
-  follow one automatically. Such a link acts only on files in the project and its packages. A link
-  to a path outside them does nothing.
+  The Lean link of each node opens its declaration in the editor. When the editor is split, it opens
+  the declaration in the other editor group, so the blueprint stays visible. A link to a source
+  position opens that place.
+
+  A `lean:` link acts only when you click it. A page cannot follow one automatically. Such a link
+  acts only on files in the project and its packages. A link to a path outside them does nothing.
 
 : From the dependency graph
 
   A click on a node of the *Dependency Graph* page opens the view of the node over the graph. The
   view shows the informal statement of the node on the left. It shows its Lean declarations on the
   right, with their source, hovers and status. A node without a statement shows only its Lean side,
-  at full width. Its links go to the nodes that it uses and to the nodes that use it. The address
-  of the page names the open node. Thus the *Lean* button of the web tab opens the declaration of
-  that node, and its *open in editor* link also does this. The border of a node shows the status of
-  its statement, and its fill shows the status of its proof. The colors follow the light or dark
-  appearance of the page. The legend of the graph and the *Blueprint Summary* page use the same
-  colors.
+  at full width. Its links go to the nodes that it uses and to the nodes that use it.
+
+  The address of the page names the open node. Thus the *Lean* button of the web tab opens the
+  declaration of that node, and its *open in editor* link also does this. The border of a node shows
+  the status of its statement, and its fill shows the status of its proof. The colors follow the
+  light or dark appearance of the page. The legend of the graph and the *Blueprint Summary* page use
+  the same colors.
 
   The generator lays out and draws the graph when it builds the site, not in the page. It draws
   each view in each of the four directions: top to bottom, bottom to top, left to right, and right
@@ -168,10 +175,11 @@ tag := "blueprint-navigation"
 
   A large graph starts at the smallest size at which you can read its labels. The *neighbourhood* of
   a node (the nodes in one to three hops of it) also has its own drawing. The site leaves out the
-  neighbourhoods of more than 150 nodes. It draws no more of them after they use 192 MiB in total.
-  Thus, on a very large project, some neighbourhoods are not drawn. The page then tells you this in
-  a notice under the controls. Or it shows the drawing of the other direction, if that drawing
-  exists.
+  neighbourhoods of more than 150 nodes.
+
+  It draws no more of them after they use 192 MiB in total. Thus, on a very large project, some
+  neighbourhoods are not drawn. The page then tells you this in a notice under the controls. Or it
+  shows the drawing of the other direction, if that drawing exists.
 
   The design notes of PILean describe the algorithms and their measured comparison with the `dot`
   of Graphviz, in the section "Graph layout"
@@ -184,20 +192,22 @@ tag := "blueprint-navigation"
 
   On a site built with the side-by-side layout of VersoBlueprint, each node shows its statement on
   the left and its Lean declarations on the right. Each node has its own thin divider between the
-  two columns, as tall as the node. There is space between one node and the next. In a narrow tab,
-  the columns are stacked instead. *Proof \[show\]* opens the prose proof and the Lean proof
-  together. A node with only a Lean proof keeps its own *Lean proof \[show\]*. The node that a link
-  brought you to has a tint.
+  two columns, as tall as the node. There is space between one node and the next.
+
+  In a narrow tab, the columns are stacked instead. *Proof \[show\]* opens the prose proof and the
+  Lean proof together. A node with only a Lean proof keeps its own *Lean proof \[show\]*. The node
+  that a link brought you to has a tint.
 
 : Figures
 
   Some sites show pictures from PILean (the `pilean-verso` package of PILean). Such a site draws
   each figure in the light or dark style of the page. While the theme control of the page is on
-  *Auto*, this style follows the theme of IDEiL. The *Source* and *Theorem* names under a figure
-  open the declaration that made the picture and the theorem linked to it. The theorem is a
-  statement about the figure for you to read, not a certificate of the picture. An image tab can
-  show one of the generated pictures of the site. Its bottom row then shows the same declaration
-  (see the status bar section of the window chapter).
+  *Auto*, this style follows the theme of IDEiL.
+
+  The *Source* and *Theorem* names under a figure open the declaration that made the picture and the
+  theorem linked to it. The theorem is a statement about the figure for you to read, not a
+  certificate of the picture. An image tab can show one of the generated pictures of the site. Its
+  bottom row then shows the same declaration (see the status bar section of the window chapter).
 
 The VersoBlueprint of the project must write these links into its pages. With a site from a
 VersoBlueprint that does not write them, Reveal still finds nodes through the manifest of the site.
@@ -489,12 +499,13 @@ The two checkers come with the Lean of the project. `con-ron` is a second implem
 design of `con-leche`. Thus the pair protects against a fault of one implementation or its tools,
 but not against a flaw of the shared design.
 
-The replay runs during the generation of the site, at a low priority. One process loads the
-compiled modules. It writes the declarations, with all that they depend on, to a file. Then each
-checker checks that file, from its own built-in prelude. The replay accepts only when the two
-checkers accept. Together they have a time limit. Each checker has a memory limit (a quarter of the
-memory of the Mac), and the file has a size limit. If a replay stops at a limit, the site tells
-you this, with the limit. It never says "proved".
+The replay runs during the generation of the site, at a low priority. One process loads the compiled
+modules. It writes the declarations, with all that they depend on, to a file. Then each checker
+checks that file, from its own built-in prelude.
+
+The replay accepts only when the two checkers accept. Together they have a time limit. Each checker
+has a memory limit (a quarter of the memory of the Mac), and the file has a size limit. If a replay
+stops at a limit, the site tells you this, with the limit. It never says "proved".
 
 A project that uses a large part of Mathlib has tens of thousands of constants to check. For
 Rokicki's constant (59,220 constants), the checkers took 14 s and 17 s on an M2 Ultra. The worker
@@ -504,11 +515,12 @@ before, the checkers do not run, and the page tells you this.
 
 IDEiL passes no checker setting from its own environment to the generator. Thus the environment that
 IDEiL started with cannot select the programs whose acceptance a site reports. While IDEiL generates
-a site from code, the message line tells what the replay does. Build: Cancel stops the generation
-with its replay. For a site that IDEiL generates from code, IDEiL keeps the record of accepted
-checks with the generated site. For a blueprint that IDEiL builds, it keeps the record in the cache
-of IDEiL itself. It never keeps the record in the project, because then a project can bring a record
-with it.
+a site from code, the message line tells what the replay does.
+
+Build: Cancel stops the generation with its replay. For a site that IDEiL generates from code, IDEiL
+keeps the record of accepted checks with the generated site. For a blueprint that IDEiL builds, it
+keeps the record in the cache of IDEiL itself. It never keeps the record in the project, because
+then a project can bring a record with it.
 
 `lake comparator` builds the project from its sources in a sandbox. Run it before you rely on a
 result. Neither tool compares the Lean statement with the theorem of a paper. A reader must do that
@@ -517,10 +529,12 @@ result. Neither tool compares the Lean statement with the theorem of a paper. A 
 A project gets a band for each challenge that it has in the one layout that the generator accepts.
 Each challenge is a folder `Comparator/<Name>/` with three files: `Challenge.lean`, `Solution.lean`
 and `comparator.json`. The modules are `Comparator.<Name>.Challenge` and
-`Comparator.<Name>.Solution`. The chapter "Comparator challenges" of the manual of the fork gives
-the rules of the layout. The rules are about the name of a challenge, the files and the fields of
-`comparator.json`. The generator checks these rules before it builds anything, and refuses a project
-that breaks one. IDEiL does not parse `comparator.json` itself.
+`Comparator.<Name>.Solution`.
+
+The chapter "Comparator challenges" of the manual of the fork gives the rules of the layout. The
+rules are about the name of a challenge, the files and the fields of `comparator.json`. The
+generator checks these rules before it builds anything, and refuses a project that breaks one. IDEiL
+does not parse `comparator.json` itself.
 
 The generator refuses a project in the single-challenge layout (`Comparator/Challenge.lean`,
 `Comparator/Solution.lean` and a `comparator.json` at the root). The message line of IDEiL then
@@ -577,12 +591,14 @@ tag := "blueprint-stats-off"
 %%%
 
 If a project does not want the page, it passes `(statsPage := false)` to `blueprintMain` or
-`blueprintMainWithPreviewData` in its generator file (`BlueprintMain.lean` or `VbpMain.lean`).
-The next build leaves the page out of the site and out of its table of contents. The generator also
+`blueprintMainWithPreviewData` in its generator file (`BlueprintMain.lean` or `VbpMain.lean`). The
+next build leaves the page out of the site and out of its table of contents. The generator also
 accepts the flag `--no-stats-page`, and `lake exe vbp build --no-stats-page` passes it on. The
-builds of IDEiL do not add the flag. Thus, for these builds, use the option in the generator file.
-To put the page in a different part of the document, write `{blueprint_stats}` at that position.
-The generator then does not add a second page. TeX and PDF output never has the page.
+builds of IDEiL do not add the flag.
+
+Thus, for these builds, use the option in the generator file. To put the page in a different part of
+the document, write `{blueprint_stats}` at that position. The generator then does not add a second
+page. TeX and PDF output never has the page.
 
 ## No Version-Control Data
 %%%
@@ -653,12 +669,14 @@ replay does. Later, the command shows the site immediately.
 After the generation, the message line ends with the outcome of the replay. Some sources changed
 after the build, or are not known to match it. For such a source, the message line gives an
 acceptance in the words of the site: "both checkers accepted the compiled build (N constants), not
-the sources". It never gives a bare acceptance. If the message does not fit (a narrow terminal, a
-short window), it shows "Blueprint generated; kernel replay: sources changed since the build — only
-the compiled build was accepted (N constants)", with the qualification first.
-{cmd}[Notifications: Show Recent Messages] shows the full message. {cmd}[Build: Cancel] stops a
-running generation with its replay. {cmd}[Blueprint: Open Site Generated from Code] opens the
-generated site in all projects, also in a project with a Verso blueprint.
+the sources". It never gives a bare acceptance.
+
+If the message does not fit (a narrow terminal, a short window), it shows "Blueprint generated;
+kernel replay: sources changed since the build — only the compiled build was accepted (N
+constants)", with the qualification first. {cmd}[Notifications: Show Recent Messages] shows the full
+message. {cmd}[Build: Cancel] stops a running generation with its replay. {cmd}[Blueprint: Open Site
+Generated from Code] opens the generated site in all projects, also in a project with a Verso
+blueprint.
 
 - *Home* tells what the site covers and lists the modules that are not built yet.
 - There is one chapter for each module. It starts with the docstrings of the module. IDEiL shows
@@ -752,21 +770,24 @@ generation. Its words and marks can obey the rules of a different generator for 
 IDEiL does not show it until it generates it again. The answer of a check generates the site again
 in the background only while the site is shown.
 
-{cmd}[Blueprint: Build] generates the site again from the changed modules.
-{cmd}[Blueprint: Rebuild (force)] generates it from all modules. {cmd}[Blueprint: Build and Serve]
-serves it, and generates it first if there is none. Two generations of one project never run at
-the same time. The second waits for the first. A Rebuild (force) during a generation says
-"Blueprint: Rebuild (force) runs once the running generation ends". It then runs forced, also when
-the running generation failed.
+{cmd}[Blueprint: Build] generates the site again from the changed modules. {cmd}[Blueprint: Rebuild
+(force)] generates it from all modules. {cmd}[Blueprint: Build and Serve] serves it, and generates
+it first if there is none.
+
+Two generations of one project never run at the same time. The second waits for the first. A Rebuild
+(force) during a generation says "Blueprint: Rebuild (force) runs once the running generation ends".
+It then runs forced, also when the running generation failed.
 
 A generation can find a different generation of the same site that runs, in this window or in a
 different IDEiL. It then shows "Blueprint: waiting for another generation of this site (process N
 (program)); Build: Cancel stops waiting" and starts when the other generation ends. {cmd}[Build:
 Cancel] ({menu}[Lean ▸ Cancel Build]) stops the wait ("Blueprint: stopped waiting for the other
-generation; this site was not generated"). A generation ended by a kill, a crash or a quit never
-blocks the next one. `ideil-engine --code-site` prints the same wait on its error output. A folder
-can be a path package of a Lake workspace, such as a library of a project kept in its own folder.
-Such a folder shows the generated site of the workspace.
+generation; this site was not generated").
+
+A generation ended by a kill, a crash or a quit never blocks the next one. `ideil-engine
+--code-site` prints the same wait on its error output. A folder can be a path package of a Lake
+workspace, such as a library of a project kept in its own folder. Such a folder shows the generated
+site of the workspace.
 
 A project with a LaTeX blueprint (leanblueprint) gets the same generated site. Its Blueprint
 commands first say `This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it`,
@@ -787,9 +808,10 @@ includes one. IDEiL uses the first of these generators that it finds:
 
 Without a generator, the message line tells you this. The generator of the app runs on the Lean
 toolchain that IDEiL itself uses (4.36.0). It runs after the runtime of that toolchain passed the
-check that the engine worker makes. If it does not pass, the message line tells what is wrong. The
-generator lays out and draws the dependency graph itself, so you install nothing else for it. Each
-generation writes the site into an empty folder, which then replaces the earlier folder. Thus
+check that the engine worker makes. If it does not pass, the message line tells what is wrong.
+
+The generator lays out and draws the dependency graph itself, so you install nothing else for it.
+Each generation writes the site into an empty folder, which then replaces the earlier folder. Thus
 nothing of an earlier site stays in it. For example, a page of a module that is gone, or a drawing
 of a graph that changed, does not stay.
 
@@ -831,12 +853,13 @@ The command writes the text of the project (names, docstrings, statements, TeX) 
 cannot change the structure of the generated files. When the folder is written, its
 `BlueprintMain.lean` opens. The Blueprint commands act on the open folder. Thus, to build the new
 blueprint, open the new folder ({menu}[File ▸ Open Folder…]). {cmd}[Blueprint: Build] there builds
-the new blueprint. The first build downloads the forks, unless the project already has them.
-{cmd}[Blueprint: Open] opens it. The command changes nothing outside the new folder. To undo the
-command, delete the folder. The command needs the generated site
-({cmd}[Blueprint: Open Site Generated from Code] first) and a folder that you trust
-({ref "workspace-trust"}[Workspace Trust]). `ideil-engine --create-blueprint DIR [--folder NAME]`
-does the same from a terminal.
+the new blueprint.
+
+The first build downloads the forks, unless the project already has them. {cmd}[Blueprint: Open]
+opens it. The command changes nothing outside the new folder. To undo the command, delete the
+folder. The command needs the generated site ({cmd}[Blueprint: Open Site Generated from Code] first)
+and a folder that you trust ({ref "workspace-trust"}[Workspace Trust]). `ideil-engine
+--create-blueprint DIR [--folder NAME]` does the same from a terminal.
 
 # Web Tabs
 %%%
@@ -865,21 +888,24 @@ toolbar has these parts:
   Where the page is. A page of the sites of IDEiL itself can show the full toolbar when it did not
   load. Such a page shows only its path in the site: `/` for the first page, `/Chapter-One/`,
   `/Dependency-Graph/#node=…`. Its escapes are decoded (`/It's ü dir/`, not
-  `/It%27s%20%C3%BC%20dir/`). The query after `?` stays as it is. A part that decodes to an
-  invisible control character, or to a character that reverses the direction of the text, also stays
-  as it is. The messages (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these pages in
-  the same way. All other pages show their whole address (`https://…`, `file:///…`). After a failed
-  load, the address has a warning sign, and reload tries again. *Open in Browser* always uses the
-  full address of the page.
+  `/It%27s%20%C3%BC%20dir/`). The query after `?` stays as it is.
+
+  A part that decodes to an invisible control character, or to a character that reverses the
+  direction of the text, also stays as it is. The messages (*Opening …*, *Cannot load …*, *Blueprint
+  served at /*) name these pages in the same way. All other pages show their whole address
+  (`https://…`, `file:///…`). After a failed load, the address has a warning sign, and reload tries
+  again. *Open in Browser* always uses the full address of the page.
 
 : Lean
 
   Opens the Lean declaration that the blueprint page documents. This is the node that the address
   points to (after {cmd}[Blueprint: Reveal in Blueprint] or a link to a node), or else the nodes of
-  the page. One declaration opens immediately. A pick lists more than one, and {kbd}[Enter] opens
-  the selected one. Some pages document no declaration: the dependency graph, the index, a page of a
-  different site. On such a page, the button is dimmed and its tooltip tells you this. The Lean link
-  of each node also opens its declaration.
+  the page. One declaration opens immediately.
+
+  A pick lists more than one, and {kbd}[Enter] opens the selected one. Some pages document no
+  declaration: the dependency graph, the index, a page of a different site. On such a page, the
+  button is dimmed and its tooltip tells you this. The Lean link of each node also opens its
+  declaration.
 
 : Open in Browser
 
@@ -895,10 +921,12 @@ toolbar has these parts:
 A link to a different site opens in your web browser, so the tab stays on its pages. The same is
 true for a script or a refresh of a page that goes to a different site. It is also true for a page
 that asks for a new window. The `lean:` links of a page and its links to other sites act only when
-you click them. IDEiL acts on such a link only immediately after you press in that page, one link
-for each press. From one tab, it opens at most three pages of other sites in ten seconds. After
-that, a message says that it ignored the remaining links. The script of a page cannot open your
-browser or move the editor itself.
+you click them.
+
+IDEiL acts on such a link only immediately after you press in that page, one link for each press.
+From one tab, it opens at most three pages of other sites in ten seconds. After that, a message says
+that it ignored the remaining links. The script of a page cannot open your browser or move the
+editor itself.
 
 What a link can do depends on where its page comes from:
 

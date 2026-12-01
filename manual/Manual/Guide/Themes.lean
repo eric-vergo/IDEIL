@@ -181,10 +181,11 @@ share one key with different colors. VS Code ignores that section. Thus an impor
 the same theme again.
 
 Export writes only the file that you name. It never writes your theme file. It writes over an
-existing file only when that file is a color theme already. It does this only after you answer the
-question "`<name>` already exists. Replace it?" with {menu}[Replace] ({menu}[Cancel] is selected).
-If the path is a symbolic link, the new file replaces the link, and the file that the link points to
-stays as it is. The question says so.
+existing file only when that file is a color theme already.
+
+It does this only after you answer the question "`<name>` already exists. Replace it?" with
+{menu}[Replace] ({menu}[Cancel] is selected). If the path is a symbolic link, the new file replaces
+the link, and the file that the link points to stays as it is. The question says so.
 
 :::callout "note"
 The colors of an imported theme belong to its author. Check the license of the theme before you
@@ -265,9 +266,11 @@ on the right.
 
   The pills count what the filter keeps. The total of the toolbar stays the total of the whole
   theme. If the filter hides the selected value, the selection moves to the first value that the
-  filter keeps on the page. The line under the preview follows. Thus the keys act on a row that you
-  see. {kbd}[Enter] or an arrow key ends the input of the text and keeps the filter. {kbd}[Esc] or
-  the `×` of the filter clears it.
+  filter keeps on the page.
+
+  The line under the preview follows. Thus the keys act on a row that you see. {kbd}[Enter] or an
+  arrow key ends the input of the text and keeps the filter. {kbd}[Esc] or the `×` of the filter
+  clears it.
 
 : Choose a value
 

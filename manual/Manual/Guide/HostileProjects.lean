@@ -54,12 +54,13 @@ While a folder is restricted, IDEiL runs nothing that the folder selects:
 - IDEiL does not read the TeX macros of the project. Formulas use only the built-in macros.
 
 You can still read, edit, save and search the files of the folder. You can see its outline, its
-Markdown and its images. 
-The terminal panel opens your own shell, but not in the folder. The shell
-starts in your home folder. A line above the prompt gives the reason and the `cd` command to the
-folder. The `PATH` of the shell has the `lean` and `lake` of IDEiL, never those of the project.
-(A shell prompt that shows the git branch runs `git` in its start folder, with the settings of that
-repository, before you type. Thus IDEiL lets you decide when to go into a restricted folder.)
+Markdown and its images. The terminal panel opens your own shell, but not in the folder. The shell
+starts in your home folder.
+
+A line above the prompt gives the reason and the `cd` command to the folder. The `PATH` of the shell
+has the `lean` and `lake` of IDEiL, never those of the project. (A shell prompt that shows the git
+branch runs `git` in its start folder, with the settings of that repository, before you type. Thus
+IDEiL lets you decide when to go into a restricted folder.)
 
 Restricted mode also keeps the reads of IDEiL in the folder:
 
@@ -151,9 +152,11 @@ Three things make sure that restricted mode does what it says.
 *The compiler.* Some programs run the code of a folder. These programs are the worker of the engine,
 the server of Lean, Lake, and git with the settings of the folder. The site generator and the
 extraction are also such programs. Some code loads into IDEiL: the libraries and plugins of a
-project. These programs and this code start only through functions that take a *permit*. In ordinary
-Lean code, only the trust decision can make a permit. If someone removes the trust check at a place
-that calls one of these functions, that place has no permit to give. IDEiL then does not compile
+project.
+
+These programs and this code start only through functions that take a *permit*. In ordinary Lean
+code, only the trust decision can make a permit. If someone removes the trust check at a place that
+calls one of these functions, that place has no permit to give. IDEiL then does not compile
 ({api}`Ideil.Rt.Permit`).
 
 *A check of the built program.* The type stops a start that has no permit. But it does not stop

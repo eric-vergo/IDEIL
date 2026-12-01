@@ -298,9 +298,11 @@ button.
 If a tab with unsaved changes shows the file, or a file inside the folder, the dialog asks the
 question of VS Code instead. For a file, the question is "You are deleting a.lean with unsaved
 changes. Do you want to continue?". For a folder, it is "You are deleting a folder d with unsaved
-changes in 2 files. Do you want to continue?". The dialog also says "Your changes will be lost if
-you don't save them.". It has {menu}[Move to Trash] (or {menu}[Delete]) and {menu}[Cancel], with
-Cancel selected. It is the only question.
+changes in 2 files.
+
+Do you want to continue?". The dialog also says "Your changes will be lost if you don't save them.".
+It has {menu}[Move to Trash] (or {menu}[Delete]) and {menu}[Cancel], with Cancel selected. It is the
+only question.
 
 A delete never follows a symbolic link. If you delete a folder that holds a link, IDEiL removes the
 link. It does not touch what the link names, even if that is a folder outside the project.
@@ -596,10 +598,12 @@ discarding its changes". A tab cannot have a copy in these cases:
 
 IDEiL removes a copy when you save the tab, revert it, undo to the saved text, or close the tab
 without a save. IDEiL keeps what you typed up to the last copy. A crash loses only the text after
-the last copy. This is at most about a second of text after you stop, and three seconds if you type
-without a pause. IDEiL writes each copy to the disk itself before it counts the copy as written. It
-writes a temporary file, flushes it with the own cache of the drive, then renames it into place.
-Thus a power cut never leaves a half-written copy.
+the last copy.
+
+This is at most about a second of text after you stop, and three seconds if you type without a
+pause. IDEiL writes each copy to the disk itself before it counts the copy as written. It writes a
+temporary file, flushes it with the own cache of the drive, then renames it into place. Thus a power
+cut never leaves a half-written copy.
 
 *Where the copies are kept.* IDEiL keeps the copies in your settings folder, in
 `~/.config/ideil/recover/`. Only you can read them. IDEiL never keeps them in the folder of the

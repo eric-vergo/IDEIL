@@ -16,9 +16,11 @@ htmlSplit := .never
 
 IDEiL shows marks such as a check mark in the editor or a green node on a blueprint site. The word
 *proved* on the front page of a project is also a mark. Each of these marks reports something that a
-program examined. None of them says that a theorem of a paper is proved. This page tells you what
-each mark reports and what it accepts on trust. It also tells you what no tool in IDEiL checks. The
-generated sites link to this page from *What this means*.
+program examined.
+
+None of them says that a theorem of a paper is proved. This page tells you what each mark reports
+and what it accepts on trust. It also tells you what no tool in IDEiL checks. The generated sites
+link to this page from *What this means*.
 
 The short version:
 
@@ -274,10 +276,11 @@ tag := "marks-editor"
 :::
 
 A re-check is about the saved file. With unsaved edits, the label shows `check: - (unsaved)`. The
-label keeps its `✓` only while the double tick of the tab can show for the same reason. After an
-Undo back to the saved text, it shows `check: - (text changed)` until the next save. While the
-engine checks the file again or is stopped, it shows `check: - (not confirmed)`. The tick beside a
-declaration obeys the same rule. It goes away while Lean checks the file again, while a re-check
+label keeps its `✓` only while the double tick of the tab can show for the same reason.
+
+After an Undo back to the saved text, it shows `check: - (text changed)` until the next save. While
+the engine checks the file again or is stopped, it shows `check: - (not confirmed)`. The tick beside
+a declaration obeys the same rule. It goes away while Lean checks the file again, while a re-check
 runs, and when the file has unsaved edits.
 
 A mark is the word of an engine that still serves the tab. No tab keeps a mark of its own. Each
