@@ -453,6 +453,13 @@ here.
   - elasticlunr 0.9.5 (Oliver Nightingale, Wei Song; MIT) and fuzzysort 3.1.0 (Stephen Kamenar; MIT):
     the search box; `-verso-search/licenses.md` carries their texts and the W3C combobox example's
     (W3C software licence), shipped with the site.
+  - `@leanprover/unicode-input` 0.1.9 and its input component (`-verso-search/unicode-input.min.js`,
+    `unicode-input-component.min.js`): the abbreviation input of the search box. Both come from the
+    `lean4-unicode-input` folders of vscode-lean4 (<https://github.com/leanprover/vscode-lean4>),
+    under that repository's Apache License 2.0 (`vscode-lean4-Apache-2.0.txt`).
+- PILean's manual extension (the pinned `pilean-verso-manual` package, PILean's Apache License 2.0,
+  `PILean-Apache-2.0.txt`) adds `-verso-data/pilean-explorer.js` and the figure files under
+  `-verso-data/pilean-figures/`.
 - Modifications: none by IDEiL (Verso's theme and layout changes are the fork's). Ships in:
   `Contents/Resources/docs/html-multi/`. IDEiL's own pieces of the site (its stylesheet as a Lean string,
   `ideil-logo.png`) are IDEiL's.

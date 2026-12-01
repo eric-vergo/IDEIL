@@ -46,7 +46,7 @@ the source repository of IDEiL tells where each component comes from and what ID
   state.
 * [`VS-Code-MIT.txt`](licenses/VS-Code-MIT.txt): the theme colors of Visual Studio Code.
 * [`vscode-lean4-Apache-2.0.txt`](licenses/vscode-lean4-Apache-2.0.txt): vscode-lean4 (Unicode
-  abbreviations, infoview colors).
+  abbreviations, infoview colors, and the Unicode input of the search box of the manual).
 * [`Verso-Apache-2.0.txt`](licenses/Verso-Apache-2.0.txt): Verso (the manual's generator and page
   assets).
 * [`marked-MIT.txt`](licenses/marked-MIT.txt): marked 11.1.1 (the slides of the blueprint
@@ -80,7 +80,8 @@ the source repository of IDEiL tells where each component comes from and what ID
 * [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
   and md4c, in the generator.
 * [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean, in the generator, which lays
-  out and draws the dependency graph while a site is generated.
+  out and draws the dependency graph while a site is generated. PILean also supplies the figure
+  script and figure files of this manual.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.
