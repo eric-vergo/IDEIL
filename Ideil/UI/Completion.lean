@@ -9,22 +9,27 @@ import Ideil.UI.Fuzzy
 /-!
 # Completion popup
 
-Ctrl-Space, or automatically after `.` or the second identifier character of a word (outside
-comments and strings), asks the engine for completions at the cursor (the bridge debounces
-150 ms). The answer's items (at most `maxItems`, already ranked by the engine) are filtered on
-the client while the user keeps typing: the prefix is the text from `prefixStart` (the start
-of the identifier component under the cursor, after the last `.`) to the cursor. Items whose
-label starts with the prefix (ignoring case) come first, then the other fuzzy matches, each
-group in the engine's order. Up/Down select, Tab/Enter accept, Esc closes; Backspace keeps the
-popup while the prefix is not empty. Enter on an untouched popup (no Up/Down yet) whose selected
-item is exactly the typed word inserts a newline instead, as in VS Code (`navigated`).
+These actions ask the engine for completions at the cursor (the bridge debounces 150 ms):
 
-Accepting replaces `[start, cursor)` with the item's `insertText?` (else its label), where
-`start` is the item's `replace?` start when it has one on the cursor line, else `prefixStart`.
+* Ctrl-Space;
+* automatically, `.` or the second identifier character of a word (outside comments and strings).
 
-Drawn as a box of up to `maxRows` × `width` below the cursor row (above when there is no room),
-the detail (type) dimmed on the right when it fits. The reducer side is in
-`Ideil/UI/RunNav.lean`, the drawing in `Ideil/UI/View/Overlays.lean`.
+The client filters the items of the answer while the user continues to type. The engine already
+ranked the items, and there are at most `maxItems`. The prefix is the text from `prefixStart` to
+the cursor. `prefixStart` is the start of the identifier component under the cursor, after the last
+`.`. Items whose label starts with the prefix (with case ignored) come first, then the other fuzzy
+matches. Each group is in the order of the engine.
+
+Up and Down select, Tab and Enter accept, and Esc closes. Backspace keeps the popup while the
+prefix is not empty. Enter on a popup that has no Up or Down yet, whose selected item is exactly
+the typed word, inserts a newline instead, as in VS Code (`navigated`).
+
+An accept replaces `[start, cursor)` with the `insertText?` of the item (else its label). `start` is
+the `replace?` start of the item when it has one on the cursor line, else `prefixStart`.
+
+The popup is a box of up to `maxRows` × `width` below the cursor row (above when there is no
+space). The detail (type) is dimmed on the right when it fits. The reducer side is in
+`Ideil/UI/RunNav.lean`, and the drawing is in `Ideil/UI/View/Overlays.lean`.
 -/
 
 namespace Ideil.UI
@@ -35,67 +40,67 @@ open Ideil.Core
 structure UICompletionItem where
   /-- The text shown (and inserted when there is no `insertText?`). -/
   label : String
-  /-- Short kind tag (`function`, `keyword`, `tactic`, ...). -/
+  /-- A short kind tag (`function`, `keyword`, `tactic`, ...). -/
   kind : String := ""
   /-- The detail, usually the type (only its first line is shown). -/
   detail? : Option String := none
   /-- The text to insert instead of `label`. -/
   insertText? : Option String := none
-  /-- The range the engine says the item replaces; only its start is used, and only on the
-  cursor's line. -/
+  /-- The range that the engine says the item replaces. IDEiL uses only its start, and only on the
+  line of the cursor. -/
   replace? : Option (Pos × Pos) := none
 deriving Repr, BEq, Inhabited
 
 /-- An open completion popup. -/
 structure CompletionState where
-  /-- The engine's items, in its order (at most `Completion.maxItems`). -/
+  /-- The items of the engine, in its order (at most `Completion.maxItems`). -/
   items : Array UICompletionItem
-  /-- Indexes into `items` that match the current prefix, best first. -/
+  /-- The indexes into `items` that match the current prefix, best first. -/
   filtered : Array Nat := #[]
   /-- The selected row, an index into `filtered`. -/
   sel : Nat := 0
   /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below a
-  row's height), as VS Code's suggest widget scrolls by pixels; a key or a new filter shows whole
-  rows again. -/
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below the
+  height of a row), as the suggest widget of VS Code scrolls by pixels. A key or a new filter
+  shows full rows again. -/
   scrollSub : Nat := 0
-  /-- Start of the identifier component being completed (the popup's anchor). -/
+  /-- The start of the identifier component that the popup completes (the anchor of the popup). -/
   prefixStart : Pos
-  /-- Up/Down moved the selection (Enter then always accepts). -/
+  /-- Up or Down moved the selection (Enter then always accepts). -/
   navigated : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace Completion
 
-/-- The most items a popup keeps. -/
+/-- The maximum number of items that a popup keeps. -/
 def maxItems : Nat := 200
-/-- The most rows the box shows. -/
+/-- The maximum number of rows that the box shows. -/
 def maxRows : Nat := 10
-/-- The box's width in cells. -/
+/-- The width of the box in cells. -/
 def width : Nat := 40
 
-/-- Identifier characters of one name component (no `.`). -/
+/-- The identifier characters of one name component (no `.`). -/
 def isIdChar (c : Char) : Bool := Buffer.isWordChar c
 
-/-- Start of the identifier component that ends at the cursor `p` (stops at `.`), at most
-`Buffer.wordWindow` codepoints back (as the word under the caret). Only that much is read, back
-from the cursor. -/
+/-- The start of the identifier component that ends at the cursor `p` (it stops at `.`). It is at
+most `Buffer.wordWindow` codepoints back (as for the word under the caret). The function reads only
+that much, back from the cursor. -/
 def prefixStartAt (b : Buffer) (p : Pos) : Pos :=
   let a := p.col - min p.col Buffer.wordWindow
   let before := (Text.window (b.getLine p.line) a (p.col - a) b.hint).toSlice
   ⟨p.line, p.col - (before.takeEndWhile isIdChar).copy.length⟩
 
-/-- The text between `start` and the cursor, when it is a (possibly empty) identifier component
-on the cursor's line; `none` when the cursor left it. -/
+/-- The text between `start` and the cursor, when it is an identifier component on the line of the
+cursor (it can be empty). It is `none` when the cursor left the component. -/
 def prefixOf (b : Buffer) (start : Pos) : Option String :=
   let p := b.cur
   if p.line != start.line || p.col < start.col then none else
   let pre := Text.window (b.getLine p.line) start.col (p.col - start.col) b.hint
   if pre.all isIdChar then some pre else none
 
-/-- Items matching `pre`: label prefix matches (ignoring case) first, then other fuzzy
-matches; engine order inside each group. -/
+/-- The items that match `pre`. Label prefix matches (with case ignored) come first, then other
+fuzzy matches. In each group, the items are in the order of the engine. -/
 def filter (items : Array UICompletionItem) (pre : String) : Array Nat := Id.run do
   if pre.isEmpty then return (Array.range items.size)
   let lp := pre.toLower
@@ -111,8 +116,8 @@ end Completion
 
 namespace CompletionState
 
-/-- A popup over `items` (cut to `Completion.maxItems`) for the component starting at `start`,
-filtered with the current prefix; `none` when nothing matches or the cursor left the word. -/
+/-- A popup over `items` (cut to `Completion.maxItems`) for the component that starts at `start`,
+filtered with the current prefix. It is `none` when nothing matches or the cursor left the word. -/
 def make (items : Array UICompletionItem) (start : Pos) (b : Buffer) : Option CompletionState :=
   let items := items.extract 0 Completion.maxItems
   match Completion.prefixOf b start with
@@ -121,7 +126,7 @@ def make (items : Array UICompletionItem) (start : Pos) (b : Buffer) : Option Co
     let filtered := Completion.filter items pre
     if filtered.isEmpty then none else some { items, filtered, prefixStart := start }
 
-/-- Re-filter after the buffer changed; `none` closes the popup. -/
+/-- Filters again after the buffer changed. `none` closes the popup. -/
 def refilter (c : CompletionState) (b : Buffer) : Option CompletionState :=
   match Completion.prefixOf b c.prefixStart with
   | none => none
@@ -131,14 +136,14 @@ def refilter (c : CompletionState) (b : Buffer) : Option CompletionState :=
     else if filtered == c.filtered then some c
     else some { c with filtered, sel := 0, scroll := 0, scrollSub := 0, navigated := false }
 
-/-- The selected item; `none` when nothing matches. -/
+/-- The selected item, or `none` when nothing matches. -/
 def selected? (c : CompletionState) : Option UICompletionItem :=
   c.filtered[c.sel]?.bind (c.items[·]?)
 
-/-- Rows the box shows. -/
+/-- The rows that the box shows. -/
 def rows (c : CompletionState) : Nat := min Completion.maxRows c.filtered.size
 
-/-- Move the selection by `d`, wrapping, and keep it in view. -/
+/-- Moves the selection by `d`, with wraparound, and keeps it in view. -/
 def move (c : CompletionState) (d : Int) : CompletionState :=
   let n := c.filtered.size
   if n == 0 then c else
@@ -147,7 +152,7 @@ def move (c : CompletionState) (d : Int) : CompletionState :=
   let scroll := if sel < c.scroll then sel else if sel ≥ c.scroll + r then sel + 1 - r else c.scroll
   { c with sel, scroll, scrollSub := 0, navigated := true }
 
-/-- Accept the selected item: the buffer with the replacement made (cursor after it). -/
+/-- Accepts the selected item. It gives the buffer with the replacement made (cursor after it). -/
 def accept (c : CompletionState) (b : Buffer) : Option Buffer :=
   c.selected?.map fun it =>
     let cur := b.cur
@@ -156,8 +161,8 @@ def accept (c : CompletionState) (b : Buffer) : Option Buffer :=
       | none => c.prefixStart
     (b.deleteRange start cur).insertText (it.insertText?.getD it.label)
 
-/-- Row texts of the box: label on the left, detail on the right when the width allows. Returns
-`(text, labelLength)` per visible row. -/
+/-- The row texts of the box: the label on the left, and the detail on the right when the width
+permits. It returns `(text, labelLength)` for each visible row. -/
 def rowTexts (c : CompletionState) (w : Nat) : Array (String × Nat) := Id.run do
   let inner := w - min w 2
   let mut out := #[]

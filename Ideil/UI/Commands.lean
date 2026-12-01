@@ -6,17 +6,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Commands
 
-The closed list of editor commands. Every key binding (`Ideil.UI.KeyMap`), the command palette
-and the key reference name a `Command`; what a command does is `Command.run`
-(`Ideil/UI/Run.lean`, which tries the handlers of `Ideil/UI/RunCore.lean` and of the other
-`Run*` modules in turn). This file has no dependencies so that `State` can mention commands
-(`QuickPick.Mode.input`'s `onAccept`).
+The closed list of editor commands. Each key binding (`Ideil.UI.KeyMap`), the command palette and
+the key reference name a `Command`. `Command.run` does what a command does
+(`Ideil/UI/Run.lean`, which tries the handlers of `Ideil/UI/RunCore.lean` and of the other `Run*`
+modules in turn). This file has no dependencies, so that `State` can refer to commands (the
+`onAccept` of `QuickPick.Mode.input`).
 -/
 
 namespace Ideil.UI
 
-/-- An editor command. Each constructor's docstring is its palette title (`Command.title`); the
-comments above a group say what the group does. -/
+/-- An editor command. The docstring of a constructor gives its palette title (`Command.title`),
+or tells what the command does. The comments above a group tell what the group does. -/
 inductive Command where
   /-- File: Save. -/
   | save
@@ -136,7 +136,7 @@ inductive Command where
   | sidebarNarrower
   /-- Sidebar: Wider. -/
   | sidebarWider
-  /-- Replace the buffer with its crash-recovery copy (`Ideil.Project.Recovery`). -/
+  /-- Replaces the buffer with its crash-recovery copy (`Ideil.Project.Recovery`). -/
   | restoreRecovery
   -- The context menu at the cursor (Shift-F10), close the other tabs, copy the active file's path.
   /-- Show Context Menu. -/
@@ -169,11 +169,11 @@ inductive Command where
   | infoviewWider
   /-- Infoview: Narrower. -/
   | infoviewNarrower
-  /-- Show / hide the error lens (palette only). -/
+  /-- Shows or hides the error lens (palette only). -/
   | toggleErrorLens
-  /-- View: Toggle Panel (VS Code's Cmd-J): hide the panel, or show it on its tab. -/
+  /-- View: Toggle Panel (the Cmd-J of VS Code). It hides the panel, or shows it on its tab. -/
   | togglePanel
-  /-- The activity bar gear's Manage menu, beside the gear (VS Code's). -/
+  /-- The Manage menu of the activity bar gear, next to the gear (as in VS Code). -/
   | manageMenu
   -- Project-wide search and replace (the panel's Search tab).
   /-- Search: Find in Files… -/
@@ -199,9 +199,9 @@ inductive Command where
   | openThemeEditor
   /-- Preferences: Reset Theme. -/
   | resetTheme
-  /-- The code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
+  /-- The code actions of the cursor line (Alt-Enter; GUI Ctrl-. or Cmd-.). -/
   | quickFix
-  /-- Reload the active file from disk, dropping its changes. -/
+  /-- Reloads the active file from disk, and discards its changes. -/
   | revertFile
   -- Open Folder / Open File (native dialog, else the path prompt), the recent projects and files,
   -- the Welcome tab, close the workspace folder; `acceptPathPick` is the path prompt's Enter
@@ -229,7 +229,7 @@ inductive Command where
   | changeLanguage
   /-- Change Language Mode: `<language>`. -/
   | setLanguage (name : String)
-  /-- Forget the palette's recently used commands (`State.commandMru`). -/
+  /-- Clears the recently used commands of the palette (`State.commandMru`). -/
   | clearCommandMru
   -- The Markdown preview of the active Markdown tab (`RunMarkdown`).
   /-- Markdown: Open Preview. -/
@@ -252,7 +252,7 @@ inductive Command where
   | moveTabToOther
   /-- View: Open to the Side. -/
   | openToSide
-  /-- Reopen the tabs of the current folder's session (`RunSession`). -/
+  /-- Opens the tabs of the session of the current folder again (`RunSession`). -/
   | restoreSession
   -- Web views (`RunWeb`): a URL prompt that opens the URL in a new web tab; close the active
   -- web tab.
@@ -276,15 +276,15 @@ inductive Command where
   | blueprintOpenBrowser
   /-- Blueprint: Extract from Code (`RunAutoBlueprint`): the declarations from the build. -/
   | blueprintExtract
-  /-- Blueprint: Open Site Generated from Code (`RunCodeSite`): the site generated from the
-  project's build, also for a project that has a Verso blueprint. -/
+  /-- Blueprint: Open Site Generated from Code (`RunCodeSite`). It opens the site generated from the
+  build of the project, also for a project that has a Verso blueprint. -/
   | blueprintCodeSite
-  /-- Blueprint: Create from Code (`RunScaffold`): a Verso blueprint written from the generated
-  site into a new folder beside the project's library. -/
+  /-- Blueprint: Create from Code (`RunScaffold`). It writes a Verso blueprint from the generated
+  site into a new folder next to the library of the project. -/
   | blueprintScaffold
-  /-- Blueprint: Migrate Comparator Layout… (`RunComparatorMigrate`): the generator's moves of a
-  single-challenge Comparator layout into `Comparator/Main/`, shown first and made only when the
-  user confirms them. -/
+  /-- Blueprint: Migrate Comparator Layout… (`RunComparatorMigrate`). The generator moves a
+  single-challenge Comparator layout into `Comparator/Main/`. IDEiL shows the moves first, and
+  makes them only when the user confirms them. -/
   | blueprintMigrateComparator
   /-- Build: Cancel. -/
   | buildCancel
@@ -303,7 +303,7 @@ inductive Command where
   | scratchHistory
   /-- Scratchpad: Use `<text>`. -/
   | scratchFill (text : String)
-  /-- The find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
+  /-- The `[Aa]` of the find bar (match case on, off or smart; Alt-C in the bar). -/
   | findToggleCase
   -- The Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row, else the
   -- active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden).
@@ -329,7 +329,7 @@ inductive Command where
   | blueprintWorkQueue
   /-- Lean: Sorry Tracker. -/
   | sorryTracker
-  /-- Show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
+  /-- Shows or hides the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
   | toggleScrollbars
   -- Web tabs (`RunWebTab`): move the active web page into its own window / dock the last one back;
   -- `blueprintReveal`: the blueprint node of the declaration at the cursor (`RunWebJump`).
@@ -365,10 +365,10 @@ inductive Command where
   | searchToggleWord
   /-- Search: Toggle Regular Expression. -/
   | searchToggleRegex
-  /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
+  /-- Sets the inline math preview (the `mathPreview` setting) to on or off. -/
   | toggleMathPreview
-  /-- Turn smooth scrolling (the `smoothScrolling` setting, VS Code's `editor.smoothScrolling`) on
-  or off. -/
+  /-- Sets smooth scrolling (the `smoothScrolling` setting, the `editor.smoothScrolling` of VS Code)
+  to on or off. -/
   | toggleSmoothScrolling
   -- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
   -- else the browser), and the product line with the version. The key reference is `help`
@@ -377,65 +377,69 @@ inductive Command where
   | helpDocs
   /-- Help: About IDEiL. -/
   | helpAbout
-  /-- Help: Verify This Build: the app checked against its build manifests, with progress and
-  Cancel, the result per group in a dialog (`Ideil/UI/RunVerify.lean`). -/
+  /-- Help: Verify This Build. It checks the app against its build manifests, with progress and
+  Cancel, and shows the result for each group in a dialog (`Ideil/UI/RunVerify.lean`). -/
   | helpVerifyBuild
-  /-- Copy Line Up: the cursor's lines copied above themselves, the cursor staying on the upper
-  copy (VS Code's `editor.action.copyLinesUpAction`; Duplicate Line is Copy Line Down). -/
+  /-- Copy Line Up. It copies the lines of the cursor above themselves, and the cursor stays on the
+  upper copy (the `editor.action.copyLinesUpAction` of VS Code). Duplicate Line is Copy Line Down.
+  -/
   | copyLineUp
-  /-- Indent Line: the cursor's lines indented by one unit (VS Code's `indentLines`). -/
+  /-- Indent Line. It indents the lines of the cursor by one unit (the `indentLines` of VS Code). -/
   | indentLines
-  /-- Outdent Line: the cursor's lines outdented by one unit (VS Code's `outdentLines`). -/
+  /-- Outdent Line. It outdents the lines of the cursor by one unit (the `outdentLines` of VS Code).
+  -/
   | outdentLines
   -- Workspace trust (`RunTrust`): the prompt for the restricted subjects; `trustGrant` is the
   -- prompt's **Trust** (hidden: it records the subjects the prompt names).
   /-- Workspace: Manage Trust… -/
   | trustManage
-  /-- Workspace: Trust (the prompt's button). -/
+  /-- Workspace: Trust (the button of the prompt). -/
   | trustGrant
-  /-- Lean: Show Engine Workers: the workers kept for the open documents and their memory, on the
-  message line (the engine item's hover in the GUI). -/
+  /-- Lean: Show Engine Workers. It shows the workers kept for the open documents and their memory,
+  on the message line (in the GUI, in the hover of the engine item). -/
   | showEngineWorkers
-  /-- Notifications: Show Recent Messages: the recent messages the message line or a toast showed,
-  the newest first, each whole, in a dialog (a message too long for its rows is shown cut
-  there, and one may be replaced at once by the next). -/
+  /-- Notifications: Show Recent Messages. It shows, in a dialog, the recent messages that the
+  message line or a toast showed, the newest first, each in full. The message line cuts a
+  message that is too long for its rows, and the next message can replace one immediately. -/
   | showRecentMessages
   -- IDEiL's own presets, derived from its theme recipe (`ThemeRecipe.ideil`).
   /-- Preferences: IDEiL Dark Theme. -/
   | themeIdeilDark
   /-- Preferences: IDEiL Light Theme. -/
   | themeIdeilLight
-  /-- Preferences: Follow macOS Appearance: the dark theme while the system is dark, the light
-  one while it is light (on or off; GUI). -/
+  /-- Preferences: Follow macOS Appearance. It uses the dark theme while the system is dark, and the
+  light theme while it is light (on or off; GUI). -/
   | themeFollowMac
-  /-- Preferences: Import VS Code Color Theme…: a VS Code colour theme file, shown in the theme
-  designer's preview until it is accepted or cancelled. -/
+  /-- Preferences: Import VS Code Color Theme…. It reads a VS Code color theme file, and shows it in
+  the preview of the theme designer until the user accepts or cancels it. -/
   | importVsCodeTheme
-  /-- Preferences: Export Color Theme for VS Code…: the theme in use as a VS Code colour theme
-  file. -/
+  /-- Preferences: Export Color Theme for VS Code…. It writes the theme in use as a VS Code color
+  theme file. -/
   | exportVsCodeTheme
   -- The Library (`RunLibrary`): the tab; `libraryAccept` is its dialogs' accept (hidden).
   /-- Help: Library: the Lean books and games, with Get, Update and Remove. -/
   | libraryOpen
-  /-- The Library dialog's accept: Accept and Get, Update, Remove (the dialog's button). -/
+  /-- The accept of the Library dialog: Accept and Get, Update, Remove (the button of the dialog).
+    -/
   | libraryAccept
-  /-- Go to Symbol in Workspace…: quick open with `#`, the declarations of the whole workspace
-  (`RunSymbols`). -/
+  /-- Go to Symbol in Workspace…. It opens quick open with `#`, which lists the declarations of the
+  full workspace (`RunSymbols`). -/
   | workspaceSymbols
-  /-- View: Toggle Status Bar Visibility (the `statusBarVisible` setting, VS Code's
-  `workbench.statusBar.visible`; View > Status Bar). -/
+  /-- View: Toggle Status Bar Visibility (the `statusBarVisible` setting, the
+  `workbench.statusBar.visible` of VS Code; View > Status Bar). -/
   | toggleStatusBar
-  /-- View: Open Web Page in Browser: the active web tab's page in the system browser (the full
-  toolbar's Open in Browser; the slim row of IDEiL's own sites has it in the menus only). -/
+  /-- View: Open Web Page in Browser. It opens the page of the active web tab in the system browser
+  (Open in Browser of the full toolbar). The slim row of the own sites of IDEiL has it only in
+  the menus. -/
   | webOpenBrowser
-  /-- The panel header's overflow button (`...`): the menu of the tabs that do not fit
-  (`PxPanel.more?`); an internal step of the button, never in the palette. -/
+  /-- The overflow button (`...`) of the panel header. It opens the menu of the tabs that do not fit
+  (`PxPanel.more?`). It is an internal step of the button, and is never in the palette. -/
   | panelTabsMore
 deriving Repr, BEq, Inhabited
 
 namespace Command
 
-/-- Every command, in palette order (the order of the inductive). -/
+/-- Each command, in palette order (the order of the inductive). -/
 def all : Array Command := #[
   save, quit, undo, redo, redraw, restartEngine, build,
   cut, copy, paste, selectAll,
@@ -494,8 +498,7 @@ def all : Array Command := #[
   workspaceSymbols,
   toggleStatusBar, webOpenBrowser, panelTabsMore]
 
-/-- Commands only the GUI shell can carry out (the palette hides them in the
-terminal). -/
+/-- The commands that only the GUI shell can do (the palette hides them in the terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
   | openUrlInWebView | closeWebView => true
@@ -507,7 +510,7 @@ def guiOnly : Command → Bool
   | manageMenu => true  -- the activity bar's gear
   | _ => false
 
-/-- Commands the palette never lists (internal steps of a prompt). -/
+/-- The commands that the palette never lists (internal steps of a prompt). -/
 def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- a pick's accept, never in the palette or its MRU
@@ -518,7 +521,7 @@ def hidden : Command → Bool
   | panelTabsMore => true  -- the panel's overflow button
   | _ => false
 
-/-- Palette and key-reference title. -/
+/-- The title in the palette and the key reference. -/
 def title : Command → String
   | save => "File: Save"
   | quit => "Quit"
@@ -695,21 +698,26 @@ def title : Command → String
   | importVsCodeTheme => "Preferences: Import VS Code Color Theme…"
   | exportVsCodeTheme => "Preferences: Export Color Theme for VS Code…"
 
-/-- The command's stable name for `~/.config/ideil/commands`: its constructor name
-(`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments
-(`setLanguage "Lean 4"`) keeps only its name. Unique over `all` (pinned by a unit test). -/
+/-- The stable name of the command for `~/.config/ideil/commands`. It is its constructor name
+(`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`). A command with arguments
+(`setLanguage "Lean 4"`) keeps only its name. The name is unique over `all` (a unit test fixes
+this). -/
 def key (c : Command) : String :=
   let r := (repr c).pretty
   let head := (r.splitOn " ").headD r
   (head.splitOn ".").getLastD head
 
-/-- The command of `key` among `all` (`none`: unknown or not listable). -/
+/-- The command of `key` in `all` (`none`: unknown or not listable). -/
 def ofKey? (k : String) : Option Command := all.find? (·.key == k)
 
-/-- Commands that never enter the recently used list: the ones that carry an
-argument (`setLanguage`: a pick's accept, not in `all`), `clearCommandMru` itself, and the
-two that would always top the list from the menu bar without being worth repeating (`palette`:
-View ▸ Command Palette…; `quit`). The `hidden` commands are excluded too. -/
+/-- The commands that never go into the recently used list. They are these:
+
+* the commands that carry an argument (`setLanguage`: the accept of a pick, not in `all`);
+* `clearCommandMru` itself;
+* the two that are always at the top of the list from the menu bar, and that a repeat does not
+  help (`palette`: View ▸ Command Palette…; `quit`).
+
+The `hidden` commands are also not in the list. -/
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   -- panel buttons, a pick's accept
@@ -719,11 +727,11 @@ def noMru : Command → Bool
   | libraryAccept => true
   | _ => false
 
-/-- The Help menu's Key Reference (the key reference overlay, `Mode.help`): the same command as
-`help`, under the Help menu's name. -/
+/-- The Key Reference of the Help menu (the key reference overlay, `Mode.help`). It is the same
+command as `help`, under the name of the Help menu. -/
 @[match_pattern] abbrev helpKeys : Command := help
 
-/-- The message of a command no handler of `Command.handlers` takes. -/
+/-- The message of a command that no handler of `Command.handlers` takes. -/
 def notAvailable (c : Command) : String := "Not available yet: " ++ c.title
 
 end Command
