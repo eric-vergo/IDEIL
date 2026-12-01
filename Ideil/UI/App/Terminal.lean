@@ -26,8 +26,8 @@ can run a toolchain that the folder names. A shell opened when its folder is res
 
 A shell opened in a trusted folder gets the same `PATH` without the toolchain directory of IDEiL
 (`trustedPath`). Thus the shims of elan come first, and `lean` and `lake` follow the
-`lean-toolchain` of the project, as in an ordinary terminal and in the terminal of VS Code. IDEiL
-runs and reads nothing in the folder to do this. Elan finds the toolchain when the user runs a
+`lean-toolchain` of the project. This is as in an ordinary terminal and in the terminal of VS Code.
+IDEiL runs and reads nothing in the folder to do this. Elan finds the toolchain when the user runs a
 command, and IDEiL never puts a directory that the folder chooses on `PATH`.
 
 The level is read when the shell starts (`termTrusted`). Thus:
@@ -46,8 +46,8 @@ open Ideil.Core Ideil.Term
 
 /-! ## The terminal panel's shell -/
 
-/-- Variables that the child must not inherit: the identity of the host terminal, and `hooks` (the
-hook variables of the test build, `Ideil.Rt.TestHooks.names`, none in the product). -/
+/-- Variables that the child must not inherit: the identity of the host terminal, and `hooks`. These
+are the hook variables of the test build (`Ideil.Rt.TestHooks.names`), none in the product. -/
 def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
     hooks.contains k || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
@@ -76,9 +76,9 @@ def termEnv (env : Array (String × String)) (hooks : Array String := #[])
   env.filter (!termEnvDropped ·.1 hooks) ++
     #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
 
-/-- The directories that IDEiL.app puts at the head of `PATH` for its own toolchain: the `bin` of
-the folder of elan for this exact toolchain, and the `bin` of `LEAN_SYSROOT` when it is set. They
-are read only from the environment, and nothing is run. -/
+/-- The directories that IDEiL.app puts at the head of `PATH` for its own toolchain. These are the
+`bin` of the folder of elan for this exact toolchain, and the `bin` of `LEAN_SYSROOT` when it is
+set. They are read only from the environment, and nothing is run. -/
 def ownToolchainBins : IO (Array String) := do
   let mut out := #[]
   if let some h ← Ideil.Rt.elanHome? then
@@ -89,8 +89,8 @@ def ownToolchainBins : IO (Array String) := do
 
 /-- A shell started in `cwd` gets the trusted `PATH`. This is true in these cases:
 
-* its folder is trusted, and the Lake workspace that it belongs to is also trusted
-  (`Trust.forWorkspace`: a trusted folder in a restricted project stays restricted);
+* its folder is trusted, and its Lake workspace is also trusted (`Trust.forWorkspace`). A trusted
+  folder in a restricted project stays restricted;
 * trust is switched off (a test run).
 
 A shell with no folder (`cwd` empty) keeps the restricted `PATH`. -/

@@ -32,9 +32,15 @@ import Ideil.UI.ThemeCheck.Depth
 /-!
 # Shell jobs
 
-`runJob` is the side of `Cmd.io` in the shell. It has one case for each `AppJob`: directory listings
-and the workspace scan, theme and config files, searches, git, the pty of the terminal, file
-operations, sessions, sites and the blueprint, and web tabs. Long work runs in a task. Its answer
+`runJob` is the side of `Cmd.io` in the shell. It has one case for each `AppJob`:
+
+* directory listings and the workspace scan;
+* theme and config files;
+* searches and git;
+* the pty of the terminal;
+* file operations and sessions;
+* sites and the blueprint;
+* web tabs. Long work runs in a task. Its answer
 comes back to the reducer as an `Event.app` through `drainJobs`.
 
 ## Workspace trust
@@ -60,8 +66,9 @@ open Ideil.Core Ideil.Term
 
 /-- `e`, marked as shared between threads (`Runtime.markMultiThreaded`) in the thread of the job,
 and returned. The frame loop keeps each state that it draws in a global reference
-(`IdeilGui.Probe`), which marks what is new in it. A large answer that the frame took unmarked (the
-outline of a large file, half a million symbols) cost that frame about 10 ms to mark. -/
+(`IdeilGui.Probe`), which marks what is new in it. A large answer that the frame took unmarked cost
+that frame about 10 ms to mark. An example is the outline of a large file, half a million symbols.
+-/
 def sharedHere (e : Event) : IO Event := Runtime.markMultiThreaded e
 
 /-- The newest search of the find bar (`AppJob.findSearch`). A search that runs with a different

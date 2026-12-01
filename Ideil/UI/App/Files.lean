@@ -46,11 +46,12 @@ continue, it is written at most `recoveryMaxMs` (3 s) after the first change tha
 A copy is written again only when its source changed (`WantedCopy.sig`).
 
 The writes never run on the main thread. Each write is a task (`writeCopyLater`) that serializes the
-buffer and writes the copy durably (`Recovery.write`: a temporary name, flushed to the disk, renamed
-into place). The writes make one chain (`recoveryWrites`), and each write starts when the write
-before it ended. Thus copies land in the order that they were made. Each removal of a copy, and the
-read of File ▸ Restore from Recovery Copy, first waits for the chain (`waitRecoveryWrites`). Thus a
-write never lands after the removal of its copy. A quit also waits for the chain.
+buffer and writes the copy durably (`Recovery.write`). The copy gets a temporary name, is flushed to
+the disk, and is renamed into place. The writes make one chain (`recoveryWrites`), and each write
+starts when the write before it ended. Thus copies land in the order that they were made. Each
+removal of a copy, and the read of File ▸ Restore from Recovery Copy, first waits for the chain
+(`waitRecoveryWrites`). Thus a write never lands after the removal of its copy. A quit also waits
+for the chain.
 
 Each write reads its copy back and records how it ended (`copyOutcomes`, `copyReports`). A quit that
 keeps the unsaved buffers does not ask about the tabs whose current text is in such a copy. It asks
@@ -84,9 +85,9 @@ inductive CopySource where
   /-- A text (the scratchpad's input). -/
   | text (t : String)
 
-/-- A copy that must exist now. It has the place where it is kept, its header (the text comes from
-`src`), and what it is written from (`sig`: the text version and place of the tab, or the hash of
-the input). -/
+/-- A copy that must exist now. It has the place where it is kept and its header (the text comes
+from `src`). It also has what it is written from (`sig`: the text version and place of the tab, or
+the hash of the input). -/
 structure WantedCopy where
   /-- Where the copy is kept. -/
   path : System.FilePath
@@ -196,12 +197,12 @@ def manifestFolders (img root : List String) : Array (String × String) := Id.ru
   return out
 
 /-- The source record `src` of the image `path`, whose bytes as read hash to `sha`. It has the
-verdict of the first `manifest.json` found (`ImageSource.manifestVerdict`). The manifest is looked
-for in the folders that `manifestFolders` names for the real path of the image and the real path of
-the workspace folder `root`.
+verdict of the first `manifest.json` found (`ImageSource.manifestVerdict`). IDEiL looks for the
+manifest in the folders that `manifestFolders` names. These come from the real path of the image and
+the real path of the workspace folder `root`.
 
 Nothing outside the workspace is read for an image in the workspace. When the path of the image is
-in `root` but its real path is not (a link leads out), no manifest is read and the verdict is
+in `root` but its real path is not (a link leads out), IDEiL reads no manifest. The verdict is then
 `notLooked`. A path that cannot be resolved reads nothing. A manifest is read only as a regular file
 (no symbolic link) of at most 16 MiB.
 
@@ -236,10 +237,10 @@ def imageVerdict (path : System.FilePath) (src : ImageSource) (sha : String)
   return src
 
 /-- The address that PILean gives to the page of a figure below the root of a site (the `pageSlug`
-of its adapters). It is the name of the declaration when the name has only ASCII letters, digits,
-`.`, `_` and `-`, does not start with `.`, and has at most 100 characters. Else it is the name with
-each other character made `_`, cut to 100 characters, with a leading `.` made `_`. Then come `-` and
-the first 12 digits of the SHA-256 of the name. -/
+of its adapters). It is the name of the declaration in this case: the name has only ASCII letters,
+digits, `.`, `_` and `-`. It does not start with `.`, and it has at most 100 characters. Else it is
+the name with each other character made `_`, cut to 100 characters, with a leading `.` made `_`.
+Then come `-` and the first 12 digits of the SHA-256 of the name. -/
 def figurePageSlug (decl : String) : String :=
   let clean := String.ofList (decl.toList.map fun c =>
     if c.toNat < 128 && (c.isAlphanum || c == '.' || c == '_' || c == '-') then c else '_')
@@ -247,10 +248,9 @@ def figurePageSlug (decl : String) : String :=
   let cut := if cut.startsWith "." then "_" ++ (cut.drop 1).toString else cut
   if cut == decl then cut else s!"{cut}-{(Ideil.Rt.sha256Bytes decl.toUTF8).take 12}"
 
-/-- The page of the figure `decl` on the built blueprint site in `site` (`Figures/<slug>/`, relative
-to the site), when that site has the page as a regular file. The check uses
-`Ideil.Rt.IO.readControl` on the first bytes of the page, never on the full page. A link or a folder
-is not a page. -/
+/-- The page of the figure `decl` on the built blueprint site in `site` (`Figures/<slug>/`), if the
+site has the page as a regular file. The check uses `Ideil.Rt.IO.readControl` on the first bytes of
+the page, never on the full page. A link or a folder is not a page. -/
 def figurePage? (site : String) (decl : String) : IO (Option String) := do
   if site.isEmpty then return none
   let rel := s!"Figures/{figurePageSlug decl}/index.html"
@@ -277,8 +277,11 @@ immediately. The result has these items:
   (`figurePage?`);
 * the bytes themselves.
 
-Else the result is the sentence that tells why no picture is shown: "x.png is not a readable image",
-"x.png is not a regular file …", "x.png is too large to show …". A header over `Image.withinBudget`
+Else the result is the sentence that tells why no picture is shown:
+
+* "x.png is not a readable image";
+* "x.png is not a regular file …";
+* "x.png is too large to show …". A header over `Image.withinBudget`
 is refused before anything is decoded. `live` stops the manifest lookup when the tab is gone. It
 runs in a task (`startImageProbe`), never on the main loop. It uses only `Ideil.Rt.IO`. -/
 def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "")
@@ -335,7 +338,7 @@ def imageStampOf (path : System.FilePath) : IO (Nat × Nat) := do
 initialize imageStamps : IO.Ref (Array (String × Nat × Nat)) ← IO.mkRef #[]
 
 /-- Starts the probe `id` of the image `path` in a task (`readImage`). Its answer is
-`AppMsg.imageProbed`. In the GUI, the bytes go to `ImageStore` under the key of the tab, so the
+`AppMsg.imageProbed`. In the GUI, the bytes go to `ImageStore` under the key of the tab. Thus the
 drawn picture is the bytes that the answer is about. The stamp of the file is recorded first
 (`imageStamps`). Thus `pollImages` sees a change during or after the read. -/
 def startImageProbe (sh : Shell) (id : Nat) (path : System.FilePath) : IO Shell := do
@@ -463,8 +466,8 @@ def copyRoot (st : State) : IO String := do
   if r.isEmpty then return "" else Ideil.Project.ConfigDir.canonical r
 
 /-- An unsaved tab that gets no recovery copy, or whose copy is not current. It has the name of its
-tab, the reason, and the path of the copy when it has one (it is possible that an older copy is
-there). -/
+tab, the reason, and the path of the copy when it has one. It is possible that an older copy is
+there. -/
 structure Uncopied where
   /-- The tab's name. -/
   name : String
@@ -474,9 +477,9 @@ structure Uncopied where
   copy : Option System.FilePath := none
 deriving Inhabited, Repr
 
-/-- What the unsaved buffers must have (`copyPlan`): the copies that must exist now, each with the
-name of its tab (`""` for the input line of the scratchpad), and the unsaved tabs that can have no
-copy. -/
+/-- What the unsaved buffers must have (`copyPlan`). These are the copies that must exist now, and
+the unsaved tabs that can have no copy. Each copy has the name of its tab (`""` for the input line
+of the scratchpad). -/
 structure CopyPlan where
   /-- The copies, with their tab's name. -/
   wanted : Array (WantedCopy × String) := #[]
@@ -609,8 +612,8 @@ def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
 def copyWarning (u : Uncopied) : String :=
   s!"No recovery copy of {u.name}: {u.why}; a quit asks before discarding its changes"
 
-/-- Tells one time on the message line, for each unsaved tab of `skipped` not named before
-(`Shell.copyWarned`), that the tab gets no recovery copy and why (`copyWarning`). -/
+/-- Tells on the message line that a tab gets no recovery copy, and why (`copyWarning`). It does
+this one time for each unsaved tab of `skipped` not named before (`Shell.copyWarned`). -/
 def warnUncopiable (sh : Shell) (skipped : Array Uncopied) : Shell := Id.run do
   let mut sh := sh
   for u in skipped do
@@ -672,7 +675,7 @@ def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := 
   clearRecovery sh
 
 /-- Before a quit that keeps the unsaved buffers (a quit signal, or `State.quitKeeps`): the copy of
-each unsaved buffer is written now and is on the disk before the process ends. The results are noted
+each unsaved buffer is written now. It is on the disk before the process ends. The results are noted
 (`noteCopyResults`). -/
 def keepCopies (sh : Shell) : IO Shell := do
   let sh ← syncRecovery { sh with recoverDue := some 0 } 0 (force := true)
@@ -680,8 +683,8 @@ def keepCopies (sh : Shell) : IO Shell := do
   noteCopyResults sh
 
 /-- The quit that keeps the unsaved buffers (`State.quitKeeps`, not that of a signal). It first
-writes each copy (`keepCopies`). Then, if the current text of an unsaved tab is in no copy that was
-written and read back (`uncopied`), the quit does not occur the first time. The result is then the
+writes each copy (`keepCopies`). Then the quit can stop the first time. It stops if the current text
+of an unsaved tab is in no copy that was written and read back (`uncopied`). The result is then the
 shell with the quit dialog that names those tabs (`State.uncopiedQuit`), and `false`.
 
 When the user was asked one time (`State.quitUncopiedAsked`), the quit continues. The older copies
@@ -699,8 +702,9 @@ def quitKeeping (sh : Shell) : IO (Shell × Bool) := do
       try Ideil.Rt.IO.remove p catch _ => pure ()
   return (sh, true)
 
-/-- Schedules the copies after a change of an unsaved buffer at `now` (ms): `recoveryMs` after the
-change, and at most `recoveryMaxMs` after the first change that is not copied yet. -/
+/-- Schedules the copies after a change of an unsaved buffer at `now` (ms). They are due
+`recoveryMs` after the change, and at most `recoveryMaxMs` after the first change that is not copied
+yet. -/
 def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
   let since := sh.recoverSince.getD now
   { sh with recoverSince := some since,

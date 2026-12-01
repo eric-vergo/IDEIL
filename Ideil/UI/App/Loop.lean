@@ -98,8 +98,8 @@ def isPointerButton : Event → Bool
 
 /-- The events of a batch in the order that the reducer takes them. The rules are these:
 
-* Each pointer button event (a press, a drag, a release) goes before the wheel events that came
-  earlier in the batch, when only wheel and pointer button events are between them.
+* Each pointer button event (a press, a drag, a release) goes before the earlier wheel events of the
+  batch. This applies when only wheel and pointer button events are between them.
 * Each other event, and the end of the batch, first takes the wheel events held back until then.
 
 The shell maps the point of a pointer event with the frame that it drew last. Thus a press lands on
@@ -171,12 +171,12 @@ def crashHead (sh : Shell) : IO Backup := do
            mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
            index := st.active, line := c.line, col := c.col }
 
-/-- Gives the recovery copy of the active tab (`crashHead` and the text of the tab, `Backup.encode`)
-to the crash handler of the terminal (`Platform.setRecovery`), for the recovery path `rp`. For a tab
-of at most `recoveryTaskLines` lines, it does this immediately. A larger tab is serialized in a
-task, one at a time. An edit when a task runs marks the text of the handler stale, and
-`crashTextDone` starts the next task after the handler gets the text of the current one. Until then,
-the handler holds the text of an earlier edit. -/
+/-- Gives the recovery copy of the active tab to the crash handler of the terminal
+(`Platform.setRecovery`), for the recovery path `rp`. The copy is `crashHead` and the text of the
+tab (`Backup.encode`). For a tab of at most `recoveryTaskLines` lines, it does this immediately. A
+larger tab is serialized in a task, one at a time. An edit when a task runs marks the text of the
+handler stale. `crashTextDone` starts the next task after the handler gets the text of the current
+task. Until then, the handler holds the text of an earlier edit. -/
 def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
   let head ← crashHead sh
   if sh.st.buf.lines.size ≤ recoveryTaskLines then
@@ -202,8 +202,8 @@ def crashTextDone (pf : Platform) (sh : Shell) : IO Shell := do
   if let .ok text := t.get then pf.setRecovery rp text
   if sh.crashTextStale then handCrashText pf { sh with crashTextStale := false } rp else return sh
 
-/-- After the events of a tick: tells the engine about an edit (and refreshes the crash-recovery
-copy), then polls the hooks, at most every `pollMs` (0 = every tick). -/
+/-- After the events of a tick: tells the engine about an edit, and refreshes the crash-recovery
+copy. Then it polls the hooks, at most every `pollMs` (0 = every tick). -/
 def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) : IO Shell := do
   let mut sh := sh
   let now ← IO.monoMsNow

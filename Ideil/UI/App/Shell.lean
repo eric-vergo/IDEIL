@@ -136,9 +136,9 @@ structure Shell where
   jobs : Array (Task (Except IO.Error Event)) := #[]
   /-- Records opened files in the recent list (the real shells). This is off in the stub tests. -/
   recentOn : Bool := false
-  /-- The time (ms) to write the recovery copies: `recoveryMs` after the last change of an unsaved
-  buffer, at most `recoveryMaxMs` after the first change that is not copied yet. The value is `none`
-  when nothing is pending. -/
+  /-- The time (ms) to write the recovery copies. It is `recoveryMs` after the last change of an
+  unsaved buffer, and at most `recoveryMaxMs` after the first change that is not copied yet. The
+  value is `none` when nothing is pending. -/
   recoverDue : Option Nat := none
   /-- How long after the last change of an unsaved buffer its copy is written (ms). -/
   recoveryMs : Nat := 1000

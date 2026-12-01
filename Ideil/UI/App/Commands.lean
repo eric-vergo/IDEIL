@@ -24,8 +24,8 @@ namespace Ideil.UI
 open Ideil.Core Ideil.Term
 
 /-- The active tab changed. This tells the engine (`Hooks.onDocSwitched`) and makes its poll due in
-this tick (`afterTick`). Thus the frame after the switch shows the engine item of the new tab, and
-not that of the tab that the user left (a `✓` for a file that has no worker yet). -/
+this tick (`afterTick`). Thus the frame after the switch shows the engine item of the new tab. It
+does not show the item of the tab that the user left (a `✓` for a file that has no worker yet). -/
 private def docSwitched (hooks : Hooks) (sh : Shell) : IO Shell := do
   hooks.onDocSwitched sh.st
   return { sh with lastPoll := 0 }
