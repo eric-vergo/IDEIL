@@ -259,7 +259,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Chrome"}[`Ideil.UI.Chrome`] — VS Code chrome: the pure parts
 * {ref "api-Ideil.UI.CodeActions"}[`Ideil.UI.CodeActions`] — Code actions in the UI
 * {ref "api-Ideil.UI.Codicon"}[`Ideil.UI.Codicon`] — Codicons name → code point
-  (generated; do not edit)
+  (generated, do not edit)
 * {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Color picker
 * {ref "api-Ideil.UI.Commands"}[`Ideil.UI.Commands`] — Commands
 * {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says about Comparator
