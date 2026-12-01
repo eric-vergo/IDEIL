@@ -6,39 +6,44 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Informal statements from TeX: leanblueprint's environments, macros and prose
 
-A generated blueprint site shows a declaration's informal statement beside its Lean side
-(`Ideil.Project.CodeSiteStatements`). Two of the places a statement is found hold TeX: the
-chapters of a leanblueprint folder (`\begin{theorem}[Title] \label{…} \lean{Foo.bar} \uses{…} …
-\end{theorem}` followed by a `proof`), and the docstrings of LeanArchitect's
-`@[blueprint (statement := /-- … -/)]` attribute, which leanblueprint pastes into its TeX. This
-module reads that TeX; it is pure, every input is the project's text and therefore untrusted.
+A generated blueprint site shows the informal statement of a declaration next to its Lean side
+(`Ideil.Project.CodeSiteStatements`). Two of the places where IDEiL finds a statement hold TeX:
 
-* `nodes`: the statement environments of a TeX text (`theoremEnvs` and the environments the
-  text declares with `\newtheorem`), each with its title, label, `\lean{…}` names, `\uses{…}`
+* the chapters of a leanblueprint folder (`\begin{theorem}[Title] \label{…} \lean{Foo.bar}
+  \uses{…} … \end{theorem}` followed by a `proof`);
+* the docstrings of the `@[blueprint (statement := /-- … -/)]` attribute of LeanArchitect, which
+  leanblueprint pastes into its TeX.
+
+This module reads that TeX. It is pure. Each input is text of the project, and thus untrusted.
+
+* `nodes`: the statement environments of a TeX text (`theoremEnvs` and the environments that the
+  text declares with `\newtheorem`). Each has its title, label, `\lean{…}` names, `\uses{…}`
   labels, its statement and the `proof` that follows it.
-* `prelude`: the text's mac definitions (`\newcommand`, `\renewcommand`, `\providecommand`,
-  `\DeclareMathOperator`, `\def`, `\let`) as KaTeX definitions, put before every formula of the
-  site (`\def` replaces KaTeX's own `\R`, which `\newcommand` would refuse).
-* `toMarkdown`: TeX prose as Markdown with TeX math (`$…$`, `$$…$$`), the form the site
-  generator reads: formulas kept as written (display environments such as `align*` wrapped in
-  `$$…$$`), `\emph` and `\textbf` as emphasis, lists as lists, `\href` as a link, references and
-  citations as their keys, every other command dropped with its arguments' text kept, every
-  ASCII punctuation character of the prose escaped.
+* `prelude`: the macro definitions of the text (`\newcommand`, `\renewcommand`, `\providecommand`,
+  `\DeclareMathOperator`, `\def`, `\let`) as KaTeX definitions. IDEiL puts them before each formula
+  of the site. A `\def` replaces the `\R` of KaTeX itself, which `\newcommand` refuses.
+* `toMarkdown`: TeX prose as Markdown with TeX math (`$…$`, `$$…$$`), the form that the site
+  generator reads. It makes these changes:
+  * formulas are kept as written (display environments such as `align*` are wrapped in `$$…$$`);
+  * `\emph` and `\textbf` become emphasis, lists stay lists, and `\href` becomes a link;
+  * references and citations become their keys;
+  * each other command is dropped, and the text of its arguments is kept;
+  * each ASCII punctuation character of the prose is escaped.
 
-Nothing here runs or includes anything: `\input` is the caller's business
-(`CodeSiteStatements`, which follows it only inside the blueprint folder). The scans are linear
-with bounded nesting (`maxDepth`, and `conv`'s fuel) and bounded output (`maxChars`); a search
-that could run to the end of the text from every position is bounded (`maxDefParams`); comments
-(`%` to the end of the line, not `\%`) are dropped first. Indexing is checked (`a[i]?`).
+Nothing here runs or includes anything. `\input` is the task of the caller (`CodeSiteStatements`,
+which follows it only inside the blueprint folder). The scans are linear, with bounded nesting
+(`maxDepth`, and the fuel of `conv`) and bounded output (`maxChars`). A search that can run to
+the end of the text from each position is bounded (`maxDefParams`). The comments (`%` to the end
+of the line, not `\%`) are dropped first. Indexing is checked (`a[i]?`).
 
-The scanners are `while` loops over an index that every pass advances, so each ends within its
-input's length; they are not in the structural form `docs/STYLE.md` ("Pure code") asks of new
-pure code, which a proof about them would need first.
+The scanners are `while` loops over an index that each pass makes larger. Thus each scanner ends
+in the length of its input. The scanners are not in the structural form that `docs/STYLE.md`
+("Pure code") asks of new pure code. A proof about them must have that form first.
 -/
 
 namespace Ideil.Project.CodeSiteTex
 
-/-- The longest Markdown text one statement may give; the rest is cut. -/
+/-- The longest Markdown text that one statement can give. IDEiL cuts the rest. -/
 def maxChars : Nat := 64 * 1024
 
 /-- Braces nested deeper than this are read as plain text. -/
@@ -47,8 +52,8 @@ def maxDepth : Nat := 32
 /-- At most this many mac definitions go into the prelude. -/
 def maxMacros : Nat := 2000
 
-/-- The parameter text of a `\def` (`#1#2…`, at most nine) is looked for within this many
-characters after its name; a `\def` whose body does not start there is left out. -/
+/-- IDEiL looks for the parameter text of a `\def` (`#1#2…`, at most nine) in this many characters
+after its name. A `\def` whose body does not start there is not included. -/
 def maxDefParams : Nat := 40
 
 /-- The environments leanblueprint's templates declare for statements. -/
@@ -57,7 +62,7 @@ def theoremEnvs : Array String :=
     "conjecture", "example", "notation", "claim", "hypothesis", "assumption", "axiom",
     "question", "problem", "fact", "observation", "exercise"]
 
-/-- The display environments a formula may be written in outside `$…$`. -/
+/-- The display environments that a formula can be written in outside `$…$`. -/
 def mathEnvs : Array String :=
   #["equation", "equation*", "align", "align*", "alignat", "alignat*", "gather", "gather*",
     "multline", "multline*", "flalign", "flalign*", "eqnarray", "eqnarray*", "displaymath",
@@ -74,7 +79,7 @@ def metaFlags : Array String := #["leanok", "notready", "mathlibok", "footnotema
 
 /-! ### Scanning helpers over a character array -/
 
-/-- The text with its comments removed (`%` to the end of the line; `\%` is text). -/
+/-- The text with its comments removed (`%` to the end of the line, but `\%` is text). -/
 def stripComments (text : String) : String := Id.run do
   let mut out := ""
   let mut inComment := false
@@ -88,11 +93,11 @@ def stripComments (text : String) : String := Id.run do
     prevBackslash := c == '\\' && !prevBackslash
   return out
 
-/-- Whether `c` is a TeX letter (command names are runs of them). -/
+/-- `c` is a TeX letter (command names are runs of them). -/
 def isLetter (c : Char) : Bool := c.isAlpha || c == '@'
 
-/-- The command name after the backslash at `i` and the index after it: a run of letters (with a
-trailing `*`), or one other character; `("", i + 1)` at the end. -/
+/-- The command name after the backslash at `i`, and the index after it. The name is a run of
+letters (with a `*` at the end), or one other character. The result is `("", i + 1)` at the end. -/
 def cmdAt (cs : Array Char) (i : Nat) : String × Nat := Id.run do
   let mut j := i + 1
   if h : j < cs.size then
@@ -112,9 +117,9 @@ def skipWs (cs : Array Char) (i : Nat) : Nat := Id.run do
     if cs[j].isWhitespace then j := j + 1 else break
   return j
 
-/-- For each `{` of `cs` that is not escaped (`\{`), the index of the `}` that closes it, or
-`cs.size` when none does; `0` at every other index. One pass, so that reading a group never
-rescans the text. -/
+/-- For each `{` of `cs` that is not escaped (`\{`), the index of the `}` that closes it. The value
+is `cs.size` when no `}` closes it, and `0` at each other index. It is one pass, so that a read of
+a group never scans the text again. -/
 def closeTable (cs : Array Char) : Array Nat := Id.run do
   let mut out := Array.replicate cs.size 0
   let mut stack : Array Nat := #[]
@@ -150,9 +155,9 @@ def chAt (cs : Array Char) (i : Nat) : Char := cs[i]?.getD default
 /-- The text of `cs` from `i` to `j`. -/
 def slice (cs : Array Char) (i j : Nat) : String := String.ofList (cs.extract i j).toList
 
-/-- The `{…}` group at `i` (or, with `bracket`, the `[…]` group of at most `maxOpt` characters):
-the index of its first character inside and of its closing delimiter; `none` when there is none
-or it does not close. -/
+/-- The `{…}` group at `i` (or, with `bracket`, the `[…]` group of at most `maxOpt` characters). The
+result is the index of its first character inside and of its closing delimiter. It is `none` when
+there is no group or the group does not close. -/
 def groupR (t : Src) (i : Nat) (bracket := false) : Option (Nat × Nat) := Id.run do
   let some c := t.cs[i]? | return none
   if !bracket then
@@ -186,7 +191,7 @@ def optAt (t : Src) (i : Nat) : Option String × Nat :=
   | some (x, j) => (some x, j)
   | none => (none, i)
 
-/-- Whether `cs` holds `pat` at `i`. -/
+/-- `cs` holds `pat` at `i`. -/
 def hasAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
   let ps := pat.toList.toArray
   if i + ps.size > cs.size then return false
@@ -204,8 +209,8 @@ def findFrom (cs : Array Char) (i : Nat) (pat : String) (stop : Nat := cs.size) 
     if chAt cs j == '\\' && !pat.startsWith "\\" then j := j + 2 else j := j + 1
   return stop
 
-/-- The index of the `\end{env}` that closes the `\begin{env}` whose body starts at `i`
-(nested ones of the same name counted), before `stop`; else `stop`. -/
+/-- The index of the `\end{env}` that closes the `\begin{env}` whose body starts at `i`, before
+`stop`. Nested environments of the same name are counted. Else the result is `stop`. -/
 def endOf (cs : Array Char) (i : Nat) (env : String) (stop : Nat := cs.size) : Nat := Id.run do
   let stop := min stop cs.size
   let b := "\\begin{" ++ env ++ "}"
@@ -337,11 +342,15 @@ def paramsOk (p : String) : Bool :=
   cs.size % 2 == 0 && (List.range (cs.size / 2)).all fun k =>
     chAt cs (2 * k) == '#' && (chAt cs (2 * k + 1)).isDigit
 
-/-- The mac definitions of `text` as KaTeX definitions, one per line, at most `maxMacros`:
-`\newcommand{\X}[n]{body}` (and `\renewcommand`, `\providecommand`, starred or not) as
-`\def\X#1…#n{body}`; `\DeclareMathOperator{\X}{op}` as `\def\X{\operatorname{op}}`; `\def` and
-`\let` as written. A definition with an optional argument's default is left out (KaTeX's `\def`
-has none). -/
+/-- The macro definitions of `text` as KaTeX definitions, one on each line, at most `maxMacros`:
+
+* `\newcommand{\X}[n]{body}` (and `\renewcommand`, `\providecommand`, starred or not) as
+  `\def\X#1…#n{body}`;
+* `\DeclareMathOperator{\X}{op}` as `\def\X{\operatorname{op}}`;
+* `\def` and `\let` as written.
+
+A definition with a default for an optional argument is not included, because the `\def` of
+KaTeX has no default. -/
 def prelude (text : String) : Array String := Id.run do
   let t := Src.of (stripComments text)
   let cs := t.cs
@@ -414,7 +423,7 @@ def prelude (text : String) : Array String := Id.run do
 
 /-! ### Prose to Markdown -/
 
-/-- The ASCII punctuation a Markdown reader may give a meaning; escaped in prose. -/
+/-- The ASCII punctuation to which a Markdown reader can give a meaning. It is escaped in prose. -/
 def specials : List Char := ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '!', '|', '~', '$',
   '&', '{', '}']
 
@@ -423,9 +432,12 @@ def escapeText (t : String) : String :=
   t.foldl (init := "") fun acc c =>
     if specials.contains c then (acc.push '\\').push c else acc.push c
 
-/-- A formula as written, cleaned for KaTeX and the Markdown math span: no blank line in it (it
-would end the paragraph), no `\label`, and no `$` (a Markdown math span takes no escapes, so even
-`\$` would end it): a dollar sign, escaped or not, is written `\textdollar{}`. -/
+/-- A formula as written, cleaned for KaTeX and for the Markdown math span. These changes apply:
+
+* there is no blank line in it, because a blank line ends the paragraph;
+* there is no `\label`;
+* there is no `$`. A Markdown math span takes no escapes, so even `\$` ends it. Thus a dollar
+  sign, escaped or not, is written `\textdollar{}`. -/
 def cleanMath (m : String) : String := Id.run do
   let (m, _, _, _) := stripMeta m
   let lines := (m.splitOn "\n").filter (!·.trimAscii.isEmpty)
@@ -461,8 +473,8 @@ def symbolOf? : String → Option String
   | "{" => some "{" | "}" => some "}" | "textbackslash" => some "\\"
   | _ => none
 
-/-- Whether a link target is kept: a web or mail address, without spaces and without the
-characters that end a target or start a formula, a code span or an escape. -/
+/-- A link target is kept. It is a web or mail address with no spaces. It also has no characters
+that end a target or start a formula, a code span or an escape. -/
 def safeUrl (url : String) : Bool :=
   let l := url.toLower
   (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&
@@ -479,15 +491,15 @@ structure Out where
   text : String := ""
   /-- Its length in characters. -/
   chars : Nat := 0
-  /-- Only spaces since the last line break (or the start). -/
+  /-- There are only spaces after the last line break (or the start). -/
   atLineStart : Bool := true
-  /-- Only spaces and at least one digit since the last line break. -/
+  /-- There are only spaces and at least one digit after the last line break. -/
   digitsOnly : Bool := false
   /-- The conversion stopped at `maxChars`. -/
   full : Bool := false
 
-/-- `o` with `s` appended, unless it is full; a space between them when `o` ends with `$` and `s`
-starts with one, so that no two pieces join into a `$$` delimiter. -/
+/-- `o` with `s` added, unless it is full. If `o` ends with `$` and `s` starts with one, a space
+goes between them. Thus no two pieces join into a `$$` delimiter. -/
 def Out.add (o : Out) (s : String) : Out := Id.run do
   if o.full then return o
   let s := if o.text.endsWith "$" && s.startsWith "$" then " " ++ s else s
@@ -502,7 +514,8 @@ def Out.add (o : Out) (s : String) : Out := Id.run do
     else atLineStart := false; digitsOnly := false
   return { o with text := o.text ++ s, chars := o.chars + n, atLineStart, digitsOnly }
 
-/-- `o` with a formula `m` (`display`: `$$…$$`, else `$…$`); nothing for an empty one. -/
+/-- `o` with a formula `m` (`display`: `$$…$$`, else `$…$`). It adds nothing for an empty formula.
+-/
 def Out.math (o : Out) (m : String) (display : Bool) : Out :=
   let m := m.trimAscii.toString
   if m.isEmpty then o else
@@ -511,17 +524,17 @@ def Out.math (o : Out) (m : String) (display : Bool) : Out :=
   let m := if trailing % 2 == 1 then m ++ " " else m
   if display then o.add s!" $${m}$$ " else o.add s!"${m}$"
 
-/-- Whether the Markdown ends a paragraph or is empty (a list or a display can start). -/
+/-- The Markdown ends a paragraph or is empty (a list or a display can start). -/
 def Out.atBreak (o : Out) : Bool := o.text.isEmpty || o.text.endsWith "\n\n"
 
 /-- `o` with a paragraph break unless it has one. -/
 def Out.para (o : Out) : Out :=
   if o.atBreak then o else if o.text.endsWith "\n" then o.add "\n" else o.add "\n\n"
 
-/-- The Markdown of TeX prose `cs` from `i` to `stop` at nesting `depth` (see the module
-docstring); `list` is the marker of the list being read (`-` or `1.`), `""` outside one. Every
-nested call takes one unit of `fuel`: text nested deeper than that (lists, links and footnotes
-inside each other) is kept as escaped text. -/
+/-- The Markdown of TeX prose `cs` from `i` to `stop` at nesting `depth` (see the module docstring).
+`list` is the marker of the list that is read (`-` or `1.`), and `""` outside a list. Each nested
+call takes one unit of `fuel`. Text nested deeper than that (lists, links and footnotes inside
+each other) is kept as escaped text. -/
 def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String := "")
     (fuel : Nat := 2 * maxDepth) : Out := Id.run do
   let fuel + 1 := fuel | return o.add (escapeText (slice t.cs i (min stop t.cs.size)))

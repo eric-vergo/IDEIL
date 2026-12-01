@@ -8,32 +8,41 @@ import Ideil.UI.Scratch
 /-!
 # Open in Scratchpad links for the bundled books
 
-The books IDEiL bundles (Theorem Proving in Lean, the Lean Language Reference) are Verso sites
-built by `scripts/books-build.sh`. After a book is generated, `addScratchLinks` rewrites each page:
-every Lean example (`<code class="hl lean block" …>`, Verso's highlighted block, or a run of them
-with only white space, outputs and hidden setup lines between them: see `addScratchLinks`) gets,
-right after it, a small link `lean:scratch/<its code, percent-encoded>` labelled
-"Open in Scratchpad". In IDEiL's web tab a press on it puts the code into the Scratchpad's input
-(`RunWebJump.parse?`, `Jump.scratch`); nothing runs until Enter. The links are hidden outside
-IDEiL: the page's style shows them only under `<html data-lean-links>`, which IDEiL's web view
-sets on every page it shows.
+The books that IDEiL bundles (Theorem Proving in Lean, the Lean Language Reference) are Verso
+sites built by `scripts/books-build.sh`. After a book is generated, `addScratchLinks` rewrites
+each page. Each Lean example gets a small link `lean:scratch/<its code, percent-encoded>`,
+labeled "Open in Scratchpad", immediately after it. A Lean example is one of these:
 
-The code of a block is its text with the tags dropped, what Verso puts inside a block that is not
-code left out (`hiddenClasses`: the hover boxes with an example's messages, the tactic states),
-and the character references decoded. A block whose code is empty or longer than
-`Scratch.linkMaxBytes` gets no link. Rewriting a page twice changes nothing the second time (a
-page with the style already in it is returned as it is).
+* `<code class="hl lean block" …>`, the highlighted block of Verso;
+* a run of such blocks, with only white space, outputs and hidden setup lines between them (see
+  `addScratchLinks`).
 
-The scan works on the page's UTF-8 bytes: every delimiter it looks for is ASCII, so a match never
-splits a character. Pure; the executable `ideil-book-links` (`manual/BookLinks.lean`) walks a
-site and applies it to each page.
+In the web tab of IDEiL, a press on the link puts the code into the input of the Scratchpad
+(`RunWebJump.parse?`, `Jump.scratch`). Nothing runs until Enter. The links are hidden outside
+IDEiL. The style of the page shows them only under `<html data-lean-links>`, and the web view of
+IDEiL sets this on each page that it shows.
+
+The code of a block is its text after these changes:
+
+* the tags are dropped;
+* Verso puts some parts that are not code inside a block. These are not included
+  (`hiddenClasses`: the hover boxes with the messages of an example, the tactic states);
+* the character references are decoded.
+
+A block whose code is empty or longer than `Scratch.linkMaxBytes` gets no link. If a page is
+rewritten two times, the second time changes nothing (a page that already has the style is
+returned as it is).
+
+The scan works on the UTF-8 bytes of the page. Each delimiter that it looks for is ASCII, so a
+match never splits a character. The scan is pure. The executable `ideil-book-links`
+(`manual/BookLinks.lean`) walks a site and applies the scan to each page.
 -/
 
 namespace Ideil.Project.BookLinks
 
 open Ideil.Core Ideil.UI
 
-/-- The opening of a Verso Lean code block, up to its class. -/
+/-- The start of a Verso Lean code block, up to its class. -/
 def blockOpen : String := "<code class=\"hl lean block\""
 
 /-- The class of the element that holds a link (and marks a page as rewritten). -/
@@ -42,8 +51,9 @@ def linkClass : String := "ideil-scratch-link"
 /-- The link's label. -/
 def linkLabel : String := "Open in Scratchpad"
 
-/-- The style element added to a page's head: the links show only in IDEiL's web view (which
-sets `data-lean-links` on the page's root element), right-aligned and small under their block. -/
+/-- The style element added to the head of a page. The links show only in the web view of IDEiL,
+which sets `data-lean-links` on the root element of the page. They are right-aligned and small
+under their block. -/
 def style : String :=
   s!"<style>.{linkClass}\{display:none}html[data-lean-links] .{linkClass}\{display:block;" ++
   "text-align:right;font-size:0.8em;margin:0.15em 0 0.6em}</style>"
@@ -70,8 +80,8 @@ def findFrom (b : ByteArray) (i : Nat) (pat : String) : Option Nat := Id.run do
     k := k + 1
   return none
 
-/-- The index just past the `>` that ends the tag starting at `i` (the end of `b` if none; an
-attribute value in quotes may hold `>`). -/
+/-- The index immediately after the `>` that ends the tag that starts at `i` (the end of `b` if
+there is none). An attribute value in quotes can hold `>`. -/
 def tagEnd (b : ByteArray) (i : Nat) : Nat := Id.run do
   let mut k := i
   let mut quote : Option UInt8 := none
@@ -85,16 +95,17 @@ def tagEnd (b : ByteArray) (i : Nat) : Nat := Id.run do
     k := k + 1
   return b.size
 
-/-- Is the tag starting at `i` an opening tag of element `name` (`<name` then a space, `>` or
-`/`)? -/
+/-- The tag that starts at `i` is an opening tag of element `name` (`<name` followed by a space, `>`
+or `/`). -/
 def opens (b : ByteArray) (i : Nat) (name : String) : Bool :=
   bytesAt b i ("<" ++ name) &&
     match b[i + 1 + name.utf8ByteSize]? with
     | some c => c == 32 || c == 62 || c == 47 || c == 9 || c == 10
     | none => false
 
-/-- The index just past the end tag `</name>` that closes the element whose opening tag ends at
-`i`, counting nested elements of the same name; the end of `b` if it is not closed. -/
+/-- The index immediately after the end tag `</name>` that closes the element whose opening tag ends
+at `i`. It counts nested elements of the same name. The result is the end of `b` if the element is
+not closed. -/
 def closeOf (b : ByteArray) (i : Nat) (name : String) : Nat := Id.run do
   let mut k := i
   let mut depth := 1
@@ -113,7 +124,8 @@ def closeOf (b : ByteArray) (i : Nat) (name : String) : Nat := Id.run do
     else k := k + 1
   return b.size
 
-/-- The character a reference names (`lt`, `#60`, `#x3C`, …); `none` when unknown. -/
+/-- The character that a reference names (`lt`, `#60`, `#x3C`, …). The result is `none` when the
+reference is unknown. -/
 def entity (name : String) : Option Char :=
   match name with
   | "lt" => some '<' | "gt" => some '>' | "amp" => some '&' | "quot" => some '"'
@@ -142,8 +154,9 @@ def decodeEntities (s : String) : String := Id.run do
     | _ => out := out ++ "&" ++ p
   return out
 
-/-- The classes of the elements Verso puts inside a code block that are not code: the hover
-boxes with an example's messages and the tactic states shown when a tactic is clicked. -/
+/-- The classes of the elements that Verso puts inside a code block that are not code. These are
+the hover boxes with the messages of an example, and the tactic states shown when a user clicks a
+tactic. -/
 def hiddenClasses : List String := ["hover-container", "hover-info", "tactic-state"]
 
 /-- The classes in the `class` attribute of the tag `tag` (its whole text, `<` to `>`). -/
@@ -152,8 +165,9 @@ def classes (tag : String) : List String :=
   | _ :: rest :: _ => (((rest.splitOn "\"").headD "").splitOn " ").filter (!·.isEmpty)
   | _ => []
 
-/-- The code of a block: the text of `b`'s bytes `[i, j)` (the block's content) with the tags
-dropped, the `span`s of a class in `hiddenClasses` left out, the references decoded. -/
+/-- The code of a block: the text of the bytes `[i, j)` of `b` (the content of the block) after
+these changes. The tags are dropped, the `span`s of a class in `hiddenClasses` are not included, and
+the references are decoded. -/
 def blockCode (b : ByteArray) (i j : Nat) : String := Id.run do
   let mut out : ByteArray := .empty
   let mut k := i
@@ -175,26 +189,29 @@ def skipSpace (b : ByteArray) (i : Nat) : Nat := Id.run do
   while k < b.size && (b[k]! == 32 || b[k]! == 10 || b[k]! == 13 || b[k]! == 9) do k := k + 1
   return k
 
-/-- The opening of the block Verso shows a command's output in, after the command's code block. -/
+/-- The start of the block in which Verso shows the output of a command, after the code block of
+the command. -/
 def outputOpen : String := "<pre class=\"hl lean lean-output"
 
-/-- The opening of a division a book hides (an example's setup lines, such as `namespace`). -/
+/-- The start of a division that a book hides (the setup lines of an example, such as `namespace`).
+-/
 def hiddenOpen : String := "<div class=\"hidden\">"
 
 /-- Is ASCII white space. -/
 def isSpace (c : UInt8) : Bool := c == 32 || c == 10 || c == 13 || c == 9
 
-/-- Is the code block starting at `i` the first thing in a hidden division (`hiddenOpen` and white
-space just before it)? -/
+/-- The code block that starts at `i` is the first thing in a hidden division (`hiddenOpen` and
+white space immediately before it). -/
 def inHidden (b : ByteArray) (i : Nat) : Bool := Id.run do
   let mut j := i
   while j > 0 && isSpace b[j - 1]! do j := j - 1
   let n := hiddenOpen.utf8ByteSize
   return j ≥ n && bytesAt b (j - n) hiddenOpen
 
-/-- From `i`, just after a code block of an example with `depth` hidden divisions open: skip white
-space, output blocks (`outputOpen`), closing tags of the open hidden divisions and, when
-`enter`, openings of new ones. The index reached and the hidden divisions still open. -/
+/-- Starts at `i`, immediately after a code block of an example with `depth` hidden divisions open.
+It skips white space, output blocks (`outputOpen`) and closing tags of the open hidden divisions.
+When `enter` is true, it also skips the starts of new hidden divisions. The result is the index
+that the skip reached, and the hidden divisions that are still open. -/
 def skipBetween (b : ByteArray) (i depth : Nat) (enter : Bool) : Nat × Nat := Id.run do
   let mut k := skipSpace b i
   let mut d := depth
@@ -209,13 +226,19 @@ def skipBetween (b : ByteArray) (i depth : Nat) (enter : Bool) : Nat × Nat := I
     else break
   return (k, d)
 
-/-- Page `html` with an "Open in Scratchpad" link after each Lean example, and the links' style
-before `</head>`; the number of links added. An example is a run of Lean code blocks with nothing
-between them but white space, the blocks with their output (`outputOpen`) and the edges of hidden
-divisions (`hiddenOpen`, an example's setup lines): a book may write each command as its own block.
-Its link carries the code of all its blocks, hidden ones included, joined by newlines, and comes
-after the last block, its outputs and the hidden divisions it closes. A page without code blocks,
-or already rewritten, comes back unchanged with `0`. -/
+/-- Page `html` with an "Open in Scratchpad" link after each Lean example, and the style of the
+links before `</head>`. The result also has the number of links added.
+
+An example is a run of Lean code blocks with only these things between them:
+
+* white space;
+* the blocks with their output (`outputOpen`);
+* the edges of hidden divisions (`hiddenOpen`, the setup lines of an example).
+
+This is because a book can write each command as its own block. The link of an example carries
+the code of all its blocks, hidden blocks included, joined by newlines. The link comes after the
+last block, its outputs and the hidden divisions that it closes. A page without code blocks, or a
+page that is already rewritten, comes back unchanged with `0`. -/
 def addScratchLinks (html : String) : String × Nat := Id.run do
   if (html.splitOn linkClass).length > 1 then return (html, 0)
   let b := html.toUTF8

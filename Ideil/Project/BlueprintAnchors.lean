@@ -10,42 +10,48 @@ import Ideil.Project.Tree
 /-!
 # Blueprint node of a declaration
 
-The verso-blueprint fork's source anchors: the root element of every node facet with Lean
-references carries `data-lean-decls="<Name1> <Name2>"` and the node's `id`. This module finds the
-node of a declaration in a built site ("Reveal in Blueprint"), lists the declarations of a page,
-locates the site's "Ready to Prove" page, and resolves a `lean:source` link of a page to a file
-of the project. It is used by the Blueprint viewer and its commands.
+The source anchors of the verso-blueprint fork. The root element of each node facet with Lean
+references carries `data-lean-decls="<Name1> <Name2>"` and the `id` of the node. This module
+does these tasks:
+
+* it finds the node of a declaration in a built site ("Reveal in Blueprint");
+* it lists the declarations of a page;
+* it finds the "Ready to Prove" page of the site;
+* it finds the file of the project that a `lean:source` link of a page refers to.
+
+The Blueprint viewer and its commands use this module.
 
 ## Main definitions
 
-* `findNode`: scans the site's `.html` pages for the first element naming a declaration and
-  returns the page (relative to the site, `/`-separated) and the `id`.
-* `declsInPage`, `pageDecls`: every anchored element of one page, with its names.
-* `readyPage`: the site's "Ready to Prove" page.
-* `resolveSource`: the file a source anchor may open, never one outside the project.
+* `findNode`: scans the `.html` pages of the site for the first element that names a declaration.
+  It returns the page (relative to the site, `/`-separated) and the `id`.
+* `declsInPage`, `pageDecls`: each anchored element of one page, with its names.
+* `readyPage`: the "Ready to Prove" page of the site.
+* `resolveSource`: the file that a source anchor can open, never one outside the project.
 
 ## Implementation notes
 
-Fallback for sites built with upstream verso-blueprint (no page has the attribute): the manifest
-(`Project.BlueprintManifest`, `codeData.externalDecls`), whose node knows its page and anchor.
+Sites built with upstream verso-blueprint have no page with the attribute. For them, the fallback
+is the manifest (`Project.BlueprintManifest`, `codeData.externalDecls`), whose node knows its page
+and anchor.
 
 ## References
 
 * `docs/design/blueprint.md`: the source anchors of the verso-blueprint fork.
-* `docs/design/site-server.md`: which source paths a page's link may open.
+* `docs/design/site-server.md`: which source paths the link of a page can open.
 -/
 
 namespace Ideil.Project.BlueprintAnchors
 
 open Ideil.Rt.IO
 
-/-- HTML attribute unescaping (the entities verso writes). -/
+/-- Removes HTML attribute escapes (the entities that verso writes). -/
 def unescape (s : String) : String :=
   ((((s.replace "&quot;" "\"").replace "&#39;" "'").replace "&lt;" "<").replace "&gt;" ">").replace
     "&amp;" "&"
 
-/-- The names of a `data-lean-decls` value: space separated, a `«…»` part (Lean's escaping) may
-contain spaces. -/
+/-- The names of a `data-lean-decls` value. Spaces separate the names, but a `«…»` part (the escape
+of Lean) can contain spaces. -/
 def splitNames (v : String) : Array String := Id.run do
   let mut out : Array String := #[]
   let mut cur := ""
@@ -60,8 +66,8 @@ def splitNames (v : String) : Array String := Id.run do
   if !cur.isEmpty then out := out.push cur
   return out
 
-/-- The `id` of the element whose start tag contains `data-lean-decls` naming `name`, in one
-page's text (the first in document order). -/
+/-- The `id` of the element whose start tag contains `data-lean-decls` that names `name`, in the
+text of one page (the first in document order). -/
 def idInPage (html name : String) : Option String := Id.run do
   let parts := html.splitOn "data-lean-decls=\""
   let mut before := parts.headD ""
@@ -99,7 +105,7 @@ def declsInPage (html : String) : Array (String × Array String) := Id.run do
     | none => out := out.push (id, names)
   return out
 
-/-- Whether a page holds a dependency graph (verso-blueprint's graph data script). -/
+/-- A page holds a dependency graph (the graph data script of verso-blueprint). -/
 def isGraphPage (html : String) : Bool :=
   (html.splitOn "class=\"bp-graph-data\"").length > 1
 
@@ -120,11 +126,11 @@ and modification time, the answer. -/
 initialize graphDeclsCache : IO.Ref (Option (String × String × Array (String × Array String))) ←
   IO.mkRef none
 
-/-- Every graph node's view of the site manifest at `p` with its declarations
-(`BlueprintManifest.graphNodeDeclsIn`), read once per version of the file (size and modification
-time): a dependency graph page asks on every load, and a large site's manifest is hundreds of
-megabytes, of which only the few fields `BlueprintManifest.readKeys` names are built. `#[]` when it
-cannot be read. -/
+/-- The view of each graph node of the site manifest at `p`, with its declarations
+(`BlueprintManifest.graphNodeDeclsIn`). IDEiL reads it one time for each version of the file
+(size and modification time). A dependency graph page asks on each load. The manifest of a large
+site is hundreds of megabytes, and IDEiL builds only the few fields that
+`BlueprintManifest.readKeys` names. The result is `#[]` when the file cannot be read. -/
 def graphNodeDeclsOf (p : System.FilePath) : IO (Array (String × Array String)) := do
   let some st ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) | return #[]
   let stamp := s!"{st.size}:{st.mtimeSec}.{st.mtimeNsec}"
@@ -138,8 +144,9 @@ def graphNodeDeclsOf (p : System.FilePath) : IO (Array (String × Array String))
   return ds
 
 /-- `declsInPage` of the page file `path` (`#[]` when it cannot be read). On a dependency graph
-page, also every graph node's view (`graphNodeDeclsOf` the site's manifest: the id is the view's
-URL fragment `node=<label>`), so the toolbar's `Lean` follows the node view the URL names. -/
+page, the result also has the view of each graph node (`graphNodeDeclsOf` the site manifest).
+There, the id is the URL fragment `node=<label>` of the view. Thus `Lean` in the toolbar follows
+the node view that the URL names. -/
 def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := do
   let html ← try readFile path catch _ => pure ""
   let own := declsInPage html
@@ -148,15 +155,15 @@ def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := 
   return own ++ (← graphNodeDeclsOf (site / "-verso-data" / "blueprint-manifest.json"))
 
 /-- The `.html` pages under `dir` (relative, `/`-separated), in the order of a depth-first walk by
-name (`Tree.depthFirstLt`). The walk is `Tree.walkWith`: a symbolic link to a directory is not
-followed and a linked page is listed only when it lies inside `dir`, so a link cycle cannot trap
-the walk; at most 200000 pages and 64 levels. -/
+name (`Tree.depthFirstLt`). The walk is `Tree.walkWith`. It does not follow a symbolic link to a
+directory, and it lists a linked page only when the page is inside `dir`. Thus a link cycle
+cannot trap the walk. The limits are 200000 pages and 64 levels. -/
 def pages (dir : System.FilePath) : IO (Array String) := do
   let (ps, _) ← Ideil.Project.Tree.walkWith dir
     { keepFile := (·.endsWith ".html"), links := .files, cap := 200000, depthCap := 64 }
   return ps.qsort Ideil.Project.Tree.depthFirstLt
 
-/-- Whether any page carries the anchors (a site built with the fork). -/
+/-- At least one page carries the anchors (a site built with the fork). -/
 def hasAnchors (dir : System.FilePath) (ps : Array String) : IO Bool := do
   for r in ps do
     if ((← readFile (dir / r)).splitOn "data-lean-decls=").length > 1 then return true
@@ -173,9 +180,9 @@ def findNode (dir : System.FilePath) (name : String) : IO (Option (String × Str
   -- upstream sites: the manifest
   try Ideil.Project.BlueprintManifest.findNode dir name catch _ => pure none
 
-/-- Whether a page is the fork's "Ready to Prove" page (`{blueprint_work_queue}`: its list is a
-`class="bp_work_queue"` element; every page has the class in its inline CSS, never as an
-attribute). -/
+/-- A page is the "Ready to Prove" page of the fork (`{blueprint_work_queue}`). Its list is a
+`class="bp_work_queue"` element. Each page has the class in its inline CSS, but never as an
+attribute. -/
 def isReadyPage (html : String) : Bool :=
   (html.splitOn "class=\"bp_work_queue\"").length > 1 ||
     (html.splitOn "class=\"bp_work_queue ").length > 1
@@ -192,25 +199,31 @@ def readyPage (dir : System.FilePath) : IO (Option String) := do
     if isReadyPage html then return some r
   return none
 
-/-- Whether file `p` lies inside directory `base`, both with their symbolic links resolved
-(`ConfigDir.canonical`), so a link inside the project to elsewhere does not count. -/
+/-- File `p` is inside directory `base`, both with their symbolic links resolved
+(`ConfigDir.canonical`). Thus a link inside the project to a different place does not count. -/
 def within (base p : System.FilePath) : IO Bool := do
   let b ← Ideil.Project.ConfigDir.canonical base.toString
   let q ← Ideil.Project.ConfigDir.canonical p.toString
   return q.startsWith (Ideil.Core.Path.withSlash b)
 
-/-- Whether `rel` is a `lean:source` path IDEiL may open: relative, no `..` part, not starting
-with `~`, no backslash or NUL, a `.lean` file. -/
+/-- `rel` is a `lean:source` path that IDEiL can open. It must be relative, have no `..` part, not
+start with `~`, have no backslash or NUL, and be a `.lean` file. -/
 def sourceRelOk (rel : String) : Bool :=
   !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' &&
     !rel.contains '\x00' && !(rel.splitOn "/").contains ".." && rel.endsWith ".lean"
 
-/-- The file of a source anchor's module-relative path `rel` (`Cayley/Soundness/X.lean`): under
-`root`, under one of its top-level directories (a package checked out beside the root, such as
-Noperthedron's `Noperthedron/`), or under `.lake/packages/*`. Only a path `sourceRelOk` accepts,
-and only a file inside the root (for the first two) or inside that package's directory (`within`,
-links resolved); any other path is `none`, so a page's link cannot open a file outside the project
-and its packages. -/
+/-- The file of the module-relative path `rel` of a source anchor (`Cayley/Soundness/X.lean`). IDEiL
+looks for it in these places:
+
+* under `root`;
+* under one of the top-level directories of `root` (a package checked out next to the root,
+  such as `Noperthedron/` of Noperthedron);
+* under `.lake/packages/*`.
+
+IDEiL accepts only a path that `sourceRelOk` accepts. For the first two places, the file must be
+inside the root, and for the last, inside the directory of that package (`within`, links
+resolved). Any other path gives `none`. Thus the link of a page cannot open a file outside the
+project and its packages. -/
 def resolveSource (root : System.FilePath) (rel : String) : IO (Option System.FilePath) := do
   if !sourceRelOk rel then return none
   let ok (base p : System.FilePath) : IO Bool := do return (← fileExists p) && (← within base p)

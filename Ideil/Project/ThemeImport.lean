@@ -10,55 +10,66 @@ import Ideil.UI.ThemeRules
 import Ideil.Project.ThemeFile
 
 /-!
-# VS Code colour themes: import and export
+# VS Code color themes: import and export
 
-Preferences: Import VS Code Color Theme… reads a VS Code colour theme file into a `ThemeSpec`;
+Preferences: Import VS Code Color Theme… reads a VS Code color theme file into a `ThemeSpec`.
 Preferences: Export Color Theme for VS Code… writes one from the theme in use. Both go through the
-slot to VS Code key map that `scripts/gen-theme-vscode.py` emits (`ThemeVsCode.keyMap`), the
-mapping the Dark 2026 preset was generated with.
+map from slots to VS Code keys that `scripts/gen-theme-vscode.py` writes (`ThemeVsCode.keyMap`).
+This is the map that generated the Dark 2026 preset.
 
 ## Import
 
-A theme file is JSON with comments. Its comments and trailing commas are taken out, then it is
-parsed (`parse`). It is data only: nothing in it is run, and it is treated as untrusted:
+A theme file is JSON with comments. IDEiL removes its comments and trailing commas, then parses it
+(`parse`). It is data only. Nothing in it runs, and IDEiL treats it as untrusted:
 
-* nesting deeper than `maxDepth` arrays and objects is refused, and a number with an exponent or
-  longer than `maxNumber` characters is read as `0` (no colour theme needs one);
-* `include` (a base theme the file extends) is followed only inside the theme's own directory, at
-  most `maxIncludes` files deep: an absolute path, a `~` path, any `..` component, a path that is
-  not a `.json` file, and (on disk) any link in the path are refused; an include cycle is refused;
-* a file larger than `maxFileBytes` is refused without reading past the limit;
-* a damaged file gives one message (`load`, `ofTexts`: `Except String`).
+* IDEiL refuses nesting deeper than `maxDepth` arrays and objects. It reads a number with an
+  exponent, or longer than `maxNumber` characters, as `0` (no color theme uses one).
+* IDEiL follows `include` (a base theme that the file extends) only inside the directory of the
+  theme, at most `maxIncludes` files deep. It refuses an absolute path, a `~` path, any `..`
+  component, and a path that is not a `.json` file. It also refuses any link in the path (on
+  disk), and an include cycle.
+* IDEiL refuses a file larger than `maxFileBytes`, and does not read past the limit.
+* A damaged file gives one message (`load`, `ofTexts`: `Except String`).
 
-The colours: the theme's `colors` (an included file first, the including file's own winning) give
-each slot the colours of its keys (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`); a colour with alpha
-is blended with `ThemeVsCode.blend` over the slot's surface (the value of its `base` key, itself
-blended onto the editor background). A token slot (`tm:<scopes>`) takes the `tokenColors` rule
-that matches its scope stack below `source.lean4` best, matched by scope prefix as VS Code's
-TextMate matching does (the most specific selector wins, the later rule on a tie; the foreground
-and the font style separately); when no rule matches, the slot's generic fallbacks
-(`KeyRow.tokenAlt`) are tried in order. A key the theme leaves unset leaves the slot's colour at
-`.default`: the terminal then keeps its own colours, and the designer's owner probe still names
-the slot. A rule without a scope gives the editor's colours when `colors` has none.
+The colors come from the `colors` of the theme. An included file comes first, and the colors of
+the file that includes it win. These rules apply:
+
+* Each slot gets the colors of its keys (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`).
+* A color with alpha is blended with `ThemeVsCode.blend` over the surface of the slot. The surface
+  is the value of its `base` key, which is itself blended onto the editor background.
+* A token slot (`tm:<scopes>`) takes the `tokenColors` rule that best matches its scope stack below
+  `source.lean4`. The match is by scope prefix, as in the TextMate match of VS Code. The most
+  specific selector wins, and the later rule wins on a tie. The foreground and the font style are
+  matched separately. When no rule matches, IDEiL tries the generic fallbacks of the slot
+  (`KeyRow.tokenAlt`) in order.
+* A key that the theme leaves unset leaves the color of the slot at `.default`. The terminal then
+  keeps its own colors, and the owner probe of the designer still names the slot.
+* A rule without a scope gives the colors of the editor when `colors` has none.
 
 An `ideil` section (written by the export, ignored by VS Code) sets slot styles exactly
 (`ThemeSpec.parseStyle?`) and the corner radius.
 
-`ofTexts` is the whole import as a pure function of the file's text and the texts of the files it
-includes; `load` reads the files (with the limits above) and calls it. The result is the theme
-(complete: every slot listed, `.default` where unset), its mode and the counts
-(`ThemeImportReport`). The theme's name is the file's `name`, cleaned as the theme file cleans
-names (`ThemeFile.cleanName`), else the file's name.
+`ofTexts` is the full import, as a pure function of the text of the file and the texts of the
+files that it includes. `load` reads the files (with the limits above) and calls it. The result is
+the theme (complete: each slot listed, `.default` where unset), its mode and the counts
+(`ThemeImportReport`). The name of the theme is the `name` of the file, cleaned as the theme file
+cleans names (`ThemeFile.cleanName`). Else it is the name of the file.
 
 ## Export
 
-`exportText sp` is a VS Code colour theme file: `name`, `type` (`dark` or `light`, the mode of
-`sp`), `colors` (every plain key of the map, from the first slot in the map's order that sets it,
-sorted by key) and `tokenColors` (one rule per token scope stack, with its `fontStyle`). Where the
-VS Code keys cannot carry a slot exactly (two slots on one key with different colours, an alpha key,
-a slot without a key, `reverse`, a radius other than 6), the slot's style is written to the `ideil`
-section, so that importing the export gives back `sp` slot for slot, and a second export the same
-bytes. The colours stay the theme's author's.
+`exportText sp` is a VS Code color theme file. It has these parts:
+
+* `name`;
+* `type` (`dark` or `light`, the mode of `sp`);
+* `colors`: each plain key of the map, sorted by key. The value comes from the first slot in the
+  order of the map that sets the key.
+* `tokenColors`: one rule for each token scope stack, with its `fontStyle`.
+
+Sometimes the VS Code keys cannot carry a slot exactly. Examples are two slots on one key with
+different colors, an alpha key, a slot without a key, `reverse`, and a radius other than 6. Then
+IDEiL writes the style of the slot to the `ideil` section. Thus an import of the export gives back
+`sp` slot for slot, and a second export gives the same bytes. The colors stay those of the author
+of the theme.
 -/
 
 namespace Ideil.Project.ThemeImport
@@ -77,7 +88,7 @@ def maxIncludes : Nat := 4
 /-- The deepest nesting of arrays and objects read. -/
 def maxDepth : Nat := 64
 
-/-- The longest number read, in characters; a longer one, or one with an exponent, reads as `0`. -/
+/-- The longest number read, in characters. A longer one, or one with an exponent, reads as `0`. -/
 def maxNumber : Nat := 32
 
 /-- The longest `include` path read, in characters. -/
@@ -109,12 +120,12 @@ structure Scan where
   st : ScanState := .normal
   /-- A `/` seen outside strings, not yet known to start a comment. -/
   slash : Bool := false
-  /-- A `,` held back until the next character that is not space or a comment shows whether it
-  is a trailing comma. -/
+  /-- A `,` held back until the next character that is not space or a comment shows if it is a
+  trailing comma. -/
   comma : Bool := false
-  /-- The number being read, held back until it ends. -/
+  /-- The number that is read now, held back until it ends. -/
   num : String := ""
-  /-- The number being read has an exponent. -/
+  /-- The number that is read now has an exponent. -/
   numExp : Bool := false
   /-- The nesting depth of arrays and objects. -/
   depth : Nat := 0
@@ -131,7 +142,7 @@ def flushNum (s : Scan) : Scan :=
   let n := if s.numExp || s.num.length > maxNumber then "0" else s.num
   { s with out := s.out ++ n, num := "", numExp := false }
 
-/-- Whether `c` continues a number. -/
+/-- `c` continues a number. -/
 def numChar (c : Char) : Bool :=
   c.isDigit || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E'
 
@@ -178,9 +189,9 @@ def step (s : Scan) (c : Char) : Scan :=
 
 end Scan
 
-/-- The text of a JSON-with-comments file as plain JSON: comments and trailing commas out, long
-numbers and numbers with an exponent read as `0`; an error for an unclosed comment or nesting
-deeper than `maxDepth`. A leading byte order mark is skipped. -/
+/-- The text of a JSON-with-comments file as plain JSON. Comments and trailing commas are removed,
+and long numbers and numbers with an exponent read as `0`. The result is an error for an unclosed
+comment, or for nesting deeper than `maxDepth`. A byte order mark at the start is skipped. -/
 def strip (t : String) : Except String String :=
   let t := if t.startsWith "﻿" then (t.drop 1).toString else t
   let s := t.foldl Scan.step {}
@@ -191,8 +202,8 @@ def strip (t : String) : Except String String :=
   else if s.st == .block || s.st == .blockStar then .error "a comment is not closed"
   else .ok s.out
 
-/-- A message from outside (a parser's, a name from the file) as IDEiL shows it: without control,
-direction-changing or invisible characters, at most 120 characters. -/
+/-- A message from outside (that of a parser, a name from the file) as IDEiL shows it. It has no
+control, direction-changing or invisible characters, and at most 120 characters. -/
 def shown (m : String) : String :=
   let m := ThemeFile.cleanName m
   if m.length > 120 then (m.take 119).toString ++ "…" else m
@@ -206,8 +217,8 @@ def parse (t : String) : Except String Json := do
 
 /-! ### The theme file's contents -/
 
-/-- A colour as VS Code writes it, normalised: `#RRGGBB` or `#RRGGBBAA` in upper case (`#RGB`
-and `#RGBA` expanded); `none` for anything else. -/
+/-- A color as VS Code writes it, normalized: `#RRGGBB` or `#RRGGBBAA` in upper case (`#RGB` and
+`#RGBA` expanded). The result is `none` for anything else. -/
 def normHex? (v : String) : Option String :=
   match v.toList with
   | '#' :: cs =>
@@ -221,14 +232,14 @@ def normHex? (v : String) : Option String :=
 
 /-- One `tokenColors` rule. -/
 structure Rule where
-  /-- Its selectors, each a list of scopes (an ancestor first); empty for a rule without a scope,
-  which gives the editor's colours. -/
+  /-- Its selectors, each a list of scopes (an ancestor first). It is empty for a rule without a
+  scope, which gives the colors of the editor. -/
   sels : Array (Array String) := #[]
-  /-- The rule has a scope, though none of its selectors could be read. -/
+  /-- The rule has a scope, but IDEiL did not read any of its selectors. -/
   hasScope : Bool := false
-  /-- Its foreground, normalised (`normHex?`). -/
+  /-- Its foreground, normalized (`normHex?`). -/
   fg? : Option String := none
-  /-- Its background (a rule without a scope only), normalised. -/
+  /-- Its background (a rule without a scope only), normalized. -/
   bg? : Option String := none
   /-- Its font style, as written. -/
   fontStyle? : Option String := none
@@ -251,7 +262,7 @@ structure Doc where
   badRules : Nat := 0
   /-- The entries of `semanticTokenColors` (not read). -/
   semantic : Nat := 0
-  /-- The `ideil` section's slot styles: slot key and style text (`none`: not a string). -/
+  /-- The slot styles of the `ideil` section: slot key and style text (`none`: not a string). -/
   styles : Array (String × Option String) := #[]
   /-- The `ideil` section's corner radius, as written (`none`: absent). -/
   radius? : Option Json := none
@@ -303,7 +314,8 @@ def ruleOf? (j : Json) : Option Rule := do
   | some sc => some { sels := selectorsOf sc, hasScope := true, fg?, fontStyle? }
   | none => some { fg?, bg?, fontStyle? }
 
-/-- The contents of a theme file's JSON value; an error when it is not an object. -/
+/-- The contents of the JSON value of a theme file. The result is an error when it is not an object.
+-/
 def docOf (j : Json) : Except String Doc := do
   let .obj _ := j | .error "not a colour theme (the file is not a JSON object)"
   let colors := (entries j "colors").map fun (k, v) =>
@@ -323,9 +335,9 @@ def docOf (j : Json) : Except String Doc := do
 
 /-! ### Include paths -/
 
-/-- An `include` path `inc` written in a file at directory `dir` (relative to the theme's
-directory, `""` for the theme's own): the file's path relative to the theme's directory, or why it
-is refused (module doc). -/
+/-- An `include` path `inc` written in a file at directory `dir` (relative to the directory of the
+theme, `""` for the theme itself). The result is the path of the file relative to the directory of
+the theme. Else it is the reason why IDEiL refuses it (see the module doc). -/
 def resolveInclude (dir inc : String) : Except String String := do
   let what := s!"include \"{shown inc}\""
   if inc.isEmpty || inc.length > maxPath || inc.any ThemeFile.hostileChar || inc.contains '\\' then
@@ -341,9 +353,10 @@ def resolveInclude (dir inc : String) : Except String String := do
 def dirOf (rel : String) : String :=
   "/".intercalate ((rel.splitOn "/").dropLast)
 
-/-- The theme file `main` and its `include` chain, the theme file first: each included file's text
-comes from `fetch` with its path relative to the theme's directory (`resolveInclude`); refused
-past `maxIncludes` files and on a cycle. With the texts fetched, by path. -/
+/-- The theme file `main` and its `include` chain, the theme file first. The text of each included
+file comes from `fetch`, with its path relative to the directory of the theme (`resolveInclude`).
+IDEiL refuses a chain of more than `maxIncludes` files, and a cycle. The result also has the texts
+fetched, by path. -/
 def chain {m : Type → Type} [Monad m] (main : String)
     (fetch : String → ExceptT String m String) :
     ExceptT String m (Array Doc × Array (String × String)) := do
@@ -376,10 +389,10 @@ where
 
 /-- A theme's merged contents (an `include` chain merged, the base first). -/
 structure Merged where
-  /-- The colours by key, valid ones only. -/
+  /-- The colors by key, valid ones only. -/
   colors : Std.HashMap String String := {}
-  /-- Every `colors` entry (a later file's replacing an earlier file's key), with whether its value
-  is a colour. -/
+  /-- Each `colors` entry (the key of a later file replaces that of an earlier file), and if its
+  value is a color. -/
   keys : Std.HashMap String Bool := {}
   /-- The token rules, in order (an included file's first). -/
   rules : Array Rule := #[]
@@ -395,8 +408,8 @@ structure Merged where
   kind? : Option String := none
 deriving Inhabited
 
-/-- The chain merged: the base first, each later file's colours and styles winning, rules in
-order. -/
+/-- The chain merged. The base comes first, the colors and styles of each later file win, and the
+rules stay in order. -/
 def merge (docs : Array Doc) : Merged :=
   docs.reverse.foldl (init := {}) fun m d =>
     let m := d.colors.foldl (init := m) fun m (k, v?) =>
@@ -408,12 +421,13 @@ def merge (docs : Array Doc) : Merged :=
              radius? := d.radius?.orElse fun _ => m.radius?,
              name? := d.name?.orElse fun _ => m.name?, kind? := d.kind?.orElse fun _ => m.kind? }
 
-/-- Whether scope `sc` is selector part `sel` or lies below it. -/
+/-- Scope `sc` is the selector part `sel`, or is below it. -/
 def scopeMatches (sel sc : String) : Bool := sc == sel || sc.startsWith (sel ++ ".")
 
-/-- The specificity of selector `parts` on scope stack `stack` (the innermost scope last): the
-depth of its last part and the number of ancestor parts; `none` when it does not match (its last
-part must match the innermost scope, its other parts ancestors in order). -/
+/-- The specificity of selector `parts` on scope stack `stack` (the innermost scope last). It is the
+depth of its last part and the number of ancestor parts. The result is `none` when it does not
+match. Its last part must match the innermost scope, and its other parts must match ancestors in
+order. -/
 def specificity? (parts stack : Array String) : Option (Nat × Nat) := Id.run do
   let some last := parts.back? | return none
   let some inner := stack.back? | return none
@@ -430,8 +444,9 @@ def specificity? (parts stack : Array String) : Option (Nat × Nat) := Id.run do
     if !found then return none
   return some ((last.splitOn ".").length, parts.size - 1)
 
-/-- The rules' winning foreground and font style for scope stack `stack`, each with the index of
-the rule it came from: the matching selector of greatest specificity, the later rule on a tie. -/
+/-- The winning foreground and font style of the rules for scope stack `stack`, each with the index
+of the rule that it came from. The winner is the matching selector of greatest specificity, and the
+later rule on a tie. -/
 def tokenOf (rules : Array Rule) (stack : Array String) :
     Option (String × Nat) × Option (String × Nat) := Id.run do
   let mut fg : Option (String × Nat × (Nat × Nat)) := none
@@ -447,7 +462,7 @@ def tokenOf (rules : Array Rule) (stack : Array String) :
         if fs.all fun (_, _, b) => better sp b then fs := some (f, i, sp)
   return (fg.map fun (c, i, _) => (c, i), fs.map fun (f, i, _) => (f, i))
 
-/-- The colour of `#RRGGBB` (`.default` for anything else). -/
+/-- The color of `#RRGGBB` (`.default` for anything else). -/
 def colorOfHex (h : String) : Color :=
   match ThemeSpec.hexBytes? h with
   | some #[x, y, z] => .rgb x.toUInt8 y.toUInt8 z.toUInt8
@@ -465,7 +480,7 @@ def modeOf (kind? : Option String) (editorBg? : Option String) : ThemeRules.Them
 
 /-- What the mapping read: the theme, its mode and the counts of the entries used. -/
 structure Mapped where
-  /-- The theme (complete; `.default` where the file sets nothing). -/
+  /-- The theme (complete, with `.default` where the file sets nothing). -/
   spec : ThemeSpec
   /-- Its mode. -/
   mode : ThemeRules.ThemeMode
@@ -473,11 +488,12 @@ structure Mapped where
   read : Nat
   /-- The entries it did not use. -/
   ignored : Nat
-  /-- The slots that got a colour. -/
+  /-- The slots that got a color. -/
   slotsSet : Nat
 
-/-- The surface key `k`'s value blended onto the editor background `ebg`, through VS Code's own
-fallbacks (`ThemeVsCode.nullFallbacks`) when the theme has none; `ebg` when nothing is found. -/
+/-- The value of the surface key `k`, blended onto the editor background `ebg`. When the theme has
+no value, IDEiL uses the fallbacks of VS Code itself (`ThemeVsCode.nullFallbacks`). The result is
+`ebg` when nothing is found. -/
 def baseOf (plain : String → Option String) (ebg k : String) : Nat → String
   | 0 => ebg
   | fuel + 1 =>
@@ -489,7 +505,7 @@ def baseOf (plain : String → Option String) (ebg k : String) : Nat → String
       | none => ebg
 
 /-- The winning foreground and font style of the first of the scope stacks `stacks` (each below
-`source.lean4`) that any rule matches. -/
+`source.lean4`) that a rule matches. -/
 def tokenFor (rules : Array Rule) (stacks : Array String) :
     Option (String × Nat) × Option (String × Nat) := Id.run do
   for st in stacks do
@@ -498,8 +514,8 @@ def tokenFor (rules : Array Rule) (stacks : Array String) :
     if r.1.isSome || r.2.isSome then return r
   return (none, none)
 
-/-- The colour key a mapping key reads (`lean4:<k>` and `alpha:<k>:<AA>` read `<k>`); `none` for
-none and for a token key. -/
+/-- The color key that a mapping key reads (`lean4:<k>` and `alpha:<k>:<AA>` read `<k>`). The result
+is `none` for none, and for a token key. -/
 def colorKey? (k : String) : Option String :=
   if k.isEmpty || k.startsWith "tm:" then none
   else if k.startsWith "alpha:" then (k.splitOn ":")[1]?
@@ -585,10 +601,14 @@ def mapTheme (m : Merged) (name : String) : Mapped := Id.run do
     (m.styles.size + (if m.radius?.isSome then 1 else 0) - goodAll)
   return { spec := sp, mode, read, ignored, slotsSet := set }
 
-/-- The import as a pure function: the theme file's text `main`, the texts of the files it
-includes by their paths relative to its directory (`incs`), and its file name `file` (for the
-counts and a theme without a name); the theme, its mode and the counts, or why the file cannot be
-read (module doc). -/
+/-- The import as a pure function. The inputs are these:
+
+* the text `main` of the theme file;
+* the texts of the files that it includes, by their paths relative to its directory (`incs`);
+* its file name `file` (for the counts and a theme without a name).
+
+The result is the theme, its mode and the counts, or the reason why the file cannot be read (see
+the module doc). -/
 def ofTexts (main : String) (incs : Array (String × String) := #[]) (file : String := "") :
     Except String (ThemeSpec × ThemeRules.ThemeMode × ThemeImportReport) := do
   let fetch (rel : String) : ExceptT String Id String :=
@@ -609,9 +629,9 @@ def ofTexts (main : String) (incs : Array (String × String) := #[]) (file : Str
 
 /-! ### Reading the files -/
 
-/-- The text of the file `p` (`Ideil.Rt.IO.readUser`: opened without blocking, read only when it
-is a regular file): an error when it is not a plain file, is larger than `maxFileBytes` (nothing
-past the limit is read) or is not UTF-8. -/
+/-- The text of the file `p` (`Ideil.Rt.IO.readUser`: opened without blocking, read only when it is
+a regular file). The result is an error when it is not a plain file, is larger than `maxFileBytes`,
+or is not UTF-8. IDEiL reads nothing past the limit. -/
 def readCapped (p : System.FilePath) : IO (Except String String) := do
   match ← Ideil.Rt.IO.readUser p maxFileBytes with
   | .absent | .refused (.failed _) | .refused .badLink => return .error "it cannot be read"
@@ -622,8 +642,9 @@ def readCapped (p : System.FilePath) : IO (Except String String) := do
     | some t => return .ok t
     | none => return .error "it is not UTF-8 text"
 
-/-- The text of the included file `rel` (relative to the theme's directory `dir`): refused when a
-component of its path is a link (none is followed) or it cannot be read (`readCapped`). -/
+/-- The text of the included file `rel` (relative to the directory `dir` of the theme). IDEiL
+refuses it when a component of its path is a link (it follows none), or when it cannot be read
+(`readCapped`). -/
 def readInclude (dir : System.FilePath) (rel : String) : IO (Except String String) := do
   let comps := rel.splitOn "/"
   let mut p := dir
@@ -638,8 +659,8 @@ def readInclude (dir : System.FilePath) (rel : String) : IO (Except String Strin
   | .ok t => return .ok t
   | .error e => return .error s!"include \"{shown rel}\": {e}"
 
-/-- Import the VS Code colour theme file `p` and the files it includes (module doc); the theme,
-its mode and the counts, or why it cannot be imported. -/
+/-- Imports the VS Code color theme file `p` and the files that it includes (see the module doc).
+The result is the theme, its mode and the counts, or the reason why it cannot be imported. -/
 def load (p : System.FilePath) :
     IO (Except String (ThemeSpec × ThemeRules.ThemeMode × ThemeImportReport)) := do
   let main ← match ← readCapped p with
@@ -654,7 +675,8 @@ def load (p : System.FilePath) :
 
 /-! ### Export -/
 
-/-- `#RRGGBB` of a colour (the 16 and 256 colours as xterm draws them); `none` for `.default`. -/
+/-- `#RRGGBB` of a color (the 16 and 256 colors as xterm draws them). The result is `none` for
+`.default`. -/
 def hexOfColor (c : Color) : Option String :=
   let h (x : Nat × Nat × Nat) := Ideil.Core.Hex.rgbHexUpper x.1 x.2.1 x.2.2
   match c with
@@ -674,7 +696,7 @@ structure TokenOut where
   fontStyle : String
 deriving BEq, Inhabited
 
-/-- What the export writes before its `ideil` section: the colours by key and the token rules. -/
+/-- What the export writes before its `ideil` section: the colors by key and the token rules. -/
 def vsCodePart (sp : ThemeSpec) : Array (String × String) × Array TokenOut := Id.run do
   let sp := sp.complete
   let mut colors : Std.HashMap String String := {}
@@ -712,7 +734,7 @@ def mergedOf (sp : ThemeSpec) (colors : Array (String × String)) (toks : Array 
     name? := some sp.name,
     kind? := some (if ThemeRules.ThemeMode.light == modeOfSpec sp then "light" else "dark") }
 where
-  /-- The mode of a spec: light when its editor background is an explicit light colour. -/
+  /-- The mode of a spec: light when its editor background is an explicit light color. -/
   modeOfSpec (sp : ThemeSpec) : ThemeRules.ThemeMode :=
     match (sp.get .editor).bg with
     | .rgb r g b => if r.toNat + g.toNat + b.toNat > 384 then .light else .dark
@@ -730,7 +752,8 @@ def ideilStyles (sp : ThemeSpec) : Array (ThemeSlot × Style) :=
 /-- A JSON string literal. -/
 def jstr (s : String) : String := Lean.Json.renderString s
 
-/-- The VS Code colour theme file of `sp` (module doc): deterministic, two-space indented. -/
+/-- The VS Code color theme file of `sp` (see the module doc), deterministic and indented with two
+spaces. -/
 def exportText (sp : ThemeSpec) : String := Id.run do
   let sp := sp.complete
   let (colors, toks) := vsCodePart sp
@@ -769,22 +792,27 @@ def exportText (sp : ThemeSpec) : String := Id.run do
 
 /-- What an export to a path did (`save`). -/
 inductive ExportResult where
-  /-- The file was written; the message to show. -/
+  /-- The file was written. The value is the message to show. -/
   | written (msg : String)
-  /-- Nothing was written; the message says why. -/
+  /-- Nothing was written. The message gives the reason. -/
   | refused (msg : String)
-  /-- A colour theme is already at the path (`link`: the path is a symbolic link to one): nothing
-  was written, the user is asked first (`save` again with `replace`). -/
+  /-- A color theme is already at the path (`link`: the path is a symbolic link to one). Nothing was
+  written, and IDEiL asks the user first (`save` again with `replace`). -/
   | ask (link : Bool)
   deriving Repr, BEq, Inhabited
 
-/-- Write the export of `sp` to `p`: refused when `p` does not end in `.json`, is the theme file
-in use (`ThemeFile.path`), or is an existing file that is not a colour theme (a file is replaced
-only when it is one already, and only with `replace`: else `ask`). The text is written to a fresh
-temporary file beside `p`, flushed and renamed over it (`Rt.IO.writeDurable`), so a failed write
-leaves the old file whole, and a symbolic link at `p` is replaced by the new file while the file
-it points to is left as it is. A path that was free is taken only while it still is (an exclusive
-rename): a file made there meanwhile is never replaced. -/
+/-- Writes the export of `sp` to `p`. IDEiL refuses it in these cases:
+
+* `p` does not end in `.json`;
+* `p` is the theme file in use (`ThemeFile.path`);
+* `p` is an existing file that is not a color theme.
+
+IDEiL replaces a file only when it is a color theme already, and only with `replace`. Else the
+result is `ask`. The text is written to a new temporary file next to `p`, flushed and renamed over
+it (`Rt.IO.writeDurable`). Thus a failed write leaves the old file complete. A symbolic link at
+`p` is replaced by the new file, and the file that it refers to stays as it is. IDEiL takes a path
+that was free only if it is still free (an exclusive rename). Thus it never replaces a file that was
+put there in the meantime. -/
 def save (sp : ThemeSpec) (p : System.FilePath) (replace : Bool := false) : IO ExportResult := do
   let name := p.fileName.getD p.toString
   if !p.toString.endsWith ".json" then

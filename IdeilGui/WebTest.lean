@@ -7,32 +7,35 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Scripted page actions and queries
 
 The `web <id> <verb> [arg]` and `expect page <id> <query> …` steps of a GUI script
-(`IdeilGui.Script`, `docs/QA-GUI.md`) act inside a web tab's page without real input: each is a
-JavaScript expression evaluated in the tab's `WKWebView` (`c/ideil_gui_webtest.m`), or a native
-verb (`@win`, `@find`, `@button:<title>`, `@close`) that acts on the view's window. Pure, so the
-stub tests pin the scripts. A page action's answer is traced (`web … evalr`); a query's answer is
-what `expect page` compares (`IdeilGui.Probe`).
+(`IdeilGui.Script`, `docs/QA-GUI.md`) act inside the page of a web tab without real input. Each is
+a JavaScript expression evaluated in the `WKWebView` of the tab (`c/ideil_gui_webtest.m`). Else it
+is a native verb (`@win`, `@find`, `@button:<title>`, `@close`) that acts on the window of the
+view. The module is pure, so the stub tests fix the scripts. The answer of a page action is traced
+(`web … evalr`). The answer of a query is what `expect page` compares (`IdeilGui.Probe`).
 
 Actions (`action`), each with what it does and what it answers:
 
-* `click <css>`: scrolls the first match into view and clicks it (a link navigates: `lean:` links
-  become IDEiL jumps); `clicked <tag>` / `missing`. The step stands for the user's press: the
-  script sends IDEiL a press in the page with it (`pressVerb`), which is what lets a page's
-  `lean:` link or link to another site act (`Ideil.UI.WebGate`); `eval` is a page script and
-  sends none.
-* `clicktext <text>`: the same for the first visible link / button / summary / label whose text
+* `click <css>`: scrolls the first match into view and clicks it (a link navigates, and `lean:`
+  links become IDEiL jumps). It answers `clicked <tag>` or `missing`. The step stands for the
+  press of the user. With it, the script sends IDEiL a press in the page (`pressVerb`). This lets a
+  `lean:` link of a page, or a link to a different site, act (`Ideil.UI.WebGate`). `eval` is a
+  page script, and sends none.
+* `clicktext <text>`: the same for the first visible link, button, summary or label whose text
   contains `<text>`.
-* `type <text>`: appends to the focused field (else the find bar's input) and fires `input`; the
-  field's value.
-* `key <Enter|S-Enter|Esc>`: a `keydown` on the focused field (else the find bar's input); `key`.
-* `scroll <y>`: `scrollTo(0, y)`; the new `scrollY`.
-* `eval <js>`: any expression; its value.
-* `find`: the in-page find bar, as Cmd-F on the focused page (`c/ideil_gui_webfind.m`); `find`.
-* `button <title>`: presses the detached window's strip button (`◀ ▶ ⟳ Lean Dock`); `pressed`.
-* `close`: the detached window's close button; `closed`.
+* `type <text>`: adds to the focused field (else the input of the find bar) and fires `input`. It
+  answers the value of the field.
+* `key <Enter|S-Enter|Esc>`: a `keydown` on the focused field (else the input of the find bar).
+  It answers `key`.
+* `scroll <y>`: `scrollTo(0, y)`. It answers the new `scrollY`.
+* `eval <js>`: any expression. It answers its value.
+* `find`: the in-page find bar, as Cmd-F on the focused page (`c/ideil_gui_webfind.m`). It answers
+  `find`.
+* `button <title>`: presses the strip button of the detached window (`◀ ▶ ⟳ Lean Dock`). It answers
+  `pressed`.
+* `close`: the close button of the detached window. It answers `closed`.
 
-Queries (`query`): `url`, `title`, `scrolly`, `win`, `findcount` (the find bar's `n of m`),
-`text <css>` (the first match's text), `count <css>`, `attr <name> <css>`, `js <expr>`.
+Queries (`query`): `url`, `title`, `scrolly`, `win`, `findcount` (the `n of m` of the find bar),
+`text <css>` (the text of the first match), `count <css>`, `attr <name> <css>`, `js <expr>`.
 -/
 
 namespace IdeilGui.WebTest
@@ -54,10 +57,11 @@ def fieldJs : String :=
   "var d=document,e=d.activeElement;\
     if(!e||e===d.body){var b=d.getElementById('ideil-find');e=b?b.querySelector('input'):null}"
 
-/-- Whether a `web` verb stands for a press of the user's in the page (`click`, `clicktext`). -/
+/-- A `web` verb stands for a press of the user in the page (`click`, `clicktext`). -/
 def pressVerb (verb : String) : Bool := verb == "click" || verb == "clicktext"
 
-/-- The JavaScript (or native `@verb`) of a `web` action; `none` for an unknown verb. -/
+/-- The JavaScript (or native `@verb`) of a `web` action. The result is `none` for an unknown verb.
+-/
 def action (verb arg : String) : Option String :=
   match verb with
   | "click" =>
@@ -89,8 +93,8 @@ def action (verb arg : String) : Option String :=
   | "close" => some "@close"
   | _ => none
 
-/-- The JavaScript (or native `@win`) of an `expect page` query (`words` after the tab id); `none`
-for an unknown one. -/
+/-- The JavaScript (or native `@win`) of an `expect page` query (`words` after the tab id). The
+result is `none` for an unknown query. -/
 def query (words : List String) : Option String :=
   match words with
   | ["url"] => some <| wrap "return location.href"

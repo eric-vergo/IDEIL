@@ -97,8 +97,8 @@ modules, with the title of each module's docstring:
   builds
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
 * {ref "api-Ideil.Project.Document"}[`Ideil.Project.Document`] — Documents on disk: load and save
-* {ref "api-Ideil.Project.ElanToolchain"}[`Ideil.Project.ElanToolchain`] — The toolchain elan would
-  use for a folder
+* {ref "api-Ideil.Project.ElanToolchain"}[`Ideil.Project.ElanToolchain`] — The toolchain that elan
+  uses for a folder
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
@@ -107,7 +107,7 @@ modules, with the title of each module's docstring:
   built modules
 * {ref "api-Ideil.Project.JsonCap"}[`Ideil.Project.JsonCap`] — JSON read from a project
 * {ref "api-Ideil.Project.Library"}[`Ideil.Project.Library`] — The Library on disk: its folder, the
-  catalogue, Get, Update and Remove
+  catalog, Get, Update and Remove
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.Scaffold"}[`Ideil.Project.Scaffold`] — Blueprint: Create from Code
@@ -125,7 +125,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.TexMacros"}[`Ideil.Project.TexMacros`] — A project's own TeX macros, for
   the editor's formulas
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
-* {ref "api-Ideil.Project.ThemeImport"}[`Ideil.Project.ThemeImport`] — VS Code colour themes: import
+* {ref "api-Ideil.Project.ThemeImport"}[`Ideil.Project.ThemeImport`] — VS Code color themes: import
   and export
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open

@@ -11,11 +11,11 @@ import IdeilGui.MaskStore
 /-!
 # Scripted GUI runs
 
-Scripts drive the real window (and the stub tests) through steps instead of real input:
-`IDEIL_GUI_SCRIPT=<file>` (or `IDEIL_GUI_DEMO=1`), plus the timers `IDEIL_GUI_SHOT` (one shot
-after `IDEIL_GUI_SHOT_MS`) and `IDEIL_GUI_QUIT_MS` (close after that long). These are test hooks:
-only the test build reads them (`Ideil.Rt.TestHooks`; the product runs no script). A script is
-one step per line (`docs/QA-GUI.md`):
+Scripts drive the real window (and the stub tests) through steps instead of real input. The
+script comes from `IDEIL_GUI_SCRIPT=<file>` (or `IDEIL_GUI_DEMO=1`). The timers are
+`IDEIL_GUI_SHOT` (one shot after `IDEIL_GUI_SHOT_MS`) and `IDEIL_GUI_QUIT_MS` (close after that
+time). These are test hooks. Only the test build reads them (`Ideil.Rt.TestHooks`), and the product
+runs no script. A script has one step on each line (`docs/QA-GUI.md`):
 
 ```
 # comment
@@ -52,14 +52,15 @@ appearance light|dark the system appearance the app reads from now on (simulated
                       app: the system's setting is never touched)
 ```
 
-`parse` is pure. `wrap` is a `Backend` wrapper that injects the steps' events at the right frames
-(each frame runs steps until a `wait` that has not elapsed, a `shot`, a `resize` or a `quit`), so
-the stub tests run the same code as `ideil-gui`. A `shot` waits for a frame in which no script
-event was injected, so the PNG shows the effect of the steps before it. Real input still flows.
+`parse` is pure. `wrap` is a `Backend` wrapper that injects the events of the steps at the correct
+frames. Each frame runs steps until a `wait` that is not complete, a `shot`, a `resize` or a
+`quit`. Thus the stub tests run the same code as `ideil-gui`. A `shot` waits for a frame in which
+no script event was injected, so the PNG shows the effect of the steps before it. Real input still
+flows.
 
 ## References
 
-* `docs/QA-GUI.md`: writing and running GUI scripts.
+* `docs/QA-GUI.md`: how to write and run GUI scripts.
 * `docs/design/testing.md`: the `expect`, `probe` and `web` steps.
 -/
 
@@ -71,14 +72,14 @@ open Ideil.Term
 inductive Step
   /-- `wait <ms>`: the next steps run `ms` milliseconds later. -/
   | wait (ms : Nat)
-  /-- `idle <ms>`: as `wait`, and no frames are asked for while it runs, so the loop idles as it
+  /-- `idle <ms>`: as `wait`, but no frames are asked for when it runs. Thus the loop idles as it
   does without a script (idle CPU is measured inside such a step). -/
   | idle (ms : Nat)
   /-- `key`, `type` and `mouse` lines: events delivered in one frame. -/
   | input (evs : Array Event)
   /-- `move <col> <row>`: pointer motion to a cell (the pointer stays there for hover). -/
   | move (col row : Nat)
-  /-- `resize <cols> <rows>`: the window to that many cells; the grid is kept from then on. -/
+  /-- `resize <cols> <rows>`: the window to that many cells. The grid is kept after that. -/
   | resize (cols rows : Nat)
   /-- `resize <w> <h> pt`: the window in points (the reference state's 1440 × 900). -/
   | resizePt (w h : Nat)
@@ -86,17 +87,18 @@ inductive Step
   | shot (path : String)
   /-- `quit`: the close button. -/
   | quit
-  /-- Wait at most `ms` until probe `key` satisfies `op pat` (`holds`); the run fails otherwise. -/
+  /-- Waits at most `ms` until probe `key` satisfies `op pat` (`holds`). Else the run fails. -/
   | expect (ms : Nat) (key op pat : String)
   /-- Print probe `key`'s value on stderr. -/
   | probe (key : String)
-  /-- Run `js` (`WebTest.action`; `label` is the step's text) in web tab `id`'s page. -/
+  /-- Runs `js` (`WebTest.action`; `label` is the text of the step) in the page of web tab `id`. -/
   | web (id : Nat) (js label : String)
-  /-- `web <id> flood <n> <link>`: queue `n` lines a page's script can cause in bulk for web tab
-  `id`, then a press in its page and a jump to `link`, in one call (`Driver.flood`). -/
+  /--  `web <id> flood <n> <link>`: queues items for web tab `id` in one call (`Driver.flood`).
+  These are `n` lines that the script of a page can cause in bulk, then a press in its page and a
+  jump to `link`. -/
   | flood (id n : Nat) (link : String)
-  /-- `appearance light|dark`: from now on the run reads that system appearance (the app's own
-  read of it, simulated; the system's setting is never touched). -/
+  /-- `appearance light|dark`: after this step, the run reads that system appearance. The read of
+  the app is simulated, and the setting of the system is never touched. -/
   | appearance (light : Bool)
   /-- `masks <n> <w> <h>`: `n` blank masks of `w × h` pixels put into the backend's mask store
   (`Backend.memPut`), each under a key of its own. -/
@@ -113,7 +115,7 @@ def holds (op value pat : String) : Bool :=
   | "!=" => value.trimAscii.toString != pat.trimAscii.toString
   | _ => false
 
-/-- The operators an `expect` line may use. -/
+/-- The operators that an `expect` line can use. -/
 def expectOps : List String := ["~", "!~", "=", "!="]
 
 /-- Key names without modifiers: the `tests/pty/harness_py.py` `KEYS` names (without `<>`). -/
@@ -137,11 +139,13 @@ def baseKey : String → Option Key
     | 'F' :: ds => ((String.ofList ds).toNat?.filter (fun n => 1 ≤ n && n ≤ 24)).map Key.fn
     | _ => none
 
-/-- A key name with `C-` / `S-` / `A-` / `s-` (Cmd) prefixes (any order, `<…>` optional) as the
-event the raylib decoder (`IdeilGui.Keys.decodeEvents`) produces for that key: Ctrl+letter is
-`.ctrl c` with `ctrl` set (an upper-case letter adds Shift), Ctrl+Home/End are
-`ctrlHome`/`ctrlEnd`, Ctrl+Space/Slash/`]` are `.ctrl c`, other Ctrl+symbol keys stay
-characters. -/
+/-- A key name with `C-`, `S-`, `A-` or `s-` (Cmd) prefixes (any order, `<…>` optional). The result
+is the event that the raylib decoder (`IdeilGui.Keys.decodeEvents`) gives for that key:
+
+* Ctrl+letter is `.ctrl c` with `ctrl` set (an upper-case letter adds Shift);
+* Ctrl+Home and Ctrl+End are `ctrlHome` and `ctrlEnd`;
+* Ctrl+Space, Ctrl+Slash and Ctrl+`]` are `.ctrl c`;
+* other Ctrl+symbol keys stay characters. -/
 def keyEvent (name : String) : Option Event :=
   let cs := name.toList
   let cs := if cs.head? == some '<' && cs.getLast? == some '>' && cs.length > 2 then
@@ -181,10 +185,12 @@ def int? (s : String) : Option Int :=
   | '-' :: ds => (String.ofList ds).toNat?.map fun n => -(n : Int)
   | _ => s.toNat?.map Int.ofNat
 
-/-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
-releases between; `click` a press and its release in the same frame (a double / triple click:
-the shell counts clicks by time and cell); `wheel`'s count is signed (positive: down, negative:
-up, default 1). -/
+/-- `mouse <kind> <col> <row> [button] [count]`:
+
+* `press` with count `n` is `n` presses, with releases between them;
+* `click` is a press and its release in the same frame. For a double or triple click, the shell
+  counts clicks by time and cell.
+* the count of `wheel` is signed (positive: down, negative: up, default 1). -/
 def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") :
     Except String (Array Event) := do
   let mut button : Option MouseButton := none
@@ -226,7 +232,7 @@ def menuEvent (menu item : String) : Except String Event :=
     | some c => pure (.app (.command c))
     | none => throw s!"unknown item '{item}' in menu '{menu}'"
 
-/-- One line; `none` for blank lines and comments. -/
+/-- One line. The result is `none` for blank lines and comments. -/
 def parseLine (line : String) : Except String (Option Step) := do
   let t := line.trimAscii.toString
   if t.isEmpty || t.startsWith "#" then return none
@@ -299,7 +305,7 @@ def parseLine (line : String) : Except String (Option Step) := do
     | none => throw s!"unknown web verb '{verb}'"
   | _ => throw s!"bad step '{t}'"
 
-/-- A whole script; errors name the 1-based line. -/
+/-- A full script. Errors name the 1-based line. -/
 def parse (text : String) : Except String (Array Step) := do
   let mut out := #[]
   let mut n := 0
@@ -321,12 +327,12 @@ def parse (text : String) : Except String (Array Step) := do
     | .error e => throw s!"line {n}: {e}"
   return out
 
-/-- What the wrapper needs from the real backend beyond `Backend`. -/
+/-- What the wrapper uses from the real backend, other than `Backend`. -/
 structure Driver where
   /-- Request a PNG of the current frame. -/
   shot : String → IO Unit := fun _ => pure ()
-  /-- `true`: `shot` is called before the inner `endFrame` (raylib's full-window shot is taken
-  in `endFrame`); `false`: after it (the canvas shot). -/
+  /-- `true`: `shot` is called before the inner `endFrame` (raylib takes its full-window shot in
+  `endFrame`). `false`: after it (the canvas shot). -/
   shotBeforeEnd : Bool := true
   /-- Resize the window to `cols × rows` cells. -/
   resize : Nat → Nat → IO Unit := fun _ _ => pure ()
@@ -334,36 +340,39 @@ structure Driver where
   resizePt : Nat → Nat → IO Unit := fun _ _ => pure ()
   /-- The clock for `wait` and the env timers (tests pass a fake one). -/
   now : IO Nat := IO.monoMsNow
-  /-- `(path, line)`: write `line` to `path` whenever it changes (the geometry file for
-  `scripts/mac-drive.sh cell`); the file is removed at shutdown. -/
+  /-- `(path, line)`: writes `line` to `path` each time it changes (the geometry file for
+  `scripts/mac-drive.sh cell`). The file is removed at shutdown. -/
   geometry : Option (String × IO String) := none
   /-- A probe's value (`IdeilGui.Probe.probe`). -/
   probe : String → IO String := fun _ => pure ""
   /-- Run a page action (`WebTest.action`) in web tab `id`, its answer tagged `tag`. -/
   web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
-  /-- Queue `n` bulk lines for web tab `id`, then a press and a jump to `link`, in one call to the
-  native web queue (the test build's `ideil_gui_webview_flood`). -/
+  /-- Queues `n` bulk lines for web tab `id`, then a press and a jump to `link`. This is one call to
+  the native web queue (the `ideil_gui_webview_flood` of the test build). -/
   flood : (id n : Nat) → (link : String) → IO Unit := fun _ _ _ => pure ()
-  /-- A failed `expect` exits the process (code 3) instead of throwing (the real app). -/
+  /-- A failed `expect` exits the process (code 3) and does not throw (the real app). -/
   exitOnFail : Bool := false
   /-- Run before the process exits on a failed `expect` (the backend's per-process files). -/
   atExit : IO Unit := pure ()
   /-- A new `expect` step or a page action begins (page answers asked before are stale). -/
   stepBegins : IO Unit := pure ()
 
-/-- How many frames apart the quit's confirmation is pressed again while the app still runs. -/
+/-- The number of frames between presses of the confirmation of the quit, when the app still runs.
+-/
 def reconfirmFrames : Nat := 30
 
 /-- How often the quit's confirmation is pressed at most. -/
 def reconfirmTimes : Nat := 10
 
-/-- Wrap `b`: run `steps`; also `shotEnv = some (png, ms)` takes one shot after
-`ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
-pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
-dirty-buffer question), as a user would, and again every `reconfirmFrames` frames while it runs (at
-most `reconfirmTimes` times: a question that came after the first). The quit key ends every dialog
-(`State.keyEvent`: one without an answer for it closes unanswered and the app quits), so a `quit`
-step with a dialog open ends the run. -/
+/-- Wraps `b` and runs `steps`. Also, `shotEnv = some (png, ms)` takes one shot after `ms`, and
+`quitMs > 0` presses the close button after `quitMs`.
+
+The script or the timer can press a close when the app still runs. Then the wrapper confirms it
+with Ctrl-Q `confirmFrames` frames later (the dirty-buffer question), as a user does. It confirms
+again every `reconfirmFrames` frames when the app runs, at most `reconfirmTimes` times (for a
+question that came after the first). The quit key ends each dialog (`State.keyEvent`). A dialog
+without an answer for it closes unanswered, and the app quits. Thus a `quit` step with a dialog open
+ends the run. -/
 def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
     (shotEnv : Option (String × Nat) := none)
     (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
@@ -520,11 +529,15 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
         try IO.FS.removeFile path catch _ => pure ()
       b.shutdown }
 
-/-- `IDEIL_GUI_DEMO=1`: type a comment at the end of the file with `\alpha` in it (the
-abbreviation turns it into `α`), put the cursor in the proof, open the infoview (F9), hide and
-show the file tree (Ctrl-B twice), open the command palette (F1) and close it (Esc), zoom in and
-out again (Cmd-=, Cmd--: the font atlas is rebuilt twice, the layout ends as it started;
-Control-minus is Go Back on macOS). -/
+/-- `IDEIL_GUI_DEMO=1` does these steps:
+
+1. It types a comment at the end of the file with `\alpha` in it (the abbreviation changes it
+   into `α`).
+2. It puts the cursor in the proof, and opens the infoview (F9).
+3. It hides and shows the file tree (Ctrl-B two times).
+4. It opens the command palette (F1) and closes it (Esc).
+5. It zooms in and out again (Cmd-=, Cmd--). The font atlas is built again two times, and the
+   layout ends as it started. Control-minus is Go Back on macOS. -/
 def demo : String := "# the built-in demonstration (IdeilGui/Script.lean)
 wait 500
 key C-End
@@ -542,9 +555,10 @@ key s-=
 key s--
 "
 
-/-- The steps of the test build's hooks: the `guiScript` hook's file (`IDEIL_GUI_SCRIPT`; a parse
-error is thrown, so the app exits non-zero), else `demo` with the `guiDemo` hook, else none.
-Always none in the product (`Ideil.Rt.TestHooks`). -/
+/-- The steps of the hooks of the test build. These are the file of the `guiScript` hook
+(`IDEIL_GUI_SCRIPT`), else `demo` with the `guiDemo` hook, else none. A parse error is thrown, so
+the app exits with a code that is not zero. It is always none in the product
+(`Ideil.Rt.TestHooks`). -/
 def fromEnv : IO (Array Step) := do
   if let some f ← Ideil.Rt.TestHooks.get .guiScript then
     match parse (← IO.FS.readFile f) with

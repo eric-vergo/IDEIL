@@ -31,8 +31,8 @@ have no signatures here, only their docstrings.
 {apiSource "Main.lean" 1}
 
 ```apiMarkdown
-The root of the terminal editor that the suites run (`lake build ideil`): `Ideil.Cli.main` with
-the test hooks installed first (`Ideil.Rt.TestBuild`). The product is `ProductMain.lean`.
+The root of the terminal editor that the suites run (`lake build ideil`). It is `Ideil.Cli.main`,
+with the test hooks installed first (`Ideil.Rt.TestBuild`). The product is `ProductMain.lean`.
 ```
 
 # Usage
@@ -63,5 +63,5 @@ tag := "api-Main-defs"
 ```apiMarkdown
 **`main`** (def)
 
-Install the test hooks, then run the terminal editor.
+Installs the test hooks, then runs the terminal editor.
 ```

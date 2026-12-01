@@ -5,27 +5,32 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Std.Data.HashMap
 
 /-!
-# The mask store, modelled
+# The mask store, modeled
 
-Pure (but for `last`). The GUI keeps the formulas' path masks in a store in C
-(`c/ideil_gui_imgmem.c`): a mask is put under its key, the least recently used masks are evicted
-while the store would hold more than `capBytes` bytes or `entries` masks, and a mask larger than
-`maskMaxBytes` (or without pixels, or with a key longer than `keyMax` bytes) is refused. This is
-that store as a Lean model read off the C source; the stub backend keeps its masks in it, so the
-suites see eviction as the app does, and the sizes are checked against the C file's `#define`s
-(`NENT`, `CAP`, `MASKMAX`).
+Pure (other than `last`). The GUI keeps the path masks of the formulas in a store in C
+(`c/ideil_gui_imgmem.c`). These are the rules of that store:
+
+* a mask is put under its key;
+* the least recently used masks are evicted when the store holds more than `capBytes` bytes or
+  `entries` masks;
+* a mask larger than `maskMaxBytes` is refused, and so is a mask without pixels or with a key
+  longer than `keyMax` bytes.
+
+This module is that store as a Lean model, read off the C source. The stub backend keeps its masks
+in it, so the suites see eviction as the app does. The sizes are checked against the `#define`s of
+the C file (`NENT`, `CAP`, `MASKMAX`).
 
 ## Main definitions
 
 * `Store`, `Store.put`, `Store.has`: the store and its two operations.
 * `entries`, `capBytes`, `maskMaxBytes`, `keyMax`: its sizes.
-* `last`: the backend's store as last read (the probe's `masks`).
+* `last`: the store of the backend as last read (the `masks` of the probe).
 
 ## Implementation notes
 
-Every put returns: a refused mask changes nothing but the count, and the eviction loop drops one
-used mask a round, so it runs at most as many rounds as there are masks, after which the store is
-empty and any mask within `maskMaxBytes` (below `capBytes`) fits.
+Each put returns. A refused mask changes nothing other than the count. The eviction loop drops one
+used mask in each round. Thus it runs at most as many rounds as there are masks. After that, the
+store is empty, and any mask in `maskMaxBytes` (below `capBytes`) fits.
 -/
 
 namespace IdeilGui.MaskStore
@@ -42,8 +47,8 @@ def maskMaxBytes : Nat := 16777216
 /-- The longest key the store takes, in bytes (an entry's key field holds 63 and the end). -/
 def keyMax : Nat := 63
 
-/-- The store: each mask's bytes and last use, the bytes in all, the use clock, and the masks
-evicted and refused since the start. -/
+/-- The store: the bytes and last use of each mask, the bytes in total and the use clock. It also
+has the masks evicted and refused after the start. -/
 structure Store where
   /-- Key ↦ (bytes, the clock at its last put, test or draw). -/
   ents : Std.HashMap String (Nat × Nat) := {}
@@ -71,7 +76,7 @@ def drop (st : Store) (k : String) : Store :=
   | some (n, _) => { st with ents := st.ents.erase k, bytes := st.bytes - n }
   | none => st
 
-/-- The least recently used masks evicted while `n` more bytes would pass `capBytes`, at most
+/-- The least recently used masks that are evicted when `n` more bytes go past `capBytes`, at most
 `fuel` of them. -/
 def evictFor (st : Store) (n : Nat) : (fuel : Nat) → Store
   | 0 => st
@@ -81,9 +86,10 @@ def evictFor (st : Store) (n : Nat) : (fuel : Nat) → Store
     | some k => evictFor { st.drop k with evicted := st.evicted + 1 } n fuel
     | none => st
 
-/-- `st` after a put of `n` bytes under `key` (`px`: it has pixels): refused (counted) without
-pixels, over `maskMaxBytes` or with a key over `keyMax` bytes; else the old mask of that key
-dropped, the least recently used ones evicted until it fits both caps, and stored. -/
+/-- `st` after a put of `n` bytes under `key` (`px`: it has pixels). The put is refused (and
+counted) without pixels, over `maskMaxBytes`, or with a key over `keyMax` bytes. Else the old mask
+of that key is dropped, the least recently used ones are evicted until the mask fits both caps, and
+the mask is stored. -/
 def put (st : Store) (key : String) (n : Nat) (px : Bool := true) : Store :=
   if !px || n > maskMaxBytes || key.utf8ByteSize > keyMax then { st with refused := st.refused + 1 }
   else
@@ -95,7 +101,7 @@ def put (st : Store) (key : String) (n : Nat) (px : Bool := true) : Store :=
     { st with ents := st.ents.insert key (n, st.tick + 1), bytes := st.bytes + n,
               tick := st.tick + 1 }
 
-/-- Whether mask `key` is held, and the store with its use noted when it is. -/
+/-- Mask `key` is held, and the store with its use noted when it is. -/
 def has (st : Store) (key : String) : Bool × Store :=
   match st.ents[key]? with
   | some (n, _) =>
@@ -107,8 +113,9 @@ def stats (st : Store) : Nat × Nat × Nat × Nat := (st.ents.size, st.bytes, st
 
 end Store
 
-/-- The backend's mask store as last read (`Backend.memStats`: masks, bytes, evicted, refused), by
-the frame's mask fill and the script step `masks`; the probe's `masks`. -/
+/-- The mask store of the backend as last read (`Backend.memStats`: masks, bytes, evicted, refused).
+The mask fill of the frame and the script step `masks` read it. These are the `masks` of the
+probe. -/
 initialize last : IO.Ref (Nat × Nat × Nat × Nat) ← IO.mkRef (0, 0, 0, 0)
 
 end IdeilGui.MaskStore

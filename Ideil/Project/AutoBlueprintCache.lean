@@ -9,14 +9,19 @@ import Ideil.Rt.IO
 /-!
 # Where the auto-blueprint data is kept
 
-The cache directory of `Ideil.Project.AutoBlueprint`, apart from the extractor so that the test
-mains can switch it off (`disabled`) without linking Lean's elaborator.
+The cache directory of `Ideil.Project.AutoBlueprint`. It is separate from the extractor, so that
+the test mains can switch it off (`disabled`) without a link to the elaborator of Lean.
 
-`IDEIL_AUTOBP=<dir>` or `off` (no files: the data stays in memory); unset: `IDEIL_HOME=<dir>` →
-`<dir>/autobp/` (`off` → off), else `IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` →
-`<its directory>/autobp/`, else `~/Library/Caches/ideil/autobp/` on macOS
-(`$XDG_CACHE_HOME/ideil/autobp/` elsewhere). Under it one folder per project, named by a hash of
-the project root's real path (`projectDir`).
+The directory comes from the first rule that applies:
+
+* `IDEIL_AUTOBP=<dir>`, or `off` (no files: the data stays in memory);
+* if that is unset, `IDEIL_HOME=<dir>` → `<dir>/autobp/` (`off` → off);
+* else `IDEIL_CONFIG=off` → off, and `IDEIL_CONFIG=<file>` → `<its directory>/autobp/`;
+* else `~/Library/Caches/ideil/autobp/` on macOS (`$XDG_CACHE_HOME/ideil/autobp/` on other
+  systems).
+
+In the directory, there is one folder for each project. A hash of the real path of the project
+root gives the name of the folder (`projectDir`).
 -/
 
 namespace Ideil.Project.AutoBlueprint
@@ -26,9 +31,9 @@ open Lean System
 /-- Set by the test executables: nothing is read from or written to a cache directory. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
-/-- The cache directory (`none`: memory only); see the module docstring (the rule is
-`Ideil.Project.CacheDir.dirFor`'s). `env` is `IDEIL_AUTOBP`, `ideilHome` `IDEIL_HOME`, `config`
-`IDEIL_CONFIG`, `xdg` `XDG_CACHE_HOME`. -/
+/-- The cache directory (`none`: memory only). See the module docstring. The rule is that of
+`Ideil.Project.CacheDir.dirFor`. `env` is `IDEIL_AUTOBP`, `ideilHome` is `IDEIL_HOME`, `config` is
+`IDEIL_CONFIG` and `xdg` is `XDG_CACHE_HOME`. -/
 def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Option String := none) :
     Option FilePath :=
   CacheDir.dirFor "autobp" env config home xdg mac ideilHome

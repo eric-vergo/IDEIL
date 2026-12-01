@@ -12,54 +12,63 @@ import Ideil.UI.VerifyBuild
 /-!
 # Verify This Build: an app checked against its build manifests
 
-**Help: Verify This Build** (and `ideil --verify-build`) re-hashes an IDEiL app and compares it with
-the two manifests `scripts/bundle-app.sh` put into it (`docs/design/build-manifests.md`):
+**Help: Verify This Build** (and `ideil --verify-build`) calculates the hashes of an IDEiL app
+again. It compares them with the two manifests that `scripts/bundle-app.sh` put into the app
+(`docs/design/build-manifests.md`):
 
-* `Contents/Resources/BUILD-INPUTS.json`: what went into the build (the source's hash, the
-  toolchain, the flavour, …);
-* `Contents/Resources/BUILD-OUTPUTS.json`: the sha256 and size of every file of the app (but the
-  signature's own files, the manual and itself), the manual as one tree hash, and the terminal
-  editor beside the app (`extra.ideil`).
+* `Contents/Resources/BUILD-INPUTS.json`: what went into the build (the hash of the source, the
+  toolchain, the flavor (`flavour`), …);
+* `Contents/Resources/BUILD-OUTPUTS.json`: the sha256 and size of each file of the app. It also
+  has the manual as one tree hash, and the terminal editor next to the app (`extra.ideil`). The
+  files of the signature, the manual and the manifest itself are not in the file list.
 
-The rules are those of `scripts/build-manifest.py check`, the reference the build runs:
+The rules are those of `scripts/build-manifest.py check`, the reference that the build runs:
 
-* **Source**: the sha256 of `src/MANIFEST`'s entry lines is BUILD-INPUTS.json's
-  `source.manifest_sha256`, its first twelve digits are the identity's `source`, and every
-  file the MANIFEST lists has its hash and size;
-* **Build record**: the sha256 of BUILD-INPUTS.json is BUILD-OUTPUTS.json's `inputs_sha256`, and
-  its first twelve digits are the identity's `inputs`;
-* **Files**: every file has the hash and size its `files` entry records, after `normalise` (a
-  Mach-O program: the code signature cut off, the fields that describe it zeroed, the identity
-  slot reset), and no file is missing or extra;
+* **Source**: the sha256 of the entry lines of `src/MANIFEST` is the `source.manifest_sha256` of
+  BUILD-INPUTS.json. Its first twelve digits are the `source` of the identity. Each file that the
+  MANIFEST lists has its hash and size.
+* **Build record**: the sha256 of BUILD-INPUTS.json is the `inputs_sha256` of BUILD-OUTPUTS.json,
+  and its first twelve digits are the `inputs` of the identity.
+* **Files**: each file has the hash and size that its `files` entry records, after `normalise`. For
+  a Mach-O program, `normalise` cuts off the code signature, sets the fields that describe it to
+  zero and resets the identity slot. No file is missing or extra.
 * **Manual**: the sha256 of the sorted lines `<sha256>  <path>` of its files is the recorded tree
-  hash;
+  hash.
 * **Signature**: `codesign --verify --deep --strict` accepts the app.
-* **Terminal editor** (the program beside the app, outside its seal): its normalised bytes have
-  the recorded hash, and the parts the normalisation leaves out are checked on their own
-  (`editorProblems`): the identity slot holds exactly the app's identity and its `#` padding,
-  nothing follows the code signature, and `codesign --verify --strict` accepts the editor's own
-  signature.
+* **Terminal editor** (the program next to the app, outside its seal): its normalized bytes have
+  the recorded hash. The parts that the normalization does not include are checked separately
+  (`editorProblems`):
+  * the identity slot holds exactly the identity of the app and its `#` padding;
+  * nothing follows the code signature;
+  * `codesign --verify --strict` accepts the signature of the editor itself.
 
 ## What it protects against
 
-The check finds accidental damage, and any change by someone who does not sign the app (or the
-terminal editor) again. It does not protect against someone who can write the app and sign it
-again: the signature is ad hoc, with no signer to check, so whoever changes a file can record its
-new hash in BUILD-OUTPUTS.json and sign the app anew, and the check then reports a match
-(`Ideil.UI.VerifyBuild.scopeLine` says so in the report).
+The check finds accidental damage. It also finds any change by a person who does not sign the
+app (or the terminal editor) again. It does not protect against a person who can write the app
+and sign it again. The signature is ad hoc, with no signer to check. Thus a person who changes a
+file can record its new hash in BUILD-OUTPUTS.json and sign the app again. The check then reports
+a match (`Ideil.UI.VerifyBuild.scopeLine` says so in the report).
 
 ## Untrusted input
 
-The manifests are read as untrusted input: at most `maxManifestBytes`, nesting at most
-`maxDepth` deep, whole numbers only (`scanJson`, before Lean's JSON parser sees the text), at most
-`maxFiles` entries, every path relative and inside the app (`relOk`: no `..`, no absolute path, no
-empty part), every hash 64 hex digits. A manifest that breaks a rule is reported as damaged, with
-the rule. The check never opens a path a manifest names: it walks the app without following a
-symbolic link (`walk`; a link is reported, not read) and looks the walked paths up in the
-manifest, so a manifest cannot make it read anything outside the app. The terminal editor is read
-from beside the app by its recorded name, which must be a plain file name (`nameOk`).
+The manifests are read as untrusted input, with these limits:
 
-The check reads only the app (and the terminal editor beside it): no network, no settings folder.
+* at most `maxManifestBytes`;
+* nesting at most `maxDepth` deep;
+* whole numbers only (`scanJson`, before the JSON parser of Lean sees the text);
+* at most `maxFiles` entries;
+* each path relative and inside the app (`relOk`: no `..`, no absolute path, no empty part);
+* each hash 64 hex digits.
+
+The check reports a manifest that breaks a rule as damaged, with the rule. The check never opens
+a path that a manifest names. It walks the app and does not follow a symbolic link (`walk`, which
+reports a link but does not read it). Then it finds the walked paths in the manifest. Thus a
+manifest cannot make the check read anything outside the app. The check reads the terminal editor
+from the folder of the app, by its recorded name. That name must be a plain file name (`nameOk`).
+
+The check reads only the app (and the terminal editor next to it). It uses no network and no
+settings folder.
 -/
 
 namespace Ideil.Project.BuildVerify
@@ -72,19 +81,20 @@ open Lean Ideil.Rt.IO Ideil.UI.VerifyBuild
 about 300 KB). -/
 def maxManifestBytes : Nat := 64 * 1024 * 1024
 
-/-- The deepest nesting of arrays and objects a manifest may have (they use four levels). -/
+/-- The deepest nesting of arrays and objects that a manifest can have (the manifests use four
+levels). -/
 def maxDepth : Nat := 16
 
-/-- The most entries a manifest may list, and the most files the walk of an app visits. -/
+/-- The most entries that a manifest can list, and the most files that the walk of an app visits. -/
 def maxFiles : Nat := 200000
 
-/-- The longest path a manifest may name, in bytes. -/
+/-- The longest path that a manifest can name, in bytes. -/
 def maxPathBytes : Nat := 1024
 
 /-- The deepest folder the walk of an app descends into. -/
 def maxWalkDepth : Nat := 32
 
-/-- The largest file size a manifest may record (2⁴⁰ bytes). -/
+/-- The largest file size that a manifest can record (2⁴⁰ bytes). -/
 def maxFileBytes : Nat := 2 ^ 40
 
 /-- The input manifest's path in the app. -/
@@ -102,29 +112,32 @@ def srcName : String := "Contents/Resources/src"
 /-- The folders whose files BUILD-OUTPUTS.json does not list: the signature's own and the manual. -/
 def skipped : Array String := #["Contents/_CodeSignature", manualName]
 
-/-- Whether `p` is a path a manifest may name: relative, at most `maxPathBytes`, no empty, `.` or
-`..` part, no backslash, NUL or other control character. -/
+/-- `p` is a path that a manifest can name. It is relative, at most `maxPathBytes`, and has no
+empty, `.` or `..` part. It has no backslash, NUL or other control character. -/
 def relOk (p : String) : Bool :=
   !p.isEmpty && p.utf8ByteSize ≤ maxPathBytes && !p.startsWith "/" &&
     !p.any (fun c => c == '\\' || c.toNat < 0x20 || c.toNat == 0x7f) &&
     (p.splitOn "/").all (fun s => !s.isEmpty && s != "." && s != "..")
 
-/-- Whether `n` is a name the terminal editor may have beside the app: letters, digits, `.`, `_`
-and `-`, not `.` or `..`, at most 64 characters. -/
+/-- `n` is a name that the terminal editor can have next to the app. It has only letters, digits,
+`.`, `_` and `-`, it is not `.` or `..`, and it has at most 64 characters. -/
 def nameOk (n : String) : Bool :=
   !n.isEmpty && n.length ≤ 64 && n != "." && n != ".." &&
     n.all (fun c => c.isAlphanum || c == '.' || c == '_' || c == '-')
 
-/-- Whether `s` is a sha256 as the manifests write it: 64 lowercase hex digits. -/
+/-- `s` is a sha256 as the manifests write it: 64 lowercase hex digits. -/
 def hexOk (s : String) : Bool :=
   s.length == 64 && s.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
 
 /-! ## Reading the manifests -/
 
-/-- The bounds a manifest's text must keep before it is parsed: at most `maxManifestBytes`,
-nesting at most `maxDepth` deep, and every number a whole number of at most 20 digits (no
-fraction, no exponent: a manifest holds whole numbers only, and anything else is refused before
-parsing). -/
+/-- The bounds that the text of a manifest must keep before it is parsed:
+
+* at most `maxManifestBytes`;
+* nesting at most `maxDepth` deep;
+* each number a whole number of at most 20 digits, with no fraction and no exponent.
+
+A manifest holds whole numbers only, so the check refuses all other numbers before the parse. -/
 def scanJson (b : ByteArray) : Except String Unit := Id.run do
   if b.size > maxManifestBytes then
     return .error s!"it is larger than {maxManifestBytes / 1048576} MiB"
@@ -154,7 +167,7 @@ def scanJson (b : ByteArray) : Except String Unit := Id.run do
     else if c == 93 || c == 125 then depth := depth - min depth 1  -- `]`, `}`
   return .ok ()
 
-/-- The JSON value of a manifest's bytes, within `scanJson`'s bounds. -/
+/-- The JSON value of the bytes of a manifest, inside the bounds of `scanJson`. -/
 def parseJson (b : ByteArray) : Except String Json := do
   scanJson b
   let some s := String.fromUTF8? b | throw "it is not UTF-8 text"
@@ -168,11 +181,11 @@ def str (j : Json) (k : String) : Except String String :=
 
 /-- One file as BUILD-OUTPUTS.json records it. -/
 structure Entry where
-  /-- The sha256 of its (normalised) bytes. -/
+  /-- The sha256 of its (normalized) bytes. -/
   sha256 : String
-  /-- The size of its (normalised) bytes. -/
+  /-- The size of its (normalized) bytes. -/
   bytes : Nat
-  /-- Whether it is a Mach-O program (hashed normalised). -/
+  /-- It is a Mach-O program (hashed after normalization). -/
   macho : Bool
 deriving Repr, BEq, Inhabited
 
@@ -182,7 +195,7 @@ structure Outputs where
   inputsSha : String
   /-- Every file of the app it lists, by path, in path order. -/
   files : Std.TreeMap String Entry
-  /-- The manual: its file count and tree hash; `none` when the app has none. -/
+  /-- The manual: its file count and tree hash. The result is `none` when the app has no manual. -/
   manual? : Option (Nat × String)
   /-- The files beside the app (the terminal editor), by name. -/
   extra : Array (String × Entry)
@@ -247,11 +260,11 @@ structure Inputs where
   sourceSha : String
   /-- The git commit the app was built from. -/
   commit : String
-  /-- Whether files of that commit had been changed. -/
+  /-- Files of that commit were changed. -/
   dirty : Bool
 deriving Repr, BEq, Inhabited
 
-/-- BUILD-INPUTS.json's fields that the check needs, from its bytes. -/
+/-- The fields of BUILD-INPUTS.json that the check uses, from its bytes. -/
 def parseInputs (b : ByteArray) : Except String Inputs := do
   let j ← parseJson b
   let schema ← str j "schema"
@@ -265,8 +278,8 @@ def parseInputs (b : ByteArray) : Except String Inputs := do
   let dirty ← (src.getObjVal? "dirty" >>= (·.getBool?)) |>.mapError fun _ => "no `source.dirty`"
   return { flavour, sourceSha, commit := (commit.take 64).toString, dirty }
 
-/-- The build identity an `Info.plist` (XML) names under `IDEiLBuildIdentity`, at most 240
-characters; `none` when it names none. -/
+/-- The build identity that an `Info.plist` (XML) names under `IDEiLBuildIdentity`, at most 240
+characters. The result is `none` when it names none. -/
 def plistIdentity (text : String) : Option String := do
   let key := "<key>IDEiLBuildIdentity</key>"
   let rest := (text.splitOn key)[1]?
@@ -306,14 +319,14 @@ def parseManifest (b : ByteArray) : Except String (ByteArray × Array (String ×
   let es ← ls.toArray.mapM manifestLine
   return (body, es)
 
-/-! ## Normalising a program -/
+/-! ## The normalization of a program -/
 
 /-- The little-endian 32-bit word at `o` (0 past the end). -/
 def u32 (b : ByteArray) (o : Nat) : Nat :=
   if o + 4 > b.size then 0 else
   b[o]!.toNat ||| (b[o + 1]!.toNat <<< 8) ||| (b[o + 2]!.toNat <<< 16) ||| (b[o + 3]!.toNat <<< 24)
 
-/-- Whether `b` begins as a thin 64-bit Mach-O file (at least its 32-byte header). -/
+/-- `b` begins as a thin 64-bit Mach-O file (at least its 32-byte header). -/
 def isMacho (b : ByteArray) : Bool := b.size ≥ 32 && u32 b 0 == 0xFEEDFACF
 
 /-- The offsets of the `__LINKEDIT` segment's and `LC_CODE_SIGNATURE`'s load commands of a Mach-O
@@ -352,29 +365,31 @@ def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
   if i + needle.size ≤ hay.size then some i else none
 
-/-- Whether `needle` occurs in `hay` at index `i`: every byte of it equal to the byte of `hay` it
-lies over (a byte past the end of `hay` is no match). -/
+/-- `needle` occurs in `hay` at index `i`. Each byte of `needle` is equal to the byte of `hay` that
+it is over. A byte after the end of `hay` is no match. -/
 def occursAt (hay needle : ByteArray) (i : Nat) : Bool :=
   (List.range needle.size).all fun j => hay[i + j]? == needle[j]?
 
-/-- The same search as `find?`, in Lean: the specification `find?` is tested against. The first
-index from `start` on, among those where `needle` fits in `hay`, at which it occurs (`occursAt`);
-an empty `needle` is found at `start` when `start` is inside `hay` or at its end. -/
+/-- The same search as `find?`, in Lean: the specification that `find?` is tested against. The
+result is the first index from `start` on at which `needle` occurs (`occursAt`), of the indices
+where `needle` fits in `hay`. An empty `needle` is found at `start` when `start` is inside `hay`
+or at its end. -/
 def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   if needle.size == 0 then (if start ≤ hay.size then some start else none) else
   ((List.range (hay.size + 1 - needle.size - start)).map (start + ·)).find? (occursAt hay needle)
 
-/-- The identity slot's marker, taken from this program's own slot (written here as one literal,
-it would be a second slot in the binary). -/
+/-- The marker of the identity slot, taken from the slot of this program. One literal of the marker
+here makes a second slot in the binary, so this module does not write one. -/
 def marker : ByteArray := Ideil.identitySlot.toUTF8.extract 0 16
 
 /-- The identity slot's size after the marker. -/
 def slotBytes : Nat := 240
 
-/-- The normalised bytes of a file, as `scripts/build-manifest.py` makes them: for a Mach-O file
-with a code signature, the bytes before the signature with `LC_CODE_SIGNATURE`'s `dataoff` and
-`datasize` and `__LINKEDIT`'s `vmsize` and `filesize` zeroed; then the 240 bytes after the
-identity marker set to `#`. Two identity slots are an error. -/
+/-- The normalized bytes of a file, as `scripts/build-manifest.py` makes them. For a Mach-O file
+with a code signature, these are the bytes before the signature. In them, these fields are set to
+zero: the `dataoff` and `datasize` of `LC_CODE_SIGNATURE`, and the `vmsize` and `filesize` of
+`__LINKEDIT`. Then the 240 bytes after the identity marker are set to `#`. Two identity slots are
+an error. -/
 def normalise (b : ByteArray) : Except String ByteArray := do
   let mut d := b
   if isMacho b then
@@ -405,11 +420,15 @@ def shownBytes (b : ByteArray) : String :=
   let t := Ideil.Rt.IO.decodeLossy b
   if t.length ≤ 80 then t else (t.take 79).toString ++ "…"
 
-/-- What is wrong with the terminal editor's bytes `b` beside an app whose identity is
-`identity`, in the parts the normalisation leaves out (empty when nothing is): a Mach-O program
-must carry a code signature that ends the file (nothing may follow it, and it may not run past
-the end), and its identity slot must hold exactly `stampedSlot identity`. A file that is not a
-Mach-O program has none of these parts. -/
+/-- The problems in the bytes `b` of the terminal editor next to an app whose identity is
+`identity`. These are problems in the parts that the normalization does not include. The result
+is empty when there is no problem. These are the rules for a Mach-O program:
+
+* it must carry a code signature that ends the file (nothing can follow it, and it cannot go past
+  the end);
+* its identity slot must hold exactly `stampedSlot identity`.
+
+A file that is not a Mach-O program has none of these parts. -/
 def editorProblems (b : ByteArray) (identity : String) : Array String := Id.run do
   if !isMacho b then return #[]
   let mut out := #[]
@@ -432,11 +451,11 @@ def editorProblems (b : ByteArray) (identity : String) : Array String := Id.run 
 
 /-! ## Reading the app -/
 
-/-- The largest program file a check reads whole (2 GiB): the app's executables are read into
-memory to be normalised and hashed. -/
+/-- The largest program file that a check reads fully (2 GiB). The check reads the executables of
+the app into memory to normalize them and calculate their hashes. -/
 def programMax : Nat := 2 * 1024 * 1024 * 1024
 
-/-- A file's entry as it is now: its normalised hash and size, whether it is a program. -/
+/-- The entry of a file as it is now: its normalized hash and size, and if it is a program. -/
 def entryOf (p : System.FilePath) : IO Entry := do
   let head ← match ← readUser p 32 (truncate := true) with
     | .ok b _ => pure b
@@ -450,8 +469,8 @@ def entryOf (p : System.FilePath) : IO Entry := do
     let size := (← lstat p).size
     return { sha256 := ← Ideil.Rt.sha256File p.toString, bytes := size, macho := false }
 
-/-- What a walk of a folder found: its regular files and the paths it did not read (a symbolic
-link, a special file, a folder too deep), each with why. -/
+/-- What a walk of a folder found: its regular files, and the paths that it did not read. Each path
+that it did not read (a symbolic link, a special file, a folder too deep) has the reason. -/
 structure Walk where
   /-- The regular files, relative to the walked folder, in path order. -/
   files : Array String := #[]
@@ -462,9 +481,9 @@ structure Walk where
   /-- The entries looked at so far: files, folders and the others (bounded by `maxFiles`). -/
   seen : Nat := 0
 
-/-- Walk `root`'s folder `rel` (`""` for `root` itself) without following a symbolic link, leaving
-out the paths `skip` names (and what is below them). At most `maxFiles` entries are looked at in
-all (folders and entries left out count); a bundle with more is refused. -/
+/-- Walks the folder `rel` of `root` (`""` for `root` itself) and does not follow a symbolic link.
+It does not include the paths that `skip` names (and what is below them). It examines at most
+`maxFiles` entries in total (folders and excluded entries count). It refuses a bundle with more. -/
 def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
     (depth : Nat := 0) (acc : Walk := {}) : IO Walk := do
   let mut acc := acc
@@ -514,21 +533,21 @@ def appOf (exe : System.FilePath) : IO (Option System.FilePath) := do
 def noApp : String :=
   "this program is not part of an app (a development build has no build manifests)"
 
-/-- The app this program belongs to (`appOf` the running executable), if any. -/
+/-- The app that this program belongs to (`appOf` the executable that runs), if there is one. -/
 def locate : IO (Option System.FilePath) := do
   let some exe ← (try some <$> IO.appPath catch _ => pure none) | return none
   appOf exe
 
 /-! ## The check -/
 
-/-- The ids of the checks that were cancelled (`cancel`). -/
+/-- The ids of the checks that were canceled (`cancel`). -/
 initialize cancelled : IO.Ref (Array Nat) ← IO.mkRef #[]
 
 /-- Cancel check `run` (it ends at its next file). -/
 def cancel (run : Nat) : IO Unit :=
   cancelled.modify fun a => if a.contains run then a else a.push run
 
-/-- Whether check `run` was cancelled. -/
+/-- Check `run` was canceled. -/
 def isCancelled (run : Nat) : IO Bool := return (← cancelled.get).contains run
 
 /-- The group a path of BUILD-OUTPUTS.json belongs to: 0 source, 1 build record, 2 programs,
@@ -539,9 +558,13 @@ def groupOf (p : String) (macho : Bool) : Nat :=
   else if macho then 2
   else 3
 
-/-- `codesign --verify --deep --strict` of `app` (the system's own `/usr/bin/codesign`; without
-`--deep` when `deep` is false, for a single program), stopped when `cancelled` says so: `none` when
-it could not run or was stopped, `some none` when it passed, else its first line of complaint. -/
+/-- `codesign --verify --deep --strict` of `app`, with the `/usr/bin/codesign` of the system. When
+`deep` is false (for a single program), it runs without `--deep`. It stops when `cancelled` says
+so. The result is one of these:
+
+* `none` when it did not run or was stopped;
+* `some none` when it passed;
+* else its first line of complaint. -/
 def verifySignature (app : System.FilePath) (cancelled : IO Bool) (deep : Bool := true) :
     IO (Option (Option String)) := do
   let cs := "/usr/bin/codesign"
@@ -566,7 +589,7 @@ def verifySignature (app : System.FilePath) (cancelled : IO Bool) (deep : Bool :
   let line := ((err.splitOn "\n").filter (!·.trimAscii.isEmpty)).headD s!"exit {code}"
   return some (some (line.replace (app.toString ++ ": ") ""))
 
-/-- `s` on one line, for the report's error: its lines trimmed and joined by a space (an IO
+/-- `s` on one line, for the error of the report. Its lines are trimmed and joined by a space (an IO
 error names its file on a second line). -/
 def oneLine (s : String) : String :=
   " ".intercalate ((s.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty))
@@ -585,8 +608,8 @@ def readManifest (app : System.FilePath) (rel : String) : IO (Except String Byte
     if st.size > maxManifestBytes then return .error "too large"
     try return .ok (← readBytes p) catch e => return .error s!"cannot be read: {e}"
 
-/-- The check of the app at `app`, a real path (`check`): the report, or an exception from a read
-that failed (`check` turns it into the report's error). -/
+/-- The check of the app at `app`, a real path (`check`). The result is the report, or an exception
+from a read that failed (`check` changes it into the error of the report). -/
 def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO Bool) :
     IO Report := do
   let base : Report := { app := app.toString }
@@ -759,15 +782,15 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
   | some (some m) => sig := { sig.add s!"the signature: {m}" with detail := "not valid" }
   return { base with groups := gs ++ #[manual, term, sig] }
 
-/-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
-are hashed and stopping early when `cancelled` says so.
+/-- Checks `app` against its manifests (see the module docstring). It calls `onProgress` when it
+calculates the hashes of files, and it stops early when `cancelled` says so.
 
-The app is taken by its real path (`realpath(3)`, `Ideil.Project.ConfigDir.realPath?`, once,
-before anything is read): `X.app/`,
-`X.app/.`, `X.app//`, `.` inside the app and a symbolic link to the app all check that app, the
-report names its real path, and the terminal editor is looked for in the folder that app lies in.
-Nothing is thrown: a failure while reading (a folder that cannot be listed, `codesign` that cannot
-start) is the report's `error?`, with its reason. -/
+The check takes the app by its real path (`realpath(3)`, `Ideil.Project.ConfigDir.realPath?`). It
+finds the real path one time, before it reads anything. Thus `X.app/`, `X.app/.`, `X.app//`, `.`
+inside the app and a symbolic link to the app all check that app. The report names its real
+path, and the check looks for the terminal editor in the folder of that app. Nothing is thrown.
+A failure during a read is the `error?` of the report, with its reason. Examples are a folder
+that cannot be listed, or a `codesign` that cannot start. -/
 def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
     (cancelled : IO Bool := pure false) : IO Report := do
   let base : Report := { app := app.toString }
@@ -779,9 +802,9 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   try checkReal real onProgress cancelled
   catch e => return { base with error? := some (oneLine (toString e)) }
 
-/-- Verify This Build as the shell's job runs it: the app `app?` finds (`locate` for the running
-program), checked (`check`). Nothing is thrown: an exception of `app?` itself is the report's
-`error?`, so the dialog always gets an answer. -/
+/-- Verify This Build as the job of the shell runs it. It finds the app with `app?` (`locate` for
+the program that runs), then checks it (`check`). Nothing is thrown. An exception of `app?`
+itself is the `error?` of the report, so the dialog always gets an answer. -/
 def job (app? : IO (Option System.FilePath)) (onProgress : OnProgress := fun _ => pure ())
     (cancelled : IO Bool := pure false) : IO Report := do
   try

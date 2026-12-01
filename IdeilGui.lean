@@ -13,15 +13,17 @@ import IdeilGui.Raylib
 /-!
 # The GUI shell
 
-The root of the `IdeilGui` library: the editor's GUI shell over a drawing backend. The library's
-`globs` build every `IdeilGui.*` module; this root imports the main ones.
+The root of the `IdeilGui` library: the GUI shell of the editor over a drawing backend. The `globs`
+of the library build each `IdeilGui.*` module. This root imports the main ones.
 
-* `IdeilGui.Backend`: the interface a window implements (cells, pixel chrome, input, web views).
+* `IdeilGui.Backend`: the interface that a window implements (cells, pixel chrome, input, web
+  views).
 * `IdeilGui.Render`: a `Screen`, or the change from the last one, as backend calls.
 * `IdeilGui.Loop`: the frame loop over the shared editor loop of `Ideil.UI.App`.
 * `IdeilGui.Raylib`: the macOS backend, bindings to the C and Objective-C layer under `c/`.
-* `IdeilGui.Stub`: the recording backend the tests run the GUI on.
+* `IdeilGui.Stub`: the recording backend on which the tests run the GUI.
 * `IdeilGui.Keys`, `IdeilGui.Mouse`: the native input words decoded into editor events.
 
-The executable's entry point is `IdeilGui.Main`.
+The roots of the executables are `IdeilGui.Main` (the test build `ideil-gui`) and
+`IdeilGui.ProductMain` (the product `ideil-gui-product`). Both call `IdeilGui.Entry.main`.
 -/

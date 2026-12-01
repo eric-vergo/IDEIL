@@ -8,12 +8,12 @@ import Ideil.UI.BlueprintFresh
 /-!
 # Whose rules a served site's marks follow
 
-When IDEiL serves a blueprint site (a written blueprint the project built, or a site generated
-from code), it reads the site's own record of its generator: the Project Stats page
-(`Project-Stats/index.html` below the site's root), whose `data-bp-schema-version` says whether
+IDEiL serves a blueprint site: a written blueprint that the project built, or a site generated
+from code. Then it reads the record of its generator that the site keeps. This is the Project Stats
+page (`Project-Stats/index.html` below the root of the site). Its `data-bp-schema-version` tells if
 the generator is the one whose "proved" rests on the two-checker replay
-(`Ideil.UI.SiteMarks.ofStatsPage`). The page is read with the bounded reader; one that is missing,
-too large or unreadable is no record.
+(`Ideil.UI.SiteMarks.ofStatsPage`). IDEiL reads the page with the bounded reader. A page that is
+missing, too large or cannot be read is no record.
 -/
 
 namespace Ideil.Project.SiteMarks
@@ -35,9 +35,9 @@ def read (dir : System.FilePath) : IO Ideil.UI.SiteMarks := do
     | some html => return Ideil.UI.SiteMarks.ofStatsPage (some html)
     | none => return unread
 
-/-- Whether the Project Stats page of the site served from `dir` says that sources differ from
-the build its kernel replay checked (`Ideil.UI.SiteMarks.sourcesChanged`); a page that is missing,
-too large or unreadable says nothing of it. -/
+/-- The Project Stats page of the site served from `dir` says that sources are different from the
+build that its kernel replay checked (`Ideil.UI.SiteMarks.sourcesChanged`). A page that is
+missing, too large or cannot be read says nothing about it. -/
 def sourcesChanged (dir : System.FilePath) : IO Bool := do
   match ← (try Ideil.Rt.IO.readUser (statsPage dir) pageMax catch _ => pure (.refused .dir)) with
   | .ok b _ => return (String.fromUTF8? b).any Ideil.UI.SiteMarks.sourcesChanged

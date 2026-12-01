@@ -8,24 +8,24 @@ import Ideil.UI.RunWebTab
 /-!
 # Web tabs as native views
 
-The reducer keeps the web tabs as data (`State.webTabs`, `Screen.webs`); the pages themselves
-are native web views the backend owns. After each presented frame `webSync` tells the backend
-what changed since the last call (`Shell.webSync` remembers what it was told):
+The reducer keeps the web tabs as data (`State.webTabs`, `Screen.webs`). The pages themselves are
+native web views that the backend owns. After each presented frame, `webSync` tells the backend
+what changed after the last call (`Shell.webSync` remembers what it was told):
 
-1. a tab no longer live: `webViewClose`;
-2. a tab newly `detached`: `webViewDetach` (the same view moves into its window); docked again:
-   `webViewDock`; a new `loadSeq`: `webViewLoad`;
-3. each shown page (`Screen.webs`; its rect from its tile with pixel chrome, else cells → window
-   points with the font metrics and the DPI scale): `webViewShow` when it is new or its rect
-   moved (the first one creates the view); a page shown before and not now (tab switch, an
-   overlay, the group closed): `webViewHide`;
-4. a modal overlay opening while a page has the keys: the main window takes them (`main`); when
-   it closes over the focused web tab, the page takes them back (`refocus`);
-5. the holes in each shown view where the pixel overlays are (`webViewHoles`), when they differ
-   from the mask the view still has (a hidden view keeps its mask; a view being detached loses it
-   first).
+1. a tab that is not live now: `webViewClose`;
+2. a tab that is newly `detached`: `webViewDetach` (the same view moves into its window). A tab
+   docked again: `webViewDock`. A new `loadSeq`: `webViewLoad`.
+3. each shown page (`Screen.webs`): `webViewShow` when it is new or its rect moved (the first call
+   creates the view). With pixel chrome, its rect comes from its tile. Else cells become window
+   points with the font metrics and the DPI scale. A page shown before and not now (tab switch,
+   an overlay, the group closed): `webViewHide`.
+4. a modal overlay that opens when a page has the keys: the main window takes them (`main`). When
+   it closes over the focused web tab, the page takes them back (`refocus`).
+5. the holes in each shown view where the pixel overlays are (`webViewHoles`), when they are
+   different from the mask that the view still has. A hidden view keeps its mask. A view that is
+   detached loses it first.
 
-Every call is one stub log line, so the order above is what the tests pin.
+Each call is one stub log line, so the tests fix the order above.
 -/
 
 namespace IdeilGui
@@ -38,9 +38,14 @@ def webPoints (cw ch dpi : Nat) (d : WebDraw) : Nat × Nat × Nat × Nat × Nat 
   let k := max dpi 1
   (d.id, d.x * cw * 100 / k, d.y * ch * 100 / k, d.w * cw * 100 / k, d.h * ch * 100 / k)
 
-/-- Brings the native views in line with `st` and the frame `scr` (see the module doc): `toPt` a
-page's rect in points from the composed layout, `overlays` the pixel overlays' rects (x y w h,
-flattened), `modal` whether a modal overlay is open; the new record of what the backend shows. -/
+/-- Brings the native views in line with `st` and the frame `scr` (see the module doc). The inputs
+are these:
+
+* `toPt`: the rect of a page in points from the composed layout;
+* `overlays`: the rects of the pixel overlays (x y w h, flattened);
+* `modal`: a modal overlay is open.
+
+The result is the new record of what the backend shows. -/
 def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
     (toPt : WebDraw → Option (Nat × Nat × Nat × Nat) := fun _ => none) (overlays : Array Nat := #[])
     (modal : Bool := false) : IO WebSync := do

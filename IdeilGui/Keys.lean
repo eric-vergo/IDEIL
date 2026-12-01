@@ -8,18 +8,23 @@ import Ideil.UI.Event
 /-!
 # Native key events as editor events
 
-The window's key and character events, as `c/ideil_gui.c` (`ideil_gui_poll`, fed by the GLFW
-hooks of `c/ideil_gui_keys.c`) packs each into a `UInt32`:
-- bit 30 set: a character event, code point in bits 0..20;
-- otherwise a key event (a press or a repeat), raylib `KeyboardKey` in bits 0..15.
+`c/ideil_gui.c` (`ideil_gui_poll`, fed by the GLFW hooks of `c/ideil_gui_keys.c`) packs each key
+and character event of the window into a `UInt32`:
+- bit 30 set: a character event, with the code point in bits 0..20;
+- else a key event (a press or a repeat), with the raylib `KeyboardKey` in bits 0..15.
 
-Bit 24: Ctrl or Cmd was held; bit 25: Shift; bit 26: Alt (Option); bit 27: Cmd (`Mods.cmd`; bit
-24 is set with it, so the bindings written for Ctrl match Cmd). Pure, so the stub tests cover it;
-the frame loop reads it through `Backend.pollInput`.
+The modifier bits:
+- bit 24: Ctrl or Cmd was held;
+- bit 25: Shift;
+- bit 26: Alt (Option);
+- bit 27: Cmd (`Mods.cmd`). Bit 24 is set with it, so the bindings written for Ctrl match Cmd.
+
+The module is pure, so the stub tests cover it. The frame loop reads it through
+`Backend.pollInput`.
 
 ## Main definitions
 
-* `decodeEvents`: one frame's words as `Event.key`s with their modifiers.
+* `decodeEvents`: the words of one frame as `Event.key`s with their modifiers.
 * `undoDeadGrave`: undoes what the grave dead key (Option-`, the terminal toggle) leaves pending.
 -/
 
@@ -38,7 +43,8 @@ def altBit : UInt32 := 0x4000000
 /-- Bit 27: Cmd held. -/
 def cmdBit : UInt32 := 0x8000000
 
-/-- raylib `KeyboardKey` → `Key` for the non-printable keys; `ctrl` = Ctrl or Cmd held. -/
+/-- raylib `KeyboardKey` → `Key` for the keys that do not print. `ctrl` means that Ctrl or Cmd is
+held. -/
 def ofKeyCode (code : Nat) (ctrl : Bool) (alt : Bool := false) : Option Key :=
   match code with
   | 256 => some .esc
@@ -64,9 +70,9 @@ def ofKeyCode (code : Nat) (ctrl : Bool) (alt : Bool := false) : Option Key :=
     else if ctrl then ctrlSymbol code
     else none
 where
-  /-- Ctrl/Cmd + a symbol key (the character event is dropped while Ctrl is held).
-  `/`, `]` and Space are control bytes in a terminal (`.ctrl c`); `=`, `-`, `0` are the GUI
-  zoom keys, bound as characters with Ctrl (`KeyMap`). -/
+  /-- Ctrl or Cmd + a symbol key. The character event is dropped when Ctrl is held. `/`, `]` and
+  Space are control bytes in a terminal (`.ctrl c`). `=`, `-` and `0` are the GUI zoom keys, bound
+  as characters with Ctrl (`KeyMap`). -/
   ctrlSymbol : Nat → Option Key
     | 47 => some (.ctrl '/')   -- KEY_SLASH
     | 93 => some (.ctrl ']')   -- KEY_RIGHT_BRACKET
@@ -83,9 +89,9 @@ where
     -- KEY_THREE..KEY_NINE (Control-<digit> switches tabs in the macOS GUI)
     | n => if 51 ≤ n && n ≤ 57 then some (.char (Char.ofNat n)) else none
 
-/-- Decode one frame's events with their modifiers. Character events while Ctrl/Cmd is
-held are dropped: the key event already produced `.ctrl c`. Characters never carry
-`alt`: on macOS Option composes characters (Option-x is `≈`), which are text. -/
+/-- Decodes the events of one frame with their modifiers. Character events when Ctrl or Cmd is held
+are dropped, because the key event already gave `.ctrl c`. Characters never carry `alt`. On macOS,
+Option composes characters (Option-x is `≈`), which are text. -/
 def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
   let mut out : Array Event := #[]
   -- Option-` (the terminal toggle) is the grave dead key on a US layout: its
@@ -106,19 +112,24 @@ def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
       out := out.push (.key k mods)
   return out
 
-/-- The vowel a grave dead key composes (`è` → `e`); `none` for other characters. -/
+/-- The vowel that a grave dead key composes (`è` → `e`). The result is `none` for other characters.
+-/
 def ungrave (c : Char) : Option Char :=
   match "àèìòùÀÈÌÒÙǹǸẁẀỳỲ".toList.idxOf? c with
   | some i => "aeiouAEIOUnNwWyY".toList[i]?
   | none => none
 
-/-- Alt-` toggles the terminal, but on a US layout it is also the grave dead key,
-which AppKit keeps pending until the next key: a vowel then comes composed (`ècho`), another
-letter after a backtick (`` `clear ``), a key without text (F9, Enter) as a lone backtick. An
-even number of presses composes a backtick itself (dropped by `decodeEvents`) and leaves
-nothing pending. `since?` is when the dead key became pending (ms). The first character while it
-is pending is undone: a composed vowel becomes the plain one, a backtick is dropped. (A backtick
-typed on purpose right after an odd number of Alt-` is dropped too.) -/
+/-- Alt-` toggles the terminal. But on a US layout, it is also the grave dead key, which AppKit
+keeps pending until the next key. Then the next key comes in one of these forms:
+
+* a vowel comes composed (`ècho`);
+* a different letter comes after a backtick (`` `clear ``);
+* a key without text (F9, Enter) comes as a lone backtick.
+
+An even number of presses composes a backtick itself (dropped by `decodeEvents`), and leaves
+nothing pending. `since?` is when the dead key became pending (ms). IDEiL undoes the first
+character when the key is pending. A composed vowel becomes the plain one, and a backtick is
+dropped. A backtick typed on purpose immediately after an odd number of Alt-` is also dropped. -/
 def undoDeadGrave (since? : Option Nat) (now : Nat) (evs : Array Event) :
     Option Nat × Array Event := Id.run do
   let mut since? := since?

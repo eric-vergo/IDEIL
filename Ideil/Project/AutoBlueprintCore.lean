@@ -7,82 +7,107 @@ import Lean
 /-!
 # The auto-blueprint extractor
 
-The data of a generated blueprint, read from a project's compiled modules: every declaration of
-the project's own modules with its kind, source range, signature, docstring, status (proved, a
-`sorry` in it, depending on a `sorry`, an axiom, opaque, unverified), the axioms it depends on,
-the dependency edges between the declarations, statement edges (from the type) apart from proof
-edges (from the value), and the constants its source mentions with their positions (from the
-module's `.ilean` file), with the signature and docstring of each such constant once per module,
-so a generated page can show the source highlighted with hovers. Nothing is elaborated and
-nothing is written into the project: the modules' `.olean` files are imported, read and dropped
-with the process.
+The data of a generated blueprint, read from the compiled modules of a project. For each
+declaration of the modules of the project, the data has these parts:
 
-This file is used twice. `ideil-engine --serve` links it and answers the worker request
-`Req.autoBlueprint` with `extract` (a project on IDEiL's own toolchain), and for a project on
-another toolchain IDEiL runs this file's text, with a `main` appended (`scriptMain`), under that
-toolchain's `lean --run` (`Ideil.Project.AutoBlueprint`). So it imports only `Lean` and uses no
-IDEiL module.
+* its kind, source range, signature and docstring;
+* its status: proved, a `sorry` in it, depends on a `sorry`, an axiom, opaque, or unverified;
+* the axioms that it depends on;
+* the dependency edges between the declarations, with statement edges (from the type) separate
+  from proof edges (from the value);
+* the constants that its source mentions, with their positions (from the `.ilean` file of the
+  module).
+
+For each such constant, the data also has its signature and docstring, one time for each
+module. Thus a generated page can show the highlighted source with hovers. Nothing is elaborated,
+and nothing is written into the project. The process imports the `.olean` files of the modules,
+reads them and drops them when it stops.
+
+IDEiL uses this file in two ways:
+
+* `ideil-engine --serve` links it and answers the worker request `Req.autoBlueprint` with
+  `extract`. This is for a project on the toolchain of IDEiL.
+* For a project on a different toolchain, IDEiL runs the text of this file under the
+  `lean --run` of that toolchain (`Ideil.Project.AutoBlueprint`). The text has a `main` added
+  (`scriptMain`).
+
+Thus the file imports only `Lean` and uses no IDEiL module.
 
 ## Main definitions
 
 * `Request`: the modules to read and the file to write.
-* `Node`, `ModuleOut`, `Result`: the data written, one `ModuleOut` per module. The schema is
+* `Node`, `ModuleOut`, `Result`: the data written, one `ModuleOut` for each module. The schema is
   described in `docs/design/blueprint.md`.
-* `Occurrence`, `Hover`, `occurrencesOf`, `hoversOf`: the constants a declaration's source
-  mentions and what a reader sees on them.
-* `axiomClass`, `sortAxioms`: the classes and the display order of the axioms, the same as the
-  verso-blueprint fork's `Informal.Data.AxiomClass` so that generated sites and blueprint sites
-  agree.
-* `extract`: imports the modules and computes the `Result`.
+* `Occurrence`, `Hover`, `occurrencesOf`, `hoversOf`: the constants that the source of a
+  declaration mentions, and what a reader sees on them.
+* `axiomClass`, `sortAxioms`: the classes and the display order of the axioms. They are the same
+  as `Informal.Data.AxiomClass` of the verso-blueprint fork, so that generated sites and
+  blueprint sites agree.
+* `extract`: imports the modules and calculates the `Result`.
 * `scriptMain`: the command line of the script route.
 
 ## Implementation notes
 
-**Which constants are declarations.** A constant of an own module is a declaration (a node)
-when its name, with a private prefix removed, is not an internal detail (`Name.isInternalDetail`:
-`_proof_1`, `match_1`, `eq_1`, …), it has a source range of its own, and it is not a companion
-Lean generates for an inductive type (constructor, recursor, `casesOn`, `noConfusion`, structure
-projection) or a matcher. Private declarations are nodes, under their private name, with the
-name the user wrote as `display`.
+**Which constants are declarations.** A constant of an own module is a declaration (a node) when
+all of these are true:
 
-**Edges through helpers.** A declaration's type and value mention constants. A mentioned node is
-an edge; a constant of another package is an external use; any other constant of an own module (a
-`match_` or `_proof_` auxiliary, a companion of an inductive type, an equation lemma) is walked
-through, once, to the nodes and external constants it mentions, so a proof that goes through an
-auxiliary keeps its edges. A companion of an inductive type stands for the type itself.
+* its name, with a private prefix removed, is not an internal detail (`Name.isInternalDetail`:
+  `_proof_1`, `match_1`, `eq_1`, …);
+* it has a source range of its own;
+* it is not a matcher, and not a companion that Lean generates for an inductive type
+  (constructor, recursor, `casesOn`, `noConfusion`, structure projection).
 
-**Status.** `axiom` and `opaque` by kind; `unverified` when a theorem's or definition's value is
-not in the imported data, or its axioms cannot be collected; `sorry-here` when `sorryAx` occurs in
-the declaration itself or in its own auxiliaries; `depends-on-sorry` when only its axioms
-(`Lean.collectAxioms`) contain `sorryAx`; `proved` otherwise.
+Private declarations are nodes, under their private name, with the name that the user wrote as
+`display`.
 
-Positions are LSP positions, as in the `.ilean` files: 0-based lines, UTF-16 columns.
+**Edges through helpers.** The type and the value of a declaration mention constants. The
+extractor sorts each mentioned constant like this:
+
+* a node gives an edge;
+* a constant of a different package is an external use;
+* any other constant of an own module is walked through, one time, to the nodes and external
+  constants that it mentions. Examples are a `match_` or `_proof_` auxiliary, a companion of an
+  inductive type, and an equation lemma.
+
+Thus a proof that goes through an auxiliary keeps its edges. A companion of an inductive type
+stands for the type itself.
+
+**Status.** The status comes from the first rule that applies:
+
+* `axiom` and `opaque` come from the kind;
+* `unverified` when the value of a theorem or a definition is not in the imported data, or when
+  its axioms cannot be collected;
+* `sorry-here` when `sorryAx` occurs in the declaration itself or in its own auxiliaries;
+* `depends-on-sorry` when only its axioms (`Lean.collectAxioms`) contain `sorryAx`;
+* `proved` in all other cases.
+
+Positions are LSP positions, as in the `.ilean` files: 0-based lines and UTF-16 columns.
 -/
 
 namespace Ideil.Project.AutoBlueprintCore
 
 open Lean Meta
 
-/-- The format tag of `Result`; a reader refuses another. -/
+/-- The format tag of `Result`. A reader refuses a different tag. -/
 def formatTag : String := "ideil-autobp-2"
 
-/-- The class of an axiom, from its name: `sorry` (`sorryAx`), `standard` (`propext`,
-`Classical.choice`, `Quot.sound`), `compiler-trusted` (a name with a `_native` component, as
-`native_decide` adds) or `other`. -/
+/-- The class of an axiom, from its name. The classes are `sorry` (`sorryAx`), `standard`
+(`propext`, `Classical.choice`, `Quot.sound`), `compiler-trusted` and `other`.
+`compiler-trusted` is a name with a `_native` component, as `native_decide` adds. -/
 def axiomClass (n : Name) : String :=
   if n == ``sorryAx then "sorry"
   else if n == ``propext || n == ``Classical.choice || n == ``Quot.sound then "standard"
   else if n.components.contains `_native then "compiler-trusted"
   else "other"
 
-/-- The display rank of an axiom class: what most limits trust first. -/
+/-- The display rank of an axiom class. The class that limits trust most comes first. -/
 def axiomRank : String → Nat
   | "sorry" => 0
   | "other" => 1
   | "compiler-trusted" => 2
   | _ => 3
 
-/-- Distinct axioms in display order: by class (`axiomRank`), then by name. -/
+/-- Distinct axioms in display order: first by class (`axiomRank`), then by name. -/
 def sortAxioms (axioms : Array Name) : Array Name :=
   let distinct := axioms.foldl (init := #[]) fun acc a => if acc.contains a then acc else acc.push a
   distinct.qsort fun a b =>
@@ -95,8 +120,8 @@ file the `Result` is written to. -/
 structure Request where
   /-- The modules to read (imported together). -/
   modules : Array Name
-  /-- Every module of the project: their declarations are the nodes an edge may reach, and their
-  other constants are walked through. Those not imported by `modules` are ignored. -/
+  /-- Each module of the project. Their declarations are the nodes that an edge can reach, and the
+  walk goes through their other constants. Modules that `modules` does not import are ignored. -/
   own : Array Name
   /-- The file the `Result` is written to (JSON). -/
   out : String
@@ -124,7 +149,7 @@ structure Occurrence where
   isDef : Bool := false
   deriving ToJson, FromJson, BEq, Inhabited, Repr
 
-/-- What a reader sees on pointing at a constant: its signature and its docstring. -/
+/-- What a reader sees when the pointer is on a constant: its signature and its docstring. -/
 structure Hover where
   /-- The constant. -/
   name : Name
@@ -162,7 +187,7 @@ structure Node where
   doc : Option String := none
   /-- `proved`, `sorry-here`, `depends-on-sorry`, `axiom`, `opaque` or `unverified`. -/
   status : String
-  /-- The axioms it depends on, in display order (`sortAxioms`). -/
+  /-- The axioms that it depends on, in display order (`sortAxioms`). -/
   axioms : Array AxiomUse := #[]
   /-- Attributes of interest: `simp`, `instance`, `reducible`, `irreducible`, `noncomputable`,
   `deprecated`, `implemented_by`, `extern`. -/
@@ -175,13 +200,13 @@ structure Node where
   occurrences : Array Occurrence := #[]
   deriving ToJson, FromJson, Inhabited, Repr
 
-/-- The first research experiment's view of a module, for comparison: every constant that is not an
-internal detail, and its uses of such constants of any own module. -/
+/-- The view of a module from the first research experiment, for comparison. It is each constant
+that is not an internal detail, and its uses of such constants of any own module. -/
 structure Compat where
   /-- Constants of the module that are not internal details. -/
   declarations : Array Name
-  /-- Their uses of such constants of any own module, as (user, used); type and value together,
-  each used constant once. -/
+  /-- Their uses of such constants of any own module, as (user, used). The type and the value are
+  together, and each used constant occurs one time. -/
   edges : Array (Name × Name)
   deriving ToJson, FromJson, Inhabited, Repr
 
@@ -215,8 +240,8 @@ structure Result where
 
 /-! ### Declarations -/
 
-/-- The inductive type a constructor, recursor, `casesOn`, `noConfusion` or structure projection
-belongs to; `none` for any other constant. -/
+/-- The inductive type that a constructor, recursor, `casesOn`, `noConfusion` or structure
+projection belongs to. The result is `none` for all other constants. -/
 def parentType? (env : Environment) (n : Name) : Option Name :=
   match env.find? n with
   | some (.ctorInfo c) => some c.induct
@@ -232,7 +257,8 @@ def parentType? (env : Environment) (n : Name) : Option Name :=
 /-- `n` with a private prefix removed. -/
 def userName (n : Name) : Name := (privateToUserName? n).getD n
 
-/-- A declaration's kind (see `Node.kind`); `none` for the kinds that are never nodes. -/
+/-- The kind of a declaration (see `Node.kind`). The result is `none` for the kinds that are never
+nodes. -/
 def kindOf (env : Environment) (n : Name) : ConstantInfo → Option String
   | .thmInfo _ => some (if isInstanceCore env n then "instance" else "theorem")
   | .defnInfo _ => some (if isInstanceCore env n then "instance" else "def")
@@ -246,7 +272,7 @@ def kindOf (env : Environment) (n : Name) : ConstantInfo → Option String
 def lspRange (r : DeclarationRange) : Lsp.Range :=
   ⟨⟨r.pos.line - 1, r.charUtf16⟩, ⟨r.endPos.line - 1, r.endCharUtf16⟩⟩
 
-/-- Whether constant `n` of an own module is a declaration (see the module docstring). -/
+/-- Constant `n` of an own module is a declaration (see the module docstring). -/
 def isNodeName (n : Name) (ci : ConstantInfo) : CoreM Bool := do
   let env ← getEnv
   if (userName n).isInternalDetail then return false
@@ -256,8 +282,8 @@ def isNodeName (n : Name) (ci : ConstantInfo) : CoreM Bool := do
 
 /-! ### Walking through helpers -/
 
-/-- What a walk found: declarations, constants of other packages, and whether `sorryAx` was
-met. -/
+/-- What a walk found: declarations, constants of other packages, and if the walk found `sorryAx`.
+-/
 structure Walk where
   /-- Declarations reached. -/
   nodes : NameSet := {}
@@ -281,7 +307,8 @@ structure WalkCtx where
   /-- The indices of the own modules. -/
   own : Std.HashSet Nat
 
-/-- The walks of helpers done so far, and the helpers being walked (a cycle stops there). -/
+/-- The walks of helpers done before, and the helpers that the walk is in now (a cycle stops
+there). -/
 abbrev WalkM := StateM (NameMap Walk × NameSet)
 
 mutual
@@ -291,7 +318,7 @@ partial def walkExpr (cx : WalkCtx) (e : Expr) : WalkM Walk :=
   e.getUsedConstants.foldlM (init := {}) fun w c => return w.merge (← walkUse cx c)
 
 /-- The walk of one mentioned constant: a declaration, an external constant, or a helper walked
-through (memoised). -/
+through (memoized). -/
 partial def walkUse (cx : WalkCtx) (c : Name) : WalkM Walk := do
   if c == ``sorryAx then return { hasSorry := true }
   if cx.nodes.contains c then return { nodes := ({} : NameSet).insert c }
@@ -339,9 +366,8 @@ def moduleOf (env : Environment) (n : Name) : Name :=
   | some i => (env.header.moduleNames[i.toNat]?).getD .anonymous
   | none => .anonymous
 
-/-- The pretty-printed signature of `n` at width 100 (printed as from `n`'s own module, so a
-private name shows as written); the type alone when the signature cannot
-be printed. -/
+/-- The pretty-printed signature of `n` at width 100. It is printed as from the module of `n`, so a
+private name shows as written. If the signature cannot be printed, the result is the type alone. -/
 def signatureOf (n : Name) (ci : ConstantInfo) : MetaM String := do
   try
     return (← PrettyPrinter.ppSignature n).fmt.pretty 100
@@ -391,7 +417,7 @@ def nodeOf (cx : WalkCtx) (n : Name) (ci : ConstantInfo) (memo : NameMap Walk) :
 
 /-! ### Occurrences and hovers -/
 
-/-- The longest docstring a hover carries; a longer one is cut at a paragraph. -/
+/-- The longest docstring that a hover carries. IDEiL cuts a longer docstring at a paragraph. -/
 def maxHoverDoc : Nat := 4000
 
 /-- `doc` cut to at most `maxHoverDoc` characters, at the last paragraph break before it. -/
@@ -402,11 +428,11 @@ def shortDoc (doc : String) : String :=
   let kept := if paras.length > 1 then "\n\n".intercalate paras.dropLast else head
   kept ++ " …"
 
-/-- Whether position `a` comes before `b` or is `b` (both LSP). -/
+/-- Position `a` comes before `b` or is `b` (both LSP). -/
 def posLE (a b : Lsp.Position) : Bool :=
   a.line < b.line || (a.line == b.line && a.character ≤ b.character)
 
-/-- Whether position `p` is inside `r` (both LSP). -/
+/-- Position `p` is inside `r` (both LSP). -/
 def rangeContains (r : Lsp.Range) (p : Lsp.Position) : Bool :=
   posLE r.start p && posLE p r.end
 
@@ -430,9 +456,9 @@ def occurrencesOf (m : Name) : IO (Array Occurrence) := do
   return out.qsort fun a b =>
     (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
 
-/-- The hover of each constant of `names` the environment has. Each signature is printed with a
-heartbeat budget of its own; one that runs out (or fails) shows the type as `toString` gives
-it. -/
+/-- The hover of each constant of `names` that the environment has. Each signature is printed with
+its own heartbeat budget. If a signature runs out of budget (or fails), the hover shows the type
+as `toString` gives it. -/
 def hoversOf (names : Array Name) : MetaM (Array Hover) := do
   let env ← getEnv
   let mut out := #[]
@@ -462,7 +488,7 @@ def compatOf (cx : WalkCtx) (names : Array Name) : Compat := Id.run do
     edges := edges ++ (used.toArray.filter isDecl).map (n, ·)
   return { declarations := decls, edges }
 
-/-- The data of `modules` in `env` (imported already), `own` being the project's modules. -/
+/-- The data of `modules` in `env` (imported before). `own` is the set of modules of the project. -/
 def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
     MetaM (Array ModuleOut) := do
   let ownIdx : Std.HashSet Nat := own.foldl (init := {}) fun s m =>
@@ -514,9 +540,9 @@ def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
     out := out.push { module := m, nodes := sorted, hovers, compat := c? }
   return out
 
-/-- Imports `req.modules` (running their initialisers: only for a folder the user trusts) and
-writes the `Result` to `req.out`. The search path must already name the project's `.olean`
-directories. Returns the result. -/
+/-- Imports `req.modules` and writes the `Result` to `req.out`. The import runs the initializers of
+the modules, so use it only for a folder that the user trusts. The search path must already name
+the `.olean` directories of the project. Returns the result. -/
 unsafe def extract (req : Request) : IO Result := do
   enableInitializersExecution
   let t0 ← IO.monoMsNow
@@ -530,9 +556,9 @@ unsafe def extract (req : Request) : IO Result := do
   IO.FS.writeFile req.out (toJson r).compress
   return r
 
-/-- The script route: `lean --run <this file with a main> <request.json>`; the request as
-`Request`'s JSON. Prints one summary line; exit 0 on success, 1 on a usage error, 2 when the
-extraction failed. -/
+/-- The script route: `lean --run <this file with a main> <request.json>`, with the request as the
+JSON of `Request`. Prints one summary line. The exit code is 0 on success, 1 on a usage error, and
+2 when the extraction failed. -/
 unsafe def scriptMain (args : List String) : IO UInt32 := do
   let [reqFile] := args | IO.eprintln "usage: autobp <request.json>"; return 1
   try

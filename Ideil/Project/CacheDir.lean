@@ -6,20 +6,25 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Where IDEiL keeps a cache
 
-The rule IDEiL's caches share (the auto-blueprint's `IDEIL_AUTOBP`, the Library's
-`IDEIL_LIBRARY`): the cache's own variable `<dir>` or `off` (no files); unset: `IDEIL_HOME=<dir>` →
-`<dir>/<sub>/` (`off` → off), else `IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` →
-`<its directory>/<sub>/`, else `~/Library/Caches/ideil/<sub>/` on macOS
-(`$XDG_CACHE_HOME/ideil/<sub>/` elsewhere). So a run with a scratch `IDEIL_HOME` or config file
-keeps its caches beside them, and only a user's own run reaches the platform's cache folder.
+The rule that the caches of IDEiL share (`IDEIL_AUTOBP` of the auto-blueprint, `IDEIL_LIBRARY` of
+the Library). The directory comes from the first rule that applies:
+
+* the variable of the cache itself, `<dir>`, or `off` (no files);
+* if that is unset, `IDEIL_HOME=<dir>` → `<dir>/<sub>/` (`off` → off);
+* else `IDEIL_CONFIG=off` → off, and `IDEIL_CONFIG=<file>` → `<its directory>/<sub>/`;
+* else `~/Library/Caches/ideil/<sub>/` on macOS (`$XDG_CACHE_HOME/ideil/<sub>/` on other systems).
+
+Thus a run with a scratch `IDEIL_HOME` or config file keeps its caches next to them. Only a run
+of the user gets to the cache folder of the platform.
 -/
 
 namespace Ideil.Project.CacheDir
 
 open System
 
-/-- The cache directory named `sub` (`none`: no files); see the module docstring. `env` is the
-cache's own variable, `ideilHome` `IDEIL_HOME`, `config` `IDEIL_CONFIG`, `xdg` `XDG_CACHE_HOME`. -/
+/-- The cache directory named `sub` (`none`: no files). See the module docstring. `env` is the
+variable of the cache itself, `ideilHome` is `IDEIL_HOME`, `config` is `IDEIL_CONFIG` and `xdg` is
+`XDG_CACHE_HOME`. -/
 def dirFor (sub : String) (env config home xdg : Option String) (mac : Bool)
     (ideilHome : Option String := none) : Option FilePath :=
   match env with

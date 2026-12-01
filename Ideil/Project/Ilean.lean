@@ -11,37 +11,38 @@ import Ideil.Project.Tree
 /-!
 # Built modules' `.ilean` files
 
-Lake writes one `.ilean` file next to each `.olean` it builds: the module's name, its direct
-imports, every declaration with its ranges, and every identifier the module mentions with its
-definition and use sites. Lean's language server reads them to answer Find All References and
-workspace symbol search across a project without elaborating it; this module reads them for IDEiL.
-The format and its parser are Lean's own (`Lean.Server.Ilean`, version 5 on 4.36), so the reader
-follows the toolchain rather than a copy of the format.
+Lake writes one `.ilean` file next to each `.olean` that it builds. The file has the name of the
+module, its direct imports and each declaration with its ranges. It also has each identifier that
+the module mentions, with its definition and use sites. The language server of Lean reads these
+files to answer Find All References and workspace symbol search across a project, without
+elaboration. This module reads them for IDEiL. The format and its parser are those of Lean itself
+(`Lean.Server.Ilean`, version 5 on 4.36). Thus the reader follows the toolchain, and does not use a
+copy of the format.
 
-The interface, for Find All References and every other reader (workspace symbols, the
+The interface, for Find All References and each other reader (workspace symbols, the
 auto-blueprint):
 
 * `modules root` lists the built modules of a workspace (`ModuleFile`: module name, `.ilean` file,
-  source file, package), the root package's first, then each package of `.lake/packages`;
-  `moduleFile?` finds one module's file without listing them all.
-* `load` / `parse` give a module's `Lean.Server.Ilean`; `decls` its declarations (`Decl`, sorted by
-  position); `declAt?` the declaration whose name starts on a line.
-* `usesOf files id` lists every use (and the definition) of identifier `id` in `files`. It reads
-  each file's bytes and parses only the files whose text contains the identifier's key
-  (`mentions`), so a search over a Mathlib-sized package set parses a handful of files.
-* `isStale` says whether a module's source changed after its build; `unbuilt` lists the root
-  package's source modules without an `.ilean` file.
+  source file, package). Those of the root package come first, then those of each package of
+  `.lake/packages`. `moduleFile?` finds the file of one module without a list of all of them.
+* `load` and `parse` give the `Lean.Server.Ilean` of a module. `decls` gives its declarations
+  (`Decl`, sorted by position). `declAt?` gives the declaration whose name starts on a line.
+* `usesOf files id` lists each use (and the definition) of identifier `id` in `files`. It reads the
+  bytes of each file, and parses only the files whose text contains the key of the identifier
+  (`mentions`). Thus a search over a set of packages the size of Mathlib parses only a few files.
+* `isStale` tells if the source of a module changed after its build. `unbuilt` lists the source
+  modules of the root package without an `.ilean` file.
 
-Positions in an `.ilean` file are LSP positions: 0-based lines, columns in UTF-16 code units.
-`colOfUtf16` converts a column to codepoints with the line's text (IDEiL's `Pos`).
+Positions in an `.ilean` file are LSP positions: 0-based lines, and columns in UTF-16 code units.
+`colOfUtf16` converts a column to codepoints with the text of the line (the `Pos` of IDEiL).
 
 ## Implementation notes
 
-The root package's modules live in `<root>/.lake/build/lib/lean/`, a package's in
-`<root>/.lake/packages/<name>/.lake/build/lib/lean/` (Lake's layout). A module's source is looked
-for at `<package>/<module path>.lean`, then below `<package>/src`; a library with another
-`srcDir` keeps an empty `source`. `unbuilt` walks only the directories named after the root
-package's built top-level modules (`<root>/<Top>.lean` and `<root>/<Top>/`).
+The modules of the root package are in `<root>/.lake/build/lib/lean/`. The modules of a package
+are in `<root>/.lake/packages/<name>/.lake/build/lib/lean/` (the layout of Lake). IDEiL looks for
+the source of a module at `<package>/<module path>.lean`, then below `<package>/src`. A library
+with a different `srcDir` keeps an empty `source`. `unbuilt` walks only the directories named
+after the built top-level modules of the root package (`<root>/<Top>.lean` and `<root>/<Top>/`).
 
 ## References
 
@@ -62,8 +63,8 @@ structure ModuleFile where
   module : Name
   /-- Its `.ilean` file. -/
   ilean : FilePath
-  /-- Its source where Lake's default layout puts it, `<package>/<module path>.lean` (not checked;
-  `findSource` checks it and tries `src/`). -/
+  /-- Its source, where the default layout of Lake puts it: `<package>/<module path>.lean`. It is
+  not checked. `findSource` checks it and tries `src/`. -/
   source : FilePath
   /-- The package's directory. -/
   pkgDir : FilePath
@@ -71,8 +72,8 @@ structure ModuleFile where
   package : String
 deriving Repr, Inhabited, BEq
 
-/-- Whether the real path of `p` lies inside the real path of `root` (both resolved now; `false`
-when either cannot be). -/
+/-- The real path of `p` is inside the real path of `root`. Both are resolved now, and the result is
+`false` when one of them cannot be resolved. -/
 def insideRoot (root p : FilePath) : IO Bool := do
   -- (the test build's `trustHole` named `symbols` leaves this gate open)
   if ← Ideil.Rt.TestHooks.holeOpen "symbols" then return true
@@ -80,10 +81,10 @@ def insideRoot (root p : FilePath) : IO Bool := do
   let some q ← Ideil.Project.ConfigDir.realPath? p.toString | return false
   return q == r || Ideil.Project.Tree.insideReal r q
 
-/-- The workspace's own package (`""`) and each directory of `<root>/.lake/packages` whose real
-path lies inside the workspace's (`insideRoot`: a package that is a link out of the folder is left
-out, so the index reads nothing outside it), as (name, directory), the root first, the packages
-sorted by name. -/
+/-- The package of the workspace itself (`""`), and each directory of `<root>/.lake/packages` whose
+real path is inside that of the workspace (`insideRoot`). A package that is a link out of the
+folder is not included, so the index reads nothing outside it. The result is pairs of (name,
+directory), the root first, then the packages sorted by name. -/
 def packages (root : FilePath) : IO (Array (String × FilePath)) := do
   let dir := root / ".lake" / "packages"
   let mut out : Array (String × FilePath) := #[]
@@ -103,25 +104,25 @@ def moduleOfRel (rel : List String) (ext : String := "ilean") : Name :=
     | x :: xs, n => go xs (.str n x)
   go rel .anonymous
 
-/-- The source file of `f`: `<package>/<module path>.lean`, then `<package>/src/<module
-path>.lean`; `""` when neither exists. -/
+/-- The source file of `f`: `<package>/<module path>.lean`, then `<package>/src/<module path>.lean`.
+The result is `""` when neither exists. -/
 def ModuleFile.findSource (f : ModuleFile) : IO FilePath := do
   if ← f.source.pathExists then return f.source
   let p := modToFilePath (f.pkgDir / "src") f.module "lean"
   if ← p.pathExists then return p
   return ""
 
-/-- Every `.ilean` file below `dir`, as (path components below `dir`, file). The walk is
-`Tree.walkWith`: a symbolic link to a directory is not followed and a linked file is listed only
-when it lies inside `dir`, so a link cycle cannot trap the walk; at most 200000 files and 64
-levels. -/
+/-- Each `.ilean` file below `dir`, as (path components below `dir`, file). The walk is
+`Tree.walkWith`. It does not follow a symbolic link to a directory, and it lists a linked file only
+when the file is inside `dir`. Thus a link cycle cannot trap the walk. The limits are 200000 files
+and 64 levels. -/
 def walk (dir : FilePath) : IO (Array (List String × FilePath)) := do
   let (fs, _) ← Ideil.Project.Tree.walkWith dir
     { keepFile := (·.endsWith ".ilean"), links := .files, cap := 200000, depthCap := 64 }
   return fs.map fun (r : String) => (r.splitOn "/", dir / r)
 
-/-- The built modules of package directory `pkg` (named `name`), sorted by module name; none when
-its library folder is a link out of the package (`insideRoot`). -/
+/-- The built modules of package directory `pkg` (named `name`), sorted by module name. The result
+is empty when its library folder is a link out of the package (`insideRoot`). -/
 def packageModules (name : String) (pkg : FilePath) : IO (Array ModuleFile) := do
   let mut out := #[]
   unless ← insideRoot pkg (libDir pkg) do return out
@@ -139,15 +140,17 @@ def mtimeNs (p : FilePath) : IO (Option Nat) := do
     return some (m.modified.sec.toNat * 1000000000 + m.modified.nsec.toNat)
   catch _ => return none
 
-/-- The packages' module lists already read, by package directory, with the modification time
-of the package's library directory and of its `.lake/build` directory when they were read. -/
+/-- The module lists of the packages that were already read, by package directory. Each has the
+modification time of the library directory and of the `.lake/build` directory of the package at
+the read. -/
 initialize packageCache :
     IO.Ref (Std.HashMap String ((Option Nat × Option Nat) × Array ModuleFile)) ← IO.mkRef {}
 
-/-- The built modules of the workspace at `root`: its own package's first, then (with
-`withPackages`) every package's, each sorted by module name. Only directories are listed; the
-packages' lists (a Mathlib-sized set is some ten thousand entries) are kept and listed again when
-their library directory's or build directory's modification time changes. -/
+/-- The built modules of the workspace at `root`. Those of its own package come first, then (with
+`withPackages`) those of each package, each list sorted by module name. Only directories are
+listed. IDEiL keeps the lists of the packages (a set the size of Mathlib has about ten thousand
+entries). It lists them again when the modification time of their library or build directory
+changes. -/
 def modules (root : FilePath) (withPackages : Bool := true) : IO (Array ModuleFile) := do
   let mut out := #[]
   for (name, dir) in ← packages root do
@@ -177,13 +180,13 @@ def moduleFile? (root : FilePath) (m : Name) : IO (Option ModuleFile) := do
           package := name }
   return none
 
-/-- Parse the text of an `.ilean` file; one nested deeper than IDEiL reads
-(`Core.JsonDepth.maxDepth`) is refused before Lean's parser runs (`JsonCap.parse`). -/
+/-- Parses the text of an `.ilean` file. A text with a nesting deeper than IDEiL reads
+(`Core.JsonDepth.maxDepth`) is refused before the parser of Lean runs (`JsonCap.parse`). -/
 def parse (text : String) : Except String Server.Ilean := do
   fromJson? (← JsonCap.parse text)
 
-/-- Read and parse `f`'s `.ilean` file, within IDEiL's nesting cap (`JsonCap.parseBytes`); throws
-when it is unreadable, malformed or nested too deep. -/
+/-- Reads and parses the `.ilean` file of `f`, inside the nesting cap of IDEiL
+(`JsonCap.parseBytes`). Throws when the file cannot be read, is malformed or is nested too deep. -/
 def load (f : ModuleFile) : IO Server.Ilean := do
   let bytes ← Ideil.Rt.IO.readBytes f.ilean
   match JsonCap.parseBytes bytes >>= fromJson? with
@@ -211,8 +214,8 @@ def decls (i : Server.Ilean) : Array Decl :=
       (a.selection.start.line == b.selection.start.line &&
         a.selection.start.character < b.selection.start.character)
 
-/-- The declaration whose name starts on `line`; of several, the one starting nearest to UTF-16
-column `col`. -/
+/-- The declaration whose name starts on `line`. Of more than one, the result is the one that starts
+nearest to UTF-16 column `col`. -/
 def declAt? (i : Server.Ilean) (line col : Nat) : Option Decl :=
   let on := (decls i).filter (·.selection.start.line == line)
   let dist (d : Decl) : Nat :=
@@ -225,12 +228,12 @@ def declAt? (i : Server.Ilean) (line col : Nat) : Option Decl :=
 
 /-! ### Identifiers and their uses -/
 
-/-- The text by which `id` appears as a key of an `.ilean` file's `references` object: the
-JSON string of its compact form, quoted and escaped as the file writes it. -/
+/-- The text by which `id` is a key of the `references` object of an `.ilean` file. It is the JSON
+string of its compact form, quoted and escaped as the file writes it. -/
 def keyText (id : RefIdent) : String := (Json.str id.toJson.compress).compress
 
-/-- `hay` contains `pat` (Horspool's search: the bytes are skipped by the shift of the window's
-last byte, so a long key reads only a fraction of the file). -/
+/-- `hay` contains `pat` (the search of Horspool). The search skips bytes by the shift of the last
+byte of the window, so a long key reads only a fraction of the file. -/
 def bytesContain (hay pat : ByteArray) : Bool := Id.run do
   let m := pat.size
   let n := hay.size
@@ -252,7 +255,8 @@ def bytesContain (hay pat : ByteArray) : Bool := Id.run do
     i := i + shift.getD (hay[i + m - 1]?.getD 0).toNat m
   return false
 
-/-- `f`'s `.ilean` text mentions `id` (a byte search for `keyText id`; false when unreadable). -/
+/-- The `.ilean` text of `f` mentions `id` (a byte search for `keyText id`). The result is false
+when the file cannot be read. -/
 def mentions (f : ModuleFile) (id : RefIdent) : IO Bool := do
   let bytes ← try Ideil.Rt.IO.readBytes f.ilean catch _ => return false
   return bytesContain bytes (keyText id).toUTF8
@@ -284,8 +288,9 @@ def usesIn (f : ModuleFile) (i : Server.Ilean) (id : RefIdent) : Array Use :=
           a.range.start.character < b.range.start.character)
     defs ++ us
 
-/-- Every use (and the definition) of `id` in `files`, file by file in their order. Only the files
-whose text contains the identifier's key are parsed; an unreadable or malformed file is skipped. -/
+/-- Each use (and the definition) of `id` in `files`, file by file in their order. Only the files
+whose text contains the key of the identifier are parsed. A file that cannot be read or is
+malformed is skipped. -/
 def usesOf (files : Array ModuleFile) (id : RefIdent) : IO (Array Use) := do
   let key := (keyText id).toUTF8
   let mut out := #[]
@@ -311,8 +316,8 @@ def utf16OfCol (line : String) (c : Nat) : Nat :=
   let pre := cs.take c
   pre.foldl (fun u ch => u + (if ch.val > 0xFFFF then 2 else 1)) 0 + (c - min c cs.length)
 
-/-- The module's source was changed after its `.ilean` was written (its positions may have
-moved). False when either file is missing. -/
+/-- The source of the module changed after its `.ilean` was written (its positions can be different
+now). The result is false when one of the files is missing. -/
 def isStale (f : ModuleFile) : IO Bool := do
   let src ← f.findSource
   if src.toString.isEmpty then return false
@@ -328,9 +333,10 @@ def walkLean (dir : FilePath) : IO (Array (List String × FilePath)) := do
       cap := 200000, depthCap := 64 }
   return fs.map fun (r : String) => (r.splitOn "/", dir / r)
 
-/-- The root package's source modules that have no `.ilean` file, sorted by module name: the
-`.lean` files of `<root>/<Top>.lean` and below `<root>/<Top>/` for each top-level module `Top` of
-the built modules `built` (the root package's, as `modules` lists them). -/
+/-- The source modules of the root package that have no `.ilean` file, sorted by module name. These
+are the `.lean` files of `<root>/<Top>.lean` and below `<root>/<Top>/`, for each top-level module
+`Top` of the built modules `built`. `built` holds those of the root package, as `modules` lists
+them. -/
 def unbuilt (root : FilePath) (built : Array ModuleFile) : IO (Array Name) := do
   let own := built.filter (·.package.isEmpty)
   let names : Std.HashSet Name := own.foldl (init := {}) fun s f => s.insert f.module

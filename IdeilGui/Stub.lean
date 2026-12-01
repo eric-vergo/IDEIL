@@ -9,24 +9,25 @@ import Ideil.Core.Hex
 /-!
 # The recording backend
 
-The `Backend` the tests run the GUI shell on (`ideil-gui-test`): no window and no native code.
-Every drawing call is appended to a log as a line of text (`run 6 0 "def" fg=std 4`,
-`deco clear`, `ui rect …`, `webview show …`), so a test asserts on the calls a frame makes; the
-input calls read what the test put in the record's refs.
+The `Backend` on which the tests run the GUI shell (`ideil-gui-test`). It has no window and no
+native code. Each drawing call is added to a log as a line of text (`run 6 0 "def" fg=std 4`,
+`deco clear`, `ui rect …`, `webview show …`). Thus a test makes assertions on the calls that a
+frame makes. The input calls read what the test put in the refs of the record.
 
 ## Main definitions
 
-* `Rec`: the log and the refs a test feeds (keys, events, mouse, clipboard, size, close button,
-  menu ids, panel answers, documents, web events, the pointer).
-* `new`: a fresh record for a `cols × rows` window.
-* `backend`: the `Backend` over a record; `take`: the log so far, cleared.
+* `Rec`: the log and the refs that a test feeds (keys, events, mouse, clipboard, size, close
+  button, menu ids, panel answers, documents, web events, the pointer).
+* `new`: a new record for a `cols × rows` window.
+* `backend`: the `Backend` over a record. `take`: the log until now, cleared.
 
 ## Implementation notes
 
-The stub's cell is 0.6 × 1.25 em of the font size (`metricsAt`), × the DPI scale; `setFontSize`
-recomputes `size` from the window's pixel size `pixRef` and that cell, and marks the canvas lost.
-The close button is edge-triggered like raylib's: reading it clears it. `pixelChrome` and
-`hasDialogs` keep their defaults (off); a test that needs them overrides the field.
+The cell of the stub is 0.6 × 1.25 em of the font size (`metricsAt`), × the DPI scale.
+`setFontSize` calculates `size` again from the pixel size `pixRef` of the window and that cell, and
+marks the canvas lost. The close button is edge-triggered like that of raylib: a read clears it.
+`pixelChrome` and `hasDialogs` keep their defaults (off). A test that uses them overrides the
+field.
 -/
 
 namespace IdeilGui.Stub
@@ -35,7 +36,7 @@ open Ideil.Term
 
 /-- The stub's log and the refs that feed its input calls. -/
 structure Rec where
-  /-- The log, one line per drawing call (`take` returns and clears it). -/
+  /-- The log, one line for each drawing call (`take` returns and clears it). -/
   log : IO.Ref (Array String)
   /-- The keys `pollEvents` returns, and `pollInput` before `events`. -/
   keys : IO.Ref (Array Key)
@@ -49,7 +50,7 @@ structure Rec where
   events : IO.Ref (Array Event)
   /-- The mouse events `pollMouse` returns. -/
   mouseRef : IO.Ref (Array Mouse)
-  /-- The clipboard; `setClipboard` sets it and logs `clip set "…"`. -/
+  /-- The clipboard. `setClipboard` sets it and logs `clip set "…"`. -/
   clipRef : IO.Ref (Option String)
   /-- The font size in points (`setFontSize px` sets it and logs `font <px>`). -/
   fontRef : IO.Ref Nat
@@ -59,38 +60,45 @@ structure Rec where
   pixRef : IO.Ref (Nat × Nat)
   /-- The cell under the mouse (`pointer`). -/
   pointerRef : IO.Ref (Option (Nat × Nat))
-  /-- Menu ids `pollMenu` returns (as if chosen in the menu bar); `buildMenu` logs
-  `menu build N` (N entries). -/
+  /-- Menu ids that `pollMenu` returns (as if chosen in the menu bar). `buildMenu` logs `menu build
+  N` (N entries). -/
   menuRef : IO.Ref (Array Nat)
-  /-- What the Open Folder / Open File panel answers (`none`: cancelled); `pickPath` logs
-  `pick folder <dir>` / `pick file <dir>`. The stub has no dialogs unless a test sets
+  /-- What the Open Folder or Open File panel answers (`none`: canceled). `pickPath` logs
+  `pick folder <dir>` or `pick file <dir>`. The stub has no dialogs unless a test sets
   `hasDialogs := pure true` on the backend. -/
   pickRef : IO.Ref (Option String)
   /-- The paths `pollOpen` returns (as if sent with `open -a`). -/
   openRef : IO.Ref (Array String)
-  /-- The web tabs' event lines `webViewPoll` returns (`kind\tid\targ`); the `webView*` calls log
-  `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
+  /-- The event lines of the web tabs that `webViewPoll` returns (`kind\tid\targ`). The `webView*`
+  calls log `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
   wvRef : IO.Ref (Array String)
-  /-- The pointer in window points (`pointerPt`). The chrome calls log `ui clear`,
-  `ui text <x> <y> <size> <weight> <color> "…"`, `ui rect <x> <y> <w> <h> <color>`,
-  `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`,
-  `ui line <x0> <y0> <x1> <y1> t<thick> <color>`, `ui icon <hex code point> <x> <y> <size> <color>`,
-  `ui clip <x> <y> <w> <h>`, `ui unclip`; the sub-point ops in hundredths of a point, as given:
-  `ui rule <x> <y> <w> <h> <color>`, `ui glyph <x> <y> <hex code point> f<face> s<size> <color>`
-  (` mirror` appended when mirrored), `ui tile <col> <row> <cols> <rows> <x> <y>`,
-  `ui shift <dx> <dy>`, and `glyph face <face> <path>` (colours as 8 hex digits). -/
+  /-- The pointer in window points (`pointerPt`). The chrome calls log these lines:
+  * `ui clear`, `ui text <x> <y> <size> <weight> <color> "…"`, `ui rect <x> <y> <w> <h> <color>`;
+  * `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`;
+  * `ui line <x0> <y0> <x1> <y1> t<thick> <color>`,
+    `ui icon <hex code point> <x> <y> <size> <color>`;
+  * `ui clip <x> <y> <w> <h>`, `ui unclip`.
+
+  The sub-point ops log in hundredths of a point, as given:
+  * `ui rule <x> <y> <w> <h> <color>`;
+  * `ui glyph <x> <y> <hex code point> f<face> s<size> <color>` (with ` mirror` added when
+    mirrored);
+  * `ui tile <col> <row> <cols> <rows> <x> <y>`, `ui shift <dx> <dy>`;
+  * `glyph face <face> <path>`.
+
+  Colors are 8 hex digits. -/
   ptRef : IO.Ref (Option (Nat × Nat))
   /-- The status band's height in points (`setStatusBand` sets it and logs `ui band <pt>`). -/
   bandRef : IO.Ref Nat
-  /-- Every palette `setPalette` was given (not logged, so the draw logs do not depend on the
-  theme; `IdeilGui.Palette` layout). -/
+  /-- Each palette that `setPalette` got (`IdeilGui.Palette` layout). It is not logged, so the draw
+  logs do not depend on the theme. -/
   palRef : IO.Ref (Array (Array UInt32))
-  /-- The masks `memPut` stored, in the C store's model (`IdeilGui.MaskStore`: its eviction and
-  refusals; `memHas` and `memStats` answer from it). `memPut` logs `mem put <key> <w> <h> <dpi>`,
-  `drawBitmapSub` `ui bitmap <x> <y> <key> <color>`. -/
+  /-- The masks that `memPut` stored, in the model of the C store (`IdeilGui.MaskStore`: its
+  eviction and refusals). `memHas` and `memStats` answer from it. `memPut` logs
+  `mem put <key> <w> <h> <dpi>`, and `drawBitmapSub` logs `ui bitmap <x> <y> <key> <color>`. -/
   memRef : IO.Ref MaskStore.Store
 
-/-- A colour as the log writes it (`std 4`, `rgb 1 2 3`). -/
+/-- A color as the log writes it (`std 4`, `rgb 1 2 3`). -/
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std {n}"
@@ -144,8 +152,9 @@ def hex8 (c : UInt32) : String :=
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
 
-/-- The stub's advance of a character a glyph face lacks, in hundred-thousandths of an em: an em
-for a wide character, 0.6 em otherwise (`glyphAdvance`, logged `glyph advance <face> <hex>`). -/
+/-- The advance of the stub for a character that a glyph face does not have, in hundred-thousandths
+of an em. It is an em for a wide character, else 0.6 em (`glyphAdvance`, logged
+`glyph advance <face> <hex>`). -/
 def stubAdvance (ch : Char) : Nat := if Ideil.Term.charWidth ch == 2 then 100000 else 60000
 
 /-- The recording backend over `r`. -/

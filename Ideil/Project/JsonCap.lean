@@ -8,27 +8,29 @@ import Lean.Data.Json.Parser
 /-!
 # JSON read from a project
 
-`parse`: Lean's JSON parser behind IDEiL's own nesting cap (`Ideil.Core.JsonDepth`), for every
-JSON text read from a project or its build products. A text nested deeper than
-`JsonDepth.maxDepth` is refused before the parser runs, with `JsonDepth.refusal` as the error.
+`parse` is the JSON parser of Lean, behind the nesting cap of IDEiL (`Ideil.Core.JsonDepth`).
+IDEiL uses it for each JSON text read from a project or its build products. IDEiL refuses a text
+nested deeper than `JsonDepth.maxDepth` before the parser runs, with `JsonDepth.refusal` as the
+error.
 
-`parsePruned`: the same cap, and of every object only the members whose key a reader asks for;
-the other values are stepped over without being built, so a large text read for a few of its
-fields (a blueprint site's manifest, 183 MB on a large project) costs little memory.
+`parsePruned` has the same cap. Of each object, it keeps only the members whose key a reader asks
+for. It steps over the other values and does not build them. Thus a large text read for a few of
+its fields uses little memory. An example is the manifest of a blueprint site, 183 MB on a large
+project.
 -/
 
 namespace Ideil.Project.JsonCap
 
 open Lean
 
-/-- `Json.parse text` when `text` nests at most `Core.JsonDepth.maxDepth` deep; else the error
-`Core.JsonDepth.refusal`, without parsing. -/
+/-- `Json.parse text` when `text` nests at most `Core.JsonDepth.maxDepth` deep. Else the result is
+the error `Core.JsonDepth.refusal`, without a parse. -/
 def parse (text : String) : Except String Json :=
   if Ideil.Core.JsonDepth.textWithin text then Json.parse text
   else .error Ideil.Core.JsonDepth.refusal
 
-/-- `parse` of the UTF-8 bytes `b`: the depth is judged on the bytes, then they are decoded; an
-error when they nest too deep or are not UTF-8. -/
+/-- `parse` of the UTF-8 bytes `b`. The depth is judged on the bytes, then they are decoded. The
+result is an error when they nest too deep or are not UTF-8. -/
 def parseBytes (b : ByteArray) : Except String Json :=
   if !Ideil.Core.JsonDepth.depthWithin b then .error Ideil.Core.JsonDepth.refusal else
   match String.fromUTF8? b with
@@ -39,7 +41,7 @@ def parseBytes (b : ByteArray) : Except String Json :=
 
 namespace Pruned
 
-/-- Whether `b` is JSON white space. -/
+/-- `b` is JSON white space. -/
 def isWs (b : UInt8) : Bool := b == 32 || b == 9 || b == 10 || b == 13
 
 /-- The first position at or after `i` in `t` that is not white space. -/
@@ -49,8 +51,8 @@ def skipWs (t : ByteArray) (i : Nat) : Nat := Id.run do
     if isWs t[j] then j := j + 1 else break
   return j
 
-/-- The position after the string whose opening quote is at `i` (escapes honoured); `t.size`
-when it is not closed. -/
+/-- The position after the string whose opening quote is at `i` (with escapes). The result is
+`t.size` when the string is not closed. -/
 def skipString (t : ByteArray) (i : Nat) : Nat := Id.run do
   let mut j := i + 1
   while h : j < t.size do
@@ -60,8 +62,9 @@ def skipString (t : ByteArray) (i : Nat) : Nat := Id.run do
     else j := j + 1
   return t.size
 
-/-- The position after the value that starts at `i` (an object or an array with everything in
-it, a string, or a number or literal), nothing of it built; nesting is counted, not recursed. -/
+/-- The position after the value that starts at `i`. The value is an object or an array with all
+that it contains, a string, or a number or literal. Nothing of it is built. Nesting is counted,
+without recursion. -/
 def skipValue (t : ByteArray) (i : Nat) : Nat := Id.run do
   let mut j := i
   let mut depth := 0
@@ -95,8 +98,8 @@ def hex4 (t : ByteArray) (i : Nat) : Option Nat := Id.run do
     | none => return none
   return some v
 
-/-- The string whose opening quote is at `i`, decoded (escapes, `\u` pairs), and the position
-after it. -/
+/-- The string whose opening quote is at `i`, decoded (escapes, `\u` pairs), and the position after
+it. -/
 def readString (t : ByteArray) (i : Nat) : Except String (String × Nat) := do
   let mut out := ByteArray.empty
   let mut j := i + 1
@@ -132,8 +135,9 @@ def readString (t : ByteArray) (i : Nat) : Except String (String × Nat) := do
     j := j + len
   throw "a string is not closed"
 
-/-- The value that starts at `i` (white space before it skipped) and the position after it, of
-every object only the members whose key `keep` accepts; `depth` is the nesting so far. -/
+/-- The value that starts at `i` (white space before it is skipped) and the position after it. Of
+each object, it keeps only the members whose key `keep` accepts. `depth` is the nesting until now.
+-/
 partial def readValue (t : ByteArray) (keep : String → Bool) (i depth : Nat) :
     Except String (Json × Nat) := do
   let i := skipWs t i
@@ -182,10 +186,10 @@ partial def readValue (t : ByteArray) (keep : String → Bool) (i depth : Nat) :
 
 end Pruned
 
-/-- The JSON text of the bytes `b` with, of every object at any depth, only the members whose key
-`keep` accepts: the other members' values are stepped over without being built (their text is
-not checked beyond its strings and brackets). Nested deeper than `Core.JsonDepth.maxDepth`: the
-error `Core.JsonDepth.refusal`, as `parseBytes`. -/
+/-- The JSON text of the bytes `b`. Of each object at any depth, it keeps only the members whose key
+`keep` accepts. It steps over the values of the other members and does not build them. Their text
+is not checked further than its strings and brackets. A text nested deeper than
+`Core.JsonDepth.maxDepth` gives the error `Core.JsonDepth.refusal`, as `parseBytes` does. -/
 def parsePruned (b : ByteArray) (keep : String → Bool) : Except String Json := do
   if !Ideil.Core.JsonDepth.depthWithin b then throw Ideil.Core.JsonDepth.refusal
   let (j, _) ← Pruned.readValue b keep 0 0

@@ -7,44 +7,46 @@ import Ideil.Project.BlueprintAnchors
 /-!
 # IDEiL's own source
 
-The manual's API reference links every module and declaration to its source with an
-`ideil:source/<path>:<line>:<col>` link (`<path>` relative to the repository root, such as
-`Ideil/Core/Buffer.lean`). Clicked in a web tab, the link opens that file read-only at that line.
-This module says where IDEiL's own source is and which files such a link may open.
+The API reference of the manual links each module and declaration to its source with an
+`ideil:source/<path>:<line>:<col>` link. `<path>` is relative to the repository root, such as
+`Ideil/Core/Buffer.lean`. When the user clicks the link in a web tab, it opens that file read-only
+at that line. This module tells where the source of IDEiL is, and which files such a link can
+open.
 
 ## Main definitions
 
 * `locate`: the source tree, in this order:
-  1. `IDEIL_SOURCE`: `off` turns the links off (`none`), any other value is the directory;
-  2. next to the running executable in a bundle (`IDEiL.app/Contents/MacOS/IDEiL` →
+  1. `IDEIL_SOURCE`: `off` turns the links off (`none`), and any other value is the directory;
+  2. next to the executable that runs, in a bundle (`IDEiL.app/Contents/MacOS/IDEiL` →
      `Contents/Resources/src`, which `scripts/bundle-app.sh` fills, with its `MANIFEST`);
-  3. the checkout a binary in `.lake/build/bin` was built from (three levels up).
+  3. the checkout that a binary in `.lake/build/bin` was built from (three levels up).
   A directory counts only when it holds `Ideil.lean` and `lakefile.lean`.
-* `relOk`: the paths a link may name: relative, no `..` part, not starting with `~`, no
-  backslash or NUL, and a `.lean`, `.c`, `.m` or `.h` file.
-* `resolve`: the file of a link: `relOk`, under the source tree once symbolic links are resolved
-  (`BlueprintAnchors.within`), and existing; anything else is `none`.
+* `relOk`: the paths that a link can name. A path must be relative, have no `..` part, not start
+  with `~`, and have no backslash or NUL. It must be a `.lean`, `.c`, `.m` or `.h` file.
+* `resolve`: the file of a link. It must obey `relOk`, be under the source tree after symbolic
+  links are resolved (`BlueprintAnchors.within`), and exist. Any other path gives `none`.
 
-These are the same rules as a blueprint's `lean:source` links (`BlueprintAnchors.resolveSource`)
-with a different root: a project's links open files of the project and its packages, this
-module's open files of IDEiL's source and nothing else. Both act only on a link the user clicked
-(the web view's navigation check, `c/ideil_gui_webview5.m`).
+These are the same rules as for the `lean:source` links of a blueprint
+(`BlueprintAnchors.resolveSource`), with a different root. The links of a project open files of the
+project and its packages. The links of this module open files of the source of IDEiL and nothing
+else. Both act only on a link that the user clicked (the navigation check of the web view,
+`c/ideil_gui_webview5.m`).
 -/
 
 namespace Ideil.Project.OwnSource
 
 open Ideil.Rt.IO
 
-/-- The file types a link into IDEiL's source may open: Lean, C and Objective-C. -/
+/-- The file types that a link into the source of IDEiL can open: Lean, C and Objective-C. -/
 def extensions : List String := [".lean", ".c", ".m", ".h"]
 
-/-- Whether `rel` is a path a link into IDEiL's source may name (see the module docstring). -/
+/-- `rel` is a path that a link into the source of IDEiL can name (see the module docstring). -/
 def relOk (rel : String) : Bool :=
   !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' &&
     !rel.contains '\x00' && !(rel.splitOn "/").contains ".." &&
     extensions.any (fun e => rel.endsWith e)
 
-/-- Whether `dir` is an IDEiL source tree (it holds `Ideil.lean` and `lakefile.lean`). -/
+/-- `dir` is an IDEiL source tree (it holds `Ideil.lean` and `lakefile.lean`). -/
 def isTree (dir : System.FilePath) : IO Bool := do
   return (← fileExists (dir / "Ideil.lean")) && (← fileExists (dir / "lakefile.lean"))
 

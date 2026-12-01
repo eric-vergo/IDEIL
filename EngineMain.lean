@@ -15,11 +15,10 @@ import Ideil.Project.Scaffold
 /-!
 # The `ideil-engine` tool
 
-The `ideil-engine` executable. With `--serve` it is the supervised engine's worker
-(`Ideil.Engine.Worker`: newline-delimited JSON on stdin/stdout, see `Ideil.Engine.Protocol`).
-Otherwise it runs one query against a file through an `Ideil.Engine.Engine`, without any UI,
-and prints the answer in a stable text form that `tests/engine/run.sh` diffs against expected
-output.
+The `ideil-engine` executable. With `--serve`, it is the worker of the supervised engine
+(`Ideil.Engine.Worker`: newline-delimited JSON on stdin and stdout, see `Ideil.Engine.Protocol`).
+Else it runs one query against a file through an `Ideil.Engine.Engine`, without a UI. It prints the
+answer in a stable text form, which `tests/engine/run.sh` compares against expected output.
 
     ideil-engine [--engine E] [--timeout MS] [--verbose] --diags FILE
     ideil-engine [--engine E] [--timeout MS] --goals L:C FILE
@@ -51,49 +50,65 @@ output.
                          [--goal-timeout MS]
 
 `E` is `embedded` (the default), `supervised` or `external`. `--engine supervised` runs the
-embedded engine in a worker process (`Ideil.Engine.Supervised`): the shared-runtime worker
-`ideil-engine-rt` beside this executable, or `ideil-engine --serve` itself
-(`Ideil.Engine.SharedRuntime.workerCommand`; a fallback's one-time message is printed as
-`engine note: …`); its output is the embedded engine's. `--runtime-pins` prints the runtime
-libraries IDEiL was built against, `--runtime-check` checks the installed ones against them
-(twice, the second from the kept verdict, with the time each took). The engine is created by
-`Ideil.Project.Engines`, as in the editor: inside a Lake workspace the external server runs in
-the root with the project's toolchain and the embedded engine gets Lake's search path; outside
-one, the server runs next to the file and the embedded engine uses the sysroot.
+embedded engine in a worker process (`Ideil.Engine.Supervised`). This is the shared-runtime worker
+`ideil-engine-rt` next to this executable, or `ideil-engine --serve` itself
+(`Ideil.Engine.SharedRuntime.workerCommand`). The one-time message of a fallback is printed as
+`engine note: …`. Its output is that of the embedded engine.
+
+`--runtime-pins` prints the runtime libraries that IDEiL was built against. `--runtime-check`
+checks the installed ones against them. It does the check two times, the second from the kept
+verdict, with the time that each took.
+
+`Ideil.Project.Engines` creates the engine, as in the editor. Inside a Lake workspace, the external
+server runs in the root with the toolchain of the project, and the embedded engine gets the search
+path of Lake. Outside a workspace, the server runs next to the file, and the embedded engine uses
+the sysroot.
 
 ## Re-check and memory modes
 
-`--check` elaborates FILE, exports the file's own constants and runs con-leche on them; it
-prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer, an error or no
-checker, 4 a timeout (`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is
-`Ideil.Kernel.Verify.judge`). When Lake gave no answer for FILE the re-check gives no verdict (the
-`project:` lines on standard error say why; `--check` exits 3, `--export` 2). `--export` prints
-the NDJSON that `--check` would check (always the in-process embedded engine: it needs the
-environment in this process). `--check` goes through `Engine.verify`, so `--engine supervised`
-runs it in the worker; any other engine name uses the in-process embedded engine.
-`--check-export EXPORT NAMES` judges an export another program wrote (the proofs gate's, made with
-the toolchain's `leanexport`) by the same rule: `NAMES` lists the constants it must hold, one
-printed name per line; it prints the verdict line and exits as `--check` does
-(`Ideil.Kernel.Verify.checkExport`).
+`--check` elaborates FILE, exports the constants of the file itself, and runs con-leche on them.
+It prints the verdict line, and exits with one of these codes
+(`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is `Ideil.Kernel.Verify.judge`):
 
-`--header-cycles N` (the memory check) opens FILE, then N times comments out or restores its
-first `import` line and waits for idle, printing
+* 0: accepted;
+* 1: rejected;
+* 2: declined;
+* 3: no answer, an error, or no checker;
+* 4: a timeout.
+
+When Lake gave no answer for FILE, the re-check gives no verdict. The `project:` lines on standard
+error give the reason. Then `--check` exits 3, and `--export` exits 2. `--export` prints the NDJSON
+that `--check` checks. It always uses the in-process embedded engine, because it uses the
+environment in this process. `--check` goes through `Engine.verify`, so `--engine supervised` runs
+it in the worker. Any other engine name uses the in-process embedded engine.
+
+`--check-export EXPORT NAMES` judges an export that a different program wrote by the same rule.
+An example is the export of the proofs gate, made with the `leanexport` of the toolchain. `NAMES`
+lists the constants that the export must hold, one printed name on each line. It prints the
+verdict line, and exits as `--check` does (`Ideil.Kernel.Verify.checkExport`).
+
+`--header-cycles N` (the memory check) opens FILE. Then N times, it comments out or restores the
+first `import` line of the file and waits for idle. It prints
 `cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
-`--watch N FILE [--then FILE2]` (the watchdog test) opens FILE, waits for idle (at most the
-timeout, then goes on), replaces the text by FILE2's if given (after `IDEIL_WATCH_THEN_MS`
-ms, default 0, and with `IDEIL_WATCH_THEN_LINE=L` once the engine is busy at line L or later),
-and prints every 250 ms for N seconds
-`t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
-`--then FILE2` with any other query opens FILE, waits for idle, opens FILE2 in the same
-engine (as a tab switch does) and answers the query for FILE2. `--scenario` runs a fixed
-sequence (an edit, its revert, a header change, its revert, a restart) and prints the state
-after each step.
+
+`--watch N FILE [--then FILE2]` (the watchdog test) does these steps:
+
+1. It opens FILE and waits for idle (at most the timeout, then it continues).
+2. If FILE2 is given, it replaces the text by that of FILE2. This occurs after
+   `IDEIL_WATCH_THEN_MS` ms (default 0). With `IDEIL_WATCH_THEN_LINE=L`, it occurs after the engine
+   is busy at line L or later.
+3. It prints every 250 ms for N seconds:
+   `t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
+
+`--then FILE2` with any other query opens FILE, waits for idle, and opens FILE2 in the same engine
+(as a tab switch does). Then it answers the query for FILE2. `--scenario` runs a fixed sequence (an
+edit, its revert, a header change, its revert, a restart), and prints the state after each step.
 
 ## Auto-blueprint
 
-`--auto-blueprint DIR` runs `Ideil.Project.AutoBlueprint.run` on the project at `DIR` (a worker
-started for it, or the project's toolchain's `lean --run`; workspace trust applies, and the cache
-of `IDEIL_AUTOBP`) and prints
+`--auto-blueprint DIR` runs `Ideil.Project.AutoBlueprint.run` on the project at `DIR`. It uses a
+worker started for it, or the `lean --run` of the toolchain of the project. Workspace trust
+applies, and so does the cache of `IDEIL_AUTOBP`. It prints these lines:
 
     root: <root>
     route: worker (shared runtime, N plugins) | worker (built-in) | lean --run (<toolchain>) | cache
@@ -102,78 +117,107 @@ of `IDEIL_AUTOBP`) and prints
     data: <cache folder> | memory
     timing: import I ms; extract X ms; total T ms
 
-then one `skipped: <module> (<reason>)` and one `unbuilt: <module>` line each. `--force` reads
-every module again; `--compat` adds `compat: declarations P; edges Q`, the first research
-experiment's counts over the modules read; `--dump FILE` writes every module's data as one JSON
-array. Exit codes: 0 done, 2 failed, 3 refused by workspace trust (`message:` says why).
+Then it prints one `skipped: <module> (<reason>)` line and one `unbuilt: <module>` line for each
+such module. These options apply:
 
-`--code-site DIR [--force]` generates the project's blueprint site from its code
-(`Ideil.Project.CodeSite.generate`, the auto-blueprint data above plus the informal statements) and
-prints
+* `--force` reads each module again;
+* `--compat` adds `compat: declarations P; edges Q`, the counts of the first research experiment
+  over the modules read;
+* `--dump FILE` writes the data of each module as one JSON array.
+
+Exit codes: 0 done, 2 failed, 3 refused by workspace trust (`message:` gives the reason).
+
+`--code-site DIR [--force]` generates the blueprint site of the project from its code
+(`Ideil.Project.CodeSite.generate`). It uses the auto-blueprint data above, and the informal
+statements. It prints these lines:
 
     message: <the message line>
     statements: blueprint M; tex T; attribute A; docstring D; none N
     site: <the site's pages>
 
-(`site:` only when one was generated). The counts are those of the data, also when no generator is
-found. Exit codes as for `--auto-blueprint`.
+It prints `site:` only when a site was generated. The counts are those of the data, also when no
+generator is found. The exit codes are as for `--auto-blueprint`.
 
 `--create-blueprint DIR [--folder NAME]` writes a Verso blueprint for the project at `DIR` into a
-new folder beside its library from its generated site's data (`Ideil.Project.Scaffold.create`,
-**Blueprint: Create from Code**) and prints `created: <folder>` and `message: <the message line>`;
-when the folder exists it writes nothing and prints `exists: <folder>` and `free: <a free name>`
-(exit 4). Exit 0 created, 3 refused by workspace trust, 2 refused otherwise.
+new folder next to its library. It uses the data of its generated site
+(`Ideil.Project.Scaffold.create`, **Blueprint: Create from Code**). It prints `created: <folder>`
+and `message: <the message line>`. When the folder exists, it writes nothing and prints
+`exists: <folder>` and `free: <a free name>` (exit 4). The exit code is 0 for created, 3 for
+refused by workspace trust, and 2 for refused for a different reason.
 
 ## Output of the queries
 
-`--hover` prints the hovered range `L:C-L:C`, the signature lines, a `---`
-line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
-`case name` (if any), one line per hypothesis bundle `names : type` (or
-`names : type := value`) with an ` [inst]` suffix for instances, then the
-`⊢ type` line; a `[+] ` / `[-] ` prefix marks hypotheses and goals that are
-new in / gone after the tactic; goals are separated by `---`, term goals start
-with an `expected type: L:C-L:C` line; an `accomplished` line follows when there are no
-goals and the enclosing declaration carries Lean's `goalsAccomplished`.
-With `--spans` every hypothesis/target line is followed by one indented
-`  @<k>: s-e kind[(name)] …` line per printed line `k` of the type (`@v<k>:` for a
-`let` value); `k`, `s`, `e` are 0-based codepoints into the type text, `[s, e)`.
-`--hover-goal` prints the kind and name of the term at `LINE:COL` (0-based, as in the `@<k>`
-lines) of part `t` (the target), `h<i>` (hypothesis bundle `i`) or `v<i>` (its `let` value) of
-goal `G`, its type, `---`, its docstring and a `def <location>` line (or `none`).
+`--hover` prints the hovered range `L:C-L:C`, the signature lines, a `---` line and the docstring
+lines (or `none`).
 
-`--def` prints one line per target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`
-(the module when the target is in another file; `fallback` for the elaborator
-fallback), with the toolchain directory written `$SYSROOT`, the workspace root
-`$ROOT` and the file's directory `$DIR` (in that order of preference), so the
-output does not depend on the machine; a module whose source was not found has
-an empty path. `--refs` prints one `L:C-L:C` range per line, `--rename` one
-`L:C-L:C -> text` edit per line (descending), `--symbols` one
-`<2*depth spaces>name kind L:C-L:C` line per outline entry; each prints `none`
-when there is nothing. `--tokens` prints one `L:C+len kind` line per semantic
-token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
-0-based, as in `Tokens.coveredThroughLine`). `--complete` prints
-`incomplete=<bool>`, then `label<TAB>kind<TAB>detail` for the first N items
-(`--top N`, default 20; these are also the resolved ones). `--decl-status` prints one
+`--goals-structured` prints these lines for each goal:
+
+* `case name` (if there is one);
+* one line for each hypothesis bundle, `names : type` (or `names : type := value`), with an
+  ` [inst]` suffix for instances;
+* the `⊢ type` line.
+
+A `[+] ` or `[-] ` prefix marks hypotheses and goals that are new in, or gone after, the tactic.
+`---` separates goals. Term goals start with an `expected type: L:C-L:C` line. An `accomplished`
+line follows when there are no goals and the enclosing declaration carries the
+`goalsAccomplished` of Lean. With `--spans`, each hypothesis or target line is followed by one
+indented `  @<k>: s-e kind[(name)] …` line for each printed line `k` of the type (`@v<k>:` for a
+`let` value). `k`, `s` and `e` are 0-based codepoints into the type text, `[s, e)`.
+
+`--hover-goal` prints the kind and name of the term at `LINE:COL` (0-based, as in the `@<k>` lines)
+of a part of goal `G`. The part is `t` (the target), `h<i>` (hypothesis bundle `i`) or `v<i>` (its
+`let` value). It then prints its type, `---`, its docstring and a `def <location>` line (or `none`).
+
+`--def` prints one line for each target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`. The
+module is there when the target is in a different file, and `fallback` is for the fallback of the
+elaborator. The path writes the toolchain directory as `$SYSROOT`, the workspace root as `$ROOT`
+and the directory of the file as `$DIR`, in that order of preference. Thus the output does not
+depend on the machine. A module whose source was not found has an empty path.
+
+These queries print `none` when there is nothing:
+
+* `--refs` prints one `L:C-L:C` range on each line;
+* `--rename` prints one `L:C-L:C -> text` edit on each line (descending);
+* `--symbols` prints one `<2*depth spaces>name kind L:C-L:C` line for each outline entry.
+
+`--tokens` prints one `L:C+len kind` line for each semantic token (length in codepoints). Then it
+prints `covered=<line> complete=<bool>` (`covered` is 0-based, as in `Tokens.coveredThroughLine`).
+
+`--complete` prints `incomplete=<bool>`, then `label<TAB>kind<TAB>detail` for the first N items
+(`--top N`, default 20). These are also the resolved items.
+
+`--decl-status` prints one line for each declaration:
 `L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]
-[ unjudged=k,…]` line per declaration (`kernel=` only when it ran; `unjudged=` names what the
-re-check leaves out of it: `unsafe`, `partial`, `example`), then `covered=<line> complete=<bool>`.
-`--audit` prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
-per constant of the file (1-based line, type newlines as `⏎`).
-`--code-actions` prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
-action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
-`--scratch TEXT` elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
-commands) after FILE's last command (`Engine.evalScratch`) and prints one `L:C severity: message`
-line per message (1-based positions in TEXT, newlines in the message as `⏎`), or `none`.
-With `--engine external` the features only IDEiL's own engines have (`--decl-status`, `--audit`,
-`--hover-goal`) print `unavailable` and exit 0; the others ask the project's
-language server (hover, definition, references, rename, tokens, completion, code actions,
-symbols, and the scratchpad on lean-beam), and one its server does not answer prints
+[ unjudged=k,…]`. `kernel=` is there only when the kernel ran. `unjudged=` names what the re-check
+does not include (`unsafe`, `partial`, `example`). Then it prints
+`covered=<line> complete=<bool>`.
+
+`--audit` prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type` for each
+constant of the file (1-based line, type newlines as `⏎`).
+
+`--code-actions` prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` for each
+action at the cursor. Then it prints `  L:C-L:C -> text` for each edit (descending), or `none`.
+
+`--scratch TEXT` elaborates TEXT (`#eval`, `#check`, …; real newlines separate the commands)
+after the last command of FILE (`Engine.evalScratch`). It prints one `L:C severity: message` line
+for each message, or `none`. The positions are 1-based in TEXT, and newlines in the message are
+written as `⏎`.
+
+With `--engine external`, the features that only the engines of IDEiL have (`--decl-status`,
+`--audit`, `--hover-goal`) print `unavailable` and exit 0. The other queries ask the language
+server of the project: hover, definition, references, rename, tokens, completion, code actions,
+symbols, and the scratchpad on lean-beam. A query that its server does not answer prints
 `unavailable: <why>` and exits 0.
 
-Positions are 1-based (line and codepoint column) on the command line and in
-the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout, 3 answered, but
-without the project's settings: Lake gave no answer for the file (its lookup failed, took too
-long, or named imports that are not built), which two `project:` lines on standard error say.
+Positions are 1-based (line and codepoint column) on the command line and in the output. Exit
+codes:
+
+* 0: success;
+* 1: usage error;
+* 2: engine failure or timeout;
+* 3: answered, but without the settings of the project. Lake gave no answer for the file: its
+  lookup failed, took too long, or named imports that are not built. Two `project:` lines on
+  standard error say so.
 -/
 
 open Ideil.Engine
@@ -258,7 +302,7 @@ def usage : String :=
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
    [--interp] [--goal-timeout MS]"
 
-/-- A 1-based `L:C` as a 0-based `Pos`; `none` unless both are numbers ≥ 1. -/
+/-- A 1-based `L:C` as a 0-based `Pos`. The result is `none` unless both are numbers ≥ 1. -/
 def parsePos (s : String) : Option Pos := do
   match s.splitOn ":" with
   | [l, c] =>
@@ -282,7 +326,7 @@ def parseLineCol? (s : String) : Option (Nat × Nat) := do
   | [l, c] => return (← l.toNat?, ← c.toNat?)
   | _ => none
 
-/-- `a` updated by the arguments; an error names the first bad one. -/
+/-- `a` updated by the arguments. An error names the first bad argument. -/
 partial def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--engine" :: e :: rest =>
@@ -397,8 +441,8 @@ def fmtSpanKind : SpanKind → String
   | .mvar => "mvar"
   | .other => "other"
 
-/-- One `  @<k>: s-e kind …` line per printed line (`pre` = `""` for types, `"v"` for
-values); `k`, `s`, `e` are 0-based codepoints into the type/value string, `[s, e)`. -/
+/-- One `  @<k>: s-e kind …` line for each printed line (`pre` = `""` for types, `"v"` for values).
+`k`, `s` and `e` are 0-based codepoints into the type or value string, `[s, e)`. -/
 def fmtSpans (pre : String) (lines : Array (Array Span)) : Array String :=
   lines.mapIdx fun k sps =>
     s!"  @{pre}{k}:" ++
@@ -448,8 +492,8 @@ def fmtSymbol (s : Symbol) : String :=
 def fmtToken (t : Token) : String :=
   s!"{t.line + 1}:{t.col + 1}+{t.len} {t.kind.name}"
 
-/-- A completion kind as this tool prints it: Lean's theorems and constants are their own kinds
-for the UI's icons, this tool's output (the `tests/engine` goldens) calls them `other`. -/
+/-- A completion kind as this tool prints it. Lean theorems and constants are their own kinds for
+the icons of the UI. The output of this tool (the `tests/engine` goldens) calls them `other`. -/
 def completionKindName : CompletionKind → String
   | .theorem | .constant => "other"
   | k => k.name
@@ -487,7 +531,8 @@ def fmtAuditDecl (d : AuditDecl) : String :=
 def printLines (ls : Array String) : IO Unit :=
   if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
 
-/-- Edit / header change / restart sequence, printing engine-independent lines. -/
+/-- The sequence of edit, header change and restart. It prints lines that do not depend on the
+engine. -/
 def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   let step (name : String) : IO Bool := do
     let t0 ← IO.monoMsNow
@@ -511,23 +556,24 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   ok := ok && (← step "restart")
   return ok
 
-/-- The line on standard error when Lake gave no answer for the file (the `project:` line before
-it says why): the answers were made without the project's settings, or, for the re-check, no
-verdict is given. -/
+/-- The line on standard error when Lake gave no answer for the file (the `project:` line before it
+gives the reason). The answers were made without the settings of the project. For the re-check,
+no verdict is given. -/
 def noProjectNote : String :=
   "project: the project's settings (Lake's options for this file) were not applied"
 
 /-- The exit code of a query that was answered without the project's settings. -/
 def noProjectCode : UInt32 := 3
 
-/-- The permit of a file named on `ideil-engine`'s command line: the user asked for this file to
-be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); no folder the
-editor opened is involved. -/
+/-- The permit of a file named on the command line of `ideil-engine`. The user asked for the
+elaboration of this file, as a run of `lean` on it does (`Ideil.Rt.Permit.ofInvocation`). No folder
+that the editor opened is involved. -/
 def cliPermit (file : System.FilePath) : IO (Ideil.Rt.Permit .engine) :=
   Ideil.Rt.Permit.ofInvocation .engine s!"{file}, named on the command line"
 
-/-- `--check` and `--export`. The in-process embedded engine unless `--engine supervised` (then
-`verify` runs in the worker; `--export` needs the environment here and stays embedded). -/
+/-- `--check` and `--export`. They use the in-process embedded engine, unless `--engine supervised`
+is given. Then `verify` runs in the worker. `--export` uses the environment here, and stays
+embedded. -/
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
@@ -564,7 +610,8 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   IO.println v.line
   finish v.exitCode
 
-/-- RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone. -/
+/-- RSS of `pid` in MB (`ps -o rss=`). The result is `none` when `ps` fails or the process is gone.
+-/
 def rssMb? (pid : Nat) : IO (Option Nat) :=
   return (← Ideil.Rt.Proc.psSample pid 5000).map (·.1 / 1024)
 
@@ -617,9 +664,9 @@ def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
   eng.shutdown
   return 0
 
-/-- `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Every header
-change imports again; the supervised engine does it in a new worker, so the parent's RSS
-stays flat. Exit 2 when a cycle does not reach idle. -/
+/-- `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Each header change imports
+again. The supervised engine does it in a new worker, so the RSS of the parent stays flat. Exit 2
+when a cycle does not get to idle. -/
 def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32 := do
   let me := (← IO.Process.getPID).toNat
   let mut text := text
@@ -638,7 +685,7 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
   eng.shutdown
   return if ok then 0 else 2
 
-/-- Runs the query `a` against `file` and prints the answer; the exit code. -/
+/-- Runs the query `a` against `file` and prints the answer. The result is the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.exportOnly then return ← runKernel a file
   -- the features only IDEiL's own engines have (`Engine.External.Limits.ownEngineOnly`); the
@@ -823,11 +870,12 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     eng.shutdown
     return 0
 
-/-- The worker's answer to `Req.autoBlueprint` (`Ideil.Project.AutoBlueprintCore.extract`), the
-request `Worker.serve` hands to its caller; `none` for every other request. `plugins` (the
-worker's `--plugin` arguments) are loaded first, as the import of Lean's server loads them, when
-this process can host them (`Embedded.takePlugins`: the shared-runtime worker), so the
-precompiled packages' initialisers and elaborators run natively. -/
+/-- The answer of the worker to `Req.autoBlueprint` (`Ideil.Project.AutoBlueprintCore.extract`), the
+request that `Worker.serve` gives to its caller. The result is `none` for each other request.
+`plugins` (the `--plugin` arguments of the worker) are loaded first, as the import of the server of
+Lean loads them. This occurs when this process can host them (`Embedded.takePlugins`: the
+shared-runtime worker). Thus the initializers and elaborators of the precompiled packages run
+natively. -/
 def autoBlueprintHandler (permit : Ideil.Rt.Permit .engine)
     (plugins : Array System.FilePath := #[]) : Protocol.Req → Option (IO Protocol.Resp)
   | .autoBlueprint modules own out compat => some do
@@ -887,10 +935,10 @@ def autoBlueprint (args : List String) : IO UInt32 := do
   return 0
 
 /-- `--code-site DIR [--force]`: the generated blueprint site of the project at `DIR`
-(`Ideil.Project.CodeSite.generate`): the message line, where the data and the site are, and how
-many declarations got an informal statement from each source; while another generation of the
-project runs, a line on standard error says for whom it waits. Exit 0 when the site was
-generated, 3 when workspace trust refused it, 2 otherwise. -/
+(`Ideil.Project.CodeSite.generate`). It prints the message line, where the data and the site are,
+and how many declarations got an informal statement from each source. When a different generation
+of the project runs, a line on standard error says for whom it waits. Exit 0 when the site was
+generated, 3 when workspace trust refused it, else 2. -/
 def codeSite (args : List String) : IO UInt32 := do
   let (dir?, force) := args.foldl (init := (none, false)) fun (d, f) a =>
     if a == "--force" then (d, true) else if d.isNone && !a.startsWith "--" then (some a, f)
@@ -908,8 +956,8 @@ def codeSite (args : List String) : IO UInt32 := do
   if let some d := r.dir? then IO.println s!"site: {d}"
   return if r.refused then 3 else if r.ok then 0 else 2
 
-/-- `--create-blueprint DIR [--folder NAME]`: the blueprint written from the project's generated
-site (`Ideil.Project.Scaffold.create`); see the module docstring for the output and exit codes.
+/-- `--create-blueprint DIR [--folder NAME]`: the blueprint written from the generated site of the
+project (`Ideil.Project.Scaffold.create`). See the module docstring for the output and exit codes.
 Workspace trust is checked first, as for the command. -/
 def createBlueprint (args : List String) : IO UInt32 := do
   let (dir?, folder?) := args.foldl (init := ((none : Option String), (none : Option String)))
@@ -927,10 +975,10 @@ def createBlueprint (args : List String) : IO UInt32 := do
   | .ask d free => IO.println s!"exists: {d}"; IO.println s!"free: {free}"; return 4
   | .refused m => IO.println s!"message: {m}"; return 2
 
-/-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
-the process (exit 0 on `shutdown`/EOF, 3 for the test build's fault `worker-exit-on-goals`). Its
-threads run
-at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
+/-- `ideil-engine --serve …`, the worker of the supervised engine. It never returns, but ends the
+process: exit 0 on `shutdown` or EOF, 3 for the fault `worker-exit-on-goals` of the test build. Its
+threads run at the user-initiated priority, or at utility after the parent parks it
+(`Ideil.Rt.Qos`). -/
 def serve (args : List String) : IO UInt32 := do
   match Ideil.Engine.Worker.parseArgs {} args with
   | .error e =>
@@ -952,10 +1000,11 @@ def runtimePins : IO UInt32 := do
   for p in Ideil.Engine.SharedRuntime.buildPins do IO.println s!"{p.name} {p.bytes} {p.sha256}"
   return 0
 
-/-- `--runtime-check [DIR]`: the shared-runtime worker's check of the toolchain's runtime
-libraries in `DIR` (default: IDEiL's toolchain's `lib/lean`), made twice as a supervisor makes
-it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> hashed=<bool>
-ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise. -/
+/-- `--runtime-check [DIR]`: the check by the shared-runtime worker of the runtime libraries of the
+toolchain in `DIR` (default: the `lib/lean` of the toolchain of IDEiL). It does the check two times,
+as a supervisor does it (the second answered from the kept verdict). It prints
+`verdict=<ok|missing|mismatch> hashed=<bool> ms=<elapsed>` for each check, then the reason. Exit 0
+when the libraries match, else 1. -/
 def runtimeCheck (dir? : Option String) : IO UInt32 := do
   let dir ← match dir? with
     | some d => pure (System.FilePath.mk d)
@@ -971,18 +1020,19 @@ def runtimeCheck (dir? : Option String) : IO UInt32 := do
   if let some why := last.why? then IO.println why
   return if last == .ok then 0 else 1
 
-/-- `--check-export EXPORT NAMES`: the export `EXPORT` another program wrote, judged by the
-re-check's rule for the constants `NAMES` lists (one printed name per line,
-`Ideil.Kernel.Verify.checkExport`); the verdict line, and the exit code of `--check`. -/
+/-- `--check-export EXPORT NAMES`: the export `EXPORT` that a different program wrote. It is judged
+by the rule of the re-check for the constants that `NAMES` lists (one printed name on each line,
+`Ideil.Kernel.Verify.checkExport`). It prints the verdict line, and exits with the exit code of
+`--check`. -/
 def checkExport (file names : System.FilePath) : IO UInt32 := do
   let want := ((← Ideil.Rt.IO.readFile names).splitOn "\n").toArray.filter (!·.isEmpty)
   let v ← Ideil.Kernel.Verify.checkExport file want
   IO.println v.line
   return v.exitCode
 
-/-- The engine program's entry: `--serve` runs the worker, anything else one query (`run`). The
-roots call it: `EngineProductMain.lean` (the `ideil-engine` that ships) and `EngineTestMain.lean`
-(`ideil-engine-hooks`, with the test hooks installed first). -/
+/-- The entry of the engine program. `--serve` runs the worker, and anything else runs one query
+(`run`). The roots call it: `EngineProductMain.lean` (the `ideil-engine` that IDEiL includes) and
+`EngineTestMain.lean` (`ideil-engine-hooks`, with the test hooks installed first). -/
 def engineMain (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0

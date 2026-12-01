@@ -8,10 +8,11 @@ import Ideil.Rt.TestBuild
 /-!
 # `ideil-engine-hooks`, the engine program's test build
 
-The root of the engine program the suites run when they need a test hook in the engine itself
-(`lake build ideil-engine-hooks`): a worker that hangs or exits on request, a supervisor that
-reads its worker's memory from a file. `engineMain` with the test hooks installed first
-(`Ideil.Rt.TestBuild`). It is never bundled; the product is `EngineProductMain.lean`.
+The root of the engine program that the suites run when they use a test hook in the engine itself
+(`lake build ideil-engine-hooks`). Examples are a worker that hangs or exits on request, and a
+supervisor that reads the memory of its worker from a file. It is `engineMain` with the test hooks
+installed first (`Ideil.Rt.TestBuild`). It is never bundled. The product is
+`EngineProductMain.lean`.
 -/
 
 /-- Install the test hooks, then run the engine program. -/

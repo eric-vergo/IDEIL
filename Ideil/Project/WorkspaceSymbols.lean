@@ -10,31 +10,36 @@ import Ideil.Project.Workspace
 /-!
 # The workspace's declarations, for Go to Symbol in Workspace
 
-Lean's language server answers `workspace/symbol` from every `.ilean` file on its search path: the
-workspace's built modules, its packages' and the toolchain's own. This module builds the same
-index for IDEiL from the files `Ideil.Project.Ilean` lists, and answers a query the way the server
-does (`Lean.Server.Watchdog.handleWorkspaceSymbol`): every declaration whose name (a private name
-as written, `privateToUserName?`) Lean's fuzzy matcher scores above its threshold
-(`fuzzyMatchScoreWithThreshold?`), best score first, a shorter name first among equal scores, at
-most `limit` (the server's 1,000).
+The language server of Lean answers `workspace/symbol` from each `.ilean` file on its search path.
+These are the built modules of the workspace, and those of its packages and of the toolchain. This
+module builds the same index for IDEiL from the files that `Ideil.Project.Ilean` lists. It answers a
+query as the server does (`Lean.Server.Watchdog.handleWorkspaceSymbol`):
 
-* `load root` reads the index of the workspace at `root`; `get root` keeps it per process and,
-  asked again, reads only the `.ilean` files whose modification time changed (a rebuilt module,
-  a new or a removed one).
-* `query ix q live` answers query `q`: the index's declarations, where the open documents' live
-  outlines (`live`) replace the declarations of their files.
+* each declaration whose name the fuzzy matcher of Lean scores above its threshold
+  (`fuzzyMatchScoreWithThreshold?`). A private name is used as written (`privateToUserName?`).
+* best score first, and a shorter name first among equal scores;
+* at most `limit` (the 1,000 of the server).
+
+The module has two entry points:
+
+* `load root` reads the index of the workspace at `root`. `get root` keeps it for each process.
+  When asked again, it reads only the `.ilean` files whose modification time changed (a rebuilt
+  module, a new one or a removed one).
+* `query ix q live` answers query `q`: the declarations of the index, where the live outlines of
+  the open documents (`live`) replace the declarations of their files.
 
 ## Implementation notes
 
-The decls are read without parsing the whole file. Lean writes an `.ilean` file as compact JSON
-whose object keys are sorted, so it starts with `{"decls":{` and ends with `"version":<n>}`;
-`declsOfBytes?` reads just the `decls` object (a name and eight numbers per declaration), which is
-a small part of a file that is mostly its references. A file that does not start that way is
-parsed with Lean's own parser (`Ilean.parse`); a file of another format version is skipped and
-counted (`Index.skipped`): its positions are not read with rules that may not hold for it.
+The decls are read without a parse of the full file. Lean writes an `.ilean` file as compact JSON
+whose object keys are sorted. Thus it starts with `{"decls":{` and ends with `"version":<n>}`.
+`declsOfBytes?` reads only the `decls` object (a name and eight numbers for each declaration).
+This is a small part of a file that is mostly its references. A file that does not start in that
+way is parsed with the parser of Lean (`Ilean.parse`). A file of a different format version is
+skipped and counted (`Index.skipped`). Its positions are not read with rules that possibly do not
+apply to it.
 
-Positions are those of the files: 0-based lines, columns in UTF-16 code units (`Hit.utf16`);
-the editor converts a column with its line's text when it opens the declaration.
+Positions are those of the files: 0-based lines, and columns in UTF-16 code units (`Hit.utf16`).
+The editor converts a column with the text of its line when it opens the declaration.
 -/
 
 namespace Ideil.Project.WorkspaceSymbols
@@ -70,9 +75,9 @@ def bytesAt (b t : ByteArray) (i : Nat) : Bool := Id.run do
 /-- The start of a file whose first object is its declarations. -/
 def declsHead : ByteArray := "{\"decls\":{".toUTF8
 
-/-- The JSON string starting at byte `i` (its opening quote): its text and the index after its
-closing quote; `none` when it is malformed. A string without escapes is cut out as is; one with
-escapes is decoded by Lean's JSON parser. -/
+/-- The JSON string that starts at byte `i` (its opening quote): its text, and the index after its
+closing quote. The result is `none` when it is malformed. A string without escapes is cut out as it
+is. The JSON parser of Lean decodes a string with escapes. -/
 def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
   if b[i]? != some 34 then return none
   let mut j := i + 1
@@ -96,7 +101,7 @@ def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
     | .ok (.str s) => return some (s, j + 1)
     | _ => return none
 
-/-- The natural number starting at byte `i`, and the index after it. -/
+/-- The natural number that starts at byte `i`, and the index after it. -/
 def natAt? (b : ByteArray) (i : Nat) : Option (Nat × Nat) := Id.run do
   let mut j := i
   let mut n := 0
@@ -108,9 +113,9 @@ def natAt? (b : ByteArray) (i : Nat) : Option (Nat × Nat) := Id.run do
   if j == i then return none
   return some (n, j)
 
-/-- The declarations at the start of an `.ilean` file's bytes, as (name, line, column) of each
-name (the selection range's start); `none` when the bytes do not start with the `decls` object
-of eight numbers per name. -/
+/-- The declarations at the start of the bytes of an `.ilean` file, as (name, line, column) of each
+name (the start of the selection range). The result is `none` when the bytes do not start with the
+`decls` object of eight numbers for each name. -/
 def declsOfBytes? (b : ByteArray) : Option (Array (String × Nat × Nat)) := Id.run do
   if !bytesAt b declsHead 0 then return none
   let mut i := declsHead.size
@@ -146,9 +151,9 @@ def userName (s : String) : String :=
     | none => s
   else s
 
-/-- The declarations of an `.ilean` file's bytes, as `declsOfBytes?`, through Lean's parser when
-the file does not start with them; `none` for a file of another format version or a malformed
-one. -/
+/-- The declarations of the bytes of an `.ilean` file, as `declsOfBytes?`. IDEiL uses the parser of
+Lean when the file does not start with them. The result is `none` for a file of a different format
+version, or a malformed one. -/
 def declsOf? (b : ByteArray) : Option (Array (String × Nat × Nat)) :=
   if !endsWithBytes b versionTail then none else
   match declsOfBytes? b with
@@ -172,12 +177,13 @@ structure FileEntry where
   source : FilePath
   /-- The `.ilean` file's modification time when it was read. -/
   mtime : Option Nat
-  /-- Its declarations: (name, line, UTF-16 column of the name); empty when it was skipped. -/
+  /-- Its declarations: (name, line, UTF-16 column of the name). It is empty when the file was
+  skipped. -/
   decls : Array (String × Nat × Nat)
   /-- Not read: another format version, or unreadable. -/
   skipped : Bool := false
-  /-- `source`'s canonical spelling (`ConfigDir.canonicalPath`; `""` without a source), which an
-  open document's is compared with. -/
+  /-- The canonical spelling of `source` (`ConfigDir.canonicalPath`, `""` without a source). IDEiL
+  compares the spelling of an open document with it. -/
   canon : String := ""
 deriving Inhabited
 
@@ -203,9 +209,9 @@ def Index.skipped (ix : Index) : Nat := (ix.files.filter (·.skipped)).size
 /-- The number of declarations. -/
 def Index.size (ix : Index) : Nat := ix.entries.size
 
-/-- The toolchain's own modules (`Init`, `Std`, `Lean`, `Lake`) of the workspace at `root`, as
-`Ilean.ModuleFile`s with their sources below the toolchain's `src/lean`; none when its toolchain
-is not installed. -/
+/-- The modules of the toolchain itself (`Init`, `Std`, `Lean`, `Lake`) of the workspace at `root`,
+as `Ilean.ModuleFile`s. Their sources are below the `src/lean` of the toolchain. The result is
+empty when its toolchain is not installed. -/
 def toolchainModules (root : FilePath) : IO (Array Ilean.ModuleFile) := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   let some ws := ws? | return #[]
@@ -271,8 +277,8 @@ def entriesOf (files : Array FileEntry) : Array (Nat × Nat) := Id.run do
       out := out.push (i, k)
   return out
 
-/-- Read the index of the workspace at `root`; the files of `prev` whose `.ilean` file did not
-change since it was read are kept. -/
+/-- Reads the index of the workspace at `root`. It keeps the files of `prev` whose `.ilean` file did
+not change after it was read. -/
 def load (root : FilePath) (prev? : Option Index := none) : IO Index := do
   let t0 ← IO.monoMsNow
   let ms ← moduleFiles root
@@ -291,9 +297,9 @@ def load (root : FilePath) (prev? : Option Index := none) : IO Index := do
 /-- The index read last, per process. -/
 initialize current : IO.Ref (Option Index) ← IO.mkRef none
 
-/-- The index of the workspace at `root`: the one kept (`current`), else read now; with
-`refresh` the `.ilean` files are looked at again and those that changed are read. The second
-component says whether files were read. -/
+/-- The index of the workspace at `root`: the one kept (`current`), else read now. With `refresh`,
+IDEiL examines the `.ilean` files again and reads those that changed. The second component tells
+if files were read. -/
 def get (root : FilePath) (refresh : Bool := false) : IO (Index × Bool) := do
   match ← current.get with
   | some ix =>
@@ -334,8 +340,8 @@ structure LiveDoc where
   path : FilePath
   /-- Its declarations. -/
   decls : Array (String × Nat × Nat)
-  /-- Its canonical spelling (`ConfigDir.canonicalPath`), compared with the index's
-  `FileEntry.canon` beside `path` itself; `""`: none. -/
+  /-- Its canonical spelling (`ConfigDir.canonicalPath`), compared with the `FileEntry.canon` of the
+  index next to `path` itself. `""` means none. -/
   key : String := ""
 deriving Inhabited
 
@@ -343,9 +349,9 @@ deriving Inhabited
 def better (a b : Hit) : Bool :=
   if a.score == b.score then a.name.length < b.name.length else a.score > b.score
 
-/-- The best `limit` hits of query `q` among the index's declarations, in `tasks` parallel
-parts; the files whose source, as spelled or canonical (`FileEntry.canon`), is in `skip` are
-left out. -/
+/-- The best `limit` hits of query `q` among the declarations of the index, in `tasks` parallel
+parts. The files whose source, as spelled or canonical (`FileEntry.canon`), is in `skip` are not
+included. -/
 def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Nat)
     (tasks : Nat := 8) : Array Hit := Id.run do
   let n := ix.entries.size
@@ -365,9 +371,9 @@ def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Na
   let all := ts.foldl (fun acc t => acc ++ t.get) #[]
   return (all.qsort better).extract 0 limit
 
-/-- Query `q` as Lean's server answers it (module docstring), with the declarations of the open
-documents `live` in place of those the index has for their files. The empty query finds
-nothing, as with the server. -/
+/-- Query `q` as the server of Lean answers it (see the module docstring). The declarations of the
+open documents `live` replace those that the index has for their files. The empty query
+finds nothing, as with the server. -/
 def query (ix : Index) (q : String) (live : Array LiveDoc := #[]) (limit : Nat := 1000) :
     Array Hit :=
   if q.isEmpty then #[] else
