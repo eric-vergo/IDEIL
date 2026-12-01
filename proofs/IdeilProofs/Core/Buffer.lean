@@ -9,53 +9,58 @@ import IdeilProofs.Support
 /-!
 # The text buffer
 
-Properties of `Ideil.Core.Buffer`, the text buffer's operations: the buffer's invariant (at least
-one line, and a stored cursor that is already in range, `Valid`) holds for the default buffer and
-`Buffer.ofString`, and every edit and every cursor movement keeps it, from any buffer that has a
-line; the edits change the line count as they should; and inserting a character then deleting the
-one before the cursor, splitting the line at the cursor then joining it again, and an insertion
-then the deletion of the inserted range give the lines back.
+These are properties of the operations of the text buffer, `Ideil.Core.Buffer`:
 
-These are the buffer's own operations. The editor's Enter and Backspace keys run
-`Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace` (auto-indent, the spaces after
-the cursor dropped, deletion to 2-column stops), whose properties are in
-`IdeilProofs.Edit.Indent`, proved from these. The buffer's plain split at the cursor
-(`Buffer.insertNewline`) is run by no shipped program, and nothing here is stated about it.
+* The invariant of the buffer (`Valid`) is true for the default buffer and for `Buffer.ofString`.
+  The invariant is that the buffer has at least one line and that its stored cursor is in range.
+* Each edit and each cursor movement keeps the invariant, from each buffer that has a line.
+* The edits change the line count by the correct number.
+* Three sequences give the lines back. These are the insertion of a character and then the
+  deletion of the character before the cursor, and a split of the line at the cursor and then a
+  join. The third is an insertion and then the deletion of the inserted range.
 
-Insertion of text with line breaks (`insertText`) is covered for the invariant and the line count;
-its round trip with `deleteRange` is proved for text without a line break (`insertInline`, which is
-what `insertText` runs for it). That `ofString` and `toString` are inverse is not proved: it needs
-facts about `String.splitOn` and the byte scan of `splitLines` that core Lean does not provide.
+These are the operations of the buffer itself. The Enter and Backspace keys of the editor run
+`Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace`. These functions add
+auto-indent, drop the spaces after the cursor, and delete to 2-column stops. Their properties are
+in `IdeilProofs.Edit.Indent`, proved from the properties here. No shipped program runs the plain
+split of the buffer at the cursor (`Buffer.insertNewline`), and this module states nothing about
+it.
+
+For the insertion of text with line breaks (`insertText`), the invariant and the line count are
+proved. Its round trip with `deleteRange` is proved for text without a line break (`insertInline`,
+which `insertText` runs for such text). It is not proved that `ofString` and `toString` are
+inverse. That proof needs facts about `String.splitOn` and the byte scan of `splitLines` that core
+Lean does not supply.
 
 ## Main statements
 
 * `IdeilProofs.Core.Buffer.clamp_line_lt`: a clamped position is on an existing line.
-* `IdeilProofs.Core.Buffer.clamp_clamp`: clamping twice is clamping once.
+* `IdeilProofs.Core.Buffer.clamp_clamp`: a clamp two times is the same as a clamp one time.
 * `IdeilProofs.Core.Buffer.valid_ofString`: a buffer read from text is valid.
 * `IdeilProofs.Core.Buffer.valid_insertText`, `valid_insertInline`, `valid_insertChar`,
-  `valid_backspace`, `valid_delete`, `valid_deleteRange`: every edit leaves a valid buffer.
-* `IdeilProofs.Core.Buffer.valid_move`: every cursor movement leaves a valid buffer.
+  `valid_backspace`, `valid_delete`, `valid_deleteRange`: each edit leaves a valid buffer.
+* `IdeilProofs.Core.Buffer.valid_move`: each cursor movement leaves a valid buffer.
 * `IdeilProofs.Core.Buffer.lineCount_insertInline`, `lineCount_insertText`: the line count after
   an insertion.
-* `IdeilProofs.Core.Buffer.insertChar_backspace`: inserting a character, then the buffer's
-  backspace, gives the lines and the cursor back.
-* `IdeilProofs.Core.Buffer.backspace_split`: the buffer's backspace at the start of a line a split
-  at the cursor made joins it back.
-* `IdeilProofs.Core.Buffer.insertInline_deleteRange`: deleting the range just inserted gives the
-  lines back.
+* `IdeilProofs.Core.Buffer.insertChar_backspace`: the insertion of a character, and then the
+  backspace of the buffer, gives back the lines and the cursor.
+* `IdeilProofs.Core.Buffer.backspace_split`: a split at the cursor makes a new line. The backspace
+  of the buffer at the start of this line joins the two parts again.
+* `IdeilProofs.Core.Buffer.insertInline_deleteRange`: the deletion of the range that was inserted
+  directly before gives back the lines.
 -/
 
 namespace IdeilProofs.Core.Buffer
 
 open Ideil.Core
 
-/-- A clamped position is on a line of the buffer (given the buffer's invariant). -/
+/-- In a buffer that has at least one line, a clamped position is on a line of the buffer. -/
 theorem clamp_line_lt (b : Buffer) (p : Pos) (h : b.lines.size ≥ 1) :
     (b.clamp p).line < b.lineCount := by
   simp only [Buffer.clamp, Buffer.lineCount]
   omega
 
-/-- Clamping twice is clamping once. -/
+/-- In a buffer that has at least one line, a clamp two times is the same as a clamp one time. -/
 theorem clamp_clamp (b : Buffer) (p : Pos) (h : b.lines.size ≥ 1) :
     b.clamp (b.clamp p) = b.clamp p := by
   simp only [Buffer.clamp, Buffer.lineCount]
@@ -70,8 +75,8 @@ theorem clamp_clamp (b : Buffer) (p : Pos) (h : b.lines.size ≥ 1) :
 private theorem clamp_setCursor (b : Buffer) (p q : Pos) : (b.setCursor p).clamp q = b.clamp q :=
   rfl
 
-/-- The cursor clamped into a buffer of at least one line is on one of its lines and at most at
-its end. -/
+/-- In a buffer of at least one line, the clamped cursor is on one of the lines. Its column is at
+most the length of that line. -/
 theorem cur_bounds (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.cur.line < b.lines.size ∧ b.cur.col ≤ (b.getLine b.cur.line).length := by
   simp only [Buffer.cur, Buffer.clamp, Buffer.lineCount, Buffer.lineLen]
@@ -88,7 +93,7 @@ private theorem extract_split {α : Type} (a : Array α) (L : Nat) (h : L < a.si
     show a[L] = a.toList[L]'(by simpa using h) from (Array.getElem_toList ..).symm,
     ← List.drop_eq_getElem_cons, List.take_append_drop]
 
-/-- Clamping a position that is already in range changes nothing. -/
+/-- A clamp does not change a position that is already in range. -/
 theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
     (hc : p.col ≤ (b.getLine p.line).length) : b.clamp p = p := by
   obtain ⟨l, c⟩ := p
@@ -99,8 +104,8 @@ theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
   simp only [Pos.mk.injEq, true_and]
   omega
 
-/-- An insertion without a line break, as the character lists compute it (the definition cuts
-the line with `Text.splitAtCol`). -/
+/-- An insertion without a line break, written with lists of characters. The definition cuts the
+line with `Text.splitAtCol`. -/
 theorem insertInline_def (b : Buffer) (t : String) :
     b.insertInline t =
       ({ b with
@@ -111,8 +116,8 @@ theorem insertInline_def (b : Buffer) (t : String) :
   simp only [Buffer.insertInline, IdeilProofs.Core.Text.splitAtCol_eq, Buffer.lineLen]
   exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
 
-/-- Backspace, as the character lists compute it (the definition cuts the line with
-`Text.takeCol` and `Text.dropCol`, `IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`). -/
+/-- Backspace, written with lists of characters. The definition cuts the line with `Text.takeCol`
+and `Text.dropCol` (`IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`). -/
 theorem backspace_def (b : Buffer) :
     b.backspace =
       let p := b.cur
@@ -132,8 +137,8 @@ theorem backspace_def (b : Buffer) :
   · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
   · rfl
 
-/-- Delete, as the character lists compute it (the definition cuts the line with `Text.takeCol`
-and `Text.dropCol`). -/
+/-- Delete, written with lists of characters. The definition cuts the line with `Text.takeCol` and
+`Text.dropCol`. -/
 theorem delete_def (b : Buffer) :
     b.delete =
       let p := b.cur
@@ -153,8 +158,8 @@ theorem delete_def (b : Buffer) :
   · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
   · rfl
 
-/-- Deleting a range, as the character lists compute it (the definition cuts the two lines with
-`Text.splitAtCol`). -/
+/-- The deletion of a range, written with lists of characters. The definition cuts the two lines
+with `Text.splitAtCol`. -/
 theorem deleteRange_def (b : Buffer) (a c : Pos) :
     b.deleteRange a c =
       let (a, c) := b.ordered a c
@@ -169,7 +174,8 @@ theorem deleteRange_def (b : Buffer) (a c : Pos) :
   · rfl
   · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
 
-/-- After a character is inserted at the cursor, the cursor is one column further right. -/
+/-- In a buffer that has at least one line, the insertion of a character at the cursor moves the
+cursor one column to the right. -/
 theorem cur_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).cur = ⟨b.cur.line, b.cur.col + 1⟩ := by
   obtain ⟨hl, hc⟩ := cur_bounds b h
@@ -189,8 +195,8 @@ theorem cur_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
   show B0.clamp (B0.clamp _) = _
   rw [e, e]
 
-/-- After a character `c` is inserted at the cursor, the cursor's line is the text before the
-cursor, `c`, and the text after it. -/
+/-- In a buffer that has at least one line, insert a character `c` at the cursor. Then the line of
+the cursor is the text before the cursor, `c`, and the text after the cursor. -/
 theorem getLine_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).getLine b.cur.line =
       String.ofList ((b.getLine b.cur.line).toList.take b.cur.col) ++ String.singleton c ++
@@ -257,8 +263,8 @@ private theorem join_split (a : Array String) (L : Nat) (l r : String) (hl : L <
 nothing), so the cursor the app draws is the one it stores. -/
 def Valid (b : Buffer) : Prop := 1 ≤ b.lines.size ∧ b.cur = b.cursor
 
-/-- A buffer read from any text is valid (and so is the default buffer: `Buffer.ofString ""`
-equals it). -/
+/-- A buffer read from any text is valid. The default buffer is also valid, because
+`Buffer.ofString ""` is equal to it. -/
 theorem valid_ofString (s : String) : Valid (Buffer.ofString s) := by
   refine ⟨?_, ?_⟩
   · simp only [Buffer.ofString, Buffer.ofLines]
@@ -269,27 +275,29 @@ theorem valid_ofString (s : String) : Valid (Buffer.ofString s) := by
       exact Nat.one_le_iff_ne_zero.mpr (fun h0 => hne (Array.eq_empty_of_size_eq_zero h0))
   · simp [Buffer.cur, Buffer.clamp, Buffer.ofString, Buffer.ofLines]
 
-/-- Setting the cursor of a buffer that has a line leaves a valid buffer. -/
+/-- If a buffer has a line, then a change of its cursor gives a valid buffer. -/
 theorem valid_setCursor (b : Buffer) (p : Pos) (h : 1 ≤ b.lines.size) : Valid (b.setCursor p) := by
   refine ⟨h, ?_⟩
   show (b.setCursor p).clamp (b.clamp p) = b.clamp p
   rw [clamp_setCursor]
   exact clamp_clamp b p h
 
-/-- Inserting text without a line break keeps the buffer valid. -/
+/-- In a buffer that has a line, the insertion of text without a line break gives a valid buffer.
+-/
 theorem valid_insertInline (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
     Valid (b.insertInline t) := by
   apply valid_setCursor
   simpa using h
 
-/-- Typing a character keeps the buffer valid. -/
+/-- In a buffer that has a line, the insertion of a typed character gives a valid buffer. -/
 theorem valid_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     Valid (b.insertChar c) := by
   exact valid_insertInline b _ h
 
-/-- Inserting any text, line breaks included (a paste), keeps a valid buffer valid. (The buffer
-is asked to be valid, not only to have a line, because the definition returns it unchanged when
-`String.splitOn` gives no piece, which never happens but is not proved in core Lean.) -/
+/-- The insertion of any text in a valid buffer, line breaks included (a paste), gives a valid
+buffer. The hypothesis is that the buffer is valid, not only that it has a line. The reason is
+that the definition returns the buffer unchanged when `String.splitOn` gives no piece. This never
+occurs, but core Lean does not prove it. -/
 theorem valid_insertText (b : Buffer) (t : String) (h : Valid b) :
     Valid (b.insertText t) := by
   unfold Buffer.insertText
@@ -301,7 +309,7 @@ theorem valid_insertText (b : Buffer) (t : String) (h : Valid b) :
       Array.size_extract]
     omega
 
-/-- Backspace keeps the buffer valid, also when it joins two lines. -/
+/-- In a buffer that has a line, Backspace gives a valid buffer, also when it joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspace := by
   have hl := (cur_bounds b h).1
   rw [backspace_def]
@@ -315,7 +323,7 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspac
       omega
     · exact valid_setCursor b _ h
 
-/-- Delete keeps the buffer valid, also when it joins two lines. -/
+/-- In a buffer that has a line, Delete gives a valid buffer, also when it joins two lines. -/
 theorem valid_delete (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.delete := by
   rw [delete_def]
   dsimp only
@@ -330,7 +338,8 @@ theorem valid_delete (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.delete := b
       omega
     · exact valid_setCursor b _ h
 
-/-- Deleting any range, whatever its ends (they are clamped first), keeps the buffer valid. -/
+/-- In a buffer that has a line, the deletion of any range gives a valid buffer. The ends of the
+range can have any value, because the deletion clamps them first. -/
 theorem valid_deleteRange (b : Buffer) (a c : Pos) (h : 1 ≤ b.lines.size) :
     Valid (b.deleteRange a c) := by
   rw [deleteRange_def]
@@ -382,8 +391,8 @@ private theorem valid_moveRight (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.
   · exact valid_setCursor b _ h
   · split <;> exact valid_setCursor b _ h
 
-/-- Every cursor movement (by character, word, line, page, to the line's ends and the document's)
-keeps the buffer valid. -/
+/-- In a buffer that has a line, each cursor movement gives a valid buffer. The movements are by
+character, word, line and page, and to the ends of the line and of the document. -/
 theorem valid_move (b : Buffer) (n page : Nat) (h : 1 ≤ b.lines.size) :
     Valid b.moveLeft ∧ Valid b.moveRight ∧ Valid (b.moveUp n) ∧ Valid (b.moveDown n) ∧
       Valid b.moveHome ∧ Valid b.moveEnd ∧ Valid (b.pageUp page) ∧ Valid (b.pageDown page) ∧
@@ -405,13 +414,13 @@ theorem valid_move (b : Buffer) (n page : Nat) (h : 1 ≤ b.lines.size) :
     · exact valid_moveRight b h
     · exact valid_setCursor b _ h
 
-/-- Inserting text without a line break keeps the line count. -/
+/-- The insertion of text without a line break does not change the line count. -/
 theorem lineCount_insertInline (b : Buffer) (t : String) :
     (b.insertInline t).lineCount = b.lineCount := by
   simp [Buffer.insertInline, Buffer.lineCount, Buffer.setCursor]
 
-/-- Inserting text adds one line for each line break in it: the pieces of `t` between its line
-breaks, less one. -/
+/-- In a buffer that has a line, the insertion of text `t` adds one line for each line break in
+`t`. This is the number of pieces of `t` between its line breaks, minus one. -/
 theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
     (b.insertText t).lineCount = b.lineCount + ((t.splitOn "\n").length - 1) := by
   have := (cur_bounds b h).1
@@ -427,10 +436,11 @@ theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) 
       List.length_cons, List.length_nil, Array.size_extract, List.length_dropLast]
     omega
 
-/-- Inserting a character at the cursor (`Buffer.insertChar`) and then deleting the character
-before the cursor (`Buffer.backspace`) gives back the lines and the cursor. The editor's Backspace
-is `Indent.backspace`, which agrees with this one except after a space in the leading spaces
-(`IdeilProofs.Edit.Indent.insertChar_backspace`). -/
+/-- In a buffer that has a line, insert a character at the cursor (`Buffer.insertChar`). Then
+delete the character before the cursor (`Buffer.backspace`). This gives back the lines and the
+cursor. The Backspace key of the editor runs `Indent.backspace`. That function agrees with this
+one, but not after a space in the leading spaces (`IdeilProofs.Edit.Indent.insertChar_backspace`).
+-/
 theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).backspace.lines = b.lines ∧ (b.insertChar c).backspace.cur = b.cur := by
   obtain ⟨hl, hc⟩ := cur_bounds b h
@@ -488,11 +498,16 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
   show b2.clamp (b2.clamp _) = _
   rw [e, e]
 
-/-- The buffer's backspace at the start of a line that a split at the cursor made (the lines
-before the cursor's line, the line's text up to the cursor, the rest of it, the lines after; the
-cursor at the start of the second part) joins the two parts again: the lines and the cursor are
-back. The editor's Backspace at column 0 is this backspace, and its Enter gives such a buffer
-when it adds no indentation and drops no space
+/-- In a buffer that has a line, the backspace of the buffer joins the two parts of a split at the
+cursor again. The split buffer has these lines, with the cursor at the start of the second part:
+
+* the lines before the line of the cursor;
+* the text of that line up to the cursor;
+* the rest of that line;
+* the lines after it.
+
+The backspace gives back the lines and the cursor. The Backspace key of the editor at column 0 is
+this backspace. Its Enter key gives such a buffer when it adds no indentation and drops no space
 (`IdeilProofs.Edit.Indent.insertNewline_backspace`). -/
 theorem backspace_split (b : Buffer) (h : 1 ≤ b.lines.size) :
     let cs := (b.getLine b.cur.line).toList
@@ -546,8 +561,8 @@ theorem backspace_split (b : Buffer) (h : 1 ≤ b.lines.size) :
   show B2.clamp (B2.clamp _) = _
   rw [e, e]
 
-/-- Deleting the range an insertion without a line break just filled (from the old cursor to the
-new one) gives back the lines. -/
+/-- In a buffer that has a line, insert text without a line break. Then delete the range that the
+insertion filled, from the old cursor to the new cursor. This gives back the lines. -/
 theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
     ((b.insertInline t).deleteRange b.cur (b.insertInline t).cur).lines = b.lines := by
   obtain ⟨hl, hc⟩ := cur_bounds b h

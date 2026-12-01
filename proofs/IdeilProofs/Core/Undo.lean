@@ -9,33 +9,40 @@ import IdeilProofs.Support
 /-!
 # The undo history
 
-Properties of `Ideil.Core.Undo`, the history of changes: an undo right after an edit gives back the
-buffer before it, a redo right after an undo gives back the buffer that was current and an undo
-right after a redo the buffer that was current before it; an edit that continues the open group
-leaves the group one step, which an undo takes back to the buffer before the group's first edit;
-an edit clears what could be redone; and the history never holds more steps than its limit allows,
-across any sequence of edits, undos and redos.
+These are properties of `Ideil.Core.Undo`, the history of changes:
 
-An edit is recorded with the lines it kept at both ends (`LineDiff`); the editor passes
-`LineDiff.of` of the lines before and after the edit, which describes the edit
-(`IdeilProofs.Core.LineDiff.of_valid`), so the hypotheses below hold for every edit it records.
+* An undo directly after an edit gives back the buffer before the edit.
+* A redo directly after an undo gives back the buffer that was current.
+* An undo directly after a redo gives back the buffer that was current before the redo.
+* An edit that continues the open group keeps the group as one step. An undo takes this step back
+  to the buffer before the first edit of the group.
+* An edit clears the steps that a redo can do.
+* The history never holds more steps than its limit permits, after each sequence of edits, undos
+  and redos.
+
+The history records an edit with the lines that it kept at the two ends (`LineDiff`). The editor
+gives `LineDiff.of` of the lines before and after the edit, and this value describes the edit
+(`IdeilProofs.Core.LineDiff.of_valid`). Thus the hypotheses below are true for each edit that the
+editor records.
 
 ## Main statements
 
-* `IdeilProofs.Core.Undo.apply_inverse`, `apply_back`: a change and its inverse cancel; the change
-  recorded for an edit takes the lines after it back to the lines before it.
+* `IdeilProofs.Core.Undo.apply_inverse`, `apply_back`: a change and its inverse cancel. The change
+  recorded for an edit takes the lines after the edit back to the lines before it.
 * `IdeilProofs.Core.Undo.undo_record`: undo after `record` returns the buffer before the edit.
 * `IdeilProofs.Core.Undo.undo_recordGrouped`: undo after an edit that continues the group returns
-  the buffer before the group's first edit.
-* `IdeilProofs.Core.Undo.redo_undo`: redo after undo returns the buffer that was current.
+  the buffer before the first edit of the group.
+* `IdeilProofs.Core.Undo.redo_undo`: redo after undo returns the lines of the buffer that was
+  current, with the cursor at some position.
 * `IdeilProofs.Core.Undo.undo_redo`: undo after redo returns the buffer that was current.
 * `IdeilProofs.Core.Undo.redo_record`: after an edit there is nothing to redo.
-* `IdeilProofs.Core.Undo.undo_eq_none_iff`: undo does nothing exactly when there is no step.
-* `IdeilProofs.Core.Undo.keepWithin_prefix`: trimming keeps the newest steps, in order.
-* `IdeilProofs.Core.Undo.keepWithin_length_le`: the trimmed history has at most `max limit 1`
-  steps.
+* `IdeilProofs.Core.Undo.undo_eq_none_iff`: undo does nothing exactly when there is no step to
+  undo.
+* `IdeilProofs.Core.Undo.keepWithin_prefix`: the trim keeps the newest steps, in their order.
+* `IdeilProofs.Core.Undo.keepWithin_length_le`: the history after the trim has at most
+  `max limit 1` steps.
 * `IdeilProofs.Core.Undo.bounded_record`, `bounded_recordGrouped`, `bounded_undo`,
-  `bounded_redo`: the steps to undo and to redo number at most `max limit 1` together.
+  `bounded_redo`: the steps to undo and the steps to redo are at most `max limit 1` together.
 -/
 
 namespace IdeilProofs.Core.Undo
@@ -45,7 +52,8 @@ open IdeilProofs.Core.LineDiff (Valid)
 
 /-! ## Changes -/
 
-/-- An array is its lines `[0, p)`, `[p, size - s)` and `[size - s, size)`. -/
+/-- If `p + s` is at most the size of an array, then the array is the join of its lines `[0, p)`,
+`[p, size - s)` and `[size - s, size)`. -/
 theorem extract_three (a : Array String) (p s : Nat) (h : p + s ≤ a.size) :
     a.extract 0 p ++ a.extract p (a.size - s) ++ a.extract (a.size - s) a.size = a := by
   apply Array.ext
@@ -56,8 +64,8 @@ theorem extract_three (a : Array String) (p s : Nat) (h : p + s ≤ a.size) :
     repeat' split
     all_goals (congr 1; omega)
 
-/-- A change made: the kept lines at both ends of `ls`, `mid` between, also when the definition
-sets the one line in place. -/
+/-- A change made on `ls` gives the kept lines at the two ends of `ls`, with `mid` between them.
+This is also true when the definition sets the one line in place. -/
 theorem apply_eq (c : LineChange) (ls : Array String) :
     c.apply ls = ls.extract 0 (c.kept ls).1 ++ c.mid ++
       ls.extract (ls.size - (c.kept ls).2) ls.size := by
@@ -90,7 +98,8 @@ theorem apply_eq (c : LineChange) (ls : Array String) :
         all_goals first | omega | (simp; done) | (congr 1; omega) | (simp at *; omega)
   · rfl
 
-/-- A change's inverse, made on the lines the change gave, gives back the lines it was made on. -/
+/-- The inverse of a change, made on the lines that the change gave, gives back the lines that the
+change was made on. -/
 theorem apply_inverse (c : LineChange) (ls : Array String) :
     (c.inverse ls).apply (c.apply ls) = ls := by
   simp only [LineChange.inverse, apply_eq, LineChange.kept]
@@ -115,8 +124,8 @@ theorem apply_inverse (c : LineChange) (ls : Array String) :
   rw [e1, e2]
   exact extract_three ls p s hps
 
-/-- The change recorded for an edit (`LineChange.back`), made on the lines after it, gives back
-the lines before it, when `d` describes the edit. -/
+/-- Let `d` describe the edit from `old` to `new`. Then the change recorded for the edit
+(`LineChange.back`), made on the lines after the edit, gives back the lines before it. -/
 theorem apply_back (old new : Array String) (d : Ideil.Core.LineDiff) (h : Valid d old new) :
     (LineChange.back old d).apply new = old := by
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -125,7 +134,8 @@ theorem apply_back (old new : Array String) (d : Ideil.Core.LineDiff) (h : Valid
   rw [← h3, ← h4]
   exact extract_three old d.pre d.suf h1
 
-/-- A change gives the same lines on two arrays that agree on the lines it keeps. -/
+/-- If two arrays agree on the lines that a change keeps, then the change gives the same lines on
+the two arrays. -/
 theorem apply_congr (c : LineChange) (a b : Array String) (hpa : c.pre + c.suf ≤ a.size)
     (hpb : c.pre + c.suf ≤ b.size) (h3 : a.extract 0 c.pre = b.extract 0 c.pre)
     (h4 : a.extract (a.size - c.suf) a.size = b.extract (b.size - c.suf) b.size) :
@@ -134,8 +144,8 @@ theorem apply_congr (c : LineChange) (a b : Array String) (hpa : c.pre + c.suf �
     show min c.suf (a.size - c.pre) = c.suf by omega, show min c.pre b.size = c.pre by omega,
     show min c.suf (b.size - c.pre) = c.suf by omega, h3, h4]
 
-/-- The inverses of changes made in order, made in their order, give back the lines the first
-change was made on (and then the changes in `acc`). -/
+/-- Take changes made in order. Their inverses, made in their order, give back the lines that the
+first change was made on, and then the changes in `acc` are made. -/
 theorem applyAll_invertAll (cs : List LineChange) (ls : Array String) (acc : List LineChange) :
     LineChange.applyAll (LineChange.invertAll cs ls acc) (LineChange.applyAll cs ls) =
       LineChange.applyAll acc ls := by
@@ -145,8 +155,8 @@ theorem applyAll_invertAll (cs : List LineChange) (ls : Array String) (acc : Lis
     simp only [LineChange.invertAll, LineChange.applyAll]
     rw [ih, LineChange.applyAll, apply_inverse]
 
-/-- A step and its reverse cancel: the reverse, made on the buffer the step gave back, gives back
-the lines it was made on. -/
+/-- A step and its reverse cancel. The reverse, made on the buffer that the step gave back, gives
+back the lines that the step was made on. -/
 theorem restore_reverse (st : UndoStep) (cur : Buffer) (p : Pos) (g : Nat) (a : Pos) :
     ((st.reverse cur p g a).restore (st.restore cur)).lines = cur.lines := by
   simp only [UndoStep.reverse, UndoStep.restore]
@@ -159,7 +169,7 @@ theorem keepWithin_cons (l b : Nat) (x : UndoStep) (xs : List UndoStep) :
     ∃ ys, keepWithin l b (x :: xs) = x :: ys :=
   ⟨_, rfl⟩
 
-/-- The trimming loop keeps at most as many steps as its count allows. -/
+/-- The trim loop keeps at most as many steps as its count `n`. -/
 theorem keepWithin_go_length_le (n b : Nat) (xs : List UndoStep) :
     (keepWithin.go n b xs).length ≤ n := by
   induction n generalizing b xs with
@@ -173,7 +183,7 @@ theorem keepWithin_go_length_le (n b : Nat) (xs : List UndoStep) :
       · simp only [List.length_cons]; have := ih (b - y.lines) ys; omega
       · simp
 
-/-- The history never holds more than `max limit 1` steps, whatever the line budget. -/
+/-- For each line budget, `keepWithin` keeps at most `max limit 1` steps. -/
 theorem keepWithin_length_le (l b : Nat) (xs : List UndoStep) :
     (keepWithin l b xs).length ≤ max l 1 := by
   cases xs with
@@ -196,8 +206,8 @@ private theorem go_prefix (n b : Nat) (xs : List UndoStep) : keepWithin.go n b x
       · exact (List.prefix_cons_inj y).mpr (ih _ ys)
       · exact List.nil_prefix
 
-/-- Trimming keeps a prefix of the history: the newest steps, in their order; it never reorders
-or invents one. -/
+/-- The trim keeps a prefix of the history, that is, the newest steps in their order. It never
+reorders a step or adds a step. -/
 theorem keepWithin_prefix (l b : Nat) (xs : List UndoStep) : keepWithin l b xs <+: xs := by
   cases xs with
   | nil => exact List.nil_prefix
@@ -211,8 +221,8 @@ theorem keepWithin_prefix (l b : Nat) (xs : List UndoStep) : keepWithin l b xs <
 private theorem exists_some {α β : Type} (x : α) (y z : β) (h : y = z) :
     ∃ a, some (x, y) = some (a, z) := ⟨x, by rw [h]⟩
 
-/-- Undo right after `record` gives back exactly the buffer before the edit, when `d` describes
-the edit (as `LineDiff.of` does: `IdeilProofs.Core.LineDiff.of_valid`). -/
+/-- Let `d` describe the edit, as `LineDiff.of` does (`IdeilProofs.Core.LineDiff.of_valid`). Then
+an undo directly after `record` gives back exactly the buffer before the edit. -/
 theorem undo_record (u : Undo) (before cur : Buffer) (d : Ideil.Core.LineDiff) (after : Pos)
     (h : Valid d before.lines cur.lines) :
     ∃ u', (u.record before d after).undo cur = some (u', before) := by
@@ -224,10 +234,10 @@ theorem undo_record (u : Undo) (before cur : Buffer) (d : Ideil.Core.LineDiff) (
   simp only [UndoStep.restore, LineChange.applyAll, apply_back _ _ _ h]
   exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
 
-/-- An edit that continues the open group joins the group's step: an undo right after it gives
-back the buffer the group's step gave back before it (the buffer before the group's first edit),
-when `d` describes the edit from `before` to `cur`. What `continues` accepts (same kind, within
-the gap, adjacent) is not restated here. -/
+/-- An edit that continues the open group joins the step of the group. Let `d` describe the edit
+from `before` to `cur`. Then an undo directly after the edit gives back the buffer that the step
+of the group gave back before the edit. That is the buffer before the first edit of the group.
+This statement does not repeat what `continues` accepts (same kind, in the gap, adjacent). -/
 theorem undo_recordGrouped (u u₀ : Undo) (before cur b₀ : Buffer) (d : Ideil.Core.LineDiff)
     (after : Pos) (kind : EditKind) (nowMs gapMs : Nat)
     (hc : Undo.continues u.group before.cur after kind nowMs gapMs = true)
@@ -259,8 +269,8 @@ theorem undo_recordGrouped (u u₀ : Undo) (before cur b₀ : Buffer) (d : Ideil
       simp only [hcs, LineChange.applyAll]
       exact apply_back _ _ _ ⟨h1, h2, h3, h4⟩
 
-/-- Redo right after an undo gives back the buffer that was current, with the cursor where the
-edit had left it. -/
+/-- A redo directly after an undo gives back the buffer that was current, with its cursor at some
+position `p`. -/
 theorem redo_undo (u u' : Undo) (cur b : Buffer) (h : u.undo cur = some (u', b)) :
     ∃ u'' p, u'.redo b = some (u'', cur.setCursor p) := by
   unfold Undo.undo at h
@@ -279,7 +289,7 @@ theorem redo_undo (u u' : Undo) (cur b : Buffer) (h : u.undo cur = some (u', b))
       exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
     exact ⟨_, st.after, by rw [hb]⟩
 
-/-- Undo right after a redo gives back the buffer that was current before the redo. -/
+/-- An undo directly after a redo gives back the buffer that was current before the redo. -/
 theorem undo_redo (u u' : Undo) (cur b : Buffer) (h : u.redo cur = some (u', b)) :
     ∃ u'', u'.undo b = some (u'', cur) := by
   unfold Undo.redo at h
@@ -295,23 +305,24 @@ theorem undo_redo (u u' : Undo) (cur b : Buffer) (h : u.redo cur = some (u', b))
     simp only [this]
     exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
 
-/-- After an edit is recorded there is nothing to redo: the steps undone before it are dropped. -/
+/-- After the history records an edit, there is nothing to redo. The history drops the steps that
+were undone before the edit. -/
 theorem redo_record (u : Undo) (before : Buffer) (d : Ideil.Core.LineDiff) (after : Pos)
     (cur : Buffer) : (u.record before d after).redo cur = none := by
   simp [Undo.record, Undo.redo]
 
-/-- Undo does nothing (`none`) exactly when the history holds no step. -/
+/-- Undo does nothing (`none`) exactly when the history has no step to undo (`u.past = []`). -/
 theorem undo_eq_none_iff (u : Undo) (cur : Buffer) : u.undo cur = none ↔ u.past = [] := by
   unfold Undo.undo
   split <;> simp_all
 
 /-! ## The limit -/
 
-/-- The history is within its limit: the steps to undo and the steps to redo number at most
+/-- The history is in its limit. That is, the steps to undo and the steps to redo are at most
 `max limit 1` together. -/
 def Bounded (u : Undo) : Prop := u.past.length + u.future.length ≤ max u.limit 1
 
-/-- After `record` the history is within its limit, whatever it held before. -/
+/-- After `record`, the history is in its limit, for each history before it. -/
 theorem bounded_record (u : Undo) (before : Buffer) (d : Ideil.Core.LineDiff) (after : Pos) :
     Bounded (u.record before d after) := by
   have := keepWithin_length_le u.limit u.lineBudget
@@ -320,7 +331,7 @@ theorem bounded_record (u : Undo) (before : Buffer) (d : Ideil.Core.LineDiff) (a
   simp only [Bounded, Undo.record, List.length_nil]
   omega
 
-/-- A grouped edit keeps the history within its limit. -/
+/-- If the history is in its limit, then a grouped edit keeps it in its limit. -/
 theorem bounded_recordGrouped (u : Undo) (h : Bounded u) (before : Buffer)
     (d : Ideil.Core.LineDiff) (after : Pos) (kind : EditKind) (nowMs gapMs : Nat) :
     Bounded (u.recordGrouped before d after kind nowMs gapMs) := by
@@ -334,7 +345,8 @@ theorem bounded_recordGrouped (u : Undo) (h : Bounded u) (before : Buffer)
     · exact bounded_record u before d after
   · exact bounded_record u before d after
 
-/-- An undo keeps the history within its limit: one step moves from the past to the future. -/
+/-- If the history is in its limit, then an undo keeps it in its limit. The undo moves one step
+from the past to the future. -/
 theorem bounded_undo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     (hu : u.undo cur = some (u', b)) : Bounded u' := by
   unfold Undo.undo at hu
@@ -346,7 +358,8 @@ theorem bounded_undo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     simp only [Bounded, hp, List.length_cons] at h ⊢
     omega
 
-/-- A redo keeps the history within its limit: one step moves from the future back to the past. -/
+/-- If the history is in its limit, then a redo keeps it in its limit. The redo moves one step from
+the future back to the past. -/
 theorem bounded_redo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     (hu : u.redo cur = some (u', b)) : Bounded u' := by
   unfold Undo.redo at hu
