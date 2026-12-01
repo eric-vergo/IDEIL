@@ -5,27 +5,29 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Color
 
 /-!
-# The contrast solver and hex colours
+# The contrast solver and hex colors
 
-Properties of `Ideil.Core.Color`: the lightness search `solveL` (which the theme designer's Fix
-and the recipe's derived colours use) answers `ok` only with a colour that meets the contrast
-target on the side it was asked for, decided on the rounded 8-bit colour, so the answer still
-holds once written as hex; when it answers `unreachable`, the colour it names is the extreme of
-that side (white or black). And `Rgb.hex` always writes `#` and six upper-case hex digits.
+These are properties of `Ideil.Core.Color`. The Fix command of the theme designer and the derived
+colors of the recipe use the lightness search `solveL`. This search answers `ok` only with a color
+that meets the contrast target on the requested side. The search makes this decision on the
+rounded 8-bit color, thus the answer stays true after the color is written as hex. When the search
+answers `unreachable`, the color that it names is the extreme of that side (white or black).
+Also, `Rgb.hex` always writes `#` and six upper-case hex digits.
 
-The statements are about the Boolean the code computes (`meets`), not about the floating-point
-arithmetic behind it: that `contrast` is the WCAG ratio, and that the search finds the lightness
-nearest the background, are not proved. The gamut mapping's properties are about `Float`
-comparisons and are not proved either.
+The statements are about the Boolean that the code calculates (`meets`). They are not about the
+floating-point arithmetic behind it. Two properties are not proved: that `contrast` is the WCAG
+ratio, and that the search finds the lightness nearest to the background. The properties of the
+gamut mapping are about `Float` comparisons, and they are not proved either.
 
 ## Main statements
 
 * `IdeilProofs.Core.Color.solveL_ok_meets`: an `ok` answer meets the target.
-* `IdeilProofs.Core.Color.solveL_ok_colour`: an `ok` answer is the colour of the hue and chroma
-  asked for at the lightness it reports, or the side's extreme with the lightness at that side's
-  end (1 or 0).
-* `IdeilProofs.Core.Color.solveL_unreachable`: an `unreachable` answer names the side's extreme.
-* `IdeilProofs.Core.Color.hex_toList`: a hex colour is `#` and six upper-case hex digits.
+* `IdeilProofs.Core.Color.solveL_ok_colour`: an `ok` answer is the color of the requested hue and
+  chroma at the lightness that it reports. Or it is the extreme of the side, with the lightness at
+  the end of that side (1 or 0).
+* `IdeilProofs.Core.Color.solveL_unreachable`: an `unreachable` answer names the extreme of the
+  side.
+* `IdeilProofs.Core.Color.hex_toList`: a hex color is `#` and six upper-case hex digits.
 -/
 
 namespace IdeilProofs.Core.Color
@@ -73,23 +75,25 @@ private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) 
           · exact ⟨_, rfl, hb⟩)
     exact key _ _ ⟨hm, Or.inr ⟨rfl, rfl⟩⟩
 
-/-- When `solveL` answers `ok l rgb`, the 8-bit colour `rgb` is on side `dir` of the background
-and contrasts with it at least `target` (the `meets` test the code makes). -/
+/-- When `solveL` answers `ok l rgb`, the 8-bit color `rgb` passes the `meets` test of the code.
+This test is that `rgb` is on side `dir` of the background, with a contrast of at least `target`.
+-/
 theorem solveL_ok_meets (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l : Float)
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) : meets dir bg target rgb = true :=
   (solveL_ok h c bg target dir l rgb hs).1
 
-/-- When `solveL` answers `ok l rgb`, `rgb` is the 8-bit colour of hue `h` and chroma `c` at
-lightness `l` (the search moves the lightness only), or it is the side's extreme (white when
-lighter was asked, black when darker) and `l` is that side's end of the search, 1 or 0. -/
+/-- When `solveL` answers `ok l rgb`, `rgb` is the 8-bit color of hue `h` and chroma `c` at
+lightness `l` (the search changes only the lightness). Or `rgb` is the extreme of the side, and
+`l` is the end of the search on that side. The extreme is white with `l = 1` for `.lighter`, and
+black with `l = 0` for `.darker`. -/
 theorem solveL_ok_colour (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l : Float)
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) :
     rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨
       (rgb = dir.extreme ∧ l = if dir == .lighter then 1 else 0) :=
   (solveL_ok h c bg target dir l rgb hs).2
 
-/-- When `solveL` answers `unreachable best ratio`, `best` is the side's extreme: white when
-lighter was asked, black when darker. -/
+/-- When `solveL` answers `unreachable best ratio`, `best` is the extreme of the side. This is
+white for `.lighter` and black for `.darker`. -/
 theorem solveL_unreachable (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (best : Rgb)
     (ratio : Float) (hs : solveL h c bg target dir = .unreachable best ratio) :
     best = dir.extreme := by
@@ -108,8 +112,9 @@ private theorem digit_mem (n : Nat) :
   revert k
   decide
 
-/-- `Rgb.hex` writes `#` and then six upper-case hex digits, two per channel, whatever the
-colour: what a theme file and the designer's fields read back. -/
+/-- For each color `c`, `Rgb.hex c` is `#` followed by six characters. Each of these six
+characters is an upper-case hex digit (`0`–`9`, `A`–`F`). Theme files and the fields of the
+designer read this form. -/
 theorem hex_toList (c : Rgb) :
     ∃ d₁ d₂ d₃ d₄ d₅ d₆ : Char, c.hex.toList = ['#', d₁, d₂, d₃, d₄, d₅, d₆] ∧
       ∀ d ∈ [d₁, d₂, d₃, d₄, d₅, d₆], d ∈ "0123456789ABCDEF".toList := by

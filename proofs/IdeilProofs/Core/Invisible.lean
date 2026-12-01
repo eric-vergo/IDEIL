@@ -7,16 +7,17 @@ import Ideil.Core.Invisible
 /-!
 # Bidirectional and invisible characters
 
-Properties of `Ideil.Core.Invisible`, the set of characters both editors show as markers (Trojan
-Source): the set is exactly the listed code points, and a marker is never itself in the set, so
-what is drawn in place of such a character cannot reorder or hide text.
+These are properties of `Ideil.Core.Invisible`. This module defines the set of characters that both
+editors show as markers (Trojan Source). The set is exactly the listed code points. A marker is
+never itself in the set. Thus the marker that is drawn instead of such a character cannot reorder
+or hide text.
 
 ## Main statements
 
 * `IdeilProofs.Core.Invisible.isFlagged_iff`: the flagged characters, by code point.
 * `IdeilProofs.Core.Invisible.markerOf_not_flagged`: what `markerOf` returns is never flagged.
-* `IdeilProofs.Core.Invisible.controlShown_safe`: what `controlShown` returns for a C0 control or
-  DEL is no control character, not flagged, and not a blank unless the character was a tab.
+* `IdeilProofs.Core.Invisible.controlShown_safe`: for a C0 control or DEL, the result of
+  `controlShown` is not a control character and not flagged. It is a space only for a tab.
 -/
 
 namespace IdeilProofs.Core.Invisible
@@ -56,8 +57,8 @@ theorem isFlagged_iff (c : Char) :
           not_and, Nat.not_le] at h1 h2 h3
         omega
 
-/-- The character drawn for any character is never flagged: a flagged one becomes its marker
-(`⇄` or `▯`), any other stays itself. -/
+/-- For each character `c`, `markerOf c` is not flagged. A flagged character becomes its marker
+(`⇄` or `▯`), and all other characters stay the same. -/
 theorem markerOf_not_flagged (c : Char) : isFlagged (markerOf c) = false := by
   unfold markerOf
   split
@@ -80,9 +81,9 @@ character made from U+2400 plus a C0 code is that code point. -/
 private theorem picture_toNat : ∀ n, n < 0x20 → (Char.ofNat (0x2400 + n)).toNat = 0x2400 + n := by
   decide
 
-/-- For a C0 control character or DEL `c`, the glyph `controlShown` gives is not a control
-character (below U+0020, DEL, U+0080 to U+009F) and not flagged, and it is a blank only for a
-tab: no other control shows as a plain space or as nothing. -/
+/-- Let `c` be a C0 control character or DEL. Then the glyph `controlShown c` is not a control
+character (below U+0020, DEL, or U+0080 to U+009F), and it is not flagged. If this glyph is a
+space, then `c` is a tab. -/
 theorem controlShown_safe (c : Char) (h : c.toNat < 0x20 ∨ c.toNat = 0x7f) :
     let d := controlShown c
     0x20 ≤ d.toNat ∧ d.toNat ≠ 0x7f ∧ ¬ (0x80 ≤ d.toNat ∧ d.toNat < 0xa0) ∧

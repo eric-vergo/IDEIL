@@ -7,9 +7,10 @@ import Ideil.Core.LineDiff
 /-!
 # What changed between two versions of a document's lines
 
-Properties of `Ideil.Core.LineDiff.of`, the change the editor finds after every edit (and hands
-to the undo history and the per-line caches): the common prefix and suffix it returns are common
-to both versions and do not overlap in either.
+These are properties of `Ideil.Core.LineDiff.of`. This function finds the change after each edit
+in the editor, and the editor gives this change to the undo history and to the per-line caches.
+The common prefix and the common suffix that it returns are common to the two versions. They do
+not overlap in either version.
 
 ## Main statements
 
@@ -21,15 +22,15 @@ namespace IdeilProofs.Core.LineDiff
 
 open Ideil.Core
 
-/-- `d` describes the change from `old` to `new`: their first `d.pre` lines are equal and so are
-their last `d.suf`, and the two parts do not overlap in either version. -/
+/-- `d` describes the change from `old` to `new`. The first `d.pre` lines of the two versions are
+equal, and their last `d.suf` lines are equal. The two parts do not overlap in either version. -/
 def Valid (d : Ideil.Core.LineDiff) (old new : Array String) : Prop :=
   d.pre + d.suf ≤ old.size ∧ d.pre + d.suf ≤ new.size ∧
     old.extract 0 d.pre = new.extract 0 d.pre ∧
     old.extract (old.size - d.suf) old.size = new.extract (new.size - d.suf) new.size
 
-/-- The prefix loop: from a common prefix of `a` lines below `m` (at most both sizes), it returns
-a longer common prefix, still at most `m`. -/
+/-- The prefix loop. Let the first `a` lines of `old` and `new` be equal, with `a ≤ m`. Then the
+loop returns `r` with `a ≤ r ≤ m`, and the first `r` lines are equal. -/
 theorem preFrom_spec (old new : Array String) (m a : Nat) (ha : a ≤ m)
     (heq : ∀ i < a, old[i]! = new[i]!) :
     let r := LineDiff.preFrom old new m a
@@ -47,8 +48,9 @@ theorem preFrom_spec (old new : Array String) (m a : Nat) (ha : a ≤ m)
     rw [LineDiff.preFrom]; simp only [h, ↓reduceIte]
     exact ⟨Nat.le_refl _, ha, heq⟩
 
-/-- The suffix loop: from a common suffix of `k` lines that fits above line `a`, it returns a longer
-common suffix that still fits. -/
+/-- The suffix loop. Let the last `k` lines of `old` and `new` be equal, with `a + k` at most the
+size of each array. Then the loop returns `r ≥ k`, and the last `r` lines are equal. Also, `a + r`
+is at most the size of each array. -/
 theorem sufFrom_spec (old new : Array String) (a k : Nat)
     (hk : a + k ≤ old.size ∧ a + k ≤ new.size)
     (heq : ∀ j < k, old[old.size - 1 - j]! = new[new.size - 1 - j]!) :
@@ -68,7 +70,8 @@ theorem sufFrom_spec (old new : Array String) (a k : Nat)
     rw [LineDiff.sufFrom]; simp only [h, ↓reduceIte]
     exact ⟨Nat.le_refl _, hk.1, hk.2, heq⟩
 
-/-- Two ranges of `n` lines whose lines are equal one by one are equal. -/
+/-- If two ranges of `n` lines are in their arrays, and their lines are equal one by one, then the
+two ranges are equal. -/
 theorem extract_eq_of (a b : Array String) (i j : Nat) (n : Nat) (ha : i + n ≤ a.size)
     (hb : j + n ≤ b.size) (h : ∀ t < n, a[i + t]! = b[j + t]!) :
     a.extract i (i + n) = b.extract j (j + n) := by

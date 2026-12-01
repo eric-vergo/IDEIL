@@ -5,36 +5,42 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Text
 
 /-!
-# Cutting a line at a column
+# The cut of a line at a column
 
-Properties of `Ideil.Core.Text.splitAtCol` (and of its parts alone, `takeCol` and `dropCol`), the
-cut the buffer's edits make: whichever way it finds the cut (by bytes on an ASCII line, by a walk
-from a remembered cut, from the start or from the end otherwise), the two parts are the line's
-characters before the column and from the column on. The remembered cut
-(`Ideil.Core.Text.ColHint`) is an optimisation only: the position it leads to, and so every cut and
-window read through it, is the one found without it.
+These are properties of `Ideil.Core.Text.splitAtCol`, the cut that the edits of the buffer make.
+They are also properties of its two parts alone, `takeCol` and `dropCol`. The function can find
+the cut in different ways:
+
+* by bytes on an ASCII line;
+* by a walk from a remembered cut;
+* by a walk from the start or from the end.
+
+In each way, the two parts are the characters of the line before the column and from the column
+on. The remembered cut (`Ideil.Core.Text.ColHint`) is only an optimization. It leads to the same
+position as the search without it. Thus each cut and each window read through it is the same.
 
 ## Main statements
 
-* `IdeilProofs.Core.Text.posOfCol_hint`, `window_hint`: a hint changes nothing: `posOfCol s col h`
-  and `window s a n h` are what they are without it.
+* `IdeilProofs.Core.Text.posOfCol_hint`, `window_hint`: a hint changes nothing. The values of
+  `posOfCol s col h` and `window s a n h` are the same as without the hint.
 * `IdeilProofs.Core.Text.posOfCol_splits`, `posOfCol_eq`: `posOfCol s col h` splits `s` into its
-  first `col` characters and the rest; it is `s.startPos.nextn col`.
-* `IdeilProofs.Core.Text.window_eq_of_not_ascii`: on a line that is not ASCII the window is the
+  first `col` characters and the rest. It is `s.startPos.nextn col`.
+* `IdeilProofs.Core.Text.window_eq_of_not_ascii`: on a line that is not ASCII, the window is the
   characters `[a, a + n)`.
 * `IdeilProofs.Core.Text.splitAtCol_eq`: `splitAtCol s col h` is
   `(String.ofList (s.toList.take col), String.ofList (s.toList.drop col))`.
-* `IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`: either part alone (`takeCol`, `dropCol`, which
-  Backspace and Delete cut with) is the same list of characters.
-* `IdeilProofs.Core.Text.ascii_of`: a string whose codepoint count equals its byte count has only
-  one-byte characters.
+* `IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`: each part alone (`takeCol` or `dropCol`) is
+  the same list of characters. Backspace and Delete use these two functions for their cut.
+* `IdeilProofs.Core.Text.ascii_of`: if the number of code points of a string is equal to its
+  number of bytes, then all its characters are one byte long.
 -/
 
 namespace IdeilProofs.Core.Text
 
 open Ideil.Core
 
-/-- The bytes of a string made from characters: the sum of their UTF-8 sizes. -/
+/-- The number of bytes of a string made from a list of characters is the sum of their UTF-8
+sizes. -/
 theorem byteSize_ofList (l : List Char) :
     (String.ofList l).utf8ByteSize = (l.map Char.utf8Size).sum := by
   induction l with
@@ -43,7 +49,8 @@ theorem byteSize_ofList (l : List Char) :
     rw [String.ofList_cons, String.utf8ByteSize_append, String.utf8ByteSize_singleton, ih]
     simp
 
-/-- Characters as many as their UTF-8 bytes are one byte each. -/
+/-- If the length of a list of characters is equal to the sum of their UTF-8 sizes, then each
+character is one byte long. -/
 theorem all_one_of_length (l : List Char) (h : l.length = (l.map Char.utf8Size).sum) :
     ∀ c ∈ l, c.utf8Size = 1 := by
   induction l with
@@ -62,8 +69,8 @@ theorem all_one_of_length (l : List Char) (h : l.length = (l.map Char.utf8Size).
     · omega
     · exact ih (by omega) d hd
 
-/-- The copying loop of `String.Pos.Raw.extract` over one-byte characters, `k` bytes on from
-byte `i`: the next `k` characters. -/
+/-- On one-byte characters, the copy loop of `String.Pos.Raw.extract` from byte `i` to byte
+`i + k` gives the next `k` characters. -/
 theorem go₂_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat) :
     String.Pos.Raw.extract.go₂ l ⟨i⟩ ⟨i + k⟩ = l.take k := by
   induction l generalizing i k with
@@ -81,8 +88,8 @@ theorem go₂_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat
       rw [this, show i + (k + 1) = (i + 1) + k by omega, ih (fun d hd => h d (by simp [hd]))]
       simp
 
-/-- The seeking loop of `String.Pos.Raw.extract` over one-byte characters: seeking `k` bytes on
-from byte `i` drops `k` characters. -/
+/-- On one-byte characters, the seek loop of `String.Pos.Raw.extract` from byte `i` to byte
+`i + k` drops `k` characters. -/
 theorem go₁_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat)
     (e : String.Pos.Raw) :
     String.Pos.Raw.extract.go₁ l ⟨i⟩ ⟨i + k⟩ e =
@@ -102,8 +109,8 @@ theorem go₁_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat
       rw [this, show i + (k + 1) = (i + 1) + k by omega, ih (fun d hd => h d (by simp [hd]))]
       simp
 
-/-- A string whose codepoint count equals its byte count (the test `splitAtCol` makes) has only
-one-byte characters. -/
+/-- If the number of code points of a string is equal to its number of bytes, then all its
+characters are one byte long. `splitAtCol` makes this test. -/
 theorem ascii_of (s : String) (h : (s.length == s.utf8ByteSize) = true) :
     ∀ c ∈ s.toList, c.utf8Size = 1 := by
   apply all_one_of_length
@@ -125,8 +132,8 @@ theorem extract_prefix (s : String) (h : ∀ c ∈ s.toList, c.utf8Size = 1) (k 
     rw [show (0 : String.Pos.Raw) = ⟨0⟩ from rfl, this,
       show (⟨k⟩ : String.Pos.Raw) = ⟨0 + k⟩ by simp, go₂_ascii _ h]
 
-/-- On a string of one-byte characters, the bytes from `k` to its end are its characters from the
-`k`-th on. -/
+/-- On a string of one-byte characters, the bytes from `k` to the end are the characters of the
+string from the `k`-th character on. -/
 theorem extract_suffix (s : String) (h : ∀ c ∈ s.toList, c.utf8Size = 1) (k : Nat) :
     String.Pos.Raw.extract s ⟨k⟩ ⟨s.toList.length⟩ = String.ofList (s.toList.drop k) := by
   simp only [String.Pos.Raw.extract]
@@ -144,8 +151,8 @@ theorem extract_suffix (s : String) (h : ∀ c ∈ s.toList, c.utf8Size = 1) (k 
       go₂_ascii _ (fun c hc => h c (List.mem_of_mem_drop hc)),
       List.take_of_length_le (by simp)]
 
-/-- The walk without a hint splits the line into its first `col` characters and the rest: from
-the start, from the end, or (on the empty line) not at all. -/
+/-- The walk without a hint splits the line into its first `col` characters and the rest. This
+walk starts from the start or from the end, or it does not move on the empty line. -/
 theorem posOfColWith_none_splits (s : String) (col : Nat) :
     (Text.posOfColWith s col .none).Splits (String.ofList (s.toList.take col))
       (String.ofList (s.toList.drop col)) := by
@@ -168,22 +175,23 @@ theorem posOfColWith_none_splits (s : String) (col : Nat) :
           List.take_of_length_le (Nat.le_refl _), List.drop_eq_nil_of_le (Nat.le_refl _)] at hs
         rwa [List.take_of_length_le h1, List.drop_eq_nil_of_le h1]
 
-/-- Every hint leads `posOfCol` to the position the walk without one finds: the buffer's
-remembered cut changes where the walk starts, never where it ends. (The definition itself carries
-the proof that each hint's walk splits the line at `col`; this statement is what it amounts to.) -/
+/-- With each hint, `posOfCol` finds the same position as the walk without a hint. The remembered
+cut of the buffer changes where the walk starts, but never where it stops. The definition itself
+holds the proof that the walk of each hint splits the line at `col`. This statement is the
+result of that proof. -/
 theorem posOfCol_hint (s : String) (col : Nat) (h : Text.Hint) :
     Text.posOfCol s col h = Text.posOfCol s col := by
   rw [Subsingleton.elim h Text.Hint.none]
 
-/-- The position `posOfCol` finds splits the line into its first `col` characters and the rest,
-whatever the hint. -/
+/-- For each hint, the position that `posOfCol` finds splits the line into its first `col`
+characters and the rest. -/
 theorem posOfCol_splits (s : String) (col : Nat) (h : Text.Hint) :
     (Text.posOfCol s col h).Splits (String.ofList (s.toList.take col))
       (String.ofList (s.toList.drop col)) := by
   rw [posOfCol_hint]
   exact posOfColWith_none_splits s col
 
-/-- `posOfCol` finds the position after the first `col` characters, whatever the hint. -/
+/-- For each hint, `posOfCol` finds the position after the first `col` characters. -/
 theorem posOfCol_eq (s : String) (col : Nat) (h : Text.Hint) :
     Text.posOfCol s col h = s.startPos.nextn col :=
   (posOfCol_splits s col h).pos_eq (String.splits_nextn_startPos s col)
@@ -193,8 +201,9 @@ theorem window_hint (s : String) (a n : Nat) (h : Text.Hint) :
     Text.window s a n h = Text.window s a n := by
   rw [Subsingleton.elim h Text.Hint.none]
 
-/-- The window of a line that is not ASCII is its characters `[a, a + n)`. (On an ASCII line the
-window is its bytes `[a, a + n)`, which are those characters; that path is not stated here.) -/
+/-- The window of a line that is not ASCII is its characters `[a, a + n)`. On an ASCII line, the
+window is its bytes `[a, a + n)`, which are the same characters. This statement does not include
+that ASCII path. -/
 theorem window_eq_of_not_ascii (s : String) (a n : Nat) (h : Text.Hint)
     (hA : (s.length == s.utf8ByteSize) = false) :
     Text.window s a n h = String.ofList ((s.toList.drop a).take n) := by
@@ -203,8 +212,8 @@ theorem window_eq_of_not_ascii (s : String) (a n : Nat) (h : Text.Hint)
   rw [String.toList_ofList, String.Slice.toList_copy_take,
     (posOfCol_splits s a h).copy_sliceFrom_eq, String.toList_ofList]
 
-/-- The cut at column `col` is the line's characters before `col` and from `col` on, on every
-path of `splitAtCol` and whatever the hint. -/
+/-- The cut at column `col` gives the characters of the line before `col` and from `col` on. This
+is true on each path of `splitAtCol` and for each hint. -/
 theorem splitAtCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
     Text.splitAtCol s col h =
       (String.ofList (s.toList.take col), String.ofList (s.toList.drop col)) := by
@@ -216,8 +225,8 @@ theorem splitAtCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
   · have hs := posOfCol_splits s col h
     rw [hs.copy_sliceTo_eq, hs.copy_sliceFrom_eq]
 
-/-- The part before column `col` alone is the line's characters before `col`, on both paths of
-`takeCol` and whatever the hint. -/
+/-- The part before column `col` alone is the characters of the line before `col`. This is true on
+the two paths of `takeCol` and for each hint. -/
 theorem takeCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
     Text.takeCol s col h = String.ofList (s.toList.take col) := by
   simp only [Text.takeCol]
@@ -226,8 +235,8 @@ theorem takeCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
     exact extract_prefix s (ascii_of s hA) col
   · exact (posOfCol_splits s col h).copy_sliceTo_eq
 
-/-- The part from column `col` on alone is the line's characters from `col` on, on both paths of
-`dropCol` and whatever the hint. -/
+/-- The part from column `col` on alone is the characters of the line from `col` on. This is true
+on the two paths of `dropCol` and for each hint. -/
 theorem dropCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
     Text.dropCol s col h = String.ofList (s.toList.drop col) := by
   simp only [Text.dropCol]

@@ -8,23 +8,25 @@ import Ideil.UI.RunDisk
 /-!
 # A save never writes over a file it has not seen
 
-Properties of `Ideil.Core.SaveStep.decide`, the decision `Ideil.Rt.IO.writeChecked` follows for
-every save of a user's file (`Document.save`), and of `Ideil.UI.RunDisk.decide`, the disk check
-every open tab goes through. Given what the tab recorded of its file at load or its last save and
-what a look at the path found:
+These are properties of two decisions. `Ideil.Core.SaveStep.decide` is the decision that
+`Ideil.Rt.IO.writeChecked` follows for each save of a file of the user (`Document.save`).
+`Ideil.UI.RunDisk.decide` is the disk check for each open tab. The input is the file that the tab
+recorded at load or at its last save, and the result of a look at the path:
 
-* a save writes only where it found nothing (an exclusive create) or where it found exactly the
-  file the tab recorded (a replacement, checked again at the swap); a file found where the tab
-  recorded none, or a file other than the recorded one, is a conflict, and anything that is not a
-  regular file is refused;
-* the answer to the conflict's question (Overwrite, Save As's Replace) replaces exactly the file
-  the question named, and a file that changed once more is asked about again;
-* the disk check never leaves a tab quiet about a regular file at its path that it did not record,
-  except to say a notice it already said once.
+* A save writes only where it found nothing (an exclusive create). Or it writes where it found
+  exactly the file that the tab recorded (a replacement, checked again at the swap).
+* A file found where the tab recorded none is a conflict. A file other than the recorded one is
+  also a conflict. A save refuses all that is not a regular file.
+* The answer to the question of the conflict (Overwrite, or Replace in Save As) replaces exactly
+  the file that the question named. If that file changed again, the editor asks again.
+* Take a text tab with a file that loaded without an error. The disk check does not keep this tab
+  quiet about a regular file at its path that the tab did not record. The only exception is a
+  notice that the check already gave one time.
 
-That the writer's create is exclusive and its swap compares the file it moved aside with the
-identity found here are the system's part (`O_EXCL`, `renamex_np`), checked by the unit tests
-with a stand-in writer between the steps (`LeanTests/SafeSave.lean`), not proved here.
+The system does two parts (`O_EXCL`, `renamex_np`): the create of the writer is exclusive, and its
+swap compares the file that it moved aside with the identity found here. These parts are not
+proved here. The unit tests check them with a stand-in writer between the steps
+(`LeanTests/SafeSave.lean`).
 
 ## Main statements
 
@@ -99,7 +101,7 @@ theorem decide_replace {r : Recorded} {f : Found} {id : FileId}
 Save As target that is taken) is a conflict: it is not written. -/
 theorem decide_absent_file (id : FileId) : SaveStep.decide .absent (.file id) = .conflict := rfl
 
-/-- Something that is not a regular file is never written. -/
+/-- A save refuses (`.refuse`) all that is not a regular file. -/
 theorem decide_other (r : Recorded) (id : FileId) : SaveStep.decide r (.other id) = .refuse := by
   cases r <;> rfl
 
@@ -117,9 +119,14 @@ theorem decide_ofFound (id id' : FileId) :
       | true => exact absurd ((stamp_matches id id').1 hc) h
     simp [Recorded.ofFound, SaveStep.decide, hm, h]
 
-/-- The disk check (`RunDisk.decide`) keeps a text tab that has a file quiet about a regular file
-`id` at its path only when the tab recorded that file, or the tab has unsaved changes and its
-notice for this change was already said (`diskNoticed`). -/
+/-- Let the disk check (`RunDisk.decide`) find a regular file `id` at the path of a tab, and let it
+keep the tab quiet (`.keep`). If the tab is a text tab with a file that loaded without an error,
+then one of two conditions is true:
+
+* The tab recorded that file.
+* The tab has unsaved changes, and `diskNoticed` is the modification time of `id`. That is, the
+  check already gave its notice for this change.
+-/
 theorem disk_keep_file (d : Ideil.UI.EditorDoc) (id : FileId)
     (h : Ideil.UI.RunDisk.decide d (.file id) = .keep) :
     (d.kind != .text) = true ∨ d.isUntitled = true ∨ d.doc.loadError.isSome = true ∨
