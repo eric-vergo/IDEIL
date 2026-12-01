@@ -8,68 +8,70 @@ import Lake
 # The IDEiL build
 
 The Lake build of IDEiL: the Lean libraries, the C and Objective-C objects under `c/`, the
-executables, and the test libraries. `lake build` builds the default targets (the `Ideil` library,
-the terminal editor `ideil` and the engine `ideil-engine`); every other target is built by name,
-e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
+executables, and the test libraries. `lake build` builds the default targets: the `Ideil` library,
+the terminal editor `ideil` and the engine `ideil-engine`. Each other target is built by name, for
+example `lake build ideil-gui ideil-test ideil-gui-test`.
 
 ## Targets
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) form the static library `libideil_c`,
-  which Lake links into every executable of the package.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) make the static library `libideil_c`.
+  Lake links it into each executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
-* `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
+* `ideil-engine`: the elaboration engine. The editor also starts it as a supervised worker
   (`--serve`).
 * `IdeilGui` (library) and `ideil-gui`: the macOS GUI shell, the test build. The library is Lean
-  only and builds everywhere; the executable links the GUI's C and Objective-C objects, raylib and
-  the Cocoa frameworks, and is not a default target.
+  only, and builds on all platforms. The executable links the C and Objective-C objects of the GUI,
+  raylib and the Cocoa frameworks, and is not a default target.
 * `ideil-product`, `ideil-gui-product`: the same two programs as the product, which
-  `scripts/bundle-app.sh` ships: they honour none of the test hooks (`Ideil.Rt.TestHooks`) and
-  the GUI links none of the C test objects (`ideil_gui_hooks_a`), but `c/ideil_gui_nohooks.c`.
+  `scripts/bundle-app.sh` includes. They obey none of the test hooks (`Ideil.Rt.TestHooks`). The
+  GUI links none of the C test objects (`ideil_gui_hooks_a`), but links `c/ideil_gui_nohooks.c`.
 * `ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-kernel-test`, `ideil-rt-test`,
-  `ideil-interp-test`: the test executables (`ideil-gui-test` runs the GUI over the stub backend, no
-  raylib). `ideil-features` and `ideil-doc-check` are report tools the QA scripts run.
-* `LeanTests`: a library that only exists so that Lake builds the test modules the test
-  executables import (every module under `LeanTests/`).
+  `ideil-interp-test`: the test executables (`ideil-gui-test` runs the GUI over the stub backend,
+  with no raylib). `ideil-features` and `ideil-doc-check` are report tools that the QA scripts run.
+* `LeanTests`: a library that only exists so that Lake builds the test modules that the test
+  executables import (each module under `LeanTests/`).
 
 ## C and Objective-C objects
 
-Every object is one row of a `c_objects` table: `| <target> "<file>"` compiles `c/<file>` to
-`<buildDir>/c/<file stem>.o` through `cObj`, with the system C compiler (`cc`; the toolchain's
-`leanc` has no libc headers on Linux), `-O2 -fPIC -Werror` first (a warning fails the build;
-`scripts/purity-check.sh` checks that every row goes through `cObj`), then the flags of the
-table's group from the `CFlags` namespace. A new C file is one row in the table of its flag group
-and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in the archive `ideil_gui_extra_a`.
-Each C file stays under 100 lines (`docs/PURITY.md`).
+Each object is one row of a `c_objects` table. `| <target> "<file>"` compiles `c/<file>` to
+`<buildDir>/c/<file stem>.o` through `cObj`, with the system C compiler (`cc`). The `leanc` of the
+toolchain has no libc headers on Linux. The flags are `-O2 -fPIC -Werror` first (a warning fails
+the build), then the flags of the group of the table from the `CFlags` namespace.
+`scripts/purity-check.sh` checks that each row goes through `cObj`. A new C file is one row in the
+table of its flag group. For the GUI, it is also one entry in the `moreLinkObjs` of `ideil-gui`, or
+in the archive `ideil_gui_extra_a`. Each C file stays under 100 lines (`docs/PURITY.md`).
 
-Lake tracks a source file but not the headers it includes, so `cObj` adds them itself:
-`localHeaders` follows the `#include "…"` lines of the source and of its headers, and the hashes
-of those headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the
-objects that include it; touching a file without changing it rebuilds nothing.
+Lake tracks a source file, but not the headers that it includes, so `cObj` adds them itself.
+`localHeaders` follows the `#include "…"` lines of the source and of its headers. The hashes of the
+contents of those headers join the trace of the object. An edit of `c/ideil_gui.h` rebuilds exactly
+the objects that include it. A touch of a file without a change rebuilds nothing.
 
 ## Two builds of one tree
 
-The executables the suites run (`ideil`, `ideil-gui`) are the **test build**: their roots
+The executables that the suites run (`ideil`, `ideil-gui`) are the **test build**. Their roots
 (`Main.lean`, `IdeilGui/Main.lean`) install the test hooks before anything else
-(`Ideil.Rt.TestBuild`), and `ideil-gui` links the C test objects (`ideil_gui_hooks_a`: injected
-input, background and watched instances, the page queries of scripts). The **product**
-(`ideil-product`, `ideil-gui-product`) has roots that run the same entry points without them
-(`ProductMain.lean`, `IdeilGui/ProductMain.lean`) and links `c/ideil_gui_nohooks.c` in place of
-the test objects. Both share every other module and object, so the second build costs two links.
-`scripts/product-check.sh static` checks a product binary for the hooks' names and the test
-objects' symbols. See `docs/design/product-build.md`.
+(`Ideil.Rt.TestBuild`). `ideil-gui` links the C test objects (`ideil_gui_hooks_a`: injected input,
+background and watched instances, the page queries of scripts).
+
+The **product** (`ideil-product`, `ideil-gui-product`) has roots that run the same entry points
+without them (`ProductMain.lean`, `IdeilGui/ProductMain.lean`). It links `c/ideil_gui_nohooks.c`
+instead of the test objects. Both share each other module and object, so the second build costs
+two links. `scripts/product-check.sh static` checks a product binary for the names of the hooks
+and the symbols of the test objects. See `docs/design/product-build.md`.
 
 ## The GUI link
 
-`ideil-gui` starts at a C trampoline instead of Lean's `main` (`-e _ideil_gui_entry`): Cocoa needs
-the process's main thread, and Lean's runtime runs the Lean `main` on another one. raylib is linked
-statically, together with the GLFW it bundles, because the key and mouse hooks call GLFW's public
-API, which Homebrew's dynamic library does not export. The macOS SDK comes from `macSdkPath`.
+`ideil-gui` starts at a C trampoline instead of the `main` of Lean (`-e _ideil_gui_entry`). Cocoa
+must have the main thread of the process, and the runtime of Lean runs the Lean `main` on a
+different thread. raylib is linked statically, together with the GLFW that it bundles. This is
+because the key and mouse hooks call the public API of GLFW, which the dynamic library of Homebrew
+does not export. The macOS SDK comes from `macSdkPath`.
 
 ## References
 
-* `docs/PURITY.md`: every C and Objective-C file and the function each one exports.
+* `docs/PURITY.md`: each C and Objective-C file and the function that each one exports.
 * `docs/design/frame-pacing.md`: the main-thread trampoline.
 * `docs/design/mac-bundle.md`: the SDK choice in `macSdkPath`.
 -/
@@ -77,10 +79,11 @@ API, which Homebrew's dynamic library does not export. The macOS SDK comes from 
 open Lake DSL
 
 /-- `-ffile-prefix-map=<toolchain>=/lean` for the C that Lean generates, as `prefixMap` is for the
-shims: the toolchain folder of the running Lake (`IO.appPath` is `<toolchain>/bin/lake`), so a
-path the compiler records under it never names the builder's account (SECURITY S-13). Given as
-`weakLeancArgs`, outside the trace: today's objects carry no such path, so the flag changes no
-byte and must not force every object to be compiled again. -/
+shims. The folder is the toolchain folder of the Lake that runs (`IO.appPath` is
+`<toolchain>/bin/lake`). Thus a path that the compiler records under it never names the account
+of the builder (SECURITY S-13). It is given as `weakLeancArgs`, outside the trace. The objects of
+now carry no such path, so the flag changes no byte, and must not force a new compile of each
+object. -/
 def leancPrefixMap : IO (Array String) := do
   let tc := ((← IO.appPath).parent.bind (·.parent)).getD "."
   return #[s!"-ffile-prefix-map={tc}=/lean"]
@@ -91,15 +94,15 @@ package ideil where
   leanOptions := #[⟨`autoImplicit, false⟩]
   weakLeancArgs := run_io leancPrefixMap
 
-/-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
-preview lays formulas out with it. A git dependency at a pinned revision of its repository;
-Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
+/-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list). The math
+preview lays formulas out with it. It is a git dependency, set to one revision of its repository.
+Lake clones it into `.lake/packages/leantex` one time, and after that it builds with no network. -/
 require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "7af03d4b823b284c2cbb115bc57452b8f3ef139f"
 
-/-- PILean, the image library in pure Lean (Pillow's role): `ideil-art` draws IDEiL's own pictures
-with it at build time (the app icon, the Welcome mark, the disk-image background, the file icons);
-no IDEiL executable links it. A git dependency at a pinned revision of its repository; Lake clones
-it into `.lake/packages/pilean` once, and builds with no network after that. -/
+/-- PILean, the image library in pure Lean (the role of Pillow). `ideil-art` draws the pictures of
+IDEiL with it at build time: the app icon, the Welcome mark, the disk-image background and the file
+icons. No IDEiL executable links it. It is a git dependency, set to one revision of its repository.
+Lake clones it into `.lake/packages/pilean` one time, and after that it builds with no network. -/
 require pilean from git "https://github.com/eric-vergo/PILean.git" @ "e2e6f1776154da447c4b47f3b68563e1dd3ed455"
 
 /-! ## C and Objective-C objects -/
@@ -110,11 +113,12 @@ def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
-/-- The raylib the GUI is built with, pinned: the version that `include/raylib.h` defines as
-`RAYLIB_VERSION`, and the sha256 of each file of the prefix that the GUI compiles or links
-against (the Homebrew bottle of raylib 6.2 for macOS 26 on arm64). Another raylib fails the GUI
-build (`raylibCheck`); moving to another raylib is a change of these lines.
-`scripts/build-manifest.py inputs` records the same values in the bundle's `BUILD-INPUTS.json`. -/
+/-- The raylib that the GUI is built with, set to one version. It is the version that
+`include/raylib.h` defines as `RAYLIB_VERSION`. It also has the sha256 of each file of the prefix
+that the GUI compiles or links against (the Homebrew bottle of raylib 6.2 for macOS 26 on arm64). A
+different raylib fails the GUI build (`raylibCheck`). A move to a different raylib is a change of
+these lines. `scripts/build-manifest.py inputs` records the same values in the
+`BUILD-INPUTS.json` of the bundle. -/
 def raylibPin : String × Array (String × String) :=
   ("6.2", #[
     ("lib/libraylib.a", "e76a28f34f2da001e10edee380506237dd879ee47d673887ff580b8c449330f3"),
@@ -123,10 +127,10 @@ def raylibPin : String × Array (String × String) :=
     ("include/rcamera.h", "d5b02c7d2a523f88c7f4248047be5292a085c9e47a71b460c43575e218f96293"),
     ("include/rlgl.h", "424d6d7ac018d94cc137b2b489b004aa6ac20045955ebef1c9d2ccfd3ee9bc8e")])
 
-/-- Fails unless the raylib at `pfx` is the pinned one (`raylibPin`): the version, then every
-file's sha256 (one `shasum` run). The error's first line names each difference (what was found,
-what the pin expects); the lines after it name the pin's place and the exact step that moves the
-pin to the raylib found, once that raylib has been reviewed. -/
+/-- Fails unless the raylib at `pfx` is the one set in `raylibPin`. It checks the version, then the
+sha256 of each file (one `shasum` run). The first line of the error names each difference (what
+was found, what the pin expects). The lines after it name the place of the pin, and the exact step
+that moves the pin to the raylib found, after that raylib was reviewed. -/
 def raylibCheck (pfx : String) : IO Unit := do
   let (version, files) := raylibPin
   let header : System.FilePath := pfx ++ "/include/raylib.h"
@@ -159,9 +163,10 @@ def raylibCheck (pfx : String) : IO Unit := do
 `RAYLIB_PREFIX` says later, until `lake build -R` elaborates it again. -/
 def configuredRaylibPrefix : String := run_io raylibPrefix
 
-/-- `none` when the raylib prefix a build runs with (`now`, read when it runs) is the one Lake's
-configuration holds (`configured`), else the refusal: the two prefixes and the reset. Without it a
-build after a change of `RAYLIB_PREFIX` checked the headers of one raylib and linked another. -/
+/-- `none` when the raylib prefix that a build runs with (`now`, read when it runs) is the one that
+the configuration of Lake holds (`configured`). Else the result is the refusal: the two prefixes
+and the reset. Without this check, a build after a change of `RAYLIB_PREFIX` checked the headers of
+one raylib and linked a different one. -/
 def raylibPrefixDrift (now configured : String) : Option String :=
   if now == configured then none else
     some <| s!"raylib: RAYLIB_PREFIX names {now}, but Lake's configuration was elaborated with " ++
@@ -172,10 +177,10 @@ def raylibPrefixDrift (now configured : String) : Option String :=
 def raylibPrefixCheck (now : String) : IO Unit := do
   if let some m := raylibPrefixDrift now configuredRaylibPrefix then throw <| IO.userError m
 
-/-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
-the compiler does for quotes: against the directory of the file that includes it, then against
-`file`'s; names found in neither (system headers) are skipped. Lake does not track headers itself,
-so `cObj` hashes these into the object's trace. -/
+/-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as the
+compiler does for quotes: against the directory of the file that includes it, then against that
+of `file`. Names found in neither (system headers) are skipped. Lake does not track headers
+itself, so `cObj` adds the hashes of these to the trace of the object. -/
 partial def localHeaders (file : System.FilePath) : IO (Array System.FilePath) :=
   go #[file] #[]
 where
@@ -193,13 +198,14 @@ where
           todo := todo.push h
     go todo seen
 
-/-- `-ffile-prefix-map=<toolchain>=/lean`: the toolchain's folder (under the builder's home, e.g.
-`~/.elan/toolchains/…`) is spelled `/lean` in what the compiler records of a path, such as the
-`__FILE__` of an assertion in `lean/lean.h`, so no object names the builder's account. -/
+/-- `-ffile-prefix-map=<toolchain>=/lean`. The folder of the toolchain (under the home of the
+builder, for example `~/.elan/toolchains/…`) is spelled `/lean` in what the compiler records of a
+path. An example is the `__FILE__` of an assertion in `lean/lean.h`. Thus no object names the
+account of the builder. -/
 def prefixMap : FetchM String := return s!"-ffile-prefix-map={← getLeanSysroot}=/lean"
 
-/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o` with `-O2 -fPIC -Werror`, `prefixMap` and
-then `flags`; rebuilt when the contents of `src` or of a local header it includes change. -/
+/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o` with `-O2 -fPIC -Werror`, `prefixMap` and then
+`flags`. It is rebuilt when the contents of `src`, or of a local header that it includes, change. -/
 def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job System.FilePath) := do
   let oFile := pkg.buildDir / "c" / (System.FilePath.mk src).withExtension "o"
   let srcFile := pkg.dir / "c" / src
@@ -212,7 +218,7 @@ def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job Sys
 /-! ### Flag groups
 
 What follows `-O2 -fPIC -Werror` for each `c_objects` table. There is no `-x objective-c` for the
-`.m` files: `buildO` puts the flags after the input file, where clang ignores `-x`, and the `.m`
+`.m` files. `buildO` puts the flags after the input file, where clang ignores `-x`, and the `.m`
 suffix already selects Objective-C. -/
 namespace CFlags
 /-- Lean's C headers (`lean/lean.h`), for files that take or return Lean objects. -/
@@ -232,10 +238,11 @@ def leanDepr : FetchM (Array String) := return #["-Wno-deprecated-declarations"]
 def objc : FetchM (Array String) := return #["-fobjc-arc"]
 /-- Objective-C with ARC and Lean's headers. -/
 def objcLean : FetchM (Array String) := return (← objc) ++ (← leanInc)
-/-- Objective-C with ARC, deprecation warnings off: the menu bar, the open panel and the start-up
-call `activateIgnoringOtherApps:`, which the SDK marks `API_TO_BE_DEPRECATED`. That does not warn
-with the SDK 27 command line tools (the web-view files make the same call under `objcLean`); the
-flag keeps a later SDK's deprecation from failing these files' `-Werror` build. -/
+/-- Objective-C with ARC, with deprecation warnings off. The menu bar, the open panel and the
+start-up call `activateIgnoringOtherApps:`, which the SDK marks `API_TO_BE_DEPRECATED`. That does
+not warn with the SDK 27 command line tools (the web-view files make the same call under
+`objcLean`). The flag stops the deprecation of a later SDK from a failure of the `-Werror` build of
+these files. -/
 def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-declarations"]
 /-- Objective-C with ARC and Lean's headers, deprecation warnings off. -/
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
@@ -295,7 +302,7 @@ c_objects leanInc
   -- the shared-runtime worker's launcher (`ideil-engine-rt`, no Lean in it)
   | ideil_engine_rt_o "ideil_engine_rt.c"
 
-/-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
+/-- The C shims of the runtime layer as one static library. Lake links an `extern_lib` into each
 executable of the package. -/
 extern_lib libideil_c pkg := do
   let name := nameToStaticLib "ideil_c"
@@ -317,10 +324,10 @@ extern_lib libideil_c pkg := do
 
 /-! ## Lean libraries and executables -/
 
-/-- The generator's manifest as a build input: `Ideil/Project/Scaffold.lean` embeds its text
+/-- The manifest of the generator as a build input. `Ideil/Project/Scaffold.lean` embeds its text
 (`include_str`), which Lake does not see as a dependency of the module. The `Ideil` library
-`needs` it, so its content hash is part of every module's trace and a change of a pin rebuilds
-the library (`tests/build/manifest_dep.sh` checks that). -/
+`needs` it. Thus its content hash is part of the trace of each module, and a change of a pin
+rebuilds the library (`tests/build/manifest_dep.sh` checks that). -/
 input_file generatorManifest where
   path := "generator" / "lake-manifest.json"
   text := true
@@ -338,46 +345,49 @@ lean_exe ideil where
   root := `Main
   supportInterpreter := true
 
-/-- The terminal editor, the product (`scripts/bundle-app.sh` ships it as `ideil`): no test
+/-- The terminal editor, the product (`scripts/bundle-app.sh` includes it as `ideil`), with no test
 hooks. -/
 lean_exe «ideil-product» where
   root := `ProductMain
   supportInterpreter := true
 
-/-- The engine program's module (`EngineMain.lean`: `engineMain` and its commands), which the
-program's two roots import: `EngineProductMain.lean` and `EngineTestMain.lean`. -/
+/-- The module of the engine program (`EngineMain.lean`: `engineMain` and its commands). The two
+roots of the program import it: `EngineProductMain.lean` and `EngineTestMain.lean`. -/
 lean_lib EngineMain where
   roots := #[`EngineMain]
 
-/-- The elaboration engine; also the supervised worker (`--serve`) that the CLI and the editor
+/-- The elaboration engine. It is also the supervised worker (`--serve`) that the CLI and the editor
 start. -/
 @[default_target]
 lean_exe «ideil-engine» where
   root := `EngineProductMain
   supportInterpreter := true
 
-/-- The engine program with the test hooks installed (`EngineTestMain.lean`): what the suites run
-when the engine itself must honour a hook (a worker's fault, a worker's memory read from a
-file). Never bundled, not a default target. -/
+/-- The engine program with the test hooks installed (`EngineTestMain.lean`). The suites run it when
+the engine itself must obey a hook (a fault of a worker, the memory of a worker read from a file).
+It is never bundled, and is not a default target. -/
 lean_exe «ideil-engine-hooks» where
   root := `EngineTestMain
   supportInterpreter := true
 
-/-- The engine library's link arguments after Lake's own for a library against the shared runtime
-(which has every Lean symbol looked up at load time): the toolchain's runtime libraries by name,
-so that the library binds to them, and through them to the copies the launcher loaded, by their
-install names (`@rpath/…`) and fails at load when one lacks a symbol; its own install name; dead
-code stripped. -/
+/-- The link arguments of the engine library, after those of Lake for a library against the shared
+runtime. That runtime finds each Lean symbol at load time. They have these parts:
+
+* the runtime libraries of the toolchain by name. Thus the library binds to them, and through
+  them to the copies that the launcher loaded, by their install names (`@rpath/…`). It fails at
+  load when one does not have a symbol.
+* its own install name;
+* dead code stripped. -/
 def sharedRuntimeLinkArgs : Array String :=
   #["-lleanshared", "-lleanshared_1", "-lleanshared_2", "-lInit_shared", "-lLake_shared",
     "-Wl,-install_name,@rpath/libideil_engine.dylib", "-Wl,-dead_strip"]
 
-/-- The engine library: the objects of `ideil-engine` (the same modules and extern libraries) and
-`c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime (`libleanshared.dylib`
-and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`) as
-Lake links a plugin, instead of carrying the runtime as `ideil-engine` does. Its install name is
-`@rpath/libideil_engine.dylib` and it has no rpath: no builder's path is in it. It is only ever
-loaded by `ideil-engine-rt`, which loads those libraries first. -/
+/-- The engine library. It has the objects of `ideil-engine` (the same modules and extern libraries)
+and `c/ideil_engine_entry.c`. It is linked against the shared runtime of the Lean toolchain
+(`libleanshared.dylib` and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`), as Lake
+links a plugin. It does not carry the runtime as `ideil-engine` does. Its install name is
+`@rpath/libideil_engine.dylib`, and it has no rpath, so no path of the builder is in it. Only
+`ideil-engine-rt` loads it, and that program loads those libraries first. -/
 @[default_target]
 target «ideil-engine-lib» pkg : System.FilePath := do
   let some exe := pkg.findLeanExe? `«ideil-engine» | error "no `ideil-engine` executable"
@@ -391,9 +401,9 @@ target «ideil-engine-lib» pkg : System.FilePath := do
       (info.args ++ sharedRuntimeLinkArgs)
     return lib.path
 
-/-- The shared-runtime worker's launcher (`c/ideil_engine_rt.c`): a plain C program, linked
-against the system's libraries only, that loads the toolchain's runtime libraries and then
-`libideil_engine.dylib` by the absolute paths its supervisor passes. -/
+/-- The launcher of the shared-runtime worker (`c/ideil_engine_rt.c`). It is a plain C program,
+linked against the libraries of the system only. It loads the runtime libraries of the toolchain,
+and then `libideil_engine.dylib`, by the absolute paths that its supervisor gives. -/
 @[default_target]
 target «ideil-engine-rt» pkg : System.FilePath := do
   let o ← ideil_engine_rt_o.fetch
@@ -405,14 +415,14 @@ target «ideil-engine-rt» pkg : System.FilePath := do
 lean_exe «ideil-test» where
   root := `LeanTests.Unit
 
-/-- The engine's tests, among them the embedded-engine helpers that need `Lean.*` (`classify`,
-`declsOfStx`, `tagOf`) and the engine client. -/
+/-- The tests of the engine. Among them are the embedded-engine helpers that use `Lean.*`
+(`classify`, `declsOfStx`, `tagOf`), and the engine client. -/
 lean_exe «ideil-engine-test» where
   root := `LeanTests.Engine
   supportInterpreter := true
 
-/-- The re-check's rule (`Ideil.Kernel.Verify.judge`) and con-leche on hand-built declarations;
-see `tests/kernel/run.sh`. -/
+/-- The rule of the re-check (`Ideil.Kernel.Verify.judge`), and con-leche on hand-built
+declarations. See `tests/kernel/run.sh`. -/
 lean_exe «ideil-kernel-test» where
   root := `LeanTests.Kernel
   supportInterpreter := true
@@ -422,7 +432,7 @@ lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
 
 /-- Random inputs for the parsers and pure helpers, with oracles, shrinking and stored regression
-cases (`LeanTests/Fuzz/`); the `fuzz` stage of `scripts/qa.sh`. -/
+cases (`LeanTests/Fuzz/`). This is the `fuzz` stage of `scripts/qa.sh`. -/
 lean_exe «ideil-fuzz» where
   root := `LeanTests.FuzzMain
 
@@ -433,10 +443,10 @@ lean_exe «ideil-interp-test» where
 
 /-! ## The GUI
 
-The editor's `Screen` cells and pixel chrome drawn through a backend interface. `IdeilGui` is Lean
-only, and it and the stub-backend test `ideil-gui-test` build on every platform; `ideil-gui` links
-raylib and the Cocoa frameworks and is not a default target. The C files are wrapped in
-`#ifdef __APPLE__`, so their objects are empty elsewhere. -/
+The `Screen` cells and pixel chrome of the editor, drawn through a backend interface. `IdeilGui` is
+Lean only. It and the stub-backend test `ideil-gui-test` build on all platforms. `ideil-gui` links
+raylib and the Cocoa frameworks, and is not a default target. The C files are wrapped in
+`#ifdef __APPLE__`, so their objects are empty on other platforms. -/
 lean_lib IdeilGui where
   roots := #[`IdeilGui]
   globs := #[.andSubmodules `IdeilGui]
@@ -498,10 +508,10 @@ c_objects leanRaylib
 c_objects raylib
   | ideil_gui_main_o "ideil_gui_main.c"
 
-/-- The raylib pin checked on its own (`lake build raylib_pin`), as the GUI's objects check it:
-the raylib `RAYLIB_PREFIX` names when it runs, then that it is the one Lake's configuration holds
-(`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on the installed raylib and on fake
-prefixes. -/
+/-- The raylib pin, checked alone (`lake build raylib_pin`), as the objects of the GUI check it. It
+checks the raylib that `RAYLIB_PREFIX` names when it runs. Then it checks that this is the one that
+the configuration of Lake holds (`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on
+the installed raylib and on fake prefixes. -/
 target raylib_pin : Unit := do
   let pfx ← raylibPrefix
   raylibCheck pfx
@@ -557,12 +567,16 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Ten of the GUI's objects in one static archive, linked into both builds (the in-memory masks
-of the formulas' paths, the web navigation delegate and the web tabs' event queue, the live
-resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
-the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]`
-literal of targets, which stops elaborating past 32 entries; the executables' literals hold 32, so
-further objects go in here. -/
+/-- Ten objects of the GUI in one static archive, linked into both builds. They are these:
+
+* the in-memory masks of the paths of the formulas;
+* the web navigation delegate, and the event queue of the web tabs;
+* the live resize, and the cell run queue;
+* the end of the frame with the frame trace, and the pace and event poll of the frame;
+* the pointer, the appearance of the system, and the replay of the chrome op store.
+
+`moreLinkObjs` takes a `#[…]` literal of targets, which stops elaboration after 32 entries. The
+literals of the executables hold 32, so more objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_livelayer_o.fetch, ← ideil_gui_runq_o.fetch,
@@ -571,21 +585,24 @@ target ideil_gui_extra_a pkg : System.FilePath := do
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
-/-- The GUI's C test objects, linked into the test build `ideil-gui` only (the product links
-`c/ideil_gui_nohooks.c` instead): in-process input (`tap` lines, `blur`, the resize hooks, the
-wheel lines of `IDEIL_GUI_INJECT`), the background and watched instances
-(`IDEIL_GUI_BACKGROUND`), the scripted GUI's page queries, and whether a step script runs. -/
+/-- The C test objects of the GUI, linked into the test build `ideil-gui` only (the product links
+`c/ideil_gui_nohooks.c` instead). They have these parts:
+
+* in-process input (`tap` lines, `blur`, the resize hooks, the wheel lines of
+  `IDEIL_GUI_INJECT`);
+* the background and watched instances (`IDEIL_GUI_BACKGROUND`);
+* the page queries of the scripted GUI, and if a step script runs. -/
 target ideil_gui_hooks_a pkg : System.FilePath := do
   let os := #[← ideil_gui_inject_o.fetch, ← ideil_gui_inject2_o.fetch,
     ← ideil_gui_inject3_o.fetch, ← ideil_gui_wheelinj_o.fetch, ← ideil_gui_bg_o.fetch,
     ← ideil_gui_watch_o.fetch, ← ideil_gui_webtest_o.fetch, ← ideil_gui_testhooks_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_hooks.a") os
 
-/-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
-SDK's TAPI stubs name a target Lean 4.36's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
-Command Line Tools 27: "could not load TAPI file ... unknown target"); then the newest sibling
-`MacOSX*.sdk` whose stubs it can read (CLT 27 keeps the 26.5 SDK installed next to 27.0). See
-`docs/design/mac-bundle.md`. -/
+/-- The macOS SDK that the GUI links against. It is `xcrun --show-sdk-path`, which obeys `SDKROOT`.
+The exception is when the TAPI stubs of that SDK name a target that the bundled `ld64.lld` of Lean
+4.36 rejects. This is `arm64e.x1-macos` from Command Line Tools 27 ("could not load TAPI file ...
+unknown target"). Then it is the newest sibling `MacOSX*.sdk` whose stubs it can read. CLT 27 keeps
+the 26.5 SDK installed next to 27.0. See `docs/design/mac-bundle.md`. -/
 def macSdkPath : IO String := do
   let sdk :=
     (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
@@ -602,10 +619,10 @@ def macSdkPath : IO String := do
       unless ← unreadable e.path.toString do best := e.path.toString
   return best
 
-/-- The link arguments of both GUI builds. `-e`: start at the trampoline in `c/ideil_gui_main.c`,
+/-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
 which keeps the main thread for Cocoa. raylib is linked statically (`libraylib.a`, with the GLFW
-it bundles) so that `c/ideil_gui_keys.c` can call GLFW's public API, which Homebrew's dylib does
-not export. -/
+that it bundles). Thus `c/ideil_gui_keys.c` can call the public API of GLFW, which the dylib of
+Homebrew does not export. -/
 def guiLinkArgs : IO (Array String) := do
   let rl ← raylibPrefix
   -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
@@ -625,9 +642,9 @@ def guiLinkArgs : IO (Array String) := do
     -- (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
     "-mmacosx-version-min=26.0"]
 
-/-- The macOS GUI, the test build (`IDEiL.app`'s executable in `bundle-app.sh --flavour test`):
-the test hooks honoured, the C test objects linked. Not a default target: it needs raylib and
-macOS. -/
+/-- The macOS GUI, the test build (the executable of `IDEiL.app` in `bundle-app.sh --flavour test`).
+It obeys the test hooks, and links the C test objects. It is not a default target, because it
+must have raylib and macOS. -/
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
@@ -653,8 +670,8 @@ lean_exe «ideil-gui» where
     ideil_gui_extra_a, ideil_gui_hooks_a]
   moreLinkArgs := run_io guiLinkArgs
 
-/-- The macOS GUI, the product (`IDEiL.app`'s executable in `bundle-app.sh`): no test hooks, and
-`c/ideil_gui_nohooks.c` in place of the C test objects. -/
+/-- The macOS GUI, the product (the executable of `IDEiL.app` in `bundle-app.sh`). It has no test
+hooks, and has `c/ideil_gui_nohooks.c` instead of the C test objects. -/
 lean_exe «ideil-gui-product» where
   root := `IdeilGui.ProductMain
   supportInterpreter := true
@@ -692,23 +709,23 @@ lean_exe «ideil-doc-check» where
   root := `LeanTests.DocCheck
   supportInterpreter := true
 
-/-- The reach gate (`LeanTests/Reach.lean`): which declarations of the built environment can reach
-a process start, a code load, an elaboration, a file open or a folder listing, held against its
-lists, and the symbols the C objects import. Not a default target. -/
+/-- The reach gate (`LeanTests/Reach.lean`). It finds which declarations of the built environment
+can get to a process start, a code load, an elaboration, a file open or a folder listing. It holds
+them against its lists, and also checks the symbols that the C objects import. It is not a default
+target. -/
 lean_exe «ideil-reach» where
   root := `LeanTests.Reach
   supportInterpreter := true
 
 /-! ## Build-time art
 
-IDEiL's pictures are Lean values drawn by PILean when the app is built
-(`docs/design/images-and-figures.md`): `ideil-art` writes the macOS iconset, the disk-image
-background and the comparison sheets on request (`scripts/bundle-app.sh`,
-`scripts/dmg-build.sh`), and the two targets below draw what a build from source shows into
-`.lake/build/art/`. -/
+The pictures of IDEiL are Lean values that PILean draws when the app is built
+(`docs/design/images-and-figures.md`). `ideil-art` writes the macOS iconset, the disk-image
+background and the comparison sheets on request (`scripts/bundle-app.sh`, `scripts/dmg-build.sh`).
+The two targets below draw what a build from source shows into `.lake/build/art/`. -/
 
-/-- The drawing of IDEiL's pictures (`IdeilArt/`): a build tool over PILean, never linked into the
-app. -/
+/-- The drawing of the pictures of IDEiL (`IdeilArt/`): a build tool over PILean, never linked into
+the app. -/
 lean_lib IdeilArt where
   globs := #[.submodules `IdeilArt]
   leanOptions := #[⟨`linter.missingDocs, true⟩]
@@ -739,8 +756,8 @@ target «ideil-art-icons» pkg : System.FilePath := artFile pkg "file-icons.bin"
 
 /-! ## Test modules
 
-`LeanTests` has no root module: the library below only makes Lake find and build the test modules
-that the test executables import, so a new test module needs no entry in this file. -/
+`LeanTests` has no root module. The library below only makes Lake find and build the test modules
+that the test executables import. Thus a new test module does not have an entry in this file. -/
 
 /-- Every module under `LeanTests/`: the test support, the fuzz targets and the test modules the
 test executables import. Not a default target. -/
