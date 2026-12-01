@@ -10,11 +10,14 @@ import Ideil.UI.Nav
 /-!
 # Engine data to UI data
 
-The pure conversions from the engine interface's types (`Ideil.Engine`) to the UI core's, which
-must not import it: diagnostics (`convertDiag`), goals and their spans (`uiGoalsOf`,
-`plainGoalsOf`, `uiSpanOf`), semantic tokens (`semKindOf`, `semLinesOf`), code actions,
-positions, ranges and completion items, and `NavKind.tag`, the tag a navigation request is
-tracked by while it is in flight.
+The pure conversions from the types of the engine interface (`Ideil.Engine`) to those of the UI
+core, which must not import it:
+
+* diagnostics (`convertDiag`);
+* goals and their spans (`uiGoalsOf`, `plainGoalsOf`, `uiSpanOf`);
+* semantic tokens (`semKindOf`, `semLinesOf`);
+* code actions, positions, ranges and completion items;
+* `NavKind.tag`, the tag by which IDEiL tracks a navigation request when it is in flight.
 -/
 
 namespace Ideil.UI
@@ -66,8 +69,8 @@ def uiGoalsOf (g : Engine.StructuredGoals) : UIGoals where
   isTermGoal := g.isTermGoal
   accomplished := g.accomplished
 
-/-- Plain `goalsAt` text (external engine) → one plain pseudo-goal per goal string (`hyps :=
-#[]`, `goalPrefix := ""`: the text is shown as it is); `none` → nothing at the cursor. -/
+/-- Plain `goalsAt` text (external engine) → one plain pseudo-goal for each goal string
+(`hyps := #[]`, `goalPrefix := ""`: the text is shown as it is). `none` → nothing at the cursor. -/
 def plainGoalsOf : Option Engine.Goals → UIGoals
   | none => { note? := some "No goals at cursor" }
   | some g => {

@@ -10,28 +10,30 @@ import Ideil.UI.Panel
 /-!
 # Workspace symbols
 
-The bridge's side of Go to Symbol in Workspace: `pollWsSymbols` starts the newest
-`State.wsSymReq?` once (`Local.wsSeen`) when no search is running, on a background task
-(`startWsSymbols`), and hands back the answers that finished. A burst of queries while one search
-runs is answered once, for the newest query. It runs on every tick of the UI thread
-(`Hooks.pollSymbols`, `pollWsTick`), not only in the engine poll, so a query starts in the tick of
-its key; a finished search wakes the frame loop (`answerWake`) once it is free for the next query,
-so its rows are drawn in the next frame.
+The side of the bridge for Go to Symbol in Workspace. `pollWsSymbols` starts the newest
+`State.wsSymReq?` one time (`Local.wsSeen`) when no search runs, on a background task
+(`startWsSymbols`). It gives back the answers that finished. A burst of queries when one search runs
+gets one answer, for the newest query.
 
-The search takes the language server's own index where the engine has one
-(`Engine.workspaceSymbols`: the external engine's `workspace/symbol`, on both external routes), and
-otherwise the built modules' `.ilean` files (`Ideil.Project.WorkspaceSymbols`, read once per
-workspace and looked at again when the picker opens), with the open documents' live outlines in
-place of their files' declarations. An engine whose server lacks the request answers with its
-message (`Engine.External.Limits.unavailable`), shown in the picker's note row.
+It runs on each tick of the UI thread (`Hooks.pollSymbols`, `pollWsTick`), not only in the engine
+poll, so a query starts in the tick of its key. A finished search wakes the frame loop
+(`answerWake`) after the loop is free for the next query. Thus its rows are drawn in the next frame.
 
-With `IDEIL_GUI_TRACE=1` each answer logs a `wsy` line on stderr: the index's load (modules,
-declarations, ms) when this request read it, and the query's time and hits.
+The search uses the index of the language server itself where the engine has one
+(`Engine.workspaceSymbols`: the `workspace/symbol` of the external engine, on the two external
+routes). Else it uses the `.ilean` files of the built modules (`Ideil.Project.WorkspaceSymbols`).
+These are read one time for each workspace and examined again when the picker opens. The live
+outlines of the open documents replace the declarations of their files. An engine whose server does
+not have the request answers with its message (`Engine.External.Limits.unavailable`), shown in the
+note row of the picker.
+
+With `IDEIL_GUI_TRACE=1`, each answer logs a `wsy` line on stderr. It gives the load of the index
+(modules, declarations, ms) when this request read it, and the time and hits of the query.
 
 ## Implementation notes
 
-`Local.wsSeen` is updated in the `Local` the caller passes and returns, not written back here:
-`poll` writes its own copy of `Local` at the end of the tick.
+`Local.wsSeen` is updated in the `Local` that the caller passes and returns. It is not written back
+here, because `poll` writes its own copy of `Local` at the end of the tick.
 -/
 
 namespace Ideil.UI
@@ -43,8 +45,8 @@ namespace EngineBridge
 /-- `IDEIL_GUI_TRACE=1`: the workspace symbol searches log `wsy` lines on stderr. -/
 initialize wsTraceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 
-/-- `p` as the row shows it: below `root` relative to it, else with the home directory as `~`
-(VS Code's relative label for a file in the workspace, the full path otherwise). -/
+/-- `p` as the row shows it: below `root`, relative to it, else with the home directory as `~`. This
+is as VS Code labels a file in the workspace relative, and shows the full path in other cases. -/
 def wsDetail (root p : System.FilePath) (home : String) : String :=
   let r := root.toString
   let s := p.toString
@@ -52,13 +54,14 @@ def wsDetail (root p : System.FilePath) (home : String) : String :=
   else if !home.isEmpty && s.startsWith (home ++ "/") then "~" ++ (s.drop home.length).toString
   else s
 
-/-- The live outline's declarations of `l` as the index's query takes them, with the document's
-canonical spelling (`ConfigDir.canonicalPath`), which the index's files are compared with. -/
+/-- The declarations of the live outline of `l` as the query of the index takes them, with the
+canonical spelling of the document (`ConfigDir.canonicalPath`). The files of the index are compared
+with this spelling. -/
 def wsLiveDoc (l : WsLive) : IO Project.WorkspaceSymbols.LiveDoc := do
   return { path := l.path, decls := l.decls, key := ← Project.ConfigDir.canonicalPath l.path }
 
-/-- The canonical spellings of the index files the hits `hs` come from that were edited since
-their build: the source is newer than its `.ilean` file, or it is open with unsaved changes
+/-- The canonical spellings of the index files that the hits `hs` come from, and that were edited
+after their build. The source is newer than its `.ilean` file, or it is open with unsaved changes
 (`edited`, canonical spellings). -/
 def wsStaleFiles (ix : Project.WorkspaceSymbols.Index) (hs : Array Project.WorkspaceSymbols.Hit)
     (edited : Array String) : IO (Std.HashSet String) := do
@@ -75,9 +78,9 @@ def wsStaleFiles (ix : Project.WorkspaceSymbols.Index) (hs : Array Project.Works
     if stale then out := out.insert p
   return out
 
-/-- Run search `r` on a background task (`eng?`: the active tab's engine, for its server's own
-index); the answer goes to `Shared.wsAnswers`, then, with the search marked finished, the frame
-loop's idle wait ends (`answerWake`). -/
+/-- Runs search `r` on a background task (`eng?`: the engine of the active tab, for the index of its
+server). The answer goes to `Shared.wsAnswers`. Then the search is marked finished, and the idle
+wait of the frame loop ends (`answerWake`). -/
 def startWsSymbols (br : Bridge) (eng? : Option Engine.Engine) (r : WsRequest) : IO Unit := do
   br.sh.wsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
@@ -128,8 +131,8 @@ def startWsSymbols (br : Bridge) (eng? : Option Engine.Engine) (r : WsRequest) :
     -- after the search is marked finished, so the tick the wake starts can start a newer query
     try (← answerWake.get) catch _ => pure ()
 
-/-- Start the newest workspace symbol search when none is running (`loc.wsSeen` marks it
-started), and take the answers that finished. -/
+/-- Starts the newest workspace symbol search when none runs (`loc.wsSeen` marks it started), and
+takes the answers that finished. -/
 def pollWsSymbols (br : Bridge) (s : State) (loc : Local) (eng? : Option Engine.Engine) :
     IO (Local × Array WsAnswer) := do
   let mut loc := loc
@@ -139,8 +142,9 @@ def pollWsSymbols (br : Bridge) (s : State) (loc : Local) (eng? : Option Engine.
       startWsSymbols br eng? r
   return (loc, ← br.sh.wsAnswers.swap #[])
 
-/-- `Hooks.pollSymbols`: the workspace symbol step (`pollWsSymbols`) on every tick, with the active
-tab's engine (none for a tab without one: the built modules' index answers). -/
+/-- `Hooks.pollSymbols`: the workspace symbol step (`pollWsSymbols`) on each tick, with the engine
+of the active tab. For a tab without an engine there is none, and the index of the built modules
+answers. -/
 def pollWsTick (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let loc ← br.loc.get
   let eng? ← if loc.noEngine then pure none else br.sh.engine.get

@@ -8,22 +8,23 @@ import Ideil.UI.State.Layout
 /-!
 # Lake build and blueprint
 
-The workspace jobs the bridge runs beside the engine: `lake build` (`onBuild`, `buildData`,
-`pollBuild`: its output as the Build panel's data) and the Verso blueprint (`onBlueprint`,
-`startBlueprintBuild`, `bpFinished`, `pollBlueprint`: build, serve, stop, cancel and the mirror
-the reducer reads).
+The workspace jobs that the bridge runs next to the engine:
+
+* `lake build` (`onBuild`, `buildData`, `pollBuild`): its output as the data of the Build panel;
+* the Verso blueprint (`onBlueprint`, `startBlueprintBuild`, `bpFinished`, `pollBlueprint`): build,
+  serve, stop, cancel, and the mirror that the reducer reads.
 
 ## Implementation notes
 
-`lake build` and a blueprint build share one slot, `Shared.build`, which the Build panel shows;
-only one runs at a time. A `vbp build --serve` run has a slot of its own, `Shared.serve`, and
-also sits in the build slot while nothing else builds, so its output shows in the panel. Each
-poll sends the panel's data or the blueprint mirror only when it changed (`Local.buildSent`,
-`Local.bpSent`), so an idle tick sends nothing.
+`lake build` and a blueprint build share one slot, `Shared.build`, which the Build panel shows. Only
+one runs at a time. A `vbp build --serve` run has its own slot, `Shared.serve`. It is also in the
+build slot when nothing else builds, so its output shows in the panel. Each poll sends the data of
+the panel or the blueprint mirror only when it changed (`Local.buildSent`, `Local.bpSent`). Thus an
+idle tick sends nothing.
 
-Workspace trust: `onBuild` and `onBlueprint` check `Ideil.UI.allowed` for their command against
-the trust of the workspace's root (`Project.Trust.levelOf`) before anything starts; a refused run
-puts `Trust.refusal` in the Build panel instead (`refuse`).
+Workspace trust: before anything starts, `onBuild` and `onBlueprint` check `Ideil.UI.allowed` for
+their command against the trust of the root of the workspace (`Project.Trust.levelOf`). A refused
+run puts `Trust.refusal` in the Build panel instead (`refuse`).
 -/
 
 namespace Ideil.UI
@@ -39,9 +40,8 @@ def refuse (br : Bridge) (root : System.FilePath) (c : Cmd) (kind : Project.Buil
   br.sh.build.set (some (← Project.Run.message root #[Trust.refusal c.effect] kind))
   br.loc.modify fun l => { l with buildSent := none }
 
-/-- F7: start `lake build` in the workspace root. Only spawns the
-process; output is collected by background tasks and read in `poll`. Refused in restricted
-mode (`refuse`). -/
+/-- F7: starts `lake build` in the workspace root. It only starts the process. Background tasks
+collect the output, and `poll` reads it. It is refused in restricted mode (`refuse`). -/
 def onBuild (br : Bridge) (s : State) : IO Unit := do
   if let some r ← br.sh.build.get then
     if ← r.running then return
@@ -75,15 +75,19 @@ def blueprintWs (s : State) : IO (Option Project.Workspace) := do
     if let some ws ← Project.find? s.tree.root then return some ws
   Project.find? s.doc.path
 
-/-- Start a blueprint build in the build slot (`onBlueprint` runs it on a thread of its own, so
-the UI loop never waits for it). The fingerprint of the inputs is taken first
-(`BlueprintCache.compute`: an mtime + size prefilter, nothing read when nothing changed; on a first
-build every input is read and hashed); when the site is up to date with it and `force` is off, no
-`vbp` runs: the
-Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
-(+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
-and the site's page hashes are kept in `bpRun` for `pollBlueprint`. `byHand`: the user started it
-(the normal priority, `Project.buildQos`). -/
+/-- Starts a blueprint build in the build slot. `onBlueprint` runs it on its own thread, so the UI
+loop never waits for it. The steps are these:
+
+1. The fingerprint of the inputs is taken first (`BlueprintCache.compute`). This is an mtime + size
+   prefilter, and nothing is read when nothing changed. On a first build, each input is read and
+   hashed.
+2. When the site is up to date with the fingerprint and `force` is off, no `vbp` runs. The Build
+   panel says so (a finished run, exit 0, `skipped`).
+3. Else `lake exe vbp build --verbose` runs (+ the generic `--reproducible` when the VersoBlueprint
+   of the project has it). The fingerprint and the page hashes of the site are kept in `bpRun` for
+   `pollBlueprint`.
+
+`byHand` means that the user started it (the normal priority, `Project.buildQos`). -/
 def startBlueprintBuild (br : Bridge) (permit : Ideil.Rt.Permit .blueprint)
     (ws : Project.Workspace) (force : Bool)
     (byHand : Bool := true) : IO Unit := do
@@ -129,8 +133,8 @@ def startBlueprintBuild (br : Bridge) (permit : Ideil.Rt.Permit .blueprint)
         ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) \
         mode {mode}"
 
-/-- The last blueprint build's report once it ended (computed once: the commit of its
-fingerprint on exit 0, the pages whose bytes changed). -/
+/-- The report of the last blueprint build, after it ended. It is computed one time: the commit of
+its fingerprint on exit 0, and the pages whose bytes changed. -/
 def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
   let some b ← br.sh.bpRun.get | return none
   if let some f := b.finished? then return some f
@@ -150,12 +154,16 @@ def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
   br.sh.bpRun.set (some { b with finished? := some f })
   return some f
 
-/-- `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
-build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
-has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
-server, cancel the build slot's run (descendants included, `Project.Run.cancel`).
-The test build's `fault` hook set to `blueprint-throws` makes it throw (a test of the loop's
-guard, `reportFault`). -/
+/-- `Cmd.blueprint op`:
+
+* A build takes the lake build slot (single-flight with `lake build`). A serve run in the slot is
+  replaced, and it continues to run in `serve`.
+* A serve run has its own slot, and it also shows in the Build panel when nothing else builds.
+* Stop cancels the server.
+* Cancel cancels the run of the build slot, with its descendants (`Project.Run.cancel`).
+
+The `fault` hook of the test build set to `blueprint-throws` makes it throw (a test of the guard of
+the loop, `reportFault`). -/
 def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   -- a test of the loop's guard: the hook throws as an unforeseen failure would
   if (← Ideil.Rt.TestHooks.get .fault) == some "blueprint-throws" then
@@ -237,9 +245,9 @@ private def sameFile (a b : System.FilePath) : IO Bool := do
   -- macOS file systems are usually case-insensitive (tests/ vs Tests/)
   return System.Platform.isOSX && ra.toString.toLower == rb.toString.toLower
 
-/-- Build output as panel data, entries resolved against every open tab: `file` is
-the tab's exact `doc.path` when the file is open, else its absolute path; `inOpenFile`
-says it is the active tab. -/
+/-- Build output as panel data, with the entries resolved against each open tab. `file` is the exact
+`doc.path` of the tab when the file is open, else its absolute path. `inOpenFile` tells that it is
+the active tab. -/
 def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO BuildData := do
   let me ← Project.absolutize s.doc.path
   let mut entries := #[]
@@ -273,9 +281,9 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
     | some c => pfx ++ Project.finishedSummary c (secs snap.elapsedMs) nErr snap.lines
   return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind }
 
-/-- The build slot's output as panel data when it changed since the last poll
-(`buildSent`); `firstDone` on the poll that sees the run end. A serving run with its URL known
-no longer changes with the clock (no repaint every tick). -/
+/-- The output of the build slot as panel data, when it changed after the last poll (`buildSent`).
+`firstDone` is set on the poll that sees the run end. A serve run with a known URL does not change
+with the clock now (no repaint on each tick). -/
 def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BuildData × Bool) := do
   -- a blueprint build started off the UI loop since the last poll: its run is sent afresh
   let starting ← br.sh.bpStarting.get
@@ -291,9 +299,9 @@ def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option Buil
   let d ← buildData s r snap
   return ({ loc with buildSent := some key }, some d, firstDone)
 
-/-- The blueprint mirror (`EngineUpdate.blueprint`): detection once per workspace
-root (`Workspace.blueprint?`), the serve run's URL and life, the build slot's blueprint run,
-the site's existence; sent when anything changed. -/
+/-- The blueprint mirror (`EngineUpdate.blueprint`): the detection, one time for each workspace root
+(`Workspace.blueprint?`), the URL and life of the serve run, the blueprint run of the build slot,
+and if the site exists. It is sent when anything changed. -/
 def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BlueprintUpdate) :=
   do
   let mut loc := loc

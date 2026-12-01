@@ -9,30 +9,34 @@ import Ideil.UI.State.Engine
 /-!
 # Goals at the cursor
 
-The infoview's goals request: `goalsStep` takes a fresh answer and asks again once the key
-(position, op epoch, width) moved, on the schedule of `GoalsPace`; `pollGoals` runs it on every
-tick of the UI thread (`Hooks.pollGoals`), so a cursor move is asked for in its own frame and an
-answer is shown in the first frame after it lands, not at the next engine poll. `poll` runs the
-same step with the status it has just read.
+The goals request of the infoview. `goalsStep` takes a new answer, and asks again after the key
+(position, op epoch, width) moved, on the schedule of `GoalsPace`. `pollGoals` runs it on each tick
+of the UI thread (`Hooks.pollGoals`). Thus a cursor move is asked for in its own frame, and an
+answer is shown in the first frame after it lands, not at the next engine poll. `poll` runs the same
+step with the status that it read immediately before.
 
 ## Implementation notes
 
-`pollGoals` reads no engine: the engine's status is `poll`'s to read (reading it takes the
-supervised engine's one-shot note). It decides from what the last `poll` saw (`Local.elaborating`,
-`Local.progressAt`, `Local.shownError`) and the refs that change between polls (an op in flight, an
-unsent edit, a tab switch), so it never asks while `poll` would not.
+`pollGoals` reads no engine. Only `poll` reads the status of the engine, because the read takes the
+one-shot note of the supervised engine. `pollGoals` decides from what the last `poll` saw
+(`Local.elaborating`, `Local.progressAt`, `Local.shownError`) and from the refs that change between
+polls (an op in flight, an unsent edit, a tab switch). Thus it never asks when `poll` would not.
 
-While the engine elaborates, the goals of a position it has passed (`goalsReached`: its progress
-line is below the position's line) are asked for and shown at once, as Lean's infoview shows them
-in VS Code; at a position not reached yet the infoview shows `waitingGoalsNote` instead of the goals
-it had (they belong to text the check has not reached again) and the position is asked for when the
-progress passes it. While the engine does not hold the current text yet (an op in flight, an unsent
-edit, a switch) its progress is not known: the goals stay, marked `(updating…)`. A request made
-while elaborating is made once more when the engine is idle.
+When the engine elaborates, these rules apply:
 
-With `IDEIL_GUI_TRACE=1` each step of a request logs one line on stderr,
-`fgo v=1 k=req|ans|shown id=<request> t=<ns> l=<line> c=<column>` (times of the clock the frame
-trace reads, `IO.monoNanosNow`): the parity runner splits a cursor move's latency with them.
+* The goals of a position that it passed (`goalsReached`: its progress line is below the line of the
+  position) are asked for and shown immediately, as the infoview of Lean shows them in VS Code.
+* At a position not reached yet, the infoview shows `waitingGoalsNote` instead of the goals that it
+  had. These goals belong to text that the check did not reach again. The position is asked for when
+  the progress passes it.
+* When the engine does not hold the current text yet (an op in flight, an unsent edit, a switch),
+  its progress is not known. The goals stay, marked `(updating…)`.
+* A request made during elaboration is made one more time when the engine is idle.
+
+With `IDEIL_GUI_TRACE=1`, each step of a request logs one line on stderr,
+`fgo v=1 k=req|ans|shown id=<request> t=<ns> l=<line> c=<column>`. The times are of the clock that
+the frame trace reads (`IO.monoNanosNow`). The parity runner splits the latency of a cursor move
+with them.
 
 ## References
 
@@ -59,26 +63,33 @@ def askGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : N
   goalsTrace "req" id p
   startGoals br eng id p width (onAnswer := goalsTrace "ans" id p)
 
-/-- The infoview's text in place of the goals while the check has not reached the position. -/
+/-- The text of the infoview instead of the goals, when the check did not reach the position. -/
 def waitingGoalsNote : String := "Waiting for Lean…"
 
-/-- Whether the engine has elaborated line `line`: it is not elaborating (`elaborating` false), or
-its progress (`progress?`, the 0-based line it is elaborating) is past that line. A position not
-reached yet waits, as Lean's infoview waits for the position's snapshot. -/
+/-- The engine elaborated line `line`. It does not elaborate now (`elaborating` false), or its
+progress (`progress?`, the 0-based line that it elaborates) is past that line. A position not
+reached yet waits, as the infoview of Lean waits for the snapshot of the position. -/
 def goalsReached (elaborating : Bool) (progress? : Option Nat) (line : Nat) : Bool :=
   !elaborating || progress?.any (line < ·)
 
-/-- The goals step of a tick: a fresh answer for the current key is shown, then the goals are
-asked for when the key moved, the pace says the request is due, no request is in flight, the
-engine holds the current text (`stale` false: no op in flight, no unsent edit, no switch), no
-error `err`, and the engine has elaborated the position (`goalsReached`: while it elaborates the
-rest of the file, the goals of the lines it has passed are asked for, as VS Code shows them). The
-position is the pinned one when the infoview is pinned; the width is the infoview's text width (the
-engine prints each part at that width less its row's lead). While the pane is hidden the goals are
-still asked for until the document's auto-show fired. A key whose position the check has not
-reached is answered once with `waitingGoalsNote` in place of goals (the second result); the third
-result is `true` once for a key that waits for the text to be held: the infoview then shows
-`(updating…)` over the goals it has. -/
+/-- The goals step of a tick. A new answer for the current key is shown. Then the goals are asked
+for when all of these are true:
+
+* the key moved;
+* the pace says that the request is due;
+* no request is in flight;
+* the engine holds the current text (`stale` false: no op in flight, no unsent edit, no switch);
+* there is no error `err`;
+* the engine elaborated the position (`goalsReached`). When it elaborates the rest of the file, the
+  goals of the lines that it passed are asked for, as VS Code shows them.
+
+The position is the pinned position when the infoview is pinned. The width is the text width of the
+infoview (the engine prints each part at that width, less the lead of its row). When the pane is
+hidden, the goals are still asked for until the automatic show of the document occurred.
+
+A key whose position the check did not reach is answered one time with `waitingGoalsNote` instead of
+goals (the second result). The third result is `true` one time for a key that waits for the text to
+be held. The infoview then shows `(updating…)` over the goals that it has. -/
 def goalsStep (br : Bridge) (s : State) (loc : Local) (stale elaborating : Bool)
     (progress? : Option Nat) (err : Option String) (eng? : Option Engine.Engine) (now : Nat) :
     IO (Local × Option (UIGoals × Pos) × Bool) := do
@@ -118,15 +129,15 @@ def goalsStep (br : Bridge) (s : State) (loc : Local) (stale elaborating : Bool)
       waiting := true
   return (loc, shown, waiting)
 
-/-- What the goals step reads as an error while the document's worker is stopped
-(`Local.stopped`): no goals are asked then. -/
+/-- What the goals step reads as an error when the worker of the document is stopped
+(`Local.stopped`). No goals are asked then. -/
 def stoppedErr (loc : Local) : Option String :=
   if loc.stopped then some "stopped" else none
 
-/-- `Hooks.pollGoals`: the goals step (`goalsStep`) on every tick, between the engine polls; the
-text held is read from the refs that change between polls (an op in flight, an unsent edit, a tab
-switch), the elaboration's progress and the error from what the last `poll` saw. `now?` stands for
-the clock (tests); without it the monotonic clock is read. -/
+/-- `Hooks.pollGoals`: the goals step (`goalsStep`) on each tick, between the engine polls. The text
+held is read from the refs that change between polls (an op in flight, an unsent edit, a tab
+switch). The progress of the elaboration and the error come from what the last `poll` saw. `now?`
+stands for the clock (tests). Without it, the monotonic clock is read. -/
 def pollGoals (br : Bridge) (s : State) (now? : Option Nat := none) : IO (Array EngineUpdate) := do
   let loc ← br.loc.get
   if loc.noEngine then return #[]

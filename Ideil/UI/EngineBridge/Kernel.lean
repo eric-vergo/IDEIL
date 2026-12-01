@@ -7,16 +7,20 @@ import Ideil.UI.EngineBridge.Types
 /-!
 # The re-check and declaration status
 
-The background re-check: `startCheck` (export the file's constants and run con-leche on them), the
-merge of its verdict into the declaration statuses (`kernelFacts`, `mergeKernel`,
-`demoteDependentSorry`), their UI mirrors (`uiDeclStatusesOf`, `uiAuditOf`) and
-`startDeclStatus`.
+This module has these parts:
+
+* the background re-check, `startCheck`: it exports the constants of the file and runs con-leche on
+  them;
+* the merge of its verdict into the declaration statuses (`kernelFacts`, `mergeKernel`,
+  `demoteDependentSorry`);
+* their UI mirrors (`uiDeclStatusesOf`, `uiAuditOf`);
+* `startDeclStatus`.
 
 ## Implementation notes
 
-A supervised worker that is replaced while a re-check runs gives no answer; that is not a
-verdict, so the task sets `Shared.checkLost` and `poll` runs it again on the new worker (twice at
-most per document).
+A supervised worker that is replaced when a re-check runs gives no answer. That is not a verdict.
+Thus the task sets `Shared.checkLost`, and `poll` runs the re-check again on the new worker (at most
+two times for each document).
 -/
 
 namespace Ideil.UI
@@ -25,9 +29,9 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Export and check the engine's current environment in a background task. The re-check is
-numbered and kept with the engine it was asked of (`Shared.checkOwner`): a re-check that was given
-up meanwhile (`dropSilentCheck`) leaves no answer when it ends and frees nothing. -/
+/-- Exports and checks the current environment of the engine in a background task. The re-check is
+numbered and kept with the engine that it was asked of (`Shared.checkOwner`). A re-check that was
+given up in that time (`dropSilentCheck`) leaves no answer when it ends, and frees nothing. -/
 def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
@@ -83,9 +87,12 @@ def engineKernelState : UIKernelState → Engine.KernelState
   | .failed => .failed
   | .fileRejected => .fileRejected
 
-/-- The statuses with each declaration's re-check state merged in: `failed` if the checker names
-one of its constants, `verified` if the verdict is `accepted` and it has constants, `pending`
-while a run of this epoch is in flight, else `notRun` (`kernelStateOf`). -/
+/-- The statuses, with the re-check state of each declaration merged in (`kernelStateOf`):
+
+* `failed` if the checker names one of its constants;
+* `verified` if the verdict is `accepted` and the declaration has constants;
+* `pending` when a run of this epoch is in flight;
+* else `notRun`. -/
 def mergeKernel (ds : Engine.DeclStatuses) (check? : Option (Nat × Kernel.Verify.Verdict))
     (epoch : Nat) (running : Bool := false) : Engine.DeclStatuses :=
   let f := kernelFacts check? epoch running
@@ -104,9 +111,9 @@ def uiKernelState : Engine.KernelState → UIKernelState
   | .fileRejected => .fileRejected
 
 /-- Declarations whose `sorry` comes from `sorryAx` alone (no `declaration uses 'sorry'` in the
-declaration) while another declaration of the file has an error: the `sorryAx` is most likely
-the errored one's (an error elaborates to `sorryAx`), so the dependant is shown `ok`, not `?`.
-Unchanged when no declaration has an error. -/
+declaration) when a different declaration of the file has an error. The `sorryAx` most likely comes
+from the declaration with the error (an error elaborates to `sorryAx`). Thus the dependant is shown
+`ok`, not `?`. The statuses do not change when no declaration has an error. -/
 def demoteDependentSorry (ds : Engine.DeclStatuses) (diags : Array Engine.Diagnostic) :
     Engine.DeclStatuses :=
   if !ds.decls.any (·.status == .error) then ds else
@@ -117,9 +124,9 @@ def demoteDependentSorry (ds : Engine.DeclStatuses) (diags : Array Engine.Diagno
         !diags.any (fun g => g.tag? == some .hasSorry && within d.range g.range.start)
       then { d with status := .ok } else d }
 
-/-- Engine statuses → the UI mirror, with the line texts they were computed for, the text
-generation the engine held when it was asked (`gen?`, `UIDeclStatuses.gen?`) and the engine run
-it was asked in (`run?`, `UIDeclStatuses.run?`). -/
+/-- Engine statuses → the UI mirror. It has the line texts that they were computed for, the text
+generation that the engine held when it was asked (`gen?`, `UIDeclStatuses.gen?`), and the engine
+run that it was asked in (`run?`, `UIDeclStatuses.run?`). -/
 def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String)
     (gen? : Option Nat := none) (run? : Option Nat := none) : UIDeclStatuses where
   decls := ds.decls.map fun d => {
@@ -146,8 +153,7 @@ def uiAuditOf (a : Engine.AuditDecl) : UIAuditDecl where
   hasSorry := a.hasSorry
   axioms := a.axioms.map toString
 
-/-- Ask for the declaration statuses in a background task (single-flight, like
-`startSemTokens`). -/
+/-- Asks for the declaration statuses in a background task (single-flight, as `startSemTokens`). -/
 def startDeclStatus (br : Bridge) (eng : Engine.Engine) (epoch : Nat) (lines : Array String) :
     IO Unit := do
   br.sh.declBusy.set true

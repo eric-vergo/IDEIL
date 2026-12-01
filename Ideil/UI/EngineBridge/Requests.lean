@@ -13,21 +13,26 @@ import Ideil.Rt.TestHooks
 /-!
 # Engine requests
 
-The single-flight requests `poll` starts on background tasks: the goals at the cursor
-(`startGoals`), the semantic tokens of the finished prefix (`startSemTokens`) and the
-navigation requests (`startNav`: hover, definition, completion, references, symbols, rename,
-goal hover, code actions, ...; references add the other built modules' uses through
-`Ideil.Project.IleanRefs`, or take every file's from the language server on the external engine:
-`serverRefsOf`), with the location helpers their answers need (`isUnder`, `readOnlyTarget`,
-`uiLocation`). A request the engine cannot answer (the external engine: a feature its server
-lacks, or one only IDEiL's own engine has) throws `Engine.External.Limits.unavailable`; its
-message is shown in place of an error, and an automatic request shows none.
+The single-flight requests that `poll` starts on background tasks:
+
+* the goals at the cursor (`startGoals`);
+* the semantic tokens of the finished prefix (`startSemTokens`);
+* the navigation requests (`startNav`: hover, definition, completion, references, symbols, rename,
+  goal hover, code actions, and other kinds). References add the uses of the other built modules
+  through `Ideil.Project.IleanRefs`. On the external engine, they take the uses of all files from
+  the language server (`serverRefsOf`).
+
+This module also has the location helpers that their answers use (`isUnder`, `readOnlyTarget`,
+`uiLocation`). A request that the engine cannot answer throws `Engine.External.Limits.unavailable`.
+For the external engine, this is a feature that its server does not have, or a feature that only the
+engine of IDEiL itself has. Its message is shown instead of an error, and an automatic request shows
+none.
 
 ## Implementation notes
 
-Each request runs in its own dedicated task and always leaves an answer, an empty one when the
-engine threw, so the reducer's request is never left waiting; the busy flag (or, for navigation,
-the kind's tag in `Shared.navBusy`) is cleared in `finally`.
+Each request runs in its own dedicated task, and it always leaves an answer, an empty one when the
+engine threw. Thus the request of the reducer never waits indefinitely. The busy flag (or, for
+navigation, the tag of the kind in `Shared.navBusy`) is cleared in `finally`.
 -/
 
 namespace Ideil.UI
@@ -36,19 +41,19 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Ends the frame loop's idle wait from any thread: the GUI installs its wake
-(`IdeilGui.Raylib.rlWake`); the terminal, whose loop reads its input with a short timeout, and the
+/-- Ends the idle wait of the frame loop from any thread. The GUI installs its wake
+(`IdeilGui.Raylib.rlWake`). The terminal, whose loop reads its input with a short timeout, and the
 tests leave it a no-op. -/
 initialize answerWake : IO.Ref (IO Unit) ← IO.mkRef (pure ())
 
 /-- The goals of the last answer that woke the frame loop (`startGoals`). -/
 initialize answerWoke : IO.Ref (Option UIGoals) ← IO.mkRef none
 
-/-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
-`goalsAt` text when it answers `none` (external engine, or nothing at the position). Once the
-answer is left in `Shared.goalsAnswer`, an answer whose goals differ from the last one wakes the
-frame loop (`answerWake`), so it is shown in the next frame also when the loop idled; then
-`onAnswer` runs on the task. -/
+/-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`. If that answers `none` (external
+engine, or nothing at the position), the plain `goalsAt` text is used. After the answer is left in
+`Shared.goalsAnswer`, an answer whose goals are different from the last goals wakes the frame loop
+(`answerWake`). Thus it is shown in the next frame also when the loop was idle. Then `onAnswer` runs
+on the task. -/
 def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat)
     (onAnswer : IO Unit := pure ()) : IO Unit := do
   br.sh.goalsBusy.set true
@@ -68,7 +73,7 @@ def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width :
       br.sh.goalsBusy.set false
       try onAnswer catch _ => pure ()
 
-/-- Ask for the semantic tokens of the finished prefix in a background task (single-flight). -/
+/-- Asks for the semantic tokens of the finished prefix in a background task (single-flight). -/
 def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
     (lines : Array String) : IO Unit := do
   br.sh.semBusy.set true
@@ -85,16 +90,21 @@ def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)
 
-/-- A definition target is opened read-only (no engine, no recovery copy, no
-edits) when it is outside the workspace root `root` or below a `.lake` directory inside it
-(Lake dependencies such as Mathlib in `.lake/packages`, build outputs): library sources are
-not the user's code. A plain path test; `uiLocation` also tries the `realPath` spellings. -/
+/-- A definition target opens read-only (no engine, no recovery copy, no edits) in these cases:
+
+* it is outside the workspace root `root`;
+* it is below a `.lake` directory in the root (Lake dependencies such as Mathlib in
+  `.lake/packages`, build outputs).
+
+Library sources are not the code of the user. This is a plain path test. `uiLocation` also tries the
+`realPath` spellings. -/
 def readOnlyTarget (root p : System.FilePath) : Bool :=
   FileTree.readOnlyUnder root p
 
-/-- A definition target for the UI: the document's own path for this file (so the reducer
-compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else
-the document's directory) or inside one of its `.lake` directories (`readOnlyTarget`). -/
+/-- A definition target for the UI. For this file, it is the path of the document itself, so that
+the reducer compares tab paths directly. It is read-only when it is outside the workspace root
+(`Project.find?`, else the directory of the document), or in one of its `.lake` directories
+(`readOnlyTarget`). -/
 def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
   let module? := l.module?.map toString
   let selection := uiRange l.selection
@@ -109,10 +119,10 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
   return { path := l.path, selection, module?, readOnly := ro }
 
-/-- The References rows of the language server's answer `locs` outside the document `docPath`
-(the external engine's `projectReferencesAt`), grouped by file (files sorted by path), each by
-position, with the line's text; read-only as Go to Definition's targets are (`readOnlyTarget`).
-`name` is the identifier as the message line names it. -/
+/-- The References rows of the answer `locs` of the language server outside the document `docPath`
+(the `projectReferencesAt` of the external engine). They are grouped by file (files sorted by path),
+each by position, with the text of the line. They are read-only, as the targets of Go to Definition
+are (`readOnlyTarget`). `name` is the identifier as the message line names it. -/
 def serverRefsOf (docPath : System.FilePath) (name : String) (locs : Array Engine.Location) :
     IO UIProjectRefs := do
   let me ← realOr (← Project.absolutize docPath)
@@ -140,19 +150,23 @@ def serverRefsOf (docPath : System.FilePath) (name : String) (locs : Array Engin
                            text := lines[l.range.start.line]?.getD "", readOnly := ro } : UIRefRow)
   return { indexed := true, name, rows }
 
-/-- The answer to `r` when the engine cannot run it (`Engine.External.Limits.unavailable`):
-`empty` with `why` on the message line (none for an automatic request), the scratchpad's with
-`why` as its message. -/
+/-- The answer to `r` when the engine cannot run it (`Engine.External.Limits.unavailable`). It is
+`empty` with `why` on the message line (none for an automatic request). For the scratchpad, it is
+the answer of the scratchpad with `why` as its message. -/
 def unavailableUpdate (r : NavRequest) (empty : EngineUpdate) (why : String) : EngineUpdate :=
   let u := { empty with message := if r.auto then none else some why }
   if r.kind.tag == 10 then
     { u with scratch := some (r.id, #[convertDiag (Engine.scratchError why)]) } else u
 
-/-- Run request `r` on the engine in a background task (single-flight per kind); the answer
-goes to `navAnswers` with the op epoch it was asked at. `lines` (the text the engine holds,
-`Local.sentLines`) and `busy` (whether the engine was elaborating) are read by `poll` on the UI
-thread when it starts the request: the task reads no UI-thread state, and asks the engine nothing
-that would take the one-shot note of its status (`EngineStatus.note?`), which belongs to `poll`. -/
+/-- Runs request `r` on the engine in a background task (single-flight for each kind). The answer
+goes to `navAnswers` with the op epoch that it was asked at. `poll` reads `lines` and `busy` on the
+UI thread when it starts the request:
+
+* `lines` is the text that the engine holds (`Local.sentLines`);
+* `busy` tells if the engine elaborated at that time.
+
+The task reads no state of the UI thread. It asks the engine nothing that takes the one-shot note of
+its status (`EngineStatus.note?`), because that note belongs to `poll`. -/
 def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
     (lines : Array String) (busy : Bool) (goalWidth : Nat := 120) : IO Unit := do
   let tag := r.kind.tag
