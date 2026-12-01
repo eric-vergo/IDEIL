@@ -14,42 +14,46 @@ public meta import Manual.Meta.Roles
 /-!
 # Excerpts of IDEiL's code
 
-Two elements that show a declaration of IDEiL as it is in the source, highlighted, with the hovers
-the editor shows (types, docstrings), taken from the code the docs build compiles:
+This module has two elements that show a declaration of IDEiL as it is in the source. The
+declaration is highlighted, with the hovers that the editor shows (types, docstrings). The
+elements take it from the code that the docs build compiles:
 
-* `{declSource Ideil.Core.Pos}` on a line of its own: the whole command that defines the
-  declaration (its docstring, attributes and body). Options: `-docstring` leaves the leading
-  docstring out; `(fields := "line col")` keeps a structure's or an inductive type's header and
-  only the named fields or constructors, each omitted run shown as `…` (an unknown name fails).
-* `{declSig Ideil.Core.Pos}` on a line of its own, or `{declSig}` with the name in backticks in a
-  sentence: the signature only, up to the `:=`, `where` or `|` that starts the body, without the
+* `{declSource Ideil.Core.Pos}` on its own line: the whole command that defines the declaration
+  (its docstring, attributes and body). Options:
+  - `-docstring` leaves out the docstring at the start.
+  - `(fields := "line col")` keeps the header of a structure or an inductive type and only the
+    named fields or constructors. Each omitted run shows as `…`. An unknown name makes the build
+    fail.
+* `{declSig Ideil.Core.Pos}` on its own line, or `{declSig}` with the name in backticks in a
+  sentence: only the signature, up to the `:=`, `where` or `|` that starts the body, without the
   docstring and attributes.
 
-The name is resolved like `{name}`: it must be a declaration the page imports, from a module of
-IDEiL (`Ideil…`, `IdeilGui…`).
+The element resolves the name like `{name}`. It must be a declaration that the page imports, from
+a module of IDEiL (`Ideil…`, `IdeilGui…`).
 
 ## Where the code comes from
 
-SubVerso's `highlighted` module facet re-elaborates a module and writes its commands, with their
-source ranges, the names each defines and the highlighted code, to
-`manual/.lake/build/highlighted/<Module>.json`; `scripts/docs-build.sh` builds the facet for the
-modules the manual quotes before it builds the manual. An element finds the declaration's command
-with `SubVerso.Module.Module.findDecl?` (by name, then by the position Lean records, then by the
-enclosing name: a structure's field or constructor gives the structure).
+The `highlighted` module facet of SubVerso elaborates a module again. It writes the commands of the
+module to `manual/.lake/build/highlighted/<Module>.json`, with their source ranges, the names that
+each defines and the highlighted code. `scripts/docs-build.sh` builds the facet for the modules
+that the manual quotes before it builds the manual. An element finds the command of the declaration
+with `SubVerso.Module.Module.findDecl?`. It looks first by name, then by the position that Lean
+records, then by the enclosing name (a field or a constructor of a structure gives the structure).
 
 ## Why an excerpt cannot go stale
 
-* The element checks, when the page is built, that the command's text is the source file's text
-  at the declaration's range as the environment records it now (`Lean.findDeclarationRanges?` of
-  the name or of a name its command defines; the command also carries the blank lines and line
-  comments before it): a JSON older than the source differs there, also when the declaration only
-  grew at its end, and fails the build with a message to run the docs build. A declaration whose
-  range Lean does not record fails too.
-* The docs build rebuilds the facet of every quoted module first, and when a JSON changed it makes
-  Lake rebuild the pages that quote code, so their excerpts are taken again.
-* A module whose JSON does not exist yet fails the page with that message, and leaves its name in
-  `manual/.lake/build/highlighted-wanted/`, which the docs build reads, builds, and builds the
-  manual again (once).
+* When the page is built, the element checks that the text of the command is the text of the
+  source file at the range of the declaration, as the environment records it now. The range comes
+  from `Lean.findDeclarationRanges?` of the name or of a name that its command defines. The command
+  also has the blank lines and line comments before it. A JSON older than the source is different
+  there, also when the declaration only became longer at its end. The build then fails with a
+  message to run the docs build. A declaration whose range Lean does not record also makes the
+  build fail.
+* The docs build first builds the facet of each quoted module again. When a JSON changed, it makes
+  Lake build again the pages that quote code, so that their excerpts are taken again.
+* If the JSON of a module does not exist yet, the page fails with that message. The element leaves
+  the name of the module in `manual/.lake/build/highlighted-wanted/`. The docs build reads this
+  folder, builds the facets, and builds the manual again (one time).
 -/
 
 open Verso Genre Manual Doc Elab ArgParse

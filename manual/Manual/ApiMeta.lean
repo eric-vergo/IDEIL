@@ -11,34 +11,37 @@ public meta import Manual.Meta
 /-!
 # The API reference's markup
 
-The block commands the generated pages of the API reference (`manual/Manual/Api/`, written by
-`scripts/api-coverage.sh --update`) are made of:
+The generated pages of the API reference (`manual/Manual/Api/`, written by
+`scripts/api-coverage.sh --update`) use these block commands:
 
-* `{apiModule Ideil.Core.Buffer}` — a module page's opening: the module's file as a source
-  location, then its module docstring;
-* `{apiDecl Ideil.Core.Buffer.insert}` — one declaration: its source location (file and line,
-  read from the declaration's position when the page is built), then Verso's `{docstring}` block;
-* `{apiSource "Main.lean" 12}` and an `apiMarkdown` code block — a source location and a piece of
-  Markdown written out, for the pages of the executables' roots, which the manual cannot import
-  (each defines `main`, as the manual's own `Main.lean` does).
+* `{apiModule Ideil.Core.Buffer}`: the start of a module page. It gives the file of the module as a
+  source location, then its module docstring.
+* `{apiDecl Ideil.Core.Buffer.insert}`: one declaration. It gives its source location (file and
+  line, read from the position of the declaration when the page is built), then the `{docstring}`
+  block of Verso.
+* `{apiSource "Main.lean" 12}` and an `apiMarkdown` code block: a source location and a piece of
+  Markdown in full. The pages of the roots of the executables use them, because the manual cannot
+  import these roots (each defines `main`, as the `Main.lean` of the manual itself does).
 
 ## Source locations
 
-A location is a link `ideil:source/<path>:<line>:1`. IDEiL's web tabs hand an `ideil:` link that
-the user clicked to the editor, which opens the file read-only at that line from the source the
-app ships (`Contents/Resources/src`) or, run from a checkout, from the checkout. Outside IDEiL the
-stylesheet hides the link and shows the location as text; a small script makes that text a link
-into the repository, whose address is `IDEIL_MANUAL_SOURCE_URL` when the manual is generated
-(`Main.lean`; by default the repository's `main` branch).
+A location is a link `ideil:source/<path>:<line>:1`. When the user clicks an `ideil:` link, the web
+tabs of IDEiL give it to the editor. The editor opens the file read-only at that line, from the
+source that the app includes (`Contents/Resources/src`), or from the checkout when IDEiL runs from
+a checkout. Outside IDEiL, the stylesheet hides the link and shows the location as text. A small
+script makes that text a link into the repository. The address of the repository is
+`IDEIL_MANUAL_SOURCE_URL` when the manual is generated (`Main.lean`). By default, it is the `main`
+branch of the repository.
 
 ## Undocumented declarations
 
-`apiDecl` fails the build on a missing docstring (of the declaration, a structure's own field or an
-inductive type's constructor), exactly as `{docstring}` does: the pages never set
-`verso.docstring.allowMissing`. A declaration of a module whose directory is still on the
-allow-list (`manual/api-allow.txt`) is written `{apiDecl … +pending}`: its block is shown with what
-it has, followed by a warning that names what is missing. Deleting the allow-list line and
-regenerating drops `pending`, and from then on a gap fails the build.
+`apiDecl` makes the build fail on a missing docstring, exactly as `{docstring}` does. This applies
+to the docstring of the declaration, of a field of a structure itself, or of a constructor of an
+inductive type. The pages never set `verso.docstring.allowMissing`. A declaration of a module whose
+directory is still on the allow-list (`manual/api-allow.txt`) is written
+`{apiDecl … +pending}`. Its block shows what it has, followed by a warning that names what is
+missing. When you delete the allow-list line and generate the pages again, `pending` goes away.
+From then on, a gap makes the build fail.
 -/
 
 open Verso Genre Manual Doc Elab ArgParse

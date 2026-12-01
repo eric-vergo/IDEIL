@@ -13,34 +13,36 @@ public meta import Manual.Meta.Excerpt
 /-!
 # The manual's markup extensions
 
-The few elements the IDEiL manual adds to Verso's Manual genre, so that every page writes keys,
-menus and commands the same way and the stylesheet (`Manual.Style`) gives them one look:
+The IDEiL manual adds a few elements to the Manual genre of Verso. With them, each page writes keys,
+menus and commands in the same way, and the stylesheet (`Manual.Style`) gives them one look:
 
-* `{kbd}[Cmd-Shift-P]` — a key or key chord, drawn as key caps (`Cmd-K Cmd-P` is two chords);
-* `{menu}[Help ▸ Documentation]` — a menu path, as the menu bar shows it;
-* `{cmd}[Help: Documentation]` — a command as the command palette lists it;
-* `:::hero` … `:::` — the landing page's banner (the logo, the title line, the tagline);
-* `:::cards` … `:::` — a grid of cards, one per block inside (each usually a heading-like first
-  paragraph and a sentence), for the landing page and the part overviews;
-* `:::callout "note"` … `:::` (also `"tip"`, `"warning"`) — an aside that stands out from the
-  text;
-* `{api}` with the module name in backticks — a module name linked to its page in the API
-  reference (a module without a page fails the build);
-* `{buildIdentity}` — the build identity of the app showing the page (filled in when the app is
-  bundled);
-* `{moduleDoc Ideil.Project.Serve}` — a module's docstring (`/-! … -/`), rendered as Markdown
-  the way `{docstring}` renders a declaration's; the API reference opens each module's page with it;
-* `{declSource N}` and `{declSig N}` (also `{declSig}` with the name in backticks) — a
-  declaration's source or signature, highlighted with hovers, from the code the docs build
-  compiles (`Manual.Meta.Excerpt`);
-* `{file}`, `{env}` and `{cfun}` with a path, an `IDEIL_*` variable or a C function's name in
-  backticks — names checked against the repository when the page is built (`Manual.Meta.Roles`).
+* `{kbd}[Cmd-Shift-P]`: a key or key chord, drawn as key caps (`Cmd-K Cmd-P` is two chords).
+* `{menu}[Help ▸ Documentation]`: a menu path, as the menu bar shows it.
+* `{cmd}[Help: Documentation]`: a command as the command palette lists it.
+* `:::hero` … `:::`: the banner of the landing page (the logo, the title line, the tagline).
+* `:::cards` … `:::`: a grid of cards, one for each block in it, for the landing page and the part
+  overviews. Each block usually has a first paragraph like a heading, and a sentence.
+* `:::callout "note"` … `:::` (also `"tip"`, `"warning"`): an aside that stands out from the text.
+* `{api}` with the module name in backticks: a module name linked to its page in the API reference.
+  A module without a page makes the build fail.
+* `{buildIdentity}`: the build identity of the app that shows the page (filled in when the app is
+  bundled).
+* `{moduleDoc Ideil.Project.Serve}`: the docstring of a module (`/-! … -/`), rendered as Markdown
+  in the same way as `{docstring}` renders the docstring of a declaration. The API reference opens
+  the page of each module with it.
+* `{declSource N}` and `{declSig N}` (also `{declSig}` with the name in backticks): the source or
+  the signature of a declaration, highlighted with hovers, from the code that the docs build
+  compiles (`Manual.Meta.Excerpt`).
+* `{file}`, `{env}` and `{cfun}` with a path, an `IDEIL_*` variable or the name of a C function in
+  backticks: names that the build checks against the repository when it builds the page
+  (`Manual.Meta.Roles`).
 
-Prefer these to plain backticks: a renamed declaration, file, variable or C function then fails
-the docs build, and `scripts/docs-ratchet.py` counts the plain spans that could be one of them.
+Use these instead of plain backticks. Then a renamed declaration, file, variable or C function makes
+the docs build fail. `scripts/docs-ratchet.py` counts the plain spans that could be one of these
+roles.
 
-Each is an inline or block extension with an HTML rendering and a plain TeX one, so the manual
-still builds for print.
+Each element is an inline or block extension with an HTML rendering and a plain TeX rendering. Thus
+the manual still builds for print.
 -/
 
 open Verso Genre Manual Doc Elab ArgParse

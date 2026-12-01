@@ -9,17 +9,17 @@ public import SubVerso.Module.Decl
 /-!
 # What the manual's checked roles and excerpts compute
 
-The pure part of `Manual.Meta.Roles` and `Manual.Meta.Excerpt`, apart from the role expanders so
-that both the expanders (at elaboration time, through a `meta import`) and the pages (in `#guard`
-checks) can use it:
+This module is the pure part of `Manual.Meta.Roles` and `Manual.Meta.Excerpt`. It is separate from
+the role expanders, so that the expanders (at elaboration time, through a `meta import`) and the
+pages (in `#guard` checks) can both use it. It has these parts:
 
-* the registries the roles check against, read from the text of `docs/FEATURES.md` (the `IDEIL_*`
-  variables) and `docs/PURITY.md` (the C functions of the ledger), and where a C function is
-  defined in its file;
-* `Inline.srcLink`, a name linked into IDEiL's shipped source;
-* the excerpt's transformations of SubVerso's highlighted code: the signature, the fields elision,
-  the docstring left out, and the check that a command is what the source file holds
-  (`commandMatches`).
+* The registries that the roles check against. The module reads them from the text of
+  `docs/FEATURES.md` (the `IDEIL_*` variables) and `docs/PURITY.md` (the C functions of the
+  ledger). It also finds where a C function is defined in its file.
+* `Inline.srcLink`, a name linked into the source that IDEiL includes.
+* The transformations that the excerpt applies to the highlighted code of SubVerso: the signature,
+  the elision of fields, the removal of the docstring, and the check that a command is what the
+  source file holds (`commandMatches`).
 -/
 
 open Verso Genre Manual Doc

@@ -11,29 +11,31 @@ public meta import Manual.Meta.Checks
 /-!
 # Checked names of files, variables and C functions
 
-Three roles for names in the manual's prose that are not Lean declarations, each checked against
-the repository when the page is built, so that a renamed file, variable or C function fails the
-docs build instead of leaving a stale name on the page:
+This module has three roles for names in the prose of the manual that are not Lean declarations.
+When the page is built, each role checks its name against the repository. Thus a renamed file,
+variable or C function makes the docs build fail, and no stale name stays on the page:
 
-* `{file}` with a path in backticks: a path tracked by git (a file, or a directory with tracked
-  files), relative to the repository root. A Lean, C or Objective-C file is linked into IDEiL's
-  own source the way the API reference's locations are (`ideil:source/<path>:1:1`, opened
-  read-only by IDEiL's web tabs; the plain text in an ordinary browser).
-* `{env}` with an `IDEIL_*` variable in backticks: a variable of the registry, the rows of kind
-  `env` in the section "Settings and environment" of `docs/FEATURES.md` (the rows the feature gate
-  and the User Guide's Environment Variables chapter already check). Linked to that chapter.
-* `{cfun}` with a C function's name in backticks: a function named in the purity ledger
-  (`docs/PURITY.md`, the last cell of a row, which `scripts/purity-check.sh` keeps equal to the
-  file's definitions), linked to the line of its definition in that file.
+* `{file}` with a path in backticks: a path that git tracks (a file, or a directory with tracked
+  files), relative to the root of the repository. A Lean, C or Objective-C file is linked into the
+  source of IDEiL in the same way as the locations of the API reference
+  (`ideil:source/<path>:1:1`). The web tabs of IDEiL open it read-only. In an ordinary browser, it
+  is plain text.
+* `{env}` with an `IDEIL_*` variable in backticks: a variable of the registry. The registry is the
+  rows of kind `env` in the section "Settings and environment" of `docs/FEATURES.md`. The feature
+  gate and the Environment Variables chapter of the User Guide already check these rows. The role
+  links the variable to that chapter.
+* `{cfun}` with the name of a C function in backticks: a function named in the purity ledger
+  (`docs/PURITY.md`, the last cell of a row). `scripts/purity-check.sh` keeps this cell equal to
+  the definitions of the file. The role links the name to the line of its definition in that file.
 
 ## Implementation notes
 
-The checks read the repository at elaboration time: `repoRoot` finds it from the working
-directory (`manual/` under `scripts/docs-build.sh`, the repository root in an editor). `{file}`
-asks `git ls-files` with a literal pathspec, so a path counts only once it is committed or staged.
-Lake re-elaborates a page only when its source or imports change, so `scripts/docs-build.sh` keeps a
-stamp of what these roles read (the registries, the tracked paths, the C sources) and makes Lake
-elaborate the pages that use them again when it changes.
+The checks read the repository at elaboration time. `repoRoot` finds it from the working directory
+(`manual/` under `scripts/docs-build.sh`, the root of the repository in an editor). `{file}` asks
+`git ls-files` with a literal pathspec. Thus a path counts only after it is committed or staged.
+Lake elaborates a page again only when its source or imports change. Thus `scripts/docs-build.sh`
+keeps a stamp of what these roles read (the registries, the tracked paths, the C sources). When the
+stamp changes, it makes Lake elaborate again the pages that use these roles.
 -/
 
 open Verso Genre Manual Doc Elab ArgParse

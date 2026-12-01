@@ -35,51 +35,58 @@ A desktop app and a terminal editor for Lean 4 projects, built from one Lean cod
 :::
 
 *Lean books that come with IDEiL:* [The Lean Language Reference](../reference/) ·
-[everything IDEiL bundles](../). These links work where IDEiL serves the books beside this
-manual, in the app's {menu}[Help ▸ Documentation]; more Lean books and games are in
+[everything IDEiL bundles](../). These links work where IDEiL serves the books next to this
+manual, in {menu}[Help ▸ Documentation] of the app. More Lean books and games are in
 {menu}[Help ▸ Library].
 
-IDEiL is an editor for Lean 4 whose every layer — the text buffer, the lexers, the terminal
-renderer, the Lean engines, the project services, the user interface and the desktop shell — is
-itself written in Lean. It edits Lean files with live elaboration, goals in the infoview, hovers,
-completion, go to definition and code actions; it builds Verso blueprints and shows them beside
-the code; and it runs both as a native macOS app and in any terminal.
+IDEiL is an editor for Lean 4. All of its layers are written in Lean. These layers are the text
+buffer, the lexers, the terminal renderer, the Lean engines, the project services, the user
+interface and the desktop shell. It edits Lean files with live elaboration, goals in the infoview,
+hovers, completion, go to definition and code actions. It builds Verso blueprints and shows them
+next to the code. It runs as a native macOS app and in all terminals.
 
 This manual describes IDEiL for the people who use it and for the people who want to build on it.
-Many of its modules were written from scratch and are meant to be reusable on their own: a pure text
-buffer and editing core, a Lean-written terminal layer, a client for Lean's language server, an
-in-process static site server. The reference parts document them module by module.
+Many of its modules were written new, and they are designed for use alone in other programs.
+Examples are a pure text buffer and editor core, and a terminal layer written in Lean. A client for
+the language server of Lean and a static site server in the process are also examples. The reference
+parts document them module by module.
 
 :::cards
-*{ref "user-guide"}[User Guide]* How to install IDEiL, open a project, edit Lean with the
-infoview beside you, and work with blueprints, in the app or in the terminal.
+*{ref "user-guide"}[User Guide]* How to install IDEiL and open a project. How to edit Lean with the
+infoview next to you, and work with blueprints, in the app or in the terminal.
 
-*{ref "architecture"}[Architecture]* How IDEiL is put together: the layers, the pure reducer at
-the centre of the UI, the engines that talk to Lean, the shells around it.
+*{ref "architecture"}[Architecture]* How IDEiL is assembled. The layers, the pure reducer at the
+center of the UI, the engines that talk to Lean, and the shells around it.
 
-*{ref "api-reference"}[API Reference]* Every module's public declarations with their
-docstrings, generated from the source, for reuse in other programs.
+*{ref "api-reference"}[API Reference]* The public declarations of each module with their
+docstrings, generated from the source, for use in other programs.
 
-*{ref "non-lean-surface"}[Non-Lean Surface]* The few files that are not Lean — the C and
-Objective-C shims, the scripts — what each does and why it is not Lean.
+*{ref "non-lean-surface"}[Non-Lean Surface]* The few files that are not Lean (the C and
+Objective-C shims, the scripts): what each does and why it is not Lean.
 :::
 
-*How to read this manual.* The *User Guide* is written for someone who has used an editor for Lean
-before (VS Code with the Lean 4 extension, say) and wants to get going with IDEiL; start with
-{ref "overview"}[IDEiL at a Glance] and {ref "getting-started"}[Getting Started]. The
-*Architecture* part is for readers who want to change IDEiL or reuse a part of it; it explains the
+*How to read this manual.* The *User Guide* is for a reader who used an editor for Lean before and
+wants to start with IDEiL. An example of such an editor is VS Code with the Lean 4 extension. Start
+with {ref "overview"}[IDEiL at a Glance] and {ref "getting-started"}[Getting Started]. The
+*Architecture* part is for readers who want to change IDEiL or use a part of it. It explains the
 design, and the *API Reference* holds the details.
 
-Keys are written as they are on a Mac, with the key caps the app shows in its menus:
-{kbd}[Cmd-Shift-P] opens the command palette, {kbd}[Cmd-K Cmd-I] is a chord of two keys. In the
-terminal editor, {kbd}[Ctrl] takes the place of {kbd}[Cmd]. A menu item is written
-{menu}[Help ▸ Documentation], and a command as the command palette lists it,
-{cmd}[Help: Documentation]; every menu item is also a palette command.
+Keys are written as they are on a Mac, with the key caps that the app shows in its menus.
+{kbd}[Cmd-Shift-P] opens the command palette, and {kbd}[Cmd-K Cmd-I] is a chord of two keys. In
+the terminal editor, {kbd}[Ctrl] replaces {kbd}[Cmd]. A menu item is written
+{menu}[Help ▸ Documentation], and a command is written as the command palette lists it,
+{cmd}[Help: Documentation]. Each menu item is also a palette command.
+
+*The language of this manual.* The prose of this manual uses ASD-STE100 Simplified Technical
+English, a controlled form of English with short sentences and a limited vocabulary. It uses
+American spelling. Technical names do not change: Lean names, file names, commands, keys, and the
+labels and messages that IDEiL shows. A label or a message keeps the spelling that the product
+shows.
 
 :::callout "tip"
-This manual is built into IDEiL itself: {menu}[Help ▸ Documentation] opens it in a tab beside
-your code, with no network needed. Its search box (at the top of every page) finds pages and
-declarations by name.
+This manual is part of IDEiL itself. {menu}[Help ▸ Documentation] opens it in a tab next to your
+code, without a network. Its search box (at the top of each page) finds pages and declarations by
+name.
 :::
 
 {include 1 Manual.Guide}
