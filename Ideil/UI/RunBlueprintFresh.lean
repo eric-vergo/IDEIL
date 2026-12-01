@@ -11,7 +11,7 @@ import Ideil.UI.ComparatorText
 # Blueprint freshness in the reducer
 
 IDEiL compares the site that Blueprint: Open shows with its sources (`AppJob.blueprintCheck`, the
-fingerprint of `Ideil/Project/BlueprintCache.lean`; design in `docs/design/site-server.md`).
+fingerprint of `Ideil/Project/BlueprintCache.lean`). The design is in `docs/design/site-server.md`.
 
 **Open** (`openSite`, for each way the site opens) serves and shows the existing site at once, and
 asks for a check (`CheckWhy.opened`):
@@ -34,7 +34,7 @@ asks for a check (`CheckWhy.opened`):
 * Build: Cancel makes the site stale again, and removes the queue (as Build: Cancel does for any
   build).
 
-**Rebuild on save** (`blueprintAutoRebuild`, default on; Blueprint: Toggle Rebuild on Save):
+**Rebuild on save** (`blueprintAutoRebuild`, on by default, see Blueprint: Toggle Rebuild on Save):
 
 * A save of a `.lean` or Lake file when the site is served schedules a check 2 s later
   (`BpAuto.noteSave`). Each save starts the debounce again. A stale result causes a rebuild.

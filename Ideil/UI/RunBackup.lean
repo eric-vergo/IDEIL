@@ -45,7 +45,7 @@ revert, a close of the tab, or a quit that discards removes them.
 * The shell then writes the copy of each unsaved buffer, waits for the writes, and reads each copy
   back. A tab whose current text is in no such copy stops the quit. The causes are a failed write, a
   name that cannot name a copy, a text that is too large, or an unread file. The quit dialog names
-  those tabs (`State.uncopiedQuit`; `quitKeeping` of the shell).
+  those tabs (`State.uncopiedQuit`, and `quitKeeping` of the shell).
 * When IDEiL cannot write copies (no recovery folder, `IDEIL_RECOVERY=off`, a folder that IDEiL
   cannot write), the quit asks about the unsaved buffers.
 
@@ -79,8 +79,8 @@ def restoreNotice (it : RestoreItem) : String :=
   let temp := if it.temp then " (the copy was in the temporary folder)" else ""
   base ++ disk ++ temp
 
-/-- The tabs into which a copy restores: the tab of the path of a file, or an untitled tab of its
-name. -/
+/-- True if `d` is a tab into which the copy `b` restores. Such a tab is the tab of the path of a
+file, or an untitled tab of its name. -/
 def restoreTarget (s : State) (b : Backup) (d : EditorDoc) : Bool :=
   match b.kind with
   | .file => d.kind == .text && !d.untitled && (s.absPath d.doc.path).toString == b.path
@@ -119,8 +119,8 @@ def insertTabAt (s : State) (i : Nat) (d : EditorDoc) : State :=
     let i := min i s.docs.size
     { s with docs := s.docs.insertIdxIfInBounds i d, active := i }
 
-/-- A tab that shows the file of the copy did not load it (a start argument that is no longer text).
-The copy is not applied to it, because that tab can never be saved. -/
+/-- True if a tab that shows the file of the copy did not load it (a start argument that is no
+longer text). The copy is not applied to it, because that tab can never be saved. -/
 def restoreBlocked (s : State) (b : Backup) : Bool :=
   s.allDocs.any fun d => s.restoreTarget b d && d.doc.loadError.isSome
 

@@ -140,7 +140,8 @@ deriving Repr, BEq, Inhabited
 structure QuickPickState where
   /-- What the list shows (quick open: see `effMode`). -/
   mode : QuickPick.Mode := .commands
-  /-- Opened as quick open (Ctrl-P): the first character of the query picks the mode. -/
+  /-- True if the picker was opened as quick open (Ctrl-P). Then the first character of the query
+  picks the mode. -/
   quickOpen : Bool := false
   /-- The query as shown. -/
   query : String := ""
@@ -162,33 +163,36 @@ structure QuickPickState where
   files : Array PickItem := #[]
   /-- Shown instead of `files` when the query is empty (recent files). -/
   recent : Array PickItem := #[]
-  /-- The workspace scan runs. -/
+  /-- True if the workspace scan runs. -/
   scanning : Bool := false
   /-- The symbols of the active document. -/
   symbols : Array PickItem := #[]
-  /-- The outline was asked for and has not arrived yet. -/
+  /-- True if the outline was asked for and did not arrive yet. -/
   symbolsLoading : Bool := false
   /-- The line count of the active document (go-to-line hints). -/
   lineCount : Nat := 1
   /-- The 0-based line of the cursor in the active document (go-to-line hints). -/
   curLine : Nat := 0
-  /-- The query is selected from `selFrom` on (a pre-filled input, such as the old name for rename).
-  Typed text replaces the selected part, Backspace clears it, and Left, Right, Home and End keep it.
+  /-- True if the query is selected from `selFrom` on (a pre-filled input, such as the old name for
+  rename). Typed text replaces the selected part, Backspace clears it, and Left, Right, Home and End
+  keep it.
   -/
   selectAll : Bool := false
   /-- Where the selection starts in the query, in characters, when `selectAll` is set. The value 0
   selects the whole query. The export prompt selects only the file name after its folder. -/
   selFrom : Nat := 0
-  /-- The query as prefilled with a file name (the export prompt; `""` means none). When the query
+  /-- The query as prefilled with a file name (the export prompt). `""` means none. When the query
   is unchanged, a `/` typed or an absolute path pasted at its end starts the text again. Thus an
   absolute path replaces the prefilled name. -/
   prefill : String := ""
-  /-- Opened in the GUI: the palette shows the keys of the GUI and its own commands. -/
+  /-- True if the picker was opened in the GUI. Then the palette shows the keys of the GUI and its
+  own commands. -/
   gui : Bool := false
   /-- A title instead of the title of the mode (the Color Theme list). -/
   titleOverride? : Option String := none
-  /-- Enter came in Go to File when the workspace scan ran and nothing matched yet. The answer of
-  the scan then opens the top match of the query (`State.scanArrived`). Typed text clears this flag.
+  /-- True if Enter came in Go to File when the workspace scan ran and nothing matched yet. Then the
+  answer of the scan opens the top match of the query (`State.scanArrived`). Typed text clears this
+  flag.
   -/
   acceptOnScan : Bool := false
   /-- An Open Folder or Open File path prompt (`.input` mode) that lists this directory
@@ -304,7 +308,7 @@ def filterText (q : QuickPickState) : String :=
         | [] => false)
   then String.ofList (q.query.toList.drop 1) else q.query
 
-/-- A workspace symbol request has no answer yet. -/
+/-- True if a workspace symbol request has no answer yet. -/
 def wsWaiting (q : QuickPickState) : Bool :=
   q.wsPending.isSome || match q.wsAsked with
   | some (id, _) => q.wsGot < id

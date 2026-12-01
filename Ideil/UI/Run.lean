@@ -140,7 +140,7 @@ def run (c : Command) (s : State) : State × Array Cmd :=
     else (s, cs)
   | none => s.say c.notAvailable
 
-/-- A handler makes `c` in state `s`. -/
+/-- True if a handler makes `c` in state `s`. -/
 def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome
 
 end Command

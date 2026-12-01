@@ -31,7 +31,7 @@ namespace State
 def extractWhy : Array String :=
   #["Reading the project's declarations runs its code", "only once you trust the folder."]
 
-/-- Workspace trust refuses the extraction: the Lake project of the folder is known to be in
+/-- True if workspace trust refuses the extraction: the Lake project of the folder is known to be in
 restricted mode (`allowed` over `AppJob.autoBlueprint`). -/
 def extractRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with

@@ -45,7 +45,8 @@ def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 /-- The name that the quit question gives the input of the Scratchpad (`State.scratchUnkept`). -/
 def State.scratchInputName : String := "the Scratchpad's input"
 
-/-- A quit will lose the input of the Scratchpad without a word. These conditions must be true:
+/-- True if a quit will lose the input of the Scratchpad without a word. This is true when these
+conditions are true:
 
 * recovery copies are on, but IDEiL cannot write them now (`recoveryOn` and not `backupsOn`);
 * the input is not empty, and is not the code of a page (no copy keeps that code).

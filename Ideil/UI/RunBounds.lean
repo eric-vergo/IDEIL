@@ -15,7 +15,7 @@ import Ideil.UI.Debounce
   double click on a border (or the panel header) resets that size. The sizes are sidebar 28,
   infoview 40, and for the panel rows the own rule of the panel. This module does not change the
   resize by keys.
-* **Command bar** (`RunCore.commandBarMouse`): `◀` and `▶` go back and forward, the center box opens
+* **Command bar** (`RunCore.commandBarMouse`): `◀` and `▶` go back and forward. The center box opens
   quick open, and the glyphs toggle the sidebar, the panel and the infoview.
 * **UI config** (`~/.config/ideil/config`, `Ideil/Project/Config.lean`): `State.uiConfig` is what
   IDEiL will save. `configKick` (after each event, `State.update`) sends `Cmd.io (.saveConfig cfg)`
@@ -109,8 +109,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
              smoothScroll := raw.smoothScrolling.getD false,
              themeFollow := s.followOfConfig raw }
 
-/-- The status bar shows at start-up. This is the `statusBarVisible` of the settings file, or
-otherwise the default `dflt`. With `none` (the product), the status bar is hidden. The test build
+/-- True if the status bar shows at start-up. This is the `statusBarVisible` of the settings file,
+or otherwise the default `dflt`. With `none` (the product), the status bar is hidden. The test build
 has the `IDEIL_STATUS_BAR=on|off` hook, which the suites set to `on`. -/
 def statusBarAtLaunch (cfg : Option Bool) (dflt : Option String) : Bool :=
   cfg.getD (dflt == some "on")
@@ -135,8 +135,8 @@ def withBar (s : State) (bar : Option String) : State :=
   let (on, n) := barPrefs bar s.isGui
   { s with prefs := { s.prefs with commandBar := on, commandBarMinCols := n } }
 
-/-- The VS Code chrome is on. `IDEIL_CHROME=on|off` forces it. Otherwise, the `chrome` of the UI
-config decides, and otherwise the shell (on in the GUI, off in the terminal). -/
+/-- True if the VS Code chrome is on. `IDEIL_CHROME=on|off` forces it. Otherwise, the `chrome` of
+the UI config decides, and otherwise the shell (on in the GUI, off in the terminal). -/
 def chromeOn (env : Option String) (cfg : Option Bool) (gui : Bool) : Bool :=
   match env with
   | some "on" => true
@@ -196,7 +196,7 @@ def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/co
     | none => (s, #[])
   else s.say s!"Could not write the UI config ({path})"
 
-/-- A drag on a border is in progress. -/
+/-- True if a drag on a border is in progress. -/
 def resizing (s : State) : Bool :=
   match s.drag with
   | some .sidebarBorder | some .infoBorder | some .panelHeader => true

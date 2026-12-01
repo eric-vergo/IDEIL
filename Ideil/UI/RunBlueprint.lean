@@ -9,7 +9,7 @@ import Ideil.UI.Panel
 # Blueprint build, serve and cancel
 
 The Verso blueprint of a workspace (`BlueprintMain.lean`, `VbpMain.lean` or `blueprint/`, or
-`VersoBlueprint` in the manifest; `Ideil.Project.Workspace.blueprint?`). IDEiL builds it with
+`VersoBlueprint` in the manifest, see `Ideil.Project.Workspace.blueprint?`). IDEiL builds it with
 `lake exe vbp build --verbose`, and serves it with `--serve`. The serve option starts an embedded
 preview server, which prints `Preview URL: http://127.0.0.1:<port>/`.
 
