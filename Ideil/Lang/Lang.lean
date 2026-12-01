@@ -75,12 +75,12 @@ def ofPath (p : System.FilePath) : Lang :=
     | some "py" => .python
     | _ => .text
 
-/-- The language has a Lean engine (only `lean`). -/
+/-- True if the language has a Lean engine (only `lean`). -/
 def hasEngine : Lang → Bool
   | .lean => true
   | _ => false
 
-/-- `\` starts a Unicode abbreviation in this language (`lean` and `markdown`). -/
+/-- True if `\` starts a Unicode abbreviation in this language (`lean` and `markdown`). -/
 def abbrevs : Lang → Bool
   | .lean | .markdown => true
   | _ => false

@@ -50,7 +50,7 @@ inductive Delim where
   | versoDisplay
 deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- The delimiter is display math (a block below the line). -/
+/-- True if the delimiter is display math (a block below the line). -/
 def Delim.display : Delim → Bool
   | .dollar2 | .bracket | .versoDisplay => true
   | _ => false
@@ -67,7 +67,7 @@ structure MathSpan where
   srcStart : Nat
   /-- The column directly after the TeX body, on `stopLine` (exclusive). -/
   srcStop : Nat
-  /-- The span is display math (a block below the line), as `Delim.display` tells. -/
+  /-- True if the span is display math (a block below the line), as `Delim.display` tells. -/
   display : Bool
   /-- The TeX body (lines joined with `\n`). -/
   tex : String
@@ -78,7 +78,7 @@ structure MathSpan where
   stopLine : Nat
 deriving BEq, Repr, Inhabited
 
-/-- The span is on one line. -/
+/-- True if the span is on one line. -/
 def MathSpan.singleLine (sp : MathSpan) : Bool := sp.line == sp.stopLine
 
 /-- What kind of text a document holds for the scanner. -/
@@ -136,9 +136,9 @@ def MState.init : DocLang → MState
 
 /-- The delimiters that a region permits. -/
 structure Rules where
-  /-- `$…$`, `$$…$$`, `\(…\)` and `\[…\]` are math. -/
+  /-- True if `$…$`, `$$…$$`, `\(…\)` and `\[…\]` are math. -/
   dollar : Bool
-  /-- Verso's roles `` $`…` `` and `` $$`…` `` are math. -/
+  /-- True if Verso's roles `` $`…` `` and `` $$`…` `` are math. -/
   verso : Bool
 
 /-- Length of the run of `c` at `i`. -/
@@ -301,7 +301,8 @@ private def fenceAt? (cs : Array Char) (i : Nat) : Option (Char × Nat) :=
   let k := runLen cs i c
   if k ≥ 3 then some (c, k) else none
 
-/-- The line closes the fence `(c, k)`: it has only blanks around a run of `k` or more of `c`. -/
+/-- True if the line closes the fence `(c, k)`: it has only blanks around a run of `k` or more of
+`c`. -/
 private def closesFence (cs : Array Char) (from_ : Nat) (f : Char × Nat) : Bool :=
   let i := skipWs cs from_
   let k := runLen cs i f.1
@@ -441,8 +442,8 @@ def scanLines (kind : DocLang) (lines : Array String)
 
 /-! ## Typed text in a formula -/
 
-/-- The end of `cs` is in a formula. `cs` is the text of a line up to and with the text that the
-user types. The formula is one of these:
+/-- True if the end of `cs` is in a formula. `cs` is the text of a line up to and with the text that
+the user types. The formula is one of these:
 
 * an inline opener with no closer yet;
 * a display block that is still open (opened on this line or carried in by `st`).
@@ -497,9 +498,9 @@ private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : 
       res := b ≥ n && tl
     return res
 
-/-- Text typed at column `col` of line `ln` goes into a formula. Thus, a typed `\` is TeX, not a
-Unicode abbreviation. The line has the text `text` and the start states `lexSt` and `st`. The text
-goes into a formula in these cases:
+/-- True if text typed at column `col` of line `ln` goes into a formula. In that case, a typed `\`
+is TeX, not a Unicode abbreviation. The line has the text `text` and the start states `lexSt` and
+`st`. The text goes into a formula in these cases:
 
 * it is in a span of the line;
 * it is after an opener of a delimiter that does not close before `col`. This is the formula that

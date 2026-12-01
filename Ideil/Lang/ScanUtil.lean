@@ -18,7 +18,7 @@ open Ideil.Lang.Lex (Span Kind)
 
 export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 
-/-- `c` can start an identifier in the non-Lean scanners: it is an ASCII letter or `_`. -/
+/-- True if `c` can start an identifier in the non-Lean scanners: it is an ASCII letter or `_`. -/
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
 /-- ASCII identifier characters (letters, digits, `_`). This is the rule of the non-Lean scanners.
@@ -76,7 +76,7 @@ def numEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
     else break
   return j
 
-/-- A number starts at `i`: a digit, or a sign / `.` followed by a digit. -/
+/-- True if a number starts at `i`: a digit, or a sign / `.` followed by a digit. -/
 def numStart (cs : Array Char) (i : Nat) : Bool :=
   let c := at? cs i
   c.isDigit || ((c == '-' || c == '+' || c == '.') && (at? cs (i+1)).isDigit)

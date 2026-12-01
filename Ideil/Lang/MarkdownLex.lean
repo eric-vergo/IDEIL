@@ -146,7 +146,7 @@ def linkAt? (cl : Closers) (i : Nat) : Option (Nat × Nat) :=
   let k := cl.paren.getD (j + 1) cl.paren.size
   if j + 1 < cl.paren.size && k < cl.paren.size then some (j, k) else none
 
-/-- `k` copies of `c` at column `j` (`j ≥ 1`) close emphasis. The conditions are:
+/-- True if `k` copies of `c` at column `j` (`j ≥ 1`) close emphasis. The conditions are:
 
 * the copies are not after a blank;
 * when `k` is 1, a third `c` does not follow them;

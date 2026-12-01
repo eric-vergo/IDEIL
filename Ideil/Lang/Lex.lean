@@ -122,12 +122,12 @@ def isSubScriptAlnum (c : Char) : Bool :=
   (0x1d62 ≤ c.val && c.val ≤ 0x1d6a) ||
   c.val == 0x2c7c
 
-/-- `c` can start a Lean identifier: it is a letter, `_` or a letter-like symbol. -/
+/-- True if `c` can start a Lean identifier: it is a letter, `_` or a letter-like symbol. -/
 @[inline] def isIdFirst (c : Char) : Bool :=
   c.isAlpha || c = '_' || isLetterLike c
 
-/-- `c` can continue a Lean identifier: it is a letter or a digit, one of `_ ' ! ?`, a letter-like
-symbol or a subscript. -/
+/-- True if `c` can continue a Lean identifier: it is a letter or a digit, one of `_ ' ! ?`, a
+letter-like symbol or a subscript. -/
 @[inline] def isIdRest (c : Char) : Bool :=
   c.isAlphanum || c = '_' || c = '\'' || c == '!' || c == '?' || isLetterLike c ||
     isSubScriptAlnum c
@@ -153,7 +153,7 @@ def keywords : Array String := #[
 /-- The words highlighted as `Kind.sorry`. -/
 def sorryWords : Array String := #["sorry", "admit", "stop"]
 
-/-- `s` is in `keywords`. -/
+/-- True if `s` is in `keywords`. -/
 def isKeyword (s : String) : Bool := keywords.contains s
 
 /-! ## Scanner helpers (all take the line as an `Array Char`) -/
@@ -455,9 +455,9 @@ def LexCache.build (lines : Array String) : LexCache := Id.run do
   return { starts }
 
 /-- Lexes again from `fromLine`, whose start state is trusted. The function stops at the first line
-at or after `toLine` for which this is true: the new end state is equal to the stored start state of
-the next line. Returns the cache and the number of lines lexed. If the size of the cache does not
-agree with `lines`, the function builds the cache again. -/
+at or after `toLine` that meets a condition. The condition is that the new end state is equal to the
+stored start state of the next line. Returns the cache and the number of lines lexed. If the size of
+the cache does not agree with `lines`, the function builds the cache again. -/
 def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
     (toLine : Nat := fromLine) : LexCache × Nat := Id.run do
   if c.starts.size != lines.size + 1 || fromLine > lines.size then
