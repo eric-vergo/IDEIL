@@ -24,8 +24,8 @@ line as a link (`sourceBox?`). The picture itself is the texture (`View.images`)
 
 ## References
 
-* `docs/design/images-and-figures.md`: the image viewer; `docs/design/chrome.md`: the metrics of the
-  toolbar actions.
+* `docs/design/images-and-figures.md`: the image viewer;
+* `docs/design/chrome.md`: the metrics of the toolbar actions.
 -/
 
 namespace Ideil.UI.PxImage

@@ -220,7 +220,7 @@ def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
 
 /-- The rows of the Problems list in pixels: (first shown problem, rows that fit). The cell list
 keeps the selection inside its 18 point rows. The 22 point rows show a window that holds the
-selection, unless the wheel moved the view last (`PanelState.listWheel`;
+selection, unless the wheel moved the view last (`PanelState.listWheel`,
 `PxPanelList.problemStart`). -/
 def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH

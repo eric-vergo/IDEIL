@@ -9,7 +9,7 @@ import Ideil.UI.PxIcons
 /-!
 # The breadcrumbs in pixels
 
-The breadcrumbs bar of VS Code (`BreadcrumbsControl.HEIGHT` 22; `docs/design/chrome.md`,
+The breadcrumbs bar of VS Code (`BreadcrumbsControl.HEIGHT` 22, see `docs/design/chrome.md`,
 "Breadcrumbs"). From 20 points in, the bar shows the segments of `Chrome.breadcrumbLayout`:
 
 * the text is 13 points, in `breadcrumb.foreground` (the hovered segment in

@@ -51,8 +51,8 @@ structure Row where
   role : LineRole
   /-- The disclosure toggle of the row, if there is one. -/
   toggle : Option Toggle
-  /-- The row starts with three blank cells and has text in the fourth (the first row of a message
-  head). -/
+  /-- True if the row starts with three blank cells and has text in the fourth (the first row of a
+  message head). -/
   lead : Bool := false
 deriving Inhabited
 

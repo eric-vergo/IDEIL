@@ -339,7 +339,7 @@ structure Toast where
   msg : String
   /-- `none` for the toast of the current message, or `some i` for the stacked `toastStack[i]`. -/
   stack? : Option Nat
-  /-- The lines are the whole message, wrapped (not its short form, not cut). -/
+  /-- True if the lines are the whole message, wrapped (not its short form, not cut). -/
   whole : Bool
   deriving Inhabited, Repr
 
@@ -441,7 +441,7 @@ def noteMessage (s : State) : State :=
   { s with toastStack := st.extract (st.size - min st.size stackMax) st.size,
            toastSeen := s.message, toastSeenAt := s.nowMs }
 
-/-- At least one stacked toast is expired at `now`. The shell then draws one frame. -/
+/-- True if at least one stacked toast is expired at `now`. Then the shell draws one frame. -/
 def toastExpired (s : State) (now : Nat) : Bool := s.toastStack.any fun (_, t0) =>
     now ≥ t0 + stackMs
 

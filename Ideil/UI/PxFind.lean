@@ -58,9 +58,9 @@ minimap). It has these values:
 structure Fit where
   /-- The width of the widget in points. -/
   w : Nat
-  /-- The match count is shown (not in the reduced widget). -/
+  /-- True if the match count is shown (not in the reduced widget). -/
   count : Bool
-  /-- ↑ ↓, the option toggles and the replace row's buttons are shown. -/
+  /-- True if ↑ ↓, the option toggles and the buttons of the replace row are shown. -/
   controls : Bool
 deriving Repr, BEq
 

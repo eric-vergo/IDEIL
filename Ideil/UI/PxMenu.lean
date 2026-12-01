@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # Context menus in pixels
 
-The custom menu of VS Code (`docs/design/chrome.md`, "Menus"; the `.monaco-menu` styles in the
+The custom menu of VS Code (`docs/design/chrome.md`, "Menus", and the `.monaco-menu` styles in the
 workbench bundle):
 
 * The box has `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget shadow,

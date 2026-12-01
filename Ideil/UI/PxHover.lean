@@ -465,9 +465,9 @@ def suggestRowAt (s : State) (sg : SuggestGeo) (y : Nat) : Nat :=
   let sub := (s.completion?.map (·.scrollSub)).getD 0
   RowScroll.rowAt (sg.box.y + 1) sg.itemH sub y
 
-/-- A point is on the row of the suggest list that is shown in part under its whole rows. This
-applies when the list is scrolled by part of a row. Then the event stands for the row after the cell
-that `cellAt?` gives. -/
+/-- 1 if a point is on the row of the suggest list that is shown in part under its whole rows, else
+0. Such a row is there when the list is scrolled by part of a row. With 1, the event stands for the
+row after the cell that `cellAt?` gives. -/
 def suggestNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat :=
   match suggestGeo? s l with
   | some sg => if sg.box.contains x y && suggestRowAt s sg y ≥ sg.rows then 1 else 0

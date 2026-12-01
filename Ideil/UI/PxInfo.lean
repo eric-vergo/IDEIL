@@ -16,7 +16,7 @@ point strip over its columns. The strip has these items:
 * after the tab, the position of the title (`File.lean:L:C`, dim), and `(updating…)` when the
   infoview is stale;
 * at the right, the pin and pause buttons of the title as icon actions (`pin` or `pinned`, and
-  `debug-pause`; on when set).
+  `debug-pause`). Each button is on when it is set.
 
 The body keeps its cells (the tile under the strip). The buttons stand for their title cells
 (`Infoview.titleButtonAt`).

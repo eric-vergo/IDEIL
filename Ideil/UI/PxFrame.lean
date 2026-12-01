@@ -188,15 +188,17 @@ def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
 
 /-! ## The tiles of the editor scrolled by part of a row -/
 
-/-- The tile of an editor group, whose cells scroll by points (`PxTile.dy`). -/
+/-- True if the tile is the tile of an editor group, whose cells scroll by points (`PxTile.dy`).
+-/
 def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2"
 
-/-- A tile whose cells scroll by points: the tile of an editor group, of the infoview, or of the
-panel (the build output). -/
+/-- True if the cells of the tile scroll by points. These are the tiles of an editor group, of the
+infoview, and of the panel (the build output). -/
 def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview" || t.name == "panel"
 
-/-- A tile that shows a row in part (`PxTile.inPart`): moved up by part of a row, or a pane taller
-than its whole rows. This is the tile of an editor group or of the infoview. -/
+/-- True if the tile shows a row in part (`PxTile.inPart`). It is moved up by part of a row, or it
+is a pane taller than its whole rows. Such a tile is the tile of an editor group or of the infoview.
+-/
 def scrolled (t : PxTile) : Bool := scrollsByPt t && t.inPart
 
 /-- The tiles by which the frame places cells. A tile that shows rows after its text in part also
@@ -295,10 +297,10 @@ def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
 
 * moved by `(e.x, e.y)`;
 * their cells moved to `(r.x, r.y)`, and cut to the host cell rectangle `r`;
-* cut to the cells that start inside the points of the embed, with the cell size of the host
-  (`cellW`, `cellH` in hundredths of a point; 0 means not cut). The grid of a scene can be wider
-  than the points at which it is composed. Without this cut, a tile of it goes past the embed, over
-  what is next to it.
+* cut to the cells that start inside the points of the embed. The cell size is that of the host
+  (`cellW`, `cellH` in hundredths of a point). A size of 0 means not cut. The grid of a scene can be
+  wider than the points at which it is composed. Without this cut, a tile of it goes past the embed,
+  over what is next to it.
 
 A frame without tiles is one tile of its whole grid at (0, 0). -/
 def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id.run do

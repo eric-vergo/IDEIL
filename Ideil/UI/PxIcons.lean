@@ -86,7 +86,7 @@ def cpChevD : Nat := Codicon.cp "chevron-down"
 /-- The code point of the `refresh` codicon. -/
 def cpRefresh : Nat := Codicon.cp "refresh"
 
-/-- The pointer (`State.hoverPt`) is over `r`. -/
+/-- True if the pointer (`State.hoverPt`) is over `r`. -/
 def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
 /-- The fade-out of the scroll sliders after the last scroll (ms). -/
@@ -140,11 +140,11 @@ def ofName (name : String) : Nat × Color :=
 /-- The icon of a folder (open or closed), in the icon color `c`. -/
 def folder (open_ : Bool) : Nat := if open_ then cpFolderOpen else cpFolder
 
-/-- The drawn file icons are shown: the shell stored them, and the `fileIcons` setting is not
-`glyph`. -/
+/-- True if the drawn file icons are shown: the shell stored them, and the `fileIcons` setting is
+not `glyph`. -/
 def drawnOn (s : State) : Bool := s.uiMetrics.fileIcons && s.configSaved.fileIcons != some "glyph"
 
-/-- The drawn icons for a light theme are used (the editor background is light). -/
+/-- True if the drawn icons for a light theme are used (the editor background is light). -/
 def drawnLight (s : State) : Bool :=
   match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
 
