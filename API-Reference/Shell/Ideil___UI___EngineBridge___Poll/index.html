@@ -2374,13 +2374,13 @@ counts only at that epoch. Thus nothing that a process said is read as said by t
 answer is reported only when the engine still holds the text of the question. The op epoch alone
 does not show this. It moves when an op ends, but <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Local.sentGen</span></code>, the generation that each report
 names, moves when the op starts. Thus such an answer also must have no op in flight, and the
-generation that its question started at (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Local.checkRunGen?</span></code>). Else an answer about the text before
-an edit can arrive when the edit goes to the engine. It is then recorded as a verdict on the text
-after the edit.</p><p>The end of "busy" is the one signal of the bridge that a text was finished. The bridge then reads
-the diagnostics, asks for the tokens and statuses, and starts the checks. Another poll can find the
-engine not busy at a different op epoch, with no busy poll between them. Such a poll is also an end
-of "busy" (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Local.idleEpoch?</span></code>). Thus an edit given and finished between two reads of the status is
-not reported as checked with the diagnostics of the text before it.</p><p><strong>The inputs of a check</strong></p><p>A document shows as checked only when two conditions are true:</p><ul><li><p>its engine confirms that the build products that its check imported are the ones on disk
+generation that its question started at (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Local.checkRunGen?</span></code>). An answer about the text before an
+edit can arrive when the edit goes to the engine. Without these two conditions, the bridge records
+that answer as a verdict on the text after the edit.</p><p>The end of "busy" is the one signal of the bridge that a text was finished. The bridge then reads
+the diagnostics, asks for the tokens and statuses, and starts the checks. A poll can find the engine
+not busy at a different op epoch than the last such poll, with no busy poll between the two. Such a
+poll is also an end of "busy" (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Local.idleEpoch?</span></code>). Thus an edit given and finished between two
+reads of the status is not reported as checked with the diagnostics of the text before it.</p><p><strong>The inputs of a check</strong></p><p>A document shows as checked only when two conditions are true:</p><ul><li><p>its engine confirms that the build products that its check imported are the ones on disk
 (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Engine.inputs</span></code>);</p></li><li><p>the settings of the project are the ones that the engine was created for (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>settingsToken</span></code>).</p></li></ul><p>The bridge asks the active engine one time in each op epoch before it reports <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>EngineRun.ready</span></code>,
 then every <code class="hl lean inline" data-lean-context="docstring-examples"><span class="const token" data-binding="const-Verso.Genre.Manual.Config" data-verso-hover="2373">Config</span><span class="built-in delim token" data-binding>.</span><span class="unknown token" data-binding>inputsPollMs</span></code>. It asks each engine immediately when a build ends. The kept
 engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its

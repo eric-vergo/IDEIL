@@ -2573,8 +2573,10 @@ build.</p><p>License: Apache-2.0.</p></dd><dt><code>scripts/release-build.sh</co
 It builds the product bundle and the disk image from that commit, checks them and describes them.
 It pushes and installs nothing.</p><p>Why not Lean: Shell, not Lean: it runs git, the export and the bundle script around a checkout
 that has no build yet.</p><p>License: Apache-2.0. The file defines <code>usage</code>, <code>fail</code>, <code>step</code>, <code>clean_git</code>, <code>size_hash</code>.</p></dd><dt><code>scripts/release-check.sh</code> (code)</dt><dd><p>The entry point of the release check. It checks an exported tree, or the tracked files of this
-checkout as they will be published (<code>--tracked</code>).</p><p>Why not Lean: Shell, not Lean: an entry point for a check that must run on an exported tree
-without a build.</p><p>License: Apache-2.0. The file defines <code>tracked_list</code>, <code>list_selftest</code>.</p></dd><dt><code>scripts/release_check.py</code> (code)</dt><dd><p>Release check. A published tree must not contain machine paths, session and branch names, or work
+checkout as they will be published (<code>--tracked</code>). With <code>--tracked</code>, a tracked path that
+<code>.gitignore</code> ignores is also a finding.</p><p>Why not Lean: Shell, not Lean: an entry point for a check that must run on an exported tree
+without a build.</p><p>License: Apache-2.0. The file defines <code>tracked_list</code>, <code>list_selftest</code>, <code>ignored_tracked</code>,
+<code>ignored_selftest</code>.</p></dd><dt><code>scripts/release_check.py</code> (code)</dt><dd><p>Release check. A published tree must not contain machine paths, session and branch names, or work
 identifiers. It also must not contain short work tags in names and texts, workflow words or
 history wording. Mail addresses outside the example domains and words of matters that are not
 public are also refused.</p><p>Paths that do not exist and files over 1 MiB are also refused. The tree must contain README,
