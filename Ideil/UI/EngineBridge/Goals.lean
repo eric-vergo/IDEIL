@@ -67,9 +67,9 @@ def askGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : N
 /-- The text of the infoview instead of the goals, when the check did not reach the position. -/
 def waitingGoalsNote : String := "Waiting for Lean…"
 
-/-- The engine elaborated line `line`. It does not elaborate now (`elaborating` false), or its
-progress (`progress?`, the 0-based line that it elaborates) is past that line. A position not
-reached yet waits, as the infoview of Lean waits for the snapshot of the position. -/
+/-- True if the engine elaborated line `line`. That is, it does not elaborate now (`elaborating`
+false), or its progress (`progress?`, the 0-based line that it elaborates) is past that line. A
+position not reached yet waits, as the infoview of Lean waits for the snapshot of the position. -/
 def goalsReached (elaborating : Bool) (progress? : Option Nat) (line : Nat) : Bool :=
   !elaborating || progress?.any (line < ·)
 

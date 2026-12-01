@@ -54,7 +54,7 @@ inductive SideTest
   | luma
 deriving BEq, Repr, Inhabited
 
-/-- The test reads the 8-bit color as light. -/
+/-- True if the test reads the 8-bit color as light. -/
 def SideTest.light (t : SideTest) (r g b : Nat) : Bool :=
   match t with
   | .sum384 => r + g + b > 384
@@ -135,14 +135,14 @@ def pack (r g b : Nat) : Nat := r * 65536 + g * 256 + b
 /-- `|a - b|`. -/
 private def dist (a b : Nat) : Nat := if a ≥ b then a - b else b - a
 
-/-- Two packed colors are in `d` of each other in each channel. -/
+/-- True if two packed colors are in `d` of each other in each channel. -/
 def near (d a b : Nat) : Bool :=
   let (r, g, bl) := unpack a
   let (r', g', bl') := unpack b
   dist r r' ≤ d && dist g g' ≤ d && dist bl bl' ≤ d
 
-/-- The hover mix of two lattice colors can land on the lattice: each channel difference is in {0,
-±192, ±204}. -/
+/-- True if the hover mix of two lattice colors can land on the lattice: each channel difference is
+in {0, ±192, ±204}. -/
 def aliases (a b : Nat) : Bool :=
   let (r, g, bl) := unpack a
   let (r', g', bl') := unpack b
@@ -285,7 +285,7 @@ def recode (sp : ThemeSpec) (pick : ThemeSlot → Channel → Color → Bool) :
     styles := styles.push (k, st')
   return ({ sp with styles }, { decode := book })
 
-/-- A color is an explicit `.rgb`. -/
+/-- True if a color is an explicit `.rgb`. -/
 def isRgb : Color → Bool
   | .rgb .. => true
   | _ => false

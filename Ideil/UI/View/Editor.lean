@@ -43,7 +43,7 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine prefixOf)
 
-/-- `(line, col)` is in the half-open range `[a, b)`. -/
+/-- True if `(line, col)` is in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
   let p : Pos := ⟨line, col⟩
   decide (a ≤ p) && decide (p < b)
@@ -102,7 +102,7 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
 * the word that a hover hangs from;
 * the active indent guide. -/
 structure EditorFrame where
-  /-- The editor has the focus: the selection in `editor.selection`, else in
+  /-- True if the editor has the focus: the selection in `editor.selection`, else in
   `editor.inactiveSelectionBg`. -/
   focused : Bool := true
   /-- The selected text, when VS Code's selection highlight applies to it (one line, at most 200

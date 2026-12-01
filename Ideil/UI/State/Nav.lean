@@ -85,7 +85,7 @@ structure UICodeAction where
   title : String
   /-- The LSP kind (`quickfix`, `refactor`, …). -/
   kind? : Option String := none
-  /-- The provider marked it as the preferred fix. -/
+  /-- True if the provider marked it as the preferred fix. -/
   isPreferred : Bool := false
   /-- The edits, only on this document, in codepoints. They do not overlap, and they are sorted in
   descending order by start. -/
@@ -107,7 +107,7 @@ structure CodeActionTrack where
   asked? : Option (Nat × Nat) := none
   /-- The request in flight: id, line, generation. -/
   req? : Option (Nat × Nat × Nat) := none
-  /-- Alt-Enter was pressed before the answer came: open the quick pick when it does. -/
+  /-- True if Alt-Enter was pressed before the answer came: open the quick pick when it does. -/
   openOnAnswer : Bool := false
   /-- The request in flight runs `exact?` at this position (`Try exact? here`). -/
   point? : Option Pos := none
@@ -125,7 +125,8 @@ structure NavRequest where
   pos : Pos
   /-- The document asked about. -/
   path : System.FilePath
-  /-- Not asked for by a key (automatic completion, mouse hover): no "not available" message. -/
+  /-- True if the request was not asked for by a key (automatic completion, mouse hover): no "not
+  available" message. -/
   auto : Bool := false
   /-- A code-action request for the empty range at `pos` (not the whole line):
   the engine runs `exact?` on a `sorry` there. -/

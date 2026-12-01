@@ -173,14 +173,14 @@ def mark : TabCheck → String
   | .noProject _ => "L?"
   | .seen => "·"
 
-/-- The state reports problems (errors, warnings or the rejection of the re-check). The label takes
-its color. -/
+/-- True if the state reports problems (errors, warnings or the rejection of the re-check). The
+label takes its color. -/
 def isProblem : TabCheck → Bool
   | .errors .. | .warnings _ | .kernelRejected _ => true
   | _ => false
 
-/-- The state is an error (errors, the rejection of the re-check, a stopped worker): the error
-color. -/
+/-- True if the state is an error (errors, the rejection of the re-check, a stopped worker): the
+error color. -/
 def isError : TabCheck → Bool
   | .errors .. | .kernelRejected _ | .stopped => true
   | _ => false
@@ -282,7 +282,7 @@ reason), still to come, the reason that it gave no verdict, an acceptance, or wh
 structure KernelSays where
   /-- Why the re-check rejected the file, when it did. -/
   rejected? : Option String := none
-  /-- A verdict is still to come. -/
+  /-- True if a verdict is still to come. -/
   pending : Bool := false
   /-- Why the re-check gave no verdict on a clean file (declined, no answer, ended without one). -/
   none? : Option String := none

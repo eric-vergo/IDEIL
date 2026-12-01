@@ -73,7 +73,7 @@ def rows (tb : ThemeSlot.Tab) : Array Row := allRows.getD (pageIndex tb) #[]
 
 /-! ### The filter -/
 
-/-- `t` contains `q`, with case ignored (an empty `q` is in each text). -/
+/-- True if `t` contains `q`, with case ignored (an empty `q` is in each text). -/
 def hasText (t q : String) : Bool :=
   q.isEmpty || (t.toLower.splitOn q.toLower).length > 1
 
@@ -84,16 +84,18 @@ def vsKeys : Array String :=
     | some r => s!"{r.fgKey} {r.bgKey}"
     | none => ""
 
-/-- Filter `q` keeps slot `sl`: its key, its heading, its group or its VS Code keys contain it. -/
+/-- True if filter `q` keeps slot `sl`: its key, its heading, its group or its VS Code keys contain
+it. -/
 def slotMatches (q : String) (sl : ThemeSlot) : Bool :=
   q.isEmpty || hasText sl.key q || hasText sl.heading q || hasText sl.group q ||
     hasText (vsKeys.getD sl.index "") q
 
-/-- Filter `q` keeps seed `sd` of group `g`: its name or its group contain it. -/
+/-- True if filter `q` keeps seed `sd` of group `g`: its name or its group contain it. -/
 def seedMatches (q : String) (g : String) (sd : Seed) : Bool :=
   q.isEmpty || hasText sd.label q || hasText g q || hasText "seed" q
 
-/-- Filter `q` keeps a failure of the Check list: its ink, its surface or its place contain it. -/
+/-- True if filter `q` keeps a failure of the Check list: its ink, its surface or its place contain
+it. -/
 def failureMatches (q : String) (f : ThemeCheck.Failure) : Bool :=
   q.isEmpty || hasText f.inkName q || hasText f.surfaceName q || hasText f.place q
 
@@ -137,7 +139,7 @@ def Row.sel? : Row → Option Selection
   | .seed s => some (.seed s)
   | _ => none
 
-/-- A row shows the selection (the row of a slot for either channel). -/
+/-- True if a row shows the selection (the row of a slot for either channel). -/
 def Row.holds (r : Row) (sel : Selection) : Bool :=
   match r, sel with
   | .slot k, .slot k' _ => k == k'
@@ -240,8 +242,8 @@ def worst (ps : Array (Paint.Pair × Option Float)) (high : Bool := false) :
       | some (a, _) => if r < a then some (r, p.role.target high) else acc
       | none => some (r, p.role.target high)
 
-/-- A slot is in no measured pair of any scene (as drawn or owner, on either side). It is not drawn
-in the window with this theme. -/
+/-- True if a slot is in no measured pair of any scene (as drawn or owner, on either side). Such a
+slot is not drawn in the window with this theme. -/
 def notDrawn (c : Cache) (k : ThemeSlot) : Bool :=
   match c.pairs with
   | none => false

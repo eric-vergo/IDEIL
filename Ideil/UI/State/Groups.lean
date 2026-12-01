@@ -23,7 +23,7 @@ namespace State
 
 /-! ### Editor groups -/
 
-/-- Two editor groups are open. -/
+/-- True if two editor groups are open. -/
 def isSplit (s : State) : Bool := s.other?.isSome
 
 /-- Every open tab: the focused group's, then the other group's. -/
@@ -90,9 +90,10 @@ def withUids (s : State) : State := Id.run do
     other? := some { g with docs := odocs }
   return { s with docs, other?, nextUid := next }
 
-/-- `d` is the followed tab: the active tab of the focused editor group. This is the one document
-for which the engine bridge reads its engine on each poll. The active tab of the other group is not
-followed. When that group is drawn as its own group (`drawingOther`), no tab is followed. -/
+/-- True if `d` is the followed tab: the active tab of the focused editor group. This is the one
+document for which the engine bridge reads its engine on each poll. The active tab of the other
+group is not followed. When that group is drawn as its own group (`drawingOther`), no tab is
+followed. -/
 def follows (s : State) (d : EditorDoc) : Bool :=
   !s.drawingOther && d.uid != 0 && d.uid == s.cur.uid
 
@@ -135,11 +136,12 @@ def inactiveLook (s : State) : State :=
   { s with theme := { s.theme with currentLineBg := .default }, focus := .sidebar, hover? := none,
            completion? := none, drag := none, drawingOther := true }
 
-/-- A blank untitled tab (the placeholder of a new split group). A file opened there replaces it. -/
+/-- True if the document is a blank untitled tab (the placeholder of a new split group). A file
+opened there replaces it. -/
 def _root_.Ideil.UI.EditorDoc.isBlank (d : EditorDoc) : Bool :=
   d.untitled && !d.doc.dirty && d.buf.lineCount == 1 && d.buf.getLine 0 == ""
 
-/-- Any open document has unsaved changes. -/
+/-- True if any open document has unsaved changes. -/
 def anyDirty (s : State) : Bool := s.allDocs.any (·.doc.dirty)
 
 /-- The tab's language from its path (`Lang.ofPath`). -/

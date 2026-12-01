@@ -151,8 +151,8 @@ structure Cache where
   map : Paint.SlotMap
   /-- The value-probe and owner-probe keys `map` was decoded for. -/
   mapKeys : UInt64 × UInt64
-  /-- The map job (`AppJob.themeMap`) decodes `map` now. In this time `map` is empty, so nothing in
-  the preview is pointed at until the map arrives. -/
+  /-- True if the map job (`AppJob.themeMap`) decodes `map` now. In this time `map` is empty, so
+  nothing in the preview is pointed at until the map arrives. -/
   mapPending : Bool := false
   /-- The visible frame's shape digest (`Paint.shapeDigest`): an owner column is merged only into a
   map of this shape. -/
@@ -171,7 +171,7 @@ structure Cache where
   /-- The digest of the spec that the ratios were scored under (mixed with the colors of the
   terminal when they were used). -/
   scored : UInt64 := 0
-  /-- Some ratio is measured only because of the reported colors of the terminal. -/
+  /-- True if some ratio is measured only because of the reported colors of the terminal. -/
   termMeasured : Bool := false
   /-- Where the selection paints in the visible scene: the merged boxes of the elements that change
   when it alone is nudged (`Paint.diffBoxes`). -/
@@ -198,11 +198,11 @@ deriving Inhabited
 instance : Inhabited Cache :=
   ⟨{ key := default, frame := Screen.blank 0 0, map := default, mapKeys := (0, 0), shape := 0 }⟩
 
-/-- The cache holds the scene composed in points (the GUI with pixel chrome). Then its map, its
-reach and the probe are in scene points. Else they are in scene cells. -/
+/-- True if the cache holds the scene composed in points (the GUI with pixel chrome). Then its map,
+its reach and the probe are in scene points. Else they are in scene cells. -/
 def Cache.inPoints (c : Cache) : Bool := c.key.fe == .gui
 
-/-- The map of the visible frame has its owner column. -/
+/-- True if the map of the visible frame has its owner column. -/
 def Cache.owned (c : Cache) : Bool := c.map.owned
 
 /-- The scored pairs: each measured pair with its ratio under the edited spec. -/

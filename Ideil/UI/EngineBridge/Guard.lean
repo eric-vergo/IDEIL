@@ -81,7 +81,7 @@ structure Said where
   lines : Array String
 deriving Inhabited
 
-/-- Two statements say the same of the same text. The lines are compared as objects first
+/-- True if two statements say the same of the same text. The lines are compared as objects first
 (`Ideil.Core.sameLines`), so the statement made again on each poll costs one pointer comparison. -/
 def Said.same (a b : Said) : Bool :=
   a.uid == b.uid && a.verdict == b.verdict && a.run == b.run && a.version == b.version &&
@@ -194,15 +194,15 @@ def qualify (g : IO.Ref Guard) (why : String) (key? : Option String := none) : I
 def saidOf (g : IO.Ref Guard) (key : String) : IO (Option Said) :=
   return ((← g.get).said.find? (·.1 == key)).map (·.2)
 
-/-- A statement of the engine claims a finished check (`ready`, or finished without the settings of
-the project). This is what a question about its inputs can confirm or take back. -/
+/-- True if a statement of the engine claims a finished check (`ready`, or finished without the
+settings of the project). This is what a question about its inputs can confirm or take back. -/
 def claims (g : IO.Ref Guard) : IO Bool :=
   return (← g.get).said.any fun (_, sd) =>
     match sd.verdict.engine with
     | some (.ready, _) | some (.noProject _, _) => true
     | _ => false
 
-/-- The engine is pointed at document `key`. -/
+/-- True if the engine is pointed at document `key`. -/
 def pointsAt (g : IO.Ref Guard) (key : String) : IO Bool :=
   return (← g.get).current == some key
 

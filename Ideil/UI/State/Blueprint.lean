@@ -41,22 +41,23 @@ deriving Repr, BEq, Inhabited
 /-- The blueprint as the reducer sees it (`State.blueprint`, mirrored by
 `BlueprintUpdate`). -/
 structure BlueprintState where
-  /-- The workspace has a Verso blueprint. -/
+  /-- True if the workspace has a Verso blueprint. -/
   detected : Bool := false
-  /-- The workspace has a LaTeX blueprint (leanblueprint) and no Verso blueprint. IDEiL does not
-  build it (`latexMsg`). Its Blueprint commands take the site generated from the compiled code. -/
+  /-- True if the workspace has a LaTeX blueprint (leanblueprint) and no Verso blueprint. IDEiL does
+  not build it (`latexMsg`). Its Blueprint commands take the site generated from the compiled code.
+  -/
   latex : Bool := false
   /-- Its `_out/site/html-multi` directory (empty when none). -/
   outDir : String := ""
   /-- The URL of the preview server when it runs. -/
   url? : Option String := none
-  /-- `vbp build --serve` runs (it builds or serves). -/
+  /-- True if `vbp build --serve` runs (it builds or serves). -/
   serving : Bool := false
-  /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
+  /-- True if a `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
   building : Bool := false
   /-- Exit code of the last finished blueprint build. -/
   lastExit? : Option UInt32 := none
-  /-- `<outDir>/index.html` exists. -/
+  /-- True if `<outDir>/index.html` exists. -/
   outExists : Bool := false
   /-- The site is up to date with its sources (`RunBlueprintFresh`). -/
   freshness : Freshness := .unknown

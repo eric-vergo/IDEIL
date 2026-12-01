@@ -46,7 +46,7 @@ structure GoalsPace where
   seen : Option (Pos × Nat × Nat) := none
   /-- When `seen` was first seen (ms of the monotonic clock). -/
   movedAt : Nat := 0
-  /-- `seen` was reached from rest, so it can be asked for immediately. -/
+  /-- True if `seen` was reached from rest, so it can be asked for immediately. -/
   fromRest : Bool := true
 deriving Repr, Inhabited
 
@@ -59,8 +59,8 @@ def observe (p : GoalsPace) (key : Pos × Nat × Nat) (now : Nat) : GoalsPace :=
   else { seen := some key, movedAt := now,
          fromRest := p.seen.isNone || now ≥ p.movedAt + goalsRestMs }
 
-/-- The key last seen can be asked for at `now`. It was reached from rest, or the cursor rested on
-it for `goalsRestMs`. -/
+/-- True if the key last seen can be asked for at `now`. That is, it was reached from rest, or the
+cursor rested on it for `goalsRestMs`. -/
 def due (p : GoalsPace) (now : Nat) : Bool :=
   p.fromRest || now ≥ p.movedAt + goalsRestMs
 

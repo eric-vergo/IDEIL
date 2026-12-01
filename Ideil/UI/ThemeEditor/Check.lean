@@ -116,7 +116,7 @@ def checkOnLine (te : ThemeEditorState) (i : Nat) : String :=
     let fb := if f.fallback then "16-colour fallback · " else ""
     s!"{fb}on {f.surfaceName} · {f.place}"
 
-/-- Failure `i` has a Fix to apply (24 bits, a slot holds its ink, Fix moves it). -/
+/-- True if failure `i` has a Fix to apply (24 bits, a slot holds its ink, Fix moves it). -/
 def fixable (te : ThemeEditorState) (i : Nat) : Bool :=
   te.depthCaps?.isNone && (failureAt? te i).any fun (_, pv?, _) =>
     pv?.any fun pv => pv.result matches .fixed ..

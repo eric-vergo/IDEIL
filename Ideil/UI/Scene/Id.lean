@@ -117,7 +117,7 @@ def frameDigest (scr : Screen) : UInt64 := Id.run do
     (if scr.formulas.isEmpty then "" else s!"|{repr scr.formulas}")
   return mixHash h (hash rest)
 
-/-- Two frames are equal in each part (`Screen` has no `BEq`). -/
+/-- True if two frames are equal in each part (`Screen` has no `BEq`). -/
 def sameFrame (a b : Screen) : Bool :=
   a.cols == b.cols && a.rows == b.rows && a.cells == b.cells && a.cursor == b.cursor &&
     a.decos == b.decos && a.images == b.images && a.webs == b.webs && a.chrome == b.chrome &&

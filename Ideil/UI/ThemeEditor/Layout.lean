@@ -75,7 +75,7 @@ structure Regions where
   tray : Rect
   /-- The hint row. -/
   hint : Rect
-  /-- List and preview are side by side. -/
+  /-- True if list and preview are side by side. -/
   wide : Bool
   /-- The second preview of the Pair view (that of the other mode), next to `preview`. It is empty
   without the Pair view. -/

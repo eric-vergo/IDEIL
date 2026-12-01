@@ -32,7 +32,7 @@ open Ideil.Core.Text (padLeft oneLine prefixOf)
 def severityMarker : Severity → Char
   | .error => 'E' | .warning => 'W' | .info => 'I'
 
-/-- Diagnostic `d` covers the cell at (line, col). Empty ranges cover one cell. -/
+/-- True if diagnostic `d` covers the cell at (line, col). Empty ranges cover one cell. -/
 def Diag.covers (d : Diag) (line col : Nat) : Bool :=
   let stop := if d.stop == d.start then { d.start with col := d.start.col + 1 } else d.stop
   let p : Pos := ⟨line, col⟩

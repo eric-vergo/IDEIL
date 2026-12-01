@@ -85,13 +85,13 @@ def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
   return { sh with
     st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }
 
-/-- `e` is a wheel event (a wheel step or a precise delta, on either axis). -/
+/-- True if `e` is a wheel event (a wheel step or a precise delta, on either axis). -/
 def isWheel : Event → Bool
   | .mouse m => m.kind == .wheelUp || m.kind == .wheelDown || m.kind == .wheelLeft ||
       m.kind == .wheelRight
   | _ => false
 
-/-- `e` is a pointer button event: a press, a drag or a release. -/
+/-- True if `e` is a pointer button event: a press, a drag or a release. -/
 def isPointerButton : Event → Bool
   | .mouse m => m.kind == .press || m.kind == .drag || m.kind == .release
   | _ => false

@@ -66,7 +66,7 @@ def infoState (s : State) : Infoview.InfoviewState :=
             gui := s.pxGeom.isSome, look? := if s.pxGeom.isSome then s.mathLook? else none,
             mathSig := s.mathSig }
 
-/-- Goal requests are permitted (not when the infoview is paused with `‖`). -/
+/-- True if goal requests are permitted (not when the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused
 
 /-- `s` with the infoview state `st` of the active document. The focus flag and the drawn formulas

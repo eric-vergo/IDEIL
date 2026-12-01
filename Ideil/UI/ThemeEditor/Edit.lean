@@ -44,7 +44,7 @@ namespace ThemeEditor
 
 /-! ### What an edit reaches, derived again -/
 
-/-- A rule uses seed `sd` directly. -/
+/-- True if a rule uses seed `sd` directly. -/
 def Rule.uses (sd : Seed) : Rule → Bool
   | .seed s _ | .solid s _ | .tint s _ _ => s == sd
   | .dual d l => Rule.uses sd d || Rule.uses sd l
@@ -552,8 +552,8 @@ def contrastNow (s : State) : Contrast :=
   | none, some r => r.contrast
   | none, none => .normal
 
-/-- The designer checks and fixes against the high targets (`Contrast.high`: text 7, large text and
-marks 4.5). It does not use those of WCAG AA (text 4.5, large text and marks 3). -/
+/-- True if the designer checks and fixes against the high targets (`Contrast.high`: text 7, large
+text and marks 4.5). It does not use those of WCAG AA (text 4.5, large text and marks 3). -/
 def contrastHigh (s : State) : Bool := s.contrastNow == .high
 
 /-- The contrast control's name for a value: `Normal` (WCAG AA) or `High` (AAA for text). -/

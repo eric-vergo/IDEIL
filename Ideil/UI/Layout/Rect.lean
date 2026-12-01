@@ -29,9 +29,9 @@ structure Rect where
   h : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- The rectangle has no cell (the rectangle of a hidden pane). -/
+/-- True if the rectangle has no cell (the rectangle of a hidden pane). -/
 def Rect.isEmpty (r : Rect) : Bool := r.w == 0 || r.h == 0
-/-- Cell `(col, row)` is in the rectangle. -/
+/-- True if cell `(col, row)` is in the rectangle. -/
 def Rect.contains (r : Rect) (col row : Nat) : Bool :=
   r.x ≤ col && col < r.x + r.w && r.y ≤ row && row < r.y + r.h
 
@@ -47,9 +47,9 @@ structure PxRect where
   h : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- The rectangle has no area. -/
+/-- True if the rectangle has no area. -/
 def PxRect.isEmpty (r : PxRect) : Bool := r.w == 0 || r.h == 0
-/-- Point `(x, y)` is in the rectangle. -/
+/-- True if point `(x, y)` is in the rectangle. -/
 def PxRect.contains (r : PxRect) (x y : Nat) : Bool := r.x ≤ x && x < r.x + r.w && r.y ≤ y &&
   y < r.y + r.h
 /-- The center of a rectangle. -/

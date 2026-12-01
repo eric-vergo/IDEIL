@@ -265,10 +265,10 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
   br.sh.engineDoc.set (some abs)
   noteActive br text gen uid
 
-/-- A tab switch goes back to the document that the engine (same kind, same Lake workspace) already
-has open (Lean → Markdown → Lean). Such a switch sends the text again as an `update`, and not as
-`openDoc`. `openDoc` is a new elaboration with its imports, and the supervised engine starts a new
-worker for each `openDoc` after the first. -/
+/-- True if a tab switch goes back to the document that the engine (same kind, same Lake workspace)
+already has open (Lean → Markdown → Lean). Such a switch sends the text again as an `update`, and
+not as `openDoc`. `openDoc` is a new elaboration with its imports, and the supervised engine starts
+a new worker for each `openDoc` after the first. -/
 def switchKeepsDoc (tag : Option (EngineKind × Option System.FilePath))
     (engineDoc : Option System.FilePath) (kind : EngineKind) (root : Option System.FilePath)
     (abs : System.FilePath) : Bool :=

@@ -68,7 +68,7 @@ structure FieldVM where
   cursor : Nat
   /-- The keys go to this field. -/
   active : Bool
-  /-- The text is selected (the first typed character replaces it). -/
+  /-- True if the text is selected (the first typed character replaces it). -/
   selectAll : Bool
 deriving Repr, BEq, Inhabited
 
@@ -78,7 +78,8 @@ structure ButtonVM where
   button : FindButton
   /-- On the replace row (else the find row). -/
   replaceRow : Bool
-  /-- A search option (match case, whole word, regular expression): inside the GUI's find input. -/
+  /-- True if the toggle is a search option (match case, whole word, regular expression): inside the
+  GUI's find input. -/
   option : Bool
   /-- An option that is on (`[Aa]` also when smart case finds a capital). -/
   on : Bool
@@ -94,15 +95,15 @@ structure FindVM where
   find : FieldVM
   /-- The replace field. -/
   replace : FieldVM
-  /-- The replace row is open. -/
+  /-- True if the replace row is open. -/
   showReplace : Bool
-  /-- The bar has the keys (else the editor has them and no field shows a cursor). -/
+  /-- True if the bar has the keys (else the editor has them and no field shows a cursor). -/
   focused : Bool
   /-- `3/12`, `?/12`, `No results`, `Error: …`. It is empty for an empty query. -/
   count : String
-  /-- The query is empty (the GUI then shows `No results`). -/
+  /-- True if the query is empty (the GUI then shows `No results`). -/
   empty : Bool
-  /-- The query matches nothing (the GUI shows the count in the error color). -/
+  /-- True if the query matches nothing (the GUI shows the count in the error color). -/
   countIsError : Bool
   /-- The find row's buttons in the terminal's order, then the replace row's. -/
   buttons : Array ButtonVM

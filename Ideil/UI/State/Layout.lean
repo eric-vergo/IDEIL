@@ -89,7 +89,7 @@ def State.layoutPrefs (s : State) : LayoutPrefs :=
   if s.pxGeom.isSome && (k == .welcome || k == .themeEditor || k == .library || slimWeb) then
     { p with chrome := { p.chrome with breadcrumbs := false } } else p
 
-/-- The command bar row of the GUI is shown in the window `g`. -/
+/-- True if the command bar row of the GUI is shown in the window `g`. -/
 def State.barShownPx (p : LayoutPrefs) (g : PxGeom) : Bool :=
   Layout.barShown p (g.winW * 100 / max g.cellW 1) 8
 
@@ -162,10 +162,10 @@ def Layout.panelScrolledBy (l : Layout) (sub fixed : Nat) : Layout :=
 def State.buildBodyRows (s : State) (h : Nat) : Nat :=
   h - min h (1 + Panel.buttonRows s.panel.tab s.build.data.running)
 
-/-- A tab of this kind scrolls by points with pixel chrome (as the editor, diff editor and Markdown
-preview of VS Code do). These are text, diff and Markdown preview tabs. The other kinds scroll by
-rows, or they do not scroll (Welcome scrolls by its own points, an image zooms, a web page scrolls
-itself). -/
+/-- True if a tab of this kind scrolls by points with pixel chrome (as the editor, diff editor and
+Markdown preview of VS Code do). These are text, diff and Markdown preview tabs. The other kinds
+scroll by rows, or they do not scroll (Welcome scrolls by its own points, an image zooms, a web page
+scrolls itself). -/
 def EditorDoc.scrollsByPt (d : EditorDoc) : Bool :=
   d.kind == .text || d.kind.isDiff || d.kind.isMarkdown
 
@@ -465,13 +465,13 @@ def editorRows (s : State) : Nat :=
 /-- The columns of the editor area, with the gutter. -/
 def editorCols (s : State) : Nat := let l := layout s; l.gutter.w + l.text.w
 
-/-- The goals pane is really drawn (it must have enough width). -/
+/-- True if the goals pane is really drawn (it must have enough width). -/
 def goalsVisible (s : State) : Bool := (layout s).infoview.w > 0
 
 /-- Columns of the text area (without the gutter). -/
 def textCols (s : State) : Nat := (layout s).text.w
 
-/-- The active document has unsaved changes. -/
+/-- True if the active document has unsaved changes. -/
 def dirty (s : State) : Bool := s.doc.dirty
 
 /-- Scrolls so that the cursor is visible. -/
@@ -536,9 +536,9 @@ def ensureVisible (s : State) : State :=
   let s := s.setScroll sl sc
   if p.line == sl && s.scrollSub > 0 then s.setScrollPos sl 0 else s
 
-/-- The active tab scrolls by points: the GUI with pixel chrome, and a text, diff or Markdown
-preview tab (`EditorDoc.scrollsByPt`). The terminal UI and the other tab kinds scroll by whole rows.
--/
+/-- True if the active tab scrolls by points: the GUI with pixel chrome, and a text, diff or
+Markdown preview tab (`EditorDoc.scrollsByPt`). The terminal UI and the other tab kinds scroll by
+whole rows. -/
 def pixelScroll (s : State) : Bool := s.pxGeom.isSome && s.cur.scrollsByPt
 
 /-- The row height of the editor in hundredths of a point (the cell height, and 100 without pixel
@@ -606,7 +606,7 @@ def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
     | none => m.row
   | _, _ => m.row
 
-/-- Screen cell (`col`, `row`) is on the row after the text area, in the columns of the text
+/-- True if screen cell (`col`, `row`) is on the row after the text area, in the columns of the text
 (`textRowOf`). An editor scrolled by part of a row shows this row at its bottom. -/
 def onRowAfterText (s : State) (col row : Nat) : Bool :=
   let l := layout s

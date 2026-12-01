@@ -204,7 +204,7 @@ def mapDigest (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (spec v
     UInt64 :=
   mixHash (mixHash (hash scene) (hash size)) (mixHash (hash (reprStr fe)) (mixHash spec vk))
 
-/-- A port (or a cache) was made for the scene, size and front end of `key`. -/
+/-- True if a port (or a cache) was made for the scene, size and front end of `key`. -/
 def Port.fits (p : Port) (key : Key) : Bool := p.scene == key.scene && p.size == key.size &&
   p.fe == key.fe
 

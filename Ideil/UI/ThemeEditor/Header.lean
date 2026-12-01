@@ -48,7 +48,7 @@ inductive Tool
   | accept
 deriving BEq, Repr, Inhabited
 
-/-- The designer shows an imported VS Code color theme that is not accepted yet. -/
+/-- True if the designer shows an imported VS Code color theme that is not accepted yet. -/
 def importing (s : State) : Bool := s.cur.themeEd.importing?.isSome
 
 /-- The buttons of the toolbar: (x offset, label, tool). Without `all`, there is only Save (the

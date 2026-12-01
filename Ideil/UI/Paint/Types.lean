@@ -43,17 +43,17 @@ structure Box where
   h : Nat
 deriving BEq, Repr, Inhabited, Hashable
 
-/-- The box has no area. -/
+/-- True if the box has no area. -/
 def Box.isEmpty (b : Box) : Bool := b.w == 0 || b.h == 0
 
-/-- The box is in a `w × h` area at the origin. -/
+/-- True if the box is in a `w × h` area at the origin. -/
 def Box.inside (b : Box) (w h : Nat) : Bool := b.x + b.w ≤ w && b.y + b.h ≤ h
 
-/-- The place `(x, y)` is in the box. -/
+/-- True if the place `(x, y)` is in the box. -/
 def Box.contains (b : Box) (x y : Nat) : Bool :=
   b.x ≤ x && x < b.x + b.w && b.y ≤ y && y < b.y + b.h
 
-/-- `a` covers all of `b`. -/
+/-- True if `a` covers all of `b`. -/
 def Box.covers (a b : Box) : Bool :=
   a.x ≤ b.x && a.y ≤ b.y && b.x + b.w ≤ a.x + a.w && b.y + b.h ≤ a.y + a.h
 
@@ -253,7 +253,7 @@ structure OpMark where
   edge : Nat := 0
 deriving BEq, Repr, Inhabited
 
-/-- The op paints the place (`x`, `y`). The place is in its box and, for an outline, in the
+/-- True if the op paints the place (`x`, `y`). The place is in its box and, for an outline, in the
 thickness of its line from the edges of the box. -/
 def OpMark.hits (o : OpMark) (x y : Nat) : Bool :=
   o.box.contains x y &&
@@ -291,7 +291,7 @@ structure SlotMap where
   cellH : Nat := 0
   /-- A coarse index over `ops`: per 16-unit band of `y`, the positions of the ops that meet it. -/
   index : Array (Array Nat) := #[]
-  /-- The owner column is merged. -/
+  /-- True if the owner column is merged. -/
   owned : Bool := false
 deriving Inhabited, BEq, Repr
 

@@ -53,8 +53,9 @@ Each function is total and pure, written with folds over lists and structural re
   `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
 * `SplitView.fixedItem`, `SplitView.item`: a fixed view, and a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
-* `SplitView.Part`: the workbench part table. Activity bar fixed; side bar Low, 170, snap; editor
-  High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220.
+* `SplitView.Part`: the table of the workbench parts. The activity bar is fixed. The side bar is
+  Low, 170, snap. The editor is High, 220 × 70. The infoview is Low, 170. The panel is Normal,
+  height 77. An editor group is 220.
 
 ## Implementation notes
 
@@ -122,7 +123,7 @@ structure Item where
   view : View := {}
   /-- The current size. It is 0 when the view is hidden. -/
   size : Nat := 0
-  /-- The view is shown. -/
+  /-- True if the view is shown. -/
   visible : Bool := true
   /-- When the view is hidden: the size that the view comes back at (the `_cachedVisibleSize` of
   Code-OSS). -/

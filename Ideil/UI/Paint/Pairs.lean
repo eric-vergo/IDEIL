@@ -165,13 +165,13 @@ def Pair.ratio (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
   | some a, some b => some (contrast a b)
   | _, _ => none
 
-/-- A pair can be measured: no side is computed, and no side is the unknown color of the terminal.
--/
+/-- True if a pair can be measured: no side is computed, and no side is the unknown color of the
+terminal. -/
 def Pair.measurable (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32) := none) : Bool := (p.ratio sp pal term?).isSome
 
-/-- The pair is measured only because of the reported colors `term?` of the terminal. It has a ratio
-with them, and none without them. -/
+/-- True if the pair is measured only because of the reported colors `term?` of the terminal. That
+is, it has a ratio with them, and none without them. -/
 def Pair.termMeasured (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32)) : Bool :=
   term?.isSome && (p.ratio sp pal none).isNone && (p.ratio sp pal term?).isSome

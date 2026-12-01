@@ -74,7 +74,7 @@ def diagnostics (s : State) : Array Diag := s.cur.diagnostics
 def goalsText (s : State) : Array String := s.cur.goalsText
 /-- The next save of the active document overwrites a file changed on disk. -/
 def overwriteArmed (s : State) : Bool := s.cur.overwriteArmed
-/-- The active document is read-only. -/
+/-- True if the active document is read-only. -/
 def readOnly (s : State) : Bool := s.cur.readOnly
 /-- `s` with the active document's buffer `b`. -/
 def setBuf (s : State) (b : Buffer) : State := s.modifyDoc fun d => { d with buf := b }
@@ -193,7 +193,7 @@ def textLeft : Nat := Layout.gutterCols
 /-- The number of open documents in the focused group. The cell tab bar shows from 2. -/
 def docCount (s : State) : Nat := s.docs.size
 
-/-- The goals pane / infoview is requested (a projection of `prefs.infoview`). -/
+/-- True if the goals pane / infoview is requested (a projection of `prefs.infoview`). -/
 def showGoals (s : State) : Bool := s.prefs.infoview
 /-- `s` with the infoview requested or not. -/
 def setShowGoals (s : State) (b : Bool) : State :=

@@ -52,8 +52,8 @@ def mathTouch (s : State) : Array (Pos × Pos) :=
   | some m => ds.push m
   | none => ds
 
-/-- Span `sp` shows its source (`spanRevealed` with the caret, selection, diagnostics, find match
-and horizontal scroll of the active tab). -/
+/-- True if span `sp` shows its source (`spanRevealed` with the caret, selection, diagnostics, find
+match and horizontal scroll of the active tab). -/
 def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
   spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
 

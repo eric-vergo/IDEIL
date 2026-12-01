@@ -463,7 +463,7 @@ structure Options where
 structure Summary where
   /-- True if the data is complete for the modules listed. -/
   ok : Bool
-  /-- True if Workspace trust refused the request (restricted mode). -/
+  /-- True if workspace trust refused the request (restricted mode). -/
   refused : Bool := false
   /-- One line for the message line. -/
   message : String

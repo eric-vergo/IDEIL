@@ -85,7 +85,7 @@ def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
     finally
       br.sh.semBusy.set false
 
-/-- `p` is `root` or below it (both spellings: as given and after `realPath`). -/
+/-- True if `p` is `root` or below it (both spellings: as given and after `realPath`). -/
 def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)

@@ -42,7 +42,7 @@ open Ideil.Core Ideil.Term
 
 namespace Build
 
-/-- The size is a GUI window with pixel chrome. -/
+/-- True if the size is a GUI window with pixel chrome. -/
 def isPx : Size → Bool
   | .px _ => true
   | .cells .. => false

@@ -59,7 +59,7 @@ structure BpRun where
   flags : Array String
   /-- The site's pages and their hashes before the build (relative path, hash). -/
   pages : Array (String × UInt64)
-  /-- Reported to the reducer (`BlueprintUpdate.finished?`). -/
+  /-- True if the result was reported to the reducer (`BlueprintUpdate.finished?`). -/
   reported : Bool := false
   /-- The report, after it is made. -/
   finished? : Option BlueprintFinished := none
@@ -72,25 +72,26 @@ structure Local where
   kind : EngineKind := .embedded
   /-- Read-only or unreadable tab, or one in restricted mode: no engine work at all. -/
   noEngine : Bool := false
-  /-- The tab has no engine because its folder is in restricted mode (`engineAllowed`). -/
+  /-- True if the tab has no engine because its folder is in restricted mode (`engineAllowed`). -/
   restricted : Bool := false
   /-- The tab has no engine because its project names no toolchain and elan gives none, or one
   that is not installed (`toolchainRefusal?`): the message. -/
   noToolchain : Option String := none
-  /-- The no-engine labels were sent for this tab (`pollNoEngine` sends them one time). -/
+  /-- True if the no-engine labels were sent for this tab (`pollNoEngine` sends them one time). -/
   noEngineShown : Bool := false
-  /-- The "not responding" message was shown for the engine in creation. -/
+  /-- True if the "not responding" message was shown for the engine in creation. -/
   stallShown : Bool := false
-  /-- The active tab changed. The next poll with no op in flight opens it. -/
+  /-- True if the active tab changed. The next poll with no op in flight opens it. -/
   switchWanted : Bool := false
   /-- The guard message for the tab that the user switches to. -/
   switchMsg : String := ""
   /-- Answers (diagnostics, goals) are for the previous document until `opEpoch` reaches
   this: the switch op's epoch. -/
   switchEpoch : Nat := 0
-  /-- The text was edited and not sent yet. `poll` sends the text of the state (`stateText`) after
-  the edits stopped for `Config.debounceMs`. Only the mark is kept, not the buffer. Thus an edit
-  never shares the lines of the tab with this record (else the next edit copies the full array). -/
+  /-- True if the text was edited and not sent yet. `poll` sends the text of the state (`stateText`)
+  after the edits stopped for `Config.debounceMs`. Only the mark is kept, not the buffer. Thus an
+  edit never shares the lines of the tab with this record (else the next edit copies the full
+  array). -/
   pending : Bool := false
   /-- When the last edit came (ms): `pending` goes out `Config.debounceMs` after it. -/
   lastEditMs : Nat := 0
@@ -100,7 +101,8 @@ structure Local where
   lastDiags : Array Engine.Diagnostic := #[]
   /-- When the diagnostics were last read (ms). -/
   lastDiagPollMs : Nat := 0
-  /-- The engine was busy at the last poll (a busy-to-idle transition reads the diagnostics). -/
+  /-- True if the engine was busy at the last poll (a busy-to-idle transition reads the
+  diagnostics). -/
   wasBusy : Bool := true
   /-- The op epoch at the last poll that found the engine not busy. A poll that is not busy at a
   different epoch, with no busy poll between them (`wasBusy`), still ends a "busy". An op started
@@ -112,10 +114,11 @@ structure Local where
   label : String := ""
   /-- The engine error last announced (an error is announced one time). -/
   shownError : Option String := none
-  /-- The engine reported the document's worker stopped at the last poll
+  /-- True if the engine reported the document's worker stopped at the last poll
   (`Engine.EngineStatus.stopped`): the label says so, no goals are asked. -/
   stopped : Bool := false
-  /-- One automatic restart is permitted until the engine next becomes idle without errors. -/
+  /-- True if one automatic restart is permitted until the engine next becomes idle without errors.
+  -/
   armed : Bool := true
   /-- When the scheduled restart runs (ms, `none`: none scheduled). -/
   restartAt : Option Nat := none
@@ -127,16 +130,16 @@ structure Local where
   /-- When the next goals request can go out (`GoalsPace`: immediately from rest, else after the
   cursor rested). -/
   goalsPace : GoalsPace := {}
-  /-- The engine elaborated at the last poll (its own status, `Engine.EngineStatus.busy`, not an op
-  in flight or an unsent edit). The goals of a position that it passed are asked for in this time
-  (`EngineBridge.goalsReached`). Until the first poll, it counts as in elaboration with no progress
-  known. Thus no goals are asked before the status of the engine is read. -/
+  /-- True if the engine elaborated at the last poll (its own status, `Engine.EngineStatus.busy`,
+  not an op in flight or an unsent edit). The goals of a position that it passed are asked for in
+  this time (`EngineBridge.goalsReached`). Until the first poll, it counts as in elaboration with no
+  progress known. Thus no goals are asked before the status of the engine is read. -/
   elaborating : Bool := true
   /-- The line that the engine elaborated at the last poll (`Engine.EngineStatus.progressLine`,
   0-based). The lines above it are elaborated. -/
   progressAt : Option Nat := none
-  /-- The last goals request went out when the engine elaborated. It is asked again after the engine
-  is idle. The answer stays as it was, and then a mark added at the end, such as "goals
+  /-- True if the last goals request went out when the engine elaborated. It is asked again after
+  the engine is idle. The answer stays as it was, and then a mark added at the end, such as "goals
   accomplished", shows. -/
   goalsWhileBusy : Bool := false
   /-- The goals key last marked as waiting (`(updating…)`: its position is not elaborated yet, or
@@ -147,15 +150,15 @@ structure Local where
   goalsNoteKey : Option (Pos × Nat × Nat) := none
   /-- `IDEIL_INFOVIEW_AUTO=off` stops the automatic show (read one time, `none` until then). -/
   autoShow? : Option Bool := none
-  /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/
+  /-- True if a check is due on the next idle poll (Ctrl-S, or the one after open). -/
   checkWanted : Bool := false
   /-- The automatic check after open is decided. -/
   openCheckDone : Bool := false
   /-- Re-checks run again after a lost answer (at most 2 for this document). -/
   kernelRetries : Nat := 0
-  /-- The first check label (and the engine's refusals) was sent. -/
+  /-- True if the first check label (and the engine's refusals) was sent. -/
   checkLabelSent : Bool := false
-  /-- The project info was shown (warning message, toolchain tag). -/
+  /-- True if the project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
   /-- The tag after the engine label when the project is on a different toolchain than that of
   IDEiL. It has the toolchain and the route (`Engine.External.Limits.routeTag`:
@@ -229,16 +232,16 @@ structure Local where
   latex). -/
   bpSent : Option (Bool × String × Option String × Bool × Bool × Option UInt32 × Bool × Bool) :=
     none
-  /-- `<outDir>/index.html` exists (checked on detection and when a blueprint run ends). -/
+  /-- True if `<outDir>/index.html` exists (checked on detection and when a blueprint run ends). -/
   bpOutExists : Bool := false
-  /-- The workspace has a LaTeX blueprint and no Verso one (checked on detection). -/
+  /-- True if the workspace has a LaTeX blueprint and no Verso one (checked on detection). -/
   bpLatex : Bool := false
-  /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it
+  /-- True if the build slot's blueprint run was seen building (to refresh `bpOutExists` when it
   ends). -/
   bpWasBuilding : Bool := false
-  /-- A blueprint build started off the UI loop at the last poll (`Shared.bpStarting`), or it was
-  asked for immediately before. The poll that sees that the start finished sends the run of the
-  build slot again. `buildSent` is reset on the UI thread, never by the thread that starts the
+  /-- True if a blueprint build started off the UI loop at the last poll (`Shared.bpStarting`), or
+  it was asked for immediately before. The poll that sees that the start finished sends the run of
+  the build slot again. `buildSent` is reset on the UI thread, never by the thread that starts the
   build. -/
   bpWasStarting : Bool := false
   /-- The `seq` of the last finished blueprint build sent. -/
@@ -282,8 +285,8 @@ structure Local where
   settings are not the ones that its engine was created for. The next poll with no op in flight does
   this. -/
   reopen? : Option String := none
-  /-- The user asked for the scheduled restart (Restart Engine). Lake is asked about the file again,
-  whatever answer is cached for it, and a new engine is created with what Lake says. -/
+  /-- True if the user asked for the scheduled restart (Restart Engine). Lake is asked about the
+  file again, whatever answer is cached for it, and a new engine is created with what Lake says. -/
   relookup : Bool := false
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
@@ -294,8 +297,8 @@ structure Local where
   inputsEpoch? : Option Nat := none
   /-- When the engines were last asked about their inputs (ms). -/
   lastInputsMs : Nat := 0
-  /-- A build ended. Each kept engine is asked about its inputs immediately, and the documents of an
-  engine that does not track them count as changed. -/
+  /-- True if a build ended. Each kept engine is asked about its inputs immediately, and the
+  documents of an engine that does not track them count as changed. -/
   inputsSweep : Bool := false
 
 /-- What the bridge keeps next to each engine of its document pool (`Shared.pool`):
@@ -333,7 +336,7 @@ structure DocMember where
   names the file of the member, only this tab is given to the engine when it is hidden
   (`sendHidden`). -/
   uid : Nat := 0
-  /-- The project's settings are no longer the ones the engine was created for
+  /-- True if the project's settings are no longer the ones the engine was created for
   (`settingsToken`): a new engine takes its place when its tab is shown. -/
   stale : Bool := false
   /-- A note of the status of the engine, read when its tab was not the followed tab
@@ -351,12 +354,12 @@ structure InputsAnswer where
   /-- The engine asked: its pool key (`""` for an engine outside the pool, which follows the shown
   tab). -/
   key : String
-  /-- It was asked as the engine in front, at op epoch `epoch`. Its answer confirms the followed
-  document only when that is still the epoch. -/
+  /-- True if it was asked as the engine in front, at op epoch `epoch`. Its answer confirms the
+  followed document only when that is still the epoch. -/
   front : Bool
   /-- The op epoch at the question (`0` for an engine that was not in front). -/
   epoch : Nat
-  /-- The round followed a build. -/
+  /-- True if the round followed a build. -/
   afterBuild : Bool
   /-- The record of the engine asked (`none`: an engine used without a record, which says nothing of
   any document). For an engine that gave no answer, what it said is taken back there, wherever the
@@ -375,8 +378,8 @@ structure Shared where
   /-- The absolute path of the document that the current engine has open (its last `openDoc`). The
   value is `none` with no engine. -/
   engineDoc : IO.Ref (Option System.FilePath)
-  /-- An op (create and `openDoc`, `update`, `restart`) is in flight. `runOp` starts one only when
-  this is clear, which keeps the mutations of the engine serialized. -/
+  /-- True if an op (create and `openDoc`, `update`, `restart`) is in flight. `runOp` starts one
+  only when this is clear, which keeps the mutations of the engine serialized. -/
   opBusy : IO.Ref Bool
   /-- When the op in flight started (ms). -/
   opSinceMs : IO.Ref Nat
@@ -386,11 +389,11 @@ structure Shared where
   text of a hidden tab goes to its kept engine. It is part of the goals key, so goals refresh after
   each new version or restart. -/
   opEpoch : IO.Ref Nat
-  /-- A goals request is in flight. -/
+  /-- True if a goals request is in flight. -/
   goalsBusy : IO.Ref Bool
   /-- Last goals answer, already converted for the infoview, with its request id. -/
   goalsAnswer : IO.Ref (Option (Nat × UIGoals))
-  /-- A verified re-check is in flight. -/
+  /-- True if a verified re-check is in flight. -/
   checkBusy : IO.Ref Bool
   /-- The re-check in flight: its number (`startCheck` counts them in `checkCount`) and the record
   of the engine that it was asked of. It also has the path of the document of that engine, and its
@@ -412,7 +415,7 @@ structure Shared where
   /-- The current or last build run: `lake build`, a blueprint build, or a `vbp --serve` run when
   no build held the slot. -/
   build : IO.Ref (Option Project.Run)
-  /-- A `semanticTokens` request is in flight (single-flight, like `goalsBusy`). -/
+  /-- True if a `semanticTokens` request is in flight (single-flight, like `goalsBusy`). -/
   semBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the tokens. -/
   semAnswer : IO.Ref (Option (Nat × Array String × Option Engine.Tokens))
@@ -420,11 +423,12 @@ structure Shared where
   navBusy : IO.Ref (Array Nat)
   /-- Finished navigation answers with the op epoch they were asked at. -/
   navAnswers : IO.Ref (Array (Nat × EngineUpdate))
-  /-- A workspace symbol search runs (one at a time, and the newest request waits for it). -/
+  /-- True if a workspace symbol search runs (one at a time, and the newest request waits for it).
+  -/
   wsBusy : IO.Ref Bool
   /-- Workspace symbol answers not handed to the reducer yet. -/
   wsAnswers : IO.Ref (Array WsAnswer)
-  /-- A `declStatus` request is in flight (single-flight, like `semBusy`). -/
+  /-- True if a `declStatus` request is in flight (single-flight, like `semBusy`). -/
   declBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/
   declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
@@ -442,8 +446,8 @@ structure Shared where
   serve : IO.Ref (Option Project.Run)
   /-- The blueprint builds started (`BlueprintFinished.seq` counts them). -/
   bpSeq : IO.Ref Nat
-  /-- A blueprint build starts off the UI loop now (`startBlueprintBuild` takes the fingerprint of
-  its inputs on its own thread). A second request in this time is dropped. -/
+  /-- True if a blueprint build starts off the UI loop now (`startBlueprintBuild` takes the
+  fingerprint of its inputs on its own thread). A second request in this time is dropped. -/
   bpStarting : IO.Ref Bool
   /-- The last blueprint build: what was known when it started (`BpRun`). -/
   bpRun : IO.Ref (Option BpRun)
@@ -483,8 +487,8 @@ structure Shared where
   (`detach`). `publish` reads the statements of the engines again when it is not the value that it
   last read them at. -/
   rev : IO.Ref Nat
-  /-- Workspace trust is to be asked again for each open tab (`publish`). It is set when it is
-  possible that trust changed:
+  /-- True if workspace trust is to be asked again for each open tab (`publish`). It is set when it
+  is possible that trust changed:
 
   * `onRestart`, the end of **Stop Trusting**;
   * `onDocSwitched`, the end of **Trust**;

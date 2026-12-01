@@ -457,8 +457,8 @@ def openMessage (doc : Document) (extra : String) (restoring : Array String := #
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
-/-- Recovery copies are switched off for this run (`IDEIL_RECOVERY=off`). The test harnesses use
-this, because they kill apps on the files of the repository itself. -/
+/-- True if recovery copies are switched off for this run (`IDEIL_RECOVERY=off`). The test harnesses
+use this, because they kill apps on the files of the repository itself. -/
 def recoveryOff : IO Bool := return (← IO.getEnv "IDEIL_RECOVERY") == some "off"
 
 /-- The workspace root as the header of a copy names it, in its canonical spelling (`""`: no
@@ -492,8 +492,8 @@ structure CopyPlan where
 def CopyPlan.skip (plan : CopyPlan) (u : Uncopied) : CopyPlan :=
   { plan with skipped := plan.skipped.push u }
 
-/-- Tab `d` holds unsaved changes that the quit must keep or ask about. The tab is modified and
-writable, and it is not a File ▸ New File tab that is still empty (it holds nothing to keep). -/
+/-- True if tab `d` holds unsaved changes that the quit must keep or ask about. The tab is modified
+and writable, and it is not a File ▸ New File tab that is still empty (it holds nothing to keep). -/
 def unsavedDoc (d : EditorDoc) : Bool :=
   d.doc.dirty && !d.readOnly && !(d.isUntitled && d.buf.lines == #[""])
 
@@ -558,7 +558,8 @@ def copyPlan (st : State) : IO CopyPlan := do
 def wantedCopies (st : State) : IO (Array WantedCopy) := do
   return (← copyPlan st).wanted.map (·.1)
 
-/-- The last finished write of the copy of `w` wrote what `w` holds now, and read it back. -/
+/-- True if the last finished write of the copy of `w` wrote what `w` holds now, and read it back.
+-/
 def copyCurrent (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) : Bool :=
   outs[w.path.toString]? == some (w.sig, .written)
 

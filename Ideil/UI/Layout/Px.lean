@@ -52,7 +52,7 @@ structure PxGeom where
   /-- The inset of the traffic lights at the left of the title row (unified title bar). The value 0
   means none. -/
   titleInset : Nat := 0
-  /-- The window is the key window. -/
+  /-- True if the window is the key window. -/
   focused : Bool := true
   /-- The em of the editor font in points (Menlo 12, and zoom changes it). The code of the pixel
   popups is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
@@ -137,8 +137,8 @@ structure PxTile where
   tail : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- A tile shows a row in part. It is moved up by part of a row (`dy`), or it has a pane taller than
-its whole rows (`tail`). -/
+/-- True if a tile shows a row in part. That is, it is moved up by part of a row (`dy`), or it has a
+pane taller than its whole rows (`tail`). -/
 def PxTile.inPart (t : PxTile) : Bool := t.dy > 0 || t.tail > 0
 
 /-- The rows after the last row of a tile that the tile shows in part, for rows `ch` hundredths of a

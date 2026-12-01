@@ -105,7 +105,7 @@ def opColor (op : ChromeOp) : Option (Color × Nat × Nat) :=
   | .text _ _ _ _ c _ a | .icon _ _ _ _ c a | .glyph _ _ _ _ _ c _ a => some (c, a, defaultFg)
   | _ => none
 
-/-- Two ops agree in all but their color. -/
+/-- True if two ops agree in all but their color. -/
 def sameOpShape (a b : ChromeOp) : Bool :=
   match a, b with
   | .rect x y w h _ r al, .rect x' y' w' h' _ r' al' =>
@@ -127,7 +127,7 @@ def sameOpShape (a b : ChromeOp) : Bool :=
   | .shift dx dy o, .shift dx' dy' o' => dx == dx' && dy == dy' && sameOpShape o o'
   | o, o' => opColor o == none && o == o'
 
-/-- Two decorations agree in all but their color. -/
+/-- True if two decorations agree in all but their color. -/
 def sameDecoShape (a b : Deco) : Bool :=
   match a, b with
   | .hline r c n e _ t, .hline r' c' n' e' _ t' =>
@@ -140,7 +140,7 @@ def sameDecoShape (a b : Deco) : Bool :=
     x == x' && y == y' && w == w' && h == h' && rad == rad'
   | _, _ => false
 
-/-- Two cells agree in glyph, continuation and flags. -/
+/-- True if two cells agree in glyph, continuation and flags. -/
 def sameCellShape (a b : Cell) : Bool :=
   a.ch == b.ch && a.cont == b.cont && a.style.bold == b.style.bold &&
     a.style.underline == b.style.underline && a.style.reverse == b.style.reverse &&
@@ -192,7 +192,8 @@ def shapeDigest (scr : Screen) : UInt64 := Id.run do
 def colorOps (scr : Screen) : Nat :=
   scr.chrome.foldl (fun n op => if (opColor op).isSome then n + 1 else n) 0
 
-/-- A GUI frame shows the text cursor (the backend draws it in the cursor color of the palette). -/
+/-- True if a GUI frame shows the text cursor (the backend draws it in the cursor color of the
+palette). -/
 def showsCursor (scr : Screen) : Bool := scr.cursor.isSome || scr.cursorPt.isSome
 
 /-- The number of elements of a frame: two for each cell and one for each op with a color. A GUI
@@ -223,8 +224,8 @@ def mixHover (f g : Nat) : Nat := (f * 6 + g * 94 + 50) / 100
 /-- `PxHover.lighten20`, per channel. -/
 def lighten (v : Nat) : Nat := min 255 (v * 6 / 5)
 
-/-- `v` is the hover mix of `e` and some code of `book` (each channel solved for the channel of the
-code). -/
+/-- True if `v` is the hover mix of `e` and some code of `book` (each channel solved for the channel
+of the code). -/
 def hoverMixOfCode (book : CodeBook) (e v : Nat) : Bool := Id.run do
   let (er, eg, eb) := unpack e
   let (r, g, b) := unpack v
@@ -240,7 +241,7 @@ def hoverMixOfCode (book : CodeBook) (e v : Nat) : Bool := Id.run do
         if book.decode.contains (pack x y z) then return true
   return false
 
-/-- `v` is `lighten20` of some code of `book`. -/
+/-- True if `v` is `lighten20` of some code of `book`. -/
 def lightenOfCode (book : CodeBook) (v : Nat) : Bool := Id.run do
   let (r, g, b) := unpack v
   let cands (t : Nat) : Array Nat :=
@@ -275,10 +276,11 @@ structure Ctx where
   /-- The probe's editor text code. -/
   edFg? : Option Nat
 
-/-- The frame is a GUI frame (its colors are resolved with a palette). -/
+/-- True if the frame is a GUI frame (its colors are resolved with a palette). -/
 @[inline] def Ctx.gui (x : Ctx) : Bool := !x.realPal.isEmpty
 
-/-- A color is white or black (the two text colors that `ThemePalette.controlText` chooses from). -/
+/-- True if a color is white or black (the two text colors that `ThemePalette.controlText` chooses
+from). -/
 def blackOrWhite : Color → Bool
   | .rgb 255 255 255 | .rgb 0 0 0 => true
   | _ => false
@@ -716,7 +718,7 @@ def SlotMap.at? (m : SlotMap) (x y : Nat) : Option Mark := Id.run do
     if !o.over && o.hits x y then return some (m.opMark o)
   return none
 
-/-- Slot channel `k`/`ch` owns a paint. -/
+/-- True if slot channel `k`/`ch` owns a paint. -/
 def Paint.ownedBy (p : Paint) (k : ThemeSlot) (ch : Channel) : Bool := p.owner == .slot k ch
 
 /-- The places where slot channel `k`/`ch` is the owner, as merged boxes in the order of reading. -/

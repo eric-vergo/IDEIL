@@ -117,7 +117,7 @@ structure SiteOpen where
   browser : Bool := false
   /-- The node to show: (page relative to the site, anchor). -/
   reveal? : Option (String × String) := none
-  /-- `AppJob.serveSite` was sent. -/
+  /-- True if `AppJob.serveSite` was sent. -/
   serveAsked : Bool := false
   /-- Build and Serve: serve only, open nothing. -/
   serveOnly : Bool := false
@@ -162,17 +162,17 @@ structure CodeSiteView where
   root : String := ""
   /-- If that project has a Verso blueprint, after the shell answered. -/
   verso? : Option Bool := none
-  /-- A check was sent for `root` (its answer not in yet). -/
+  /-- True if a check was sent for `root` (its answer not in yet). -/
   checking : Bool := false
   /-- The generated site's pages (`""`: none known). -/
   dir : String := ""
-  /-- A generation runs. -/
+  /-- True if a generation runs. -/
   generating : Bool := false
-  /-- A generation is wanted after the running generation ends. A check found the site stale, or a
-  Build or Rebuild (force) came when the generation ran. -/
+  /-- True if a generation is wanted after the running generation ends. A check found the site
+  stale, or a Build or Rebuild (force) came when the generation ran. -/
   again : Bool := false
-  /-- The wanted generation reads each module again (a Rebuild (force) came when a generation ran).
-  -/
+  /-- True if the wanted generation reads each module again (a Rebuild (force) came when a
+  generation ran). -/
   againForce : Bool := false
   /-- An open that waits for the check, the generation or the server. -/
   pending? : Option SiteOpen := none
@@ -180,7 +180,7 @@ structure CodeSiteView where
   afterTrust? : Option SiteOpen := none
   /-- Why the shown site is out of date, when it is generated again. -/
   stale? : Option SiteStale := none
-  /-- The Lake build ran at the last update (its end asks for a check). -/
+  /-- True if the Lake build ran at the last update (its end asks for a check). -/
   buildSeen : Bool := false
   /-- A Reveal in Blueprint waits for its node in the generated site. -/
   revealing : Bool := false
@@ -227,11 +227,11 @@ deriving Repr, BEq, Inhabited
 structure SorryState where
   /-- The rows shown (disk hits merged with the open buffers, `Sorries.mergeSorries`). -/
   rows : Array AuditRow := #[]
-  /-- A scan answered at least one time (the status item shows `? 0 sorries` only then). -/
+  /-- True if a scan answered at least one time (the status item shows `? 0 sorries` only then). -/
   scanned : Bool := false
-  /-- A scan job is in flight. -/
+  /-- True if a scan job is in flight. -/
   pending : Bool := false
-  /-- The tracker was opened: saves and F5 re-scan, the rows follow the buffers. -/
+  /-- True if the tracker was opened: saves and F5 re-scan, the rows follow the buffers. -/
   wanted : Bool := false
   /-- The last scan's disk hits (merged again with the buffers on every save). -/
   disk : Array SorryHit := #[]
@@ -336,9 +336,9 @@ structure State where
   /-- The workspace scan for quick open: paths relative to `tree.root` (`none` means not scanned).
   -/
   scan : Option (Array String) := none
-  /-- The scan stopped at its cap (20 000 files). -/
+  /-- True if the scan stopped at its cap (20 000 files). -/
   scanTruncated : Bool := false
-  /-- A workspace scan job is in flight. -/
+  /-- True if a workspace scan job is in flight. -/
   scanPending : Bool := false
   /-- Recently opened files, newest first (absolute, `~/.config/ideil/recent`). -/
   recent : Array System.FilePath := #[]
@@ -361,21 +361,21 @@ structure State where
   mouseRest? : Option (Nat × Nat × Nat) := none
   /-- The hover for the current `mouseRest?` was asked (one time for each rest). -/
   mouseHoverAsked : Bool := false
-  /-- IDEiL runs in the GUI shell (`IdeilGui/Loop.lean` sets it). The palette and the find bar show
-  the keys of the GUI, and GUI-only commands are listed. -/
+  /-- True if IDEiL runs in the GUI shell (`IdeilGui/Loop.lean` sets it). The palette and the find
+  bar show the keys of the GUI, and GUI-only commands are listed. -/
   isGui : Bool := false
-  /-- The UI config file is in use (`IDEIL_CONFIG` not `off`). -/
+  /-- True if the UI config file is in use (`IDEIL_CONFIG` not `off`). -/
   configOn : Bool := false
   /-- What the UI config file holds (last read or saved). -/
   configSaved : UIConfig := {}
   /-- A config change that waits for its debounced save: the config, and when it was seen (ms). -/
   configPending? : Option (UIConfig × Nat) := none
-  /-- The infoview is shown because it opened by itself (first goals), not by
-  the user: the UI config keeps the user's last choice. -/
+  /-- True if the infoview is shown because it opened by itself (first goals), not by the user: the
+  UI config keeps the user's last choice. -/
   infoAuto : Bool := false
-  /-- The last command was a jump (go to definition / line / problem / symbol, back / forward).
-  `ensureVisible` centers the cursor line when it is off screen. The next key or mouse event clears
-  it. -/
+  /-- True if the last command was a jump (go to definition / line / problem / symbol, back /
+  forward). `ensureVisible` centers the cursor line when it is off screen. The next key or mouse
+  event clears it. -/
   centerJump : Bool := false
   -- The theme as data (`Ideil/UI/RunTheme.lean`)
   /-- The theme as data. `theme` is `Theme.ofSpec themeSpec caps` (`State.setTheme`). -/
@@ -433,7 +433,7 @@ structure State where
   /-- The query box of Find in Files: the text last seen there and the time (`nowMs`) that it last
   changed. After it stayed for `Search.typeDelayMs`, the search runs (`State.searchTypeTick`). -/
   searchTyped? : Option (String × Nat) := none
-  /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
+  /-- True if the sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on the Explorer row of this file opened it. When the file arrives, the keyboard
   focus stays in the tree (as in VS Code). Thus F2 renames the file and the arrows move in the tree.
@@ -443,7 +443,7 @@ structure State where
   trashOn : Bool := false
   /-- The height of the panel before `⤢` maximized it. -/
   panelRowsPrev : Option (Option Nat) := none
-  /-- The "project config changed" notice was shown (one time in each session). -/
+  /-- True if the "project config changed" notice was shown (one time in each session). -/
   projectConfigNoticed : Bool := false
   /-- Recently opened workspace folders, newest first (`~/.config/ideil/projects`). -/
   recentProjects : Array System.FilePath := #[]
@@ -464,7 +464,7 @@ structure State where
   -- The palette's recently used commands (`Ideil/UI/RunMru.lean`)
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]
-  /-- The MRU is persisted (`~/.config/ideil/commands` in use, off in the tests). -/
+  /-- True if the MRU is persisted (`~/.config/ideil/commands` in use, off in the tests). -/
   mruOn : Bool := false
   -- Split editor (`Ideil/UI/RunSplit.lean`)
   /-- The editor group that is not focused (`focusGroup` swaps it with `docs`/`active`). -/
@@ -474,11 +474,12 @@ structure State where
   /-- This state draws the inactive group (`State.inactiveLook`): `layout` takes the infoview
   rule from the focused group's tab, so both groups get the same geometry. -/
   drawingOther : Bool := false
-  /-- A dragged tab (`Drag.tab`) is over the other group (the drop target is highlighted). -/
+  /-- True if a dragged tab (`Drag.tab`) is over the other group (the drop target is highlighted).
+  -/
   splitDropHover : Bool := false
   -- Recovery copies and quitting without the save prompt (`Ideil/UI/RunBackup.lean`)
-  /-- Recovery copies are kept at all (a recovery folder is named, `IDEIL_RECOVERY` not `off`): a
-  start and an Open Folder restore the root's copies. -/
+  /-- True if recovery copies are kept at all (a recovery folder is named, `IDEIL_RECOVERY` not
+  `off`): a start and an Open Folder restore the root's copies. -/
   recoveryOn : Bool := false
   /-- Recovery copies can be written now. This is true when `recoveryOn` is set, the folder was
   writable at the start, and the last copy write succeeded. The shell keeps it current. A quit then
@@ -493,7 +494,7 @@ structure State where
   quit that discards). -/
   restoredCopies : Array String := #[]
   -- Session restore per project (`Ideil/UI/Session.lean`)
-  /-- Sessions are persisted (`~/.config/ideil/sessions` in use, off in the tests). -/
+  /-- True if sessions are persisted (`~/.config/ideil/sessions` in use, off in the tests). -/
   sessionOn : Bool := false
   /-- The session last saved or restored for the current root. -/
   sessionSaved : Option Session := none

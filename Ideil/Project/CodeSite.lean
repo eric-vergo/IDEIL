@@ -248,7 +248,7 @@ def currentGenerator (root : FilePath) : IO String := do
 structure Result where
   /-- True if the site was generated. -/
   ok : Bool
-  /-- True if Workspace trust refused it. -/
+  /-- True if workspace trust refused it. -/
   refused : Bool := false
   /-- One line for the message line. -/
   message : String

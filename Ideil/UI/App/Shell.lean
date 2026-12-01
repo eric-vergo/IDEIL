@@ -74,8 +74,8 @@ structure Platform where
   /-- TUI only: crash-recovery copy of a dirty buffer (`"" ""` clears it), written by the
   signal handler. Both shells also write the file themselves (`Shell.recoverDue`). -/
   setRecovery : (path text : String) → IO Unit := fun _ _ => pure ()
-  /-- The platform has that signal handler (`setRecovery` keeps the text): the terminal. Without
-  it the shell never serializes the buffer for it. -/
+  /-- True if the platform has that signal handler (`setRecovery` keeps the text): the terminal.
+  Without it the shell never serializes the buffer for it. -/
   keepsCrashText : Bool := false
   /-- GUI only: loads the font again at `px` points. Returns the new grid `(cols, rows)`, or `none`
   when the platform has no font (the terminal). -/
@@ -104,13 +104,13 @@ structure Shell where
   st : State
   /-- The last frame presented. `none` forces a full repaint. -/
   prev : Option Screen := none
-  /-- A `.docChanged` was seen this tick. -/
+  /-- True if a `.docChanged` was seen this tick. -/
   changed : Bool := false
-  /-- `Cmd.quit` ran: the loop ends. -/
+  /-- True if `Cmd.quit` ran: the loop ends. -/
   quit : Bool := false
   /-- Last press: (ms, col, row, clicks), for double/triple clicks. -/
   lastClick : Option (Nat × Nat × Nat × Nat) := none
-  /-- It is possible that something changed on screen after the last frame. -/
+  /-- True if it is possible that something changed on screen after the last frame. -/
   needFrame : Bool := true
   /-- GUI: until when (ms) idle waits are short (16 ms) after the last frame drawn. -/
   activeUntil : Nat := 0
@@ -134,7 +134,8 @@ structure Shell where
   lastPoll : Nat := 0
   /-- The `Cmd.io` jobs that run. Each answers with one event, which `tickOnce` feeds back. -/
   jobs : Array (Task (Except IO.Error Event)) := #[]
-  /-- Records opened files in the recent list (the real shells). This is off in the stub tests. -/
+  /-- True if the shell records opened files in the recent list (the real shells). This is off in
+  the stub tests. -/
   recentOn : Bool := false
   /-- The time (ms) to write the recovery copies. It is `recoveryMs` after the last change of an
   unsaved buffer, and at most `recoveryMaxMs` after the first change that is not copied yet. The
@@ -160,7 +161,7 @@ structure Shell where
   /-- TUI: the text of the crash handler is older than the text of the tab (an edit came when
   `crashText` ran). The next text is serialized after the handler gets the current one. -/
   crashTextStale : Bool := false
-  /-- The quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
+  /-- True if the quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
   /-- What the message line already said about recovery copies that IDEiL was unable to write
   (`Files.noteCopyResults`). The entry is `""` for the recovery folder, else the name of a tab. Each

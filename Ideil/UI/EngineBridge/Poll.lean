@@ -277,7 +277,7 @@ def memoryPollMs : Nat := 2000
 /-- How often (ms) the bridge checks the pool against the open tabs (`poolUpkeep`). -/
 def upkeepMs : Nat := 250
 
-/-- Tab `d` uses an engine (a Lean text tab, writable, read, saved at least one time). -/
+/-- True if tab `d` uses an engine (a Lean text tab, writable, read, saved at least one time). -/
 def needsEngine (d : EditorDoc) : Bool :=
   d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone && !d.isUntitled
 
@@ -464,7 +464,7 @@ asked as the engine in front and at which op epoch, the engine and its record. -
 structure InputsAsk where
   /-- The engine's pool key (`""` outside the pool). -/
   key : String
-  /-- Asked as the engine in front. -/
+  /-- True if the engine was asked as the engine in front. -/
   front : Bool
   /-- The op epoch at the question (`0` when not in front). -/
   epoch : Nat
@@ -557,10 +557,10 @@ def frontKey (br : Bridge) : IO String := return (← br.sh.activeKey.get).getD 
 its document is not the document that `loc` follows. The engine gave no answer when its key is among
 the silent keys, or what its record holds was taken back with `noAnswerWhy`.
 
-That answer is not taken in any case (a tab left when its re-check runs owes it, and it runs again
-when the tab is shown). Thus the re-check of the shown tab does not wait behind a worker that is
-stopped or hangs. The re-check that was given up leaves no answer when it ends
-(`Shared.checkOwner`). -/
+That answer is not taken in any case. A tab that is left when its re-check runs owes the re-check,
+and the re-check runs again when the tab is shown. Thus the re-check of the shown tab does not wait
+behind a worker that is stopped or hangs. The re-check that was given up leaves no answer when it
+ends (`Shared.checkOwner`). -/
 def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
   if !(← br.sh.checkBusy.get) then return
   let some (_, g?, path, key) ← br.sh.checkOwner.get | return
@@ -942,8 +942,9 @@ def projectWarningMessage (w key : String) : String :=
   if Project.isLookupTimeout w then s!"project: {w}; Restart Engine ({key}) looks it up again"
   else s!"project: {w}"
 
-/-- The supervised engine does not respond. Its worker never said `hello` (the status label ends in
-`Supervised.noAnswerTag`), or it is still in creation after `stallMs` (`creatingStalled`). -/
+/-- True if the supervised engine does not respond. That is, its worker never said `hello` (the
+status label ends in `Supervised.noAnswerTag`), or it is still in creation after `stallMs`
+(`creatingStalled`). -/
 def supervisedStalled (kind : EngineKind) (label? : Option String) (creatingStalled : Bool) :
     Bool :=
   kind == .supervised && (creatingStalled || label?.any (·.endsWith Engine.Supervised.noAnswerTag))
@@ -1780,7 +1781,7 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
       return some "a hidden tab's text is to be handed to its engine"
   return none
 
-/-- The bridge is at rest for state `s` (`unrest?` names nothing). -/
+/-- True if the bridge is at rest for state `s` (`unrest?` names nothing). -/
 def quiescent (br : Bridge) (s : State) : IO Bool := return (← unrest? br s).isNone
 
 end EngineBridge

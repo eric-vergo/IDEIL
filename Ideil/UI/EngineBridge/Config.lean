@@ -78,10 +78,10 @@ namespace EngineBridge
 
 /-! ## Engine guards -/
 
-/-- The line `l` starts (after indentation) with `#eval`. -/
+/-- True if the line `l` starts (after indentation) with `#eval`. -/
 def lineHasEval (l : String) : Bool := (l.trimAsciiStart.copy).startsWith "#eval"
 
-/-- A line of `text` starts (after indentation) with `#eval`. -/
+/-- True if a line of `text` starts (after indentation) with `#eval`. -/
 def hasEval (text : String) : Bool :=
   (text.splitOn "\n").any lineHasEval
 

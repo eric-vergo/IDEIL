@@ -44,7 +44,8 @@ structure EngineWorker where
   file : String
   /-- Its resident memory in MB (`none`: not sampled yet). -/
   mb? : Option Nat
-  /-- The document is not shown in an editor group: the worker is parked (lower priority). -/
+  /-- True if the document is not shown in an editor group: the worker is parked (lower priority).
+  -/
   parked : Bool
   /-- A project's Lean server (one for all its open files, the external engine), named by the
   project's folder in `file`, not one document's worker. -/
@@ -146,8 +147,8 @@ structure EditorDoc where
   /-- The file behind the tab: its path, the name that is shown, if it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
-  /-- The render limit is off for this editor. A press on the `Show more` marker of a cut line sets
-  this (the `stopRenderingLineAfter` of -1 of VS Code). A line longer than
+  /-- True if the render limit is off for this editor. A press on the `Show more` marker of a cut
+  line sets this (the `stopRenderingLineAfter` of -1 of VS Code). A line longer than
   `Ideil.Core.Text.renderLimit` is drawn fully as the horizontal scroll reaches each part of it
   (`LineMap.identityAll`). This stays for the life of the tab. -/
   renderAll : Bool := false
@@ -165,9 +166,9 @@ structure EditorDoc where
   diagnostics : Array Diag := #[]
   /-- The lines of the goals pane (a stale snapshot when the tab is inactive). -/
   goalsText : Array String := #[]
-  /-- Opened read-only (toolchain / package source): no edits, no engine. -/
+  /-- True if the tab was opened read-only (toolchain / package source): no edits, no engine. -/
   readOnly : Bool := false
-  /-- The last Ctrl-S found the file changed on disk. The next Ctrl-S overwrites it. -/
+  /-- True if the last Ctrl-S found the file changed on disk. The next Ctrl-S overwrites it. -/
   overwriteArmed : Bool := false
   /-- What the last save of this tab found at its path when the save was refused as a conflict. This
   is a file that changed after it was read, or a file that came into view where there was none. An
@@ -192,9 +193,9 @@ structure EditorDoc where
   not yet, and then nothing that an engine said is read as said of this tab. A tab that is closed
   and opened again is a different tab. -/
   uid : Nat := 0
-  /-- An engine reported on this tab after it was opened or its language was set. A tab of which the
-  board says nothing then says that no engine stands behind what it shows (`State.tabCheck?`). A tab
-  that was never checked says nothing. -/
+  /-- True if an engine reported on this tab after it was opened or its language was set. A tab of
+  which the board says nothing then says that no engine stands behind what it shows
+  (`State.tabCheck?`). A tab that was never checked says nothing. -/
   heard : Bool := false
   /-- The number of leading lines of the text that are as the declaration statuses (`declStatus`)
   describe them. It is their common prefix when they arrived, lowered by each edit, undo and redo,
@@ -204,7 +205,7 @@ structure EditorDoc where
   declFresh : Option Nat := none
   /-- The last audit answer (request id, constants). The Comparator caches it for each tab. -/
   audit : Option (Nat × Array UIAuditDecl) := none
-  /-- The last audit answer came from a fully elaborated file. -/
+  /-- True if the last audit answer came from a fully elaborated file. -/
   auditReady : Bool := true
   /-- The buffer lines as last loaded or saved, recorded by the first edit (or undo) after a clean
   state. An edit, undo or redo that comes back to them clears `dirty`. -/
@@ -265,7 +266,7 @@ structure EditorDoc where
   (`State.closeAfterSaved`). It is cleared when the save is canceled (`State.clearCloseAfterSave`).
   -/
   closeAfterSave : Bool := false
-  /-- `symbols` is the syntactic outline (`Outline.symbols .lean`, `RunChrome.kick`), shown
+  /-- True if `symbols` is the syntactic outline (`Outline.symbols .lean`, `RunChrome.kick`), shown
   until a non-empty engine answer replaces it (`RunNav`). -/
   symbolsSyn : Bool := false
   /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
@@ -315,15 +316,15 @@ def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : S
   { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 
-/-- Verdict `v` (what the board says of this tab, `State.verdictOf`) holds a statement of a running
-engine. The engine stated that it finished the text of this tab as it is now
+/-- True if verdict `v` (what the board says of this tab, `State.verdictOf`) holds a statement of a
+running engine. The engine stated that it finished the text of this tab as it is now
 (`DocVerdict.finishedAt` for `editGen`). There is also no line of a check in progress. -/
 def EditorDoc.checked (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.finishedAt d.editGen
 
-/-- The acceptance of a second checker can be shown for this tab under verdict `v`. This is the rule
-of the tick (`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a check in
-progress. It is the one predicate behind these items:
+/-- True if the acceptance of a second checker can be shown for this tab under verdict `v`. This is
+the rule of the tick (`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a
+check in progress. It is the one predicate behind these items:
 
 * the double tick of the tab (`State.tabCheck?`);
 * the tick next to a declaration (`EditorDoc.declKernel`);
@@ -332,15 +333,15 @@ progress. It is the one predicate behind these items:
 def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
 
-/-- The acceptance by the re-check of what it judged can be shown for this tab under verdict `v`.
-This is the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now, with no
-line of a check in progress. It is behind the tick next to a declaration (`EditorDoc.declKernel`).
-It is also behind the words and counts of a file that the re-check judged in part
-(`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` implies it. -/
+/-- True if the acceptance by the re-check of what it judged can be shown for this tab under verdict
+`v`. This is the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now,
+with no line of a check in progress. It is behind the tick next to a declaration
+(`EditorDoc.declKernel`). It is also behind the words and counts of a file that the re-check judged
+in part (`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` implies it. -/
 def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
 
-/-- The declaration statuses of the tab are those of the engine run that verdict `v` names
+/-- True if the declaration statuses of the tab are those of the engine run that verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known). They are also of the text as it is now
 (`UIDeclStatuses.gen?`). -/
 def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=

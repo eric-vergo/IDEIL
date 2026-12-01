@@ -88,17 +88,17 @@ structure Input where
   bottom : Nat
   /-- The side bar card's width. -/
   side : Nat := 0
-  /-- The side bar is shown. -/
+  /-- True if the side bar is shown. -/
   sideShown : Bool := false
   /-- The infoview's width (its border included). -/
   info : Nat := 0
-  /-- The infoview is shown. -/
+  /-- True if the infoview is shown. -/
   infoShown : Bool := false
   /-- The editor groups. -/
   split : Split := .one
   /-- The panel card's height. -/
   panel : Nat := 0
-  /-- The panel is shown. -/
+  /-- True if the panel is shown. -/
   panelShown : Bool := false
 deriving Repr, BEq, Inhabited
 

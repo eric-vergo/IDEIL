@@ -107,11 +107,11 @@ def ChromePrefs.all (b : Bool) : ChromePrefs :=
 /-- The user's pane layout: what is shown and how big, in cells, and (GUI) in points. The UI
 config and the session store it. -/
 structure LayoutPrefs where
-  /-- The side bar is shown. -/
+  /-- True if the side bar is shown. -/
   sidebar : Bool := false
   /-- Includes the sidebar's right border column. -/
   sidebarWidth : Nat := 28
-  /-- The goals pane / infoview is shown (`State.showGoals`). -/
+  /-- True if the goals pane / infoview is shown (`State.showGoals`). -/
   infoview : Bool := false
   /-- Includes the left border column. -/
   infoWidth : Nat := 40
@@ -125,7 +125,7 @@ structure LayoutPrefs where
   chrome : ChromePrefs := {}
   /-- The width of the right group of the split editor, with its border column (0: half). -/
   splitWidth : Nat := 0
-  /-- The tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
+  /-- True if the tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
   tabsAlways : Bool := false
   /-- The pane sizes in points, which are the truth of the GUI. The point layout (`Layout.Points`)
   lays out the window from them, and the cell sizes above are derived (`State.syncPanePts`):
@@ -141,12 +141,12 @@ structure LayoutPrefs where
   /-- The height of the panel card in points: its border, the 35-point header and the body (0: not
   known yet). -/
   panelPt : Nat := 0
-  /-- The workspace-trust banner row is shown (under the command bar, `State.trust`). -/
+  /-- True if the workspace-trust banner row is shown (under the command bar, `State.trust`). -/
   banner : Bool := false
-  /-- The status bar is shown (the `statusBarVisible` setting, the `workbench.statusBar.visible` of
-  VS Code). The default of the record is on, and the test harnesses keep it on. A start of the app
-  without the setting hides it (`State.statusBarAtLaunch`). When it is hidden, its row goes to the
-  panes above, and the message line takes the last row. -/
+  /-- True if the status bar is shown (the `statusBarVisible` setting, the
+  `workbench.statusBar.visible` of VS Code). The default of the record is on, and the test harnesses
+  keep it on. A start of the app without the setting hides it (`State.statusBarAtLaunch`). When it
+  is hidden, its row goes to the panes above, and the message line takes the last row. -/
   statusBar : Bool := true
   /-- The height in points of the OUTLINE section of the side bar, with its header, as its sash was
   dragged. This is the pane size of VS Code, which the session stores. The value 0 means the
@@ -166,8 +166,8 @@ deriving Repr, BEq, Inhabited
 /-- Every pane's rectangle in cells for one window size and state (`Layout.compute`). A hidden
 pane's rectangle is empty. -/
 structure Layout where
-  /-- The window is too small for any layout. Each rectangle is empty, and the view tells the user.
-  -/
+  /-- True if the window is too small for any layout. Each rectangle is empty, and the view tells
+  the user. -/
   tooSmall : Bool := false
   /-- The command bar (row 0, full width, `h = 0` when off). When it is shown, each other pane is
   one row lower. -/
@@ -311,15 +311,15 @@ def splitMinCols : Nat := 80
 /-- Each group keeps at least this many columns. -/
 def splitMinGroup : Nat := 30
 
-/-- The infoview fits next to the editor in `cols` columns. -/
+/-- True if the infoview fits next to the editor in `cols` columns. -/
 def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + infoReserve
 
 /-- The infoview opens without a command only when the editor next to it keeps at least this many
 columns (with the gutter). F9 still shows it when `infoFits` is true. -/
 def autoInfoMinEditor : Nat := 60
 
-/-- The infoview can open without a command. It fits, and the editor (and a shown sidebar) keep
-`autoInfoMinEditor` columns. -/
+/-- True if the infoview can open without a command. That is, it fits, and the editor (and a shown
+sidebar) keep `autoInfoMinEditor` columns. -/
 def infoAutoFits (p : LayoutPrefs) (cols : Nat) : Bool :=
   infoFits p cols && cols ≥ p.infoWidth + autoInfoMinEditor +
     (if p.sidebar && sidebarMinCols ≤ cols then sidebarWidthFor p cols else 0)
@@ -332,7 +332,7 @@ def autoInfoWidth (p : LayoutPrefs) (cols : Nat) : Option Nat :=
   ((List.range (p.infoWidth + 1 - lo)).map (p.infoWidth - ·)).find? fun w =>
     infoAutoFits { p with infoWidth := w } cols
 
-/-- The sidebar fits, with the given width of the infoview. -/
+/-- True if the sidebar fits, with the given width of the infoview. -/
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
   cols ≥ sidebarMinCols && cols ≥ sidebarWidthFor p cols + infoW + gutterCols + 20
 
@@ -494,11 +494,12 @@ def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
 /-- `r` `n` rows lower. -/
 def _root_.Ideil.UI.Rect.downBy (r : Rect) (n : Nat) : Rect := { r with y := r.y + n }
 
-/-- The command bar is shown (it must have 8 rows and `commandBarMinCols`). -/
+/-- True if the command bar is shown (it must have 8 rows and `commandBarMinCols`). -/
 def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
   p.commandBar && cols ≥ p.commandBarMinCols && rows ≥ 8
 
-/-- The trust banner is shown: it was asked for, and the window keeps 8 rows for the rest. -/
+/-- True if the trust banner is shown: it was asked for, and the window keeps 8 rows for the rest.
+-/
 def bannerShown (p : LayoutPrefs) (rows : Nat) : Bool :=
   p.banner && rows ≥ 8 + (if p.commandBar then 1 else 0)
 
