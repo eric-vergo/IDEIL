@@ -8,25 +8,26 @@ import Ideil.UI.ThemeEditor.Keys
 # The theme designer tab
 
 "Preferences: Color Theme Editor" (`openThemeEditor`) opens a read-only tab of kind
-`DocKind.themeEditor` labelled `Color Theme`: the theme designer, "preview first". Its buffer holds
-one line per `ThemeSlot` (`ThemeSlot.all`, the slot keys), so the cursor line and `Ln N` are the
-selected slot; the designer's own state is `EditorDoc.themeEd` (`ThemeEditorState`).
+`DocKind.themeEditor`, labeled `Color Theme`. This is the theme designer, "preview first". Its
+buffer holds one line for each `ThemeSlot` (`ThemeSlot.all`, the slot keys), so the cursor line and
+`Ln N` are the selected slot. The own state of the designer is `EditorDoc.themeEd`
+(`ThemeEditorState`).
 
-The regions (`ThemeEditor/Layout.lean`), drawn in cells for every front end:
+The regions (`ThemeEditor/Layout.lean`), drawn in cells for each front end:
 
-* the header (`ThemeEditor/Header.lean`): toolbar, theme name, mode and counts; the page pills
+* the header (`ThemeEditor/Header.lean`): toolbar, theme name, mode and counts, and the page pills
   with their `●` and `✗` counts;
-* the list column (`ThemeEditor/List.lean`): the page's rows; the selection's card under its row
-  (`ThemeEditor/Card.lean`);
-* the preview (`ThemeEditor/Preview.lean`): a built-in scene drawn by the app's own code
-  (`Ideil/UI/Scene.lean`), copied from the cache that `ThemePreview.kick` fills at the end of each
-  reducer step; the reach of the selection underlined; the probe line under it;
-* the tray (`ThemeEditor/Tray.lean`): seeds and the ladder; the hint row.
+* the list column (`ThemeEditor/List.lean`): the rows of the page, and the card of the selection
+  under its row (`ThemeEditor/Card.lean`);
+* the preview (`ThemeEditor/Preview.lean`): a built-in scene drawn by the own code of the app
+  (`Ideil/UI/Scene.lean`). It is copied from the cache that `ThemePreview.kick` fills at the end of
+  each reducer step. The reach of the selection is underlined, and the probe line is under it.
+* the tray (`ThemeEditor/Tray.lean`): seeds and the ladder, and the hint row.
 
-The keys and the mouse are in `ThemeEditor/Keys.lean`; the edits (recipe, re-derive, undo) in
-`ThemeEditor/Edit.lean`; the pages and counts in `ThemeEditor/Pages.lean`. Every edit re-themes
-the whole window live (`State.setTheme`); Cancel restores the theme the designer opened with. The
-designer raises no toast: its messages are on its hint row.
+The keys and the mouse are in `ThemeEditor/Keys.lean`. The edits (recipe, derive again, undo) are in
+`ThemeEditor/Edit.lean`. The pages and counts are in `ThemeEditor/Pages.lean`. Each edit gives the
+whole window the new theme live (`State.setTheme`). Cancel puts back the theme with which the
+designer opened. The designer shows no toast: its messages are on its hint row.
 
 ## References
 
@@ -42,8 +43,8 @@ open Ideil.Core Ideil.Term
 
 namespace ThemeEditor
 
-/-- The theme sample's text (`tests/fixtures/theme_sample.lean`; a unit test keeps them equal):
-the workbench scene's editor shows it. -/
+/-- The text of the theme sample (`tests/fixtures/theme_sample.lean`; a unit test keeps them equal).
+The editor of the workbench scene shows it. -/
 def sampleText : String :=
 "/-- Adding zero changes nothing. -/
 @[simp] theorem add_zero' (n : Nat) : n + 0 = n := by
@@ -63,14 +64,14 @@ def broken : Nat := oops
 #eval greet \"world\"
 "
 
-/-- The sample's canned diagnostics: a warning on `comm`, an error on `oops`. -/
+/-- The canned diagnostics of the sample: a warning on `comm`, and an error on `oops`. -/
 def sampleDiags : Array Diag := #[
   { start := ⟨11, 8⟩, stop := ⟨11, 12⟩, severity := .warning,
     message := "declaration uses 'sorry'" },
   { start := ⟨14, 20⟩, stop := ⟨14, 24⟩, severity := .error,
     message := "unknown identifier 'oops'" }]
 
-/-- The sample's canned goals (`n : Nat ⊢ n + 0 = n`, with spans). -/
+/-- The canned goals of the sample (`n : Nat ⊢ n + 0 = n`, with spans). -/
 def sampleGoals : UIGoals := { goals := #[{
   hyps :=
     #[{ names := #["n"], type := "Nat",
@@ -80,8 +81,8 @@ def sampleGoals : UIGoals := { goals := #[{
     #[#[{ start := 0, stop := 1, kind := "local" }, { start := 4, stop := 5, kind := "literal" },
                    { start := 8, stop := 9, kind := "local" }]] }] }
 
-/-- Draw the theme designer into the editor's area. `drawRow` (`View.drawEditorRow`) is not used:
-the preview is the scene's own frame from the cache. -/
+/-- Draws the theme designer into the area of the editor. It does not use `drawRow`
+(`View.drawEditorRow`), because the preview is the own frame of the scene from the cache. -/
 def draw (scr : Screen) (s : State) (l : Layout)
     (_drawRow : Screen → State → Layout → Nat → Screen) : Screen := Id.run do
   let th := s.theme
@@ -103,17 +104,24 @@ def draw (scr : Screen) (s : State) (l : Layout)
     scr := p.draw s.cur.themeEd.flagsCol scr th r.x r.y r.w r.h
   return scr
 
-/-- GUI: the picker's rounded outline. -/
+/-- GUI: the rounded outline of the picker. -/
 def decos (s : State) (l : Layout) : Array Deco :=
   match pickerRect s l with
   | some r =>
     if r.isEmpty then #[] else #[.box r.x r.y r.w r.h s.theme.borderLine s.theme.radiusPx .all]
   | none => #[]
 
-/-- Whether the cell is a click target of the designer (the GUI's pointing hand): the picker's
-controls, a toolbar button, a page pill, a selectable row, a place of the preview with a slot to
-select, a seed chip. With pixel chrome the pointer's point (`hoverPt`) decides where the cell does
-not: the place of the composed preview, and the row of the list scrolled by part of a row. -/
+/-- The cell is a click target of the designer (the pointing hand of the GUI). These are the
+targets:
+
+* the controls of the picker;
+* a toolbar button or a page pill;
+* a row that can be selected;
+* a place of the preview with a slot to select;
+* a seed chip.
+
+With pixel chrome, the point of the pointer (`hoverPt`) decides where the cell does not. That is,
+the place of the composed preview, and the row of the list scrolled by part of a row. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   if s.cur.kind != .themeEditor || s.overlay.isSome then false else
   let l := layout s
