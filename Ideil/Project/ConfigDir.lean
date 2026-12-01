@@ -151,8 +151,8 @@ def canonical (p : String) : IO String := do
 
 /-- The canonical spelling of a path that possibly does not exist yet. It is absolute (a relative
 `p` is taken from the current directory). Each symbolic link is resolved (`realpath(3)`), so
-`/tmp/x` and `/private/tmp/x` are one path. For a path that does not exist (a new file not saved),
-the result is the real path of its nearest existing ancestor followed by the rest. Thus the spelling
+`/tmp/x` and `/private/tmp/x` are one path. A path that does not exist (a new file not saved) gets
+the real path of its nearest existing ancestor, followed by the rest. Thus the spelling
 of a folder is a prefix of that of its new files, independent of which spelling named them. This
 is the one spelling for the trust records (`Ideil.Project.Trust.canonical`). -/
 def canonicalPath (p : System.FilePath) : IO String := do
