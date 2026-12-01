@@ -253,7 +253,8 @@ rules of the system decide how:
   A build that the user starts runs at the normal priority, as a build typed in a terminal does.
   The user starts a build with F7, Build, Blueprint: Build, Rebuild (force), or Build and Serve.
   IDEiL also starts builds itself. These are a blueprint rebuild on save or when you open a stale
-  site, and the builds of the Library and of the code site. IDEiL starts these with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`,
+  site, and the builds of the Library and of the code site. IDEiL starts these with a utility clamp
+  ({name}`Ideil.Rt.IO.SpawnQos`,
   {name}`Ideil.Project.buildQos`), and each process that they start inherits the clamp.
 
   A clamp is the only class that a spawn can set. It can lower a child, but never raise it. Thus
@@ -288,7 +289,8 @@ VS Code has a task-level `EXC_CRASH` handler (Crashpad). Children inherit it acr
 Thus a child that aborts, for example a worker on a runaway recursion, can leave a memory dump of
 up to 2 GiB.
 
-When {name}`Ideil.Rt.IO.spawnUngated` finds such a handler on its own task ({file}`c/ideil_spawn.c`),
+When {name}`Ideil.Rt.IO.spawnUngated` finds such a handler on its own task
+({file}`c/ideil_spawn.c`),
 it resets the crash, resource and guard exception ports of the child. The crash then goes to the
 small report of the system. When you start IDEiL from Finder or the Dock, there is no such handler
 and nothing changes. The test suites do the same for their full process tree with
@@ -317,7 +319,8 @@ other parts are Lean:
   stream is an empty read, or the `EIO` that a master reports after the last slave descriptor
   closes.
 * {name}`Ideil.Rt.Pty.busy` tells if a program other than the shell holds the terminal. This is
-  true if the foreground process group is not the group of the shell. If so, the editor asks before it
+  true if the foreground process group is not the group of the shell. If so, the editor asks before
+  it
   quits.
 * {name}`Ideil.Rt.Pty.close` closes the master (a `SIGHUP` to the session) and waits for a grace
   period. Then it sends `SIGKILL` and reaps the child.

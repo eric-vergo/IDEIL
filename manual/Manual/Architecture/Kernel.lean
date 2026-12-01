@@ -147,7 +147,8 @@ engine lists the items from the same document version ({name}`Ideil.Engine.Embed
   command added
 * an `example`, read from the information tree of Lean for each command
   ({name}`Ideil.Engine.Embedded.foundOf`). The tree records each command that Lean elaborated,
-  with its syntax. Thus the engine finds an `example` written in the file. It also finds an `example` under
+  with its syntax. Thus the engine finds an `example` written in the file. It also finds an
+  `example` under
   `#guard_msgs in`, from a macro, or from `elabCommand` in `run_cmd` or in an `elab` command.
 * a declaration that Lean elaborated whose constant did not stay in the environment
 * a command whose tree is missing, which is not seen.
@@ -167,7 +168,8 @@ tag := "arch-kernel-pins"
 The folder that holds the checker is the `bin` of the toolchain. {name}`Ideil.Rt.sysroot` finds it,
 `LEAN_SYSROOT` can name a different one, and in the test build {env}`IDEIL_TOOLCHAIN` can. IDEiL
 takes a verdict only from the program with which it was built. {api}`Ideil.Kernel.CheckerPins`
-records the size and SHA-256 of `con-leche` while IDEiL is compiled ({name}`Ideil.Kernel.checkerPins`).
+records the size and SHA-256 of `con-leche` while IDEiL is compiled
+({name}`Ideil.Kernel.checkerPins`).
 
 {name}`Ideil.Kernel.Verify.stageChecker` reads the program one time and compares those bytes with
 the record ({name}`Ideil.Kernel.Verify.pinMismatch?`). It writes the same bytes into the private

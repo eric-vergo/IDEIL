@@ -25,7 +25,8 @@ stop the window.
 
 Thus the engine gives a guarantee that the backtracking engines of most languages do not give. The
 guarantee is this: *for each pattern, the time to search a line is bounded by the length of the
-line times the size of the pattern*. The engine also reads the syntax that users of VS Code type, with the same match
+line times the size of the pattern*. The engine also reads the syntax that users of VS Code type,
+with the same match
 preference. Thus a pattern finds in IDEiL what it finds in VS Code.
 
 # Syntax

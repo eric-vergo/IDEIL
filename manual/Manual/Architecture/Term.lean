@@ -295,7 +295,8 @@ Thus the one key that a split answer can still make is that Esc. The window clos
 attributes answer or after {name}`Ideil.Term.ColorQuery.limitMs`. The shell then gives the answers
 to the state as an {name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message. Later answers
 change nothing. Assume that you quit while the attributes answer is not in. Then IDEiL reads the
-input for the remaining part of the window before it leaves raw mode. Thus no answer gets to the shell after
+input for the remaining part of the window before it leaves raw mode. Thus no answer gets to the
+shell after
 IDEiL exits.
 
 ```lean (name := termInputEx)
@@ -339,8 +340,9 @@ these items:
   keys and bracketed paste. They are also the alternate screen, mouse and focus reporting, and the
   shape and visibility of the cursor.
 * the title, scroll regions and tab stops
-* the replies that the program asked for (cursor position and device attributes). The owner
-  collects them with {name}`Ideil.Term.Vt.VtScreen.takeReplies` and writes them back to the pty.
+* the replies that the program asked for (cursor position and device attributes).
+  Then the owner collects them with {name}`Ideil.Term.Vt.VtScreen.takeReplies` and writes them
+  back to the pty.
 
 The parser is a byte-level state machine. Its state is in the screen value, and this includes a
 partial UTF-8 sequence. Thus the boundaries of chunks are never important. An escape sequence or a
@@ -436,12 +438,14 @@ The unit suite checks these items:
 The emulator tests use fixtures in {file}`tests/fixtures/vt/`. Each fixture is raw program output
 and the screen that it must give. Some fixtures are hand-written for the most important semantics.
 These are scroll regions, the alternate screen, deferred wrap, insert mode and device-status
-replies. They are also colon-separated colors, and OSC split across reads. Other fixtures are recordings of real programs
+replies. They are also colon-separated colors, and OSC split across reads. Other fixtures are
+recordings of real programs
 (`ls -G`, `git log`, `zsh`, `vim`). Their expected screens come from the `pyte` terminal model.
 {file}`scripts/gen-vt-fixtures.py` writes them. It uses the recordings in the repository again, so
 the fixtures are deterministic.
 
-A round trip tests the key encoder. IDEiL encodes each key with each combination of modifiers, in the
+A round trip tests the key encoder. IDEiL encodes each key with each combination of modifiers, in
+the
 two cursor-key modes. The decoder must read the bytes back as the same key. The pty suite
 ({file}`tests/pty/`) then runs the real terminal editor through a pseudo-terminal, and this tests
 the layer from end to end.

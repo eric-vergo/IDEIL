@@ -107,7 +107,8 @@ stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it respon
     the status bar, a one-shot note.
   * {name}`Ideil.Engine.Engine.diagnostics`: the latest diagnostics, which can be partial while the
     engine is busy.
-* *Finished is said, never inferred.* {name Ideil.Engine.EngineStatus.finished}`EngineStatus.finished`
+* *Finished is said, never inferred.*
+  {name Ideil.Engine.EngineStatus.finished}`EngineStatus.finished`
   is the version whose check the running engine states as finished:
   * The embedded engine states it at the end of a reporter that walked the full tree of that
     version.
@@ -175,7 +176,8 @@ Elaboration is asynchronous (`Elab.async`), as in the language server and in `le
 kernel checks run as tasks on all cores. Thus the snapshot tree gets children whose messages
 arrive out of source order. The engine sorts the diagnostics by position before anyone reads them.
 `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. A version that uses the header again
-reports the messages of the header again ({name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain`).
+reports the messages of the header again
+({name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain`).
 Thus the warning of a deprecated import stays after an edit below the header.
 
 {file}`scripts/elab-parity.sh` measures the elaboration of a file against `lean`, run as the
@@ -305,7 +307,8 @@ blueprint chapter.
 
 A project can have precompiled libraries. This is so if a lakefile of the workspace sets
 `precompileModules` to on or declares an `extern_lib`. It is also so if the answer for a file
-listed shared libraries or plugins. Such a project starts a later file from the record only when the engine
+listed shared libraries or plugins. Such a project starts a later file from the record only when the
+engine
 cannot load plugins. In that case, a file elaborates the same way with or without its own answer.
 An engine that loads plugins uses the full lookup for the files of such a project. A quick start
 does not have the plugins and, for a blueprint chapter, the Lake options of the library. It then
@@ -314,8 +317,10 @@ chapters that it restarts. This was measured on the Rokicki blueprint: the resta
 chapter more than the quick start saves on a math file.
 
 The Lake runs of the lookup use four threads ({name}`Ideil.Project.lookupThreads`), unless
-`LEAN_NUM_THREADS` is set. Assume one thread for each core, on an import graph of the size of Mathlib.
-Then the up-to-date check of Lake can use tens of seconds of system time. This time goes to the locks of
+`LEAN_NUM_THREADS` is set. Assume one thread for each core, on an import graph of the size of
+Mathlib.
+Then the up-to-date check of Lake can use tens of seconds of system time. This time goes to the
+locks of
 the kernel on file metadata, when other programs use the disk at the same time.
 
 The record and the answers for each file are only in the process of the app. Their key is the
@@ -575,7 +580,8 @@ The pool only decides. The engine bridge does its decisions
   ({name}`Ideil.Engine.Pool.levelChanges`).
 * After a Lake build, a hidden member whose imports failed is marked to restart. Such a member has
   an error on the first line, or the import warning of the project. It restarts when its tab is
-  shown again ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`;
+  shown again
+  ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`;
   the saved view state holds `restartAt`).
 * When you go back to a checked tab, the kernel marks of the declaration statuses come back with
   the view state, without a new check
@@ -695,7 +701,8 @@ A kept tab always shows the results of its own text. The pool keeps this with th
     {name Ideil.Project.settingsScan}`Project.settingsScan` lists. These files are
     {file}`lean-toolchain`, the lakefiles and the manifest of the folder of the workspace. They are
     also these files of each package that Lake has on local disk for the workspace: a path
-    dependency, or a clone under `.lake/packages`. The scan reads at most 64 folders, downloads nothing, and does not run Lake.
+    dependency, or a clone under `.lake/packages`. The scan reads at most 64 folders, downloads
+    nothing, and does not run Lake.
   * IDEiL keeps the answers of Lake in its cache under the stamps of that same list
     ({name Ideil.Project.stampOf}`Project.stampOf`). Restart Engine forgets them and creates a new
     engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`).
@@ -754,7 +761,8 @@ comes from the {file}`lean-toolchain` of the project:
 * A toolchain that the {file}`lean-toolchain` of the project names but that is not installed
   (`missing`). The same route applies to a {file}`lean-toolchain` that is empty, malformed or not
   read. The server is the `lean` of IDEiL, started in `/` outside the project
-  ({name}`Ideil.Project.serverCwd`), with a warning ({name}`Ideil.Project.missingWarning`). The server does not find imports from the project, and
+  ({name}`Ideil.Project.serverCwd`), with a warning ({name}`Ideil.Project.missingWarning`). The
+  server does not find imports from the project, and
   nothing of the project is built.
 * No {file}`lean-toolchain`, and elan names no toolchain for the folder or names one that is not
   installed (`unresolved`): nothing starts, and no build runs ({name}`Ideil.Project.noEngineWhy?`).
@@ -884,7 +892,8 @@ of each message about what the external engine cannot answer
 engines of IDEiL have.
 
 The engine is also hardened against a worker that stops. The state of each document tells if its
-worker runs, is probed, or was stopped by a crash ({name Ideil.Engine.External.Stop}`External.Stop`).
+worker runs, is probed, or was stopped by a crash
+({name Ideil.Engine.External.Stop}`External.Stop`).
 The server reports a stopped file worker in one of these ways
 ({name}`Ideil.Engine.External.reportStopped`):
 
@@ -1098,7 +1107,8 @@ worker.
 
 `ideil-engine-test` ({file}`LeanTests/Engine.lean`) covers the pure parts that use `Lean.*`. These
 are message tags, declaration classification, the JSON round trips of the protocol, `WireTokens`
-and `importKey`. They are also goal spans and the decisions of the watchdog. {file}`LeanTests/EngineClient.lean`
+and `importKey`. They are also goal spans and the decisions of the watchdog.
+{file}`LeanTests/EngineClient.lean`
 tests the client core, and what each out-of-process engine puts on the wire, against scripted fake
 children.
 
@@ -1164,8 +1174,8 @@ The toolchain rules have their own lanes:
 * `ideil-engine-test --project-toolchain` checks the {file}`lean-toolchain` of the project in the
   short forms and channels of elan, and the control files that are refused.
 * The engine suite fails when the toolchain of the suite itself is not installed.
-* `ideil-engine-test --worker-stop` (`LeanTests/WorkerStop.lean`) tests the stopped documents of a
-  fake server and a server that stops to read. It also tests the memory from the process table,
+* `ideil-engine-test --worker-stop` ({file}`LeanTests/WorkerStop.lean`) tests the stopped documents
+  of a fake server and a server that stops to read. It also tests the memory from the process table,
   and the server of IDEiL on a missing toolchain.
 * `--external-routes DIR DIR` (lane `beam436`) checks that each tab shows the route, check item and
   banner of its own project.

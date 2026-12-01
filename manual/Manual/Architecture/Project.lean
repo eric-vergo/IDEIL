@@ -433,7 +433,8 @@ finished (`answerWake`). Thus the next frame draws the answer.
 tag := "arch-project-git"
 %%%
 
-{api}`Ideil.Project.Git` runs `git` in the tree root with a timeout of five seconds, on a job thread.
+{api}`Ideil.Project.Git` runs `git` in the tree root with a timeout of five seconds, on a job
+thread.
 It has these calls:
 
 * {name}`Ideil.Project.Git.status`: the branch and the marked paths, from
@@ -543,7 +544,8 @@ The subject of a check is the directory whose code can run:
   parents of the real path).
 
 Trust is on by default ({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own
-store. The scratch home of each suite ({file}`scripts/home-isolate.sh`, {file}`scripts/home_isolate.py`)
+store. The scratch home of each suite ({file}`scripts/home-isolate.sh`,
+{file}`scripts/home_isolate.py`)
 holds a trust file that names the fixture roots (`/tmp`, `$TMPDIR` and the checkout). The suites
 export it as {env}`IDEIL_TRUST` to each launch. The Lean test mains set
 {name}`Ideil.Project.Trust.override` to such a file. The tests of trust itself name an empty file.
@@ -552,7 +554,8 @@ that set-up.
 
 A type holds the decision. A process that runs the code of a folder, and code loaded into a process
 of IDEiL, start only through {api}`Ideil.Rt.Permit` ({name}`Ideil.Rt.Permit.spawn`,
-{name}`Ideil.Rt.Permit.run`, {name}`Ideil.Rt.Permit.loadDynlib`, {name}`Ideil.Rt.Permit.loadPlugin`).
+{name}`Ideil.Rt.Permit.run`, {name}`Ideil.Rt.Permit.loadDynlib`,
+{name}`Ideil.Rt.Permit.loadPlugin`).
 Each takes a {name}`Ideil.Rt.Permit`. The constructor of this value is private to that module, and
 only {name}`Ideil.Rt.Permit.ask` makes one. It asks the one trust decision of the process
 ({name}`Ideil.Project.Trust.decide`). The program installs this decision one time when it starts,
@@ -740,7 +743,8 @@ to its own temporary name next to it (`<file>.<pid>-<n>.tmp`, mode 0600, never t
 flushes it to the disk ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`) and renames it over the
 file. Thus no other reader and no crash ever sees half a file. Writes are serialized in the
 process ({name Ideil.Project.ConfigDir.writeLock}`ConfigDir.writeLock`). IDEiL removes the
-temporary files of processes that are gone ({name Ideil.Project.ConfigDir.sweepTemps}`ConfigDir.sweepTemps`).
+temporary files of processes that are gone
+({name Ideil.Project.ConfigDir.sweepTemps}`ConfigDir.sweepTemps`).
 IDEiL writes a settings file that is a symbolic link through the link, so that dotfile managers
 continue to work. A file that IDEiL cannot read gives `none`, and the defaults apply. IDEiL moves a
 session file that it cannot parse aside to `.bad`, and does not write over it.
@@ -759,7 +763,8 @@ session file). The names must not change, because they name the files of existin
 *Recovery copies* of unsaved buffers are also in the settings folder, in `recover/`, never next to
 the file of the user. {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit
 FNV-1a hash of its canonical path and its file name. This is a fixed function. Thus a later IDEiL
-finds the copies of an earlier one, and the next open of the file finds its copy. Two copies have the
+finds the copies of an earlier one, and the next open of the file finds its copy. Two copies have
+the
 name of the workspace root and of the tab, never of the text: the copy of a tab that was never
 saved, and the copy of the scratchpad ({name}`Ideil.Project.Recovery.untitledName`,
 {name}`Ideil.Project.Recovery.scratchName`).
@@ -815,13 +820,15 @@ tag := "arch-project-tests"
 
 The tests of the project services are at three levels:
 
-* The pure parts are unit tests ({file}`LeanTests/Unit.lean`, and {file}`LeanTests/SharedHelpers.lean`
+* The pure parts are unit tests ({file}`LeanTests/Unit.lean`, and
+  {file}`LeanTests/SharedHelpers.lean`
   for the settings plumbing). These parts are the parse of build output, the ignore rules, the
   rules of each settings file, the output of `setup-file`, and the parse of manifests and
   lakefiles.
 * The parts that touch the disk run against temporary directories. These are search and replace
   in the project with CRLF files and files without a final newline. They are also the tree and its
-  ignore rules, and the settings files with their overrides. Each test executable sets the `disabled` flags of
+  ignore rules, and the settings files with their overrides. Each test executable sets the
+  `disabled` flags of
   the settings files, so that it never reads the files of the user.
 * The pty suite tests the parts that run Lake and git from end to end, on fixture projects
   (`tests/fixtures/lakeproj`). With `IDEIL_MATHLIB_DIR`, it also tests them on a Mathlib project.

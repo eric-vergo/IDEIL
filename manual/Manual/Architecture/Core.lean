@@ -129,8 +129,10 @@ The operations are in three groups:
   * {name}`Ideil.Core.Buffer.wordAt`: the run of word or symbol characters around a column.
   * `selectAll`.
 
-Each function returns a new buffer. In compiled code, the reference count of a buffer that is used only
-one time shows that its array is not shared. Thus Lean updates that buffer in place. Thus when you type
+Each function returns a new buffer. In compiled code, the reference count of a buffer that is used
+only
+one time shows that its array is not shared. Thus Lean updates that buffer in place. Thus when you
+type
 into a long file, Lean does not copy the file. If something still references the old buffer, the
 first edit copies the array of line pointers one time. The line strings themselves are shared.
 
@@ -165,7 +167,8 @@ A *word* has three meanings in IDEiL, each on purpose:
 
 * Word motions and `wordAt` use {name}`Ideil.Core.Buffer.isWordChar`. A word character is an ASCII
   letter or digit, or one of `_ ' ! ?`. A non-ASCII character is also a word character, if it is
-  not white space and not in a short list of operators (`→ ∀ λ ⟨ ⊢ ∧ …`). Thus `h₁`, `α'` and `é` are words.
+  not white space and not in a short list of operators (`→ ∀ λ ⟨ ⊢ ∧ …`). Thus `h₁`, `α'` and `é`
+  are words.
 * Whole-word search uses {name}`Ideil.Core.isIdentChar`. This rule follows the identifiers of Lean
   more strictly (no Latin-1 letters, no `λ Π Σ`).
 * Syntax highlighting uses the rule of the lexer, which is exactly the rule of Lean

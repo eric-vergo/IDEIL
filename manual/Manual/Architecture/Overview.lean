@@ -168,7 +168,8 @@ of the user interface have no runtime, engine or file system in them. The right 
 IDEiL meets the operating system and the elaborator.
 
 The project services can use both columns. The reason is that they read and write the formats of
-the user interface: settings, sessions, themes, the hits of the search. The shell loop on top connects the
+the user interface: settings, sessions, themes, the hits of the search. The shell loop on top
+connects the
 reducer to the project services. The table of layers is {file}`scripts/layers.txt`, and the gate
 is {file}`scripts/layer-check.sh`, a stage of the QA suite. The gate fails on these items:
 
@@ -204,8 +205,10 @@ The user interface never does an effect. All of its behavior is one function,
 of a background job is an {name}`Ideil.Term.Event`. The function `update` changes the current
 {name}`Ideil.UI.State` and the event into the next state and a list of {name}`Ideil.UI.Cmd`
 values. Examples of commands are save, quit, put this on the clipboard, open this file, start a
-build, and run this asynchronous job. Examples of an asynchronous job ({name}`Ideil.UI.AppJob`) are a
-directory list, a search of the project, a git call, a site to serve and a session to load. A thin *shell* does the commands. The answer of a job comes back as one more event
+build, and run this asynchronous job. Examples of an asynchronous job
+({name}`Ideil.UI.AppJob`) are a directory list, a search of the project, a git call, a site to
+serve and a session to load. A thin
+*shell* does the commands. The answer of a job comes back as one more event
 ({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`). All other messages from
 the outside world also come back as events.
 
