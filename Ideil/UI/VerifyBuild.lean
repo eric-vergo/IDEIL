@@ -7,27 +7,38 @@ import Ideil.Term.Screen
 /-!
 # Verify This Build: the report and its text
 
-The types and the text of **Help: Verify This Build**, at the bottom of the UI core so that
-`AppMsg`, `AppJob` and `State` can name them. The check itself (reading the app's two build
-manifests, hashing its files) is the shell's, `Ideil.Project.BuildVerify`; the reducer's side (the
-dialog, its progress and Cancel) is `Ideil/UI/RunVerify.lean`; `ideil --verify-build` prints the
-same text (`Report.text`).
+The types and the text of **Help: Verify This Build**. They are at the bottom of the UI core, so
+that `AppMsg`, `AppJob` and `State` can name them.
 
-A report has one `Group` per kind of file, in this order: the source the app ships, the build
-record (`BUILD-INPUTS.json`), the programs, the other files, the manual, the terminal editor beside
-the app and the signature. Each group says whether it matches, how many files it covers and, when
-it differs, its first problem (a path and what is wrong with it); `Report.text` lists every
-problem.
+* The shell does the check itself (it reads the two build manifests of the app, and hashes its
+  files): `Ideil.Project.BuildVerify`.
+* The reducer side (the dialog, its progress and Cancel) is `Ideil/UI/RunVerify.lean`.
+* `ideil --verify-build` prints the same text (`Report.text`).
 
-What the check can show is said in the report (`scopeLine`): damage, and changes by anyone who
-does not sign the app again; not a change by someone who can sign it again, since the signature is
-ad hoc. The printed form is safe for a terminal: every character of `Report.text` goes through the
-terminal UI's rule (`Ideil.Term.Screen.safeChar`), so a file name the app holds cannot send a
+A report has one `Group` for each kind of file, in this order:
+
+1. the source that the app includes;
+2. the build record (`BUILD-INPUTS.json`);
+3. the programs;
+4. the other files;
+5. the manual;
+6. the terminal editor next to the app;
+7. the signature.
+
+Each group tells if it matches, how many files it covers, and, when it is different, its first
+problem (a path and what is wrong with it). `Report.text` lists each problem.
+
+The report says what the check can show (`scopeLine`): damage, and changes by anyone who does not
+sign the app again. It cannot show a change by someone who can sign the app again, because the
+signature is ad hoc.
+
+The printed form is safe for a terminal. Each character of `Report.text` goes through the rule of
+the terminal UI (`Ideil.Term.Screen.safeChar`). Thus a file name that the app holds cannot send a
 control sequence (`safeLine`).
 
-The Lean toolchain's runtime libraries are not part of the app: the engine checks them against the
-hashes recorded at build time when it starts (`Ideil.Engine.SharedRuntime`), and the report says
-so in one line (`runtimeLine`).
+The runtime libraries of the Lean toolchain are not part of the app. The engine checks them against
+the hashes recorded at build time, when it starts (`Ideil.Engine.SharedRuntime`). The report says so
+in one line (`runtimeLine`).
 -/
 
 namespace Ideil.UI.VerifyBuild
@@ -40,7 +51,7 @@ inductive Verdict where
   | differs
   /-- Not in this app (no manual, no terminal editor beside it): nothing to check. -/
   | absent
-  /-- Could not be checked here (no `codesign` on this system). -/
+  /-- IDEiL cannot check it here (there is no `codesign` on this system). -/
   | notChecked
 deriving Repr, BEq, Inhabited
 
@@ -61,14 +72,15 @@ structure Group where
   detail : String
   /-- Its problems, each `<path>: <what is wrong>`, in path order (at most `maxProblems`). -/
   problems : Array String := #[]
-  /-- How many problems there were (may exceed `problems.size`). -/
+  /-- How many problems there were (it is possible that this is more than `problems.size`). -/
   count : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- The problems a group keeps by name; the rest are counted. -/
+/-- The problems that a group keeps by name. It counts the others. -/
 def maxProblems : Nat := 200
 
-/-- Add problem `p` to `g` (kept when there is room, always counted); the group then differs. -/
+/-- Adds problem `p` to `g` (kept when there is room, and always counted). The group is then
+different. -/
 def Group.add (g : Group) (p : String) : Group :=
   { g with verdict := .differs, count := g.count + 1,
            problems := if g.problems.size < maxProblems then g.problems.push p else g.problems }
@@ -81,13 +93,13 @@ structure Report where
   identity : String := ""
   /-- The groups, in report order. -/
   groups : Array Group := #[]
-  /-- Why nothing could be checked (no app, a damaged manifest), when that is so. -/
+  /-- Why IDEiL checked nothing (no app, a damaged manifest), when that is so. -/
   error? : Option String := none
   /-- The check was cancelled before it ended. -/
   cancelled : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- How far a running check is: files and bytes done of those to hash. -/
+/-- The progress of a running check: the files and bytes done, of those to hash. -/
 structure Progress where
   /-- Files hashed so far. -/
   done : Nat := 0
@@ -97,15 +109,17 @@ structure Progress where
   bytesDone : Nat := 0
   /-- Bytes to hash (as the manifest records them). -/
   bytesTotal : Nat := 0
-  /-- What is being checked now (`the files`, `the signature`). -/
+  /-- What IDEiL checks now (`the files`, `the signature`). -/
   phase : String := "the files"
 deriving Repr, BEq, Inhabited
 
-/-- The reducer's record of the check: the id of the last one started, and whether it runs. -/
+/-- The record of the reducer for the check: the id of the last check that started, and `true` if it
+runs. -/
 structure RunState where
-  /-- The last check's id (each start takes the next one; answers of an older id are dropped). -/
+  /-- The id of the last check. Each start takes the next id, and the answers of an older id are
+  removed. -/
   run : Nat := 0
-  /-- Whether that check is still running. -/
+  /-- That check still runs. -/
   active : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -121,9 +135,10 @@ def scopeLine : String :=
   "It finds damage and any change made without signing again; the signature is ad hoc, so \
   someone who can change the app and sign it again can make it match."
 
-/-- `l` as the terminal UI shows it (`Ideil.Term.Screen.safeChar` for every character): no
-control character (C0, DEL, C1), no bidirectional or invisible character, so a printed line cannot
-move the cursor, retitle the terminal, clear the screen or reorder what follows. -/
+/-- `l` as the terminal UI shows it (`Ideil.Term.Screen.safeChar` for each character). It has no
+control character (C0, DEL, C1), and no bidirectional or invisible character. Thus a printed line
+cannot move the cursor, change the title of the terminal, clear the screen or change the order of
+what follows. -/
 def safeLine (l : String) : String := l.map Ideil.Term.Screen.safeChar
 
 /-- Where the manual says more (the toolchain check included). -/
@@ -144,11 +159,12 @@ def files (n : Nat) : String := s!"{commas n} file{if n == 1 then "" else "s"}"
 /-- Bytes as whole megabytes (10⁶ bytes), at least `0 MB`. -/
 def mb (b : Nat) : String := s!"{commas (b / 1000000)} MB"
 
-/-- `p` cut to at most `w` characters, keeping its end (the file name) after a leading `…`. -/
+/-- `p` cut to at most `w` characters. It keeps its end (the file name), after a `…` at the start.
+-/
 def clip (p : String) (w : Nat) : String :=
   if p.length ≤ w then p else "…" ++ (p.drop (p.length - (w - min w 1))).toString
 
-/-- `s` cut to at most `w` characters, keeping its start, with a trailing `…` when cut. -/
+/-- `s` cut to at most `w` characters. It keeps its start, with a `…` at the end when it is cut. -/
 def clipEnd (s : String) (w : Nat) : String :=
   if s.length ≤ w then s else (s.take (w - min w 1)).toString ++ "…"
 
@@ -170,15 +186,15 @@ namespace Report
 /-- Every problem of every group. -/
 def problemCount (r : Report) : Nat := r.groups.foldl (· + ·.count) 0
 
-/-- Whether the check ran to its end and found nothing wrong. -/
+/-- The check ran to its end, and found nothing wrong. -/
 def ok (r : Report) : Bool := r.error?.isNone && !r.cancelled && r.problemCount == 0
 
-/-- The names of the groups that could not be checked here (`Verdict.notChecked`). -/
+/-- The names of the groups that IDEiL cannot check here (`Verdict.notChecked`). -/
 def unchecked (r : Report) : Array String :=
   (r.groups.filter (·.verdict == .notChecked)).map (·.name)
 
-/-- The report's first line: the verdict. A match with groups that could not be checked here
-names them: "matches" is never said of what was not checked. -/
+/-- The first line of the report: the verdict. A match with groups that IDEiL cannot check here
+names those groups. IDEiL never says "matches" of what it did not check. -/
 def headline (r : Report) : String :=
   if r.cancelled then "Verify This Build was cancelled; nothing was concluded."
   else match r.error? with
@@ -213,8 +229,9 @@ def groupLine (g : Group) : String :=
 stops, `Dialog.stops`). -/
 def groupStops : Array Nat := #[16, 28]
 
-/-- The dialog's body, each line at most `w` characters: the verdict, the identity, one line per
-group (and under a group that differs, its first problem), the runtime line, where to read more. -/
+/-- The body of the dialog, each line at most `w` characters: the verdict, the identity, one line
+for each group (and under a group that is different, its first problem), the runtime line, and where
+to read more. -/
 def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
   let mut out := wrap r.headline w
   if !r.identity.isEmpty then out := out ++ wrap s!"Identity: {r.identity}" w
@@ -227,9 +244,10 @@ def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
         out := out.push ("  first: " ++ clip s!"{p}{more}" (w - min w 9))
   return out.push "" ++ wrap scopeLine w ++ wrap runtimeLine w ++ wrap manualLine w
 
-/-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, every
-group with every problem it kept, what a match shows and the runtime line; every line safe for a
-terminal (`safeLine`: the paths, the app's path and the identity come from outside). -/
+/-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, each
+group with each problem that it kept, what a match shows, and the runtime line. Each line is safe
+for a terminal (`safeLine`), because the paths, the path of the app and the identity come from
+outside. -/
 def text (r : Report) : String := Id.run do
   let mut out := #[r.headline]
   if !r.app.isEmpty then out := out.push s!"App: {r.app}"
@@ -245,7 +263,7 @@ def text (r : Report) : String := Id.run do
 
 end Report
 
-/-- The dialog's body while the check runs, each line at most `w` characters. -/
+/-- The body of the dialog when the check runs, each line at most `w` characters. -/
 def Progress.lines (p : Progress) (w : Nat := 76) : Array String :=
   #["Checking this app against its build manifests…",
     if p.total == 0 then "Reading the build manifests…"

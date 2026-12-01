@@ -11,23 +11,25 @@ import Ideil.UI.ThemeCheck.Depth
 /-!
 # Reducer
 
-`update` is pure: it maps an event to a new state plus commands for the IO shell
-(`Ideil.UI.App`). It can be tested without a terminal. `updateKey` is the key-only entry (and
-what the older tests drive); both go through `keyEvent`.
+`update` is pure. It maps an event to a new state, plus commands for the IO shell (`Ideil.UI.App`).
+It can be tested without a terminal. `updateKey` is the entry for keys only (some tests drive it).
+Both go through `keyEvent`.
 
-Key dispatch (`keyEvent`), in order:
-1. an open dialog takes every key, before the modes;
-2. the modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`);
-3. `dispatchKey`: an open overlay (quick pick, context menu); else the focused terminal
-   (`termKey`), the focused scratchpad's input (`scratchKey`), the completion popup and hover box
-   (`navPopupKey`), the find bar while it has the focus;
-4. `commandKey`: a pending `Ctrl-K` chord; the special tabs' keys (theme editor, image, Markdown
-   preview, Welcome); the macOS GUI's text keys (`macTextKey`); `KeyMap.lookup` for the focused
-   pane → `Command.run`;
-5. `modKey` (Shift-selection, Alt-1..9);
-6. the text-editing keys (`baseKey`: `normalKey`, or the focused pane's keys). An unbound
-   Alt+char is replayed as Esc then the char (what a terminal sends for it).
-The building blocks live in `Ideil/UI/Reduce.lean`.
+The key dispatch (`keyEvent`), in order:
+
+1. An open dialog takes each key, before the modes.
+2. The modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`).
+3. `dispatchKey`: an open overlay (quick pick, context menu). Otherwise, the focused terminal
+   (`termKey`), the input of the focused scratchpad (`scratchKey`), the completion popup and hover
+   box (`navPopupKey`), and the find bar when it has the focus.
+4. `commandKey`: a pending `Ctrl-K` chord; the keys of the special tabs (theme editor, image,
+   Markdown preview, Welcome); the text keys of the macOS GUI (`macTextKey`); `KeyMap.lookup` for
+   the focused pane → `Command.run`.
+5. `modKey` (Shift-selection, Alt-1..9).
+6. The text-editing keys (`baseKey`: `normalKey`, or the keys of the focused pane). An unbound
+   Alt+char is replayed as Esc and then the char (what a terminal sends for it).
+
+The building blocks are in `Ideil/UI/Reduce.lean`.
 -/
 
 namespace Ideil.UI
@@ -36,7 +38,7 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- Text-editing keys for the focused pane. -/
+/-- The text-editing keys for the focused pane. -/
 def baseKey (s : State) (k : Key) : State × Array Cmd :=
   -- Esc closes a diff tab (read-only, never dirty: no prompt)
   if s.focus == .editor then
@@ -63,7 +65,7 @@ def restorePreview (s : State) (q : QuickPickState) : State :=
   | some o => if s.buf.cur == o then s else (s.setBuf (s.buf.setCursor o)).setAnchor none
   | none => s
 
-/-- Show the go-to-line target while typing (`:` in quick open, or Ctrl-G). -/
+/-- Shows the go-to-line target when the user types (`:` in quick open, or Ctrl-G). -/
 def previewLine (s : State) (q : QuickPickState) : State :=
   if q.previewOrigin?.isNone then s else
   match q.effMode, q.lineTarget? with
@@ -108,12 +110,16 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
        #[])
     | _ => (s0.restorePreview q, #[])
 
-/-- Keys while a quick pick is open: typing filters (and switches mode on Ctrl-P's `>`, `@`,
-`:` prefixes), Up/Down/PgUp/PgDn select, Enter accepts, Esc closes (restoring a go-to-line
-preview), F1 toggles the palette, Ctrl-Q still quits. Other keys are ignored. The query is the
-text as typed: no Unicode abbreviations (they expand in the editor only, as in VS Code). Enter in
-Go to File while the workspace scan is still running and nothing matches yet waits for the scan
-(`QuickPickState.acceptOnScan`, `scanArrived`). -/
+/-- The keys when a quick pick is open. Other keys are ignored.
+
+* Typed text filters (and switches the mode on the `>`, `@` and `:` prefixes of Ctrl-P).
+* Up, Down, PgUp and PgDn select, and Enter accepts.
+* Esc closes (and puts back a go-to-line preview).
+* F1 toggles the palette, and Ctrl-Q still quits.
+
+The query is the text as typed, with no Unicode abbreviations (they expand only in the editor, as in
+VS Code). Enter in Go to File, when the workspace scan still runs and nothing matches yet, waits for
+the scan (`QuickPickState.acceptOnScan`, `scanArrived`). -/
 def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
   let rows := q.itemRows s.rows
   let put (q : QuickPickState) : State × Array Cmd :=
@@ -162,9 +168,9 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
   | .ctrl 'v' => (s, #[.requestPaste])
   | _ => (s, #[])
 
-/-- The workspace scan's answer (`RunTree.appMsg`); a Go to File Enter that came before it
-(`QuickPickState.acceptOnScan`) now opens the query's top match, or leaves the picker open when
-nothing matches (Enter on an empty list). -/
+/-- The answer of the workspace scan (`RunTree.appMsg`). A Go to File Enter that came before it
+(`QuickPickState.acceptOnScan`) now opens the top match of the query. When nothing matches (Enter on
+an empty list), the picker stays open. -/
 def scanArrived (s : State) (ps : Array String) : State × Array Cmd :=
   let (s, cs) := s.appMsg (.treeScanned ps)
   match s.overlay with
@@ -184,9 +190,11 @@ def keyName : Key → String
   | .tab => "Ctrl-I"
   | k => (repr k).pretty
 
-/-- The second key of a `Ctrl-K` chord as the user pressed it, for the "is not bound" message:
-with Cmd held (the macOS app reads Cmd as Ctrl) `Cmd-P`, not `Ctrl-P`; in the macOS app (`mac`) a
-letter in upper case, as VS Code writes it (the terminal keeps `Ctrl-K x`). -/
+/-- The second key of a `Ctrl-K` chord as the user pressed it, for the "is not bound" message.
+
+* With Cmd held (the macOS app reads Cmd as Ctrl), it is `Cmd-P`, not `Ctrl-P`.
+* In the macOS app (`mac`), a letter is in upper case, as VS Code writes it. The terminal keeps
+  `Ctrl-K x`. -/
 def chordKeyName (k : Key) (m : Mods) (mac : Bool := false) : String :=
   let n := match k with
     | .char c => if mac then c.toUpper.toString else c.toString
@@ -195,15 +203,21 @@ def chordKeyName (k : Key) (m : Mods) (mac : Bool := false) : String :=
   else if n.startsWith "Ctrl-" then "Cmd-" ++ (n.drop 5).toString
   else "Cmd-" ++ n
 
-/-- The macOS text-navigation keys in the GUI editor, as VS Code's defaults on
-macOS (they come before the key map, whose `Ctrl-` rows are Cmd keys there): Cmd-Left / Right line
-start (first non-blank, toggling, `cursorHome`) / end, Cmd-Up / Down the file's top / bottom, each
-with Shift selecting, and Option-Shift-Left / Right selecting by word; Cmd-Backspace / Cmd-Delete
-delete to the line's start / end (`deleteAllLeft` / `deleteAllRight`). The macOS GUI only
-(`KeyMap.macGui`); keys that are commands (Option-Left / Right word moves, Control-minus Go
-Back) are `KeyMap.table` rows of the macOS GUI instead, so the menus and the palette show what runs;
-Control-1..9 switch to tab n from any pane (VS Code's `openEditorAtIndex`; Option-`<digit>` types a
-character on macOS), Cmd-3..9 do nothing (no third group). `none`: not one of them. -/
+/-- The macOS text-navigation keys in the GUI editor, as the defaults of VS Code on macOS. They come
+before the key map, whose `Ctrl-` rows are Cmd keys there. The value is `none` for other keys.
+
+* Cmd-Left goes to the line start (the first non-blank, as a toggle, `cursorHome`), and Cmd-Right to
+  the line end.
+* Cmd-Up and Cmd-Down go to the top and bottom of the file.
+* With Shift, each of these selects. Option-Shift-Left and Option-Shift-Right select by word.
+* Cmd-Backspace and Cmd-Delete delete to the start and end of the line (`deleteAllLeft`,
+  `deleteAllRight`).
+* Control-1..9 switch to tab n from any pane (the `openEditorAtIndex` of VS Code; Option-`<digit>`
+  types a character on macOS). Cmd-3..9 do nothing (there is no third group).
+
+Only the macOS GUI (`KeyMap.macGui`) uses these. Keys that are commands (Option-Left and
+Option-Right word moves, Control-minus Go Back) are rows of `KeyMap.table` of the macOS GUI instead.
+Thus the menus and the palette show what runs. -/
 def macTextKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !KeyMap.macGui s.isGui || s.mode != .normal || s.overlay.isSome then none else
   -- Control-<digit> (Cmd-1 / Cmd-2 are the editor groups' keys in the key map)
@@ -282,7 +296,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
           else s.baseKey k
         | _ => s.baseKey ((Event.key k m).toKey?.getD k)
 
-/-- A key with no capturing mode: an open overlay takes it, else `commandKey`. -/
+/-- A key with no capturing mode. An open overlay takes it. Otherwise, `commandKey` takes it. -/
 def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -318,9 +332,9 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       else s.commandKey k m
     | none => s.commandKey k m
 
-/-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it by
-whole rows (the pixel page's last position is its end in points, `VM.Help.pxMax`), Ctrl-Q still
-quits; other keys are swallowed. -/
+/-- The keys in the key reference (`Mode.help`). Esc and F1 close it. The movement keys scroll it by
+whole rows (the last position of the pixel page is its end in points, `VM.Help.pxMax`). Ctrl-Q still
+quits. The reference takes all other keys. -/
 def helpKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max 1 (s.rows / 2)
   let scrollTo (n : Nat) : State × Array Cmd :=
@@ -340,25 +354,28 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
   | .home | .ctrlHome => scrollTo 0
   | _ => (s, #[])
 
-/-- Whether a key or a command that took the state from `before` to `s` (with commands `cmds`)
-brings the editor's view to its caret: it moved the caret, changed the text (`Cmd.docChanged`,
-which also bumps the tab's `EditorDoc.editGen`), switched, opened or closed a tab, changed the
-editor group, or a jump asked for it (`State.centerJump`). -/
+/-- A key or a command that took the state from `before` to `s` (with commands `cmds`) brings the
+view of the editor to its caret. This is so when one of these occurred:
+
+* it moved the caret;
+* it changed the text (`Cmd.docChanged`, which also increments the `EditorDoc.editGen` of the tab);
+* it switched, opened or closed a tab, or changed the editor group;
+* a jump asked for it (`State.centerJump`). -/
 def revealWanted (s before : State) (cmds : Array Cmd) : Bool :=
   s.centerJump || cmds.contains .docChanged || s.active != before.active ||
     s.activeGroup != before.activeGroup || s.docs.size != before.docs.size ||
     s.buf.cur != before.buf.cur || s.buf.lineCount != before.buf.lineCount
 
-/-- After a key or a command, the editor scrolls to its caret (`ensureVisible`) when
-`revealWanted` says so; otherwise it keeps the scroll the user gave it, clamped to the document's
-end (`clampScroll`), as VS Code keeps an editor's scroll for the commands that leave its caret and
-text alone (toggling a pane, the panel, Esc, a copy without a selection). Every key, menu command
-and dialog answer ends here (`keyEvent`, `menuCommand`). -/
+/-- After a key or a command, the editor scrolls to its caret (`ensureVisible`) when `revealWanted`
+says so. Otherwise, it keeps the scroll that the user gave it, clamped to the end of the document
+(`clampScroll`). VS Code also keeps the scroll of an editor for the commands that do not change its
+caret and text: a toggle of a pane or the panel, Esc, a copy without a selection. Each key, menu
+command and dialog answer ends here (`keyEvent`, `menuCommand`). -/
 def revealAfterKey (s before : State) (cmds : Array Cmd) : State :=
   if revealWanted s before cmds then s.ensureVisible else s.clampScroll
 
-/-- The key reducer with modifiers. Clears the transient message on every key, then
-dispatches on mode. -/
+/-- The key reducer with modifiers. It clears the transient message on each key, then dispatches on
+the mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes; the
   -- quit key it has no answer for closes it unanswered and quits (VS Code quits from its dialogs),
@@ -396,10 +413,10 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   -- the find matches follow the edit; a pending abbreviation the key ended is dropped
   (s'.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
 
-/-- A menu-bar command. Any open mode (key reference, close/quit prompt), overlay
-(palette, quick pick, prompt, popup), pending chord and the hover/completion popups close
-first; then `c` runs as its key would, with the same clean-up as `keyEvent`. The find bar
-stays (Find from the menu refocuses it). -/
+/-- A menu-bar command. First these close: any open mode (key reference, close or quit prompt),
+overlay (palette, quick pick, prompt, popup), pending chord, and the hover and completion popups.
+Then `c` runs as its key does, with the same clean-up as `keyEvent`. The find bar stays (Find from
+the menu focuses it again). -/
 def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   s.recordThen c true fun s =>  -- the menu bar records the command (MRU)
   -- Quit chosen again while the quit prompt is up quits, as `Ctrl-Q` does there;
@@ -421,22 +438,29 @@ def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   let (s', cmds) := c.run s
   (s'.normalizeFocus.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
 
-/-- The key reducer without modifiers (older tests and callers). -/
+/-- The key reducer without modifiers (for some tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 
-/-- The outlines of the tabs `replaced` picks (those an outline answer replaces) handed to a job
-thread to be let go (`AppJob.releaseSymbols`) when they are large (`Outline.bigLines` symbols or
-more): freeing half a million symbols took about 20 ms of the frame that adopted the answer. -/
+/-- The outlines of the tabs that `replaced` picks (the tabs whose outline an answer replaces). When
+they are large (`Outline.bigLines` symbols or more), they go to a job thread for release
+(`AppJob.releaseSymbols`). The release of half a million symbols took about 20 ms of the frame that
+used the answer. -/
 def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
   let olds := s.allDocs.filterMap fun d =>
     if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
   if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
 
-/-- The event reducer without the title bookkeeping (see `update`). Keys go to `keyEvent`
-(Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize` is
-`State.resize`; `.tick` records the clock and runs the navigation tick (engine answers, the
-mouse-rest hover); mouse events go through the dialog, menu, quick pick, bar, split and pane
-handlers; app messages (the shell's answers) go to their handlers; `.focus` does nothing. -/
+/-- The event reducer, without the work on the title (see `update`):
+
+* Keys go to `keyEvent` (Shift-Tab does nothing).
+* `.closeRequest` quits at once when recovery copies are kept (`closeRequestQuit`). Otherwise, it is
+  Ctrl-Q, after a dialog without an answer for Ctrl-Q closes (`closeRequestDialog`).
+* `.resize` is `State.resize`.
+* `.tick` records the clock, and runs the navigation tick (engine answers, the hover of the mouse at
+  rest).
+* Mouse events go through the handlers of the dialog, menu, quick pick, bar, split and panes.
+* App messages (the answers of the shell) go to their handlers.
+* `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
   -- CSI Z
@@ -689,10 +713,10 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.noteRecentMessage
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
-/-- The step after a batch of events has been through `update` (both shells call it once per batch,
-after the batch's tick and events): the smooth-scrolling eases advanced to the batch's tick
-(`State.easeFrame`), so a press in the batch met the state that was drawn; `s` itself when no ease
-is due. -/
+/-- The step after a batch of events went through `update`. Both shells call it one time for each
+batch, after the tick and events of the batch. It advances the eases of smooth scroll to the tick of
+the batch (`State.easeFrame`), so that a press in the batch met the drawn state. The value is `s`
+itself when no ease is due. -/
 def afterEvents (s : State) : State × Array Cmd :=
   if s.smooth.due.isNone then (s, #[]) else
   let (s', cmds) := s.easeFrame (fun s e => s.updateCore e)
