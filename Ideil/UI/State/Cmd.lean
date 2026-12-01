@@ -10,73 +10,79 @@ import Ideil.UI.UiText
 /-!
 # Shell commands
 
-What the reducer asks the IO shell to do: `Cmd` (save, open a file, build, restart the engine,
-clipboard, title, ...), the asynchronous jobs `AppJob` behind `Cmd.io` (their answers come back
-as `Event.app`) and `BlueprintOp`, the blueprint operations for the engine bridge. Both front ends
-run them through the same `Ideil.UI.runCmds` (`App/Commands.lean`, `App/Jobs.lean`).
+What the reducer asks the IO shell to do:
 
-The bottom of the `State` modules: it needs none of the others.
+* `Cmd`: save, open a file, build, restart the engine, clipboard, title, and other commands;
+* `AppJob`: the asynchronous jobs behind `Cmd.io`, whose answers come back as `Event.app`;
+* `BlueprintOp`: the blueprint operations for the engine bridge.
+
+The two front ends run them through the same `Ideil.UI.runCmds` (`App/Commands.lean`,
+`App/Jobs.lean`).
+
+This is the bottom of the `State` modules: it uses none of the others.
 
 ## Implementation notes
 
-A job's docstring names its answer, the `AppMsg` the shell sends back. "Synchronous" means the
-shell does the work before it runs the next command (small files that must be written before a
-quit, native dialogs); every other job runs in a task whose answer `drainJobs` hands to the
-reducer on a later tick.
+The docstring of a job names its answer, the `AppMsg` that the shell sends back. "Synchronous" means
+that the shell does the work before it runs the next command (small files that must be written
+before a quit, native dialogs). Each other job runs in a task, and `drainJobs` gives its answer to
+the reducer on a later tick.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- An asynchronous shell job, the payload of `Cmd.io`; `Ideil.UI.runJob` runs it and most answer
-with an `Event.app`. -/
+/-- An asynchronous shell job, the payload of `Cmd.io`. `Ideil.UI.runJob` runs it, and most jobs
+answer with an `Event.app`. -/
 inductive AppJob where
-  /-- List the directory `path` for the file tree (answer: `AppMsg.dirLoaded`). -/
+  /-- Lists the directory `path` for the file tree (answer: `AppMsg.dirLoaded`). -/
   | listDir (path : System.FilePath)
-  /-- Walk the workspace under `root` for quick open, with its ignore rules (answer:
+  /-- Walks the workspace under `root` for quick open, with its ignore rules (answer:
   `AppMsg.treeScanned`). -/
   | scanWorkspace (root : System.FilePath)
-  /-- Set the GUI's editor font size to `px` points (zoom; the answer, `AppMsg.fontChanged` with
-  the new grid size, comes only from a front end that can change it). -/
+  /-- Sets the editor font size of the GUI to `px` points (zoom). The answer, `AppMsg.fontChanged`
+  with the new grid size, comes only from a front end that can change the size. -/
   | setFontSize (px : Nat)
-  /-- Read the recovery copy of `path` (answer: `AppMsg.recoveryLoaded`). -/
+  /-- Reads the recovery copy of `path` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
-  /-- Write the theme file, `theme.conf` in the settings directory, with the recipe the theme
-  designer would save for `spec` (`ThemeFile.saveRecipeFor`; answer: `AppMsg.themeSaved`). -/
+  /-- Writes the theme file, `theme.conf` in the settings directory, with the recipe that the theme
+  designer saves for `spec` (`ThemeFile.saveRecipeFor`, answer: `AppMsg.themeSaved`). -/
   | saveTheme (spec : ThemeSpec)
-  /-- Write the UI config, `~/.config/ideil/config` (synchronous; answer: `AppMsg.configSaved`). -/
+  /-- Writes the UI config, `~/.config/ideil/config` (synchronous, answer: `AppMsg.configSaved`). -/
   | saveConfig (cfg : UIConfig)
-  /-- Start the terminal panel's shell `id` in `cwd` on a `cols × rows` pty, closing the one
-  running (answer: `AppMsg.ptySpawned`; then `ptyOutput` / `ptyExited` from `App.drainTerminal`). -/
+  /-- Starts the shell `id` of the terminal panel in `cwd` on a `cols × rows` pty, and closes the
+  shell that runs (answer: `AppMsg.ptySpawned`, then `ptyOutput` / `ptyExited` from
+  `App.drainTerminal`). -/
   | spawnShell (id : Nat) (cwd : System.FilePath) (cols rows : Nat)
-  /-- Write `bytes` to shell `id`'s pty (no answer; ignored when `id` is not the running one). -/
+  /-- Writes `bytes` to the pty of shell `id`. There is no answer, and the job is ignored when `id`
+  is not the running shell. -/
   | ptyInput (id : Nat) (bytes : Bytes)
-  /-- Resize shell `id`'s pty to `cols × rows` cells (no answer). -/
+  /-- Resizes the pty of shell `id` to `cols × rows` cells (no answer). -/
   | ptyResize (id : Nat) (cols rows : Nat)
-  /-- End shell `id` (answer: `AppMsg.ptyExited` with its exit code). -/
+  /-- Ends shell `id` (answer: `AppMsg.ptyExited` with its exit code). -/
   | ptyKill (id : Nat)
-  /-- Search the files under `root` for `q` (answers: `AppMsg.searchBatch id` while it runs, then
-  `AppMsg.searchDone id`); a search with a newer `id` stops this one. -/
+  /-- Searches the files under `root` for `q`. The answers are `AppMsg.searchBatch id` when it runs,
+  then `AppMsg.searchDone id`. A search with a newer `id` stops this one. -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
-  /-- Stop the running search in files (no answer): its older answers are dropped as well. -/
+  /-- Stops the running search in files (no answer). Its older answers are also dropped. -/
   | searchCancel
-  /-- Search `lines` for `q` for the find bar, in a task (answers: `AppMsg.findBatch id`, one
-  batch every `Find.batchLines` lines, the last with `done`); a newer search or `findCancel` stops
-  it. -/
+  /-- Searches `lines` for `q` for the find bar, in a task. The answers are `AppMsg.findBatch id`,
+  one batch every `Find.batchLines` lines, and the last with `done`. A newer search or `findCancel`
+  stops it. -/
   | findSearch (id : Nat) (lines : Array String) (q : SearchQuery)
-  /-- Stop the find bar's running search (no answer). -/
+  /-- Stops the running search of the find bar (no answer). -/
   | findCancel
-  /-- Let go of a tab's replaced outline (`old`, a large file's symbols) on a job thread a moment
-  later, so its many objects are freed there rather than in the frame that replaced it (no
-  answer). -/
+  /-- Lets go of the replaced outline of a tab (`old`, the symbols of a large file) on a job thread
+  a short time later. Thus its many objects are freed there, and not in the frame that replaced it
+  (no answer). -/
   | releaseSymbols (old : Array (Array UISymbol))
-  /-- Count the `.lean` files under `root` (not `exclude`) that mention `name`
-  (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
+  /-- Counts the `.lean` files under `root` (not `exclude`) that mention `name` (answer:
+  `AppMsg.mentions msg name n`, where `msg` is the message that the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath)
       (msg : String)
-  /-- Replace the hits `edits` (in files not open in a tab) by `r` on disk, only in files whose
-  real path is inside the workspace `root` (answer: `AppMsg.replacedOnDisk id`). -/
+  /-- Replaces the hits `edits` (in files not open in a tab) by `r` on disk. It does this only in
+  files whose real path is in the workspace `root` (answer: `AppMsg.replacedOnDisk id`). -/
   | replaceInFiles (id : Nat) (root : System.FilePath) (edits : Array SearchHit) (r : String)
       (q : SearchQuery := {})
   /-- `git status` in `root` (answer: `AppMsg.gitStatus id`). -/
@@ -88,237 +94,254 @@ inductive AppJob where
   | gitShow (root path : System.FilePath)
   /-- `git <args>` in `root` for `what` (answer: `AppMsg.gitDone what`). -/
   | gitRun (root : System.FilePath) (args : Array String) (what : String)
-  /-- Read `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
+  /-- Reads `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
   | readFile (path : System.FilePath)
-  /-- The theme designer's Save: the theme file in use, as `saveTheme`, with the designer's recipe
-  (`recipe?`) as its `#@` lines (nothing with `IDEIL_THEME=off`; answer: `AppMsg.themeSaved`). -/
+  /-- The Save of the theme designer: the theme file in use, as `saveTheme`, with the recipe of the
+  designer (`recipe?`) as its `#@` lines. Nothing is written with `IDEIL_THEME=off` (answer:
+  `AppMsg.themeSaved`). -/
   | saveThemeHome (spec : ThemeSpec) (recipe? : Option ThemeRecipe := none)
-  /-- A native Open Folder / Open File dialog starting in `startDir` (synchronous in the
-  GUI; answer: `AppMsg.pathPicked`). -/
+  /-- A native Open Folder / Open File dialog that starts in `startDir` (synchronous in the GUI,
+  answer: `AppMsg.pathPicked`). -/
   | pickPath (kind : PickKind) (startDir : System.FilePath)
-  /-- Check a path typed in the path prompt: a folder must exist (answer: `AppMsg.openPaths`
-  when it is a directory, else `AppMsg.pathMissing`); a file opened with no folder open brings
-  its project (or its folder, `Tree.rootOfDir`) first (answer: `AppMsg.openPaths`). -/
+  /-- Checks a path typed in the path prompt:
+
+  * A folder must exist. The answer is `AppMsg.openPaths` when it is a directory, else
+    `AppMsg.pathMissing`.
+  * A file opened with no folder open first brings its project (or its folder, `Tree.rootOfDir`).
+    The answer is `AppMsg.openPaths`. -/
   | checkPath (kind : PickKind) (path : System.FilePath)
-  /-- Write the recent-projects file (`State.recentProjects`, `root` first; answer:
+  /-- Writes the recent-projects file (`State.recentProjects`, `root` first, answer:
   `AppMsg.projectRecorded`). -/
   | recordProject (root : System.FilePath)
-  /-- Write the recent-files list as given (an entry was forgotten; no answer). -/
+  /-- Writes the recent-files list as given (an entry was forgotten, no answer). -/
   | saveRecent (files : Array System.FilePath)
-  /-- Write the recent-projects list as given (an entry was forgotten; no answer). -/
+  /-- Writes the recent-projects list as given (an entry was forgotten, no answer). -/
   | saveProjects (dirs : Array System.FilePath)
-  /-- Write the recently used command keys to `~/.config/ideil/commands` (synchronous; answer:
+  /-- Writes the recently used command keys to `~/.config/ideil/commands` (synchronous, answer:
   `AppMsg.commandMruSaved`). -/
   | saveCommandMru (keys : Array String)
-  /-- Read the session of `root` and drop its missing files (synchronous; answer:
-  `AppMsg.sessionLoaded`, after `AppMsg.sessionIgnored` when the file was not used). -/
+  /-- Reads the session of `root` and drops its missing files (synchronous). The answer is
+  `AppMsg.sessionLoaded`, after `AppMsg.sessionIgnored` when the file was not used. -/
   | loadSession (root : System.FilePath)
-  /-- Read the recovery copies of `root` and their files as on disk now (answer:
+  /-- Reads the recovery copies of `root` and their files as they are on disk now (answer:
   `AppMsg.backupsLoaded`). -/
   | loadBackups (root : System.FilePath)
-  /-- Write the session file of `sess.root` (synchronous, so the save before a
-  quit lands; answer: `AppMsg.sessionSaved`). -/
+  /-- Writes the session file of `sess.root` (synchronous, so that the save before a quit lands,
+  answer: `AppMsg.sessionSaved`). -/
   | saveSession (sess : Session)
-  /-- Write the scratchpad history (`~/.config/ideil/scratch`; synchronous; answer:
+  /-- Writes the scratchpad history (`~/.config/ideil/scratch`, synchronous, answer:
   `AppMsg.scratchHistorySaved`). -/
   | saveScratchHistory (lines : Array String)
-  /-- Read the scratchpad history (synchronous; answer: `AppMsg.scratchHistoryLoaded`). -/
+  /-- Reads the scratchpad history (synchronous, answer: `AppMsg.scratchHistoryLoaded`). -/
   | loadScratchHistory
-  /-- Create an empty file for the Explorer's New File (fails when it exists; answer:
+  /-- Creates an empty file for the New File of the Explorer. It fails when the file exists (answer:
   `AppMsg.pathCreated`). -/
   | createFile (path : System.FilePath)
   /-- Create a directory for the Explorer's New Folder (answer: `AppMsg.pathCreated`). -/
   | createDir (path : System.FilePath)
-  /-- Rename or move `src` to `dst` (fails when `dst` exists; answer: `AppMsg.pathRenamed`). -/
+  /-- Renames or moves `src` to `dst`. It fails when `dst` exists (answer: `AppMsg.pathRenamed`). -/
   | renamePath (src dst : System.FilePath)
-  /-- Move a file or a directory tree to the Trash (`toTrash`; a failure is answered with
-  `AppMsg.pathTrashFailed` and nothing is deleted), or delete it for good, never following a
-  symbolic link out of it (`Ideil.Rt.IO.removeAll`; answer: `AppMsg.pathDeleted`). -/
+  /-- Moves a file or a directory tree to the Trash (`toTrash`), or deletes it permanently. For the
+  Trash, a failure is answered with `AppMsg.pathTrashFailed`, and nothing is deleted. A permanent
+  delete never follows a symbolic link out of the tree (`Ideil.Rt.IO.removeAll`, answer:
+  `AppMsg.pathDeleted`). -/
   | deletePath (path : System.FilePath) (toTrash : Bool)
-  /-- Find declaration `name` in the `.lean` files under `root`
-  (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
+  /-- Finds declaration `name` in the `.lean` files under `root` (`Project.Search.findDecl`, answer:
+  `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)
-  /-- Scan the `.lean` files under `root` for `sorry` (`Project.Search.sorryHits`;
-  answer: `AppMsg.sorriesScanned root`). -/
+  /-- Scans the `.lean` files under `root` for `sorry` (`Project.Search.sorryHits`, answer:
+  `AppMsg.sorriesScanned root`). -/
   | scanSorries (root : System.FilePath)
-  /-- The TeX macros of the project at `root` (`Project.TexMacros.load`; nothing is read when the
-  folder is in restricted mode, nor when the files' stamp is still `stamp`; answer:
-  `AppMsg.texMacrosRead`). -/
+  /-- The TeX macros of the project at `root` (`Project.TexMacros.load`, answer:
+  `AppMsg.texMacrosRead`). Nothing is read when the folder is in restricted mode, or when the stamp
+  of the files is still `stamp`. -/
   | readTexMacros (root : System.FilePath) (stamp : UInt64)
-  /-- Web tab `id`: `back`, `forward`, `reload`, `front` (raise its window), `focus`
-  (no answer; nothing in the terminal). -/
+  /-- Web tab `id`: `back`, `forward`, `reload`, `front` (raise its window), `focus`. There is no
+  answer, and nothing occurs in the terminal. -/
   | webTabGo (id : Nat) (verb : String)
-  /-- Serve the built site `dir` in process (`Project.Serve`; one server, reused for
-  the same directory; answer: `AppMsg.siteServed`). -/
+  /-- Serves the built site `dir` in process (`Project.Serve`, answer: `AppMsg.siteServed`). There
+  is one server, used again for the same directory. -/
   | serveSite (dir : System.FilePath)
-  /-- The blueprint node of declaration `name` in the site `dir` (`data-lean-decls`
-  anchors, else the manifest; answer: `AppMsg.revealFound`). -/
+  /-- The blueprint node of declaration `name` in the site `dir` (`data-lean-decls` anchors, else
+  the manifest, answer: `AppMsg.revealFound`). -/
   | findNode (dir : System.FilePath) (name : String)
   /-- Terminal front end: show `url` in the standalone viewer (`ideil-gui --viewer`) when a
   window server is there, else answer `webEvent "unsupported"` (the browser), or `"viewerOff"`
   with `IDEIL_VIEWER=off`. Its jump events come back through `viewerNext`. -/
   | viewerOpen (url : String)
-  /-- Terminal front end: the viewer's next event line (answer: `AppMsg.webEvent`, or
-  `"viewerEnded"` when it exits). -/
+  /-- Terminal front end: the next event line of the viewer. The answer is `AppMsg.webEvent`, or
+  `"viewerEnded"` when the viewer exits. -/
   | viewerNext
-  /-- The file of a `lean:source/<rel>:<line>:<col>` link: `<rel>` under `root`, a
-  top-level directory of it (a package such as `Noperthedron/`) or `.lake/packages/*`; answer:
-  `AppMsg.declFound rel (file, line - 1)`. -/
+  /-- The file of a `lean:source/<rel>:<line>:<col>` link. It is `<rel>` under `root`, under a
+  top-level directory of `root` (a package such as `Noperthedron/`), or under `.lake/packages/*`.
+  The answer is `AppMsg.declFound rel (file, line - 1)`. -/
   | findSource (root : System.FilePath) (rel : String) (line : Nat)
-  /-- Stop the in-process site server (no answer). -/
+  /-- Stops the in-process site server (no answer). -/
   | stopSite
-  /-- The "Ready to Prove" page of the site `dir` (`BlueprintAnchors.readyPage`;
-  answer: `AppMsg.readyPageFound`). -/
+  /-- The "Ready to Prove" page of the site `dir` (`BlueprintAnchors.readyPage`, answer:
+  `AppMsg.readyPageFound`). -/
   | findReadyPage (dir : System.FilePath)
-  /-- Whether the blueprint site of the workspace at `root` is up to date with its sources
-  (`Project.BlueprintCache.check`; answer: `AppMsg.blueprintChecked why`). -/
+  /-- If the blueprint site of the workspace at `root` is up to date with its sources
+  (`Project.BlueprintCache.check`, answer: `AppMsg.blueprintChecked why`). -/
   | blueprintCheck (root : System.FilePath) (why : CheckWhy)
-  /-- Run script `js` in web tab `id`'s page (`tag` names it in the stub log; no
-  answer; nothing in the terminal). -/
+  /-- Runs script `js` in the page of web tab `id`. `tag` names it in the stub log. There is no
+  answer, and nothing occurs in the terminal. -/
   | webTabEval (id : Nat) (tag : String) (js : String)
-  /-- Read the theme file again (`ThemeFile.path`; answer: `AppMsg.themeRead`), so
-  View ▸ Custom Theme applies an edit made outside IDEiL. -/
+  /-- Reads the theme file again (`ThemeFile.path`, answer: `AppMsg.themeRead`). Thus View ▸ Custom
+  Theme applies an edit made outside IDEiL. -/
   | readThemeFile
-  /-- Help: Documentation: serve the IDEiL manual in process (`Project.Docs.locate`,
-  `Project.Serve` key `docs`, beside any blueprint server; synchronous; answer:
-  `AppMsg.docsServed`). -/
+  /-- Help: Documentation. This serves the IDEiL manual in process (`Project.Docs.locate`,
+  `Project.Serve` key `docs`, next to any blueprint server). It is synchronous, and the answer is
+  `AppMsg.docsServed`. -/
   | serveDocs
-  /-- The Lean declarations of page `rel` of the site `dir` for web tab `id`, whose
-  page is `page` (`BlueprintAnchors.pageDecls`; answer: `AppMsg.webDecls`). -/
+  /-- The Lean declarations of page `rel` of the site `dir`, for web tab `id`, whose page is `page`
+  (`BlueprintAnchors.pageDecls`, answer: `AppMsg.webDecls`). -/
   | pageDecls (id : Nat) (dir : System.FilePath) (rel page : String)
-  /-- The file of an `ideil:source/<rel>:<line>:<col>` link of the manual, in IDEiL's own source
-  (`Project.OwnSource.locate`, `resolve`; answer: `AppMsg.ownSourceFound`). -/
+  /-- The file of an `ideil:source/<rel>:<line>:<col>` link of the manual, in the source of IDEiL
+  itself (`Project.OwnSource.locate`, `resolve`, answer: `AppMsg.ownSourceFound`). -/
   | findOwnSource (rel : String) (line : Nat)
   -- workspace trust (`Ideil/UI/RunTrust.lean`)
-  /-- The trust subjects of `path`, a workspace root (`file = false`: its Lake workspace's root
-  and its repository's top) or a Lean file (`file = true`: its Lake workspace's root, else the
-  file), with their levels (`Project.Trust.subjectsOf`; answer: `AppMsg.trustChecked`). -/
+  /-- The trust subjects of `path`, with their levels (`Project.Trust.subjectsOf`, answer:
+  `AppMsg.trustChecked`). `path` is one of these:
+
+  * a workspace root (`file = false`): the subjects are the root of its Lake workspace and the top
+    of its repository;
+  * a Lean file (`file = true`): the subject is the root of its Lake workspace, else the file. -/
   | checkTrust (path : System.FilePath) (file : Bool)
-  /-- Record `paths` as trusted, the answer to the prompt's **Trust** (`Project.Trust.grant`;
-  synchronous; answer: `AppMsg.trustGranted`). -/
+  /-- Records `paths` as trusted, the answer to **Trust** of the prompt (`Project.Trust.grant`,
+  synchronous, answer: `AppMsg.trustGranted`). -/
   | grantTrust (paths : Array String)
-  /-- Remove the trust `records` (`Project.Trust.revoke` each), the answer to **Stop Trusting** in
-  `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.trustRevoked`). -/
+  /-- Removes the trust `records` (`Project.Trust.revoke` for each), the answer to **Stop Trusting**
+  in `Workspace: Manage Trust…` (synchronous, answer: `AppMsg.trustRevoked`). -/
   | revokeTrust (records : Array String)
-  /-- Remember **Stay restricted** for `paths` (`Project.Trust.rememberRestricted` each), so the
-  prompt is not shown for them again (synchronous; answer: `AppMsg.restrictedRemembered`). -/
+  /-- Remembers **Stay restricted** for `paths` (`Project.Trust.rememberRestricted` for each), so
+  that the prompt does not show for them again (synchronous, answer: `AppMsg.restrictedRemembered`).
+  -/
   | rememberRestricted (paths : Array String)
-  /-- Forget the remembered **Stay restricted** of `paths` (`Project.Trust.forgetRestricted`
-  each), from `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.restrictedForgotten`). -/
+  /-- Forgets the remembered **Stay restricted** of `paths` (`Project.Trust.forgetRestricted` for
+  each), from `Workspace: Manage Trust…` (synchronous, answer: `AppMsg.restrictedForgotten`). -/
   | forgetRestricted (paths : Array String)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
-  /-- Read the declarations of the Lake project at `root` from its build
-  (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
-  so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
+  /-- Reads the declarations of the Lake project at `root` from its build
+  (`Project.AutoBlueprint.run`). A worker starts for it, which imports the modules of the project
+  and so runs its code. It is refused in restricted mode (answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
   -- Blueprint: Create from Code (`Ideil/UI/RunScaffold.lean`)
-  /-- Write a Verso blueprint for the Lake project at `root` into the new folder `folder?`
-  (`blueprint` when `none`) from its generated site's data (`Project.Scaffold.create`; never into a
-  folder that exists; refused in restricted mode; answer: `AppMsg.scaffoldDone`, or
-  `AppMsg.scaffoldAsk` when the folder exists). -/
+  /-- Writes a Verso blueprint for the Lake project at `root` into the new folder `folder?`
+  (`blueprint` when `none`), from the data of its generated site (`Project.Scaffold.create`). It
+  never writes into a folder that exists, and it is refused in restricted mode. The answer is
+  `AppMsg.scaffoldDone`, or `AppMsg.scaffoldAsk` when the folder exists. -/
   | scaffold (root : System.FilePath) (folder? : Option String)
-  /-- Run the blueprint generator's migration of the single-challenge Comparator layout in the
-  Lake project at `root` (`Project.CodeSite.migrateComparator`): its dry run, which changes
-  nothing, or with `apply` the moves themselves (only from the dialog that showed the dry run;
-  refused in restricted mode; answer: `AppMsg.comparatorMigrated`). -/
+  /-- Runs the migration of the blueprint generator for the single-challenge Comparator layout in
+  the Lake project at `root` (`Project.CodeSite.migrateComparator`). It does one of these:
+
+  * its dry run, which changes nothing;
+  * with `apply`, the moves themselves (only from the dialog that showed the dry run).
+
+  It is refused in restricted mode (answer: `AppMsg.comparatorMigrated`). -/
   | comparatorMigrate (root : System.FilePath) (apply : Bool)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
-  /-- Generate the blueprint site of the Lake project at `root` from its build
-  (`Project.CodeSite.generate`: the auto-blueprint's extraction, which runs the project's code,
-  then the verso-blueprint generator; `force`: read every module again; refused in restricted
-  mode; answer: `AppMsg.codeSiteDone`). -/
+  /-- Generates the blueprint site of the Lake project at `root` from its build
+  (`Project.CodeSite.generate`). This is the extraction of the auto-blueprint, which runs the code
+  of the project, then the verso-blueprint generator. `force` means that each module is read again.
+  It is refused in restricted mode (answer: `AppMsg.codeSiteDone`). -/
   | codeSite (root : System.FilePath) (force : Bool)
-  /-- Stop the running generation of the site of the project at `root` (Build: Cancel;
-  `Project.CodeSite.cancel`: the generator and its kernel replay end; answer: the generation's
-  `AppMsg.codeSiteDone`, which says it was cancelled). -/
+  /-- Stops the running generation of the site of the project at `root` (Build: Cancel,
+  `Project.CodeSite.cancel`). The generator and its kernel replay end. The answer is the
+  `AppMsg.codeSiteDone` of the generation, which says that it was canceled. -/
   | codeSiteCancel (root : System.FilePath)
-  /-- Whether the project at `root` has a Verso blueprint, and whether its generated site exists
-  and is up to date (`Project.CodeSite.check`: reads the build's hash files only; answer:
+  /-- If the project at `root` has a Verso blueprint, and if its generated site exists and is up to
+  date (`Project.CodeSite.check`, which reads only the hash files of the build, answer:
   `AppMsg.codeSiteChecked`). -/
   | codeSiteCheck (root : System.FilePath)
-  /-- Serve the generated site `dir` of the project at `root` in process (`Project.Serve`; the
-  subject of workspace trust is `root`, not the cache folder; answer: `AppMsg.siteServed`). -/
+  /-- Serves the generated site `dir` of the project at `root` in process (`Project.Serve`, answer:
+  `AppMsg.siteServed`). The subject of workspace trust is `root`, not the cache folder. -/
   | serveCodeSite (root dir : System.FilePath)
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`): pure work on plain data
   /-- The owner column of scene `scene` built for front end `fe` at `size` under `spec`
-  (`ThemePreview.runOwner`; answer: `AppMsg.themeOwner`). -/
+  (`ThemePreview.runOwner`, answer: `AppMsg.themeOwner`). -/
   | themeOwner (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (ownerKey : UInt64)
   /-- The measured pairs of scenes `ids` built for front end `fe` at `size` under `spec`
-  (`ThemePreview.runProbe`; answer: `AppMsg.themePairs`). -/
+  (`ThemePreview.runProbe`, answer: `AppMsg.themePairs`). -/
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
   /-- The value probe of scene `scene` built for front end `fe` at `size` under `spec`, decoded
-  (`ThemePreview.runMap`; answer: `AppMsg.themeMap`, made for `key`). -/
+  (`ThemePreview.runMap`, answer: `AppMsg.themeMap`, made for `key`). -/
   | themeMap (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
       (metrics : UiMetrics) (key : UInt64)
-  /-- The reach of the designer's selection in scene `scene` built for front end `fe` at `size`:
-  what differs between `spec` and `nudged` (`spec` with the selection alone nudged), made for
-  `key` (`ThemePreview.runReach`; answer: `AppMsg.themeReach`). -/
+  /-- The reach of the selection of the designer in scene `scene` built for front end `fe` at
+  `size`. This is what is different between `spec` and `nudged` (`spec` with only the selection
+  nudged), made for `key` (`ThemePreview.runReach`, answer: `AppMsg.themeReach`). -/
   | themeReach (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec nudged : ThemeSpec) (metrics : UiMetrics) (key : UInt64)
-  /-- The theme designer's recipe for `spec` (digest `key`): the theme file's recipe when
-  `fromFile` and the file's slot lines are `spec`'s, else `ThemeSpec.designRecipe` (a fit, about
-  150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
+  /-- The recipe of the theme designer for `spec` (digest `key`), off the main thread (answer:
+  `AppMsg.themeRecipe`). It is the recipe of the theme file when `fromFile` is true and the slot
+  lines of the file are those of `spec`. Else it is `ThemeSpec.designRecipe` (a fit, about 150 ms).
+  -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
       (contrast? : Option ThemeRules.Contrast)
-  /-- The work of the designer's edit `edit` of `recipe` (a mode switch, the other mode generated,
-  following the macOS appearance with the system light when `light?` says so, a contrast level):
-  the other mode generated and the theme shown derived whole, off the main thread
-  (`ThemeEditor.work`; answer: `AppMsg.themeWork`, made for `key`). -/
+  /-- The work of the edit `edit` of the designer on `recipe`, off the main thread
+  (`ThemeEditor.work`, answer: `AppMsg.themeWork`, made for `key`). The edit is a mode switch, the
+  other mode generated, the macOS appearance followed with the system light when `light?` says so,
+  or a contrast level. The work generates the other mode and derives the full theme that is shown.
+  -/
   | themeWork (recipe : ThemeRecipe) (edit : ThemeRecipe.Edit) (light? : Option Bool)
       (key : UInt64)
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of
-  colour depth `caps` draws them, the terminal's own colours from `term?` (`ThemeCheck.runDepth`;
-  answer: `AppMsg.themeDepth`). -/
+  color depth `caps` draws them. The colors of the terminal itself come from `term?`
+  (`ThemeCheck.runDepth`, answer: `AppMsg.themeDepth`). -/
   | themeDepth (ids : Array Scene.Id) (size : Scene.Size) (spec : ThemeSpec)
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (term? : Option (Array UInt32))
       (key : UInt64)
   -- a VS Code colour theme imported or exported
-  /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
-  the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
+  /-- Imports the VS Code color theme file `path` and the files that it includes. They are read and
+  mapped off the main thread (`Project.ThemeImport.load`, answer: `AppMsg.themeImported`). -/
   | importTheme (path : System.FilePath)
-  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`); a colour
-  theme already there is replaced only with `replace` (answer: `AppMsg.themeExported`, or
-  `AppMsg.themeExportAsk` when one is there and `replace` is off). -/
+  /-- Writes `spec` as a VS Code color theme file to `path` (`Project.ThemeImport.save`). A color
+  theme that is already there is replaced only with `replace`. The answer is `AppMsg.themeExported`,
+  or `AppMsg.themeExportAsk` when a theme is there and `replace` is off. -/
   | exportTheme (spec : ThemeSpec) (path : System.FilePath) (replace : Bool := false)
   -- the Library (`Ideil/UI/RunLibrary.lean`)
-  /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
+  /-- Reads the catalog of the Library, its folder and the downloads in it (`Project.Library.scan`,
   answer: `AppMsg.libraryScanned`). -/
   | libraryScan
-  /-- **Get** (`update = false`) or **Update** catalogue item `item` at `ref` into the Library's
-  folder: git only, in IDEiL's own folder (`Project.Library.fetch`; answers:
-  `AppMsg.libraryProgress` while it runs, then `AppMsg.libraryDone`). -/
+  /-- **Get** (`update = false`) or **Update** catalog item `item` at `ref` into the folder of the
+  Library. This uses only git, in the folder of IDEiL itself (`Project.Library.fetch`). The answers
+  are `AppMsg.libraryProgress` when it runs, then `AppMsg.libraryDone`. -/
   | libraryFetch (item : LibraryItem) (ref : String) (update : Bool)
-  /-- Cancel the running fetch of item `id` (no answer of its own: the fetch answers). -/
+  /-- Cancels the running download of item `id`. It has no answer of its own, because the download
+  answers. -/
   | libraryCancel (id : String)
-  /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
-  (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
+  /-- **Remove**: moves the folder `path` of item `id` to the Trash and drops its trust record
+  (`Project.Library.remove`, answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)
-  /-- Check the app this program belongs to against its build manifests
-  (`Project.BuildVerify.check`; answers: `AppMsg.verifyProgress` while it runs, then
-  `AppMsg.verifyDone`). -/
+  /-- Checks the app that this program belongs to against its build manifests
+  (`Project.BuildVerify.check`). The answers are `AppMsg.verifyProgress` when it runs, then
+  `AppMsg.verifyDone`. -/
   | verifyBuild (run : Nat)
-  /-- Cancel check `run` (no answer of its own: the check answers that it was cancelled). -/
+  /-- Cancels check `run`. It has no answer of its own, because the check answers that it was
+  canceled. -/
   | verifyCancel (run : Nat)
   /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
-  `path`, computed in a task as job `job` (`State.nextJob`): a large file's scan does not hold up
-  a frame (answer: `AppMsg.leanOutline`). -/
+  `path`, computed in a task as job `job` (`State.nextJob`). Thus the scan of a large file does not
+  stop a frame (answer: `AppMsg.leanOutline`). -/
   | leanOutline (path : System.FilePath) (gen job : Nat) (lines : Array String)
-  /-- The lexer states and math spans of the tab of `path` brought to the end of its text from
-  `seed` (`LexAhead.run`), in a task: the lines a frame showed from a guess (answer:
-  `AppMsg.lexAhead`). -/
+  /-- The lexer states and math spans of the tab of `path`, brought to the end of its text from
+  `seed` (`LexAhead.run`), in a task. This covers the lines that a frame showed from a guess
+  (answer: `AppMsg.lexAhead`). -/
   | lexAhead (path : System.FilePath) (seed : LexAhead.Seed)
-  /-- A large file's engine outline `eng` merged with its syntactic one (`Outline.engineMerge`:
-  the scan of `lines` unless `syn?` is the shown one for this text; `current`: the answer is for
-  this text), text version `gen` of the tab of `path`, in a task as job `job` (`State.nextJob`;
-  answer: `AppMsg.outlineMerge`). -/
+  /-- The engine outline `eng` of a large file merged with its syntactic outline
+  (`Outline.engineMerge`), for text version `gen` of the tab of `path`, in a task as job `job`
+  (`State.nextJob`, answer: `AppMsg.outlineMerge`). The syntactic outline is the scan of `lines`,
+  unless `syn?` is the shown outline for this text. `current` means that the answer is for this
+  text. -/
   | outlineMerge (path : System.FilePath) (gen job : Nat) (eng : Array UISymbol)
       (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
-  /-- Line `line` of `path` read from the disk, to turn UTF-16 column `col` of a workspace symbol
-  into a codepoint column (answer: `AppMsg.symbolTarget`; `readOnly` passed on). -/
+  /-- Line `line` of `path`, read from the disk, to change UTF-16 column `col` of a workspace symbol
+  into a codepoint column (answer: `AppMsg.symbolTarget`, with `readOnly` passed on). -/
   | symbolAt (path : System.FilePath) (line col : Nat) (readOnly : Bool)
 deriving Repr, BEq, Inhabited
 
@@ -328,63 +351,64 @@ inductive BlueprintOp
   | build
   /-- `vbp build --serve`: build, then serve the site. -/
   | serve
-  /-- Stop the blueprint server. -/
+  /-- Stops the blueprint server. -/
   | stop
-  /-- Cancel the running blueprint build. -/
+  /-- Cancels the running blueprint build. -/
   | cancelBuild
   /-- `build` whatever the fingerprint says (Blueprint: Rebuild (force)). -/
   | buildForce
-  /-- `build` started by IDEiL itself (a rebuild on save): clamped at utility, where `build` and
+  /-- A `build` that IDEiL itself started (a rebuild on save). It is clamped at utility. `build` and
   `buildForce`, which the user starts, run at the normal priority (`Ideil.Project.buildQos`). -/
   | buildAuto
-  /-- A `.lean` file of the served blueprint became the active document: a resident
-  build session may elaborate it now, so its first rebuild is fast (nothing without a session). -/
+  /-- A `.lean` file of the served blueprint became the active document. A resident build session
+  can elaborate it now, so that its first rebuild is fast (nothing occurs without a session). -/
   | prepare (path : String)
 deriving Repr, BEq, Inhabited
 
-/-- What the reducer asks the IO shell to do; `Ideil.UI.runCmds` runs a reducer step's commands
+/-- What the reducer asks the IO shell to do. `Ideil.UI.runCmds` runs the commands of a reducer step
 in order. -/
 inductive Cmd where
-  /-- Save the active document; a file changed on disk since it was read opens the
-  `[Overwrite] [Revert] [Cancel]` dialog instead, unless the overwrite is armed. -/
+  /-- Saves the active document. If the file changed on disk after it was read, the
+  `[Overwrite] [Revert] [Cancel]` dialog opens instead, unless the overwrite is armed. -/
   | save
-  /-- Save the active untitled tab as `path`, expecting `recorded` there (`Recorded.absent`, or the
-  file a Replace answer accepted): written, the tab takes the name; a file found there instead
-  opens the replace question (`State.replaceDialog`), and the tab stays untitled. -/
+  /-- Saves the active untitled tab as `path`, and expects `recorded` there (`Recorded.absent`, or
+  the file that a Replace answer accepted). When the file is written, the tab takes the name. If a
+  different file is found there, the replace question opens (`State.replaceDialog`), and the tab
+  stays untitled. -/
   | saveAs (path : System.FilePath) (recorded : Ideil.Core.Recorded)
-  /-- Save every dirty, writable document of both editor groups (an untitled or changed-on-disk
-  one is skipped and named in the message). -/
+  /-- Saves each dirty, writable document of the two editor groups. An untitled tab, or a tab whose
+  file changed on disk, is skipped and named in the message. -/
   | saveAll
-  /-- End the editor (with the terminal's viewer window and the site servers). -/
+  /-- Ends the editor (with the viewer window of the terminal and the site servers). -/
   | quit
-  /-- Repaint the whole terminal (Ctrl-L, resize). -/
+  /-- Paints the full terminal again (Ctrl-L, resize). -/
   | redraw
-  /-- The buffer text changed; the engine should re-check it. -/
+  /-- The buffer text changed, and the engine must check it again. -/
   | docChanged
   /-- Ctrl-R: restart the engine (`Hooks.onRestart`). -/
   | restartEngine
   /-- F7: run `lake build` in the workspace root (`Hooks.onBuild`). -/
   | build
-  /-- Put text on the platform clipboard (TUI: OSC 52). -/
+  /-- Puts text on the platform clipboard (TUI: OSC 52). -/
   | setClipboard (text : String)
-  /-- Ask the shell for the platform clipboard; it comes back as a `.paste` key. -/
+  /-- Asks the shell for the platform clipboard. It comes back as a `.paste` key. -/
   | requestPaste
   /-- Window / terminal title (TUI: OSC 2). -/
   | setTitle (title : String)
   /-- An asynchronous shell job. -/
   | io (job : AppJob)
-  /-- Open `path` in a tab (or focus its tab), optionally read-only, optionally at `goto`. -/
+  /-- Opens `path` in a tab (or focuses its tab), optionally read-only, optionally at `goto`. -/
   | openFile (path : System.FilePath) (readOnly : Bool := false) (goto : Option Pos := none)
   /-- The active tab changed (switch, close, open): the engine follows. -/
   | docSwitched
-  /-- Compare the open documents with the files on disk (`all`: every tab, else
-  the active one): an unmodified tab whose file changed is reloaded, a modified one gets the
-  notice once. `force`: reload the active tab even when modified (Revert File). -/
+  /-- Compares the open documents with the files on disk (`all`: each tab, else the active tab). An
+  unmodified tab whose file changed is loaded again. A modified tab gets the notice one time. With
+  `force`, the active tab is loaded again also when it is modified (Revert File). -/
   | checkDisk (all : Bool := false) (force : Bool := false)
-  /-- Open `url` (http(s), mailto) in the system's browser / mail app. -/
+  /-- Opens `url` (http(s), mailto) in the browser or mail app of the system. -/
   | openUrl (url : String)
   /-- A blueprint operation for the engine bridge (`Hooks.onBlueprint`): `vbp build`,
-  `vbp build --serve`, stop the server, cancel the running build. -/
+  `vbp build --serve`, stop the server, or cancel the running build. -/
   | blueprint (op : BlueprintOp)
 deriving Repr, BEq, Inhabited
 
