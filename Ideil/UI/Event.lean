@@ -8,15 +8,18 @@ import Ideil.UI.AppMsg
 /-!
 # Events
 
-`Event` is what the reducer is fed (`State.update : State → Event → State × Array Cmd`): the
-input the terminal's decoder or the GUI backend produces (keys, mouse, focus, as
-`Ideil.Term.InputEvent` has them), and the shells' own events — a resize, the window's close
-button, the clock tick and the answer of an asynchronous job (`AppMsg`).
+`Event` is what the reducer gets (`State.update : State → Event → State × Array Cmd`). It is one
+of these:
 
-It is defined here, in the user interface's layer, because `app` carries the user interface's
-message type; the terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds one in
-the other. The name is in the `Ideil.Term` namespace, beside `InputEvent`, where the shells and
-the tests refer to it.
+* the input that the decoder of the terminal or the GUI backend makes (keys, mouse, focus, as
+  `Ideil.Term.InputEvent` has them);
+* the own events of the shells: a resize, the close button of the window, the clock tick, and the
+  answer of an asynchronous job (`AppMsg`).
+
+It is defined here, in the layer of the user interface, because `app` carries the message type of
+the user interface. The terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds
+one in the other. The name is in the `Ideil.Term` namespace, next to `InputEvent`, where the
+shells and the tests refer to it.
 -/
 
 namespace Ideil.Term
@@ -29,24 +32,24 @@ inductive Event where
   | mouse (m : Mouse)
   /-- The screen is now `cols × rows` cells. -/
   | resize (cols rows : Nat)
-  /-- DECSET 1004 focus report: `CSI I` / `CSI O` (GUI: never). -/
+  /-- The DECSET 1004 focus report: `CSI I` or `CSI O` (GUI: never). -/
   | focus (gained : Bool)
-  /-- GUI window close button; confirmed by the reducer like Ctrl-Q. -/
+  /-- The close button of the GUI window. The reducer asks for a confirmation, as for Ctrl-Q. -/
   | closeRequest
-  /-- Shell clock, once per tick/frame before the input events. -/
+  /-- The shell clock, one time for each tick or frame, before the input events. -/
   | tick (nowMs : Nat)
-  /-- Async shell answers. -/
+  /-- The answers of the asynchronous shell. -/
   | app (m : Ideil.UI.AppMsg)
 deriving Repr, BEq, Inhabited
 
-/-- The decoder's event as a reducer event (same constructor, same arguments). -/
+/-- The event of the decoder as a reducer event (same constructor, same arguments). -/
 def Event.ofInput : InputEvent → Event
   | .key k mods => .key k mods
   | .mouse m => .mouse m
   | .focus gained => .focus gained
 
-/-- The key-only view of an event (`InputEvent.toKey?`): modifiers are dropped, except that
-Ctrl+Home/End fold into the legacy `ctrlHome`/`ctrlEnd` keys. Non-key events give `none`. -/
+/-- The key-only view of an event (`InputEvent.toKey?`). It removes the modifiers, but Ctrl+Home and
+Ctrl+End become the legacy `ctrlHome` and `ctrlEnd` keys. Events that are not keys give `none`. -/
 def Event.toKey? : Event → Option Key
   | .key k m => (InputEvent.key k m).toKey?
   | _ => none
