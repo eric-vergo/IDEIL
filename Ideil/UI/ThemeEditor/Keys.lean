@@ -8,34 +8,44 @@ import Ideil.UI.RowScroll
 /-!
 # The theme designer's keys and mouse
 
-Keys with the designer focused (before the key map, which never sees them):
+Keys when the designer has the focus (before the key map, which never sees them):
 
-- `1`–`9`, `[` `]`: pages; `↑` `↓`: rows of the page; `Enter` opens the selection's card, again
-  opens the colour picker on it; `Esc` stops stepping, closes the card, else closes the tab;
-- `v`: hide the list column (wide) or swap the list for the preview (narrow);
-- `t` / `T`: step through the preview's regions in reading order, the probe line following;
-  `Enter` selects what is stepped to; `b`: the probed element's background instead of its
-  foreground (or the selected slot's other channel);
-- `r` reset the slot to its rule, `p` pin or unpin it, `l` link it to the value it follows (or
-  unlink it), `g` go to that value ("go to source"), `f` fix the selected value's worst failing pair
-  (lightness only, never a pin; on the other side of the surface when its own side cannot reach
-  the target), `a` fix every failing pair on the page the same way;
+- `1`–`9`, `[` `]`: pages. `↑` `↓`: rows of the page. `Enter` opens the card of the selection, and a
+  second `Enter` opens the color picker on it. `Esc` stops the steps, closes the card, else closes
+  the tab;
+- `v`: hides the list column (wide), or swaps the list for the preview (narrow);
+- `t` / `T`: step through the regions of the preview in the order of reading, and the probe line
+  follows. `Enter` selects the region that the step reached. `b`: the background of the probed
+  element instead of its foreground (or the other channel of the selected slot);
+- `r` resets the slot to its rule, `p` pins or unpins it, `l` links it to the value that it follows
+  (or unlinks it), and `g` goes to that value ("go to source");
+- `f` fixes the worst failing pair of the selected value. It changes only the lightness, never a
+  pin, and uses the other side of the surface when its own side cannot reach the target. `a` fixes
+  each failing pair on the page in the same way;
 - `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
 - `c`: the colour-blindness view, not available yet;
-- `m`: the Mode switch, the other mode shown and edited, live (generated from this one the first
-  time); `o` generates the other mode again from this one; `M` follows the macOS appearance with
-  this pair, or stops; `P` the Pair view, the scene in both modes side by side;
-- `i` / `u` toggle italic / underline, `d` / `D` the foreground / background to the default colour.
+- `m`: the Mode switch. The other mode is shown and edited, live (generated from this mode the first
+  time). `o` generates the other mode again from this mode. `M` follows the macOS appearance with
+  this pair, or stops. `P` is the Pair view, the scene in the two modes side by side;
+- `i` / `u` toggle italic / underline, and `d` / `D` set the foreground / background to the default
+  color.
 
-The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
-(twice: opens its card), on the preview selects what paints the element there (twice: its card), on
-a seed chip selects the seed, on one of the card's controls runs it (and its close button closes
-it); in the GUI a press on one of the card's OKLCH strips sets that component of the colour, its
-`◂ ▸` nudge it. Inside the colour picker a press acts there, outside it closes it. Pointer motion
-over the preview moves the probe line to the element under it. The wheel scrolls the list and turns
-the picker's values.
+A mouse press does these actions:
 
-Every message of the designer goes to its hint row; it raises no toast.
+* on a toolbar button, it runs it;
+* on a page pill, it shows the page;
+* on a row, it selects it (two presses open its card);
+* on the preview, it selects what paints the element there (two presses open its card);
+* on a seed chip, it selects the seed;
+* on one of the controls of the card, it runs it (and its close button closes the card);
+* in the GUI, on one of the OKLCH strips of the card, it sets that component of the color, and its
+  `◂ ▸` nudge it.
+
+In the color picker, a press acts there, and outside it a press closes it. Pointer motion over the
+preview moves the probe line to the element under it. The wheel scrolls the list and turns the
+values of the picker.
+
+Each message of the designer goes to its hint row. It raises no toast.
 -/
 
 namespace Ideil.UI
@@ -44,9 +54,9 @@ namespace ThemeEditor
 
 open Ideil.Core Ideil.Term ThemePreview ThemeRules
 
-/-- A `boxW`-wide box hanging from row `ay` (column `ax`) of the area `a`: below or above the row
-(`Hover.place`); the whole box when 14 rows are free there, else the compact one; when not even
-that fits, inside the area over the row, cut to the area. -/
+/-- A `boxW`-wide box that hangs from row `ay` (column `ax`) of the area `a`, below or above the row
+(`Hover.place`). It is the full box when 14 rows are free there, else the compact box. When not even
+that fits, it is in the area over the row, cut to the area. -/
 def placeBox (a : Rect) (ax ay : Nat) : Rect :=
   if a.isEmpty || ay < a.y || ay ≥ a.y + a.h then {} else
   let below := a.y + a.h - (ay + 1)
@@ -60,7 +70,7 @@ def placeBox (a : Rect) (ax ay : Nat) : Rect :=
   let y := if above ≥ below then a.y else a.y + a.h - h
   ⟨x, y, w, h⟩
 
-/-- The open picker's box: in the list column (and its divider) over the whole height of the
+/-- The box of the open picker: in the list column (and its divider), over the full height of the
 designer, hanging from the selected row. -/
 def pickerRect (s : State) (l : Layout) : Option Rect :=
   if s.cur.kind != .themeEditor then none else
@@ -82,12 +92,13 @@ open ThemePreview (Selection paintSlot? failing)
 /-- The selected slot (a seed's anchor slot). -/
 def selectedSlot (s : State) : ThemeSlot := s.cur.themeEd.sel.slotOf
 
-/-- Select slot `sl` (the buffer's cursor line). -/
+/-- Selects slot `sl` (the cursor line of the buffer). -/
 def selectSlotOf (s : State) (sl : ThemeSlot) : State :=
   let i := (ThemeSlot.all.findIdx? (· == sl)).getD 0
   (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
 
-/-- Select `sel`: its page is shown, the wheel's view is dropped, the buffer's cursor follows. -/
+/-- Selects `sel`. Its page is shown, the view of the wheel is dropped, and the cursor of the buffer
+follows. -/
 def select (s : State) (sel : Selection) : State :=
   let te := s.cur.themeEd
   let page := pageOf sel
@@ -106,8 +117,8 @@ def showFailureValue (s : State) : State :=
     | none => s.hintMsg s!"{f.inkName}: no slot holds this colour"
   | none => s
 
-/-- A press on Check page row `row?` at column `dx` of the list column (`w` wide): a failure's
-lines select it (twice: show its value), its `[Fix]` button fixes it, a control runs. -/
+/-- A press on Check page row `row?` at column `dx` of the list column (`w` wide). The lines of a
+failure select it (two presses show its value), its `[Fix]` button fixes it, and a control runs. -/
 def checkPress (s : State) (row? : Option Row) (dx w clicks : Nat) : State × Array Cmd :=
   match row? with
   | some (.check i) =>
@@ -131,8 +142,8 @@ def checkPress (s : State) (row? : Option Row) (dx w clicks : Nat) : State × Ar
 def firstKept? (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Option Selection :=
   (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel?
 
-/-- Show page `tb`, selecting its first row (of those the filter keeps) unless the selection is
-on it and shown. -/
+/-- Shows page `tb`, and selects its first row (of those that the filter keeps) unless the selection
+is on it and shown. -/
 def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
   let te := s.cur.themeEd
   let s := s.setThemeEd { te with page := tb, cardOpen := false, wheelTop? := none, hint := "" }
@@ -143,8 +154,8 @@ def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
   | some sel => s.select sel
   | none => s
 
-/-- Move the selection `d` selectable rows on the page (of those the filter keeps; from a
-selection the filter hides, to the first row going down, the last going up). -/
+/-- Moves the selection by `d` selectable rows on the page (of those that the filter keeps). From a
+selection that the filter hides, it moves to the first row down, or to the last row up. -/
 def moveRow (s : State) (d : Int) : State :=
   let te := s.cur.themeEd
   if te.page == .check then s.moveCheck d else
@@ -160,7 +171,7 @@ def moveRow (s : State) (d : Int) : State :=
     s.setThemeEd { s.cur.themeEd with step? := none, probe? := none, hint := "" }
   | none => s
 
-/-- Step `d` regions through the visible scene, the probe line following. -/
+/-- Steps `d` regions through the visible scene, and the probe line follows. -/
 def stepPreview (s : State) (d : Int) : State :=
   let te := s.cur.themeEd
   match te.preview with
@@ -177,8 +188,8 @@ def stepPreview (s : State) (d : Int) : State :=
     s.setThemeEd { te with step? := some i, probe? := some (b.x, b.y), probeBg := false,
                            hint := s!"Region {i + 1} of {n}" }
 
-/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). While the
-preview's map is being decoded (the map job) the press is kept and made when it arrives
+/-- Selects what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). When the
+map job decodes the map of the preview, the press is kept and made when the map arrives
 (`pickPending`). -/
 def selectAtCell (s : State) (x y : Nat) (bgSide : Bool := false) : State :=
   let te := s.cur.themeEd
@@ -195,8 +206,8 @@ def selectAtCell (s : State) (x y : Nat) (bgSide : Bool := false) : State :=
       s.hintMsg s!"{sel.name} — from the preview"
     | none => s.hintMsg s!"{probeText s x y}: not part of the theme"
 
-/-- The press on the preview kept while its map was being decoded, made now that the map has
-arrived (`AppMsg.themeMap`); nothing while the map is still pending. -/
+/-- The press on the preview that was kept when its map was in the decode. It is made now, because
+the map arrived (`AppMsg.themeMap`). Nothing occurs when the map is still pending. -/
 def pickPending (s : State) : State :=
   match s.cur.themeEd.pickWant? with
   | some (x, y, b) =>
@@ -204,8 +215,9 @@ def pickPending (s : State) : State :=
     s.selectAtCell x y b
   | none => s
 
-/-- The value the selection follows: the value drawn where the probed element is drawn in its
-colour, else the recipe's or the rule's link, else the editor's colour for a default one. -/
+/-- The value that the selection follows: the value drawn where the probed element is drawn in its
+color, else the link of the recipe or of the rule, else the color of the editor for a default color.
+-/
 def sourceOfSel? (s : State) : Option Selection :=
   let te := s.cur.themeEd
   match te.sel with
@@ -246,7 +258,7 @@ def resetSel (s : State) : State × Array Cmd :=
       let (s, c) := s.applyEdit r (.reset k)
       (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
 
-/-- `p`: pin the selected slot, or unpin it. -/
+/-- `p`: pins the selected slot, or unpins it. -/
 def pinSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "p pins a slot", #[])
@@ -280,15 +292,16 @@ def linkSel (s : State) : State × Array Cmd :=
           (s.hintMsg s!"{k.key}: linked to {t.key}", c)
         | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
 
-/-- `f`: on the Check page fix the selected failure, elsewhere the selected value's worst failure
-(`fixFailure`: the ink's lightness only, on the channel actually drawn, never a pin). -/
+/-- `f`: on the Check page, fixes the selected failure. On other pages, fixes the worst failure of
+the selected value (`fixFailure`: only the lightness of the ink, on the channel that is really
+drawn, never a pin). -/
 def fixSel (s : State) : State × Array Cmd :=
   if s.cur.themeEd.page == .check then s.fixCheck s.cur.themeEd.checkSel else s.fixSelected
 
 /-- `a`: fix every failure on the page (`fixAll`). -/
 def fixPage (s : State) : State × Array Cmd := s.fixAll
 
-/-- Show scene `d` steps on from the one shown. -/
+/-- Shows the scene `d` steps on from the shown scene. -/
 def stepScene (s : State) (d : Int) : State :=
   let te := s.cur.themeEd
   let ids := Scene.Id.all
@@ -311,7 +324,7 @@ def toggleSide (s : State) : State :=
       s.select (.slot k ch')
     | .seed _ => s
 
-/-- Open the picker on the selection (`f`: which colour of a slot). -/
+/-- Opens the picker on the selection (`f`: which color of a slot). -/
 def openPicker (s : State) (f : PickField) : State × Array Cmd :=
   let te := s.cur.themeEd
   let s := s.setThemeEd { te with wheelTop? := none, step? := none }
@@ -337,8 +350,8 @@ def openPicker (s : State) (f : PickField) : State × Array Cmd :=
                           hint := s!"{name}: pick a colour (Tab next field, Enter applies, \
                             Esc restores)" }, #[])
 
-/-- Apply one picker step: the colour live, and on closing with the theme as it was, the theme's
-name and history back as they were. -/
+/-- Applies one picker step: the color, live. When the picker closes with the theme as it was, the
+name and history of the theme go back as they were. -/
 def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State × Array Cmd :=
   let te := s.cur.themeEd
   let sel := te.sel
@@ -378,12 +391,12 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
       | none => (s, c)
     else (s.hintMsg "", c)
 
-/-- Toggle flag `j` (the indices of `ColorPicker.flagOf`) of the selected slot, live. -/
+/-- Toggles flag `j` (the indices of `ColorPicker.flagOf`) of the selected slot, live. -/
 def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot
   s.setSlotStyle sl (ColorPicker.toggleFlag (s.themeSpec.get sl) j)
 
-/-- Open the theme designer tab (or switch to it). -/
+/-- Opens the theme designer tab (or switches to it). -/
 def openThemeEditor (s : State) : State × Array Cmd :=
   let (s, c0) := s.toGroupWith (·.kind == .themeEditor)  -- in the group that has it
   match s.docs.findIdx? (·.kind == .themeEditor) with
@@ -402,10 +415,10 @@ def openThemeEditor (s : State) : State × Array Cmd :=
     let s := { s with docs := s.docs.push doc, active := s.docs.size, focus := .editor }
     (s.selectSlotOf (Selection.seed .background).slotOf, #[.docSwitched])
 
-/-- The filter set to `q`, live: every page lists the rows it keeps (`pageRows`), the pills count
-them; the list goes back to the selection (or its top). A selection the filter hides moves to the
-first row it keeps on the page (when it keeps one), so that the keys act on a row the user sees;
-the probe line follows it. -/
+/-- The filter set to `q`, live. Each page lists the rows that it keeps (`pageRows`), and the pills
+count them. The list goes back to the selection (or its top). A selection that the filter hides
+moves to the first row that the filter keeps on the page (when it keeps one). Thus the keys act on a
+row that the user sees. The probe line follows the selection. -/
 def setFilter (s : State) (q : String) (typing : Bool) : State :=
   let te := s.cur.themeEd
   let s := s.setThemeEd
@@ -419,8 +432,8 @@ def setFilter (s : State) (q : String) (typing : Bool) : State :=
     s.setThemeEd { s.cur.themeEd with step? := none, probe? := none }
   | none => s
 
-/-- A key while the filter takes typing: text is added and Backspace removes it, Esc clears the
-filter, Enter and the arrows end the typing (the filter stays; an arrow moves on the list). -/
+/-- A key when the filter takes input: text is added, Backspace removes it, and Esc clears the
+filter. Enter and the arrows end the input (the filter stays, and an arrow moves on the list). -/
 def filterKey (s : State) (k : Key) (m : Mods) : State :=
   let te := s.cur.themeEd
   match k with
@@ -434,8 +447,8 @@ def filterKey (s : State) (k : Key) (m : Mods) : State :=
     (s.setThemeEd { te with filtering := false }).moveRow (if k == .up then -1 else 1)
   | _ => s
 
-/-- Keys of the theme designer (before the key map). `none`: not the designer, or a key it leaves
-to the usual handling (Ctrl chords, function keys). -/
+/-- The keys of the theme designer (before the key map). `none` means not the designer, or a key
+that it leaves to the usual handlers (Ctrl chords, function keys). -/
 def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if s.focus != .editor || s.cur.kind != .themeEditor || s.overlay.isSome || s.mode != .normal then
     none else
@@ -521,7 +534,7 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | _ => none
     | _ => none
 
-/-- Set OKLCH component `k` of the selection's colour to `v`, live (a strip of the card). -/
+/-- Sets OKLCH component `k` of the color of the selection to `v`, live (a strip of the card). -/
 def setComp (s : State) (k : Comp) (v : Float) : State × Array Cmd :=
   match selRgb? s with
   | none => (s.hintMsg s!"{s.cur.themeEd.sel.name}: not an explicit colour", #[])
@@ -536,9 +549,9 @@ def setComp (s : State) (k : Comp) (v : Float) : State × Array Cmd :=
     let hue := k == Comp.h
     (s.hintMsg s!"{k.label} {compText (k.get o.toOkLch) hue} · {colorText (ofRgb o)}", cmds)
 
-/-- A press on the card at its row `dy` and column `dx` (`frac`: where in the cell, in hundredths):
-the controls of its last row, the close button at the end of its title, and in the GUI the
-strips. -/
+/-- A press on the card at its row `dy` and column `dx` (`frac`: where in the cell, in hundredths).
+It acts on the controls of its last row, the close button at the end of its title, and in the GUI
+the strips. -/
 def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
   let te := s.cur.themeEd
   if dy == 0 && dx + 2 ≥ r.w then (s.setThemeEd { te with cardOpen := false }, #[]) else
@@ -575,10 +588,10 @@ def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := d
   if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
   some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
 
-/-- The screen row a pointer at host cell (`col`, `row`) and window point `pt?` stands for in the
-list column: with pixel chrome and the list scrolled by part of a row, the drawn row under the
-point (`RowScroll.rowAt`; the row shown in part under the last whole row is `list.y + list.h`),
-else the cell's row. -/
+/-- The screen row that a pointer at host cell (`col`, `row`) and window point `pt?` stands for in
+the list column. With pixel chrome and the list scrolled by part of a row, it is the drawn row under
+the point (`RowScroll.rowAt`, and the row shown in part under the last whole row is
+`list.y + list.h`). Else it is the row of the cell. -/
 def listRowAt (s : State) (rg : Regions) (col row : Nat) (pt? : Option (Nat × Nat))
     (l : Layout) : Nat :=
   let sub := listSub s rg
@@ -593,16 +606,16 @@ def listRowAt (s : State) (rg : Regions) (col row : Nat) (pt? : Option (Nat × N
 def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
   listRowAt s rg m.col m.row m.pt l
 
-/-- `s` after a press on the list of `te` (the designer before the press): the wheel's view is kept
-where it is drawn (the pressed row is drawn, and VS Code's lists do not scroll on a press) while
-the page stays and no card opened; a card that opens, or another page, is shown from its follow
-rule (`listTop`). -/
+/-- `s` after a press on the list of `te` (the designer before the press). The view of the wheel is
+kept where it is drawn when the page stays and no card opened (the pressed row is drawn, and the
+lists of VS Code do not scroll on a press). A card that opens, or a different page, is shown from
+its follow rule (`listTop`). -/
 def holdListView (s : State) (te : ThemeEditorState) : State :=
   let te' := s.cur.themeEd
   if te.wheelTop?.isNone || te'.page != te.page || (te'.cardOpen && !te.cardOpen) then s else
   s.setThemeEd { te' with wheelTop? := te.wheelTop?, wheelSub := te.wheelSub }
 
-/-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
+/-- A press on the designer outside the picker (`pre`: the commands that close the picker). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
   let rg := s.themeRegions l
@@ -680,7 +693,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       | none => (s, pre)
   else (s, pre)
 
-/-- The mouse on the theme designer tab; `none` elsewhere. -/
+/-- The mouse on the theme designer tab. The value is `none` in other places. -/
 def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.cur.kind != .themeEditor || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
@@ -757,8 +770,8 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         some (s'.themeEditorPress m c)
     | _, _ => some (s.themeEditorPress m #[])
 
-/-- `AppMsg.themeImported`: an imported VS Code colour theme is shown in the designer's preview
-(the designer opened, or switched to, first) until it is accepted or cancelled; a file that cannot
+/-- `AppMsg.themeImported`: an imported VS Code color theme shows in the preview of the designer
+(the designer is first opened, or switched to) until it is accepted or canceled. A file that cannot
 be imported gives one message and changes nothing. -/
 def themeImportedMsg (s : State) (p : System.FilePath) (r? : Option (ThemeSpec × ThemeImportReport))
     (err : String) : State × Array Cmd :=
@@ -776,7 +789,8 @@ end State
 
 namespace ThemeEditor
 
-/-- The theme designer's commands; `saveTheme` only while the designer is the active tab. -/
+/-- The commands of the theme designer. `saveTheme` applies only when the designer is the active
+tab. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .openThemeEditor => some s.openThemeEditor
