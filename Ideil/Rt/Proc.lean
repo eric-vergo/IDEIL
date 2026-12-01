@@ -5,12 +5,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.IO
 
 /-!
-# Process sampling
+# Process samples
 
-The resident memory and CPU time of a process: read in this process (`sample`, the system's task
-information), else from one `ps -o rss=,time=` run (`psSample`). The supervised engine's watchdog
-samples its worker every few seconds, and the `ideil-engine` test tool reads the same numbers for
-its memory and watchdog checks.
+The resident memory and the CPU time of a process. The module reads them in this process (`sample`,
+the task information of the system), or else from one run of `ps -o rss=,time=` (`psSample`). The
+watchdog of the supervised engine samples its worker every few seconds. The `ideil-engine` test tool
+reads the same numbers for its memory and watchdog checks.
 -/
 
 namespace Ideil.Rt.Proc
@@ -34,8 +34,9 @@ def parseCpuTime (s : String) : Option Nat := do
     ms := ms * 60 + w * 1000 + fms
   return days * 86400000 + ms
 
-/-- `pid`'s resident set size (KB) and CPU time (ms, `none` when `ps` printed none it could
-read); `none` when `ps` fails, takes longer than `timeoutMs` or the process is gone. -/
+/-- The resident set size of `pid` (KB) and its CPU time (ms). The CPU time is `none` when `ps`
+printed no value that the function can read. The result is `none` when `ps` fails, takes longer than
+`timeoutMs`, or the process is gone. -/
 def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option Nat)) := do
   let ps : Ideil.Rt.IO.SpawnArgs :=
     -- by full path on macOS: never a `ps` that `PATH` or the working directory (an opened folder)
@@ -48,16 +49,18 @@ def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option N
   let some kb := ws[0]?.bind (·.toNat?) | return none
   return some (kb, ws[1]?.bind parseCpuTime)
 
-/-- `pid`'s resident size in KiB (high 32 bits) and CPU time in ms (low 32 bits) from the
-system's task information (`c/ideil_procinfo.c`), read without starting a process; `2^64 - 2`
-when the system cannot read it (the process is gone, or another user's), `2^64 - 1` when the system
-has no such call (not macOS). -/
+/-- The resident size of `pid` in KiB (high 32 bits) and its CPU time in ms (low 32 bits), from the
+task information of the system (`c/ideil_procinfo.c`). The function does not start a process. The
+result is `2^64 - 2` when the system cannot read it (the process is gone, or belongs to a different
+user). It is `2^64 - 1` when the system has no such call (not macOS). -/
 @[extern "ideil_proc_sample"] opaque sampleRaw (pid : UInt32) : IO UInt64
 
-/-- `pid`'s resident set size (KB) and CPU time (ms), as `psSample` answers them: read in this
-process (`sampleRaw`), so a watchdog poll starts no `ps`; `none` for a process the system cannot
-read (a worker that is gone is not sampled again by a `ps` each time); from `psSample` only on a
-system without the task information (not macOS). -/
+/-- The resident set size of `pid` (KB) and its CPU time (ms), as `psSample` answers them.
+
+* The function reads them in this process (`sampleRaw`). Thus, a watchdog poll starts no `ps`.
+* The result is `none` for a process that the system cannot read. (A `ps` does not sample again each
+  time a worker that is gone.)
+* The function uses `psSample` only on a system without the task information (not macOS). -/
 def sample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option Nat)) := do
   if pid ≥ 2 ^ 32 then return none
   let r ← sampleRaw pid.toUInt32

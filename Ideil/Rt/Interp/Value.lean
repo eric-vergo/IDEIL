@@ -7,22 +7,22 @@ import Lean.Compiler.IR.Basic
 /-!
 # `Ideil.Rt.Interp.Value`: run-time values of the IR interpreter
 
-Representation (docs/design/engine-worker.md):
+The representation (`docs/design/engine-worker.md`):
 
-* Every unsigned scalar (`u8`/`u16`/`u32`/`u64`/`usize`, `Bool`, `Char`, enum tags), every
-  scalar ("tagged") constructor and every `Nat` is `.num n`. The primitive that produced a
-  scalar keeps it in range (wrapping per type), so `box`/`unbox` are the identity.
-* Constructor objects are `.ctor tag objs scalars`; the scalar area is a list of
-  `(byteOffset, value)` pairs, where a `usize` field `i` lives at `8 * i` and an `sset x[n, o]`
-  field at `8 * n + o` (the same layout arithmetic as `lean.h` on a 64-bit target).
+* Each unsigned scalar (`u8`, `u16`, `u32`, `u64`, `usize`, `Bool`, `Char`, enum tags), each scalar
+  ("tagged") constructor and each `Nat` is `.num n`. The primitive that made a scalar keeps it in
+  range (with the wrap of its type). Thus, `box` and `unbox` are the identity.
+* Constructor objects are `.ctor tag objs scalars`. The scalar area is a list of
+  `(byteOffset, value)` pairs. A `usize` field `i` is at `8 * i`, and an `sset x[n, o]` field is at
+  `8 * n + o` (the same layout arithmetic as `lean.h` on a 64-bit target).
 * Closures and partial applications are `.pap f arity args`.
-* `Nat` is the toolchain's `Nat` (GMP-backed in the runtime).
+* `Nat` is the `Nat` of the toolchain (backed by GMP in the runtime).
 -/
 
 namespace Ideil.Rt.Interp
 
-/-- A run-time value of the interpreted program; the representation is described in the module
-documentation. -/
+/-- A run-time value of the interpreted program. The module documentation describes the
+representation. -/
 inductive Value where
   /-- `box(0)`: erased arguments, `Unit`, irrelevant values. -/
   | irr

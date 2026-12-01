@@ -8,83 +8,92 @@ import Ideil.Rt.TestHooks
 /-!
 # `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX
 
-Every operation here goes through `c/ideil_sys.c`, a set of one-syscall
-wrappers (open/read/write/close/fstat/lseek, stat/lstat/mkdir/opendir+readdir/
-unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime), and
-`c/ideil_spawn.c`, `posix_spawnp` with the child's spawn attributes.
-All policy is Lean: buffering, whole-file reads, UTF-8 validation, `mkdir -p`,
-recursive removal (never through a symbolic link), environment merging, the timeout loop, line
-splitting.
-This module uses none of the toolchain's file, process or async modules (the
-`FS`/`Process` namespaces under `IO`, nor the libuv bindings); checked by
-`scripts/purity-check.sh`.
+Each operation here goes through `c/ideil_sys.c` or `c/ideil_spawn.c`. `c/ideil_sys.c` is a set of
+wrappers, each for one system call (open/read/write/close/fstat/lseek,
+stat/lstat/mkdir/opendir+readdir/ unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime).
+`c/ideil_spawn.c` is `posix_spawnp` with the spawn attributes of the child.
+
+All policy is in Lean: buffers, whole-file reads, UTF-8 validation, `mkdir -p`, recursive removal
+(never through a symbolic link), the merge of environments, the timeout loop and the split into
+lines. This module uses none of the file, process or async modules of the toolchain (the `FS` and
+`Process` namespaces under `IO`, and the libuv bindings). `scripts/purity-check.sh` checks this.
 
 ## What stays on the Lean runtime, and why
 
-* **Allocation and objects**: `ByteArray`, `String`, `Array` and their
-  reference counting are the runtime's (mimalloc + `lean.h`). A Lean-written
-  allocator would belong to a native backend, not to this layer.
-* **Strings**: UTF-8 validation uses `String.fromUTF8?` (the runtime's
-  validator, also what the toolchain's own whole-file reader uses); our
-  `firstInvalidUtf8` only locates the offending byte for the error message.
-* **Errors**: the C side turns `errno` into an `IO.Error` with the runtime's
-  `lean_decode_io_error`, so messages match the toolchain's ("no such file or
-  directory (error code: 2)"); the `IO` monad itself is the runtime's.
-* **Tasks**: concurrent pipe readers and the build-output pump are `IO.asTask`
-  threads with `prio := .dedicated` (blocking `read` on a dedicated thread);
-  the runtime's thread pool and `IO.sleep` stay.
-* **Paths**: `System.FilePath` is plain Lean data and is used as is.
+* **Allocation and objects**: `ByteArray`, `String`, `Array` and their reference counts belong to
+  the runtime (mimalloc and `lean.h`). An allocator written in Lean belongs in a native back end,
+  not in this layer.
+* **Strings**: UTF-8 validation uses `String.fromUTF8?`, the validator of the runtime. The
+  whole-file reader of the toolchain also uses it. `firstInvalidUtf8` of IDEiL only finds the byte
+  that is not valid, for the error message.
+* **Errors**: the C side changes `errno` into an `IO.Error` with `lean_decode_io_error` of the
+  runtime. Thus, the messages are the same as those of the toolchain ("no such file or directory
+  (error code: 2)"). The `IO` monad itself belongs to the runtime.
+* **Tasks**: the concurrent pipe readers and the pump for the build output are `IO.asTask` threads
+  with `prio := .dedicated`. They do a blocking `read` on a dedicated thread. The thread pool of the
+  runtime and `IO.sleep` stay.
+* **Paths**: `System.FilePath` is plain Lean data, and IDEiL uses it as it is.
 
 ## Spawn attributes
 
-Every child gets this process's descriptors 0, 1 and 2 as `SpawnArgs` says and no other: every
-other descriptor is closed when it starts, whether or not it was marked close-on-exec (the
-system's libraries, Metal's shader cache among them, open files that are not). It starts with
-every signal at its default action and none blocked.
+Each child gets the descriptors 0, 1 and 2 of this process as `SpawnArgs` tells, and no other
+descriptor. Each other descriptor is closed when the child starts, also when it was not marked
+close-on-exec. (The libraries of the system, among them the shader cache of Metal, open files that
+are not marked.) The child starts with each signal at its default action and with no signal blocked.
 
-A child with `SpawnArgs.ownGroup` (a build) runs in a process group of its own that also holds a
-stopped placeholder (`/bin/sleep`, the group's leader, a child of this process). When this process
-ends, however it ends (also by `SIGKILL`), the group loses its last parent in the session while it
-has a stopped member; the system then sends `SIGHUP` and `SIGCONT` to every process in it (POSIX's
-orphaned process group rule), so the build and everything it started end with this process. The
-placeholder keeps the group's number from being reused while the child runs and is killed when
-the child is reaped.
+A child with `SpawnArgs.ownGroup` (a build) runs in its own process group. This group also holds a
+stopped placeholder (`/bin/sleep`, the leader of the group, a child of this process). When this
+process ends, in any way (also by `SIGKILL`), the group loses its last parent in the session when it
+has a stopped member. The system then sends `SIGHUP` and `SIGCONT` to each process in the group (the
+rule for orphaned process groups of POSIX). Thus, the build and all that it started end with this
+process. The placeholder prevents the reuse of the number of the group while the child runs. IDEiL
+kills the placeholder when the child is reaped.
 
-Every child is also started with two attributes. Its quality-of-service class
-(`SpawnArgs.qos`): `inherit` leaves it to the system, and `utility` and `background` clamp the child
-and everything it starts, which is how builds stay off the cores the active file's worker and the UI
-need. And, when this
-process runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's
-Crashpad sets for every process in its terminal), the child's crash, resource and guard exception
-ports are reset, so a child that aborts gets the system's small crash report instead of a memory
-dump of up to 2 GiB in the reporter's folder; started from Finder or the Dock there is no such
-handler and nothing changes.
+Each child also starts with two attributes:
+
+* Its quality-of-service class (`SpawnArgs.qos`). `inherit` lets the system decide. `utility` and
+  `background` clamp the child and all that it starts. Thus, builds stay off the cores that the
+  worker of the active file and the UI use.
+* Reset exception ports. When this process runs under the crash reporter of a terminal, the crash,
+  resource and guard exception ports of the child are reset. (The crash reporter is a task-level
+  `EXC_CRASH` handler, as the Crashpad of VS Code sets for each process in its terminal.) Thus, a
+  child that aborts gets the small crash report of the system, not a memory dump of up to 2 GiB in
+  the folder of the reporter. When IDEiL starts from Finder or the Dock, there is no such handler,
+  and nothing changes.
 
 ## References
 
-* `docs/design/testing.md`: the dumps a terminal's crash reporter wrote for test
-  children, and the reset the test scripts apply (`scripts/crashpad_off.py`).
-* `docs/design/frame-pacing.md`: the classes IDEiL gives its threads and children.
+* `docs/design/testing.md`: the dumps that the crash reporter of a terminal wrote for test children,
+  and the reset that the test scripts apply (`scripts/crashpad_off.py`).
+* `docs/design/frame-pacing.md`: the classes that IDEiL gives its threads and children.
 -/
 
 namespace Ideil.Rt.IO
 
 /-! ## Raw wrappers (`c/ideil_sys.c`) -/
 
-/-- The C binding of `open(2)` (close-on-exec): `kind` 0 opens for reading, 1 for writing (create,
-truncate), 2 for appending (create), 3 as 1 but private (created with mode 0600, and never through
-a symbolic link: the call fails on one), 4 for reading without blocking and never through a
-symbolic link, 5 for reading without blocking through links; the descriptor. -/
+/-- The C binding of `open(2)` (close-on-exec). The values of `kind` are these:
+
+* 0: open to read;
+* 1: open to write (create, truncate);
+* 2: open to append (create);
+* 3: as 1, but private (created with mode 0600, and never through a symbolic link: the call fails on
+  one);
+* 4: open to read, without blocking and never through a symbolic link;
+* 5: open to read, without blocking, through links.
+
+The result is the descriptor. -/
 @[extern "ideil_sys_open"] opaque sysOpen (path : @& String) (kind : UInt32) : IO UInt64
 /-- The C binding of `close(2)`. -/
 @[extern "ideil_sys_close"] opaque sysClose (fd : UInt64) : IO UInt64
 /-- The C binding of `read(2)`: up to `n` bytes as a fresh `ByteArray`. -/
 @[extern "ideil_sys_read"] opaque sysRead (fd : UInt64) (n : UInt64) : IO ByteArray
-/-- The C binding of `write(2)`: writes `buf` from byte `off`; the number of bytes written. -/
+/-- The C binding of `write(2)`. It writes `buf` from byte `off`, and returns the number of bytes
+written. -/
 @[extern "ideil_sys_write"]
 opaque sysWrite (fd : UInt64) (buf : @& ByteArray) (off : UInt64) : IO UInt64
-/-- The C binding of `lseek(2)`: `whence` 0 sets, 1 adds to the current offset, 2 counts from the
-end; the resulting offset. -/
+/-- The C binding of `lseek(2)`. If `whence` is 0, it sets the offset. If 1, it adds to the current
+offset. If 2, it counts from the end. The result is the new offset. -/
 @[extern "ideil_sys_lseek"]
 opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
 /-- The C binding of `stat(2)`: `#[kind (0 file, 1 directory, 2 other), size in bytes, mtime
@@ -103,30 +112,38 @@ link itself, not what it names). -/
 @[extern "ideil_sys_rmdir"] opaque sysRmdir (path : @& String) : IO UInt64
 /-- The C binding of `rename(2)`. -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
-/-- The C binding of directory listing: the entry names, without `.` and `..`. -/
+/-- The C binding of a directory list: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
-/-- The C binding of a bounded directory listing: at most `max` entry names (without `.` and
-`..`), in the order the directory gives them; the rest is never read. -/
+/-- The C binding of a bounded directory list: at most `max` entry names (without `.` and `..`), in
+the order that the directory gives them. The binding never reads the rest. -/
 @[extern "ideil_sys_list_dir_max"]
 opaque sysListDirMax (path : @& String) (max : UInt32) : IO (Array String)
-/-- The C binding of `removeAll` (`c/ideil_rmtree.c`): `path` unlinked when it is not a real
-directory, else emptied relative to its open descriptor (`openat` with `O_NOFOLLOW`, `fstatat`,
-`unlinkat`) and removed; at most 100 levels of folders. -/
+/-- The C binding of `removeAll` (`c/ideil_rmtree.c`). If `path` is not a real directory, the
+binding unlinks it. If not, it empties the directory relative to its open descriptor (`openat` with
+`O_NOFOLLOW`, `fstatat`, `unlinkat`) and removes it. It goes into at most 100 levels of folders. -/
 @[extern "ideil_sys_remove_tree"] opaque sysRemoveTree (path : @& String) : IO Unit
 /-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
-/-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
-`envp` (empty: inherit), `cwd` (`""`: inherit), the descriptors the child gets as 0, 1 and 2 (`i`
-for stream `i`: this process's own, inherited as itself; no other descriptor reaches the child),
-its class `qos` (`SpawnQos.code`) and its process group `pg` (`0`: this process's, `1`: a new
-group led by the child, else the existing group `pg`); the pid. Every signal starts at its
-default action and none is blocked; under a terminal's crash reporter the child's crash exception
-ports are reset (module docstring), unless `qos` has bit 8 set (`0x100`, the test build's
-`keepCrashPorts`: an inherited handler stays). -/
+/-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`). It returns the pid. The arguments are
+these:
+
+* `argv` (`argv[0]` is found on `PATH`);
+* `envp` (empty: inherit);
+* `cwd` (`""`: inherit);
+* the descriptors that the child gets as 0, 1 and 2 (`i` for stream `i` means the own descriptor of
+  this process, inherited as itself). No other descriptor goes to the child;
+* its class `qos` (`SpawnQos.code`);
+* its process group `pg` (`0`: the group of this process, `1`: a new group with the child as leader,
+  else the existing group `pg`).
+
+Each signal starts at its default action, and no signal is blocked. Under the crash reporter of a
+terminal, the crash exception ports of the child are reset (see the module docstring). This does not
+occur if `qos` has bit 8 set (`0x100`, the `keepCrashPorts` of the test build). Then an inherited
+handler stays. -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
     (f0 f1 f2 qos : UInt32) (pg : UInt64) : IO UInt64
-/-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
-when killed); `nohang` returns at once instead of waiting. -/
+/-- The C binding of `waitpid`. It returns 0 when the child runs, or else 1 plus its exit status
+(128 + signal when killed). With `nohang`, it returns at once and does not wait. -/
 @[extern "ideil_sys_wait"] opaque sysWait (pid : UInt64) (nohang : Bool) : IO UInt64
 /-- The C binding of `kill(2)`. -/
 @[extern "ideil_sys_kill"] opaque sysKill (pid : UInt64) (sig : UInt32) : IO UInt64
@@ -152,25 +169,27 @@ structure Fd where
 
 namespace Fd
 
-/-- Open the file at `p` for reading. -/
+/-- Opens the file at `p` to read it. -/
 def openRead (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 0⟩
-/-- Open the file at `p` for writing, creating it; it is truncated unless `append`. -/
+/-- Opens the file at `p` to write it, and creates it. The file is truncated unless `append` is
+true. -/
 def openWrite (p : System.FilePath) (append := false) : IO Fd :=
   return ⟨← sysOpen p.toString (if append then 2 else 1)⟩
-/-- Open the file at `p` for writing, creating it with mode 0600 or truncating it; fails when `p`
-is a symbolic link. -/
+/-- Opens the file at `p` to write it. It creates the file with mode 0600, or truncates it. The
+function fails when `p` is a symbolic link. -/
 def openPrivate (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 3⟩
-/-- Open the file at `p` for reading without blocking (a FIFO opens at once, with no writer) and
-never through a symbolic link (fails when `p` is one). -/
+/-- Opens the file at `p` to read it, without blocking (a FIFO opens at once, with no writer). It
+never opens through a symbolic link, and it fails when `p` is one. -/
 def openNoFollow (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 4⟩
-/-- Open the file at `p` for reading without blocking (a FIFO opens at once, with no writer),
-following symbolic links (a loop fails at once). The caller decides on what was opened
-(`Fd.stat`): `readUser`. -/
+/-- Opens the file at `p` to read it, without blocking (a FIFO opens at once, with no writer). It
+follows symbolic links, and a loop fails at once. The caller decides on what was opened (`Fd.stat`).
+An example is `readUser`. -/
 def openUser (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 5⟩
 /-- Close the descriptor (an error from `close(2)` is ignored). -/
 def close (f : Fd) : IO Unit := discard <| sysClose f.fd
 
-/-- Up to `n` bytes; empty at end of file. Blocks until data is available. -/
+/-- Up to `n` bytes. The result is empty at the end of the file. The function blocks until there is
+data. -/
 def readSome (f : Fd) (n : Nat := 65536) : IO ByteArray := sysRead f.fd n.toUInt64
 
 /-- All bytes until end of file. -/
@@ -189,8 +208,8 @@ partial def writeAll (f : Fd) (b : ByteArray) : IO Unit := do
       go (off + n.toNat)
   go 0
 
-/-- Move the file offset (`whence` 0 from the start, 1 from the current offset, 2 from the end); the
-new offset. -/
+/-- Moves the file offset (`whence` 0 from the start, 1 from the current offset, 2 from the end).
+Returns the new offset. -/
 def seek (f : Fd) (off : Int) (whence : UInt32 := 0) : IO Nat :=
   return (← sysLseek f.fd (Int64.ofInt off) whence).toNat
 
@@ -216,7 +235,7 @@ structure Stat where
   kind : Kind
   /-- The size in bytes. -/
   size : Nat
-  /-- Modification time: seconds and nanoseconds since the epoch. -/
+  /-- The modification time: seconds and nanoseconds after the epoch. -/
   mtimeSec : Nat
   /-- The nanoseconds part of the modification time. -/
   mtimeNsec : Nat
@@ -245,19 +264,19 @@ def Fd.stat (f : Fd) : IO Stat := return decodeStat (← sysFstat f.fd)
 def mtime? (p : System.FilePath) : IO (Option (Nat × Nat)) := do
   try let s ← stat p; return some (s.mtimeSec, s.mtimeNsec) catch _ => return none
 
-/-- Whether `p` exists. -/
+/-- `p` exists. -/
 def fileExists (p : System.FilePath) : IO Bool := do
   try discard <| stat p; return true catch _ => return false
 
-/-- Whether `p` is an existing directory (a symbolic link to one counts). -/
+/-- `p` is a directory that exists (a symbolic link to one counts). -/
 def isDir (p : System.FilePath) : IO Bool := do
   try return (← stat p).kind == .dir catch _ => return false
 
-/-- Whether `p` itself is a symbolic link (dangling or not). -/
+/-- `p` itself is a symbolic link (dangling or not). -/
 def isLink (p : System.FilePath) : IO Bool := do
   try return (← lstat p).kind == .link catch _ => return false
 
-/-- Whether `p` is a directory and not a symbolic link to one: what a walk may descend into. -/
+/-- `p` is a directory and not a symbolic link to one. This is what a walk can go into. -/
 def isRealDir (p : System.FilePath) : IO Bool := do
   try return (← lstat p).kind == .dir catch _ => return false
 
@@ -268,8 +287,8 @@ def withFd {α} (open_ : IO Fd) (k : Fd → IO α) : IO α := do
   let f ← open_
   try k f finally f.close
 
-/-- Byte offset of the first byte that breaks UTF-8 well-formedness (for the
-error message; validation itself is `String.fromUTF8?`). -/
+/-- The byte offset of the first byte that breaks UTF-8 (for the error message). The validation
+itself is `String.fromUTF8?`. -/
 def firstInvalidUtf8 (b : ByteArray) : Nat := Id.run do
   let mut i := 0
   while i < b.size do
@@ -300,7 +319,7 @@ def decodeUtf8 (what : String) (b : ByteArray) : IO String :=
   | none => throw <| IO.userError
       s!"{what}: not valid UTF-8 (invalid byte at offset {firstInvalidUtf8 b}); not loaded"
 
-/-- Decode UTF-8, replacing each invalid byte by U+FFFD (process output). -/
+/-- Decodes UTF-8, and replaces each byte that is not valid with U+FFFD (for process output). -/
 def decodeLossy (b : ByteArray) : String :=
   match String.fromUTF8? b with
   | some s => s
@@ -320,9 +339,9 @@ def decodeLossy (b : ByteArray) : String :=
 is far below it. -/
 def controlFileMax : Nat := 4096
 
-/-- At most `cap + 1` bytes of the regular file open as `f`, whose size was `size` when it was
-opened: the first read asks for `min cap size + 1` bytes (one read of the right size, then the end
-of file), and the loop is bounded by the limit, since a regular file answers each read at once. -/
+/-- At most `cap + 1` bytes of the regular file that is open as `f`. Its size was `size` when it was
+opened. The first read asks for `min cap size + 1` bytes (one read of the correct size, then the end
+of the file). The limit bounds the loop, because a regular file answers each read at once. -/
 def readCapped (f : Fd) (cap size : Nat) : IO ByteArray := do
   let mut acc ← f.readSome (min cap size + 1)
   if acc.isEmpty then return acc
@@ -337,17 +356,22 @@ def readCapped (f : Fd) (cap size : Nat) : IO ByteArray := do
 inductive ControlRead where
   /-- Nothing is there (or the path cannot be examined). -/
   | absent
-  /-- Something is there that is not read (`why`): not a regular file (a symbolic link, a FIFO, a
-  device, a directory), or larger than the limit. -/
+  /-- Something is there that the function does not read (`why`). It is not a regular file (a
+  symbolic link, a FIFO, a device, a directory), or it is larger than the limit. -/
   | refused (why : String)
   /-- The file's bytes (with `truncate`, the first bytes of a larger file, up to the limit). -/
   | ok (bytes : ByteArray)
   deriving Inhabited
 
-/-- A small control file (`lean-toolchain`, a lakefile, elan's settings) read so that a crafted one
-cannot stall or exhaust the reader: only a regular file, decided by `lstat` without following a
-symbolic link and checked again on the open descriptor; opened without blocking and never through a
-link; at most `cap` bytes. A larger file is refused, or with `truncate` read up to `cap` bytes. -/
+/-- A small control file (`lean-toolchain`, a lakefile, the settings of elan). The function reads it
+so that a crafted file cannot stall or exhaust the reader:
+
+* it reads only a regular file. `lstat` decides this without a symbolic link followed, and the
+  function checks it again on the open descriptor;
+* it opens the file without blocking, and never through a link;
+* it reads at most `cap` bytes.
+
+The function refuses a larger file. With `truncate`, it reads such a file up to `cap` bytes. -/
 def readControl (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : Bool := false) :
     IO ControlRead := do
   let some st ← (try some <$> lstat p catch _ => pure none) | return .absent
@@ -369,8 +393,8 @@ def readControl (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : 
     return .refused s!"{p} is larger than {cap} bytes"
   finally f.close
 
-/-- The text of the small control file at `p` (`readControl`, decoded lossily); `""` for anything
-that is not read. -/
+/-- The text of the small control file at `p` (`readControl`, decoded with loss). The result is `""`
+for all that the function does not read. -/
 def readControlText (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : Bool := false) :
     IO String := do
   match ← readControl p cap truncate with
@@ -417,13 +441,17 @@ inductive UserRead where
   | ok (bytes : ByteArray) (st : Stat)
   deriving Inhabited
 
-/-- A file the user opens for viewing or editing (a tab's text, an image's header, a session's
-tab, a recent file, an argument), read so that no path can stall the caller: symbolic links are
-followed (a loop fails at once), the file is opened without blocking (a FIFO with no writer opens
-at once) and read only when the opened descriptor is a regular file, of at most `cap` bytes. A
-larger file is refused before it is opened, or with `truncate` read up to `cap` bytes. Every
-path returns promptly: a FIFO, a device, a socket, a directory, a link loop, a file over the
-limit. -/
+/-- A file that the user opens to view or edit it. Examples are the text of a tab, the header of an
+image, a tab of a session, a recent file and an argument. The function reads it so that no path can
+stall the caller:
+
+* it follows symbolic links, and a loop fails at once;
+* it opens the file without blocking (a FIFO with no writer opens at once);
+* it reads the file only when the opened descriptor is a regular file of at most `cap` bytes.
+
+The function refuses a larger file before it opens it. With `truncate`, it reads such a file up to
+`cap` bytes. Each path returns quickly: a FIFO, a device, a socket, a directory, a link loop, and a
+file over the limit. -/
 def readUser (p : System.FilePath) (cap : Nat := userFileMax) (truncate : Bool := false) :
     IO UserRead := do
   let some st ← (try some <$> stat p catch _ => pure none)
@@ -447,26 +475,29 @@ def readUser (p : System.FilePath) (cap : Nat := userFileMax) (truncate : Bool :
   catch e => return .refused (.failed (toString e))
   finally f.close
 
-/-- All bytes of the file at `p`, read by `readUser` (so no path stalls the caller): fails with
-the reason for anything that is not a regular file of at most `cap` bytes (a directory, a FIFO,
-a device, a socket, a symbolic link loop, a larger file) and for a missing file. Every whole-file
-read in IDEiL goes through here or `readUser` (the reach gate, `lake exe ideil-reach check`,
-fails on a declaration that opens a file and is not named in its lists). -/
+/-- All bytes of the file at `p`, read by `readUser` (thus, no path stalls the caller). The function
+fails with the reason for all that is not a regular file of at most `cap` bytes, and for a file that
+does not exist. Examples are a directory, a FIFO, a device, a socket, a loop of symbolic links and a
+larger file.
+
+Each whole-file read in IDEiL goes through this function or `readUser`. The reach gate
+(`lake exe ideil-reach check`) fails on a declaration that opens a file and is not in its lists. -/
 def readBytes (p : System.FilePath) (cap : Nat := userFileMax) : IO ByteArray := do
   match ← readUser p cap with
   | .ok b _ => return b
   | .absent => throw <| IO.userError s!"{p}: no such file or directory"
   | .refused r => throw <| IO.userError s!"{p} {r.text}"
 
-/-- The text of the file at `p` (`readBytes`); fails when it is not valid UTF-8. -/
+/-- The text of the file at `p` (`readBytes`). The function fails when the text is not valid UTF-8.
+-/
 def readFile (p : System.FilePath) (cap : Nat := userFileMax) : IO String := do
   decodeUtf8 p.toString (← readBytes p cap)
 
-/-- Write `b` to `p`, creating or truncating it. -/
+/-- Writes `b` to `p`, and creates or truncates it. -/
 def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=
   withFd (Fd.openWrite p) (·.writeAll b)
 
-/-- Write the UTF-8 text `s` to `p`, creating or truncating it. -/
+/-- Writes the UTF-8 text `s` to `p`, and creates or truncates it. -/
 def writeFile (p : System.FilePath) (s : String) : IO Unit := writeBytes p s.toUTF8
 
 /-- Write the UTF-8 text `s` to `p` for this user only (`Fd.openPrivate`: created with mode 0600,
@@ -480,9 +511,9 @@ def writePrivate (p : System.FilePath) (s : String) : IO Unit :=
 def listDir (p : System.FilePath) : IO (Array String) := do
   return (← sysListDir p.toString).qsort (· < ·)
 
-/-- At most `max` entry names of `p` (no `.`/`..`), sorted, and whether there were more: the
-listing stops reading the directory after `max + 1` names, so a folder of a million entries costs
-no more than `max`. -/
+/-- At most `max` entry names of `p` (without `.` and `..`), sorted, and a flag that is true if
+there were more. The list stops the read of the directory after `max + 1` names. Thus, a folder of a
+million entries costs no more than `max`. -/
 def listDirMax (p : System.FilePath) (max : Nat) : IO (Array String × Bool) := do
   let names ← sysListDirMax p.toString (min (max + 1) 0xFFFFFFFF).toUInt32
   return ((names.extract 0 max).qsort (· < ·), names.size > max)
@@ -503,12 +534,14 @@ directory. -/
 def remove (p : System.FilePath) : IO Unit := do
   if ← isRealDir p then discard <| sysRmdir p.toString else discard <| sysUnlink p.toString
 
-/-- `rm -r` that never follows a symbolic link: a link anywhere in the tree, `p` itself included,
-is unlinked and nothing behind it is touched (a link to a folder outside `p`, to a file, a
-dangling link, a link cycle). Every step below `p` is taken relative to the open descriptor of
-the folder it is in (`sysRemoveTree`), never by a path from the top, so a folder another process
-swaps for a link while the removal runs cannot send it out of `p`: only `p`'s own path is resolved.
-Folders nested more than 100 levels deep are refused (the error names `p`). -/
+/-- `rm -r` that never follows a symbolic link. The function unlinks a link at any place in the
+tree, `p` itself included, and touches nothing behind it. (Examples are a link to a folder outside
+`p`, to a file, a dangling link and a cycle of links.)
+
+Each step below `p` is relative to the open descriptor of the folder that it is in
+(`sysRemoveTree`), never by a path from the top. Thus, if a different process replaces a folder with
+a link during the removal, the removal cannot go outside `p`. Only the path of `p` itself is
+resolved. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
 def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
 /-- Rename `src` to `dst`. -/
@@ -519,50 +552,51 @@ def rename (src dst : System.FilePath) : IO Unit :=
 `renameat2` with `RENAME_NOREPLACE` on Linux). -/
 @[extern "ideil_sys_rename_excl"] opaque sysRenameExcl (src dst : @& String) : IO UInt64
 
-/-- Move `src` to `dst` only when `dst` names nothing, in one step: it fails when `dst` is
-anything, also an empty directory or a dangling symbolic link, which a plain rename would replace or
-follow. -/
+/-- Moves `src` to `dst` in one step, only when `dst` names nothing. The function fails when `dst`
+is anything, also an empty directory or a dangling symbolic link. (A plain rename replaces or
+follows these.) -/
 def renameExclusive (src dst : System.FilePath) : IO Unit :=
   discard <| sysRenameExcl src.toString dst.toString
 
-/-- `c/ideil_flush.c`: flush the file of descriptor `fd` to the disk itself (`fcntl(F_FULLFSYNC)` on
-macOS, where `fsync` alone leaves the data in the drive's cache; `fsync` on a file system without
-it). On a folder's descriptor this flushes its entries (a rename into it). -/
+/-- `c/ideil_flush.c`: flushes the file of descriptor `fd` to the disk itself. On macOS this is
+`fcntl(F_FULLFSYNC)`, because `fsync` alone leaves the data in the cache of the drive. On a file
+system without it, this is `fsync`. On the descriptor of a folder, this flushes its entries (for
+example, a rename into it). -/
 @[extern "ideil_fd_flush_to_disk"] opaque sysFlushToDisk (fd : UInt64) : IO Unit
 
 /-- Flush `f`'s file (or, for a folder, its entries) to the disk itself (`sysFlushToDisk`). -/
 def Fd.flushToDisk (f : Fd) : IO Unit := sysFlushToDisk f.fd
 
-/-- `flushToDisk`, or the test's stand-in (`TestHooks.durableStandIn`) called first with the step's
-name (`"data"`: the file, `"dir"`: the folder's entry), which may throw to stand for a failure
-there. -/
+/-- `flushToDisk`, or the stand-in of the test (`TestHooks.durableStandIn`). The stand-in is called
+first with the name of the step (`"data"` for the file, `"dir"` for the entry of the folder). It can
+throw to simulate a failure there. -/
 def flushStep (f : Fd) (step : String) : IO Unit := do
   if let some k ← TestHooks.durableStandIn.get then k step
   f.flushToDisk
 
 private builtin_initialize durableSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A fresh temporary name for `writeDurable` beside `p`: `.<name>.<clock>-<n>.tmp`, new for every
-write of this process (a counter) and, through the monotonic clock, of any other. It starts with a
-dot, so it is never the name of a file a reader of the folder takes as its own (a recovery copy's
-name never starts with one: `Recovery.isCopyName`). -/
+/-- A new temporary name for `writeDurable` next to `p`, `.<name>.<clock>-<n>.tmp`. A counter makes
+it new for each write of this process, and the monotonic clock makes it new for each other process.
+It starts with a dot, so it is never the name of a file that a reader of the folder takes as its
+own. (The name of a recovery copy never starts with a dot: `Recovery.isCopyName`.) -/
 def durableTemp (p : System.FilePath) : IO System.FilePath := do
   let n ← durableSeq.modifyGet fun n => (n, n + 1)
   let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
   return dir / s!".{p.fileName.getD "file"}.{← monoNanos}-{n}.tmp"
 
-/-- Whether `name` is a temporary name `durableTemp` gives for the file named `base`. -/
+/-- `name` is a temporary name that `durableTemp` gives for the file named `base`. -/
 def isDurableTemp (base name : String) : Bool :=
   name.startsWith ("." ++ base ++ ".") && name.endsWith ".tmp"
 
-/-- The C binding of an exclusive create (`c/ideil_save.c`): `open(2)` for writing with
-`O_CREAT | O_EXCL` and permission bits `mode` (less the umask); fails when the name is taken by
-anything, a symbolic link (dangling or not) included, so it never writes through one. -/
+/-- The C binding of an exclusive create (`c/ideil_save.c`). It is `open(2)` to write, with
+`O_CREAT | O_EXCL` and the permission bits `mode` (less the umask). It fails when something takes
+the name, also a symbolic link (dangling or not). Thus, it never writes through a link. -/
 @[extern "ideil_sys_open_excl"] opaque sysOpenExcl (path : @& String) (mode : UInt32) : IO UInt64
 
-/-- Create the empty file `p` (mode 0644 less the umask) in one step: it fails (`alreadyExists`)
-when anything is at the name, a dangling symbolic link included, so no file is ever truncated and
-no link followed. -/
+/-- Creates the empty file `p` (mode 0644 less the umask) in one step. It fails (`alreadyExists`)
+when something is at the name, also a dangling symbolic link. Thus, no file is truncated and no link
+is followed. -/
 def createExclusive (p : System.FilePath) : IO Unit := do
   discard <| sysClose (← sysOpenExcl p.toString 0o644)
 
@@ -572,17 +606,24 @@ def flushDirOf (p : System.FilePath) : IO Unit := do
   let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
   withFd (Fd.openRead dir) (flushStep · "dir")
 
-/-- Write `b` to `p` for this user only so that, once the rename is done, `p` holds all of `b`,
-and before it, its old contents, also after a power cut: `b` is written to the temporary file
-`tmp` beside it (a fresh `durableTemp p` unless given; created exclusively with mode 0600, so
-never an existing file and never through a symbolic link, and no two writes of one file share
-it), flushed to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry
-flushed. With `exclusive` the rename takes the name only while nothing is at `p`
-(`renameExclusive`): a file made there since the caller looked is never replaced, and the write
-fails. On a failure before the rename the temporary file is removed, `p` keeps its old contents
-and the error is thrown. The result says whether the folder's entry was flushed after the rename
-(`false`: `p` holds `b`, but a power cut before the system writes the folder may bring the old
-contents back; nothing is thrown then, since `p` was replaced). -/
+/-- Writes `b` to `p` for this user only. After the rename, `p` holds all of `b`. Before the rename,
+`p` holds its old contents. This is also true after a power failure. The steps are these:
+
+1. The function writes `b` to the temporary file `tmp` next to `p`. This is a new `durableTemp p`,
+   unless the caller gives one. The file is created exclusively with mode 0600. Thus, it is never a
+   file that exists, never a symbolic link, and no two writes of one file share it.
+2. It flushes the file to the disk itself (`flushToDisk`).
+3. It renames the file over `p`.
+4. It flushes the entry of the folder.
+
+With `exclusive`, the rename takes the name only when nothing is at `p` (`renameExclusive`). Thus,
+the function never replaces a file that something made there after the caller examined the path, and
+the write fails. If a failure occurs before the rename, the function removes the temporary file, `p`
+keeps its old contents, and the function throws the error.
+
+The result tells if the entry of the folder was flushed after the rename. If `false`, `p` holds `b`,
+but a power failure before the system writes the folder can bring back the old contents. The
+function throws nothing then, because `p` was replaced. -/
 def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : Option System.FilePath := none)
     (exclusive : Bool := false) : IO Bool := do
   let tmp ← match tmp with | some t => pure t | none => durableTemp p
@@ -613,16 +654,17 @@ def environ : IO (Array (String × String)) := do
 def getEnv (k : String) : IO (Option String) := do
   return (← environ).find? (·.1 == k) |>.map (·.2)
 
-/-- `$HOME` when it names a folder: set and absolute. An empty or relative `HOME` is no home
-directory: every per-user path built on it would land under the working directory. -/
+/-- `$HOME` when it names a folder, that is, when it is set and absolute. An empty or relative
+`HOME` is not a home directory, because each path for the user built on it then goes under the
+working directory. -/
 def homeDir? : IO (Option String) := do
   return (← getEnv "HOME").filter (·.startsWith "/")
 
 private builtin_initialize tempCounter : IO.Ref Nat ← IO.mkRef 0
 
-/-- A fresh directory under `$TMPDIR` (or `/tmp`), made with `mode` (0o700: for this user
-only). Throws, naming the folder and the variable, when it cannot be made there (`TMPDIR` names a
-folder that does not exist or cannot be written). -/
+/-- A new directory under `$TMPDIR` (or `/tmp`), made with `mode` (0o700: for this user only). The
+function throws when it cannot make the directory there (for example, `TMPDIR` names a folder that
+does not exist or cannot be written). The error names the folder and the variable. -/
 partial def createTempDir (mode : UInt32 := 0o755) : IO System.FilePath := do
   let base : System.FilePath := ((← getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
   let n ← tempCounter.modifyGet fun n => (n, n + 1)
@@ -646,7 +688,8 @@ inductive Stdio where
 
 /-- The quality-of-service class a child starts with (`SpawnArgs.qos`). -/
 inductive SpawnQos where
-  /-- The system's choice: the child's main thread starts at the spawning thread's class. -/
+  /-- The choice of the system: the main thread of the child starts at the class of the thread that
+  starts it. -/
   | inherit
   /-- A clamp at utility for the child and its descendants: builds that run beside the user's
   work. -/
@@ -663,11 +706,11 @@ def SpawnQos.code : SpawnQos → UInt32
 
 /-- How to start a child process. -/
 structure SpawnArgs where
-  /-- Program; looked up on `PATH` when it has no `/`. -/
+  /-- The program. If it has no `/`, the function finds it on `PATH`. -/
   cmd : String
   /-- The arguments after the program name. -/
   args : Array String := #[]
-  /-- The working directory; `none`: inherit. -/
+  /-- The working directory. `none` means inherit. -/
   cwd : Option System.FilePath := none
   /-- Overrides: `(k, some v)` sets, `(k, none)` unsets. -/
   env : Array (String × Option String) := #[]
@@ -679,13 +722,13 @@ structure SpawnArgs where
   stderr : Stdio := .piped
   /-- The child's quality-of-service class. -/
   qos : SpawnQos := .inherit
-  /-- Run the child in a process group of its own that the system ends when this process ends,
-  also by `SIGKILL` (module docstring): for builds, whose `lean` processes would otherwise run on,
-  and write into the project, after the editor died. -/
+  /-- Runs the child in its own process group, which the system ends when this process ends, also by
+  `SIGKILL` (see the module docstring). This is for builds. If not, their `lean` processes continue
+  to run, and write into the project, after the editor stopped. -/
   ownGroup : Bool := false
   deriving Inhabited
 
-/-- A running (or finished) child process. -/
+/-- A child process that runs (or that finished). -/
 structure Child where
   /-- The process id. -/
   pid : UInt64
@@ -695,10 +738,10 @@ structure Child where
   stdout? : Option Fd
   /-- The parent's end of the child's standard error pipe, when it was `.piped`. -/
   stderr? : Option Fd
-  /-- Exit status once reaped (so `kill` never hits a recycled pid). -/
+  /-- The exit status after the child is reaped (thus, `kill` never hits a recycled pid). -/
   status : IO.Ref (Option UInt32)
-  /-- With `SpawnArgs.ownGroup`: the stopped placeholder that leads the child's process group (its
-  pid is the group's number); killed and reaped when the child is reaped. -/
+  /-- With `SpawnArgs.ownGroup`: the stopped placeholder that leads the process group of the child
+  (its pid is the number of the group). IDEiL kills and reaps it when the child is reaped. -/
   guard? : Option UInt64 := none
 
 private def mergedEnv (ov : Array (String × Option String)) : IO (Array String) := do
@@ -719,26 +762,26 @@ private def endGuard (g : UInt64) : IO Unit := do
   try discard <| sysKill g 9; discard <| sysWait g false catch _ => pure ()
   Ideil.Rt.Signal.untrack g
 
-/-- The placeholder of an `ownGroup` child (module docstring): `/bin/sleep`, its streams on
-`null`, as the leader of a new process group, then stopped (a stopped process does not sleep its
-time out; it ends when the child is reaped or with this process). -/
+/-- The placeholder of an `ownGroup` child (see the module docstring). It is `/bin/sleep`, with its
+streams on `null`, as the leader of a new process group, and then stopped. A stopped process does
+not sleep its time out. It ends when the child is reaped, or with this process. -/
 private def startGuard (null : UInt32) : IO UInt64 := do
   let g ← sysSpawn #["/bin/sleep", "86400"] #[] "" null null null 0 1
   Ideil.Rt.Signal.track g
   try discard <| sysKill g sigStopNum catch e => endGuard g; throw e
   return g
 
-/-- Start a child, with its class `a.qos`, only the streams `a` names and, under a terminal's crash
-reporter, its crash exception ports reset (module docstring). For each `.piped` stream the parent's
-end is in the `Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a streaming
-consumer such as the build panel follows the output. When any step fails (a pipe that cannot be
-made, the spawn itself), every descriptor the set-up opened is closed and the placeholder of
-`a.ownGroup` ended before the error is thrown.
+/-- Starts a child. The child gets its class `a.qos` and only the streams that `a` names. Under the
+crash reporter of a terminal, its crash exception ports are reset (see the module docstring). For
+each `.piped` stream, the end of the parent is in the `Child`. A streaming consumer such as the
+build panel follows the output when it reads that end step by step (`Fd.readSome`, `LineReader`). If
+a step fails (a pipe that cannot be made, or the spawn itself), the function closes each descriptor
+that it opened and ends the placeholder of `a.ownGroup`, before it throws the error.
 
-Ungated: this primitive asks no workspace trust. A child that runs a folder's code starts through
-`Ideil.Rt.Permit.spawn`, which takes the proof that trust allowed it; this name is used directly
-only for IDEiL's own tools and the user's own programs, each use named in the reach gate's lists
-(`LeanTests/Reach/Allow.lean`). -/
+This primitive has no gate: it does not ask for workspace trust. A child that runs the code of a
+folder starts through `Ideil.Rt.Permit.spawn`, which takes the proof that trust permitted it. Only
+IDEiL's own tools and the user's own programs use this name directly. The lists of the reach gate
+name each use (`LeanTests/Reach/Allow.lean`). -/
 def spawnUngated (a : SpawnArgs) : IO Child := do
   let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
   let guard ← IO.mkRef (none : Option UInt64)
@@ -788,8 +831,8 @@ def spawnUngated (a : SpawnArgs) : IO Child := do
 
 namespace Child
 
-/-- Exit code (or 128 + signal) if the child has exited; never blocks. Reaping the child also ends
-its `guard?`. -/
+/-- The exit code (or 128 + signal) if the child exited. The function never blocks. When the child
+is reaped, its `guard?` also ends. -/
 def tryWait (c : Child) : IO (Option UInt32) := do
   if let some s ← c.status.get then return some s
   let r ← sysWait c.pid true
@@ -800,8 +843,8 @@ def tryWait (c : Child) : IO (Option UInt32) := do
   if let some g := c.guard? then endGuard g
   return some s
 
-/-- Wait for the child to exit; its exit code (128 + signal when killed). Reaping the child also
-ends its `guard?`. -/
+/-- Waits for the child to exit, and returns its exit code (128 + signal when killed). When the
+child is reaped, its `guard?` also ends. -/
 def wait (c : Child) : IO UInt32 := do
   if let some s ← c.status.get then return s
   let s := ((← sysWait c.pid false) - 1).toUInt32
@@ -819,16 +862,17 @@ end Child
 /-- The longest line `LineReader.next` returns whole by default: 16 MiB. -/
 def maxLineBytes : Nat := 16 * 1024 * 1024
 
-/-- What ends a line `LineReader.next` cut at `maxLine` bytes (the rest of that line is dropped):
-` [line truncated at 16 MiB]` (in bytes when `maxLine` is not a whole number of MiB). -/
+/-- What ends a line that `LineReader.next` cut at `maxLine` bytes (the rest of that line is
+dropped): ` [line truncated at 16 MiB]`. The size is in bytes when `maxLine` is not a whole number
+of MiB. -/
 def truncationMarker (maxLine : Nat) : String :=
   let mib := 1024 * 1024
   let size := if maxLine % mib == 0 then s!"{maxLine / mib} MiB" else s!"{maxLine} bytes"
   s!" [line truncated at {size}]"
 
-/-- Splits a byte stream into lines (without the `\n`), decoding each lossily. A line longer than
-`maxLine` bytes is returned cut to its first `maxLine` bytes followed by `truncationMarker`, and
-the rest of it is dropped, so a reader holds at most `maxLine` bytes plus one read. -/
+/-- Splits a stream of bytes into lines (without the `\n`), and decodes each line with loss. A line
+longer than `maxLine` bytes is cut to its first `maxLine` bytes, followed by `truncationMarker`. The
+rest of the line is dropped. Thus, a reader holds at most `maxLine` bytes plus one read. -/
 structure LineReader where
   /-- The stream the lines are read from. -/
   fd : Fd
@@ -840,9 +884,9 @@ structure LineReader where
   pos : IO.Ref Nat
   /-- `buf[pos:scan]` were searched already and hold no newline. -/
   scan : IO.Ref Nat
-  /-- Whether the reader is dropping the rest of a line it cut. -/
+  /-- The reader drops the rest of a line that it cut. -/
   dropping : IO.Ref Bool
-  /-- Whether the stream has ended. -/
+  /-- The stream ended. -/
   eof : IO.Ref Bool
 
 /-- A reader over `fd` that returns lines of at most `maxLine` bytes whole. -/
@@ -856,13 +900,13 @@ inductive LineCut where
   | line (stop : Nat)
   /-- No newline in the first `maxLine + 1` bytes: the line is cut after `maxLine`. -/
   | long
-  /-- More bytes are needed; `b[pos:scan]` hold no newline. -/
+  /-- More bytes are necessary. `b[pos:scan]` hold no newline. -/
   | more (scan : Nat)
   deriving Repr, BEq
 
-/-- Where the next line of `b[pos:]` ends when `b[pos:scan]` are known to hold no newline: the
-search covers `b[max pos scan : min b.size (pos + maxLine + 1)]` only, so each byte is looked at
-once over a line's reads. -/
+/-- Where the next line of `b[pos:]` ends, when it is known that `b[pos:scan]` hold no newline. The
+search covers only `b[max pos scan : min b.size (pos + maxLine + 1)]`. Thus, over the reads of a
+line, the function examines each byte one time. -/
 def LineCut.find (b : ByteArray) (pos scan maxLine : Nat) : LineCut := Id.run do
   let stop := min b.size (pos + maxLine + 1)
   for i in [max pos scan:stop] do
@@ -874,9 +918,9 @@ private def findNewline (b : ByteArray) (start : Nat) : Option Nat := Id.run do
     if b[i]! == 10 then return some i
   return none
 
-/-- Read more of the stream into the reader: the bytes `b[pos:]` kept (moved to the front when at
-least half of `b` is consumed, so the copies stay linear in the stream) and the next read appended
-in place; at the end of the stream `eof` is set. -/
+/-- Reads more of the stream into the reader. The reader keeps the bytes `b[pos:]` and appends the
+next read in place. It moves the kept bytes to the front when at least half of `b` is consumed, so
+the copies stay linear in the stream. At the end of the stream, `eof` is set. -/
 private def LineReader.refill (r : LineReader) (b : ByteArray) (p scan : Nat) : IO Unit := do
   let more ← r.fd.readSome
   if more.isEmpty then
@@ -936,10 +980,10 @@ def drainTask (f? : Option Fd) : IO (Task (Except IO.Error String)) :=
     let some f := f? | return ""
     try return decodeLossy (← f.readToEnd) finally f.close
 
-/-- Run to completion, capturing stdout and stderr. `none` on timeout (the
-child is killed with SIGKILL and reaped; its pipes are closed by the reader
-threads once any grandchildren holding them exit). Ungated, as `spawnUngated` is: a run of a
-folder's code goes through `Ideil.Rt.Permit.run`. -/
+/-- Runs to completion, and captures stdout and stderr. The result is `none` on timeout. (The child
+is killed with SIGKILL and reaped. The reader threads close its pipes when all grandchildren that
+hold them exit.) There is no gate, as for `spawnUngated`. A run of the code of a folder goes through
+`Ideil.Rt.Permit.run`. -/
 def runUngated (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
     IO (Option Output) := do
   let c ← spawnUngated { a with stdout := .piped, stderr := .piped }
@@ -968,12 +1012,12 @@ def runUngated (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat :
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
   return some { exitCode := code, stdout := out, stderr := err }
 
-/-- `pgrep` by full path on macOS (never one that `PATH` or the working directory, an opened
-folder, could name); by name elsewhere. -/
+/-- `pgrep` by full path on macOS, never one that `PATH` or the working directory (an opened folder)
+can name. On other systems, `pgrep` by name. -/
 def pgrepCmd : String := if System.Platform.isOSX then "/usr/bin/pgrep" else "pgrep"
 
-/-- The descendants of process `pid` (`pgrep -P`, children before their own
-children, at most `depth` levels); empty when `pgrep` is missing or fails. -/
+/-- The descendants of process `pid` (`pgrep -P`, children before their own children, at most
+`depth` levels). The result is empty when `pgrep` is not there or fails. -/
 partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   if depth == 0 then return #[]
   let o? ← try runUngated { cmd := pgrepCmd, args := #["-P", toString pid] } (some 2000)
@@ -984,16 +1028,17 @@ partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   for k in kids do out := out ++ (← descendants k (depth - 1))
   return out
 
-/-- Send `sig` (default 9, SIGKILL) to each of `pids`, collected with `descendants` before a
-shutdown so that the grandchildren a worker leaves behind (`lake`, `git`) are found while still
-ours. Pass 15 (SIGTERM) for a gentler first pass. -/
+/-- Sends `sig` (by default 9, SIGKILL) to each of `pids`. The caller collects them with
+`descendants` before a shutdown, so that it finds the grandchildren that a worker leaves (`lake`,
+`git`) when they still belong to this process. Give 15 (SIGTERM) for a gentler first pass. -/
 def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
     try discard <| sysKill p.toUInt64 sig catch _ => pure ()
 
-/-- Stop process `pid` (SIGSTOP, 17 on macOS), then each of its descendants the same way, a
-process before its children are listed (`pgrep -P`), at most `depth` levels; every process
-stopped, `pid` first. A stopped process cannot start another, so the list is the whole tree. -/
+/-- Stops process `pid` (SIGSTOP, 17 on macOS), then each of its descendants in the same way, at
+most `depth` levels. A process is stopped before its children are listed (`pgrep -P`). The result is
+each stopped process, `pid` first. A stopped process cannot start a different process, so the list
+is the whole tree. -/
 partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   try discard <| sysKill pid.toUInt64 17 catch _ => pure ()
   if depth == 0 then return #[pid]
@@ -1012,10 +1057,15 @@ partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   for k in kids do out := out ++ (← stopTree k (depth - 1))
   return out
 
-/-- Ask process `pid` and every process under it to end, as a build's cancel does: the tree is
-stopped (`stopTree`: none can start another meanwhile), every member gets SIGTERM, then SIGCONT (a
-stopped process handles its SIGTERM once continued), and after `graceMs` every member still there
-gets SIGKILL. Waits for the grace period: call it in a task. -/
+/-- Asks process `pid` and each process under it to end, as the cancel of a build does:
+
+1. The function stops the tree (`stopTree`). Thus, no process in it can start a different process
+   during the next steps.
+2. Each member gets SIGTERM, then SIGCONT. (A stopped process handles its SIGTERM after it
+   continues.)
+3. After `graceMs`, each member that is still there gets SIGKILL.
+
+The function waits for the grace period. Call it in a task. -/
 def termTree (pid : Nat) (graceMs : Nat := 300) (depth : Nat := 6) : IO Unit := do
   let tree ← stopTree pid depth
   killAll tree 15
@@ -1024,10 +1074,11 @@ def termTree (pid : Nat) (graceMs : Nat := 300) (depth : Nat := 6) : IO Unit := 
   IO.sleep graceMs.toUInt32
   killAll tree 9
 
-/-- End process `pid` and every process under it, also one it starts while this runs: the tree is
-stopped (`stopTree`), then each member gets SIGKILL, which a stopped process takes. Listing the
-children first and signalling them after (`descendants`, `killAll`) misses a child started in
-between, which then runs on, holding the parent's pipes open. -/
+/-- Ends process `pid` and each process under it, also a process that it starts during this
+function. The function stops the tree (`stopTree`), then sends SIGKILL to each member, which a
+stopped process takes. A list of the children first and a signal to them after (`descendants`,
+`killAll`) does not find a child started between the two steps. That child then continues to run and
+keeps the pipes of the parent open. -/
 def killTree (pid : Nat) (depth : Nat := 6) : IO Unit := do
   killAll (← stopTree pid depth)
 

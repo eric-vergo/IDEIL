@@ -4,37 +4,45 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Test hooks, honoured by the test build only
+# Test hooks, which only the test build obeys
 
-IDEiL's suites drive the real app through environment variables: a step script for the GUI, a file
-of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell, a
-screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window, its
-blueprint site generator and its kernel checkers, the checkers of a generated site's kernel
-replay, the trust store (a file that may trust every folder, or trust switched off), the native
-file dialogs, and the web tab's test page, its handling of other sites, the documentation site
-Open in Docs links to, and a delay of the infoview's goals answer. In a shipped app those same
-variables would let any process of the user that can set the environment of a later launch
-(`launchctl setenv`) run a program of its choice whenever IDEiL opens a link or a Lean file, or
-drive the UI from a file. So IDEiL is built in two flavours from one tree:
+The IDEiL suites drive the real app through environment variables. The variables set these items:
 
-* the **product** (`ideil-product`, `ideil-gui-product`, and `ideil-engine`, the engine
-  program every build starts as its worker; what `scripts/bundle-app.sh` ships) honours none of
-  them: every `get` below is `none`, `trustOffAllowed` is false, the trust records are the
-  settings folder's own, and the variables' names are not even in the binary;
-* the **test build** (`ideil`, `ideil-gui`: the executables every suite and harness runs, and
-  `ideil-engine-hooks`, the engine program for the tests of its own faults) has
-  its root module call `Ideil.Rt.TestBuild.install` before anything else, which fills `table`
-  with the reads of the real variables. Its window and terminal titles then say "test mode"
-  whenever one of them is set (`titleMark`).
+* a step script for the GUI, and a file of injected input;
+* a program that receives the URLs that IDEiL opens;
+* the shell of the terminal panel;
+* a screenshot and a timed close;
+* the programs that IDEiL runs as its engine worker, its viewer window, its blueprint site generator
+  and its kernel checkers;
+* the checkers of the kernel replay of a generated site;
+* the trust store (a file that can trust all folders, or trust switched off);
+* the native file dialogs;
+* the test page of the web tab, its handling of other sites, and the documentation site that Open in
+  Docs links to;
+* a delay of the goals answer of the infoview.
 
-A hook is a constructor of `Hook`; the variable it stands for is named in `Ideil.Rt.TestBuild`
-only, so a new hook is one constructor here and one line there, and exists in the test build
-only. The C side of the same split is the link: the product links `c/ideil_gui_nohooks.c` in
-place of the injection, background and page-query objects (`lakefile.lean`).
+In a shipped app, those variables let each process of the user that can set the environment of a
+later launch (`launchctl setenv`) run a program that it selects when IDEiL opens a link or a Lean
+file. They also let it drive the UI from a file. Thus, IDEiL is built in two flavors from one tree:
+
+* The **product** (`ideil-product`, `ideil-gui-product`, and `ideil-engine`, the engine program that
+  each build starts as its worker) obeys none of them. This is what `scripts/bundle-app.sh` ships.
+  Each `get` below is `none`, `trustOffAllowed` is false, the trust records are those of the
+  settings folder, and the binary does not contain the names of the variables.
+* The **test build** (`ideil`, `ideil-gui`: the executables that each suite and harness runs, and
+  `ideil-engine-hooks`, the engine program for the tests of its own faults) has a root module that
+  calls `Ideil.Rt.TestBuild.install` before all other code. This call fills `table` with the reads
+  of the real variables. Its window and terminal titles then say "test mode" when one of them is set
+  (`titleMark`).
+
+A hook is a constructor of `Hook`. Only `Ideil.Rt.TestBuild` names the variable that it stands for.
+Thus, a new hook is one constructor here and one line there, and it exists in the test build only.
+The C side of the same split is the link. The product links `c/ideil_gui_nohooks.c` instead of the
+objects for injection, background and page queries (`lakefile.lean`).
 
 ## References
 
-* `docs/design/product-build.md`: the two flavours and the alternatives.
+* `docs/design/product-build.md`: the two flavors and the alternatives.
 * `docs/SECURITY.md`, S-12.
 -/
 
@@ -62,7 +70,7 @@ inductive Hook where
   | guiInject
   /-- `1` or `watch`: a never-active test instance (read by the C side). -/
   | guiBackground
-  /-- The program that receives the URLs IDEiL opens, in place of the system's opener. -/
+  /-- The program that receives the URLs that IDEiL opens, instead of the opener of the system. -/
   | openUrl
   /-- The terminal panel's program. -/
   | shell
@@ -73,59 +81,66 @@ inductive Hook where
   | guiTileShift
   /-- `1`: a sample of the sub-point ops in every frame's chrome (`IdeilGui.subPointSample`). -/
   | guiSubptSample
-  /-- A Library catalogue file read in place of the one shipped with IDEiL (its items can then
-  name a local `file://` source). -/
+  /-- A Library catalog file that IDEiL reads instead of the one shipped with IDEiL (its items can
+  then name a local `file://` source). -/
   | libraryCatalogue
-  /-- The program run as the supervised engine's worker, in place of the one beside IDEiL. -/
+  /-- The program that runs as the worker of the supervised engine, instead of the one next to
+  IDEiL. -/
   | workerExe
-  /-- The terminal editor's viewer window program, in place of the one beside it or the installed
-  app. -/
+  /-- The program of the viewer window of the terminal editor, instead of the one next to it or the
+  installed app. -/
   | guiBin
-  /-- The blueprint site generator, in place of the one in the app or the project's own (`off`:
-  none). -/
+  /-- The blueprint site generator, instead of the one in the app or the own generator of the
+  project (`off`: none). -/
   | blueprintGenerator
-  /-- The program a generated site's kernel replay runs as `con-leche`, in place of the one in the
-  project's Lean installation (a stand-in checker for the replay flows). -/
+  /-- The program that the kernel replay of a generated site runs as `con-leche`, instead of the one
+  in the Lean installation of the project (a stand-in checker for the replay flows). -/
   | siteConLeche
   /-- The program a generated site's kernel replay runs as `con-ron`, likewise. -/
   | siteConRon
   /-- The value of the generator's switch of its kernel replay (`off`, or another value, which the
   generator refuses with a reason). -/
   | siteKernelChecker
-  /-- The workspace trust store: a file of trust records in place of the settings folder's, or
-  `off` (trust switched off). -/
+  /-- The workspace trust store: a file of trust records instead of the records of the settings
+  folder, or `off` (trust switched off). -/
   | trust
-  /-- A toolchain folder whose `bin/` holds the kernel checkers IDEiL runs, in place of IDEiL's own
-  toolchain's (a checker's answer is shown as a verified check). -/
+  /-- A toolchain folder whose `bin/` holds the kernel checkers that IDEiL runs, instead of the
+  folder of the own toolchain of IDEiL. (The editor shows the answer of a checker as a verified
+  check.) -/
   | toolchain
-  /-- `1`: no native file dialog; the path prompt instead (a scripted run cannot answer one). -/
+  /-- `1`: no native file dialog. The path prompt is used instead (a scripted run cannot answer a
+  native dialog). -/
   | guiNoDialogs
   /-- What the GUI's Open URL in Web View prompt starts with. -/
   | webTestUrl
   /-- `tab`: other sites open in a web tab instead of the browser. -/
   | webExternal
-  /-- The documentation site Open in Docs links to, in place of Mathlib's online docs. -/
+  /-- The documentation site that Open in Docs links to, instead of the online docs of Mathlib. -/
   | docsBase
-  /-- Milliseconds the infoview's goals answer is held back after the engine gave it (a slow
-  answer, for the frame loop's pacing tests). -/
+  /-- The milliseconds that IDEiL holds back the goals answer of the infoview after the engine gave
+  it (a slow answer, for the pacing tests of the frame loop). -/
   | goalsDelayMs
-  /-- `on` or `off`: whether the status bar shows when the settings file does not say (the
-  product hides it; the suites keep it on, so their frames keep the bar). -/
+  /-- `on` or `off`: the status bar shows when the settings file does not tell. The product hides
+  it. The suites keep it on, so their frames keep the bar. -/
   | statusBar
-  /-- `1`: the children this process starts keep a crash handler they would inherit (a test's own,
-  which answers a crash it causes on purpose: no report, no dialog), instead of having it reset as
-  under a terminal's crash reporter (`Ideil.Rt.IO.spawn`). -/
+  /-- `1`: the children that this process starts keep a crash handler that they inherit. (This is
+  the own handler of a test, which answers a crash that it causes on purpose, with no report and no
+  dialog.) If not set, the handler is reset as under the crash reporter of a terminal
+  (`Ideil.Rt.IO.spawn`). -/
   | keepCrashPorts
   /-- The name of one trust gate to leave open (`engine`, `lake`, `git`, `blueprint`, `tex`,
-  `image`, `symbols`): the trust suites run the hostile project once per gate with that gate alone
-  open and require their detectors to fire, so a detector that cannot fire is found. -/
+  `image`, `symbols`). The trust suites run the hostile project one time for each gate, with only
+  that gate open, and their detectors must fire. Thus, the suites find a detector that cannot fire.
+  -/
   | trustHole
-  /-- A file that gets one line per process IDEiL starts (the program as started and its working
-  directory), whatever `PATH` holds: the trust suites' record of every start. -/
+  /-- A file that gets one line for each process that IDEiL starts (the program as started and its
+  working directory), whatever `PATH` holds. It is the record of the trust suites of each start. -/
   | spawnLog
-  /-- A fault to inject: `worker-hang-hello` (the engine's worker sleeps before it starts),
-  `worker-exit-on-goals` (it exits on the first goals request), `blueprint-throws` (the blueprint
-  command throws, for the loop's guard). -/
+  /-- A fault to inject:
+
+  * `worker-hang-hello`: the worker of the engine sleeps before it starts;
+  * `worker-exit-on-goals`: the worker exits on the first goals request;
+  * `blueprint-throws`: the blueprint command throws, for the guard of the loop. -/
   | fault
   /-- How long `worker-hang-hello` sleeps, in milliseconds (default 60000). -/
   | faultHangMs
@@ -146,16 +161,16 @@ def Hook.all : Array Hook :=
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/
 structure Table where
-  /-- The hook's value; `none` when it is not set. -/
+  /-- The value of the hook. It is `none` when the hook is not set. -/
   read : Hook → IO (Option String)
   /-- The variables of the hooks, which the terminal panel's shell does not inherit. -/
   names : Array String
 
-/-- The table of this process: `none` in the product (no hook is read); set once, before
-anything else runs, by the test build's root (`Ideil.Rt.TestBuild.install`). -/
+/-- The table of this process. It is `none` in the product (no hook is read). The root of the test
+build sets it one time, before all other code runs (`Ideil.Rt.TestBuild.install`). -/
 initialize table : IO.Ref (Option Table) ← IO.mkRef none
 
-/-- Whether this process is the test build (a table is installed). -/
+/-- This process is the test build (a table is installed). -/
 def isTestBuild : IO Bool := return (← table.get).isSome
 
 /-- The value of hook `h`: always `none` in the product. -/
@@ -164,49 +179,54 @@ def get (h : Hook) : IO (Option String) := do
   | some t => t.read h
   | none => return none
 
-/-- Whether the test build's `trustHole` hook names `gate`: that one trust gate is then left open,
-so the trust suites can show that their detectors fire when a gate is missing. Always `false` in
-the product, which reads no hook. -/
+/-- The `trustHole` hook of the test build names `gate`. That one trust gate is then left open, so
+the trust suites can show that their detectors fire when a gate is not there. This is always `false`
+in the product, which reads no hook. -/
 def holeOpen (gate : String) : IO Bool := return (← get .trustHole) == some gate
 
-/-- Whether hook `h` is `1`. -/
+/-- Hook `h` is `1`. -/
 def flag (h : Hook) : IO Bool := return (← get h) == some "1"
 
 /-- Hook `h` as a number, else `default` (unset, not a number, or the product). -/
 def nat (h : Hook) (default : Nat) : IO Nat := return ((← get h).bind String.toNat?).getD default
 
-/-- A unit test's stand-in for the steps of `Ideil.Rt.IO.writeDurable`: called with the step's
-name (`"data"`, `"rename"`, `"dir"`) before it runs, it may throw to stand for a failure or a power
-cut there. Set by the unit tests only (it is no environment variable); `none` in the apps. -/
+/-- The stand-in of a unit test for the steps of `Ideil.Rt.IO.writeDurable`. It is called with the
+name of the step (`"data"`, `"rename"`, `"dir"`) before the step runs. It can throw to simulate a
+failure or a power failure there. Only the unit tests set it (it is not an environment variable). It
+is `none` in the apps. -/
 initialize durableStandIn : IO.Ref (Option (String → IO Unit)) ← IO.mkRef none
 
-/-- A unit test's stand-in for another program at the steps of `Ideil.Rt.IO.writeChecked`: called
-with the step's name (`"found"`: the path was looked at, `"swap"`: the new text is written beside
-it and about to take its name, `"inPlace"`: the file is open to be written in place) and the path,
-it may create, change or remove files to stand for a program that writes at that moment. Set by
-the unit tests only (it is no environment variable); `none` in the apps. -/
+/-- The stand-in of a unit test for a different program at the steps of `Ideil.Rt.IO.writeChecked`.
+It is called with the path and the name of the step:
+
+* `"found"`: the path was examined;
+* `"swap"`: the new text is written next to the path and is about to take its name;
+* `"inPlace"`: the file is open to be written in place.
+
+It can create, change or remove files to simulate a program that writes at that moment. Only the
+unit tests set it (it is not an environment variable). It is `none` in the apps. -/
 initialize saveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)) ← IO.mkRef none
 
-/-- Whether the trust hook's `off` (workspace trust switched off, every folder runs everything) is
-honoured: in the test build only. The product reads no trust hook at all: the records in the
-settings folder decide. -/
+/-- IDEiL obeys the `off` value of the trust hook (workspace trust switched off, and each folder
+runs all of its code). This is true in the test build only. The product reads no trust hook at all,
+and the records in the settings folder decide. -/
 def trustOffAllowed : IO Bool := isTestBuild
 
 /-- The variables the terminal panel's shell must not inherit (none in the product, which reads
 none of them). -/
 def names : IO (Array String) := return ((← table.get).map (·.names)).getD #[]
 
-/-- Whether a test build has a hook set, or trust switched off: the run is a test, not a user's.
-The trust hook counts only when it is `off` (every suite names a trust file); the status bar's
-does not count (every suite sets it). -/
+/-- A test build has a hook set, or trust switched off. That is, the run is a test, not a run of a
+user. The trust hook counts only when it is `off` (each suite names a trust file). The hook of the
+status bar does not count (each suite sets it). -/
 def active : IO Bool := do
   unless ← isTestBuild do return false
   if (← get .trust) == some "off" then return true
   Hook.all.anyM fun h => if h == .trust || h == .statusBar then pure false else
     return (← get h).isSome
 
-/-- What a test build's window and terminal titles end with while `active`: ` — test mode`
-(else nothing). -/
+/-- The text at the end of the window and terminal titles of a test build when `active` is true:
+` — test mode` (or nothing). -/
 def titleMark : IO String := return if ← active then " — test mode" else ""
 
 end Ideil.Rt.TestHooks

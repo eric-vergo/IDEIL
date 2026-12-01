@@ -7,10 +7,10 @@ import Ideil.Rt.Interp.Value
 /-!
 # `Ideil.Rt.Interp.Prim`: the primitive table
 
-Implementations of the `@[extern]` declarations the corpus reaches, keyed by the Lean name of
-the extern declaration (not its C symbol). Each entry is a pure function on argument values;
-the evaluator handles the few externs that call back into interpreted code (`dbgTrace`,
-`Thunk.get`) itself. Anything not here is `Error.unsupported`.
+The implementations of the `@[extern]` declarations that the corpus reaches. The key of each entry
+is the Lean name of the extern declaration (not its C symbol). Each entry is a pure function on
+argument values. The evaluator itself handles the few externs that call back into interpreted code
+(`dbgTrace`, `Thunk.get`). All other externs give `Error.unsupported`.
 -/
 
 namespace Ideil.Rt.Interp
@@ -26,7 +26,7 @@ namespace Prim
 def bad (n : String) (args : Array Value) : Except Error Value :=
   .error (.stuck s!"{n}: bad arguments {args.toList.map Value.describe}")
 
-/-- The natural number in a `.num` value; an erased value reads as 0. -/
+/-- The natural number in a `.num` value. An erased value reads as 0. -/
 def num : Value → Option Nat
   | .num n => some n
   | .irr => some 0
@@ -51,29 +51,29 @@ def arr : Value → Option (Array Value)
 /-- The `.int` value of `i`. -/
 def ofInt (i : Int) : Value := .int i
 
-/-- A table entry named `n` (the Lean name of the extern declaration) running `f`. -/
+/-- A table entry named `n` (the Lean name of the extern declaration) that runs `f`. -/
 def P (n : String) (f : PrimFn) : String × PrimFn := (n, f)
 
-/-- The table entry `n` of a primitive of exactly one natural-number argument; other arguments give
+/-- The table entry `n` of a primitive of exactly one natural-number argument. Other arguments give
 `bad`. -/
 def nat1 (n : String) (f : Nat → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a] => (match num a with | some x => pure (f x) | none => bad n as) | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly two natural-number arguments; other arguments give
+/-- The table entry `n` of a primitive of exactly two natural-number arguments. Other arguments give
 `bad`. -/
 def nat2 (n : String) (f : Nat → Nat → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a, b] => (match num a, num b with | some x, some y => pure (f x y) | _, _ => bad n as)
     | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly one integer argument; other arguments give `bad`.
+/-- The table entry `n` of a primitive of exactly one integer argument. Other arguments give `bad`.
 -/
 def int1 (n : String) (f : Int → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a] => (match int a with | some x => pure (f x) | none => bad n as) | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly two integer arguments; other arguments give `bad`.
+/-- The table entry `n` of a primitive of exactly two integer arguments. Other arguments give `bad`.
 -/
 def int2 (n : String) (f : Int → Int → Value) : String × PrimFn :=
   (n, fun as => match as with
@@ -140,21 +140,21 @@ def natPrims : Array (String × PrimFn) := #[
   int2 "Int.decLe" fun x y => b (x ≤ y),
   int1 "Int.repr" fun x => .str (toString x)]
 
-/-- The table entry `n` of a primitive of exactly one string argument; other arguments give `bad`.
+/-- The table entry `n` of a primitive of exactly one string argument. Other arguments give `bad`.
 -/
 def str1 (n : String) (f : String → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a] => (match str a with | some x => pure (f x) | none => bad n as) | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly two string arguments; other arguments give `bad`.
+/-- The table entry `n` of a primitive of exactly two string arguments. Other arguments give `bad`.
 -/
 def str2 (n : String) (f : String → String → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a, c] => (match str a, str c with | some x, some y => pure (f x y) | _, _ => bad n as)
     | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly a string and a natural-number argument; other
-arguments give `bad`. -/
+/-- The table entry `n` of a primitive of exactly a string argument and a natural-number argument.
+Other arguments give `bad`. -/
 def strNat (n : String) (f : String → Nat → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a, c] => (match str a, num c with | some x, some y => pure (f x y) | _, _ => bad n as)
@@ -311,12 +311,12 @@ def flt : Value → Option Float
   | .float f => some f
   | _ => none
 
-/-- The table entry `n` of a primitive of exactly one float argument; other arguments give `bad`. -/
+/-- The table entry `n` of a primitive of exactly one float argument. Other arguments give `bad`. -/
 def f1 (n : String) (f : Float → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a] => (match flt a with | some x => pure (f x) | none => bad n as) | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly two float arguments; other arguments give `bad`.
+/-- The table entry `n` of a primitive of exactly two float arguments. Other arguments give `bad`.
 -/
 def f2 (n : String) (f : Float → Float → Value) : String × PrimFn :=
   (n, fun as => match as with
@@ -335,14 +335,14 @@ def sub? : Value → Option Substring.Raw
 def ofSub (x : Substring.Raw) : Value :=
   .ctor 0 #[.str x.str, .num x.startPos.byteIdx, .num x.stopPos.byteIdx] #[]
 
-/-- The table entry `n` of a primitive of exactly one substring argument; other arguments give
+/-- The table entry `n` of a primitive of exactly one substring argument. Other arguments give
 `bad`. -/
 def sub1 (n : String) (f : Substring.Raw → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a] => (match sub? a with | some x => pure (f x) | none => bad n as) | _ => bad n as)
 
-/-- The table entry `n` of a primitive of exactly a substring and a natural-number argument; other
-arguments give `bad`. -/
+/-- The table entry `n` of a primitive of exactly a substring argument and a natural-number
+argument. Other arguments give `bad`. -/
 def subNat (n : String) (f : Substring.Raw → Nat → Value) : String × PrimFn :=
   (n, fun as => match as with
     | #[a, c] => (match sub? a, num c with | some x, some y => pure (f x y) | _, _ => bad n as)
@@ -434,8 +434,8 @@ def floatPrims : Array (String × PrimFn) := #[
   f1 "Float.isNaN" fun x => b x.isNaN, f1 "Float.isInf" fun x => b x.isInf,
   f1 "Float.atan" fun x => .float x.atan, f2 "Float.atan2" fun x y => .float (x.atan2 y)]
 
-/-- The remaining primitives: `panic`, which answers the `Inhabited` default and drops the message
-(Lean's evaluator prints it to stderr), `Thunk.pure` and the strict Boolean operators. -/
+/-- The other primitives: `panic`, `Thunk.pure` and the strict Boolean operators. `panic` answers
+the `Inhabited` default and drops the message (the evaluator of Lean prints it to stderr). -/
 def miscPrims : Array (String × PrimFn) := #[
   P "panicCore" (fun as => match as with | #[_, d, _] => pure d | _ => bad "panicCore" as),
   P "panic" (fun as => match as with | #[_, d, _] => pure d | _ => bad "panic" as),

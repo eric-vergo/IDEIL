@@ -26,16 +26,17 @@ structure Config where
 
 /-- The read-only context of a run: the environment the IR is taken from and the limits. -/
 structure Ctx where
-  /-- The environment holding the IR declarations. -/
+  /-- The environment that holds the IR declarations. -/
   env : Environment
   /-- The limits. -/
   cfg : Config
 
-/-- The mutable state of a run: the remaining fuel and the lookup caches. -/
+/-- The mutable state of a run: the fuel that is left, and the lookup caches. -/
 structure St where
   /-- The evaluation steps left. -/
   fuel : Nat
-  /-- Values of zero-parameter declarations (constants and closed terms), computed once. -/
+  /-- The values of declarations with zero parameters (constants and closed terms), calculated one
+  time. -/
   consts : Std.HashMap Name Value := {}
   /-- Declarations already looked up. -/
   decls : Std.HashMap Name IR.Decl := {}
@@ -52,14 +53,15 @@ def findDecl? (n : Name) : M (Option IR.Decl) := do
     return some d
   | none => return none
 
-/-- A declaration by name; `f._boxed` falls back to `f` (boxing is the identity here). -/
+/-- A declaration by name. If there is no `f._boxed`, the function uses `f` (boxing is the identity
+here). -/
 def getDecl (n : Name) : M IR.Decl := do
   if let some d ← findDecl? n then return d
   if let .str p "_boxed" := n then
     if let some d ← findDecl? p then return d
   throw (.unsupported s!"no IR for {n}")
 
-/-- Spend one unit of fuel; fails with `Error.outOfFuel` when none is left. -/
+/-- Uses one unit of fuel. Fails with `Error.outOfFuel` when no fuel is left. -/
 def tick : M Unit := do
   let s ← get
   if s.fuel == 0 then throw .outOfFuel

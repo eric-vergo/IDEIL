@@ -6,41 +6,47 @@ import Ideil.Core.SaveCheck
 import Ideil.Rt.IO
 
 /-!
-# The checked write of a user's file
+# The checked write of a user file
 
-`writeChecked` is the one function that writes a file the user edits (`Document.save`: Save, Save
-All, the save of a quit or a close, Save As, Replace in Files). It looks at the path
-(`observe`), lets `Ideil.Core.SaveStep.decide` judge what it found against what the tab recorded,
-and then:
+`writeChecked` is the one function that writes a file that the user edits. `Document.save` calls it
+for Save, Save All, the save of a quit or a close, Save As, and Replace in Files. It examines the
+path (`observe`), and `Ideil.Core.SaveStep.decide` compares what it found with what the tab
+recorded. Then:
 
-* **create**: the file is created exclusively (`open` with `O_CREAT | O_EXCL`), so a file another
-  program made since the look is never written over: the save reports a conflict instead;
-* **replace**: the new text is written to a fresh file beside the file (a symbolic link is followed
-  to the file it names, which the link keeps naming), with the file's permission bits (and its ACL
-  and extended attributes where the system copies them), flushed to the disk, and the two names are
-  swapped in one step (`renamex_np` with `RENAME_SWAP`). The file that the swap moved aside is then
-  compared with the identity found at the look: when it is another one (a program wrote between the
-  look and the swap) the names are swapped back and the save reports a conflict, so that program's
-  text stays at the path. A volume that cannot swap gets a second look immediately before a plain
-  rename. A file with more than one name (a hard link), or one in a folder IDEiL cannot create a
-  file in, is written in place instead, through a descriptor whose file is checked against the
-  identity first; a file IDEiL may not write is refused;
-* **conflict** and **refuse**: nothing is written.
+* **create**: the function creates the file exclusively (`open` with `O_CREAT | O_EXCL`). Thus, it
+  never writes over a file that a different program made after the examination. The save reports a
+  conflict instead.
+* **replace**: the function writes the new text to a new file next to the file. (It follows a
+  symbolic link to the file that it names, and the link continues to name that file.) The new file
+  gets the permission bits of the file, and its ACL and extended attributes where the system copies
+  them. The function flushes the new file to the disk, and swaps the two names in one step
+  (`renamex_np` with `RENAME_SWAP`).
+  * Then it compares the file that the swap moved aside with the identity found at the examination.
+    If it is a different file (a program wrote between the examination and the swap), the function
+    swaps the names back and the save reports a conflict. Thus, the text of that program stays at
+    the path.
+  * On a volume that cannot swap, the function examines the path a second time directly before a
+    plain rename.
+  * A file with more than one name (a hard link), or a file in a folder where IDEiL cannot create a
+    file, is written in place. The write goes through a descriptor whose file the function first
+    checks against the identity. The function refuses a file that IDEiL does not have permission to
+    write.
+* **conflict** and **refuse**: the function writes nothing.
 
-The new file's identity, read from its own descriptor, is what the tab records next, so a change
-another program makes after the save is seen as one.
+The tab next records the identity of the new file, read from its own descriptor. Thus, IDEiL sees a
+change that a different program makes after the save as a change.
 -/
 
 namespace Ideil.Rt.IO
 
 open Ideil.Core
 
-/-- The C binding of `open(2)` for writing in place: no create, no truncation. -/
+/-- The C binding of `open(2)` for a write in place: no create, no truncation. -/
 @[extern "ideil_sys_open_in_place"] opaque sysOpenInPlace (path : @& String) : IO UInt64
 /-- The C binding of `ftruncate(2)`. -/
 @[extern "ideil_sys_ftruncate"] opaque sysFtruncate (fd len : UInt64) : IO Unit
-/-- The C binding that puts the permission bits, ACL and extended attributes of the file `src`
-on the descriptor `dst` (not its times, not who it belongs to). -/
+/-- The C binding that puts the permission bits, the ACL and the extended attributes of the file
+`src` on the descriptor `dst` (not its times, and not its owner). -/
 @[extern "ideil_fd_copy_meta"] opaque sysCopyMeta (src : @& String) (dst : UInt64) : IO Unit
 /-- The C binding of an atomic exchange of the names `a` and `b` (both must exist). -/
 @[extern "ideil_sys_rename_swap"] opaque sysRenameSwap (a b : @& String) : IO Unit
@@ -53,9 +59,12 @@ on the descriptor `dst` (not its times, not who it belongs to). -/
 def Stat.fileId (s : Stat) : FileId :=
   { dev := s.dev, ino := s.ino, size := s.size, mtime := (s.mtimeSec, s.mtimeNsec) }
 
-/-- What is at `p` now (`Found`): a regular file, a symbolic link to one included, is `file`;
-nothing at all is `absent`; anything else (a folder, a device, a dangling or looping link, a path
-that cannot be looked at) is `other`. -/
+/-- What is at `p` now (`Found`):
+
+* a regular file, or a symbolic link to one, is `file`;
+* nothing at all is `absent`;
+* all other things are `other`: a folder, a device, a dangling or looping link, or a path that IDEiL
+  cannot examine. -/
 def observe (p : System.FilePath) : IO Found := do
   try
     let s ← stat p
@@ -69,7 +78,7 @@ def observe (p : System.FilePath) : IO Found := do
 
 /-- The outcome of `writeChecked`. -/
 inductive WriteOutcome where
-  /-- Written; the identity of the file that now holds the text. -/
+  /-- Written. The value is the identity of the file that now holds the text. -/
   | written (id : FileId)
   /-- Nothing was written: a regular file the caller did not record is at the path (`found`). -/
   | conflict (found : Found)
@@ -94,8 +103,9 @@ def refusedText (p : System.FilePath) (f : Found) : IO String := do
 
 private builtin_initialize sideSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A fresh name beside `target` for its new text: `.<name>.<n>.save`, created exclusively with
-mode 0600 (`sysOpenExcl`), with a new `n` on a clash; the name and the open descriptor. -/
+/-- A new name next to `target` for its new text, `.<name>.<n>.save`, created exclusively with mode
+0600 (`sysOpenExcl`). If the name is taken, the function uses a new `n`. The result is the name and
+the open descriptor. -/
 private def openBeside (target : System.FilePath) : IO (System.FilePath × Fd) := do
   let dir := (target.parent.filter (!·.toString.isEmpty)).getD "."
   let name := String.ofList ((target.fileName.getD "file").toList.take 120)
@@ -110,13 +120,14 @@ private def openBeside (target : System.FilePath) : IO (System.FilePath × Fd) :
       | _ => throw e
   throw (last.getD (IO.userError s!"no free name beside {target}"))
 
-/-- `flushDirOf`, a failure ignored: the text is written, and a folder entry the system has not
-flushed yet is no reason to report a save as failed. -/
+/-- `flushDirOf`, with a failure ignored. The text is written, and a folder entry that the system
+did not flush yet is no reason to report that the save failed. -/
 private def flushDir (p : System.FilePath) : IO Unit := do
   try flushDirOf p catch _ => pure ()
 
-/-- Create `p` with `b` (`SaveStep.create`). A name taken since the look is a conflict with what
-is there now; a write that fails removes the file it created. -/
+/-- Creates `p` with `b` (`SaveStep.create`). A name that something took after the examination is a
+conflict with what is there now. If the write fails, the function removes the file that it created.
+-/
 private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome := do
   let fd ← try pure (some (← sysOpenExcl p.toString 0o644)) catch e =>
     match e with
@@ -144,8 +155,9 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     catch _ => pure ()
     throw e
 
-/-- Write `b` into the file `target` itself (a file with several names, or in a folder no file
-can be created in), through a descriptor whose file is first checked to be `id`. -/
+/-- Writes `b` into the file `target` itself (a file with more than one name, or a file in a folder
+where no file can be created). The write goes through a descriptor whose file the function first
+checks to be `id`. -/
 private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId) :
     IO WriteOutcome := do
   let f : Fd := ⟨← sysOpenInPlace target.toString⟩
@@ -161,7 +173,7 @@ private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId
     return .written (← f.stat).fileId
   finally f.close
 
-/-- Replace the file `id` at `p` with `b` (`SaveStep.replace`; module doc). -/
+/-- Replaces the file `id` at `p` with `b` (`SaveStep.replace`, see the module doc). -/
 private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     IO WriteOutcome := do
   -- a symbolic link keeps naming the file: its file is the one replaced
@@ -206,10 +218,11 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
   flushDir target
   return .written newId
 
-/-- Write `b` to the user's file `p`, which the caller recorded as `r` (module doc): created when
-nothing is there, replaced when the recorded file is there, else nothing is written and the
-outcome says what was found. Throws when the system refuses a step (the file then keeps its old
-contents, except in place, where a failed write can leave it partly written). -/
+/-- Writes `b` to the user file `p`, which the caller recorded as `r` (see the module doc). The
+function creates the file when nothing is there, and replaces it when the recorded file is there. If
+not, it writes nothing, and the outcome tells what it found. It throws when the system refuses a
+step. The file then keeps its old contents, except for a write in place, where a failed write can
+leave the file partly written. -/
 def writeChecked (p : System.FilePath) (b : ByteArray) (r : Recorded) : IO WriteOutcome := do
   let found ← observe p
   standIn "found" p

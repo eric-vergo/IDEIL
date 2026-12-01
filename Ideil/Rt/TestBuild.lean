@@ -5,14 +5,14 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.TestHooks
 
 /-!
-# The test build's hook table
+# The hook table of the test build
 
-The only module that names the test hooks' environment variables (`Ideil.Rt.TestHooks`). The
-test build's roots (`Main.lean`, `IdeilGui/Main.lean`, `EngineTestMain.lean`) import it and call
-`install` first; the product's roots (`ProductMain.lean`, `IdeilGui/ProductMain.lean`,
-`EngineProductMain.lean`) do not import it, so the
-product neither reads these variables nor contains their names (`scripts/product-check.sh
-static` checks the shipped binaries for them).
+The only module that names the environment variables of the test hooks (`Ideil.Rt.TestHooks`). The
+roots of the test build (`Main.lean`, `IdeilGui/Main.lean`, `EngineTestMain.lean`) import it and
+call `install` first. The roots of the product (`ProductMain.lean`, `IdeilGui/ProductMain.lean`,
+`EngineProductMain.lean`) do not import it. Thus, the product does not read these variables and does
+not contain their names. `scripts/product-check.sh static` checks the shipped binaries for the
+names.
 -/
 
 namespace Ideil.Rt.TestBuild

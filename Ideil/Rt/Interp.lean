@@ -10,6 +10,6 @@ import Ideil.Rt.Interp.Eval
 /-!
 # `Ideil.Rt.Interp`: a Lean IR interpreter written in Lean
 
-Imports the interpreter's modules (values, environment, primitives and the evaluator); see
-`Ideil/Rt/Interp/Eval.lean`.
+This module imports the modules of the interpreter (values, environment, primitives and the
+evaluator). See `Ideil/Rt/Interp/Eval.lean`.
 -/

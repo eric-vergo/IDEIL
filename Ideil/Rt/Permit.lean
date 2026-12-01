@@ -6,70 +6,82 @@ import Lean.LoadDynlib
 import Ideil.Rt.IO
 
 /-!
-# Permits: the proof that workspace trust allowed a start
+# Permits: the proof that workspace trust permitted a start
 
-IDEiL runs a folder's code without a sandbox, so a folder the user did not write is treated as
-hostile code: in restricted mode
-IDEiL starts nothing the folder chooses and loads none of its code. That rule is held by a type.
-A process that runs a folder's code (the engine's worker, `lean --server`, Lake, git with the
-folder's configuration, the site generator, the extraction worker) and code loaded into a process
-of IDEiL (a project's precompiled library, its plugins) start only through the functions of this
-module (`Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`),
-and each takes a `Permit`: a value whose constructor is private to this module and that safe
-Lean code obtains only from `Permit.ask`, which asks the one trust decision of the process
-(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), or from
-`Permit.ofInvocation` (the engine program's own invocation). A start site that calls one of
-these functions and whose trust check was removed has no `Permit` to pass and does not compile.
-Unsafe code could make a permit out of nothing; the reach gate lists every such route it knows
-(below).
+IDEiL runs the code of a folder without a sandbox. Thus, IDEiL treats a folder that the user did not
+write as hostile code. In restricted mode, IDEiL starts nothing that the folder selects and loads
+none of its code. A type holds this rule.
+
+These starts and loads go only through the functions of this module (`Permit.spawn`, `Permit.run`,
+`Permit.loadDynlib`, `Permit.loadPlugin`):
+
+* a process that runs the code of a folder (the worker of the engine, `lean --server`, Lake, git
+  with the configuration of the folder, the site generator, the extraction worker);
+* code loaded into a process of IDEiL (the precompiled library of a project, its plugins).
+
+Each of these functions takes a `Permit`. This is a value whose constructor is private to this
+module. Safe Lean code gets a permit only from `Permit.ask` or from `Permit.ofInvocation`.
+`Permit.ask` asks the one trust decision of the process (`Permit.installTrustDecision`, which
+`Ideil.Project.Trust` calls one time). `Permit.ofInvocation` is for the own invocation of the engine
+program. A start site that calls one of these functions, and whose trust check was removed, has no
+`Permit` to give, and does not compile. Unsafe code can make a permit from nothing. The reach gate
+lists each such route that it knows (below).
 
 ## Main definitions
 
-* `Permit.For`: what a permit is for (the effects that run a folder's code).
-* `Permit e`: the proof that the trust decision allowed `e` for a subject.
+* `Permit.For`: what a permit is for (the effects that run the code of a folder).
+* `Permit e`: the proof that the trust decision permitted `e` for a subject.
 * `Permit.installTrustDecision`, `Permit.ask`: the one decision, and the way to a permit.
-* `Permit.ofInvocation`: the engine program's permit (a worker, the command line).
-* `Permit.stillHeld`: whether the authority a permit was made by still stands, for a process
-  that runs long enough for trust to be taken back meanwhile.
+* `Permit.ofInvocation`: the permit of the engine program (a worker, the command line).
+* `Permit.stillHeld`: a check that the authority that made a permit is still valid. It is for a
+  process that runs long enough for trust to be taken back during its run.
 * `Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`: the gated starts.
 
 ## Implementation notes
 
-The ungated primitives stay for what runs none of a folder's code (IDEiL's own tools by full
-path, the user's shell): `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
+The primitives without a gate stay for the starts that run none of the code of a folder: the own
+tools of IDEiL by full path, and the shell of the user. These primitives are
+`Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
 
 ## What holds the rule, and what does not
 
-The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` needs a
-`Permit`, and one is made only by `ask` and `ofInvocation`. It does not stop a declaration from
-calling the ungated primitive, Lean's own process start or `Lean.loadDynlib` instead. That
-is checked on the built program, after elaboration, by the reach gate (`lake exe ideil-reach
-check`, `LeanTests/Reach.lean`): every declaration of IDEiL, and of the packages linked with it,
-from which a process start, a load of native code, an import of compiled modules, an elaboration
-or an evaluation is reachable along the references the compiler follows must be a function that
-takes a `Permit` or be named, with its reason, in `LeanTests/Reach/Allow.lean`, up to the first
-function that takes a permit or is listed as safe to call from anywhere (what lies behind
-those is not examined); so must every declaration that refers to `installTrustDecision`,
-`ofInvocation`, the constructor, `unsafeCast`, `sorryAx` or the compiler's erased-proof
-constants, and every declaration that returns a permit and is unsafe, opaque or bound to C. The
-gate reads the environment, not the text, so a reference to one of the primitives it lists is
-found in any spelling (an `open`, a namespace, a second binding of a C symbol); an effect
-reached through a constant on none of its lists is not.
+The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` must have a
+`Permit`, and only `ask` and `ofInvocation` make one. The type does not prevent a declaration that
+calls one of these instead: the primitive without a gate, the own process start of Lean, or
+`Lean.loadDynlib`.
 
-Neither the type nor the gate establishes that a function which takes a permit uses it for the
-folder and the effect it was asked for: that is read in the function. The gate follows
-references, so a function value handed on is checked where the primitive is mentioned, not where
-the value is called; and inside the toolchain's library, where elaborators are found through
-tables, the entry points of elaboration are named one by one. Its limits for the C layer are in
+The reach gate (`lake exe ideil-reach check`, `LeanTests/Reach.lean`) checks this on the built
+program, after elaboration. It examines each declaration of IDEiL, and of the packages linked with
+it, from which one of these effects is reachable along the references that the compiler follows: a
+process start, a load of native code, an import of compiled modules, an elaboration or an
+evaluation. Each such declaration must be a function that takes a `Permit`, or it must have a line
+with its reason in `LeanTests/Reach/Allow.lean`. The gate examines the references up to the first
+function that takes a permit or that the list names as safe to call from all places. It does not
+examine what is behind those functions.
+
+The same rule applies to each declaration that refers to `installTrustDecision`, `ofInvocation`, the
+constructor, `unsafeCast`, `sorryAx` or the erased-proof constants of the compiler. It also applies
+to each declaration that returns a permit and is unsafe, opaque or bound to C. The gate reads the
+environment, not the text. Thus, it finds a reference to one of the primitives that it lists in any
+form (an `open`, a namespace, a second binding of a C symbol). It does not find an effect reached
+through a constant that is on none of its lists.
+
+The type and the gate do not prove that a function which takes a permit uses it for the folder and
+the effect that the permit was asked for. A reader must examine the function for that. The gate
+follows references. Thus, it checks a function value given to other code where the primitive is
+named, not where the value is called. In the library of the toolchain, tables find the elaborators,
+so the gate names the entry points of elaboration one by one. Its limits for the C layer are in
 `LeanTests/Reach/CObjects.lean`.
 
-A permit is not consumed and carries no time: a start site asks for a new one before every start
-(`Supervised.State.gate`), so a folder whose trust was taken back gets none. A process that
-outlives its start (a Lake lookup) asks `Permit.stillHeld` while it runs. That question goes to
-the authority that made the permit, never to another one: a permit of the trust decision asks
-the decision again about the path it was given for; a permit of the process's own invocation
-stands while the process runs, because the trust store was never what allowed it (the worker's
-supervisor ends the worker when trust is taken back; a command line is the user's own order).
+A permit is not consumed and has no time limit. A start site asks for a new permit before each start
+(`Supervised.State.gate`). Thus, a folder whose trust was taken back gets none. A process that lives
+longer than its start (a Lake lookup) asks `Permit.stillHeld` when it runs. That question goes to
+the authority that made the permit, never to a different one:
+
+* a permit of the trust decision asks the decision again about the path that it was given for;
+* a permit of the own invocation of the process is valid while the process runs, because the trust
+  store never permitted it. (The supervisor of the worker ends the worker when trust is taken back,
+  and a command line is the own order of the user.)
 -/
 
 namespace Ideil.Rt
@@ -87,20 +99,20 @@ inductive Permit.For where
   | blueprint
 deriving Repr, BEq, DecidableEq, Inhabited
 
-/-- The proof that the process's trust decision allowed `e` for `subject`. Only `Permit.ask`
-makes one: the constructor is private to this module. -/
+/-- The proof that the trust decision of the process permitted `e` for `subject`. Only `Permit.ask`
+makes one, because the constructor is private to this module. -/
 structure Permit (e : Permit.For) where
   private mk ::
   /-- The folder or file the decision was about, as the decision names it. -/
   subject : String
-  /-- The path the trust decision was asked about (`Permit.ask`); `none` for a permit of the
-  process's own invocation (`Permit.ofInvocation`), which no trust decision made. -/
+  /-- The path that the trust decision was asked about (`Permit.ask`). It is `none` for a permit of
+  the own invocation of the process (`Permit.ofInvocation`), which no trust decision made. -/
   private asked? : Option System.FilePath
 
 namespace Permit
 
-/-- A trust decision: for an effect and the path it would run for, the subject it allows, or the
-refusal to show. -/
+/-- A trust decision. For an effect and the path that it runs for, the decision gives the subject
+that it permits, or the refusal to show. -/
 abbrev Decider := Permit.For → System.FilePath → IO (Except String String)
 
 /-- The process's trust decision (`none` until `installTrustDecision`). -/
@@ -110,34 +122,44 @@ private initialize decider : IO.Ref (Option Decider) ← IO.mkRef none
 def notInstalled : String :=
   "no workspace-trust decision is installed in this process: nothing of a folder runs"
 
-/-- Installs the process's trust decision. Called once, by `Ideil.Project.Trust` as the program
-starts; a second call throws and changes nothing, so no later code can replace the decision. -/
+/-- Installs the trust decision of the process. `Ideil.Project.Trust` calls it one time, when the
+program starts. A second call throws and changes nothing. Thus, no later code can replace the
+decision. -/
 def installTrustDecision (d : Decider) : IO Unit := do
   let had ← decider.modifyGet fun old => (old.isSome, old.orElse fun _ => some d)
   if had then throw (IO.userError "a workspace-trust decision is already installed")
 
-/-- The permit for `e` at `path`: asks the installed decision; throws its refusal (or
-`notInstalled`) when it does not allow it. The one way to a `Permit`. -/
+/-- The permit for `e` at `path`. The function asks the installed decision. It throws the refusal of
+the decision (or `notInstalled`) when the decision does not permit it. This is the one way to a
+`Permit`. -/
 def ask (e : Permit.For) (path : System.FilePath) : IO (Permit e) := do
   let some d ← decider.get | throw (IO.userError notInstalled)
   match ← d e path with
   | .ok subject => return ⟨subject, some path⟩
   | .error why => throw (IO.userError why)
 
-/-- The permit of a process whose own start is the authority: the engine's worker, started by a
-supervisor that held a permit for the folder (the worker reads no trust store of its own), and the
-`ideil-engine` command line, where the user named the file or folder themselves (as running `lean`
-on it would be). Not a trust decision: the reach gate (`LeanTests/Reach/Allow.lean`, class `mint`)
-allows a reference to it in two declarations of the engine program and nowhere else. -/
+/-- The permit of a process whose own start is the authority. These processes are:
+
+* the worker of the engine, which a supervisor that held a permit for the folder started (the worker
+  reads no trust store of its own);
+* the `ideil-engine` command line, where the user named the file or folder (as with a run of `lean`
+  on it).
+
+This is not a trust decision. The reach gate (`LeanTests/Reach/Allow.lean`, class `mint`) permits a
+reference to it in two declarations of the engine program, and in no other place. -/
 def ofInvocation (e : Permit.For) (subject : String := "this process's own invocation") :
     IO (Permit e) :=
   return ⟨subject, none⟩
 
-/-- Whether the authority that made `p` still stands: `none` when it does, else the refusal to
-show. A permit of the trust decision (`Permit.ask`) asks the decision again about the same path
-and effect, so it ends when trust is taken back; a permit of the process's own invocation
-(`Permit.ofInvocation`) stands while the process runs. A decision that throws counts as a
-refusal with the error's text. -/
+/-- A check that the authority that made `p` is still valid. The result is `none` when it is, or
+else the refusal to show.
+
+* A permit of the trust decision (`Permit.ask`) asks the decision again about the same path and
+  effect. Thus, it ends when trust is taken back.
+* A permit of the own invocation of the process (`Permit.ofInvocation`) is valid while the process
+  runs.
+
+A decision that throws counts as a refusal, with the text of the error. -/
 def stillHeld {e : Permit.For} (p : Permit e) : IO (Option String) := do
   let some path := p.asked? | return none
   let some d ← decider.get | return some notInstalled

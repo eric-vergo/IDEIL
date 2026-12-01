@@ -5,19 +5,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.Pty
 
 /-!
-# `Ideil.Rt.Net`: loopback TCP listen / accept
+# `Ideil.Rt.Net`: loopback TCP listen and accept
 
-`c/ideil_net.c` wraps `socket`/`bind`/`listen`/`getsockname` (127.0.0.1 only) and `accept`; a
-connection is an `Rt.IO.Fd` read and written with `c/ideil_sys.c`, readiness is `Rt.poll`. The
-HTTP server on top is `Ideil.Project.Serve`.
+`c/ideil_net.c` wraps `socket`, `bind`, `listen` and `getsockname` (127.0.0.1 only) and `accept`. A
+connection is an `Rt.IO.Fd` that `c/ideil_sys.c` reads and writes, and `Rt.poll` gives its
+readiness. The HTTP server on top is `Ideil.Project.Serve`.
 -/
 
 namespace Ideil.Rt.Net
 
 open Ideil.Rt.IO
 
-/-- The C binding of `listen`: the listening descriptor in the low 32 bits, the bound port above
-them. -/
+/-- The C binding of `listen`. The result has the listening descriptor in the low 32 bits, and the
+bound port above them. -/
 @[extern "ideil_net_listen"] opaque netListen (port : UInt32) : IO UInt64
 /-- The C binding of `accept`: the connection's descriptor, `UInt64.max` when none is pending. -/
 @[extern "ideil_net_accept"] opaque netAccept (fd : UInt64) : IO UInt64
