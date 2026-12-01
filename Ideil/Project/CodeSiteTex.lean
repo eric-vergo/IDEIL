@@ -473,7 +473,7 @@ def symbolOf? : String → Option String
   | "{" => some "{" | "}" => some "}" | "textbackslash" => some "\\"
   | _ => none
 
-/-- A link target is kept. It is a web or mail address without spaces, and without the characters
+/-- A link target is kept. It is a web or mail address with no spaces. It also has no characters
 that end a target or start a formula, a code span or an escape. -/
 def safeUrl (url : String) : Bool :=
   let l := url.toLower
