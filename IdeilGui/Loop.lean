@@ -40,9 +40,9 @@ One iteration (`step`) is one GUI frame. It has these steps:
 
 The close button becomes `Event.closeRequest`, which the reducer treats like Ctrl-Q. A dirty buffer
 asks first, and the loop ends only on `Cmd.quit`. The crash-recovery file comes from the shared
-loop (`App.syncRecovery`, 1 s after the last change, at most 3 s after the first change not yet
-copied). Only the terminal also has the signal handler (`Raw.setRecovery`), which the GUI never
-installs.
+loop (`App.syncRecovery`). It is written 1 s after the last change, and at most 3 s after the
+first change not yet copied. Only the terminal also has the signal handler (`Raw.setRecovery`),
+which the GUI never installs.
 
 These parts are in the GUI only, and are here:
 
@@ -64,17 +64,18 @@ These parts are in the GUI only, and are here:
 ## Implementation notes
 
 **Threads.** The loop runs on one Lean thread. A window resize can run inside the event poll at
-the start of a step (`Backend.gatherInput`: the live-resize loop of AppKit, the zoom animation,
-full screen). It can also run inside the idle wait (`Backend.idle`, where AppKit does a menu item
-chosen through Accessibility). In both cases, that same thread draws live frames (`liveResize`,
-installed with `Backend.setLiveHook`). The live frames lay out the state last drawn (`liveShown`)
-at the new size. They keep nothing other than the positions of the web views (`liveAfter`). The
-same step then handles the real resize event, and draws its frame at the new size. This frame
-paints everything again.
+the start of a step (`Backend.gatherInput`). Examples are the live-resize loop of AppKit, the zoom
+animation, and full screen. It can also run inside the idle wait (`Backend.idle`, where AppKit does
+a menu item chosen through Accessibility). In both cases, that same thread draws live frames
+(`liveResize`, installed with `Backend.setLiveHook`). The live frames lay out the state last drawn
+(`liveShown`) at the new size. They keep nothing other than the positions of the web views
+(`liveAfter`). The same step then handles the real resize event, and draws its frame at the new
+size. This frame paints everything again.
 
 **Pace and idle.** `tickPlan` decides each tick. A frame is drawn only when something changed or
 the backend wants one. The refresh interval of the display spaces frames that follow each other
-(the `endFrame` of the backend: 120 each second on a 120 Hz display when the view moves). Else no
+(the `endFrame` of the backend). This gives 120 each second on a 120 Hz display when the view
+moves. Else no
 frame is drawn, and the loop waits for input in `Backend.idle`. The wait is 16 ms when input is
 recent, else `bgIdleMs`.
 
@@ -259,9 +260,9 @@ def remapMouse (h : VM.Hit.Map) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
     | none => { m with col := h.s.cols, row := h.s.rows }
   | _, _ => m
 
-/-- A left press on a pixel action, as its event (`VM.Hit.Map.actionAt?`). The pixel actions are the
-split and `…` of the tab strips, the chevron of the find widget, the activity bar, and the title
-actions of the side bar. -/
+/-- A left press on a pixel action, as its event (`VM.Hit.Map.actionAt?`). These are the split and
+`…` of the tab strips, the chevron of the find widget, the activity bar, and the side bar title
+actions. -/
 def pixelAction (h : VM.Hit.Map) (m : Ideil.Term.Mouse) : Option Event := do
   if m.kind != .press || m.button != .left then none
   let (x, y) ← m.pt
@@ -331,9 +332,9 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
     | _ => (out.push e, bad)
 
 /-- The pointer events that the GUI shell handles in points, taken from the events, and their effect
-on the state. These are the scrollbar thumb of the tab strip, the sliders over a popup, a page or a
-section, the twisties of the search tree, the scroll range of the hover, and the close buttons of
-the toasts. -/
+on the state. These are the scrollbar thumb of the tab strip, and the sliders over a popup, a page
+or a section. They are also the twisties of the search tree, the scroll range of the hover, and the
+close buttons of the toasts. -/
 def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   let (st, ms) := PxTabs.thumbEvents st ms
   let (st, ms) := PxScroll.overlayEvents st ms
@@ -585,8 +586,8 @@ def traceFlags (i : TickIn) : Array String :=
     ("answer", i.answer)].filterMap fun (n, b) => if b then some n else none
 
 /-- A frame that `i` asked for comes from background work alone. Thus it can stay undrawn when its
-screen is the one shown (`sameScreen`: the cells, the chrome and pixel ops, the images, the tiles,
-the cursor, the web views and the count of the formulas). These must all be true:
+screen is the one shown (`sameScreen`). The screen is the cells, the chrome and pixel ops, the
+images, the tiles, the cursor, the web views and the count of the formulas. These must all be true:
 
 * a frame was drawn before;
 * nothing is due, fades, is wanted by the backend, answers a move, or is pending. Pending work is
@@ -618,9 +619,10 @@ repaints everything). -/
 initialize liveAfter : IO.Ref (Option WebSync) ← IO.mkRef none
 
 /-- Draws the frame when `tickPlan` says so. That is, something changed (`needFrame`, as in the
-terminal), a timed change is due (a toast that expires, the tooltip delay), or the backend wants
-one (the stub, a running script). Unchanged cells are not drawn again. Before the frame, it sets
-the title, the appearance, the palette and the pointer shape, when they changed.
+terminal), or a timed change is due (a toast that expires, the tooltip delay). The frame is also
+drawn when the backend wants one (the stub, a running script). Unchanged cells are not drawn again.
+Before the frame, it sets the title, the appearance, the palette and the pointer shape, when they
+changed.
 
 Else there is no frame at all, and `Backend.idle` waits for input (the events of a web page end the
 wait early). The `gatherInput` of the next step polls what woke it. The frame of that step draws it,
@@ -733,10 +735,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
 (`Backend.gatherInput`, `Backend.setLiveHook`). Examples are the live-resize loop of AppKit, the
 zoom animation, full screen, and a display with a different scale.
 
-The shown state `sh` is laid out at the new size of the window, as the resize event will lay it out
-(`pxSync`, `gridFor`, the pure `closeMenu.resize` of the reducer, `prepareFrame`). The preview of
-the theme designer is composed again at its new size (the live step of `ThemePreview.kick`). The
-frame is drawn fully, and ends in `drawOnly`.
+The shown state `sh` is laid out at the new size of the window, as the resize event will lay it
+out. This uses `pxSync`, `gridFor`, the pure `closeMenu.resize` of the reducer, and `prepareFrame`.
+The preview of the theme designer is composed again at its new size (the live step of
+`ThemePreview.kick`). The frame is drawn fully, and ends in `drawOnly`.
 
 No input is read. The reducer, the commands and the engine do not run. Nothing is kept other than
 the positions of the web views (`liveAfter`). After the poll returns, the same step handles the

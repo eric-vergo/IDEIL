@@ -47,8 +47,8 @@ def maskMaxBytes : Nat := 16777216
 /-- The longest key the store takes, in bytes (an entry's key field holds 63 and the end). -/
 def keyMax : Nat := 63
 
-/-- The store: the bytes and last use of each mask, the bytes in total, the use clock, and the masks
-evicted and refused after the start. -/
+/-- The store: the bytes and last use of each mask, the bytes in total and the use clock. It also
+has the masks evicted and refused after the start. -/
 structure Store where
   /-- Key ↦ (bytes, the clock at its last put, test or draw). -/
   ents : Std.HashMap String (Nat × Nat) := {}

@@ -145,8 +145,11 @@ def keyFlag : Nat := 0x10000
 /-- The event of a polled menu id. A choice made with the mouse is `AppMsg.command` (modes and
 overlays close first, `State.menuCommand`). A choice that the menu bar took from its key equivalent
 (`keyFlag`) is that key again, as GLFW sends it. Ctrl is held, and on macOS also Cmd for a `Ctrl-`
-label. Thus these see the key and not a new command: a pending `Cmd-K` chord, the quit and close
-prompts ("Cmd-Q again discards"), and the pass-through of the terminal. -/
+label. Thus these see the key and not a new command:
+
+* a pending `Cmd-K` chord;
+* the quit and close prompts ("Cmd-Q again discards");
+* the pass-through of the terminal. -/
 def eventOf (i : Nat) : Option Event :=
   match commandOf (i % keyFlag) with
   | none => none
