@@ -23,9 +23,9 @@ The parts of a recipe:
   the recipe. In that mode, IDEiL uses a seed exactly as picked wherever it meets its target. In the
   other mode, IDEiL keeps its hue and chroma, and solves its lightness so that it keeps its own
   contrast.
-* **Controls**: `contrast` (normal or high targets), `tint` (the percent of the chroma of the
-  background that the neutrals carry), and `spread` (the percent of the distances of the ladder from
-  the background).
+* **Controls**: `contrast` (normal or high targets) and `tint` (the percent of the chroma of the
+  background that the neutrals carry). Also `spread` (the percent of the distances of the ladder
+  from the background).
 * **Overrides** (one list for each mode): the whole style of a slot, which wins over its rule.
 * **Pins**: slots whose value is frozen. They always have an override in both modes, Fix never moves
   them, and the new solve of the pair copies them.
@@ -66,7 +66,7 @@ recipe). Then it adds overrides:
 * then, along the links, for each slot whose foreground or flags are different, unless a link to an
   equal slot gives it again.
 
-Take a recipe `r` in normal form: its seeds meet their targets on their anchors in `r.native`, there
+Take a recipe `r` in normal form. Its seeds meet their targets on their anchors in `r.native`. There
 is no override on an anchor, and no override that a rule or a link already gives. Then
 `fit (derive r r.native) r.native r == r`.
 -/
@@ -868,8 +868,8 @@ def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : The
   { r with contrast := c, links := base.links }
 
 /-- A link that gives slot `sl` of `sp` again in mode `m`. This is an earlier slot with the same
-colors on the channels that `sl` uses, when the flags of `sl` are the flags of its rule, and the
-link makes no cycle. -/
+colors on the channels that `sl` uses. The flags of `sl` must be the flags of its rule, and the link
+must make no cycle. -/
 def linkFor? (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : Option ThemeRecipe :=
   let st := sp.get sl
   let p := sl.paints
@@ -1003,9 +1003,9 @@ def metPairs (sp : ThemeSpec) : Array (ThemeSlot × ThemeSlot) :=
   (declaredPairs sp).filterMap fun p => if p.fails then none else some (p.fg, p.surface)
 
 /-- The name that the other mode of a theme named `n` in mode `src` gets when it is generated. This
-is the name with `Dark` and `Light` swapped. If that gives a name in `taken` (the name of a built-in
-theme), or the name has neither word, the word of the other mode goes after the name in parentheses.
--/
+is the name with `Dark` and `Light` swapped. That name can be in `taken` (the name of a built-in
+theme), or the name can have neither word. Then the word of the other mode goes after the name in
+parentheses. -/
 def otherName (n : String) (src : ThemeMode) (taken : Array String := #[]) : String :=
   let (a, b) := if src == .dark then ("Dark", "Light") else ("Light", "Dark")
   let swapped := b.intercalate (n.splitOn a)
@@ -1015,8 +1015,8 @@ def otherName (n : String) (src : ThemeMode) (taken : Array String := #[]) : Str
 /-- **Generate the other mode** from mode `src`:
 
 1. The overrides are solved again (`pair`). Pinned slots are copied as they are.
-2. Then, in lightness only, each unpinned foreground of a declared pair that meets its target in
-   `src`, but not in the other mode, moves until all its such pairs meet their targets together
+2. Then each unpinned foreground of a declared pair that meets its target in `src`, but not in the
+   other mode, moves in lightness only. It moves until all such pairs meet their targets together
    (`fixJointIn`). This takes some passes, because a moved foreground can carry slots linked to it.
 
 The recipe becomes a pair (`paired`). When the name of the other mode is still the default name, it
@@ -1238,8 +1238,8 @@ end ThemeSpec
 
 /-! ### The rule to follow the macOS appearance -/
 
-/-- The theme for one appearance when the theme follows the macOS appearance: a theme as it is, or a
-recipe shown in the mode of that appearance (a light and dark pair). -/
+/-- The theme for one appearance when the theme follows the macOS appearance. This is a theme as it
+is, or a recipe shown in the mode of that appearance (a light and dark pair). -/
 inductive ThemeChoice where
   /-- This theme. -/
   | spec (sp : ThemeSpec)

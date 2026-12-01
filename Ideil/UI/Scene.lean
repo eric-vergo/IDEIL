@@ -87,8 +87,8 @@ def panelName (s : State) : String :=
 is the most specific one (`regionAt?`).
 
 * With pixel chrome, the boxes are in window points: the cards, the panes, the lines of the editor,
-  then the overlays (find widget, completion list, hover, quick pick, context menu, dialog, the
-  notification toast).
+  then the overlays. The overlays are the find widget, completion list, hover, quick pick, context
+  menu, dialog and notification toast.
 * Without it, they are in cells: the panes, the lines of the editor and the same overlays. The
   notification is the message line when it shows a message. -/
 def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
@@ -213,9 +213,9 @@ def get (i : Id) : Scene := (all.find? (·.id == i)).getD all[0]!
 
 /-! ## The reference size -/
 
-/-- The layout constants of the designer from which the size of the preview comes: the width of the
-list column in cells, and the rows of the header, the tray, the hint and the probe line under or
-over the preview. -/
+/-- The layout constants of the designer from which the size of the preview comes. These are the
+width of the list column in cells, and the rows of the header, the tray, the hint and the probe line
+under or over the preview. -/
 structure DesignerFrame where
   /-- The list column, in cells (with the divider next to it). -/
   listCols : Nat := 40
@@ -236,9 +236,9 @@ def refWindow : Nat × Nat := (1440, 900)
 def refCells : Nat × Nat := (96, 28)
 
 /-- The preview rectangle in window points that the layout of the designer gives in the window `g`.
-This is the area of the theme editor tab (`ThemeEditor.area`: gutter and text; the side bar shown,
-no infoview, no panel), less the list column on the left and the header, tray, hint and probe rows.
--/
+This is the area of the theme editor tab, less the list column on the left and the header, tray,
+hint and probe rows. The area is `ThemeEditor.area`: gutter and text, with the side bar shown, no
+infoview and no panel. -/
 def refPreview (g : PxGeom) (f : DesignerFrame := {}) : PxRect :=
   let host := Build.start #[Build.doc "Sample.lean" ""] true
   let host := Build.atSize host { icons := true } (.px g)
@@ -259,8 +259,8 @@ def hostCells (g : PxGeom) (r : PxRect) : Nat × Nat :=
 
 /-- The size at which each scene is measured:
 
-* In the GUI (`gui` is the geometry of the host window, with its cell metrics kept), this is the
-  preview rectangle that the designer gives in a 1440 × 900 window.
+* In the GUI, this is the preview rectangle that the designer gives in a 1440 × 900 window. `gui` is
+  the geometry of the host window, with its cell metrics kept.
 * In the terminal and in the GUI drawn in cells, this is 96 × 28 cells. -/
 def refSize (gui : Option PxGeom) : Size :=
   match gui with

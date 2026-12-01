@@ -14,11 +14,11 @@ The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). T
 trust on (`TrustView.enabled`, which the shell sets at start from the trust mode,
 `Ideil.Project.Trust.mode`).
 
-**The checks** (`trustKick`, an update hook): each new workspace root (an opened folder, Open
-Recent, the folder in which IDEiL started) and each new active Lean file asks the shell for its
-subjects (`AppJob.checkTrust`). The answers (`trustCheckedMsg`) fill `TrustView.root?` and `doc?`.
-There is no migration. A project of the recent list has no trust record until the user answers. Thus
-IDEiL asks about it on its next open, as for any new folder.
+**The checks** (`trustKick`, an update hook): each new workspace root and each new active Lean file
+asks the shell for its subjects (`AppJob.checkTrust`). A new root is an opened folder, Open Recent,
+or the folder in which IDEiL started. The answers (`trustCheckedMsg`) fill `TrustView.root?` and
+`doc?`. There is no migration. A project of the recent list has no trust record until the user
+answers. Thus IDEiL asks about it on its next open, as for any new folder.
 
 **The prompt** opens from the hook as soon as these conditions are true (`State.openTrustPrompt?`):
 
@@ -97,8 +97,8 @@ def trustKick (s : State) : State × Array Cmd := Id.run do
   | some s => return (s, out)
   | none => return (s, out)
 
-/-- `AppMsg.trustChecked`: the answer for the root or the active file. An answer for a path about
-which IDEiL no longer asks is removed. -/
+/-- `AppMsg.trustChecked`: the answer for the root or the active file. IDEiL removes an answer for
+a path that is not the path of the current check. -/
 def trustCheckedMsg (s : State) (i : TrustInfo) : State × Array Cmd :=
   let v := s.trust
   let v := if i.path == v.rootAsked then { v with root? := some i } else v

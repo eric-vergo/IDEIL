@@ -46,8 +46,8 @@ asks for a check (`CheckWhy.opened`):
 build runs).
 
 The status item is `Chrome.blueprintItem` + `BlueprintState.freshLabel`. When the site is stale or a
-build runs, a click on it opens its menu (`bpStatusMenu`): the stale chapters, Rebuild Now, Rebuild
-(force), Cancel Build, Open, and the rebuild-on-save switch.
+build runs, a click on it opens its menu (`bpStatusMenu`). The menu has the stale chapters, Rebuild
+Now, Rebuild (force), Cancel Build, Open, and the rebuild-on-save switch.
 -/
 
 namespace Ideil.UI

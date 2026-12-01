@@ -286,8 +286,8 @@ def hitAt (l : Layout) (col row : Nat) : Option Hit :=
   if tx ≤ col && col < tx + tw then some .trust
   else if cx ≤ col && col < cx + 2 then some .close else none
 
-/-- Draws the banner of state `s` into its row of layout `l`: the notice on the left, and ` Trust… `
-and `×` at the right, in the style of the panel header. -/
+/-- Draws the banner of state `s` into its row of layout `l`, in the style of the panel header. The
+notice is on the left, and ` Trust… ` and `×` are at the right. -/
 def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.banner
   if r.isEmpty then return scr

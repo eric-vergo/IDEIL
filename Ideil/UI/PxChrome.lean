@@ -265,8 +265,8 @@ def statusCol? (s : State) (x y : Nat) (l : Layout := layout s) : Option Nat := 
 
 /-- Each pixel chrome op of the frame below the overlays, from bottom to top. First come the ops of
 each painter, then the status bar. The painters are Welcome, the theme editor, the gutter, the web
-toolbar, the title bar, the trust banner, the side bar, the tabs, the infoview, the breadcrumbs, the
-panel, the image and diff chrome, and the scrollbars. -/
+toolbar, the title bar and the trust banner. Then come the side bar, the tabs, the infoview, the
+breadcrumbs, the panel, the image and diff chrome, and the scrollbars. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
     PxGutter.ops s l ++ PxLibrary.ops s l ++

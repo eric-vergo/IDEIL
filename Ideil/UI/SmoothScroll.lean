@@ -102,9 +102,9 @@ def over (e : Ease) (now : Nat) : Bool := now ≥ e.t0 + e.dur
 def part (a b : Int) (t d : Nat) : Int := lerp a b (outCubic t d) (max d 1 ^ 3)
 
 /-- The position at `now`. When the ease is over, this is the target. Before that, it is the cubic
-ease-out of the time gone. Over more than `composeViews` tenths of a view, it is the composed ease:
-three quarters of a view from the start in the first `cutPct` of the time, then from three quarters
-of a view before the target to the target. -/
+ease-out of the time gone. Over more than `composeViews` tenths of a view, it is the composed ease.
+This is three quarters of a view from the start in the first `cutPct` of the time. Then it is from
+three quarters of a view before the target to the target. -/
 def pos (e : Ease) (now : Nat) : Int :=
   if e.over now then e.target else
   let t := now - min now e.t0

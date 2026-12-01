@@ -176,9 +176,9 @@ its path in the site. Any other address shows whole. -/
 def siteShown (s : State) (url : String) (sites : List String := []) : String :=
   WebLocation.shown url (sites ++ s.site.url?.toList ++ s.webTabs.toList.map (·.site))
 
-/-- Where page `url` comes from (`WebSource.of`): the base of the documentation server and the
-bundled books that it serves, and the server of the blueprint (or of the generated site), when they
-run. -/
+/-- Where page `url` comes from (`WebSource.of`). This uses the base of the documentation server and
+the bundled books that it serves, and the server of the blueprint (or of the generated site), when
+they run. -/
 def webSource (s : State) (url : String) : WebSource :=
   WebSource.of url s.site.docsUrl? s.site.docsBooks s.site.url?.toList
 

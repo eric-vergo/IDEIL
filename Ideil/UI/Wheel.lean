@@ -9,8 +9,9 @@ import Ideil.Term.Input
 
 Each surface that scrolls turns a wheel event into rows with `WheelState.take`. Thus a notch scrolls
 the same distance everywhere, and nothing is lost. These surfaces are the editor in both axes and
-both groups, the infoview, the lists and build output of the panel, the Explorer tree, the terminal,
-Welcome, the popups, the pickers, the tab strip, the key reference and the list of the theme editor.
+both groups, the infoview, the lists and build output of the panel, the Explorer tree and the
+terminal. Also Welcome, the popups, the pickers, the tab strip, the key reference and the list of
+the theme editor.
 
 **Distance**, as the scrollable element of VS Code calculates it:
 
@@ -172,7 +173,7 @@ deriving BEq, Repr, Inhabited
 /-! ### The classifier -/
 
 /-- One event as the classifier remembers it: the sizes of both axes (hundredths of a step), and its
-score in quarters (0 is a physical wheel, … 4 is a trackpad). -/
+score in quarters. A score of 0 is a physical wheel, … 4 is a trackpad. -/
 structure Item where
   /-- The horizontal size. -/
   x : Nat
@@ -188,15 +189,15 @@ def whole (a : Nat) : Bool := a % 100 == 0
 /-- The `_computeScore` of VS Code, in quarters:
 
 * both axes → 4 (a trackpad);
-* otherwise 2, plus 1 for a size that is not an integer, less 2 when both axes are multiples of the
-  axes of the previous event (each at least one step);
+* otherwise 2, plus 1 for a size that is not an integer. Less 2 when both axes are multiples of the
+  axes of the previous event (each at least one step).
 * clamped to 0 … 4.
 
 There is one deviation: the multiple rule counts only between two events of whole steps (the deltas
 of a wheel are whole). VS Code only picks smooth or immediate scroll by the verdict. Here it picks
 the distance (a step is 50 points or 10). With the rule as written, a trackpad delta of a multiple
-of 10 points after a small one (3.0 steps after 0.1), or a small one after it (0.9 after 1.0), will
-count as a wheel, and move five times too far. -/
+of 10 points after a small one (3.0 steps after 0.1) will count as a wheel. So will a small one
+after it (0.9 after 1.0). It will move five times too far. -/
 def scoreOf (it : Item) (prev? : Option Item) : Nat :=
   if it.x > 0 && it.y > 0 then 4 else
   let s := 2 + (if whole it.x && whole it.y then 0 else 1)
@@ -209,8 +210,8 @@ def scoreOf (it : Item) (prev? : Option Item) : Nat :=
     if (max it.x p.x) % mnx == 0 && (max it.y p.y) % mny == 0 then s - min s 2 else s
 
 /-- The weighted score in sixteenths. The newest event (the head of the list) weighs ½, the next ¼,
-and so on, and the oldest has the weight that is left (the `isPhysicalMouseWheel` loop of VS Code).
-`k` is the index of the newest event. -/
+and so on. The oldest has the weight that is left (the `isPhysicalMouseWheel` loop of VS Code). `k`
+is the index of the newest event. -/
 def weighted : List Item → Nat → Nat
   | [], _ => 0
   | [i], k => i.score * (16 / 2 ^ k)

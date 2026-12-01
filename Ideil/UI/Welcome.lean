@@ -17,10 +17,10 @@ Its buffer holds one line for each row that can be selected (`items`): the actio
 cursor line is the selected row, as in ThemeEditor). Enter activates the row, and Esc closes the tab
 (when another tab exists). Each recent row ends in a ` ×` cell that forgets the entry.
 
-The cell drawing (`draw`) fills the whole editor area (gutter and text): the product line, a `Start`
-header with the actions, the two recent lists under their headers, and a hint row. The pixel page of
-the GUI is `Ideil/UI/PxWelcome.lean`. The reducer side (activation, keys, mouse, `setWorkspace`) is
-`Ideil/UI/RunWorkspace.lean`.
+The cell drawing (`draw`) fills the whole editor area (gutter and text). It has the product line, a
+`Start` header with the actions, the two recent lists under their headers, and a hint row. The pixel
+page of the GUI is `Ideil/UI/PxWelcome.lean`. The reducer side (activation, keys, mouse,
+`setWorkspace`) is `Ideil/UI/RunWorkspace.lean`.
 -/
 
 namespace Ideil.UI
@@ -120,8 +120,9 @@ def rowOfItem (rs : Array Row) (i : Nat) : Nat := Id.run do
       k := k + 1
   return 0
 
-/-- The points that a row takes on the pixel page, down to the top of the next row: the title 36 and
-its subtitle 28, a blank 12, a heading 34, and the other rows 24 (`PxWelcome.placed`). -/
+/-- The points that a row takes on the pixel page, down to the top of the next row
+(`PxWelcome.placed`). The title takes 36 and its subtitle 28, a blank 12, a heading 34, and the
+other rows 24. -/
 def advancePt : Row → Nat
   | .title => 64
   | .blank => 12

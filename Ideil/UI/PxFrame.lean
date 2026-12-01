@@ -38,8 +38,8 @@ the theme designer.
 * `x y w h` is the preview rectangle in window points.
 * `col row` is the top-left of the **host cell rectangle**, the host cells that the preview covers
   (`PxFrame.hostRect`).
-* `frame` is a frame of `PxFrame.screen` (its chrome in points from (0, 0), its tiles with indices
-  into its own cells), or a plain cell frame (no tiles: its whole grid at (0, 0)).
+* `frame` is a frame of `PxFrame.screen`, with its chrome in points from (0, 0) and its tiles with
+  indices into its own cells. Or it is a plain cell frame (no tiles: its whole grid at (0, 0)).
 
 Its grid must fit in the host cell rectangle, and what is outside is cut off. -/
 structure Embed where
@@ -78,8 +78,8 @@ def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
   ⟨x, y, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩
 
 /-- The grid (cols, rows) of the layout of the state in the window `g`. These are the cells that the
-point layout derives from the points of the window (`Layout.Points.cells`), to the status row, or to
-the message row when the status bar is hidden. -/
+point layout derives from the points of the window (`Layout.Points.cells`). They go to the status
+row, or to the message row when the status bar is hidden. -/
 def gridFor (s : State) (g : PxGeom) : Nat × Nat :=
   let l := layout { s with pxGeom := some g }
   if l.status.isEmpty then (l.message.w, l.message.y + 1) else (l.status.w, l.status.y + 1)
@@ -119,8 +119,9 @@ def decoOps (s : State) (p : PxLayout) (ts : Array PxTile) (d : Deco) : Array Ch
     let q := rectPt p ts ⟨x, y, w, h⟩
     #[.rect q.x q.y q.w q.h (match color with | .default => s.theme.editor.bg | c => c) rad]
 
-/-- The cards under the tiles: the shell (the `modernUI.shellBackground` of VS Code = the background
-of the title bar), the activity bar, the side bar, and the editor and panel cards. -/
+/-- The cards under the tiles: the shell, the activity bar, the side bar, and the editor and panel
+cards. The shell has the `modernUI.shellBackground` of VS Code (= the background of the title bar).
+-/
 def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   -- an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets
   -- the editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active
@@ -250,10 +251,10 @@ def clipToScrolled (p : PxLayout) (ts : Array PxTile) (c : Rect) (ops : Array Ch
     #[.clip r.x r.y r.w r.h] ++ ops ++ #[.unclip]
   | none => ops
 
-/-- The caret of the editor on a row that a scrolled editor tile shows only in part (its first row,
-moved up under the top of the tile, or the row after the text). This is a 2 point bar in the cursor
-color, clipped to the tile. The value is `none` on each other row (the caret is then the cursor of
-the back end at `cursorPt`). -/
+/-- The caret of the editor on a row that a scrolled editor tile shows only in part. This is its
+first row, moved up under the top of the tile, or the row after the text. This is a 2 point bar in
+the cursor color, clipped to the tile. The value is `none` on each other row (the caret is then the
+cursor of the back end at `cursorPt`). -/
 def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat × Nat)) :
     Option (Array ChromeOp) := do
   let (row, col) ← cur
@@ -273,9 +274,9 @@ def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
   | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
   | none => (#[], scr.chrome)
 
-/-- A canvas block of an embedded frame (`ChromeOp.tile`: the own cells of the embed), moved to the
-host cell rectangle `r` where its cells are written (`blitCells`), and cut to it. Other ops stay as
-they are. -/
+/-- A canvas block of an embedded frame (`ChromeOp.tile`: the own cells of the embed). It moves to
+the host cell rectangle `r`, where its cells are written (`blitCells`), and is cut to it. Other ops
+stay as they are. -/
 def rebase (r : Rect) : ChromeOp → ChromeOp
   | .tile c rw cs rs x y =>
     .tile (r.x + c) (r.y + rw) (min cs (r.w - min r.w c)) (min rs (r.h - min r.h rw)) x y
@@ -414,9 +415,10 @@ def formulaRun (ofs : Array (Array ChromeOp)) (room : Nat) : Array ChromeOp × N
 frame has these parts:
 
 * the tiles;
-* the chrome in three parts: the ops under the tiles (the cards); the `.tiles` marker, where the
-  tiles of the canvas are drawn; the ops over them (the pixel elements, the decorations in points,
-  the borders of the cards, the overlays, the caret);
+* the chrome ops under the tiles: the cards;
+* the `.tiles` marker, where the tiles of the canvas are drawn;
+* the chrome ops over them: the pixel elements, the decorations in points, the borders of the cards,
+  the overlays and the caret;
 * the images and the cursor at their points.
 
 The frame fits the op store of the GUI (`opMax`). If the ops of the formulas will fill it, the

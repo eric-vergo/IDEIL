@@ -37,9 +37,13 @@ site (`/`, `/Chapter-One/#intro`). Its path and fragment are percent-decoded for
 whole address as it is. The toolbar, the tab name and the status messages about these pages all show
 it.
 
-A part is shown raw when its decode fails, or when it will show one of these characters, any of
-which can make a path read as another: a control character, a character that changes the direction
-of the text, or an invisible formatting character. The escapes of `/`, `?`, `#` and `%` stay, so the
+A part is shown raw when its decode fails, or when it will show one of these characters:
+
+* a control character;
+* a character that changes the direction of the text;
+* an invisible formatting character.
+
+Any of these can make a path read as another. The escapes of `/`, `?`, `#` and `%` stay, so the
 decoded text names the same page. The tab keeps the real address, which Open in Browser and the
 history use.
 
@@ -49,8 +53,8 @@ can come permits it (`WebSource.allows`):
 * `lean:scratch/`, which puts code where the Run of the Scratchpad runs it, only from a page of a
   book that IDEiL bundles, served by its documentation server;
 * `lean:decl`, `lean:source` and `ideil:source`, which open a file in the editor, from any page that
-  one of the own servers of IDEiL serves (the manual, the books, a blueprint site, a site generated
-  from code);
+  one of the own servers of IDEiL serves. These are the manual, the books, a blueprint site and a
+  site generated from code.
 * nothing from an internet page or a file.
 
 The books are the pages built with such links. A blueprint or a site generated from code shows text
@@ -150,7 +154,8 @@ as the user's). It is only counted. -/
 def blocked (g : WebGate) : WebGate := { g with refused := g.refused + 1 }
 
 /-- The URL of a `jump` event comes from the page (a `lean:` or `ideil:` link), not from a native
-button (the `Lean` of the detached window, which sends the own address of the page). -/
+button. That button is the `Lean` of the detached window, which sends the own address of the page.
+-/
 def pageLink (url : String) : Bool :=
   let u := url.toLower
   u.startsWith "lean:" || u.startsWith "ideil:"
@@ -164,11 +169,15 @@ open Ideil.Core.Path (withSlash)
 /-- A character that a decoded location never shows:
 
 * a control character (C0, DEL, C1);
-* a character that the editor and each name mark (`Ideil.Core.Invisible.isFlagged`). That is, a
-  character that changes the direction of the text (the Arabic letter mark, the left-to-right and
-  right-to-left marks, the embeddings, overrides and isolates), or a character that shows as nothing
-  or a blank (the zero-width and invisible formatting characters, the soft hyphen, the line and
-  paragraph separators, the fillers, the tags: the set that `Invisible.kind?` lists). -/
+* a character that the editor and each name mark (`Ideil.Core.Invisible.isFlagged`).
+
+The marked characters are of two kinds:
+
+* characters that change the direction of the text: the Arabic letter mark, the left-to-right and
+  right-to-left marks, the embeddings, overrides and isolates;
+* characters that show as nothing or a blank (the set that `Invisible.kind?` lists): the zero-width
+  and invisible formatting characters, the soft hyphen, the line and paragraph separators, the
+  fillers and the tags. -/
 def unsafeChar (c : Char) : Bool :=
   let n := c.toNat
   n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || Ideil.Core.Invisible.isFlagged c
@@ -216,8 +225,8 @@ def forDisplay (rest : String) : String :=
 /-- The location shown for `url` (toolbar, tab name, status messages):
 
 * on one of the own sites of IDEiL (`bases`, each the base `http://127.0.0.1:<port>/<token>/` of a
-  server), the path of the page in the site, which starts with `/`, decoded for display
-  (`forDisplay`);
+  server), the path of the page in the site. It starts with `/`, and is decoded for display
+  (`forDisplay`).
 * for any other page, its whole address as it is. -/
 def shown (url : String) (bases : List String) : String :=
   match bases.find? fun b => !b.isEmpty && (url ++ "/").startsWith (withSlash b) with

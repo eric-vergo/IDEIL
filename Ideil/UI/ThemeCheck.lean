@@ -463,8 +463,8 @@ def previewKey (r : ThemeRecipe) (sp : ThemeSpec) (f : Failure) : UInt64 :=
   mixHash 1 (mixHash ink (mixHash (rgbKey f.inkRgb)
     (mixHash (rgbKey f.surfRgb) (hash (f.target * 100).toUInt64))))
 
-/-- What the verdict of Fix all on the ink of failure `f` depends on: the ink, if it is pinned, and
-its job (its color and each surface with its target). -/
+/-- What the verdict of Fix all on the ink of failure `f` depends on. This is the ink, if it is
+pinned, and its job (its color and each surface with its target). -/
 def jointKey (r : ThemeRecipe) (jobs : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)))
     (f : Failure) : UInt64 :=
   match f.ink? with

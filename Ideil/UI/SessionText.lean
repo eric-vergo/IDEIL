@@ -13,8 +13,9 @@ The session of a project (`~/.config/ideil/sessions/<hash of the root>`, read an
 `Ideil/Project/Session.lean`). It holds these values:
 
 * the open tabs, with their cursors and scroll, and the active tab;
-* the layout: the side bar and the infoview on or off and their widths, the height, visibility and
-  tab of the panel, the proportions of the editor groups, and the size of the GUI window.
+* the layout: the side bar and the infoview on or off and their widths, and the height, visibility
+  and tab of the panel;
+* the proportions of the editor groups, and the size of the GUI window.
 
 The grammar is the grammar of `UIConfig`:
 
@@ -45,9 +46,9 @@ tab = /Users/me/proj/A.lean→0→0→0
 tab = /Users/me/proj/B.lean→2→4→0→1
 ```
 
-**The cell form.** A file can also have the sizes in cells (`sidebarWidth`, `infoWidth`,
-`panelRows`, `splitWidth`: the cells of the GUI at Menlo 12) next to the points, and the split as
-the width of its right group. The reader takes both forms:
+**The cell form.** A file can also have the sizes in cells next to the points (`sidebarWidth`,
+`infoWidth`, `panelRows`, `splitWidth`: the cells of the GUI at Menlo 12). It can also have the
+split as the width of its right group. The reader takes both forms:
 
 * A point key wins.
 * A cell key alone becomes points at the default cell.

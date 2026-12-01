@@ -20,8 +20,8 @@ name, and Esc closes the picker where it was.
   changed, it puts a `WsRequest` for it in `State.wsSymReq?`. The first request after the picker
   opens asks the index to examine the built modules again (`WsRequest.refresh`).
 * Each request carries the outlines of the open Lean documents (`wsLive`). These take the place of
-  the declarations of their files in the index of the built modules, as the Lean server prefers the
-  own information of an open file over its `.ilean`.
+  the declarations of their files in the index of the built modules. The Lean server also prefers
+  the own information of an open file over its `.ilean`.
 * The engine bridge answers off the main thread (`Ideil.UI.EngineBridge.Symbols`). The external
   engine answers from `workspace/symbol` of its server, and the other engines from the `.ilean`
   files of the built modules.

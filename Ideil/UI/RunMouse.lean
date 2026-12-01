@@ -192,8 +192,8 @@ def declStatusText (d : UIDeclStatus) : String :=
 
 /-- The short form of `declStatusText d` (`State.withMessageShort`), when the second check qualifies
 or contradicts what the elaborator reported. It gives the declaration, then the words of the second
-check, then the words of the elaborator ("theorem t: not checked by a second checker; no errors
-reported by Lean's elaborator"). Thus a cut never shows the words of the elaborator alone.
+check, then the words of the elaborator. An example is "theorem t: not checked by a second checker;
+no errors reported by Lean's elaborator". Thus a cut never shows the words of the elaborator alone.
 
 The value is `none` when a second checker accepted the declaration, or when the second check adds
 nothing. -/

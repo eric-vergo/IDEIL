@@ -137,9 +137,9 @@ def iconOf : Command → Nat
   | .openFileDialog => Codicon.cp "go-to-file"
   | _ => Codicon.cp "new-file"
 
-/-- The painter of the Welcome page, in points: the logo above the title, the title and subtitle,
-the headings, and the action and recent rows with their icons and the focused row. Empty when the
-page is not shown. -/
+/-- The painter of the Welcome page, in points. It draws the logo above the title, the title and
+subtitle, the headings, and the action and recent rows with their icons and the focused row. Empty
+when the page is not shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some r := area? s l | return #[]
   let m := s.uiMetrics

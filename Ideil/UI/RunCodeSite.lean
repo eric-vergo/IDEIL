@@ -339,8 +339,9 @@ def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool 
   time, on a tick, because the blueprint mirror is applied there.
 * The end of a Lake build when the generated site is shown asks if the site is stale.
 * A save of a file of the project that is not a Lean file, or is one of its Comparator challenges,
-  also asks (`savesStatementsSource`: the sources of the informal statements and of the headline).
-  This uses the same debounce as the rebuild on save of a Verso blueprint (`BpAuto.debounceMs`).
+  also asks. These are the sources of the informal statements and of the headline
+  (`savesStatementsSource`). This uses the same debounce as the rebuild on save of a Verso blueprint
+  (`BpAuto.debounceMs`).
 * A generation that waits for another generation is asked again (`codeSiteRetryMs`). -/
 def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :
     State × Array Cmd := Id.run do

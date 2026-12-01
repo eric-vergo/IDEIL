@@ -13,8 +13,9 @@ Each front end lays out and drives the designer in cells (`Ideil/UI/ThemeEditor.
 chrome, this painter draws its parts in the UI font over the cells that they stand for. This is the
 "Preview first" look of the mock-up:
 
-* The toolbar has the buttons (the primary and secondary buttons of VS Code, `button`), the name of
-  the theme with its counts, the Mode switch as a segmented control, and Follow macOS as a button.
+* The toolbar has the buttons (the primary and secondary buttons of VS Code, `button`) and the name
+  of the theme with its counts. It also has the Mode switch as a segmented control, and Follow macOS
+  as a button.
 * Each page pill has its `●N` (changed by the last edit) and `✗N` (contrast problems; `✗…` when the
   scenes are measured). The current pill is on `list.inactiveSelectionBackground`, with the tab
   underline.

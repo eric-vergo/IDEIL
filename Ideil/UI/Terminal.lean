@@ -149,7 +149,8 @@ private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
 * the exit line after the shell ended.
 
 With `block` (the focused terminal with pixel chrome), the cursor is a block in `terminal.cursor`
-(otherwise the cursor color of the editor), over its glyph in the background of the terminal. -/
+(otherwise the cursor color of the editor). The block is over its glyph in the background of the
+terminal. -/
 def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) (block : Bool := false) :
     Screen := Id.run do
   if rc.h < 2 || rc.w == 0 then return scr

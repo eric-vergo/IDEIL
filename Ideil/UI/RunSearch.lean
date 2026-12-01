@@ -180,8 +180,8 @@ def findInFilesCmd (s : State) : State × Array Cmd :=
     s.startSearch q
   | none => (s.openSearchQuery false, #[])
 
-/-- What a replace changes: the hits of the open documents (from their buffers, each with its tab
-index), and the hits in files that are not open (from the last search). -/
+/-- What a replace changes. These are the hits of the open documents (from their buffers, each with
+its tab index), and the hits in files that are not open (from the last search). -/
 def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit :=
   let st := s.search
   let docs := s.openSearchDocs st.root

@@ -22,7 +22,7 @@ focused group in `gutter/text/tabBar/breadcrumbs`, and the rectangles of the oth
 * `focusGroup g` (Ctrl-1 and Ctrl-2 in the GUI, Ctrl-K 1 and Ctrl-K 2), and `focusOtherGroup`
   (Ctrl-K O).
 * `moveTabToOther i` (`View: Move Tab to Other Group`, the `Move to Other Group` of the tab menu, a
-  tab dragged across): the tab becomes the active tab of the other group, and the focus follows it.
+  tab dragged across). The tab becomes the active tab of the other group, and the focus follows it.
   A group left without tabs closes, and the other group is then the only one.
 * `openInOtherGroup d`: the "to the side" of Markdown, and the `Open to the Side` of the tab menu.
 * `splitMouse` (a hook in `Update.updateCore`): a press in the other group focuses it, and the same

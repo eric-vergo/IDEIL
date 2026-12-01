@@ -123,8 +123,8 @@ def scratchSave (s : State) : Array Cmd :=
   if s.scratch.on then #[.io (.saveScratchHistory s.scratch.history)] else #[]
 
 /-- Enter or `[Run]`: the input becomes a request for the engine. With two groups and a web tab
-active (the code of a book next to a Lean file), the request runs in the file of the other group,
-and that group gets the focus. -/
+active (the code of a book next to a Lean file), the request runs in the file of the other group.
+That group gets the focus. -/
 def scratchRun (s : State) : State × Array Cmd :=
   let (s, c0, switched) :=
     if s.isSplit && s.cur.kind.isWeb then

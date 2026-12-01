@@ -369,8 +369,8 @@ def revealWanted (s before : State) (cmds : Array Cmd) : Bool :=
 /-- After a key or a command, the editor scrolls to its caret (`ensureVisible`) when `revealWanted`
 says so. Otherwise, it keeps the scroll that the user gave it, clamped to the end of the document
 (`clampScroll`). VS Code also keeps the scroll of an editor for the commands that do not change its
-caret and text: a toggle of a pane or the panel, Esc, a copy without a selection. Each key, menu
-command and dialog answer ends here (`keyEvent`, `menuCommand`). -/
+caret and text. Examples are a toggle of a pane or the panel, Esc, and a copy without a selection.
+Each key, menu command and dialog answer ends here (`keyEvent`, `menuCommand`). -/
 def revealAfterKey (s before : State) (cmds : Array Cmd) : State :=
   if revealWanted s before cmds then s.ensureVisible else s.clampScroll
 

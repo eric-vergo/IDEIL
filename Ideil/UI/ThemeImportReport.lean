@@ -13,9 +13,9 @@ is the import that the theme designer shows in its preview before it is accepted
 
 The counts:
 
-* Keys read: the entries of the `colors` of the theme that the slot mapping used, the `tokenColors`
-  rules that gave a color to a token slot, and the entries of an `ideil` section (a theme that IDEiL
-  exported).
+* Keys read: the entries of the `colors` of the theme that the slot mapping used, and the
+  `tokenColors` rules that gave a color to a token slot. Also the entries of an `ideil` section (a
+  theme that IDEiL exported).
 * Keys ignored: each other entry of those three, and the entries of `semanticTokenColors`. An entry
   is ignored when the mapping does not use its key, when its value is not a color, or when the
   scopes of no slot match its rule.

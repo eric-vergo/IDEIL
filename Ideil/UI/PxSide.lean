@@ -858,9 +858,9 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
   if k ≥ l.sidebar.h then return nowhere
   return (sideCol l p x, l.sidebar.y + k)
 
-/-- On which row after the whole rows of the tree (or of the OUTLINE section) a point is, of the
-rows shown in part when the list is scrolled by part of a row. The event stands for the row this
-many rows after the cell that `cellAt?` gives. The value 0 means none. -/
+/-- The row on which a point is, after the whole rows of the tree (or of the OUTLINE section). These
+are the rows shown in part when the list is scrolled by part of a row. The event stands for the row
+this many rows after the cell that `cellAt?` gives. The value 0 means none. -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s)
     (hdr : Array Bool := headerFlags s l) : Nat :=
   match l.px with

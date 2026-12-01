@@ -175,15 +175,15 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   return out
 
-/-- The canvas rows that hold the cells of the rows after an area whose bottom is canvas row `y`
-(the rows that a tile shows in part under its whole rows, `PxTile.rowsAfter`). The first is `y` (the
-find, panel header or message row, which the pixel window draws in points). The second is the status
-row `status` (also drawn in points). -/
+/-- The canvas rows that hold the cells of the rows after an area whose bottom is canvas row `y`.
+These are the rows that a tile shows in part under its whole rows (`PxTile.rowsAfter`). The first is
+`y` (the find, panel header or message row, which the pixel window draws in points). The second is
+the status row `status` (also drawn in points). -/
 def afterRows (y status n : Nat) : Array Nat := (#[y, status]).extract 0 n
 
 /-- `draw` applied to `scr`, which also writes canvas rows `y` to `y + n - 1` from column `x0` to
 `x1` (the rows after an area that shows rows in part). Those cells are taken out as `Screen.extra`
-entries at the canvas rows that `afterRows` names (filled with the colors of the editor), and the
+entries at the canvas rows that `afterRows` names (filled with the colors of the editor). Then the
 rows are put back as they were. -/
 def withRowsAfter (scr : Screen) (y n x0 x1 : Nat) (draw : Screen → Screen) : Screen := Id.run do
   if y + n > scr.rows then return draw scr
@@ -355,9 +355,9 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
     (dest.getD i y, l.gutter.x, row)
   return (rows, scr.formulas, scr.decos)
 
-/-- The caret on a row after the text area (`afterText?`), when the tab of the focused group is
-scrolled by part of a row and the line of the caret is the line shown there: its cell (row, column).
--/
+/-- The cell (row, column) of the caret on a row after the text area (`afterText?`). This applies
+when the tab of the focused group is scrolled by part of a row, and the line of the caret is the
+line shown there. -/
 def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let n := s.textRowsAfter l
   if s.pxGeom.isNone || n == 0 || s.overlay.isSome || s.mode != .normal then none

@@ -35,7 +35,7 @@ A rule (`Rule`) is one of these:
 * one rule for each mode.
 
 The module also has the declared contrast pairs of a spec (`declaredPairs`: each foreground against
-each surface that `ThemeSlot.surfaces` lists), and the count for each page of the pairs below their
+each surface that `ThemeSlot.surfaces` lists). It also counts for each page the pairs below their
 target (`failuresOnTab`).
 
 ## Main definitions
@@ -639,8 +639,9 @@ def carries : Nat → ThemeSlot → Ch → List Seed
   | 0, _, _ => []
   | n + 1, sl, ch => ((rule sl).get ch).carriesWith (carries n)
 
-/-- Each seed on which the value of the rule can depend: what it carries, the surfaces on which it
-is solved (`surf`), and for a seed rule the background on which its own contrast is measured. -/
+/-- Each seed on which the value of the rule can depend: what it carries, and the surfaces on which
+it is solved (`surf`). For a seed rule, also the background on which its own contrast is measured.
+-/
 def Rule.seedsWith (via : ThemeSlot → Ch → List Seed) (surf : List Seed) : Rule → List Seed
   | .none | .fixed _ => []
   | .step _ => [.background]

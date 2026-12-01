@@ -17,7 +17,8 @@ and the advance of each character of `UiMetrics.chars`, in hundredths of a point
 * The real back end draws text with exactly these advances (no kerning), so a width calculated here
   is the drawn width.
 * A character outside the table, or a face not in the table (the terminal, the stub, the tests),
-  gets the fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
+  gets the fixed rule `defaultAdvance`. That rule gives 0.55 em (a wide character 1 em) and a line
+  box of 1.2 em.
 * A character is measured as the GUI draws it (`Ideil.Term.Screen.safeChar`). A bidirectional
   control or an invisible character is measured as its marker, and a control character as a space or
   U+FFFD.

@@ -13,9 +13,9 @@ against its build manifests (`Ideil.Project.BuildVerify`). The shell runs the ch
 
 * A dialog shows the progress of the check (`AppMsg.verifyProgress`: files and megabytes), with
   **Cancel** (Esc).
-* Then it shows the report (`AppMsg.verifyDone`): the verdict, the identity, one line for each group
-  of files with its first problem, and the line about the runtime of the Lean toolchain, which the
-  engine checks when it starts.
+* Then it shows the report (`AppMsg.verifyDone`): the verdict, the identity, and one line for each
+  group of files with its first problem. The last line is about the runtime of the Lean toolchain,
+  which the engine checks when it starts.
 * The message line keeps the short verdict.
 
 Each check has an id (`VerifyBuild.RunState`). Cancel ends the running check (`AppJob.verifyCancel`,

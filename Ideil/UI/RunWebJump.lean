@@ -64,10 +64,10 @@ The links come from the verso-blueprint fork (`docs/design/blueprint.md`). Each 
 * The shell also refuses `AppJob.serveSite`. Its answer, the refusal, leads to the same prompt.
 * The own manual of IDEiL is served in any mode (`RunHelp`).
 
-**Reveal in Blueprint** (`reveal`): the declaration at the cursor (the innermost outline declaration
-with its namespaces, otherwise the identifier there) → `AppJob.findNode` (the `data-lean-decls`
-anchors, otherwise the manifest) → the page and anchor of the node in the blueprint tab. IDEiL uses
-the tab again, and it loads the node.
+**Reveal in Blueprint** (`reveal`): the declaration at the cursor → `AppJob.findNode` → the page and
+anchor of the node in the blueprint tab. The declaration is the innermost outline declaration with
+its namespaces, otherwise the identifier there. `AppJob.findNode` uses the `data-lean-decls`
+anchors, otherwise the manifest. IDEiL uses the tab again, and it loads the node.
 
 **Blueprint: Ready to Prove** (`openReady`, the command `blueprintWorkQueue`):
 `AppJob.findReadyPage` looks for the "Ready to Prove" page of the fork (`{blueprint_work_queue}`) in

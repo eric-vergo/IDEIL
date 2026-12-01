@@ -33,8 +33,8 @@ that VS Code shows for that role. Alpha colors are blended in advance onto the b
 (`ThemeVsCode.blend`).
 
 `dark2026Term` is the variant for the terminal (the truecolor default). It puts the token, semantic
-and editor-overlay colors of Dark 2026 on the structure of `darkPlus`: the own editor colors of the
-terminal, reverse-video bars, and the 16 ANSI colors for diagnostics.
+and editor-overlay colors of Dark 2026 on the structure of `darkPlus`. That structure has the own
+editor colors of the terminal, reverse-video bars, and the 16 ANSI colors for diagnostics.
 
 For the older presets, the slots outside the original 74 (`ThemeVsCode.Row.new`) come from Dark+ and
 Light+ of VS Code (`darkPlusVsRows`, `lightPlusVsRows`). The exceptions are `editor.cursor` and
@@ -219,7 +219,7 @@ def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String
     s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
 
 /-- The own constants of the GUI, which the older presets keep for the slots outside the original 74
-that the back end reads: the yellow cursor and the palette similar to xterm (the table of
+that the back end reads. These are the yellow cursor and the palette similar to xterm (the table of
 `IdeilGui.Raylib`). -/
 def legacyGui : ThemeSlot → Option Style
   | .cursor => some { fg := hex 0xFFC800 }

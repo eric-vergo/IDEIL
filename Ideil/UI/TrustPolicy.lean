@@ -36,8 +36,8 @@ The other effects run no code of the folder:
 
 * `inProcess`: work in the own process of IDEiL;
 * `tool`: a system program that IDEiL chooses on an action of the user, and that gets none of the
-  code of the folder (the browser, the Trash, the viewer of the terminal, the git of the Library in
-  the own folder of IDEiL);
+  code of the folder. These are the browser, the Trash, the viewer of the terminal, and the git of
+  the Library in the own folder of IDEiL.
 * `terminal`: the own shell of the user.
 
 The classification has no catch-all case, so a new command does not compile until it is classified.
@@ -210,8 +210,9 @@ inductive TrustMode where
   | store (file? : Option System.FilePath)
 deriving Repr, BEq, Inhabited
 
-/-- The mode for the `IDEIL_TRUST` of the test build (`env?`, `none` in the product), the settings
-directory `dir?`, and the default `onByDefault` (trust is on when the variable is unset or empty):
+/-- The mode for these inputs: the `IDEIL_TRUST` of the test build (`env?`, `none` in the product),
+the settings directory `dir?`, and the default `onByDefault`. `onByDefault` tells if trust is on
+when the variable is unset or empty. The mode is this:
 
 * `off`: only when `offAllowed` (the test build, `Ideil.Rt.TestHooks.trustOffAllowed`). Otherwise,
   as unset.

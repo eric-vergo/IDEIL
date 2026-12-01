@@ -104,9 +104,9 @@ def colorOf (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
 /-- The contrast that the text of a control must have on its fill: the 4.5 : 1 of WCAG for text. -/
 def controlMin : Float := 4.5
 
-/-- White or black, whichever has more contrast with color `fill` as the GUI draws it with theme `t`
-(`ofTheme`: a default fill is the background of the window, an ANSI color is the color of the
-theme). -/
+/-- White or black, whichever has more contrast with color `fill` as the GUI draws it with theme
+`t`. In `ofTheme`, a default fill is the background of the window, and an ANSI color is the color of
+the theme. -/
 def readableOn (t : Theme) (fill : Color) : Color :=
   let f := rgbOf (wordIn (ofTheme t) fill defaultBg)
   let c := Ideil.Core.Color.contrast
@@ -177,7 +177,7 @@ namespace Ideil.Term.Screen
 
 open Ideil.UI.ThemePalette in
 /-- Each color of the cells, decorations and ops of the frame that is relative to the palette, made
-`.rgb` under the GUI palette `pal`, then mapped by `f?` when it is given.
+`.rgb` under the GUI palette `pal`. Then it is mapped by `f?` when it is given.
 
 * Cell foregrounds, and text, icon and glyph ops, take the foreground default.
 * Decoration lines take their own default.

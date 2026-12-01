@@ -24,9 +24,9 @@ namespace Ideil.UI.PxDiff
 
 open Ideil.Term
 
-/-- The painter of the chrome of the diff tab, in points: the divider between the two sides, the
-`+`, `−` and `diff-modified` indicators of the gutter, and the marks of the overview ruler. Empty
-for another tab kind. -/
+/-- The painter of the chrome of the diff tab, in points. It draws the divider between the two
+sides, the `+`, `−` and `diff-modified` indicators of the gutter, and the marks of the overview
+ruler. Empty for another tab kind. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let .diff d := s.cur.kind | return #[]
   let some p := l.px | return #[]

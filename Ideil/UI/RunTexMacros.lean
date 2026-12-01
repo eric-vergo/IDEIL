@@ -35,7 +35,7 @@ open Ideil.Core Ideil.Term
 namespace State
 
 /-- The root whose macros the state can ask for. This is the workspace root when LeAnTeX lays out
-the formulas (`mathLeanOn`, the GUI), and the root was not in restricted mode at the last check
+the formulas (`mathLeanOn`, the GUI). Also, the root was not in restricted mode at the last check
 (with trust off, any root). Otherwise, the value is `""`, also when the trust of the root is not
 known yet. -/
 def texMacrosRoot (s : State) : String :=

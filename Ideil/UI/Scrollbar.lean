@@ -109,8 +109,8 @@ see them. -/
 private def panelBodyRows (s : State) : Nat := s.panelBody
 
 /-- The rows that display-math blocks add before line `l`, over the lines that the math cache
-scanned (the lines up to the bottom of the view, or further after they were seen). The scrollbar of
-the editor counts screen rows, not lines. -/
+scanned. These are the lines up to the bottom of the view, or further after they were seen. The
+scrollbar of the editor counts screen rows, not lines. -/
 def mathRowsBefore (s : State) (l : Nat) : Nat := Id.run do
   if !s.mathActive then return 0
   let m := s.cur.math

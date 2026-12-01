@@ -21,10 +21,10 @@ The rows can have different heights (the folder header of the Explorer is 28 poi
 are 22). `move` goes over them one row at a time, so `sub` always stays below the height of its row.
 The position stays between the top and the deepest position (`mx`, `mxSub`):
 
-* For a view that is a whole number of rows high, the deepest position is the first row of the last
-  page at sub 0, as the cell rules keep `top`.
-* For a view taller than its whole rows (`maxOf`), it is the position at which the last row ends at
-  the bottom of the view, as the lists of VS Code end.
+* For a view that is a whole number of rows high, this is the first row of the last page at sub 0.
+  The cell rules also keep `top` so.
+* For a view taller than its whole rows (`maxOf`), the last row ends at the bottom of the view, as
+  the lists of VS Code end.
 
 The surfaces draw row `k` (from 0, the first shown row) at `rowY`, and clip their rows to the whole
 rows of the surface. When `sub > 0`, they show the row after the last whole row in part. A point

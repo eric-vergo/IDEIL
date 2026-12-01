@@ -176,8 +176,8 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
   if sorted.size > cap then return (sorted.extract 0 cap, true)
   return (sorted, cut)
 
-/-- A batch of a running search: the disk hits `hs` of the files up to `upTo` (in the order of the
-walk, which is the order of `hitLt`), with `done` of `total` files searched.
+/-- A batch of a running search: the disk hits `hs` of the files up to `upTo`, with `done` of
+`total` files searched. The order of the walk is the order of `hitLt`.
 
 * The hits of the open documents (`openPaths`) are removed. The own hits of the buffers up to `upTo`
   (`pendingOpen`) take their place.

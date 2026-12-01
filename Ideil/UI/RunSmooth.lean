@@ -64,10 +64,10 @@ namespace State
 /-- Scrolls are eased: the setting is on, and the GUI draws pixel chrome. -/
 def smoothOn (s : State) : Bool := s.smoothScroll && s.pxGeom.isSome
 
-/-- A wheel notch over surface `sf` is eased. These are the surfaces that scroll by points: the
-editors, the infoview, the build output, the lists of the panel, the Explorer, Welcome, the pickers,
-the completion list, the hover, the Library page, the OUTLINE section, the key reference and the
-scratchpad. -/
+/-- A wheel notch over surface `sf` is eased. These are the surfaces that scroll by points. They are
+the editors, the infoview, the build output, the lists of the panel, the Explorer and Welcome. Also
+the pickers, the completion list, the hover, the Library page, the OUTLINE section, the key
+reference and the scratchpad. -/
 def easedSurface (sf : Wheel.Surface) : Bool :=
   match sf with
   | .editor _ | .infoview | .panelBuild | .panelList | .tree | .welcome | .pick | .completion

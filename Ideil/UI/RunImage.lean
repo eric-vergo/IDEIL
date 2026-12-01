@@ -18,10 +18,10 @@ import Ideil.UI.Image
   `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator). The status line `a.png 2×3 PNG 75 B` is on
   its last row, and the image is between them (`imageRect`). The GUI draws the texture there
   (`View.images`). The terminal draws a centered `[image 2×3 PNG]` box (`View.drawImage`).
-* Zoom: `zoomIn`, `zoomOut` and `zoomReset` (Cmd-=, Cmd-− and Cmd-0 in the GUI: on an image tab,
-  `IdeilGui.Loop.zoomEvents` leaves them to the reducer), `imageFit`, `imageActual`, the toolbar,
-  the wheel over the image, and the keys `+`/`=`, `-`, `1` and `f` (Esc closes the tab). The steps
-  are `Image.steps`.
+* Zoom: `zoomIn`, `zoomOut` and `zoomReset` (Cmd-=, Cmd-− and Cmd-0 in the GUI). On an image tab,
+  `IdeilGui.Loop.zoomEvents` leaves these keys to the reducer. Also `imageFit`, `imageActual`, the
+  toolbar, the wheel over the image, and the keys `+`/`=`, `-`, `1` and `f` (Esc closes the tab).
+  The steps are `Image.steps`.
 
 ## References
 

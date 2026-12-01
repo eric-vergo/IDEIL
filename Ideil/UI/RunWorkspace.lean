@@ -13,8 +13,9 @@ import Ideil.UI.PxWelcome
 # Open Folder, Open File, Open Recent and the workspace switch
 
 * `State.setWorkspace root`: the workspace switch at run time (the rule below). Each path that opens
-  a folder uses it: the answer of the native dialog (`pathPicked`), the `[Open this folder]` of the
-  path prompt, a project row of Welcome or Open Recent, and the `Open as Workspace` of the tree.
+  a folder uses it. These are the answer of the native dialog (`pathPicked`), the
+  `[Open this folder]` of the path prompt, a project row of Welcome or Open Recent, and the
+  `Open as Workspace` of the tree.
 * `openFolderPick` and `openFilePick` ask the shell for a native dialog (`AppJob.pickPath`). The
   answer comes back as `AppMsg.pathPicked`.
 * A shell without dialogs (the terminal, `IDEIL_GUI_NO_DIALOGS=1`) answers `.unsupported`, and

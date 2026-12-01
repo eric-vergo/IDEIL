@@ -87,8 +87,8 @@ def restoreTarget (s : State) (b : Backup) (d : EditorDoc) : Bool :=
   | .untitled => d.untitled && d.doc.path.toString == b.path
   | .scratch => false
 
-/-- The tab that a copy opens when no tab shows it: the file as it is on disk now (empty, with that
-path, when it is gone), or an untitled tab of the name of the copy.
+/-- The tab that a copy opens when no tab shows it. This is the file as it is on disk now (empty,
+with that path, when it is gone), or an untitled tab of the name of the copy.
 
 A file that is on disk but is no longer text (`disk` none, `diskMtime` some) gives an empty tab.
 That tab knows that the file exists, and has no modification time of it. Thus a save always asks

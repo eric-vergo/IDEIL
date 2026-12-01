@@ -260,8 +260,9 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
 /-- A batch of the running search `id` (`AppMsg.findBatch`):
 
 * Its matches (lines up to `upTo`) are added.
-* The current match is set when the batch brings the match for which the search started (the first
-  at or after `searchNear`, shown when `showWhenFound`), or the match that a waiting step asked for.
+* The current match is set when the batch brings the match for which the search started, or the
+  match that a waiting step asked for. The first is the first match at or after `searchNear`, shown
+  when `showWhenFound`.
 * At the end, if the current match is still missing, it becomes the first match (or the last, for a
   previous step).
 

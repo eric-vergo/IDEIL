@@ -46,8 +46,8 @@ as a browser snaps the box of an element, is the mask. The path keeps its exact 
 inside it.
 
 The origin of the formula is placed on a whole device pixel (`Ideil.UI.PxFrame`). Thus the pixels of
-a mask fall on the pixels of the screen, and its key (a hash of all that changes its pixels) is the
-same wherever the formula is drawn.
+a mask fall on the pixels of the screen. Its key (a hash of all that changes its pixels) is the same
+wherever the formula is drawn.
 
 ## References
 

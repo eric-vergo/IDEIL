@@ -229,9 +229,9 @@ def groupLine (g : Group) : String :=
 stops, `Dialog.stops`). -/
 def groupStops : Array Nat := #[16, 28]
 
-/-- The body of the dialog, each line at most `w` characters: the verdict, the identity, one line
-for each group (and under a group that is different, its first problem), the runtime line, and where
-to read more. -/
+/-- The body of the dialog, each line at most `w` characters. It has the verdict, the identity, and
+one line for each group (and under a group that is different, its first problem). Then come the
+runtime line, and where to read more. -/
 def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
   let mut out := wrap r.headline w
   if !r.identity.isEmpty then out := out ++ wrap s!"Identity: {r.identity}" w
