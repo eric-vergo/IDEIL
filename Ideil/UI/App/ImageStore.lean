@@ -7,15 +7,21 @@ import Ideil.UI.Image
 /-!
 # The bytes of the open image tabs
 
-The GUI draws an image tab's picture from the bytes the shell's probe read and hashed
-(`App.Files.probeImage`), never from a second read of the file: the probe puts them here under
-their key (`ImageInfo.textureKey`: the SHA-256 and the format's extension), the GUI's backend
-hands them to its texture cache the first time it draws that key (`c/ideil_gui_image.c`), and
-the shell's tick keeps only the keys an open tab or a running probe still names (`retain`). So
-the picture, the header, the source record and the manifest's verdict are about the same bytes.
+The GUI draws the picture of an image tab from the bytes that the probe of the shell read and hashed
+(`App.Files.probeImage`). It never reads the file a second time. The bytes go through these steps:
 
-The store holds one entry per key, so two tabs of one picture share it. Its memory is the files'
-sizes (each at most `ImageSource.maxInput`), for the tabs open.
+1. The probe puts the bytes here under their key (`ImageInfo.textureKey`: the SHA-256 and the
+   extension of the format).
+2. The backend of the GUI gives them to its texture cache the first time it draws that key
+   (`c/ideil_gui_image.c`).
+3. The tick of the shell keeps only the keys that an open tab or a running probe still names
+   (`retain`).
+
+Thus the picture, the header, the source record and the verdict of the manifest are about the same
+bytes.
+
+The store holds one entry for each key, so two tabs of one picture share the entry. Its memory is
+the sizes of the files (each at most `ImageSource.maxInput`) for the open tabs.
 -/
 
 namespace Ideil.UI.ImageStore
@@ -24,16 +30,16 @@ namespace Ideil.UI.ImageStore
 structure Entry where
   /-- `ImageInfo.textureKey` of the tab. -/
   key : String
-  /-- The probe that put it (kept while that probe's answer is on its way). -/
+  /-- The probe that put the entry (kept until the answer of that probe arrives). -/
   probe : Nat
   /-- The file's bytes as the probe read and hashed them. -/
   bytes : ByteArray
 
-/-- The entries, at most one per key. Written by the probes' tasks and the shell's tick, read by
-the GUI's main thread; every access is one atomic `IO.Ref` operation. -/
+/-- The entries, at most one for each key. The tasks of the probes and the tick of the shell write
+them, and the main thread of the GUI reads them. Each access is one atomic `IO.Ref` operation. -/
 initialize store : IO.Ref (Array Entry) ← IO.mkRef #[]
 
-/-- Keep `bytes` under `key`, read by probe `probe` (an entry of that key is replaced). -/
+/-- Keeps `bytes` under `key`, read by probe `probe` (this replaces an entry of that key). -/
 def put (key : String) (probe : Nat) (bytes : ByteArray) : IO Unit :=
   store.modify fun a => (a.filter (·.key != key)).push { key, probe, bytes }
 
@@ -41,8 +47,8 @@ def put (key : String) (probe : Nat) (bytes : ByteArray) : IO Unit :=
 def find? (key : String) : IO (Option ByteArray) := do
   return ((← store.get).find? (·.key == key)).map (·.bytes)
 
-/-- Keep only the entries whose key is in `keys` or whose probe is in `probes`. Linear in the
-entries times the open image tabs. -/
+/-- Keeps only the entries whose key is in `keys` or whose probe is in `probes`. The time is linear
+in the entries times the open image tabs. -/
 def retain (keys : Array String) (probes : Array Nat) : IO Unit := do
   if (← store.get).isEmpty then return
   store.modify (·.filter fun e => keys.contains e.key || probes.contains e.probe)

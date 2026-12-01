@@ -8,24 +8,31 @@ import Ideil.UI.Update
 /-!
 # Shell commands
 
-`runCmds`, which runs the reducer's commands in order until `.quit`: saving, opening files, the
-engine hooks, clipboard and title, the disk check, and `Cmd.io` through `runJob`. `requestPaste`
-is handled here, as it feeds a paste back through `update`.
+`runCmds` runs the commands of the reducer in order until `.quit`. The commands are these:
+
+* save and open files;
+* the engine hooks;
+* clipboard and title;
+* the disk check;
+* `Cmd.io`, through `runJob`.
+
+`requestPaste` is handled here, because it feeds a paste back through `update`.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- The active tab changed: tell the engine (`Hooks.onDocSwitched`) and make its poll due in this
-tick (`afterTick`), so the frame after the switch shows the new tab's engine item and not the
-left tab's (a `✓` for a file that has no worker yet). -/
+/-- The active tab changed. This tells the engine (`Hooks.onDocSwitched`) and makes its poll due in
+this tick (`afterTick`). Thus the frame after the switch shows the engine item of the new tab, and
+not that of the tab that the user left (a `✓` for a file that has no worker yet). -/
 private def docSwitched (hooks : Hooks) (sh : Shell) : IO Shell := do
   hooks.onDocSwitched sh.st
   return { sh with lastPoll := 0 }
 
-/-- The shell after the active tab was saved as `doc`: the tab marked saved, its recovery copy
-dropped, the engine told, and the Close Tab dialog's `[Save]` closing the tab. -/
+/-- The shell after the active tab was saved as `doc`. The tab is marked saved, its recovery copy is
+dropped and the engine is told. If the `[Save]` of the Close Tab dialog started the save, the tab
+closes. -/
 private def afterSaved (hooks : Hooks) (pf : Platform) (sh : Shell) (doc : Document) :
     IO Shell := do
   -- (a crash-handler text still being serialized is for the text before the save)
@@ -41,10 +48,14 @@ private def afterSaved (hooks : Hooks) (pf : Platform) (sh : Shell) (doc : Docum
   if cs.contains .docSwitched then sh ← docSwitched hooks sh
   return sh
 
-/-- The open tab other than the active one whose file `p` names, by the file itself: the real path
-(every link resolved, `ConfigDir.canonicalPath`), or, when `p` names an existing file, the same
-device and inode (one file under another spelling, another letter case on a volume that ignores
-case, or a hard link). `none` when no other tab has it. -/
+/-- The open tab, other than the active tab, whose file `p` names, found by the file itself. The
+match is by one of these:
+
+* the real path (each link resolved, `ConfigDir.canonicalPath`);
+* when `p` names an existing file, the same device and inode. This is one file under a different
+  spelling, a different letter case on a volume that ignores case, or a hard link.
+
+The value is `none` when no other tab has the file. -/
 def openElsewhere (st : State) (p : System.FilePath) : IO (Option String) := do
   let key ← Ideil.Project.ConfigDir.canonicalPath p
   let id? := match ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) with
@@ -60,7 +71,7 @@ def openElsewhere (st : State) (p : System.FilePath) : IO (Option String) := do
         if y.kind == Ideil.Rt.IO.Kind.file && (y.dev, y.ino) == id then return some d.tabName
   return none
 
-/-- Run one command, except `requestPaste` (see `runCmds`). -/
+/-- Runs one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
   match cmd with
@@ -237,8 +248,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .io job => sh ← runJob pf sh job
   return sh
 
-/-- Run the reducer's commands in order; stops at `.quit`. `requestPaste` reads the
-platform clipboard and feeds it back through `update` as a bracketed paste. -/
+/-- Runs the commands of the reducer in order, and stops at `.quit`. `requestPaste` reads the
+clipboard of the platform and feeds it back through `update` as a bracketed paste. -/
 def runCmds (hooks : Hooks) (pf : Platform) (sh : Shell) (cmds : Array Cmd) : IO Shell := do
   let mut sh := sh
   for cmd in cmds do

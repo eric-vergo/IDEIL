@@ -10,26 +10,34 @@ import Ideil.UI.App.Shell
 /-!
 # Terminal panel shell
 
-The process behind the terminal panel: the child's environment and command (`termEnv`,
-`termCommand`), spawning it on a pty (`spawnTermPty`), closing it (`closeTerminal`) and the
-per-tick read of its output (`drainTerminal`), which both shells call from `tickOnce`.
+The process behind the terminal panel. This module has these parts:
+
+* the environment and command of the child (`termEnv`, `termCommand`);
+* the start of the child on a pty (`spawnTermPty`);
+* the close of the child (`closeTerminal`);
+* the read of its output in each tick (`drainTerminal`), which the two shells call from `tickOnce`.
 
 ## The toolchain `lean` and `lake` find
 
-IDEiL.app starts with its own toolchain's `bin` at the head of `PATH`, ahead of elan's shim
-directory (`c/ideil_gui_cocoa.m`), so that nothing it starts before a folder is trusted can run a
-toolchain the folder names. A shell opened while its folder is restricted keeps that `PATH`:
-`lean` and `lake` typed there are IDEiL's own. A shell opened in a trusted folder gets the same
-`PATH` without IDEiL's own toolchain directory (`trustedPath`), so elan's shims lead and `lean`
-and `lake` follow the project's `lean-toolchain`, as in an ordinary terminal and in VS Code's.
-Nothing is run or read in the folder to do this: elan resolves the toolchain when the user runs
-a command, and no directory the folder chooses is ever put on `PATH`. The level is read when the
-shell starts (`termTrusted`), so the change applies to shells opened after the folder was trusted,
-and a shell opened after Stop Trusting has the restricted `PATH` again, and starts in the user's
-home folder with a line that says why and how to go to the folder (`termStart`); a running shell
-keeps the
-environment it started with, also after a `cd` into another folder (where elan's shims then read
-that folder's `lean-toolchain` when the user runs `lean` or `lake`, as in any terminal).
+IDEiL.app starts with the `bin` of its own toolchain at the head of `PATH`, before the shim
+directory of elan (`c/ideil_gui_cocoa.m`). Thus nothing that it starts before a folder is trusted
+can run a toolchain that the folder names. A shell opened when its folder is restricted keeps that
+`PATH`, so `lean` and `lake` typed there are those of IDEiL.
+
+A shell opened in a trusted folder gets the same `PATH` without the toolchain directory of IDEiL
+(`trustedPath`). Thus the shims of elan come first, and `lean` and `lake` follow the
+`lean-toolchain` of the project, as in an ordinary terminal and in the terminal of VS Code. IDEiL
+runs and reads nothing in the folder to do this. Elan finds the toolchain when the user runs a
+command, and IDEiL never puts a directory that the folder chooses on `PATH`.
+
+The level is read when the shell starts (`termTrusted`). Thus:
+
+* the change applies to shells opened after the folder was trusted;
+* a shell opened after Stop Trusting has the restricted `PATH` again. It starts in the home folder
+  of the user, with a line that tells why and how to go to the folder (`termStart`);
+* a running shell keeps the environment that it started with. This is also true after a `cd` into a
+  different folder. There, the shims of elan read the `lean-toolchain` of that folder when the user
+  runs `lean` or `lake`, as in any terminal.
 -/
 
 namespace Ideil.UI
@@ -38,28 +46,28 @@ open Ideil.Core Ideil.Term
 
 /-! ## The terminal panel's shell -/
 
-/-- Variables the child must not inherit: the host terminal's identity, and `hooks` (the test
-build's hook variables, `Ideil.Rt.TestHooks.names`; none in the product). -/
+/-- Variables that the child must not inherit: the identity of the host terminal, and `hooks` (the
+hook variables of the test build, `Ideil.Rt.TestHooks.names`, none in the product). -/
 def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
     hooks.contains k || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
 
-/-- A directory's spelling with empty and `.` components dropped (`/x//a/./b/` is `/x/a/b`), so
-that two spellings of one directory compare equal; `..` is kept as written. -/
+/-- The spelling of a directory with empty and `.` components dropped (`/x//a/./b/` is `/x/a/b`).
+Thus two spellings of one directory compare equal. `..` is kept as written. -/
 def dirKey (d : String) : String :=
   let parts := (d.splitOn "/").filter fun p => !p.isEmpty && p != "."
   (if d.startsWith "/" then "/" else "") ++ "/".intercalate parts
 
-/-- `path` (a `PATH` value) without the entries in `own` (IDEiL's own toolchain's `bin`, however
-it is spelled there or in `own`: doubled or trailing `/`s, `/./`, compared by `dirKey`), in its
-order otherwise: the `PATH` of a shell opened in a trusted folder. Nothing is added. -/
+/-- `path` (a `PATH` value) without the entries in `own`, else in its order. `own` is the `bin` of
+the toolchain of IDEiL, in any spelling there or in `own` (doubled or trailing `/`s, `/./`, compared
+by `dirKey`). The result is the `PATH` of a shell opened in a trusted folder. Nothing is added. -/
 def trustedPath (path : String) (own : Array String) : String :=
   let own := own.map dirKey
   ":".intercalate ((path.splitOn ":").filter fun e => !own.contains (dirKey e))
 
-/-- The shell's environment: ours minus `termEnvDropped` (with `hooks`), plus
-`TERM=xterm-256color`, `COLORTERM=truecolor`, `IDEIL=1`; with `own` given (the shell's folder is
-trusted), `PATH` without those directories (`trustedPath`). -/
+/-- The environment of the shell: ours minus `termEnvDropped` (with `hooks`), plus
+`TERM=xterm-256color`, `COLORTERM=truecolor` and `IDEIL=1`. When `own` is given (the folder of the
+shell is trusted), `PATH` is without those directories (`trustedPath`). -/
 def termEnv (env : Array (String × String)) (hooks : Array String := #[])
     (own : Option (Array String) := none) : Array (String × String) :=
   let env := match own with
@@ -68,9 +76,9 @@ def termEnv (env : Array (String × String)) (hooks : Array String := #[])
   env.filter (!termEnvDropped ·.1 hooks) ++
     #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
 
-/-- The directories IDEiL.app puts at the head of `PATH` for its own toolchain: the `bin` of elan's
-folder for this exact toolchain, and of `LEAN_SYSROOT` when it is set. Read from the environment
-only; nothing is run. -/
+/-- The directories that IDEiL.app puts at the head of `PATH` for its own toolchain: the `bin` of
+the folder of elan for this exact toolchain, and the `bin` of `LEAN_SYSROOT` when it is set. They
+are read only from the environment, and nothing is run. -/
 def ownToolchainBins : IO (Array String) := do
   let mut out := #[]
   if let some h ← Ideil.Rt.elanHome? then
@@ -79,10 +87,13 @@ def ownToolchainBins : IO (Array String) := do
     if !r.isEmpty then out := out.push ((r : System.FilePath) / "bin").toString
   return out
 
-/-- Whether a shell started in `cwd` gets the trusted `PATH`: its folder is trusted and so is the
-Lake workspace it belongs to (`Trust.forWorkspace`: a trusted folder inside a restricted project
-stays restricted), or trust is switched off (a test run). A shell with no folder (`cwd` empty)
-keeps the restricted one. -/
+/-- A shell started in `cwd` gets the trusted `PATH`. This is true in these cases:
+
+* its folder is trusted, and the Lake workspace that it belongs to is also trusted
+  (`Trust.forWorkspace`: a trusted folder in a restricted project stays restricted);
+* trust is switched off (a test run).
+
+A shell with no folder (`cwd` empty) keeps the restricted `PATH`. -/
 def termTrusted (cwd : System.FilePath) : IO Bool := do
   if cwd.toString.isEmpty then return false
   let t ← try Ideil.Project.Trust.levelOf cwd catch _ => pure .restricted
@@ -110,12 +121,16 @@ def restrictedShellNotice (cwd : System.FilePath) : String :=
   s!"IDEiL: {cwd} is in restricted mode, so this shell starts in your home folder (a prompt \
     there could run the folder's git settings). To go there: cd {shellWord cwd.toString}\r\n"
 
-/-- Where a shell asked for in `cwd` starts, and the notice to show above it: `cwd` itself when
-it is trusted (`termTrusted`: the folder and its Lake workspace) and so is its git repository
-(`Trust.forGit`); else the user's home folder (`/` without one) with `restrictedShellNotice`. A
-shell prompt runs programs in the folder it starts in before the user types anything (a prompt
-that shows the git branch runs `git` with the repository's own settings), so a restricted folder
-is entered only by the user's own `cd`. No folder (`cwd` empty): as it is. -/
+/-- Where a shell asked for in `cwd` starts, and the notice to show above it:
+
+* `cwd` itself, when it is trusted (`termTrusted`: the folder and its Lake workspace) and its git
+  repository is also trusted (`Trust.forGit`);
+* else the home folder of the user (`/` without one), with `restrictedShellNotice`;
+* with no folder (`cwd` empty), `cwd` as it is.
+
+A shell prompt runs programs in the folder that it starts in before the user types anything. For
+example, a prompt that shows the git branch runs `git` with the settings of the repository. Thus the
+shell goes into a restricted folder only by a `cd` of the user. -/
 def termStart (cwd : System.FilePath) : IO (System.FilePath × Option String) := do
   if cwd.toString.isEmpty then return (cwd, none)
   let git ← try Ideil.Project.Trust.forGit cwd catch _ => pure .restricted
@@ -123,9 +138,9 @@ def termStart (cwd : System.FilePath) : IO (System.FilePath × Option String) :=
   let home := ((← Ideil.Rt.IO.getEnv "HOME").filter (·.startsWith "/")).getD "/"
   return (home, some (restrictedShellNotice cwd))
 
-/-- Start the shell on a `cols × rows` pty (synchronously: a fork and an exec) in `cwd`, or, when
-`cwd` is restricted, in the user's home folder with a notice to show (`termStart`); with the
-trusted `PATH` when its folder is trusted (`termTrusted`, `trustedPath`). -/
+/-- Starts the shell on a `cols × rows` pty, synchronously (a fork and an exec). It starts in `cwd`,
+or in the home folder of the user with a notice to show when `cwd` is restricted (`termStart`). It
+has the trusted `PATH` when its folder is trusted (`termTrusted`, `trustedPath`). -/
 def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) :
     IO (Ideil.Rt.Pty × Option String) := do
   let (prog, args) ← termCommand
@@ -137,17 +152,19 @@ def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) :
   let (start, notice?) ← termStart cwd
   return (← Ideil.Rt.Pty.spawnUngated exe args env start cols rows, notice?)
 
-/-- Close the running shell (SIGHUP, 100 ms grace, SIGKILL); its id and exit status. -/
+/-- Closes the running shell (SIGHUP, 100 ms grace, SIGKILL). Returns its id and exit status. -/
 def closeTerminal (sh : Shell) : IO (Shell × Option (Nat × UInt32)) := do
   let some tc := sh.term? | return (sh, none)
   let code ← try tc.pty.close 100 catch _ => pure 1
   return ({ sh with term? := none, wakeFds := #[] }, some (tc.id, code))
 
-/-- One tick of the shell's pty (both shells, from `tickOnce`): flush queued input, then read
-as one `ptyOutput`; end of stream closes it (`ptyExited`). The macOS pty holds about 1 KB, so
-a fixed number of reads per tick would cap the output (four reads: about 50 KB/s); the tick
-keeps reading while output flows (waiting up to 1 ms for the writer to refill the buffer), for
-at most `termReadMs` (8 ms) or 4 MB. Also reports whether a command runs (`ptyBusy`). -/
+/-- One tick of the pty of the shell (for the two shells, from `tickOnce`). It flushes queued input,
+then reads the output as one `ptyOutput`. The end of the stream closes the pty (`ptyExited`).
+
+The macOS pty holds about 1 KB. Thus a fixed number of reads in each tick puts a limit on the output
+(four reads: about 50 KB/s). The tick continues to read when output flows, and it waits up to 1 ms
+for the writer to fill the buffer again. It reads for at most `termReadMs` (8 ms) or 4 MB. It also
+reports if a command runs (`ptyBusy`). -/
 def drainTerminal (sh : Shell) (termReadMs : Nat := 8) : IO (Shell × Array Event) := do
   let some tc := sh.term? | return (sh, #[])
   let mut out := ByteArray.empty

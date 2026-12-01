@@ -32,35 +32,40 @@ import Ideil.UI.ThemeCheck.Depth
 /-!
 # Shell jobs
 
-`runJob`, the shell's side of `Cmd.io`: one case per `AppJob` (directory listings and the
-workspace scan, theme and config files, searches, git, the terminal's pty, file operations,
-sessions, sites and the blueprint, web tabs). Long work runs in a task whose answer comes back to
-the reducer as an `Event.app` through `drainJobs`.
+`runJob` is the side of `Cmd.io` in the shell. It has one case for each `AppJob`: directory listings
+and the workspace scan, theme and config files, searches, git, the pty of the terminal, file
+operations, sessions, sites and the blueprint, and web tabs. Long work runs in a task. Its answer
+comes back to the reducer as an `Event.app` through `drainJobs`.
 
 ## Workspace trust
 
-`runJob` is one of the two places where workspace trust is applied (the other is the engine
-bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`: the git jobs,
-serving a site and reading a project's declarations) is first checked with `Ideil.UI.allowed`
-against the trust of its subject (the directory git would read, `Ideil.Project.Trust.forGit`; the
-Lake workspace that holds the site or the project, `forWorkspace`); a refused job starts nothing
-and answers at once with `AppJob.refusedAnswer`. `git status` in a trusted folder also looks inside
-submodules (`Trust.fullSubmodules`). The trust prompt's jobs (`checkTrust`, `grantTrust`) read and
-write the trust store.
+`runJob` is one of the two places that apply workspace trust. The other place is the start path of
+the engine bridge. Some jobs have an effect that runs the code of the folder (`AppJob.effect`):
+
+* the git jobs;
+* a job that serves a site;
+* a job that reads the declarations of a project.
+
+`Ideil.UI.allowed` first checks such a job against the trust of its subject. The subject is the
+directory that git reads (`Ideil.Project.Trust.forGit`), or the Lake workspace that holds the site
+or the project (`forWorkspace`). A refused job starts nothing, and it answers immediately with
+`AppJob.refusedAnswer`. In a trusted folder, `git status` also looks in submodules
+(`Trust.fullSubmodules`). The jobs of the trust prompt (`checkTrust`, `grantTrust`) read and write
+the trust store.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- `e` marked as shared between threads (`Runtime.markMultiThreaded`) in the job's own thread, and
-returned: the frame loop keeps every state it draws in a global reference (`IdeilGui.Probe`), which
-marks what is new in it, so a large answer adopted unmarked (a large file's outline, half a million
-symbols) cost the adopting frame about 10 ms of marking. -/
+/-- `e`, marked as shared between threads (`Runtime.markMultiThreaded`) in the thread of the job,
+and returned. The frame loop keeps each state that it draws in a global reference
+(`IdeilGui.Probe`), which marks what is new in it. A large answer that the frame took unmarked (the
+outline of a large file, half a million symbols) cost that frame about 10 ms to mark. -/
 def sharedHere (e : Event) : IO Event := Runtime.markMultiThreaded e
 
-/-- The newest search of the find bar (`AppJob.findSearch`); a running search whose number is not
-this one stops at its next batch (`AppJob.findCancel` sets it to 0). -/
+/-- The newest search of the find bar (`AppJob.findSearch`). A search that runs with a different
+number stops at its next batch (`AppJob.findCancel` sets the number to 0). -/
 initialize findLatest : IO.Ref Nat ← IO.mkRef 0
 
 /-- `sh` with the answer of job `job` refused by workspace trust (`AppJob.refusedAnswer`). -/
@@ -69,8 +74,9 @@ def refusedJob (sh : Shell) (job : AppJob) : Shell :=
   | some m => pushEvent sh (.app m)
   | none => sh
 
-/-- Run one asynchronous job of `Cmd.io` (the `io` case of `runCmd`): most start a task
-whose answer `drainJobs` hands to the reducer as an `Event.app`; the rest act at once. -/
+/-- Runs one asynchronous job of `Cmd.io` (the `io` case of `runCmd`). Most jobs start a task, and
+`drainJobs` gives the answer of the task to the reducer as an `Event.app`. The other jobs act
+immediately. -/
 def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   let mut sh := sh
   -- workspace trust: a job that would run the folder's code is checked before it starts
