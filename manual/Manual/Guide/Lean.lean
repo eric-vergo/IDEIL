@@ -544,9 +544,9 @@ stop a command that does not end, press {kbd}[Cmd-R].
   In the Lean books that come with IDEiL, each Lean code block has an *Open in Scratchpad* link
   under it. To open a book, use {menu}[Help ▸ Documentation] or *Open* in the Library. A click
   puts the code of the block into the Scratchpad, and nothing runs yet. The message line says "The
-  code is in the Scratchpad: press its Run button to run it in the active Lean file". The focus stays where it
-  was, and no window comes to the front. The Scratchpad shows "Code from a page: press Run to run
-  it (Enter does not; once edited it is yours)" above the lines of the code.
+  code is in the Scratchpad: press its Run button to run it in the active Lean file". The focus
+  stays where it was, and no window comes to the front. The Scratchpad shows "Code from a page:
+  press Run to run it (Enter does not; once edited it is yours)" above the lines of the code.
 
   {kbd}[Enter] on this code gives the answer "This code came from a page: press Run in the
   Scratchpad to run it (or edit it first)". After you edit it, it is your own input, and
