@@ -8,27 +8,32 @@ import Ideil.Rt.TestHooks
 /-!
 # The standalone web viewer for the terminal `ideil`
 
-`Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer -`: one native window,
-one web view, no editor. The site's address, its token included, goes to the viewer on its standard
-input (one line), never on its command line, which other accounts of the Mac can read. The viewer
-writes one line per event on its stdout (`kind\tid\targ`, the
-web tab events: `jump` for a `lean:` link or its `Lean` button, `closed` when its window closes);
-this module starts it with a pipe on its stdout and hands the lines to the terminal shell
-(`AppJob.viewerNext`, a job per line).
+`Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer -`: one native window, one
+web view, no editor. The address of the site, with its token, goes to the viewer on its standard
+input (one line). It never goes on its command line, which other accounts of the Mac can read.
 
-`available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
-check but the binary), no `SSH_CONNECTION`, `launchctl managername` is `Aqua` (a GUI login
-session), and an `ideil-gui` binary exists (the test build's `guiBin` hook, `IDEIL_GUI_BIN`; else
-beside the running executable, else `/Applications/IDEiL.app`). Otherwise the caller falls back to
-the browser.
+The viewer writes one line for each event on its stdout (`kind\tid\targ`). These are the web tab
+events: `jump` for a `lean:` link or its `Lean` button, and `closed` when its window closes. This
+module starts the viewer with a pipe on its stdout. It gives the lines to the terminal shell
+(`AppJob.viewerNext`, one job for each line).
+
+`available` tells if a window can come into view. These must all be true:
+
+* `IDEIL_VIEWER` is not `off` (`force`: tests, with no check other than the binary);
+* there is no `SSH_CONNECTION`;
+* `launchctl managername` is `Aqua` (a GUI login session);
+* an `ideil-gui` binary exists. It is the `guiBin` hook of the test build (`IDEIL_GUI_BIN`), else
+  the binary next to the executable that runs, else `/Applications/IDEiL.app`.
+
+Else the caller uses the browser instead.
 -/
 
 namespace Ideil.Project.Viewer
 
 open Ideil.Rt.IO
 
-/-- The viewer binary: the test build's `guiBin` hook (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`; the
-product reads none), `ideil-gui` beside this executable, or the installed app. -/
+/-- The viewer binary: the `guiBin` hook of the test build (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`;
+the product reads none), `ideil-gui` next to this executable, or the installed app. -/
 def binary? : IO (Option System.FilePath) := do
   if let some p ← Ideil.Rt.TestHooks.get .guiBin then
     if p.isEmpty then return none
@@ -58,11 +63,11 @@ def available : IO Bool := do
     catch _ => pure ""
   return out.trimAscii.toString == "Aqua"
 
-/-- The running viewer and its stdout's line reader. -/
+/-- The viewer that runs, and the line reader of its stdout. -/
 initialize current : IO.Ref (Option (Child × LineReader)) ← IO.mkRef none
 
-/-- Start the viewer on `url` (a running one is closed first), the address on its standard input
-(module doc); `false` when it could not start. -/
+/-- Starts the viewer on `url` (IDEiL first closes a viewer that runs), with the address on its
+standard input (see the module doc). The result is `false` when it did not start. -/
 def launch (url : String) : IO Bool := do
   let some bin ← binary? | return false
   if let some (c, _) ← current.get then c.kill 15
@@ -77,7 +82,8 @@ def launch (url : String) : IO Bool := do
     return true
   catch _ => return false
 
-/-- The viewer's next event line (blocks); `none` when it ended (it is then reaped). -/
+/-- The next event line of the viewer (blocks). The result is `none` when the viewer ended (it is
+then reaped). -/
 def next : IO (Option String) := do
   let some (c, r) ← current.get | return none
   match ← r.next with
