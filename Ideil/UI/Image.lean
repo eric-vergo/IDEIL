@@ -5,12 +5,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.ImageSource
 
 /-!
-# Images: header probing and the zoom state
+# Images: header probe and the zoom state
 
-Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP
-or JPEG file (no decoding: the GUI's raylib decodes the bytes the shell read and hashed,
-`c/ideil_gui_image.c`; `withinBudget` bounds what it may be asked to decode). An image
-tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`); its zoom is
+Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP or
+JPEG file. It does not decode. The raylib of the GUI decodes the bytes that the shell read and
+hashed (`c/ideil_gui_image.c`). `withinBudget` limits what raylib can be asked to decode. An image
+tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`). Its zoom is
 `EditorDoc.img`.
 
 ## References
@@ -28,43 +28,45 @@ structure ImageInfo where
   h : Nat
   /-- `PNG`, `GIF`, `BMP` or `JPEG`. -/
   format : String
-  /-- The file's size on disk in bytes. -/
+  /-- The size of the file on disk in bytes. -/
   bytes : Nat := 0
-  /-- The source record of an image PILean generated, with the verdict of a manifest beside it
-  (`Ideil.UI.ImageSource`; read by the shell, `App.Files.probeImage`). -/
+  /-- The source record of an image that PILean generated, with the verdict of a manifest next to it
+  (`Ideil.UI.ImageSource`; the shell reads it, `App.Files.probeImage`). -/
   source : Option ImageSource := none
-  /-- While the shell reads the file in a task (`App.Files.probeImage`), the probe's number: the
-  tab then shows "checking…" and no picture, and only that probe's answer fills it in
-  (`State.imageProbedMsg`). `none` once the header was read. -/
+  /-- The number of the probe while the shell reads the file in a task (`App.Files.probeImage`). The
+  tab then shows "checking…" and no picture, and only the answer of that probe fills it in
+  (`State.imageProbedMsg`). It is `none` after the header was read. -/
   checking : Option Nat := none
-  /-- The lower-case hexadecimal SHA-256 of the file's bytes as the probe read them, once: the
-  bytes the header above, the source record, the manifest's verdict and the GUI's picture are all
-  about (`App.Files.probeImage`; the picture is decoded from those same bytes, keyed by this
-  hash, `textureKey`). `""` while none were read. -/
+  /-- The lower-case hexadecimal SHA-256 of the bytes of the file as the probe read them, one time.
+  These are the bytes that all of these are about: the header above, the source record, the
+  verdict of the manifest and the picture of the GUI (`App.Files.probeImage`). The picture is
+  decoded from those same bytes, with this hash as key (`textureKey`). It is `""` while no bytes
+  were read. -/
   sha : String := ""
-  /-- Why the file, read again after it changed on disk, is no picture now (it vanished, is being
-  written, is no image): the tab stays open without a picture, a source line or a verdict until
-  the file reads as an image again. -/
+  /-- Why the file, read again after it changed on disk, is not a picture now (it is gone, it is in
+  a write, it is not an image). The tab stays open without a picture, a source line or a verdict
+  until the file reads as an image again. -/
   unreadable : Option String := none
 deriving Repr, BEq, Inhabited
 
-/-- An image tab's zoom. -/
+/-- The zoom of an image tab. -/
 structure ImageView where
-  /-- 0 = fit to the area (aspect kept); else percent of the image's pixel size. -/
+  /-- 0 = fit to the area (aspect kept). Else, the percent of the pixel size of the image. -/
   scalePct : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace Image
 
-/-- The suffixes opened as images (lowercased). -/
+/-- The suffixes that IDEiL opens as images (in lower case). -/
 def suffixes : List String := [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
 
-/-- Whether `p` ends in one of `suffixes`, ignoring case. -/
+/-- `p` ends in one of `suffixes`, with case ignored. -/
 def isImagePath (p : System.FilePath) : Bool :=
   let l := p.toString.map Char.toLower
   suffixes.any (l.endsWith ·)
 
-/-- How many bytes `probe?` needs at most (an EXIF APP1 segment can come before the JPEG SOF). -/
+/-- The maximum number of bytes that `probe?` needs (an EXIF APP1 segment can come before the JPEG
+SOF). -/
 def probeBytes : Nat := 131072
 
 private def u8 (b : ByteArray) (i : Nat) : Nat := (b.get! i).toNat
@@ -73,14 +75,15 @@ private def le16 (b : ByteArray) (i : Nat) : Nat := u8 b i + u8 b (i + 1) * 256
 private def be32 (b : ByteArray) (i : Nat) : Nat := be16 b i * 65536 + be16 b (i + 2)
 private def le32 (b : ByteArray) (i : Nat) : Nat := le16 b i + le16 b (i + 2) * 65536
 
-/-- `|x|` of a little-endian signed 32-bit value (a BMP's height is negative when top-down). -/
+/-- `|x|` of a little-endian signed 32-bit value (the height of a BMP is negative when top-down).
+-/
 private def absI32 (n : Nat) : Nat := if n ≥ 2147483648 then 4294967296 - n else n
 
 private def startsWith (b : ByteArray) (sig : List Nat) : Bool :=
   b.size ≥ sig.length && (List.range sig.length).all fun i => u8 b i == sig[i]!
 
-/-- JPEG: walk the marker segments from offset 2 to the first SOFn (C0..CF except C4, C8, CC);
-its height is at +5 and its width at +7 (big-endian). -/
+/-- JPEG: walks the marker segments from offset 2 to the first SOFn (C0..CF except C4, C8, CC). Its
+height is at +5 and its width at +7 (big-endian). -/
 private def jpeg (b : ByteArray) : Option (Nat × Nat) := Id.run do
   let mut i := 2
   for _ in [0:b.size] do
@@ -103,8 +106,8 @@ private def jpeg (b : ByteArray) : Option (Nat × Nat) := Id.run do
     i := i + 2 + len
   return none
 
-/-- `(width, height, format)` from a file's first bytes; `none` when the header is not one of
-PNG, GIF, BMP, JPEG, is truncated, or says 0 × 0. -/
+/-- `(width, height, format)` from the first bytes of a file. It is `none` when the header is not
+one of PNG, GIF, BMP, JPEG, is truncated, or says 0 × 0. -/
 def probe? (b : ByteArray) : Option (Nat × Nat × String) :=
   let r : Option (Nat × Nat × String) :=
     if startsWith b [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] then
@@ -121,17 +124,18 @@ def probe? (b : ByteArray) : Option (Nat × Nat × String) :=
     else none
   r.filter fun (w, h, _) => w > 0 && h > 0
 
-/-- The longest side an image tab decodes, in pixels (the GPU's largest texture side). -/
+/-- The longest side that an image tab decodes, in pixels (the largest texture side of the GPU). -/
 def maxSide : Nat := 16384
 
-/-- The most pixels an image tab decodes (64 Mpx: 256 MiB as RGBA). A header that says more is
-refused before anything is decoded, so a small file cannot make the GUI allocate more. -/
+/-- The maximum number of pixels that an image tab decodes (64 Mpx: 256 MiB as RGBA). IDEiL refuses
+a header that says more before it decodes anything. Thus a small file cannot make the GUI allocate
+more. -/
 def maxPixels : Nat := 64 * 1024 * 1024
 
-/-- Whether a picture of `w` × `h` pixels is within `maxSide` and `maxPixels`. -/
+/-- A picture of `w` × `h` pixels is in the limits `maxSide` and `maxPixels`. -/
 def withinBudget (w h : Nat) : Bool := w ≤ maxSide && h ≤ maxSide && w * h ≤ maxPixels
 
-/-- The file extension raylib decodes the format `f` (`ImageInfo.format`) by. -/
+/-- The file extension by which raylib decodes the format `f` (`ImageInfo.format`). -/
 def extOf (f : String) : String :=
   match f with
   | "PNG" => ".png"
@@ -147,24 +151,25 @@ def bytesText (n : Nat) : String :=
     let t := (n * 10 + 524288) / 1048576
     s!"{t / 10}.{t % 10} MB"
 
-/-- The zoom steps in percent (`zoomIn`/`zoomOut`, the toolbar's `[+]`/`[−]`, the wheel). -/
+/-- The zoom steps in percent (`zoomIn` and `zoomOut`, the `[+]` and `[−]` of the toolbar, the
+wheel). -/
 def steps : List Nat := [25, 50, 75, 100, 150, 200, 300, 400]
 
-/-- One step bigger: from fit (0) to 100; at 400 it stays. -/
+/-- One step larger: from fit (0) to 100. At 400 it stays. -/
 def zoomIn (pct : Nat) : Nat :=
   if pct == 0 then 100 else (steps.find? (· > pct)).getD 400
 
-/-- One step smaller: from fit (0) to 75; at 25 it stays. -/
+/-- One step smaller: from fit (0) to 75. At 25 it stays. -/
 def zoomOut (pct : Nat) : Nat :=
   if pct == 0 then 75 else (steps.reverse.find? (· < pct)).getD 25
 
-/-- The toolbar's indicator: `fit` or `150%`. -/
+/-- The indicator of the toolbar: `fit` or `150%`. -/
 def scaleText (pct : Nat) : String := if pct == 0 then "fit" else s!"{pct}%"
 
 end Image
 
-/-- The key of the GUI's picture of these bytes: their SHA-256 and the format's extension
-(`Image.extOf`); `none` without bytes read, or when the file is unreadable now. -/
+/-- The key of the picture of these bytes in the GUI: their SHA-256 and the extension of the format
+(`Image.extOf`). It is `none` when no bytes were read, or when the file is unreadable now. -/
 def ImageInfo.textureKey (i : ImageInfo) : Option String :=
   if i.sha.isEmpty || i.unreadable.isSome || i.checking.isSome then none
   else some (i.sha ++ Image.extOf i.format)

@@ -7,86 +7,91 @@ import Ideil.UI.State.Engine
 import Ideil.UI.Markdown
 
 /-!
-# The pixel hover's contents laid out
+# The contents of the pixel hover, laid out
 
 The contents of the pixel hover (`Ideil.UI.PxHover` draws them) as a flow of items in content
-coordinates: the signature a code block in the editor font, a rule, the docstring's Markdown in the
-UI font at 13 on 19 point lines (`docs/design/chrome.md`).
+coordinates. The signature is a code block in the editor font, then comes a rule, then the Markdown
+of the docstring in the UI font at 13 on 19 point lines (`docs/design/chrome.md`).
 
-**Formulas.** With the math preview on, the docstring's formulas (`MathScan`'s Markdown rules,
-outside code) are laid out by LeAnTeX at the prose's size × 1.21 (KaTeX's `font-size: 1.21em`)
-and placed as inline boxes: a line's height is the larger of the prose line and the formulas'
-height and depth, its formulas on the text's baseline; a display formula is a block of its own,
-centred. A formula LeAnTeX rejects (KaTeX rejects it too) shows its source.
+**Formulas.** With the math preview on, LeAnTeX lays out the formulas of the docstring
+(`MathScan`'s Markdown rules, outside code) at the size of the prose × 1.21 (the
+`font-size: 1.21em` of KaTeX). IDEiL places them as inline boxes. The height of a line is the
+larger of the prose line and the height and depth of the formulas. Its formulas are on the
+baseline of the text. A display formula is a separate block, centered. A formula that LeAnTeX
+rejects (KaTeX also rejects it) shows its source.
 
-**The cache.** `prepareHoverFlow` (from `State.prepareFrame`) lays the open hover out when it
-opened or its contents, width, theme, fonts or formulas' drawing changed (`FlowKey.fits`) and keeps
-the flow in `State.hoverFlow`; every frame and event reads it (`contentsCached`).
+**The cache.** `prepareHoverFlow` (from `State.prepareFrame`) lays out the open hover when it
+opened, or when its contents, width, theme, fonts or the drawing of its formulas changed
+(`FlowKey.fits`). It keeps the flow in `State.hoverFlow`. Each frame and event reads it
+(`contentsCached`).
 -/
 
 namespace Ideil.UI.PxHover
 
 open Ideil.Term Ideil.Lang
 
-/-- `ChromeOp.text`'s weight plus this is the editor font on its fixed advance
-(`c/ideil_gui_uitext.c`: font 1, the line box centred in a line of `round(1.5 em)`). -/
+/-- The weight of `ChromeOp.text` plus this value is the editor font on its fixed advance
+(`c/ideil_gui_uitext.c`: font 1, with the line box centered in a line of `round(1.5 em)`). -/
 def mono : Nat := 1000
 
-/-- The editor font's em (points). -/
+/-- The em of the editor font (points). -/
 def ePt (g : PxGeom) : Nat := max 6 g.fontPt
-/-- The editor font's advance at `size` (points × 100). -/
+/-- The advance of the editor font at `size` (points × 100). -/
 def monoAdv (g : PxGeom) (size : Nat) : Nat := g.cellW * size / ePt g
-/-- Width of `t` in the editor font at `size`, whole points (wide characters two cells). -/
+/-- The width of `t` in the editor font at `size`, in full points (wide characters are two cells).
+-/
 def monoW (g : PxGeom) (size : Nat) (t : String) : Nat :=
     (listWidth t.toList * monoAdv g size + 99) / 100
-/-- The editor's line height (points). -/
+/-- The line height of the editor (points). -/
 def lineH (g : PxGeom) : Nat := max 1 (g.cellH / 100)
 
-/-- VS Code's prose metrics in the hover: 13 on 19 (`line-height: 1.5em`). -/
+/-- The prose metrics of VS Code in the hover: 13 on 19 (`line-height: 1.5em`). -/
 def proseSize : Nat := 13
-/-- The line height of the hover's prose (points). -/
+/-- The line height of the prose of the hover (points). -/
 def proseLine : Nat := 19
-/-- The widest the hover's contents may be (points), `--vscode-hover-maxWidth` 500. -/
+/-- The maximum width of the contents of the hover (points), `--vscode-hover-maxWidth` 500. -/
 def maxInner : Nat := 500
-/-- The hover's horizontal padding (points). -/
+/-- The horizontal padding of the hover (points). -/
 def padX : Nat := 8
-/-- The hover's vertical padding (points). -/
+/-- The vertical padding of the hover (points). -/
 def padY : Nat := 4
 /-- The gap between two blocks of the hover (points). -/
 def blockGap : Nat := 8
-/-- The formulas' em in the hover, hundredths of a point: the prose's size × 1.21. -/
+/-- The em of the formulas in the hover, in hundredths of a point: the size of the prose × 1.21. -/
 def mathEm : Nat := proseSize * 121
 
 /-- One inline run of a paragraph. -/
 structure Run where
-  /-- The run's text (a formula's: its source, shown when it is not drawn). -/
+  /-- The text of the run (for a formula, its source, shown when the formula is not drawn). -/
   t : String
-  /-- Whether the run is a code span (drawn in the editor font on a code background). -/
+  /-- The run is a code span (drawn in the editor font on a code background). -/
   code : Bool := false
-  /-- Whether the run is bold. -/
+  /-- The run is bold. -/
   bold : Bool := false
-  /-- Whether the run is a link (drawn in the link colour). -/
+  /-- The run is a link (drawn in the link color). -/
   link : Bool := false
-  /-- A formula: its TeX and whether it is display math. -/
+  /-- A formula: its TeX, and if it is display math. -/
   math : Option (String × Bool) := none
 deriving Inhabited
 
-/-- A formula a docstring's mark stands for (`Markdown.markMath`). -/
+/-- A formula for which a mark of a docstring stands (`Markdown.markMath`). -/
 structure Mark where
   /-- The TeX. -/
   tex : String
-  /-- Whether it is display math. -/
+  /-- It is display math. -/
   display : Bool
   /-- The source as written (shown when the formula is not drawn). -/
   src : String
-  /-- Whether it is drawn: within the hover's budget (`withinBudget`); else its source shows. -/
+  /-- It is drawn because it is in the budget of the hover (`withinBudget`). Else its source shows.
+-/
   draw : Bool := true
 deriving Inhabited
 
-/-- The formulas a docstring's marks stand for, by mark index. -/
+/-- The formulas for which the marks of a docstring stand, by mark index. -/
 abbrev Marks := Array Mark
 
-/-- Text that may hold formula marks as runs: the text between them, a formula run for each. -/
+/-- Text that can hold formula marks, as runs: the text between them, and a formula run for each.
+-/
 def markRuns (s : String) (fm : Marks) (bold link : Bool) : Array Run := Id.run do
   if fm.isEmpty || !s.any (Markdown.mathIdx? · |>.isSome) then
     return #[{ t := Markdown.decodeEntities s, bold, link }]
@@ -117,8 +122,8 @@ partial def runsOf (xs : Array MarkdownLex.Inline) (bold link : Bool := false) (
     | .image alt _ => #[{ t := s!"[image: {Markdown.decodeEntities alt}]" }]
     | .html h => if h.toLower.startsWith "<br" then #[{ t := " " }] else #[]
 
-/-- The words of the runs (a word keeps its run's style; spaces end words; a code span and a
-formula are one word each). -/
+/-- The words of the runs. A word keeps the style of its run, and spaces end words. A code span and
+a formula are one word each. -/
 def words (rs : Array Run) : Array (Run × Bool) := Id.run do
   -- (word, a space follows)
   let mut out : Array (Run × Bool) := #[]
@@ -134,24 +139,26 @@ def words (rs : Array Run) : Array (Run × Bool) := Id.run do
       out := out.push ({ r with t := w }, sp)
   return out
 
-/-- The drawing of formula `tex` in the hover: LeAnTeX's ops at the hover's em; `none` (its
-source) for a formula LeAnTeX rejects. -/
+/-- The drawing of formula `tex` in the hover: the ops of LeAnTeX at the em of the hover. It is
+`none` (its source) for a formula that LeAnTeX rejects. -/
 def shapeOf? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
   (s.texDrawn? tex display).map fun l => l.sizedAt mathEm s.mathDpi
 
-/-- A line's items before it is placed: y relative to the line's top with the baseline at the
-text's, the line's extent above and below that baseline (hundredths of a point). -/
+/-- The items of a line before it is placed. The y is relative to the top of the line, with the
+baseline at that of the text. It also holds the extent of the line above and below that baseline
+(hundredths of a point). -/
 structure LineAcc where
-  /-- The items, text y in points from the line's top, formula y in hundredths (the baseline). -/
+  /-- The items. Text y is in points from the top of the line, and formula y is in hundredths (the
+baseline). -/
   items : Array Item := #[]
   /-- The largest extent above the baseline. -/
   asc : Nat := 0
   /-- The largest extent below the baseline. -/
   desc : Nat := 0
 
-/-- The items of a line `acc` placed at `ly` (points): moved down by what its formulas need
-above the text's baseline (`base` hundredths below the line's top, `lineH` the prose line); the
-items and the line's height (points). -/
+/-- The items of a line `acc` placed at `ly` (points). They move down by what the formulas need
+above the baseline of the text. `base` is in hundredths below the top of the line, and `lineH` is
+the prose line. It gives the items and the height of the line (points). -/
 def LineAcc.place (acc : LineAcc) (ly base lineH : Nat) : Array Item × Nat :=
   let shift := acc.asc - min acc.asc base
   let shiftPt := (shift + 99) / 100
@@ -163,9 +170,9 @@ def LineAcc.place (acc : LineAcc) (ly base lineH : Nat) : Array Item × Nat :=
     | .formula x y z c => .formula x (y + ly * 100 + shiftPt * 100) z c,
     (h + 99) / 100)
 
-/-- A paragraph's runs wrapped at `width` from `x0` (continuation lines from `indent`), from the
-flow's `y`: its items and height. Each line is as high as the prose line or its formulas, whichever
-is more; a display formula is a line of its own, centred. -/
+/-- The runs of a paragraph, wrapped at `width` from `x0` (continuation lines from `indent`), from
+the `y` of the flow. It gives its items and height. Each line is as high as the prose line or its
+formulas, the larger of the two. A display formula is a separate line, centered. -/
 def paraItems (s : State) (g : PxGeom) (rs : Array Run) (x0 indent width y : Nat)
     (fg link codeBg : Color) : Array Item × Nat × Nat := Id.run do
   let m := s.uiMetrics
@@ -229,7 +236,8 @@ def paraItems (s : State) (g : PxGeom) (rs : Array Run) (x0 indent width y : Nat
     ly := ly + h
   return (out, ly - y, widest)
 
-/-- Code lines in the editor font from `y`, Lean's colours when `lean`, wrapped at `width`. -/
+/-- Code lines in the editor font from `y`, with the colors of Lean when `lean`, wrapped at
+`width`. -/
 def codeItems (s : State) (g : PxGeom) (ls : Array String) (lean : Bool) (width y : Nat)
     (fg : Color) : Array Item × Nat × Nat := Id.run do
   let th := s.theme
@@ -269,7 +277,7 @@ def codeItems (s : State) (g : PxGeom) (ls : Array String) (lean : Bool) (width 
     ly := ly + lh
   return (out, ly - y, widest)
 
-/-- Add a block's items to the flow (8 points above every block but the first). -/
+/-- Adds the items of a block to the flow (8 points above each block except the first). -/
 def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) : Flow :=
   let y0 := if f.any then f.y + gap else f.y
   { f with
@@ -280,8 +288,9 @@ def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) :
       | .formula x y z c => .formula x (y + y0 * 100) z c),
     y := y0 + h, w := max f.w w, any := true }
 
-/-- The docstring's lines with its formulas marked (`Markdown.markMath`) and what the marks stand
-for (TeX, display, the source as written), with the math preview on; else the lines as they are. -/
+/-- The lines of the docstring with its formulas marked (`Markdown.markMath`), and what the marks
+stand for (TeX, display, the source as written), with the math preview on. Else the lines as they
+are. -/
 def markDoc (s : State) (lines : Array String) : Array String × Marks :=
   if !s.mathPreview then (lines, #[]) else
   let fs := Markdown.formulas lines
@@ -293,14 +302,14 @@ def markDoc (s : State) (lines : Array String) : Array String × Marks :=
   (Markdown.markMath lines fs,
     fs.map fun sp => { tex := sp.tex, display := sp.display, src := src sp })
 
-/-- The most formula ops a hover draws (a docstring's formulas, in order); the formulas past them
-show their source, so a hover stays within its share of the GUI's op store whatever a dependency's
-docstring holds. -/
+/-- The maximum number of formula ops that a hover draws (the formulas of a docstring, in order).
+The formulas past them show their source. Thus a hover stays in its share of the op store of the
+GUI, for any docstring of a dependency. -/
 def opsMax : Nat := 32768
 
-/-- `fm` with the formulas past the hover's budget marked to show their source: formulas are
-counted in order, each by the ops LeAnTeX draws it with (`shapeOf?`; one it rejects costs none),
-and drawn while the count stays within `opsMax`. -/
+/-- `fm` with the formulas past the budget of the hover marked to show their source. IDEiL counts
+the formulas in order, each by the ops with which LeAnTeX draws it (`shapeOf?`; a formula that it
+rejects costs none). It draws them while the count stays in `opsMax`. -/
 def withinBudget (s : State) (fm : Marks) : Marks := Id.run do
   let mut left := opsMax
   let mut out : Marks := #[]
@@ -314,7 +323,8 @@ def withinBudget (s : State) (fm : Marks) : Marks := Id.run do
       out := out.push { mk with draw := false }
   return out
 
-/-- The hover's contents laid out at most `width` wide: the signature, a rule, the docstring. -/
+/-- The contents of the hover laid out at most `width` wide: the signature, a rule, the docstring.
+-/
 def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := Id.run do
   let th := s.theme
   let fg := s.theme.fgOr .hover th.popup.fg
@@ -395,32 +405,32 @@ def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := I
 
 /-! ### The cache -/
 
-/-- Room for a popup: the editor card inside its border (the gutter and the infoview included). -/
+/-- The space for a popup: the editor card in its border (with the gutter and the infoview). -/
 def area (p : PxLayout) : PxRect :=
   ⟨p.editor.x + 1, p.textTop, p.editor.w - min p.editor.w 2,
     p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) (p.textTop + 1)⟩
 
-/-- The hover's contents' width in points in the room `a`: at most `maxInner`. -/
+/-- The width in points of the contents of the hover in the space `a`: at most `maxInner`. -/
 def innerOf (a : PxRect) : Nat := min maxInner (a.w - min a.w (2 * padX + 2))
 
-/-- What hover `h`'s contents `width` points wide depend on in `s` (`FlowKey`). -/
+/-- What the contents of hover `h`, `width` points wide, depend on in `s` (`FlowKey`). -/
 def flowKey (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : FlowKey :=
   { sig := h.sig, doc := h.doc, all := h.all, sigRows := h.sigRows, width, theme := s.theme,
     metrics := s.uiMetrics, geom := (g.fontPt, g.cellW, g.cellH, g.dpi),
     mathSig := if s.mathPreview then s.mathSig else 0 }
 
-/-- Hover `h`'s contents `width` points wide: the ones `prepareHoverFlow` kept while they fit,
-else laid out now. -/
+/-- The contents of hover `h`, `width` points wide. They are the ones that `prepareHoverFlow` kept,
+while they fit, else IDEiL lays them out now. -/
 def contentsCached (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow :=
   match s.hoverFlow with
   | some (k, f) => if k.fits (flowKey s g h width) then f else contents s g h width
   | none => contents s g h width
 
-/-- The open hover laid out for the next frame when what it was laid out for changed (or it just
-opened), kept in `State.hoverFlow`; nothing kept without a hover. Before the flow is laid out,
-`ensure` lays out each formula of the docstring into the formula cache (`State.texEnsure`), so
-that the flow and its budget (`withinBudget`) find every one there and a formula is laid out once
-however often the hover is laid out again. -/
+/-- The open hover, laid out for the next frame when what it was laid out for changed (or it
+opened in this frame), and kept in `State.hoverFlow`. Nothing is kept without a hover. Before the
+flow is laid out, `ensure` lays out each formula of the docstring into the formula cache
+(`State.texEnsure`). Thus the flow and its budget (`withinBudget`) find each formula there, and a
+formula is laid out one time, however often the hover is laid out again. -/
 def prepareHoverFlow (s : State) (ensure : State → String → Bool → State := fun s _ _ => s) :
     State :=
   match s.hover?, (layout s).px with
