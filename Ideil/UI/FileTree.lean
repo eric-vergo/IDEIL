@@ -12,12 +12,12 @@ import Ideil.Core.Path
 /-!
 # File tree
 
-The sidebar's lazy file tree, pure: the IO shell lists directories (`Ideil.Project.Tree`,
-`Cmd.io (.listDir p)`) and the answers come back as `Event.app (.dirLoaded p entries)`, which
+The lazy file tree of the sidebar, pure. The IO shell lists directories (`Ideil.Project.Tree`,
+`Cmd.io (.listDir p)`). The answers come back as `Event.app (.dirLoaded p entries)`, which
 `FileTree.setChildren` applies. Nothing here touches the file system.
 
-The tree is shown as rows (`FileTree.rows`, a pre-order flatten of the expanded nodes; the
-root folder is row 0):
+The tree is shown as rows (`FileTree.rows`, a pre-order flatten of the expanded nodes). The root
+folder is row 0:
 
 ```
 ▾ proj
@@ -26,9 +26,9 @@ root folder is row 0):
     Main.lean
 ```
 
-Directories sort first, then files, case-insensitively; `.lake`, `.git`, `node_modules` and
-`.DS_Store` are never shown, nor are recovery copies and build outputs (`hiddenSuffixes`). The
-width lives in `LayoutPrefs.sidebarWidth` (one source for the layout, the border drag and
+Directories sort first, then files, with case ignored. The tree never shows `.lake`, `.git`,
+`node_modules` and `.DS_Store`, or recovery copies and build outputs (`hiddenSuffixes`). The width
+is in `LayoutPrefs.sidebarWidth` (one source for the layout, the border drag and
 Ctrl-Shift-Left/Right).
 
 ## References
@@ -62,63 +62,64 @@ structure TreeRow where
   node : TreeNode
 deriving Inhabited, Repr
 
-/-- The row's path. -/
+/-- The path of the row. -/
 def TreeRow.path (r : TreeRow) : System.FilePath := r.node.path
 
-/-- The sidebar's file tree. -/
+/-- The file tree of the sidebar. -/
 structure FileTree where
-  /-- Workspace root, else the first file's directory (absolute; `""`: no tree yet). -/
+  /-- The workspace root, else the directory of the first file (absolute; `""`: no tree yet). -/
   root : System.FilePath := ""
-  /-- The shell's working directory: relative document paths are resolved against it. -/
+  /-- The working directory of the shell. IDEiL resolves relative document paths against it. -/
   cwd : System.FilePath := ""
-  /-- The root folder's node. -/
+  /-- The node of the root folder. -/
   rootNode : TreeNode := { name := "", path := "", isDir := true, expanded := true }
-  /-- Index into `rows`. -/
+  /-- The index into `rows`. -/
   sel : Nat := 0
   /-- The first row shown. -/
   scroll : Nat := 0
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the tree (below
-  that row's height, `rowPt`): the tree scrolls by points; 0 at rest, after a key and in the
-  terminal. -/
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the tree (below the
+  height of that row, `rowPt`). The tree scrolls by points. It is 0 at rest, after a key, and in
+  the terminal. -/
   scrollSub : Nat := 0
-  /-- Listings requested from the shell and not answered yet. -/
+  /-- The listings that IDEiL asked the shell for, and that have no answer yet. -/
   pending : Array System.FilePath := #[]
-  /-- A reveal waiting for a listing (`expandPath` continues when it arrives). -/
+  /-- A reveal that waits for a listing (`expandPath` continues when the listing arrives). -/
   revealing : Option System.FilePath := none
 deriving Inhabited, Repr
 
 namespace FileTree
 
-/-- The folder a project-wide scan covers (Search, the sorry tracker): the tree's root, else the
-working directory. -/
+/-- The folder that a project-wide scan covers (Search, the sorry tracker): the root of the tree,
+else the working directory. -/
 def rootOrCwd (t : FileTree) : System.FilePath :=
   if t.root.toString.isEmpty then t.cwd else t.root
 
-/-- Names never shown (nor scanned by quick open). -/
+/-- The names that IDEiL never shows (and that quick open does not scan). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
-/-- File suffixes never shown nor scanned: recovery copies an older IDEiL wrote beside a file,
-build outputs and the app icon (images are shown: they open in image tabs). -/
+/-- The file suffixes that IDEiL never shows or scans. They are the recovery copies that an older
+IDEiL wrote next to a file, build outputs, and the app icon. Images are shown, because they open in
+image tabs. -/
 def hiddenSuffixes : List String :=
   [".ideil-recover", ".olean", ".ilean", ".o", ".icns"]
 
-/-- A file name the tree and quick open skip (`ignored`, or a `hiddenSuffixes` file). -/
+/-- A file name that the tree and quick open skip (`ignored`, or a `hiddenSuffixes` file). -/
 def hiddenFile (name : String) : Bool :=
   let l := name.map Char.toLower
   ignored.contains name || hiddenSuffixes.any (l.endsWith ·)
 
 private def lower (s : String) : String := s.map Char.toLower
 
-/-- Whether `p` (absolute) is outside the workspace `root` or below a `.lake` directory inside
-it: library sources and other projects' files, opened read-only (`EngineBridge.readOnlyTarget`,
-`State.setWorkspace`). A plain path test. -/
+/-- `p` (absolute) is outside the workspace `root`, or below a `.lake` directory in it. These are
+library sources and the files of other projects, which IDEiL opens read-only
+(`EngineBridge.readOnlyTarget`, `State.setWorkspace`). This is a plain path test. -/
 def readOnlyUnder (root p : System.FilePath) : Bool :=
   let r := root.toString
   if p.toString == r then false else
   if !p.toString.startsWith (r ++ "/") then true else
   ((p.toString.drop (r.length + 1)).toString.splitOn "/").any (· == ".lake")
 
-/-- Drop the ignored names; directories first, then case-insensitive by name. -/
+/-- Removes the ignored names, and sorts directories first, then by name with case ignored. -/
 def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
   -- hidden files too
   (es.filter fun (n, d) => !ignored.contains n && (d || !hiddenFile n)).qsort
@@ -128,13 +129,13 @@ def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
     let lb := lower b
     if la != lb then la < lb else a < b
 
-/-- A fresh tree rooted at `root` (absolute), not listed yet. -/
+/-- A new tree with its root at `root` (absolute), not listed yet. -/
 def ofRoot (root cwd : System.FilePath) : FileTree :=
   let root := Ideil.Core.Path.normPath root
   let name := root.fileName.getD root.toString
   { root, cwd, rootNode := { name, path := root, isDir := true, expanded := true } }
 
-/-- Pre-order flatten of the expanded nodes; the root is row 0 at depth 0. -/
+/-- The pre-order flatten of the expanded nodes. The root is row 0 at depth 0. -/
 partial def rowsOf (n : TreeNode) (d : Nat) (acc : Array TreeRow) : Array TreeRow :=
   let acc := acc.push ⟨d, n⟩
   if n.isDir && n.expanded then
@@ -145,7 +146,7 @@ partial def rowsOf (n : TreeNode) (d : Nat) (acc : Array TreeRow) : Array TreeRo
 def rows (t : FileTree) : Array TreeRow :=
   if t.root.toString.isEmpty then #[] else rowsOf t.rootNode 0 #[]
 
-/-- Apply `f` to the node at `p` (unchanged when there is none). -/
+/-- Applies `f` to the node at `p` (unchanged when there is none). -/
 partial def modifyNode (n : TreeNode) (p : System.FilePath) (f : TreeNode → TreeNode) : TreeNode :=
   if n.path == p then f n
   else if !Ideil.Core.Path.isStrictlyUnder p n.path then n
@@ -159,28 +160,28 @@ partial def findNode? (n : TreeNode) (p : System.FilePath) : Option TreeNode :=
   else if !Ideil.Core.Path.isStrictlyUnder p n.path then none
   else (n.children.getD #[]).findSome? (findNode? · p)
 
-/-- The tree's node at `p`, when it is listed. -/
+/-- The node of the tree at `p`, when it is listed. -/
 def node? (t : FileTree) (p : System.FilePath) : Option TreeNode := findNode? t.rootNode p
 
-/-- Apply `f` to the tree's node at `p` (`modifyNode`). -/
+/-- Applies `f` to the node of the tree at `p` (`modifyNode`). -/
 def modify (t : FileTree) (p : System.FilePath) (f : TreeNode → TreeNode) : FileTree :=
   { t with rootNode := modifyNode t.rootNode p f }
 
-/-- A pane header's height in points (modern UI's `applyPaneHeaderSize`): a workspace folder's
-row in the GUI tree. -/
+/-- The height of a pane header in points (the `applyPaneHeaderSize` of the modern UI). It is the
+row of a workspace folder in the GUI tree. -/
 def headerPt : Nat := 28
 
-/-- The height in points of row `i` of the tree's rows `rs` (`FileTree.rows`) in the GUI: a
-workspace folder's header 28, the other rows VS Code's 22. -/
+/-- The height in points of row `i` of the rows `rs` of the tree (`FileTree.rows`) in the GUI. The
+header of a workspace folder is 28, and the other rows are 22, as in VS Code. -/
 def rowPt (rs : Array TreeRow) (i : Nat) : Nat :=
   match rs[i]? with
   | some r => if r.depth == 0 && r.node.isDir then headerPt else VsM.rowH
   | none => VsM.rowH
 
-/-- Row index of path `p`, when it is visible. -/
+/-- The row index of path `p`, when it is visible. -/
 def rowOf? (t : FileTree) (p : System.FilePath) : Option Nat := t.rows.findIdx? (·.path == p)
 
-/-- Clamp the selection and keep it inside a window of `h` rows. -/
+/-- Clamps the selection, and keeps it in a window of `h` rows. -/
 def fixScroll (t : FileTree) (h : Nat) : FileTree :=
   let n := t.rows.size
   let sel := if n == 0 then 0 else min t.sel (n - 1)
@@ -192,11 +193,11 @@ def fixScroll (t : FileTree) (h : Nat) : FileTree :=
   { t with sel, scroll,
            scrollSub := if scroll == t.scroll && sel != scroll then t.scrollSub else 0 }
 
-/-- Ask for a listing of `p` unless one is already pending; returns the dirs to list. -/
+/-- Asks for a listing of `p` unless one is already pending. It returns the directories to list. -/
 def request (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=
   if t.pending.contains p then (t, #[]) else ({ t with pending := t.pending.push p }, #[p])
 
-/-- Expand the directory `p`; an unlisted one is listed first. -/
+/-- Expands the directory `p`. A directory that is not listed is listed first. -/
 def expand (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=
   match t.node? p with
   | some n =>
@@ -205,11 +206,11 @@ def expand (t : FileTree) (p : System.FilePath) : FileTree × Array System.FileP
     if n.children.isNone then t.request p else (t, #[])
   | none => (t, #[])
 
-/-- Collapse the directory `p`. -/
+/-- Collapses the directory `p`. -/
 def collapse (t : FileTree) (p : System.FilePath) : FileTree :=
   t.modify p fun n => { n with expanded := false }
 
-/-- Expand or collapse the directory on row `i`. -/
+/-- Expands or collapses the directory on row `i`. -/
 def toggle (t : FileTree) (i : Nat) : FileTree × Array System.FilePath :=
   match t.rows[i]? with
   | some r =>
@@ -218,7 +219,7 @@ def toggle (t : FileTree) (i : Nat) : FileTree × Array System.FilePath :=
     else t.expand r.path
   | none => (t, #[])
 
-/-- Row of the parent directory of row `i` (`none` for the root). -/
+/-- The row of the parent directory of row `i` (`none` for the root). -/
 def parentOf (t : FileTree) (i : Nat) : Option Nat := Id.run do
   let rs := t.rows
   let some r := rs[i]? | return none
@@ -229,7 +230,7 @@ def parentOf (t : FileTree) (i : Nat) : Option Nat := Id.run do
     if rs[j]!.depth + 1 == r.depth then return some j
   return none
 
-/-- The directories from the root down to `p`'s parent (`p` inside the root). -/
+/-- The directories from the root down to the parent of `p` (`p` in the root). -/
 def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id.run do
   if !Ideil.Core.Path.isStrictlyUnder p t.root then return #[]
   let rel := Ideil.Core.Path.relToOr p t.root
@@ -241,8 +242,8 @@ def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id
     out := out.push cur
   return out
 
-/-- Reveal `p`: expand its ancestors (listing them as needed; the reveal continues in
-`setChildren`) and select its row. -/
+/-- Reveals `p`. It expands the ancestors of `p` and selects its row. It lists the ancestors when
+necessary, and the reveal then continues in `setChildren`. -/
 def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) :
     FileTree × Array System.FilePath := Id.run do
   let p := Ideil.Core.Path.normPath p
@@ -262,8 +263,8 @@ def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) :
   | some i => return ({ t with sel := i }.fixScroll h, #[])
   | none => return (t, #[])
 
-/-- A listing of `dir` arrived: replace its children (dirs first, case-insensitive, ignored
-names dropped). Children that were already there keep their expansion and listing (F5). A
+/-- A listing of `dir` arrived. It replaces the children of `dir` (directories first, case ignored,
+ignored names removed). Children that were already there keep their expansion and listing (F5). A
 pending reveal continues. -/
 def setChildren (t : FileTree) (dir : System.FilePath) (entries : Array (String × Bool))
     (h : Nat := 1000) : FileTree × Array System.FilePath :=
@@ -286,12 +287,13 @@ def setChildren (t : FileTree) (dir : System.FilePath) (entries : Array (String 
   | some p => t.expandPath p h
   | none => (t.fixScroll h, #[])
 
-/-- The directories to re-list on F5: every listed, expanded one. -/
+/-- The directories to list again on F5: each listed, expanded directory. -/
 partial def expandedDirs (n : TreeNode) (acc : Array System.FilePath) : Array System.FilePath :=
   if !(n.isDir && n.expanded && n.children.isSome) then acc else
   (n.children.getD #[]).foldl (fun acc c => expandedDirs c acc) (acc.push n.path)
 
-/-- The next row after the selection whose name starts with `c` (case-insensitive), wrapping. -/
+/-- The next row after the selection whose name starts with `c` (case ignored), with wraparound.
+-/
 def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
   let rs := t.rows
   let n := rs.size
@@ -301,14 +303,16 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
     if (rs[i]!.node.name.toList.head?.map Char.toLower) == some c then return some i
   return none
 
-/-- The empty sidebar's button (no folder open; a press runs Open Folder…). -/
+/-- The button of the empty sidebar (no folder open; a press runs Open Folder…). -/
 def openFolderButton : String := "[Open Folder…]"
 
-/-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
-`openPaths` are absolute normalised paths; `active` is the active document. A file with a git
-mark (`git`: its letter and style) shows its name in the mark's colour, a folder holding changes
-(`gitDir`: its colour, its most important child's) its name and its `•` in that colour, except on
-the selected row. -/
+/-- Draws into the sidebar rect: the rows, then the border column on the right. `dirty` and
+`openPaths` are absolute normalized paths, and `active` is the active document. These colors apply,
+except on the selected row:
+
+* a file with a git mark (`git`: its letter and style) shows its name in the color of the mark;
+* a folder that holds changes (`gitDir`: its color, that of its most important child) shows its
+  name and its `•` in that color. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
     (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│')
     (git : System.FilePath → Option (Char × Style) := fun _ => none)

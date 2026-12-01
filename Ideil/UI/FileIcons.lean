@@ -6,15 +6,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Drawn file icons: the set and the mapping
 
-IDEiL's own file-type icons, drawn by PILean at build time (`IdeilArt.FileIcons` draws each one;
-`ideil-art icons` writes them into the bundle as bitmaps the GUI stores in its mask store). This
-module is the part the UI needs: which icons exist (`FileIcon`), the name each is stored under, and
-the mapping from a file or folder name to its icon, as data (`byName`, `byExtension`,
-`folderByName`) with one function reading it (`ofName`). A name the tables do not know has no drawn
-icon: the explorer, tabs and pickers then keep the Codicon glyph (`Ideil.UI.PxIcons.ofName`).
+The own file-type icons of IDEiL, which PILean draws at build time. `IdeilArt.FileIcons` draws
+each one. `ideil-art icons` writes them into the bundle as bitmaps, which the GUI stores in its
+mask store. This module is the part that the UI needs:
 
-Names match without regard to ASCII case (macOS file systems ignore case): an exact name first
-(`lakefile.lean`, `LICENSE`), then the extension after the last dot. A `.lean` file inside a folder
+* which icons exist (`FileIcon`), and the name under which each is stored;
+* the mapping from a file or folder name to its icon, as data (`byName`, `byExtension`,
+  `folderByName`), with one function that reads it (`ofName`).
+
+A name that the tables do not know has no drawn icon. The explorer, tabs and pickers then keep the
+Codicon glyph (`Ideil.UI.PxIcons.ofName`).
+
+Names match with ASCII case ignored (macOS file systems ignore case). An exact name comes first
+(`lakefile.lean`, `LICENSE`), then the extension after the last dot. A `.lean` file in a folder
 named `blueprint` is a Verso document.
 -/
 
@@ -26,11 +30,11 @@ inductive FileIcon where
   | lean
   /-- A Verso document (a `.lean` file of a blueprint). -/
   | verso
-  /-- Lake's build file (`lakefile.lean`, `lakefile.toml`). -/
+  /-- The build file of Lake (`lakefile.lean`, `lakefile.toml`). -/
   | lakefile
-  /-- Lake's manifest of pinned packages (`lake-manifest.json`). -/
+  /-- The manifest of Lake for packages set to one revision (`lake-manifest.json`). -/
   | manifest
-  /-- The toolchain pin (`lean-toolchain`). -/
+  /-- The file that sets the toolchain (`lean-toolchain`). -/
   | toolchain
   /-- Markdown. -/
   | markdown
@@ -68,19 +72,19 @@ inductive FileIcon where
   | pdf
   /-- Archives (zip, tar, compressed files). -/
   | archive
-  /-- Git's own files (`.gitignore`, `.gitattributes`, `.gitmodules`). -/
+  /-- The own files of Git (`.gitignore`, `.gitattributes`, `.gitmodules`). -/
   | git
-  /-- Licence and notice files. -/
+  /-- License and notice files. -/
   | license
   /-- A folder, closed. -/
   | folder
   /-- A folder, open. -/
   | folderOpen
-  /-- Lake's build folder `.lake`, closed. -/
+  /-- The build folder `.lake` of Lake, closed. -/
   | folderLake
   /-- `.lake`, open. -/
   | folderLakeOpen
-  /-- Git's folder `.git`, closed. -/
+  /-- The folder `.git` of Git, closed. -/
   | folderGit
   /-- `.git`, open. -/
   | folderGitOpen
@@ -96,14 +100,14 @@ deriving Repr, BEq, Inhabited, Hashable
 
 namespace FileIcon
 
-/-- Every icon, in the order of the set's contact sheet. -/
+/-- Each icon, in the order of the contact sheet of the set. -/
 def all : Array FileIcon :=
   #[.lean, .verso, .lakefile, .manifest, .toolchain, .markdown, .tex, .bibtex, .json, .toml,
     .yaml, .image, .text, .shell, .python, .c, .header, .objc, .html, .css, .js, .pdf, .archive,
     .git, .license, .folder, .folderOpen, .folderLake, .folderLakeOpen, .folderGit,
     .folderGitOpen, .folderBlueprint, .folderBlueprintOpen, .folderTests, .folderTestsOpen]
 
-/-- The icon's name: the stem of its keys in the mask store and of its files. -/
+/-- The name of the icon: the stem of its keys in the mask store and of its files. -/
 def name : FileIcon → String
   | .lean => "lean" | .verso => "verso" | .lakefile => "lakefile" | .manifest => "manifest"
   | .toolchain => "toolchain" | .markdown => "markdown" | .tex => "tex" | .bibtex => "bibtex"
@@ -116,30 +120,31 @@ def name : FileIcon → String
   | .folderBlueprint => "folder-blueprint" | .folderBlueprintOpen => "folder-blueprint-open"
   | .folderTests => "folder-tests" | .folderTestsOpen => "folder-tests-open"
 
-/-- The icon's position in `all`. -/
+/-- The position of the icon in `all`. -/
 def index (i : FileIcon) : Nat := (all.idxOf? i).getD 0
 
-/-- The open form of a folder icon (a file icon is its own). -/
+/-- The open form of a folder icon (a file icon is its own open form). -/
 def opened : FileIcon → FileIcon
   | .folder => .folderOpen | .folderLake => .folderLakeOpen | .folderGit => .folderGitOpen
   | .folderBlueprint => .folderBlueprintOpen | .folderTests => .folderTestsOpen
   | i => i
 
-/-- The point size the icons are drawn for: every file icon in the chrome is 16 points square. -/
+/-- The point size for which the icons are drawn. Each file icon in the chrome is 16 points
+square. -/
 def pt : Nat := 16
 
-/-- The backing scales, in percent, the icons are drawn at (one and two device pixels a point);
-at any other scale the chrome keeps the Codicon glyphs. -/
+/-- The backing scales, in percent, at which the icons are drawn (one and two device pixels for
+each point). At all other scales, the chrome keeps the Codicon glyphs. -/
 def scales : Array Nat := #[100, 200]
 
 /-- The key of icon `i` drawn for a light (`light`) or dark theme at backing scale `dpi` percent:
-`fi.<name>.<l|d>.<pixels>`, e.g. `fi.lean.d.32`. The GUI stores the bitmap under it and a
+`fi.<name>.<l|d>.<pixels>`, for example `fi.lean.d.32`. The GUI stores the bitmap under it, and a
 `ChromeOp.bitmap` draws it. -/
 def key (i : FileIcon) (light : Bool) (dpi : Nat) : String :=
   s!"fi.{i.name}.{if light then "l" else "d"}.{pt * dpi / 100}"
 
-/-- Every key, `keys[(index * 2 + light) * scales.size + s]`, made once, so a frame looks a key
-up instead of building it. -/
+/-- Each key, `keys[(index * 2 + light) * scales.size + s]`, made one time. Thus a frame finds a
+key in the table instead of building it. -/
 def keys : Array String := Id.run do
   let mut out := #[]
   for i in all do
@@ -148,15 +153,15 @@ def keys : Array String := Id.run do
         out := out.push (key i light d)
   return out
 
-/-- `key i light dpi` from the table `keys`; `none` for a backing scale the icons are not drawn
-at. -/
+/-- `key i light dpi` from the table `keys`. It is `none` for a backing scale at which the icons
+are not drawn. -/
 def key? (i : FileIcon) (light : Bool) (dpi : Nat) : Option String := do
   let s ← scales.idxOf? dpi
   keys[(i.index * 2 + (if light then 1 else 0)) * scales.size + s]?
 
 /-! ### The mapping -/
 
-/-- Exact file names (lower case) and their icons. -/
+/-- The exact file names (lower case) and their icons. -/
 def byName : Array (String × FileIcon) :=
   #[("lakefile.lean", .lakefile), ("lakefile.toml", .lakefile),
     ("lake-manifest.json", .manifest), ("lean-toolchain", .toolchain),
@@ -166,7 +171,7 @@ def byName : Array (String × FileIcon) :=
     ("copying", .license), ("copying.txt", .license), ("notice", .license),
     ("notice.md", .license), ("notice.txt", .license), ("unlicense", .license)]
 
-/-- Extensions (lower case, without the dot) and their icons. -/
+/-- The extensions (lower case, without the dot) and their icons. -/
 def byExtension : Array (String × FileIcon) :=
   #[("lean", .lean), ("md", .markdown), ("markdown", .markdown),
     ("tex", .tex), ("sty", .tex), ("cls", .tex), ("ltx", .tex), ("bib", .bibtex),
@@ -180,7 +185,7 @@ def byExtension : Array (String × FileIcon) :=
     ("pdf", .pdf), ("zip", .archive), ("tar", .archive), ("gz", .archive), ("tgz", .archive),
     ("bz2", .archive), ("xz", .archive), ("7z", .archive)]
 
-/-- Folder names (lower case) and their closed icons; any other folder is `folder`. -/
+/-- The folder names (lower case) and their closed icons. Each other folder is `folder`. -/
 def folderByName : Array (String × FileIcon) :=
   #[(".lake", .folderLake), (".git", .folderGit), ("blueprint", .folderBlueprint),
     ("test", .folderTests), ("tests", .folderTests), ("__tests__", .folderTests)]
@@ -188,8 +193,9 @@ def folderByName : Array (String × FileIcon) :=
 /-- `s` with ASCII letters in lower case. -/
 def lower (s : String) : String := s.map Char.toLower
 
-/-- The extension of a file name in lower case: the text after the last dot, when the dot is
-neither the first nor the last character (`""`: none, as for `.gitignore` and `Makefile`). -/
+/-- The extension of a file name in lower case: the text after the last dot, when the dot is not
+the first or the last character. It is `""` when there is none, as for `.gitignore` and
+`Makefile`. -/
 def extension (name : String) : String :=
   match (name.splitOn ".").reverse with
   | e :: _ :: rest => if (rest.isEmpty && name.startsWith ".") || e.isEmpty then "" else lower e
@@ -199,10 +205,14 @@ def extension (name : String) : String :=
 def lookup (t : Array (String × FileIcon)) (k : String) : Option FileIcon :=
   (t.find? (·.1 == k)).map (·.2)
 
-/-- The drawn icon of a file or folder named `name` (its last path component): a folder's icon by
-its name, closed or `open_`; a file's by its exact name, then its extension; `none` when the tables
-do not know the file. `inBlueprint`: the file lies inside a folder named `blueprint`, which makes a
-`.lean` file a Verso document. -/
+/-- The drawn icon of a file or folder named `name` (its last path component):
+
+* a folder has its icon by its name, closed or `open_`;
+* a file has its icon by its exact name, then by its extension;
+* `none` when the tables do not know the file.
+
+`inBlueprint` means that the file is in a folder named `blueprint`, which makes a `.lean` file a
+Verso document. -/
 def ofName (name : String) (isDir : Bool := false) (open_ : Bool := false)
     (inBlueprint : Bool := false) : Option FileIcon :=
   let n := lower name
@@ -217,13 +227,12 @@ def ofName (name : String) (isDir : Bool := false) (open_ : Bool := false)
       | some .lean => some (if inBlueprint then .verso else .lean)
       | r => r
 
-/-- Whether a path (`/`-separated) has a folder named `blueprint` (any case) above its last
-component. -/
+/-- A path (`/`-separated) has a folder named `blueprint` (any case) above its last component. -/
 def underBlueprint (path : String) : Bool :=
   ((path.splitOn "/").dropLast).any (lower · == "blueprint")
 
-/-- The drawn icon of the file at `path` (`ofName` on its last component, knowing whether it lies
-in a blueprint folder). -/
+/-- The drawn icon of the file at `path`. It is `ofName` on its last component, with the
+information if it is in a blueprint folder. -/
 def ofPath (path : String) : Option FileIcon :=
   let name := ((path.splitOn "/").getLast?).getD path
   ofName name (inBlueprint := underBlueprint path)
