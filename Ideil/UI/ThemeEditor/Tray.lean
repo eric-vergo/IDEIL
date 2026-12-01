@@ -7,13 +7,17 @@ import Ideil.UI.ThemeEditor.Header
 /-!
 # The theme designer's tray and hint row
 
-The tray is docked along the bottom: two rows of seed chips (a two-cell swatch and the seed's
-name; a press selects the seed), then the neutral ladder `S0 … SH` as swatches with each step's
-ratio against `S0` underneath, and at the row's end the Pair control (`P`: the scene in both
-modes side by side). The ladder is the recipe's; before the theme has a recipe it is the
-ladder IDEiL's rules would give its background.
+The tray is docked along the bottom. It has these parts:
 
-The hint row under it shows the designer's own messages (it raises no toast), else the keys.
+* two rows of seed chips: a two-cell swatch and the name of the seed. A press selects the seed;
+* the neutral ladder `S0 … SH` as swatches, with the ratio of each step against `S0` under it;
+* at the end of the row, the Pair control (`P`: the scene in the two modes side by side).
+
+The ladder is that of the recipe. Before the theme has a recipe, it is the ladder that the rules of
+IDEiL give its background.
+
+The hint row under the tray shows the messages of the designer itself (it raises no toast), else the
+keys.
 -/
 
 namespace Ideil.UI
@@ -36,15 +40,15 @@ def chips (w : Nat) : Array (Nat × Nat × Seed) := Id.run do
     x := x + cw
   return out
 
-/-- The tray's Pair control in a tray of `w` cells: its x offset and label, at the right end of
-the ladder's row (`none` when the tray is too narrow for it beside the ladder). -/
+/-- The Pair control of the tray in a tray of `w` cells: its x offset and label, at the right end of
+the row of the ladder. The value is `none` when the tray is too narrow for it next to the ladder. -/
 def pairCtl (w : Nat) : Option (Nat × String) :=
   let label := "[Pair P]"
   if w < 7 + 6 * Step.all.size + label.length + 2 then none
   else some (w - label.length - 1, label)
 
-/-- The ladder's colours: the recipe's environment, else the rules' ladder on the theme's
-background. -/
+/-- The colors of the ladder: the environment of the recipe, else the ladder of the rules on the
+background of the theme. -/
 def ladder (s : State) : Array (Step × Ideil.Core.Color.Rgb) :=
   match s.cur.themeEd.env? with
   | some e => Step.all.map fun st => (st, e.step st)
@@ -55,7 +59,7 @@ def ladder (s : State) : Array (Step × Ideil.Core.Color.Rgb) :=
       | none => ThemeRecipe.ideil
     Step.all.map fun st => (st, r.stepRgb m st)
 
-/-- Draw the tray. -/
+/-- Draws the tray. -/
 def drawTray (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let r := rg.tray
   if r.isEmpty then return scr
@@ -107,7 +111,7 @@ def pageKeys (s : State) : String :=
     "↑↓ row · Enter card · r reset · p pin · l link · g source · f fix · a fix all · F fit · \
       q depth · b fg/bg · t step · s scene · v preview · z/Z undo · Esc close"
 
-/-- Draw the hint row: the designer's message, else the keys. -/
+/-- Draws the hint row: the message of the designer, else the keys. -/
 def drawHint (scr : Screen) (s : State) (rg : Regions) : Screen :=
   let r := rg.hint
   if r.isEmpty then scr else
@@ -124,7 +128,7 @@ def probeRects (rg : Regions) : Rect × Option Rect :=
   if rg.other.isEmpty || rg.probe.isEmpty then (rg.probe, none) else
   (⟨rg.preview.x, rg.probe.y, rg.preview.w, 1⟩, some ⟨rg.other.x, rg.probe.y, rg.other.w, 1⟩)
 
-/-- The probe line's text; in the Pair view after the shown mode's name. -/
+/-- The text of the probe line. In the Pair view, it comes after the name of the shown mode. -/
 def probeLineIn (s : State) (rg : Regions) (body : String := probeLine s) : String :=
   if rg.other.isEmpty then body else s!"{modeName (shownMode s)} · {body}"
 
@@ -132,7 +136,7 @@ def probeLineIn (s : State) (rg : Regions) (body : String := probeLine s) : Stri
 def otherCaption (s : State) : String :=
   s!"{modeName (shownMode s).other} · m shows and edits this mode"
 
-/-- Draw the probe line under the preview (and the other preview's caption). -/
+/-- Draws the probe line under the preview (and the caption of the other preview). -/
 def drawProbe (scr : Screen) (s : State) (rg : Regions) : Screen :=
   if rg.probe.isEmpty then scr else
   let th := s.theme

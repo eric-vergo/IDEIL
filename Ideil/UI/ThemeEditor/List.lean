@@ -7,14 +7,20 @@ import Ideil.UI.ThemeEditor.Check
 /-!
 # The theme designer's list column
 
-The current page's rows in the list column: headings, and per slot a marker, its key, its two
-colours as swatches, where its value comes from and the worst ratio it is measured at in the
-scenes (`…` while the pair job runs, `—` for a slot no scene draws with this theme). The seeds of
-the Palette page show their colour and their ratio against the background.
+The rows of the current page in the list column: headings and, for each slot, these items:
 
-Markers: `●` an override, `◆` pinned, `=` linked, `▨` the default colour, `·` the rule. The list
-scrolls so that the selected row is in view, and the card (`ThemeEditor/Card.lean`) under it when
-it is open.
+* a marker;
+* its key;
+* its two colors as swatches;
+* where its value comes from;
+* the worst ratio that it is measured at in the scenes (`…` when the pair job runs, `—` for a slot
+  that no scene draws with this theme).
+
+The seeds of the Palette page show their color and their ratio against the background.
+
+The markers are `●` an override, `◆` pinned, `=` linked, `▨` the default color, and `·` the rule.
+The list scrolls so that the selected row is in view, and the card (`ThemeEditor/Card.lean`) under
+it when the card is open.
 -/
 
 namespace Ideil.UI
@@ -26,8 +32,8 @@ open Ideil.Core Ideil.Term ThemePreview ThemeRules
 /-- The card's height in rows when open. -/
 def cardH : Nat := 10
 
-/-- The list's first row shown: the wheel's row while it holds one, else so that the selected row
-(and the open card under it) is in view. -/
+/-- The first row shown of the list: the row of the wheel when the wheel holds one. Else it is set
+so that the selected row (and the open card under it) is in view. -/
 def listTop (s : State) (rg : Regions) : Nat :=
   let te := s.cur.themeEd
   let rs := pageRows te te.page
@@ -46,8 +52,8 @@ def listTop (s : State) (rg : Regions) : Nat :=
       then top - 1 else top
     min top maxTop
 
-/-- The points of the list's first row scrolled out above the list (GUI, by the wheel): 0 unless
-the wheel holds the list, and 0 at the last page (`RowScroll` keeps the position there). -/
+/-- The points of the first row of the list scrolled out above the list (GUI, by the wheel). It is 0
+unless the wheel holds the list, and 0 at the last page (`RowScroll` keeps the position there). -/
 def listSub (s : State) (rg : Regions) : Nat :=
   let te := s.cur.themeEd
   let rs := pageRows te te.page
@@ -73,7 +79,7 @@ def rowAt? (s : State) (rg : Regions) (row : Nat) : Option Row :=
   if row < rg.list.y || row ≥ rg.list.y + rg.list.h then none else
   (pageRows s.cur.themeEd s.cur.themeEd.page)[listTop s rg + (row - rg.list.y)]?
 
-/-- A colour as a short text: `#RRGGBB`, `default`, `brightN`, else the theme file's form. -/
+/-- A color as a short text: `#RRGGBB`, `default`, `brightN`, else the form of the theme file. -/
 def colorText (c : Color) : String :=
   match c with
   | .rgb r g b => ColorPicker.hexOf (r.toNat, g.toNat, b.toNat)
@@ -81,7 +87,7 @@ def colorText (c : Color) : String :=
   | .bright n => s!"bright{n}"
   | c => (ThemeSpec.colorStr c).take 7 |>.toString
 
-/-- A slot's marker: pinned, override, linked, default colour, or the rule. -/
+/-- The marker of a slot: pinned, override, linked, default color, or the rule. -/
 def marker (s : State) (k : ThemeSlot) : Char :=
   let st := s.themeSpec.get k
   let dflt := (if k.paints.usesFg then st.fg else st.bg) == .default
@@ -92,15 +98,16 @@ def marker (s : State) (k : ThemeSlot) : Char :=
     else if (r.linkOf? k).isSome then '=' else if dflt then '▨' else '·'
   | none => if dflt then '▨' else '·'
 
-/-- Where a slot's value comes from, for the list and the card: the recipe's source, or `preset`
-before the theme has a recipe (and for an imported theme in the preview). -/
+/-- Where the value of a slot comes from, for the list and the card: the source of the recipe, or
+`preset` before the theme has a recipe (and for an imported theme in the preview). -/
 def sourceOf (s : State) (k : ThemeSlot) : String :=
   match s.cur.themeEd.recipe?.filter fun _ => s.cur.themeEd.importing?.isNone with
   | some r => r.source r.mode k
   | none => "preset"
 
-/-- The ratio column of a slot: its worst measured ratio with the verdict, `…` while the pair job
-runs, `—` when no scene draws it with this theme, empty when it is drawn on no measurable pair. -/
+/-- The ratio column of a slot: its worst measured ratio with the verdict. It is `…` when the pair
+job runs, `—` when no scene draws the slot with this theme, and empty when it is drawn on no
+measurable pair. -/
 def ratioCol (s : State) (k : ThemeSlot) : String :=
   match cache? s with
   | none => "…"
@@ -113,26 +120,26 @@ def ratioCol (s : State) (k : ThemeSlot) : String :=
       | some (r, t) => verdict r t
       | none => ""
 
-/-- A swatch cell of colour `c` (`·` for the default colour). -/
+/-- A swatch cell of color `c` (`·` for the default color). -/
 def swatch (c : Color) (base : Style) : Cell :=
   if c == .default then { ch := '·', style := base }
   else { ch := '■', style := { fg := c, bg := c } }
 
-/-- A seed's swatch colour now. -/
+/-- The swatch color of a seed now. -/
 def seedColor (s : State) (sd : Seed) : Color :=
   ((s.seedRgb? sd).map ofRgb).getD .default
 
 /-- The width of a row's source column, in cells. -/
 def srcW : Nat := 7
 
-/-- A row's columns in the list column `r`: the key's width, then the screen columns of the
-swatches, the source and the ratio (the key starts at `r.x + 2`, after the marker). -/
+/-- The columns of a row in the list column `r`: the width of the key, then the screen columns of
+the swatches, the source and the ratio (the key starts at `r.x + 2`, after the marker). -/
 def rowCols (r : Rect) : Nat × Nat × Nat × Nat :=
   let keyW := r.w - min r.w (2 + 3 + srcW + 6 + 1)
   let swX := r.x + 2 + keyW
   (keyW, swX, swX + 3, swX + 3 + srcW + 1)
 
-/-- Draw row `row` of a page at screen row `y` of the list column `r`. -/
+/-- Draws row `row` of a page at screen row `y` of the list column `r`. -/
 def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen := Id.run do
   let th := s.theme
   let te := s.cur.themeEd
@@ -176,7 +183,7 @@ def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen
   | _ => pure ()
   return scr
 
-/-- Draw the list column: the page's rows from `listTop`. -/
+/-- Draws the list column: the rows of the page from `listTop`. -/
 def drawList (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let r := rg.list
   if r.isEmpty then return scr

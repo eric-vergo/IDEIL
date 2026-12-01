@@ -7,23 +7,28 @@ import Ideil.UI.RunTheme
 /-!
 # The theme designer's regions
 
-Where the designer's parts go in the theme editor tab's area (the editor's gutter and text): two
-header rows, the list column on the left with a divider, the preview beside it with its probe line
-underneath, the tray (seeds and the ladder) along the bottom and the hint row under it.
+Where the parts of the designer go in the area of the theme editor tab (the gutter and text of the
+editor):
+
+* two header rows;
+* the list column on the left, with a divider;
+* the preview next to it, with its probe line under it;
+* the tray (seeds and the ladder) along the bottom;
+* the hint row under the tray.
 
 - **Wide** (the preview gets at least `previewMinW × previewMinH` cells, and in the GUI at least
-  `previewMinPt` points of width): list, preview and tray side by side; `v` hides the list column
-  and gives the preview the whole width.
-- **Narrow**: the preview is hidden and the list fills the body; `v` swaps the list for the preview
-  at the whole width, keeping the probe line and the tray.
+  `previewMinPt` points of width): list, preview and tray side by side. `v` hides the list column
+  and gives the preview the full width.
+- **Narrow**: the preview is hidden and the list fills the body. `v` swaps the list for the preview
+  at the full width, and keeps the probe line and the tray.
 
-- **Pair** (`P`): the preview splits into two of the same size, the dark mode's on the left and
-  the light mode's on the right; `preview` is the shown mode's (pointing, the probe line and the
-  reach stay on it), `other` the other mode's. A preview narrower than twice `pairMinW` shows one
-  mode.
+- **Pair** (`P`): the preview splits into two of the same size, that of the dark mode on the left
+  and that of the light mode on the right. `preview` is that of the shown mode (the pointer, the
+  probe line and the reach stay on it). `other` is that of the other mode. A preview narrower than
+  two times `pairMinW` shows one mode.
 
-The row counts are the ones `Scene.DesignerFrame` derives the GUI's reference preview from (a test
-keeps the two equal).
+The row counts are the ones from which `Scene.DesignerFrame` derives the reference preview of the
+GUI (a test keeps the two equal).
 -/
 
 namespace Ideil.UI
@@ -70,24 +75,27 @@ structure Regions where
   tray : Rect
   /-- The hint row. -/
   hint : Rect
-  /-- Whether list and preview are side by side. -/
+  /-- List and preview are side by side. -/
   wide : Bool
-  /-- The Pair view's second preview (the other mode's), beside `preview`; empty without it. -/
+  /-- The second preview of the Pair view (that of the other mode), next to `preview`. It is empty
+  without the Pair view. -/
   other : Rect := {}
 deriving Repr, BEq, Inhabited
 
-/-- The smallest preview of the Pair view, in cells per mode; a narrower preview shows one mode. -/
+/-- The smallest preview of the Pair view, in cells for each mode. A narrower preview shows one
+mode. -/
 def pairMinW : Nat := 24
 
-/-- The Pair view's two previews in the preview rectangle `r`: the dark mode's on the left, the
-light mode's on the right, one cell apart, of the same size; `none` when `r` is too narrow. -/
+/-- The two previews of the Pair view in the preview rectangle `r`: that of the dark mode on the
+left, and that of the light mode on the right, one cell apart, of the same size. The value is `none`
+when `r` is too narrow. -/
 def pairRects (r : Rect) : Option (Rect × Rect) :=
   let hw := (r.w - min r.w 1) / 2
   if hw < pairMinW then none else
   some (⟨r.x, r.y, hw, r.h⟩, ⟨r.x + hw + 1, r.y, hw, r.h⟩)
 
-/-- The regions of the area `a`. `cellW?` is the GUI's cell width in hundredths of a point (the
-points rule of the wide arrangement); `swapped` is `v`. -/
+/-- The regions of the area `a`. `cellW?` is the cell width of the GUI in hundredths of a point (the
+points rule of the wide arrangement). `swapped` is `v`. -/
 def regions (a : Rect) (cellW? : Option Nat) (swapped : Bool)
     (pair? : Option ThemeRules.ThemeMode := none) : Regions :=
   let rg := regions.single a cellW? swapped
@@ -131,8 +139,8 @@ end ThemeEditor
 
 namespace State
 
-/-- The mode the theme designer shows, for its layout: its recipe's while that is the theme in
-use's, else the theme's by its editor background. -/
+/-- The mode that the theme designer shows, for its layout: that of its recipe when the recipe is
+the theme in use, else that of the theme by its editor background. -/
 def themeEdMode (s : State) : ThemeRules.ThemeMode :=
   let te := s.cur.themeEd
   match te.recipe? with
