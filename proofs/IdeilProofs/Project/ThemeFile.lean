@@ -7,10 +7,10 @@ import Ideil.Project.ThemeFile
 /-!
 # Theme names in theme files
 
-Properties of `Ideil.Project.ThemeFile.cleanName`, the theme name a theme file's recipe keeps: a
-theme file is shared input, and the name is shown in menus and written back into `#@` lines, so it
-never holds a control character, a line or paragraph separator, or a bidirectional or invisible
-character, and it is at most `maxName` characters long.
+These are properties of `Ideil.Project.ThemeFile.cleanName`, the theme name that the recipe of a
+theme file keeps. A theme file is shared input. Menus show the name, and IDEiL writes it back into
+`#@` lines. Thus the name never holds a control character, a line or paragraph separator, or a
+bidirectional or invisible character. It is at most `maxName` characters long.
 
 ## Main statements
 
@@ -35,7 +35,7 @@ private theorem trim_infix (s : String) : s.trimAscii.toString.toList <:+: s.toL
   rw [e, List.append_assoc, ← String.toList_append, h2, ← String.toList_append, h1,
     String.copy_toSlice]
 
-/-- A cleaned theme name holds no `hostileChar`, whatever the file said. -/
+/-- For each input `n`, the cleaned theme name holds no `hostileChar`. -/
 theorem cleanName_no_hostile (n : String) : (cleanName n).any hostileChar = false := by
   rw [String.any, String.contains_bool_eq, List.any_eq_false]
   intro c hc
@@ -49,7 +49,7 @@ theorem cleanName_no_hostile (n : String) : (cleanName n).any hostileChar = fals
   have := (List.mem_filter.1 (List.mem_of_mem_take hc')).2
   simpa using this
 
-/-- A cleaned theme name is at most `maxName` characters long. -/
+/-- For each input `n`, the cleaned theme name is at most `maxName` characters long. -/
 theorem cleanName_length_le (n : String) : (cleanName n).length ≤ maxName := by
   obtain ⟨a, b, hab⟩ :=
     trim_infix (String.ofList ((n.toList.filter (!hostileChar ·)).take maxName))

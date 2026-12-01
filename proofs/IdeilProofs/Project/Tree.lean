@@ -8,40 +8,49 @@ import IdeilProofs.Support
 /-!
 # Workspace walks and symbolic links
 
-Properties of `Ideil.Project.Tree.walkEntry`, the decision every workspace walk (Go to File,
-Find and Replace in Files, the sorry scan) makes about one entry of a listed directory, when it
-meets the entry: a walk descends as into a real directory only into what `lstat` (which never
-follows a link) reports as a directory; it follows a link into a directory, or lists a link, only
-when the link's real path (every link along it resolved), read right after that `lstat`, lies
-inside the workspace's real path (`insideReal`) and not in a `.git` folder there (`underGit`). The
-statements are about the `IO` definition, for
-whatever the system calls return, each in the world the call before it left; that `lstat`, `stat`
-and `realpath(3)` do what their names say is the C side's part.
+These are properties of `Ideil.Project.Tree.walkEntry`. Each workspace walk (Go to File, Find and
+Replace in Files, the sorry scan) uses this decision for each entry of a listed directory:
 
-These are statements about one entry, not about the whole walk (`walkWith`, which is `partial`
-and not proved here): that each real directory is walked once, which makes a link cycle end, the
-bounds on files and depth, that the walk skips an entry named `.git` before it asks `walkEntry`
-about it, and what happens below a followed link are not covered. The `.git` rule proved here is
-the one about links: no link whose real path lies in a `.git` folder of the workspace is followed
-or listed. The walk follows a link after the real tree
-and lists what is below it through the link's own path, so a link retargeted between the check
-and that later walk is not checked again.
+* A walk goes into an entry as into a real directory only if `lstat` reports a directory. `lstat`
+  never follows a link.
+* A walk follows a link into a directory, or lists a link, only on two conditions. The real path
+  of the link must be in the real path of the workspace (`insideReal`). It must not be in a `.git`
+  folder there (`underGit`). This real path has each link along it resolved, and the walk reads it
+  directly after that `lstat`.
 
-`Ideil.Rt.IO.removeAll`, the permanent delete, is a C call (`sysRemoveTree`), so its rule (a link
-anywhere in the tree is unlinked, nothing behind it is touched) is the C side's, not proved here.
+The statements are about the `IO` definition, for all values that the system calls return. Each
+call is in the world that the call before it left. The C side is responsible for what `lstat`,
+`stat` and `realpath(3)` do.
+
+These statements are about one entry, not about the whole walk (`walkWith`, which is `partial` and
+not proved here). Thus these facts are not covered:
+
+* each real directory is walked one time, and thus a link cycle stops;
+* the limits on files and depth;
+* the walk skips an entry named `.git` before it asks `walkEntry` about it;
+* what occurs below a followed link.
+
+The `.git` rule proved here is the rule about links. The walk does not follow or list a link whose
+real path is in a `.git` folder of the workspace. The walk follows a link after the real tree. It
+lists the items below the link through the path of the link itself. Thus, if the target of a link
+changes between the check and that later walk, the walk does not check the link again.
+
+`Ideil.Rt.IO.removeAll`, the permanent delete, is a C call (`sysRemoveTree`). Thus its rule is the
+responsibility of the C side, and it is not proved here. The rule is that a link at any location in
+the tree is unlinked, and that nothing behind the link is touched.
 
 ## Main statements
 
-* `IdeilProofs.Project.Tree.walkEntry_descend`: a walk descends as into a real directory only into
-  an `lstat` directory.
-* `IdeilProofs.Project.Tree.walkEntry_follow`: a walk follows a link into a directory only when the
-  link's real path lies inside the workspace's and not in a `.git` folder there.
-* `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link whose
-  real path lies inside the workspace's and not in a `.git` folder there.
-* `IdeilProofs.Project.Tree.underGit_iff`: in a `.git` folder means a component below the
-  workspace's real path is `.git`.
-* `IdeilProofs.Project.Tree.insideReal_iff`: inside means the workspace's real path itself or a
-  path below it (a sibling sharing its prefix is outside).
+* `IdeilProofs.Project.Tree.walkEntry_descend`: a walk goes into an entry as into a real directory
+  only if it is an `lstat` directory.
+* `IdeilProofs.Project.Tree.walkEntry_follow`: a walk follows a link into a directory only if the
+  real path of the link is in the real path of the workspace, and not in a `.git` folder there.
+* `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link with a
+  real path in the real path of the workspace, and not in a `.git` folder there.
+* `IdeilProofs.Project.Tree.underGit_iff`: "in a `.git` folder" means that a component below the
+  real path of the workspace is `.git`.
+* `IdeilProofs.Project.Tree.insideReal_iff`: "inside" means the real path of the workspace itself,
+  or a path below it. A sibling with the same prefix is outside.
 -/
 
 namespace IdeilProofs.Project.Tree
@@ -103,8 +112,8 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
     simp only [runIO_pure, EST.Out.ok.injEq] at h
     exact absurd h.1.symm hr
 
-/-- A walk descends into the entry `p` as a real directory only when `lstat p` (which does not
-follow a link) reports a directory. -/
+/-- A walk goes into the entry `p` as a real directory only when `lstat p` reports a directory.
+`lstat` does not follow a link. -/
 theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
     (h : walkEntry rootReal p w = .ok .dir w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .dir := by
@@ -115,10 +124,10 @@ theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void
   · simp at hr
   · rcases hr with hr | hr <;> simp at hr
 
-/-- A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link
-whose real path (`ConfigDir.realPath?`, every link along it resolved), read right after that
-`lstat`, is `real`, lies inside the workspace's real path (`insideReal`) and is not in a `.git`
-folder there (`underGit`). -/
+/-- A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link with
+these properties. The real path of the link (`ConfigDir.realPath?`, with each link along it
+resolved) is read directly after that `lstat`. This real path is `real`, and it is in the real
+path of the workspace (`insideReal`). It is not in a `.git` folder there (`underGit`). -/
 theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
     (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂,
@@ -135,9 +144,9 @@ theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
       subst hr
       exact ⟨hk, w₂, hreal, hin, hgit⟩
 
-/-- A walk lists the entry `p` only when `lstat p` reports a file, or reports a link whose real
-path (`ConfigDir.realPath?`), read right after that `lstat`, lies inside the workspace's real path
-(`insideReal`) and is not in a `.git` folder there (`underGit`). -/
+/-- A walk lists the entry `p` only when `lstat p` reports a file or a link. For a link, the real
+path (`ConfigDir.realPath?`) is read directly after that `lstat`. This real path is in the real
+path of the workspace (`insideReal`), and not in a `.git` folder there (`underGit`). -/
 theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
     (h : walkEntry rootReal p w = .ok .file w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
@@ -151,15 +160,17 @@ theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO
   · exact Or.inl hk
   · exact Or.inr ⟨hk, real, w₂, hreal, hin, hgit⟩
 
-/-- `insideReal` holds of the workspace's real path itself and of a path below it, and of
-nothing else: a sibling folder whose name starts with the workspace's is outside. -/
+/-- `insideReal` is true for the real path of the workspace itself and for a path below it. It is
+not true for other paths. Thus a sibling folder whose name starts with the name of the workspace
+is outside. -/
 theorem insideReal_iff (rootReal real : String) :
     insideReal rootReal real = true ↔
       (real = rootReal ∨ real.startsWith (Ideil.Core.Path.withSlash rootReal) = true) := by
   simp [insideReal, Ideil.Core.Path.within]
 
-/-- `underGit` holds of a real path exactly when it is not the workspace's real path and one of
-its components after the workspace's real path and a slash is `.git`. -/
+/-- `underGit` is true for a real path exactly when two conditions are true. The path is not the
+real path of the workspace. One of its components after the real path of the workspace and a slash
+is `.git`. -/
 theorem underGit_iff (rootReal real : String) :
     underGit rootReal real = true ↔
       (real ≠ rootReal ∧ ".git" ∈

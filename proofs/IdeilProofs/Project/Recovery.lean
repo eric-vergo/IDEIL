@@ -8,23 +8,33 @@ import IdeilProofs.Support
 /-!
 # Recovery copy places
 
-Properties of `Ideil.Project.Recovery`: where recovery copies are kept and how a copy is named. A
-copy's name is one path component, so `pathIn d canon` lies directly in the recovery directory `d`
-whatever the file's path. The recovery directory the app uses (`Recovery.dir`, an `IO`
-definition, stated for whatever its calls return) is the test mains' override, else the settings
-folder's `recover/`, else `ideil-recover/` in the per-user temporary folder, and only when nothing
-is at that name or what is there passed the private-directory check; nothing else.
+These are properties of `Ideil.Project.Recovery`: where IDEiL keeps recovery copies, and how it
+names a copy. The name of a copy is one path component. Thus, for each path of the file,
+`pathIn d canon` is directly in the recovery directory `d`. The app uses the recovery directory
+`Recovery.dir`. This is an `IO` definition, and the statement is for all values that its calls
+return. The directory is one of these, and no other:
 
-That the per-user temporary folder is never the shared `/tmp`, that `privateDir` checks what its
-name says, that the folder is created owner only and that a copy is never written through a link
-are the C side's part (`userTempDir`, `privateDir`, `Rt.IO.writePrivate`), not proved here.
+* the override of the test mains;
+* if there is no override, `recover/` in the settings folder;
+* if there is no settings folder, `ideil-recover/` in the per-user temporary folder. This applies
+  only when nothing is at that name, or when the item there passed the private-directory check.
+
+The C side has these parts (`userTempDir`, `privateDir`, `Rt.IO.writePrivate`), and they are not
+proved here:
+
+* the per-user temporary folder is never the shared `/tmp`;
+* `privateDir` checks what its name says;
+* the folder is created for the owner only;
+* a copy is never written through a link.
 
 ## Main statements
 
-* `IdeilProofs.Project.Recovery.fileName_one_component`: a copy's name is not empty, `.` or `..`
-  and holds no `/`.
-* `IdeilProofs.Project.Recovery.dirFrom_eq_some_iff`: the settings folder's directory wins.
-* `IdeilProofs.Project.Recovery.dir_some`: the places the app's recovery directory can be.
+* `IdeilProofs.Project.Recovery.fileName_one_component`: the name of a copy is not empty, `.` or
+  `..`, and it holds no `/`.
+* `IdeilProofs.Project.Recovery.dirFrom_eq_some_iff`: the directory in the settings folder has
+  priority.
+* `IdeilProofs.Project.Recovery.dir_some`: the possible locations of the recovery directory of the
+  app.
 -/
 
 namespace IdeilProofs.Project.Recovery
@@ -49,9 +59,9 @@ private theorem mem_toDigits (n : Nat) : ∀ c ∈ Nat.toDigits 16 n, c ≠ '/' 
       · exact ih (n / 16) (by omega) c hc
       · exact digitChar_ne_slash _ (Nat.mod_lt _ (by decide))
 
-/-- The name of a recovery copy is one path component: not empty, not `.` or `..`, without `/`,
-whatever the canonical path it is made from. So `pathIn d canon` (`d / fileName canon`) lies
-directly in `d`. -/
+/-- For each canonical path, the name of the recovery copy is one path component. It is not empty,
+not `.` and not `..`, and it has no `/`. Thus `pathIn d canon` (`d / fileName canon`) is directly
+in `d`. -/
 theorem fileName_one_component (canon : String) :
     fileName canon ≠ "" ∧ fileName canon ≠ "." ∧ fileName canon ≠ ".." ∧
       '/' ∉ (fileName canon).toList := by
@@ -75,19 +85,23 @@ theorem fileName_one_component (canon : String) :
       · rename_i hn; subst hc; simp [nameChar] at hn
       · exact absurd hc (by decide)
 
-/-- The choice `dir` makes once the override is not set: the settings folder's `recover/` when
-there is a settings folder, else what the temporary folder's side answered (`temp`), and nothing
-else. -/
+/-- This is the choice of `dir` when the override is not set. If there is a settings folder, the
+choice is `recover/` in that folder. If not, it is the answer from the side of the temporary
+folder (`temp`). There is no other choice. -/
 theorem dirFrom_eq_some_iff (home temp : Option System.FilePath) (d : System.FilePath) :
     dirFrom home temp = some d ↔
       (∃ h, home = some h ∧ d = h / "recover") ∨ (home = none ∧ temp = some d) := by
   rcases home with _ | h <;> simp [dirFrom, dirIn, eq_comm]
 
-/-- The recovery directory the app uses (`Recovery.dir`) is one of three, for whatever its calls
-return, each read in the world the one before left: the override the test mains set
-(`dirOverride`); else the settings folder's `recover/` (`ConfigDir.dir`); else, without a settings
-folder, `ideil-recover/` in the folder `userTempDir` answered, and then only when `fileExists`
-found nothing at that name or `privateDir` accepted what is there. -/
+/-- The app uses the recovery directory `Recovery.dir`. For all values that its calls return, it
+is one of three directories. Each call reads the world that the call before it left.
+
+* the override that the test mains set (`dirOverride`);
+* if there is no override, `recover/` in the settings folder (`ConfigDir.dir`);
+* if there is no settings folder, `ideil-recover/` in the folder that `userTempDir` gave. This
+  applies only when `fileExists` found nothing at that name, or `privateDir` accepted the item
+  there.
+-/
 theorem dir_some (w w' : Void IO.RealWorld) (d : System.FilePath)
     (h : Ideil.Project.Recovery.dir w = .ok (some d) w') :
     (∃ w₁, (dirOverride.get : IO (Option System.FilePath)) w = .ok (some d) w₁) ∨

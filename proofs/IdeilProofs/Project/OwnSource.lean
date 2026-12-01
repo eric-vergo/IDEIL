@@ -8,18 +8,19 @@ import IdeilProofs.Support
 /-!
 # Links into IDEiL's own source
 
-Properties of `Ideil.Project.OwnSource`, which opens the file of an `ideil:source` link: the path
-must pass `relOk` (relative, no `..`, a Lean, C or Objective-C file), and the file is opened only
-when its real path lies below the source tree's real path. The statement about `resolve` is about
-its `IO` definition, for whatever the system calls return (`fileExists`, `realpath(3)` through
-`ConfigDir.canonical`); that those calls do what their names say is the C library's part.
+These are properties of `Ideil.Project.OwnSource`, which opens the file of an `ideil:source` link.
+The path must pass `relOk`: it is relative, it has no `..`, and it is a Lean, C or Objective-C
+file. IDEiL opens the file only when its real path is below the real path of the source tree. The
+statement about `resolve` is about its `IO` definition, for all values that the system calls
+return (`fileExists`, `realpath(3)` through `ConfigDir.canonical`). The C library is responsible
+for what these calls do.
 
 ## Main statements
 
 * `IdeilProofs.Project.OwnSource.relOk_join`: an accepted path joined to the tree is the tree, a
   `/` and the path, with no `..` component.
-* `IdeilProofs.Project.OwnSource.resolve_within`: a file `resolve` opens is `root / rel` for an
-  accepted `rel`, and its real path starts with the tree's real path and a `/`.
+* `IdeilProofs.Project.OwnSource.resolve_within`: a file that `resolve` opens is `root / rel` for
+  an accepted `rel`. Its real path starts with the real path of the tree and a `/`.
 -/
 
 namespace IdeilProofs.Project.OwnSource
@@ -27,8 +28,8 @@ namespace IdeilProofs.Project.OwnSource
 open Ideil.Project Ideil.Project.OwnSource
 open IdeilProofs.Support
 
-/-- On a platform whose separator is `/` (macOS), a path `relOk` accepts, joined to the source
-tree, is the tree, a `/` and the path, which has no `..` component. -/
+/-- On a platform with the separator `/` (macOS), take a path that `relOk` accepts. Joined to the
+source tree, it is the tree, a `/` and the path. The path has no `..` component. -/
 theorem relOk_join (root : System.FilePath) (rel : String)
     (hw : System.Platform.isWindows = false) (h : relOk rel = true) :
     (root / rel).toString = root.toString ++ "/" ++ rel ∧ ".." ∉ rel.splitOn "/" := by
@@ -36,10 +37,11 @@ theorem relOk_join (root : System.FilePath) (rel : String)
   obtain ⟨⟨⟨⟨⟨⟨-, h2⟩, -⟩, -⟩, -⟩, h6⟩, -⟩ := h
   exact ⟨join_rel root rel hw (by simp [h2]), by simpa using h6⟩
 
-/-- A file `resolve root rel` opens is `root / rel` for a path `relOk` accepts, which
-`fileExists` found; and the real paths `resolve` then read for the tree and the file, each in the
-world the call before it left, are such that the file's starts with the tree's followed by a `/`:
-a link inside the tree to elsewhere is not opened. -/
+/-- A file that `resolve root rel` opens is `root / rel`, for a path that `relOk` accepts and that
+`fileExists` found. Then `resolve` reads the real paths of the tree and of the file. Each read
+occurs in the world that the call before it left. The real path of the file starts with the real
+path of the tree, followed by a `/`. Thus a link in the tree to a location outside it is not opened.
+-/
 theorem resolve_within (root : System.FilePath) (rel : String) (p : System.FilePath)
     (w w' : Void IO.RealWorld) (h : resolve root rel w = .ok (some p) w') :
     relOk rel = true ∧ p = root / rel ∧

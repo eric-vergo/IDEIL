@@ -7,9 +7,9 @@ import Ideil.Project.Workspace
 /-!
 # Toolchain names
 
-Properties of the `lean-toolchain` parsing in `Ideil.Project.Workspace`: the directory IDEiL looks
-in for a project's toolchain is one path component under elan's `toolchains/`, so a project's file
-cannot make IDEiL run programs from elsewhere.
+These are properties of the parser of `lean-toolchain` in `Ideil.Project.Workspace`. IDEiL looks
+for the toolchain of a project in a directory under `toolchains/` of elan. This directory is one
+path component. Thus a file of a project cannot make IDEiL run programs from a different location.
 
 ## Main statements
 
@@ -22,9 +22,9 @@ namespace IdeilProofs.Project.Workspace
 
 open Ideil.Project
 
-/-- The directory under `toolchains/` that a `lean-toolchain` text names is one path component:
-not empty, not `.` or `..`, without `/` and without NUL; so `toolchains/<d>/bin` stays inside
-`toolchains/`. -/
+/-- The directory under `toolchains/` that a `lean-toolchain` text names is one path component. It
+is not empty, not `.` and not `..`, and it has no `/` and no NUL. Thus `toolchains/<d>/bin` stays
+in `toolchains/`. -/
 theorem toolchainDir_one_component (text d : String) (h : toolchainDir? text = some d) :
     d ≠ "" ∧ d ≠ "." ∧ d ≠ ".." ∧ '/' ∉ d.toList ∧ '\x00' ∉ d.toList := by
   unfold toolchainDir? at h
@@ -42,8 +42,8 @@ theorem toolchainDir_one_component (text d : String) (h : toolchainDir? text = s
       exact ⟨fun h => by simp [h] at he, h1, h2, h3, h4⟩
     · simp at h
 
-/-- A name `parseToolchain` accepts does not start with `.`, so `.`, `..` and `.hidden` are
-refused with a message. -/
+/-- A name that `parseToolchain` accepts does not start with `.`. Thus the parser refuses `.`, `..`
+and `.hidden`. -/
 theorem parseToolchain_no_dot (text t : String) (h : parseToolchain text = .ok t) :
     ¬ t.startsWith "." := by
   unfold parseToolchain at h

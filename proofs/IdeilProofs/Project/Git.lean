@@ -7,12 +7,18 @@ import Ideil.Project.Git
 /-!
 # Git calls
 
-Properties of `Ideil.Project.Git.guardedArgs`, the arguments of every git call IDEiL makes on its
-own: each starts with `-c core.fsmonitor=false`, switches off every filter driver the repository
-defines, and gives `diff` and `show` `--no-textconv`; a driver name that `-c` cannot carry means no
-call at all. That every such call goes through `guardedArgs` (`Git.git`) runs in `IO` and is not
-proved here; neither is `localFilters`, the pure reading of the driver names from git's output
-(that it names every driver of a `local` or `worktree` entry), on which the switch-off rests.
+These are properties of `Ideil.Project.Git.guardedArgs`, the arguments of each git call that IDEiL
+makes itself:
+
+* Each call starts with `-c core.fsmonitor=false`.
+* Each call switches off all filter drivers that the repository defines.
+* Each call gives `diff` and `show` the option `--no-textconv`.
+* If `-c` cannot carry the name of a driver, there is no call.
+
+Two facts are not proved here. The first is that each such call goes through `guardedArgs`
+(`Git.git`), because this runs in `IO`. The second is about `localFilters`, the pure function that
+reads the driver names from the output of git. The switch-off depends on it: it must name each
+driver of a `local` or `worktree` entry.
 
 ## Main statements
 
@@ -39,18 +45,18 @@ private theorem shape (fs args argv : Array String) (full : Bool)
     simp only [Option.some.injEq] at h
     exact ⟨by simpa using hf, _, h.symm⟩
 
-/-- Every guarded call starts with `-c core.fsmonitor=false`, before the subcommand, so git never
-starts the repository's file-system monitor. -/
+/-- Each guarded call starts with `-c core.fsmonitor=false`, before the subcommand. Thus git never
+starts the file-system monitor of the repository. -/
 theorem guardedArgs_fsmonitor (fs args argv : Array String) (full : Bool)
     (h : guardedArgs fs args full = some argv) :
     argv.toList.take 2 = ["-c", "core.fsmonitor=false"] := by
   obtain ⟨-, rest, rfl⟩ := shape fs args argv full h
   simp [baseArgs]
 
-/-- Every filter driver the repository defines is switched off (its `clean`, `smudge` and
-`process` set to nothing, `required` to false) before the subcommand: the call is the base options,
-then every driver's switch-off options, then the rest, which starts with the subcommand (as git
-reads `-c` options only before it). -/
+/-- Each filter driver in `fs` is switched off before the subcommand. Its `clean`, `smudge` and
+`process` are set to nothing, and `required` is set to false. The call is the base options, then
+the switch-off options of each driver, then the rest. The rest starts with the subcommand, because
+git reads `-c` options only before it. -/
 theorem guardedArgs_filters (fs args argv : Array String) (full : Bool)
     (h : guardedArgs fs args full = some argv) :
     ∃ rest, argv = baseArgs ++ fs.flatMap filterOffArgs ++ rest ∧ rest[0]? = args[0]? := by
@@ -66,9 +72,9 @@ theorem guardedArgs_filters (fs args argv : Array String) (full : Bool)
     | nil => simp
     | cons a t => split <;> (try split) <;> (try split) <;> simp_all
 
-/-- `diff` and `show` get `--no-textconv` right after the subcommand (the call's rest after the
-base and switch-off options is the subcommand, then `--no-textconv`), so no text converter the
-repository names runs. -/
+/-- `diff` and `show` get `--no-textconv` directly after the subcommand. That is, after the base
+and switch-off options, the call has the subcommand and then `--no-textconv`. Thus no text
+converter that the repository names runs. -/
 theorem guardedArgs_textconv (fs args argv : Array String) (full : Bool)
     (h : guardedArgs fs args full = some argv)
     (hs : args[0]? = some "diff" ∨ args[0]? = some "show") :
@@ -86,8 +92,8 @@ theorem guardedArgs_textconv (fs args argv : Array String) (full : Bool)
     | nil => simp at hs
     | cons a t => rcases hs with hs | hs <;> simp_all
 
-/-- A driver name that a `-c` option would not carry intact (an `=`, a control character, a
-U+FFFD) means no call. -/
+/-- If a `-c` option cannot carry the name of a driver without a change, there is no call. Such a
+name has an `=`, a control character or a U+FFFD. -/
 theorem guardedArgs_bad_filter (fs args : Array String) (full : Bool) (n : String)
     (hn : n ∈ fs) (hb : filterNameOk n = false) : guardedArgs fs args full = none := by
   unfold guardedArgs

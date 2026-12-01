@@ -8,11 +8,11 @@ import IdeilProofs.Support
 /-!
 # Source links of blueprint pages
 
-Properties of `Ideil.Project.BlueprintAnchors.sourceRelOk`, the guard on the path of a page's
-`lean:source` link: an accepted path is relative and has no `..` component, so joined to a
-directory it names a file below it (before links are resolved; `within` then checks the real
-path). `resolveSource`, which tries the root, its top-level directories and `.lake/packages/*`,
-runs in `IO` with loops over directory listings and is not proved here.
+These are properties of `Ideil.Project.BlueprintAnchors.sourceRelOk`, the guard on the path of the
+`lean:source` link of a page. An accepted path is relative and has no `..` component. Thus, joined
+to a directory, it names a file below that directory, before links are resolved. Then `within`
+checks the real path. `resolveSource` tries the root, its top-level directories and
+`.lake/packages/*`. It runs in `IO` with loops over directory listings, and it is not proved here.
 
 ## Main statements
 
@@ -25,9 +25,10 @@ namespace IdeilProofs.Project.BlueprintAnchors
 open Ideil.Project.BlueprintAnchors
 open IdeilProofs.Support
 
-/-- On a platform whose separator is `/` (macOS), a path `sourceRelOk` accepts, joined to a
-directory `base`, is `base`, a `/` and the path, which has no `..` component, starts with neither
-`/` nor `~` and holds no backslash or NUL: it cannot replace the directory or climb out of it. -/
+/-- On a platform with the separator `/` (macOS), take a path that `sourceRelOk` accepts. Joined
+to a directory `base`, it is `base`, a `/` and the path. The path has no `..` component and does
+not start with `~`. It holds no backslash and no NUL. Thus, before links are resolved, it cannot
+replace the directory or go out of it. -/
 theorem sourceRelOk_join (base : System.FilePath) (rel : String)
     (hw : System.Platform.isWindows = false) (h : sourceRelOk rel = true) :
     (base / rel).toString = base.toString ++ "/" ++ rel ∧ ".." ∉ rel.splitOn "/" ∧
