@@ -439,7 +439,7 @@ In the GUI, each part is measured in the UI font and gets at least that many cel
 cut with an ellipsis, and no text goes into the next part. The line of an imported theme loses whole
 items of its summary from the end, then the file, then the name.
 
-The filter (`/`, the field at the start of the pills row;
+The filter (`/`, the field at the start of the pills row,
 {name Ideil.UI.ThemeEditorState.filter}`ThemeEditorState.filter`) works on each page
 ({name}`Ideil.UI.ThemeEditor.pageRows`). It keeps the rows in which one of these contains the typed
 text:
@@ -1172,7 +1172,7 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.ThemeCheck`, {api}`Ideil.UI.ThemeCheck.Depth`, {api}`Ideil.UI.ThemeEditor.Check`
 
-  * the contrast check (which pairs are judged, the Check list, Fix and Fix all, the report; no
+  * the contrast check (which pairs are judged, the Check list, Fix and Fix all, the report, with no
     `State`)
   * the work of the depth job, the step of the Check page and the depth answer
   * the rows, keys and Fix of the Check page.

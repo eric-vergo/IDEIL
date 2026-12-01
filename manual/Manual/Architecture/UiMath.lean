@@ -176,8 +176,8 @@ are those of IDEiL, `IDEiL: formula too large to draw (…)` ({name}`Ideil.UI.Te
   It gives the reason of IDEiL, not the error of KaTeX, because KaTeX has none of these limits.
 * IDEiL cuts a display formula taller than {name Ideil.UI.State.mathRowsMax}`State.mathRowsMax`
   (200) rows there (`cutRows`). This applies in the block rows of the editor, the Markdown preview
-  and the infoview ({name Ideil.UI.Infoview.Lay.refresh?}`Infoview.Lay.refresh?`;
-  `Infoview.wrapItems` is a terminating definition).
+  and the infoview ({name Ideil.UI.Infoview.Lay.refresh?}`Infoview.Lay.refresh?`).
+  `Infoview.wrapItems` is a terminating definition.
 * A hover draws formulas until {name Ideil.UI.PxHover.opsMax}`PxHover.opsMax` (32,768) operations
   (`formulasShown`, `withinBudget`, `Mark`). The formulas after that show their source.
 

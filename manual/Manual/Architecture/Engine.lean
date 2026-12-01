@@ -592,8 +592,8 @@ The pool only decides. The engine bridge does its decisions
 * After a Lake build, a hidden member whose imports failed is marked to restart. Such a member has
   an error on the first line, or the import warning of the project. It restarts when its tab is
   shown again
-  ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`;
-  the saved view state holds `restartAt`).
+  ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`, and the
+  saved view state holds `restartAt`).
 * When you go back to a checked tab, the kernel marks of the declaration statuses come back with the
   view state. No new check occurs
   ({name Ideil.UI.EngineBridge.restoreKernel}`EngineBridge.restoreKernel`).

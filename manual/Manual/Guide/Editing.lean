@@ -204,7 +204,7 @@ tag := "line-commands"
   In the terminal, {kbd}[Ctrl-K Ctrl-C] and {kbd}[Ctrl-K Ctrl-U] do the same. In VS Code for Mac,
   whose keys the app follows, these keys add and remove a comment. IDEiL does not have this.
 
-: {kbd}[Option-Shift-Down] — {cmd}[Duplicate Line]; {kbd}[Option-Shift-Up] — {cmd}[Copy Line Up]
+: {kbd}[Option-Shift-Down] — {cmd}[Duplicate Line], {kbd}[Option-Shift-Up] — {cmd}[Copy Line Up]
 
   Duplicate Line copies the line, or the selected lines, below itself. The cursor goes to the copy.
   Copy Line Up copies them above. The cursor stays on the upper copy. In the terminal,

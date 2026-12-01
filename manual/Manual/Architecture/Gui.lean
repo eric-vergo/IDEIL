@@ -205,8 +205,8 @@ forgets the shown frame.
 
 That pacing never holds an engine answer that brings new goals or workspace symbols. The bridge
 wakes the loop when it marks the answer finished
-({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`;
-{name IdeilGui.Raylib.rlWake}`Raylib.rlWake`, through {cfun}`ideil_gui_wake_loop`). The frame that
+({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`, and
+{name IdeilGui.Raylib.rlWake}`Raylib.rlWake` through {cfun}`ideil_gui_wake_loop`). The frame that
 shows it is the frame of an answer ({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`,
 {name IdeilGui.TickIn.answer}`TickIn.answer`).
 

@@ -166,8 +166,8 @@ the tab. It uses what the engine of the file says at that time. The data comes f
 * the diagnostics of the file and the re-check verdicts of its declarations.
 
 No tab keeps a verdict. The engine bridge keeps one record next to each engine, and publishes the
-records as the board ({name Ideil.UI.EngineUpdate.board}`EngineUpdate.board`, replaced as a whole;
-{ref "arch-engine"}[The Lean Engine]).
+records as the board ({name Ideil.UI.EngineUpdate.board}`EngineUpdate.board`, which is replaced as a
+whole, and {ref "arch-engine"}[The Lean Engine]).
 
 A positive state is a statement of a running engine about that text and its inputs. The bridge
 reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when these conditions are true:
@@ -848,7 +848,7 @@ tag := "arch-ui-chrome-modules"
 
 : {api}`Ideil.UI.UiText`, {api}`Ideil.UI.Codicon`, {api}`Ideil.UI.PxIcons`, {api}`Ideil.UI.IconGap`
 
-  The UI font metrics; the generated icon table; the file and symbol icons; the icon gaps.
+  The UI font metrics, the generated icon table, the file and symbol icons, and the icon gaps.
 
 : {api}`Ideil.UI.PxTargets`
 
@@ -856,7 +856,7 @@ tag := "arch-ui-chrome-modules"
 
 : {api}`Ideil.UI.VM.Types`, {api}`Ideil.UI.VM.Hit`, {api}`Ideil.UI.VM.CellHit`
 
-  The vocabulary of the view models (surfaces, point hits, layers, actions); the hit map of the GUI;
+  The vocabulary of the view models (surfaces, point hits, layers, actions), the hit map of the GUI,
   the cell hit map.
 
 : {api}`Ideil.UI.VM.Find`, {api}`Ideil.UI.VM.Help`, {api}`Ideil.UI.CellFind`,

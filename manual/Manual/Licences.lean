@@ -62,8 +62,8 @@ the source repository of IDEiL tells where each component comes from and what ID
 * [`Source-Sans-3-OFL-1.1.txt`](licenses/Source-Sans-3-OFL-1.1.txt),
   [`Source-Serif-OFL-1.1.txt`](licenses/Source-Serif-OFL-1.1.txt),
   [`Source-Code-Pro-OFL-1.1.txt`](licenses/Source-Code-Pro-OFL-1.1.txt): Adobe's Source Sans 3,
-  Source Serif and Source Code Pro (the Reference's faces), under the SIL Open Font License 1.1,
-  with the notices and the Reserved Font Name the fonts state.
+  Source Serif and Source Code Pro (the faces of the Reference). They are under the SIL Open Font
+  License 1.1, with the notices and the Reserved Font Name the fonts state.
 * [`Noto-Sans-Mono-OFL-1.1.txt`](licenses/Noto-Sans-Mono-OFL-1.1.txt): Noto Sans Mono (the
   Reference's code fallback), under the SIL Open Font License 1.1.
 * [`Verso-Blueprint-Apache-2.0.txt`](licenses/Verso-Blueprint-Apache-2.0.txt): verso-blueprint, the

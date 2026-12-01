@@ -667,7 +667,7 @@ tag := "arch-testing-gate-run"
 The alarm of a terminal scenario is the larger of 90 s and three times its longest `timeout` step.
 
 The units of the stub suite are the lines of `LeanTests.StubUnits.all`, written `units% do`
-({ref "arch-testing-layers"}[The Test Layers]; {file}`LeanTests/Support/Units.lean`). Each line that
+({ref "arch-testing-layers"}[The Test Layers], {file}`LeanTests/Support/Units.lean`). Each line that
 calls a test module with the check callback is a *unit*, numbered in order. A new module adds one
 line there, anywhere in the list. {file}`scripts/gen-registry.py` writes the imports of the file
 from the lines.

@@ -73,8 +73,9 @@ Reference and the manual (about 2,200 files and 900 MB with the terminal editor)
 seconds.
 
 The report has one line for each group of files. Each line says *matches*, *differs* or *absent*.
-Under a group that differs, the report gives the first file that differs and what is wrong with it
-(*changed*, *missing from the app*, *not in BUILD-OUTPUTS.json*, *a symbolic link (not followed)*):
+Under a group that differs, the report gives the first file that differs. It also gives what is
+wrong with that file (*changed*, *missing from the app*, *not in BUILD-OUTPUTS.json*, *a symbolic
+link (not followed)*):
 
 * *Source*: the source that the app includes (`Contents/Resources/src`). The hash of its list,
   `src/MANIFEST`, is the hash that `BUILD-INPUTS.json` records and the *source* of the identity.
@@ -119,9 +120,9 @@ line of the report. The terminal editor is looked for next to it.
 
 The terminal editor prints each character of the report as it shows it (control characters as their
 pictures). Thus a file name in the app cannot move the cursor or change the title of the terminal. A
-failure during the read, for example a folder that cannot be listed, shows as "This build could not
-be verified: <reason>" with exit status 1, and in the same way in the dialog. The check reads the
-records as untrusted input:
+failure during the read shows as "This build could not be verified: <reason>" with exit status 1,
+and in the same way in the dialog. An example of such a failure is a folder that cannot be listed.
+The check reads the records as untrusted input:
 
 * It reports a damaged record as damaged, with the rule that it breaks.
 * It refuses a path in a record that goes out of the app.

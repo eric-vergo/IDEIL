@@ -130,11 +130,10 @@ own temporary name with an exclusive create.
 tag := "arch-rt-proc"
 %%%
 
-The two primitives are *ungated*. They ask for no workspace trust. IDEiL uses them directly only
-for its own tools and for the programs of the user. A program that runs the code of a folder
-starts through {name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`. These take the proof
-that workspace trust permitted it ({api}`Ideil.Rt.Permit`;
-{ref "arch-project-trust"}[Workspace Trust]).
+The two primitives are *ungated*. They ask for no workspace trust. IDEiL uses them directly only for
+its own tools and for the programs of the user. A program that runs the code of a folder starts
+through {name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`. These take the proof that
+workspace trust permitted it ({api}`Ideil.Rt.Permit`, {ref "arch-project-trust"}[Workspace Trust]).
 
 {name}`Ideil.Rt.IO.spawnUngated` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`. The arguments
 are these:
@@ -224,7 +223,7 @@ first of these that gives an answer:
 No program runs in the current folder. If the toolchain is missing, IDEiL reports it and does not
 download it.
 
-The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds).
+The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds, or `monoNanos` for nanoseconds).
 {name}`Ideil.Rt.IO.environ` and `getEnv` read the environment of the process itself.
 
 {name}`Ideil.Rt.Proc.sample` reads the resident memory and CPU time of a process from the task
@@ -278,12 +277,12 @@ rules of the system decide how:
   milliseconds, so that the later threads of the runtime follow
   ({name}`Ideil.Rt.Qos.keepWorkerClass`).
 
-  The parent parks and unparks the worker with SIGUSR1 and SIGUSR2
-  ({name}`Ideil.Rt.Qos.parkSignal`; {name Ideil.Engine.Engine.setParked}`Engine.setParked`). The
-  signals get to it immediately, also while its reader thread is busy. The main thread of the
-  process is not changed. In a Lean program, this thread only waits for the thread that runs
-  `main`. A waiting thread lends its priority to the thread for which it waits. Thus the reader
-  thread of a parked worker stays at the priority of the default class.
+  The parent parks and unparks the worker with SIGUSR1 and SIGUSR2 ({name}`Ideil.Rt.Qos.parkSignal`,
+  {name Ideil.Engine.Engine.setParked}`Engine.setParked`). The signals get to it immediately, also
+  while its reader thread is busy. The main thread of the process is not changed. In a Lean program,
+  this thread only waits for the thread that runs `main`. A waiting thread lends its priority to the
+  thread for which it waits. Thus the reader thread of a parked worker stays at the priority of the
+  default class.
 
 IDEiL also starts each child clear of the crash reporter of a terminal. A process in the terminal of
 VS Code has a task-level `EXC_CRASH` handler (Crashpad). Children inherit it across fork and exec.

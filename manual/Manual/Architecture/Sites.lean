@@ -582,9 +582,10 @@ this decision.
 `generate` holds an exclusive file lock (`generation.lock`) in the cache folder of the project
 ({name}`Ideil.Project.CodeSite.withGenerationLock`). Thus two generations of one project never run
 at the same time. The system gives the lock back when its holder ends, in any way. The holder is
-named in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner`: process id, start time, program;
-`selfOwner`, `ownerOf?`, {name Ideil.Project.CodeSite.Owner.alive}`Owner.alive`). Thus a generation
-that must wait can tell for whom it waits.
+named in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner` with the process id, the start
+time and the program, and `selfOwner`, `ownerOf?`,
+{name Ideil.Project.CodeSite.Owner.alive}`Owner.alive`). Thus a generation that must wait can tell
+for whom it waits.
 
 The `onBusy` of `withGenerationLock` answers a busy lock as
 {name Ideil.Project.CodeSite.Result.busy?}`Result.busy?`. In the editor, the answer is

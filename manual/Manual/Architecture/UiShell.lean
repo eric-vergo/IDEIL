@@ -138,7 +138,8 @@ Some of the jobs, by what they keep off the main thread:
     {name Ideil.UI.AppJob.findCancel}`AppJob.findCancel` stops it.
   * The find state records what was asked and how far it got
     ({name Ideil.UI.FindState.searchWanted}`FindState.searchWanted`, `searchJob`, `searchedTo`,
-    `searchNear`, `showWhenFound`, `pendingStep`; {name Ideil.UI.State.findTask}`State.findTask`).
+    `searchNear`, `showWhenFound`, `pendingStep`, and
+    {name Ideil.UI.State.findTask}`State.findTask`).
   * An edit during the search moves it ({name Ideil.UI.FindState.followEdit}`FindState.followEdit`).
   * Replace All replaces each match of the document as one undo step
     ({name Ideil.UI.Find.replaceEvery}`Find.replaceEvery`), not only the 10,000 that the highlight
@@ -228,8 +229,8 @@ IDEiL draws a frame only when something changed, as the difference from the last
 terminal in a `finally`, before the engine shuts down. Thus a slow shutdown never leaves the user in
 raw mode.
 
-{api}`Main` parses the command line and selects the engine and the checker (`con-leche` or `off`;
-the flag, then the environment variable, then the default). It creates the bridge and runs the
+{api}`Main` parses the command line and selects the engine and the checker (`con-leche` or `off`,
+from the flag, then the environment variable, then the default). It creates the bridge and runs the
 editor. {api}`Ideil.UI.Launch` holds what the two executables decide before the bridge exists:
 
 * the default engine, the supervised worker ({ref "arch-engine"}[The Engines])

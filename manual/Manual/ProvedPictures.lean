@@ -59,8 +59,8 @@ their limits and fill the container (`layout_contentSize`, `layout_inLimits`,
 :::
 
 :::drawn cellsFigure (proves := cellsFigure_spec)
-The cells of a split editor, by {name}`Ideil.UI.Layout.place`: the two text areas share no cell,
-and no cell of the active text area is on the border (`place_split_text_disjoint`,
+The cells of a split editor, by {name}`Ideil.UI.Layout.place`. The two text areas share no cell, and
+no cell of the active text area is on the border (`place_split_text_disjoint`,
 {ref "proved-IdeilProofs.UI.Layout.Cells"}[the split of the editor in cells]).
 :::
 

@@ -256,8 +256,8 @@ declaration, and the wheel scrolls the list. The section does not follow the cur
 
 This is the same as the Outline view of VS Code with *Follow Cursor* off, its default. The section
 starts at the first symbol and stays where the wheel leaves it. The symbol that the cursor is in
-stays highlighted. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…]; {kbd}[Ctrl-T] in the terminal)
-shows the same list in a quick pick, filtered while you type.
+stays highlighted. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…], or {kbd}[Ctrl-T] in the
+terminal) shows the same list in a quick pick, filtered while you type.
 
 In the GUI, the section has one row for each symbol until you drag its sash. It then has at most
 half the side bar, measured in points. While you resize the window, its header moves with the window
@@ -327,7 +327,7 @@ To the left of the first line of a declaration, the gutter shows the state of th
     after the engine of the file finished a check after the tab was shown. The first check of a file
     can still run, for example because of a slow `#eval` lower in the file. A theorem above it then
     has no mark yet.
-* * `✓✓` (green; a single tick where the gutter is narrow)
+* * `✓✓` (green, or a single tick where the gutter is narrow)
   * con-leche (below) accepted it, in this version: a theorem or a definition. It is the only
     tick. IDEiL shows it only while the engine says that it finished this text. IDEiL does not
     show it while Lean checks the file again (after a restart, or when an import was built again).
@@ -372,10 +372,10 @@ See {ref "environment"}[Environment Variables] for the choices. See
 tag := "lake-build"
 %%%
 
-{kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)]; {kbd}[F7] in the terminal) runs `lake
-build` in the folder of the project with the toolchain of the project itself. The output goes into
-the *Build* tab of the panel while the build runs. The header of the tab has a summary, for example
-`exit 1 in 0.9 s, 1 error`.
+{kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)], or {kbd}[F7] in the terminal) runs
+`lake build` in the folder of the project with the toolchain of the project itself. The output goes
+into the *Build* tab of the panel while the build runs. The header of the tab has a summary, for
+example `exit 1 in 0.9 s, 1 error`.
 
 A failure that names no file gives its last error line instead, for example `exit 1 in 0.4 s: error:
 package 'p' has no target 'X'`. The errors also go to the Problems tab, and {kbd}[F8] goes through
@@ -447,8 +447,8 @@ The Library page.
 - You can download *Mathematics in Lean*. *Get* shows its license, the source and the revision,
   the size and the folder that it goes into. IDEiL downloads it only after *Accept and Get*.
   *Cancel* is selected, so {kbd}[Enter] alone accepts nothing.
-- The download is one pinned revision of the repository of the book (the newest; the book is on
-  Lean v4.34.0). IDEiL gets it with `git` into its Library folder and checks it when it arrives.
+- The download is one pinned revision of the repository of the book (the newest). The book is on
+  Lean v4.34.0. IDEiL gets it with `git` into its Library folder and checks it when it arrives.
   While the download runs, the row shows the progress of git and a *Cancel* button.
 - The dialog and the row also tell what the book needs that *Get* does not download. This is Lean
   v4.34.0, Mathlib and its dependencies (about 8 GB on disk after the build). A build in the folder
@@ -647,7 +647,7 @@ What each engine supplies:
 * * Code actions (`Try this:`, `Try exact? here`, unused variables, Lean's providers)
   * yes
   * yes
-  * Lean's providers; `Try exact? here` with lean-beam
+  * Lean's providers, and `Try exact? here` with lean-beam
 * * Lean's fix for an unknown identifier (add the missing import)
   * no
   * no

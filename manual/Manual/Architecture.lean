@@ -86,8 +86,8 @@ con-leche.
 Also {ref "arch-sites"}[blueprints, sites and the viewer].
 
 *{ref "arch-ui"}[The User Interface]* The state and events of the editor, the reducer and its
-commands, the features, the cell views, the pixel chrome and hit tests, themes, the math preview,
-and the shell loop with the engine bridge.
+commands, and the features. The chapter also has the cell views, the pixel chrome and hit tests,
+themes, the math preview, and the shell loop with the engine bridge.
 
 *{ref "arch-gui"}[The GUI Shell]* The backend, threads and frame loop of the macOS app. Also
 rendering and input, web tabs, menus, the math renderer, and the tests of the GUI.
@@ -96,7 +96,8 @@ rendering and input, web tabs, menus, the math renderer, and the tests of the GU
 and the gates.
 
 *{ref "arch-docs"}[The Manual and Its Checks]* What a page can refer to, so that a rename makes the
-build fail: excerpts of the code, checked paths, variables and C functions, and the ratchet.
+build fail. These are excerpts of the code, checked paths, variables and C functions, and the
+ratchet.
 :::
 
 {include 1 Manual.Architecture.Overview}

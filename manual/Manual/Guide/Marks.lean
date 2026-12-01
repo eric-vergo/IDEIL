@@ -202,7 +202,7 @@ tag := "marks-editor"
     definition, or an `example` wherever Lean elaborated it. The exception is an `example` that the
     code of a command elaborates, after which that code removes the record of Lean about it (Known
     Limits).
-* * `K∅` (dim) on a tab; in the GUI a closed eye
+* * `K∅` (dim) on a tab, or a closed eye in the GUI
   * No errors or warnings, and the file is saved. con-leche accepted the declarations of this same
     version that it got. The file holds items that con-leche never sees. The hover says *con-leche
     accepted N declarations of this saved version; M items were not judged (…): not in the

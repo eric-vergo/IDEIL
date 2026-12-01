@@ -33,7 +33,7 @@ tag := "arch-overview-programs"
 
 IDEiL is one Lake package. It builds three programs from one code base:
 
-: `ideil` — the terminal editor ({file}`Main.lean`; its body is {api}`Ideil.Cli`)
+: `ideil` — the terminal editor ({file}`Main.lean`, with its body in {api}`Ideil.Cli`)
 
   This program runs in any terminal. It uses raw mode, writes escape sequences, and reads key and
   mouse sequences.
@@ -54,8 +54,8 @@ IDEiL is one Lake package. It builds three programs from one code base:
 
 The build makes the terminal editor and the app two times each from the same modules:
 
-* as the *product* (`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`,
-  {file}`IdeilGui/ProductMain.lean`). The bundle contains this build.
+* as the *product* (`ideil-product` and `ideil-gui-product`, with the roots {file}`ProductMain.lean`
+  and {file}`IdeilGui/ProductMain.lean`). The bundle contains this build.
 * as the *test build* (`ideil`, `ideil-gui`, with the roots above). This build also obeys the
   test hooks that the suites use. The hooks are step scripts, injected input, a URL program, the
   shell of the terminal panel, shots and background instances.

@@ -47,7 +47,7 @@ cell grid goes through the same diff as the output of the terminal
 each frame sends.
 
 :::drawn IdeilManual.Figures.Arch.framePicture
-A frame from the reducer's state to the window; the calls are the constructors of
+A frame from the reducer's state to the window. The calls are the constructors of
 {name}`IdeilGui.Op`.
 :::
 
