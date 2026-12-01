@@ -9,21 +9,29 @@ import Ideil.Core.KeyValue
 /-!
 # Session file text
 
-A project's session (`~/.config/ideil/sessions/<hash of the root>`, read and written by
-`Ideil/Project/Session.lean`): the open tabs with their cursors and scroll, the active tab, and
-the layout (side bar and infoview on or off and their widths, the panel's height, visibility and
-tab, the editor groups' proportions, the GUI window's size). The grammar is `UIConfig`'s: one
-`key = value` per line (the value is everything after the first `=`, trimmed), `#` comments and
-unknown keys skipped; a tab is `tab = <path>\t<line>\t<col>\t<scroll>`, with a fifth field
-`\t<group>` for a tab of the right editor group. A file of another `version`, or without a `root`,
-reads as nothing (the editor then opens with no tabs rather than with the wrong project's).
+The session of a project (`~/.config/ideil/sessions/<hash of the root>`, read and written by
+`Ideil/Project/Session.lean`). It holds these values:
 
-The pane sizes are in points, as the GUI lays its panes out (`sidebarWidthPt`, `infoWidthPt`,
-`panelHeightPt`; no panel height: the panel's own rule), and the split is the two groups' widths
-when it was saved (`splitRatio = <left> <right>`), of which only the ratio counts. Cells are not
-written: the terminal derives its cells from the points at the default editor font's cell
-(`Session.cellW`, `Session.cellH`, the cell of Menlo 12). In this example `→` stands for a tab
-character:
+* the open tabs, with their cursors and scroll, and the active tab;
+* the layout: the side bar and the infoview on or off and their widths, the height, visibility and
+  tab of the panel, the proportions of the editor groups, and the size of the GUI window.
+
+The grammar is the grammar of `UIConfig`:
+
+* one `key = value` on each line (the value is all text after the first `=`, trimmed);
+* `#` comments and unknown keys are skipped;
+* a tab is `tab = <path>\t<line>\t<col>\t<scroll>`, with a fifth field `\t<group>` for a tab of the
+  right editor group.
+
+A file of another `version`, or without a `root`, reads as nothing. The editor then opens with no
+tabs, not with the tabs of the wrong project.
+
+The pane sizes are in points, as the GUI lays out its panes (`sidebarWidthPt`, `infoWidthPt`,
+`panelHeightPt`; with no panel height, the own rule of the panel applies). The split is the widths
+of the two groups when it was saved (`splitRatio = <left> <right>`), and only the ratio counts.
+Cells are not written. The terminal derives its cells from the points at the cell of the default
+editor font (`Session.cellW`, `Session.cellH`, the cell of Menlo 12). In this example, `→` stands
+for a tab character:
 
 ```
 version = 1
@@ -37,15 +45,20 @@ tab = /Users/me/proj/A.lean→0→0→0
 tab = /Users/me/proj/B.lean→2→4→0→1
 ```
 
-**The old form.** IDEiL wrote the sizes in cells (`sidebarWidth`, `infoWidth`, `panelRows`,
-`splitWidth`: the GUI's at Menlo 12) beside the points, and the split as its right group's width.
-The reader takes both forms: a point key wins, a cell key alone is turned into points at the
-default cell, `panelRows = auto` is the automatic height, and a split written by `splitWidth` is
-kept as its right group's width in points (`Session.splitPt`) until a layout gives it proportions.
-A file in the old form keeps `version = 1`; so does the new form, which an older IDEiL reads for
-its points.
+**The cell form.** A file can also have the sizes in cells (`sidebarWidth`, `infoWidth`,
+`panelRows`, `splitWidth`: the cells of the GUI at Menlo 12) next to the points, and the split as
+the width of its right group. The reader takes both forms:
 
-The types live here, below `AppJob` / `AppMsg`; the reducer side (`Session.ofState`,
+* A point key wins.
+* A cell key alone becomes points at the default cell.
+* `panelRows = auto` is the automatic height.
+* A split written by `splitWidth` is kept as the width of its right group in points
+  (`Session.splitPt`), until a layout gives it proportions.
+
+A file in the cell form keeps `version = 1`. The point form also keeps it, and an IDEiL that writes
+the cell form reads its points.
+
+The types are here, below `AppJob` and `AppMsg`. The reducer side (`Session.ofState`,
 `State.applySession`, `State.sessionKick`) is `Ideil/UI/Session.lean`. Both directions are pure:
 `Session.toText` and `Session.ofText`.
 -/
@@ -56,51 +69,53 @@ namespace Ideil.UI
 structure SessionTab where
   /-- The file, as the tab names it. -/
   path : String
-  /-- The cursor's 0-based line. -/
+  /-- The 0-based line of the cursor. -/
   line : Nat := 0
-  /-- The cursor's 0-based codepoint column. -/
+  /-- The 0-based codepoint column of the cursor. -/
   col : Nat := 0
-  /-- The first line shown (0-based). -/
+  /-- The first shown line (0-based). -/
   scrollLine : Nat := 0
-  /-- The editor group, 0 left, 1 right (a fifth tab field; absent: 0). -/
+  /-- The editor group, 0 left and 1 right (a fifth tab field; when it is absent, 0). -/
   group : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- A project's session file. -/
+/-- The session file of a project. -/
 structure Session where
-  /-- The file format's version (1). -/
+  /-- The version of the file format (1). -/
   version : Nat := 1
-  /-- The workspace root the session belongs to. -/
+  /-- The workspace root to which the session belongs. -/
   root : String
   /-- The open tabs, in tab order. -/
   tabs : Array SessionTab := #[]
-  /-- Index into `tabs`. -/
+  /-- The index into `tabs`. -/
   active : Nat := 0
   /-- The sidebar is shown (`none`: not recorded). -/
   sidebar : Option Bool := none
   /-- The infoview is shown (`none`: not recorded). -/
   infoview : Option Bool := none
-  /-- The side bar card's width in points (`sidebarWidthPt`; `none`: not recorded). -/
+  /-- The width of the side bar card in points (`sidebarWidthPt`), or `none` if it is not recorded.
+  -/
   sidebarPt : Option Nat := none
-  /-- The infoview's width in points, its border included (`infoWidthPt`). -/
+  /-- The width of the infoview in points, with its border (`infoWidthPt`). -/
   infoPt : Option Nat := none
-  /-- The panel card's height in points (`panelHeightPt`); `none`: the panel's own rule. -/
+  /-- The height of the panel card in points (`panelHeightPt`). With `none`, the own rule of the
+  panel applies. -/
   panelPt : Option Nat := none
   /-- The panel is shown. -/
   panelVisible : Bool := false
-  /-- `PanelTab` name (`build`, `problems`, …); `""`: unchanged. -/
+  /-- The `PanelTab` name (`build`, `problems`, …). `""` means no change. -/
   panelTab : String := ""
-  /-- The editor groups' widths in points when saved, `(left, right)`, of which the ratio counts
-  (`splitRatio`); `none`: no proportions saved. -/
+  /-- The widths of the editor groups in points when saved, `(left, right)`, of which the ratio
+  counts (`splitRatio`). `none` means that no proportions are saved. -/
   splitRatio : Option (Nat × Nat) := none
-  /-- The right editor group's width in points (its border included) when no proportions are
-  known yet: a split width not laid out since it was chosen, or an old file's (`splitWidthPt`);
-  `none` with no `splitRatio`: half. -/
+  /-- The width of the right editor group in points (with its border), when no proportions are known
+  yet. This is a split width that was not laid out after the user chose it, or the width of a file
+  in the cell form (`splitWidthPt`). With `none` and no `splitRatio`, the split is at half. -/
   splitPt : Option Nat := none
-  /-- The OUTLINE section's height in points, its header included (`outlinePt = <n>`; written
-  once its sash was dragged; `LayoutPrefs.outlinePt`). -/
+  /-- The height of the OUTLINE section in points, with its header (`outlinePt = <n>`; written after
+  its sash was dragged; `LayoutPrefs.outlinePt`). -/
   outlinePt : Option Nat := none
-  /-- The GUI window's size in points (`window = <w> <h>`; each at least 100). -/
+  /-- The size of the GUI window in points (`window = <w> <h>`; each at least 100). -/
   window : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
@@ -108,9 +123,12 @@ namespace Session
 
 open Ideil.Core.KeyValue (boolStr parseBool?)
 
-/-! The default editor font's cell, and the cells and points of the panes at it: how the terminal
-derives its cells from a session's points, and how the cells of an old file or of the terminal
-become points. Each pair is the GUI's own (`State.syncPanePts`), so cells survive the round trip. -/
+/-!
+The cell of the default editor font, and the cells and points of the panes at that cell. The
+terminal derives its cells from the points of a session with these, and the cells of a file in the
+cell form or of the terminal become points. Each pair is the own pair of the GUI
+(`State.syncPanePts`), so the cells stay the same after a round trip.
+-/
 
 /-- The width of a cell at the default editor font (Menlo 12), in hundredths of a point. -/
 def cellW : Nat := 722
@@ -118,28 +136,28 @@ def cellW : Nat := 722
 /-- The height of a cell (a text row) at the default editor font, in hundredths of a point. -/
 def cellH : Nat := 1800
 
-/-- The points of a panel's border and header above its rows. -/
+/-- The points of the border and header of a panel above its rows. -/
 def panelHead : Nat := 2 + VsM.paneTitleH
 
-/-- The side bar's points for `c` columns at the default cell. -/
+/-- The points of the side bar for `c` columns at the default cell. -/
 def sidebarPtOfCols (c : Nat) : Nat := c * cellW / 100
 
-/-- The infoview's points for `c` columns at the default cell (rounded up, as the GUI's). -/
+/-- The points of the infoview for `c` columns at the default cell (rounded up, as in the GUI). -/
 def infoPtOfCols (c : Nat) : Nat := (c * cellW + 99) / 100
 
 /-- The columns of a pane `pt` points wide at the default cell (rounded). -/
 def colsOfPt (pt : Nat) : Nat := (pt * 100 + cellW / 2) / cellW
 
-/-- The panel card's points for `r` rows (its header row included) at the default cell. -/
+/-- The points of the panel card for `r` rows (with its header row) at the default cell. -/
 def panelPtOfRows (r : Nat) : Nat := panelHead + (r - min r 1) * cellH / 100
 
-/-- The panel's rows (its header row included) in a card `pt` points high at the default cell. -/
+/-- The rows of the panel (with its header row) in a card `pt` points high at the default cell. -/
 def rowsOfPt (pt : Nat) : Nat := 1 + (pt - min pt panelHead) * 100 / cellH
 
-/-- The right group's points for `w` columns (its border column included) at the default cell. -/
+/-- The points of the right group for `w` columns (with its border column) at the default cell. -/
 def splitPtOfCols (w : Nat) : Nat := Layout.splitPtOf w cellW
 
-/-- The right group's columns (its border column included) in `pt` points at the default cell. -/
+/-- The columns of the right group (with its border column) in `pt` points at the default cell. -/
 def splitColsOfPt (pt : Nat) : Nat := Layout.splitCellsOf pt cellW
 
 /-- The `tab = …` line of `t` (the group field only for the right group). -/
@@ -147,11 +165,12 @@ def tabLine (t : SessionTab) : String :=
   s!"tab = {t.path}\t{t.line}\t{t.col}\t{t.scrollLine}" ++
     (if t.group == 0 then "" else s!"\t{t.group}")
 
-/-- The pane sizes as `PanePts` (its keys are the file's). -/
+/-- The pane sizes as `PanePts` (its keys are the keys of the file). -/
 def panePts (s : Session) : PanePts :=
   { sidebar := s.sidebarPt, info := s.infoPt, panel := s.panelPt, split := s.splitPt }
 
-/-- The file's lines: `version`, `root`, `active`, the layout keys, then one line per tab. -/
+/-- The lines of the file: `version`, `root`, `active`, the layout keys, then one line for each tab.
+-/
 def toLines (s : Session) : Array String :=
   #[s!"version = {s.version}", s!"root = {s.root}", s!"active = {s.active}"] ++
   (s.sidebar.map fun b => #[s!"sidebar = {boolStr b}"]).getD #[] ++
@@ -164,14 +183,14 @@ def toLines (s : Session) : Array String :=
   (s.window.map fun (w, h) => #[s!"window = {w} {h}"]).getD #[] ++
   s.tabs.map tabLine
 
-/-- The file's text. -/
+/-- The text of the file. -/
 def toText (s : Session) : String := Ideil.Core.KeyValue.render s.toLines
 
-/-- `key = value` split at the first `=` (paths may contain `=`). -/
+/-- `key = value` split at the first `=` (it is possible that paths contain `=`). -/
 def splitKV (l : String) : Option (String × String) := Ideil.Core.KeyValue.splitKV? l
 
-/-- A tab from `<path>\t<line>\t<col>\t<scroll>[\t<group>]` (missing or bad numbers: 0; a group
-above 1 reads as 1); `none` for an empty path. -/
+/-- A tab from `<path>\t<line>\t<col>\t<scroll>[\t<group>]`. Missing or bad numbers read as 0, and a
+group above 1 reads as 1. The value is `none` for an empty path. -/
 def parseTab? (v : String) : Option SessionTab :=
   match v.splitOn "\t" with
   | [] => none
@@ -181,8 +200,8 @@ def parseTab? (v : String) : Option SessionTab :=
     let n (i : Nat) : Nat := ((ns[i]?).bind (·.trimAscii.toString.toNat?)).getD 0
     some { path := p, line := n 0, col := n 1, scrollLine := n 2, group := min 1 (n 3) }
 
-/-- The old form's sizes in cells (`sidebarWidth`, `infoWidth`, `panelRows`, `splitWidth`), as
-read; `none`: the key was not in the file (`panelRows = auto` is `some none`). -/
+/-- The sizes of the cell form in cells (`sidebarWidth`, `infoWidth`, `panelRows`, `splitWidth`), as
+read. `none` means that the key was not in the file (`panelRows = auto` is `some none`). -/
 structure OldCells where
   /-- `sidebarWidth`. -/
   sidebar : Option Nat := none
@@ -194,11 +213,15 @@ structure OldCells where
   split : Option Nat := none
 deriving Repr, BEq, Inhabited
 
-/-- The sizes of a file in points: its point keys `pts`, and where a key is missing the old form's
-cells `c` turned into points at the default cell (clamped first as the UI config's are); every
-size then clamped as `PanePts.clamp`. The old form's panel height is its `panelRows` (`auto`: the
-panel's rule) and its split its `splitWidth` (0 or none: half), whatever points it wrote beside
-them. -/
+/-- The sizes of a file in points:
+
+* its point keys `pts`;
+* where a key is missing, the cells `c` of the cell form, made into points at the default cell
+  (first clamped as for the UI config).
+
+Then each size is clamped as `PanePts.clamp` clamps. For the cell form, the panel height is its
+`panelRows` (`auto` means the rule of the panel), and the split is its `splitWidth` (0 or none means
+half). This is so for any points that the file wrote next to them. -/
 def ofOld (s : Session) (pts : PanePts) (c : OldCells) : Session :=
   let side := pts.sidebar.orElse fun _ => c.sidebar.map fun n =>
     sidebarPtOfCols (Ideil.Core.clampTo UIConfig.sidebarRange n)
@@ -217,8 +240,8 @@ def ofOld (s : Session) (pts : PanePts) (c : OldCells) : Session :=
   { s with sidebarPt := q.sidebar, infoPt := q.info, panelPt := q.panel, splitPt := q.split,
            splitRatio := if c.split == some 0 then none else s.splitRatio }
 
-/-- The lines of a session file, in either form (the module's note); `none` without a `root` or
-with another `version`. -/
+/-- The lines of a session file, in either form (see the note of the module). The value is `none`
+without a `root` or with another `version`. -/
 def ofLines (ls : Array String) : Option Session :=
   let (s, pts, c) := (Ideil.Core.KeyValue.dropBom ls).foldl
       (init := (({ root := "", version := 0 } : Session), ({} : PanePts), ({} : OldCells)))
@@ -275,7 +298,7 @@ def ofLines (ls : Array String) : Option Session :=
 /-- The session in the text of a file (`ofLines`). -/
 def ofText (t : String) : Option Session := ofLines (Ideil.Core.KeyValue.lines t)
 
-/-- Why `ofText t` is `none` (for `session file ignored: <reason>`). -/
+/-- The reason that `ofText t` is `none` (for `session file ignored: <reason>`). -/
 def ignoreReason (t : String) : String :=
   -- a leading byte-order mark is dropped, as `ofLines` does
   let kv := ((t.splitOn "\n").toArray.modify 0 fun l =>

@@ -5,29 +5,32 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Buffer
 
 /-!
-# Project-wide search and sorry hits
+# Hits of the project search and sorry hits
 
-A match of the project search (`SearchHit`) and a `sorry` found on disk (`SorryHit`). On their own
-(they only need `Pos`) so that `AppMsg`, which sits below `Ideil.Term.Input`, can carry the search
-jobs' answers; the rest of the search model is `Ideil/UI/Search.lean`, the sorry tracker's is
-`Ideil/UI/Sorries.lean`.
+A match of the project search (`SearchHit`), and a `sorry` found on disk (`SorryHit`). They are on
+their own (they use only `Pos`), so that `AppMsg` can carry the answers of the search jobs. `AppMsg`
+is below `Ideil.Term.Input`. The rest of the search model is in `Ideil/UI/Search.lean`, and the rest
+of the model of the sorry tracker is in `Ideil/UI/Sorries.lean`.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- A match of the search query: the file (absolute), where it starts (codepoint column), its
-length in codepoints, and the whole line it is on (the panel row; a disk replace checks the line
-is still this text before it changes it). -/
+/-- A match of the search query. It has these values:
+
+* the file (absolute);
+* where the match starts (codepoint column), and its length in codepoints;
+* the whole line on which it is. This is the panel row. A disk replace makes sure that the line is
+  still this text before it changes it. -/
 structure SearchHit where
   /-- The file, absolute. -/
   path : System.FilePath
   /-- Where the match starts: 0-based line, 0-based codepoint column. -/
   pos : Pos
-  /-- The match's length in codepoints. -/
+  /-- The length of the match in codepoints. -/
   len : Nat
-  /-- The whole line the match is on. -/
+  /-- The whole line on which the match is. -/
   text : String
 deriving Repr, BEq, Inhabited
 
@@ -35,10 +38,10 @@ end Ideil.UI
 
 namespace Ideil.UI
 
-/-- A `sorry` found on disk (`Ideil.Project.Search.sorryHits`): the file (absolute),
-its 0-based line and codepoint column, the line's text, and the enclosing declaration's name
-(`Sorries.declBefore`; `""` when none). The tracker's rows re-scan an open buffer instead, so a
-stale disk hit is never shown. -/
+/-- A `sorry` found on disk (`Ideil.Project.Search.sorryHits`). It has the file (absolute), its
+0-based line and codepoint column, the text of the line, and the name of the declaration around it
+(`Sorries.declBefore`; `""` when there is none). The rows of the tracker scan an open buffer again
+instead, so a stale disk hit never shows. -/
 structure SorryHit where
   /-- The file, absolute. -/
   path : System.FilePath
@@ -46,9 +49,9 @@ structure SorryHit where
   line : Nat
   /-- The 0-based codepoint column of `sorry`. -/
   col : Nat
-  /-- The line's text. -/
+  /-- The text of the line. -/
   text : String
-  /-- The enclosing declaration's name; `""` when there is none. -/
+  /-- The name of the declaration around the `sorry`, or `""` when there is none. -/
   decl : String := ""
 deriving Repr, BEq, Inhabited
 
