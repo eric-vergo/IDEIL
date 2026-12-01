@@ -9,38 +9,44 @@ import Ideil.Lang.LeanDecl
 /-!
 # Syntactic Lean outline
 
-`Outline.leanSymbols lines` is the OUTLINE / breadcrumbs / Ctrl-T list of a Lean file computed
-without an engine: shown at once for every Lean tab (read-only tabs and `engine: off` included)
-and replaced by the engine's answer when a non-empty one arrives (`RunChrome.kick`, `RunNav`).
-`mergeLean` adds to that answer what only the scanner finds, `reanchorLean` keeps an answer for an
-older text usable.
+`Outline.leanSymbols lines` is the OUTLINE, breadcrumbs and Ctrl-T list of a Lean file, calculated
+without an engine. Each Lean tab shows it at once, read-only tabs and `engine: off` included. A
+non-empty answer of the engine replaces it when it arrives (`RunChrome.kick`, `RunNav`).
 
-What it recognises, mirroring the server's `handleDocumentSymbol` so the kinds (and so the
-glyphs) agree with the engine's answer:
+* `mergeLean` adds to that answer what only the scanner finds.
+* `reanchorLean` keeps an answer for an older text usable.
 
-* `namespace A.B` … `end A.B`: `kind := "namespace"`, name `A.B`; `section Foo`: the same kind
-  (Lean reports a named section as a namespace symbol); an anonymous `section`: name `<section>`,
-  `kind := "section"`. `end` closes as many name components as it names (one without a name),
-  and closes a `mutual` block;
-* declarations (`Ideil.Lang.LeanDecl.declKeywords`: `def theorem lemma abbrev instance structure
-  class (inductive) inductive coinductive opaque axiom example irreducible_def`), after any doc
-  comment, `@[…]` attributes and modifiers (`LeanDecl.modifiers`: `private protected public
-  noncomputable unsafe partial nonrec meta scoped local`):
-  `kind := "declaration"`; an unnamed instance is named `instance <signature>`, `example`
-  `example`. Declarations inside `mutual … end` are listed too (the server lists none);
-* nesting depth = the number of open namespaces and sections.
+The scanner finds the same items as `handleDocumentSymbol` of the server, so the kinds (and thus the
+glyphs) agree with the answer of the engine:
 
-A command is recognised only as the first token of a line (after comments, doc comments,
-attributes and modifiers). Other commands (`open`, `variable`, `#check`, `set_option`, … at column
-0, `/-! … -/`) end the previous declaration. Comments (nested block comments), doc comments,
-strings (`"…"`, `s!"…"`, raw `r#"…"#`) and character literals are skipped, also across lines.
+* `namespace A.B` … `end A.B` gives `kind := "namespace"` and the name `A.B`. `section Foo` gives
+  the same kind, because Lean reports a named section as a namespace symbol. An anonymous `section`
+  gives the name `<section>` and `kind := "section"`. `end` closes as many name components as it
+  names (one if it has no name), and closes a `mutual` block.
+* Declarations give `kind := "declaration"`. The keywords are `Ideil.Lang.LeanDecl.declKeywords`:
+  `def theorem lemma abbrev instance structure class (inductive)` and
+  `inductive coinductive opaque axiom example irreducible_def`. They can come after a doc comment,
+  `@[…]` attributes and modifiers (`LeanDecl.modifiers`:
+  `private protected public noncomputable unsafe partial nonrec meta scoped local`).
+* An unnamed instance has the name `instance <signature>`, and an `example` has the name `example`.
+  The scanner also lists declarations inside `mutual … end` (the server lists none).
+* The nesting depth is the number of open namespaces and sections.
 
-A declaration's range runs from its doc comment / first attribute / modifier to the end of its
-last token before the next command; a namespace's to the end of its `end` (or the end of the
-file). Columns are codepoints, as in the buffer.
+The scanner finds a command only as the first token of a line (after comments, doc comments,
+attributes and modifiers). Other commands end the previous declaration: `open`, `variable`,
+`#check`, `set_option` and other commands at column 0, and `/-! … -/`. The scanner skips these
+items, also across lines:
 
-Speed: one pass over the UTF-8 bytes of every line (no `Array Char`, no spans); strings are
-built only for the first word of a line and for names.
+* comments (nested block comments) and doc comments;
+* strings (`"…"`, `s!"…"`, raw `r#"…"#`);
+* character literals.
+
+The range of a declaration goes from its doc comment, first attribute or modifier to the end of its
+last token before the next command. The range of a namespace goes to the end of its `end`, or to the
+end of the file. Columns are codepoints, as in the buffer.
+
+Speed: the scanner makes one pass over the UTF-8 bytes of each line (no `Array Char`, no spans). It
+builds strings only for the first word of a line and for names.
 
 ## References
 
@@ -55,7 +61,7 @@ namespace Outline
 
 namespace LeanScan
 
-/-- The byte at index `i` of `s`'s UTF-8 encoding; 0 past the end. -/
+/-- The byte at index `i` of the UTF-8 encoding of `s`, or 0 past the end. -/
 @[inline] def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
@@ -70,22 +76,22 @@ def charAt (s : String) (i : Nat) : Char × Nat :=
   else (Char.ofNat (((b0 &&& 0x07).toNat <<< 18) ||| (cont 1 <<< 12) ||| (cont 2 <<< 6) |||
     cont 3), 4)
 
-/-- Codepoint column of byte `b` in `s`. -/
+/-- The codepoint column of byte `b` in `s`. -/
 def cpCol (s : String) (b : Nat) : Nat := Id.run do
   let mut n := 0
   for i in [0:min b s.utf8ByteSize] do
     if (byteAt s i) &&& 0xC0 != 0x80 then n := n + 1
   return n
 
-/-- Whether byte `b` is a space, a tab or a carriage return. -/
+/-- Byte `b` is a space, a tab or a carriage return. -/
 @[inline] def isWsB (b : UInt8) : Bool := b == 32 || b == 9 || b == 13
 
-/-- Whether ASCII byte `b` can continue an identifier (letters, digits, `_`, `'`, `!`, `?`). -/
+/-- ASCII byte `b` can continue an identifier (letters, digits, `_`, `'`, `!`, `?`). -/
 @[inline] def isAsciiIdRest (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || (b ≥ 48 && b ≤ 57) || b == 95 || b == 39 ||
   b == 33 || b == 63
 
-/-- Whether ASCII byte `b` can start an identifier (letters, `_`). -/
+/-- ASCII byte `b` can start an identifier (letters, `_`). -/
 @[inline] def isAsciiIdFirst (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || b == 95
 
@@ -95,7 +101,7 @@ def idStartAt (s : String) (i : Nat) : Bool :=
   if b < 0x80 then isAsciiIdFirst b
   else let (c, _) := charAt s i; c == '«' || Ideil.Lang.Lex.isIdFirst c
 
-/-- End of one name component at `i` (`«…»` or `isIdFirst isIdRest*`). -/
+/-- The end of one name component at `i` (`«…»` or `isIdFirst isIdRest*`). -/
 def compEnd (s : String) (i : Nat) : Nat := Id.run do
   let n := s.utf8ByteSize
   let (c, l) := charAt s i
@@ -116,7 +122,7 @@ def compEnd (s : String) (i : Nat) : Nat := Id.run do
       if Ideil.Lang.Lex.isIdRest d then j := j + k else return j
   return j
 
-/-- End of a dotted name at `i` and its number of components. -/
+/-- The end of a dotted name at `i`, and its number of components. -/
 def nameEnd (s : String) (i : Nat) : Nat × Nat := Id.run do
   let mut e := compEnd s i
   let mut k := 1
@@ -134,7 +140,8 @@ def skipWs (s : String) (i : Nat) : Nat := Id.run do
 /-- The bytes `[a, b)` of `s` as a string (`a`, `b` at character boundaries). -/
 def extract (s : String) (a b : Nat) : String := String.Pos.Raw.extract s ⟨a⟩ ⟨b⟩
 
-/-- The ASCII word at `i` (letters, digits, `_`), at most 24 bytes; `""` otherwise. -/
+/-- The ASCII word at `i` (letters, digits, `_`), at most 24 bytes. If there is no such word, the
+value is `""`. -/
 def wordAt (s : String) (i : Nat) : String × Nat := Id.run do
   if !isAsciiIdFirst (byteAt s i) then return ("", i)
   let mut j := i + 1
@@ -143,14 +150,14 @@ def wordAt (s : String) (i : Nat) : String × Nat := Id.run do
   if byteAt s j ≥ 0x80 || j - i > 24 then return ("", compEnd s i)
   return (extract s i j, j)
 
-/-- Commands that end the previous declaration (only at column 0: inside a proof `open … in`
-and `set_option … in` are tactics). -/
+/-- Commands that end the previous declaration. This is so only at column 0, because inside a proof
+`open … in` and `set_option … in` are tactics. -/
 def otherCommands : Array String := #["open", "export", "universe", "variable", "import",
   "prelude", "set_option", "attribute", "macro", "macro_rules", "syntax", "notation", "infix",
   "infixl", "infixr", "prefix", "postfix", "elab", "elab_rules", "declare_syntax_cat",
   "initialize", "builtin_initialize", "include", "omit", "add_decl_doc", "run_cmd", "alias"]
 
-/-- Lexer mode carried across lines. -/
+/-- The lexer mode that the scanner carries across lines. -/
 inductive Mode where
   /-- Code. -/
   | normal
@@ -158,29 +165,29 @@ inductive Mode where
   | block (depth : Nat)
   /-- Inside a string literal. -/
   | str
-  /-- Inside a raw string literal opened with `hashes` `#`s. -/
+  /-- Inside a raw string literal opened with `hashes` `#` characters. -/
   | raw (hashes : Nat)
 deriving BEq, Inhabited
 
-/-- An open namespace / section (`idx`: its symbol) or `mutual` block (`idx = none`) and the
-number of name components `end` has to close. -/
+/-- An open namespace or section (`idx` is its symbol), or a `mutual` block (`idx = none`). It also
+has the number of name components that `end` must close. -/
 structure Entry where
-  /-- The index of the namespace's or section's symbol; `none` for `mutual`. -/
+  /-- The index of the symbol of the namespace or section, or `none` for `mutual`. -/
   idx : Option Nat
-  /-- The name components `end` has to close. -/
+  /-- The name components that `end` must close. -/
   comps : Nat
 deriving Inhabited
 
-/-- A raw-string opener `r"` / `r#…#"` at `i`: its number of hashes. -/
+/-- A raw-string opener `r"` or `r#…#"` at `i`: its number of hashes. -/
 def rawOpen? (s : String) (i : Nat) : Option Nat := Id.run do
   if byteAt s i != 114 then return none
   let mut j := i + 1
   while byteAt s j == 35 do j := j + 1
   if byteAt s j == 34 then return some (j - i - 1) else return none
 
-/-- Skips plain code from `i` (identifiers, numbers, symbols, blanks) up to the next byte that
-may change the lexer mode: `"`, a comment opener, a `'` outside an identifier, a raw-string opener.
-Non-ASCII bytes count as identifier characters. -/
+/-- Skips plain code from `i` (identifiers, numbers, symbols, blanks). It stops at the next byte
+that can change the lexer mode. That byte is `"`, a comment opener, a `'` outside an identifier, or
+a raw-string opener. Non-ASCII bytes count as identifier characters. -/
 partial def skipPlain (s : String) (n i : Nat) (inId : Bool) : Nat :=
   if i ≥ n then n else
   let b := byteAt s i
@@ -191,7 +198,8 @@ partial def skipPlain (s : String) (n i : Nat) (inId : Bool) : Nat :=
   else if b == 34 || ((b == 45 || b == 47) && byteAt s (i + 1) == 45) then i
   else skipPlain s n (i + 1) false
 
-/-- Block comment text from `i` at nesting `d`: the end and the depth left (0 = closed). -/
+/-- Block comment text from `i` at nesting depth `d`: the end, and the depth that is left (0 means
+closed). -/
 partial def scanBlock (s : String) (n i d : Nat) : Nat × Nat :=
   if i ≥ n || d == 0 then (min i n, d) else
   let b := byteAt s i
@@ -199,7 +207,7 @@ partial def scanBlock (s : String) (n i d : Nat) : Nat × Nat :=
   else if b == 45 && byteAt s (i + 1) == 47 then scanBlock s n (i + 2) (d - 1)
   else scanBlock s n (i + 1) d
 
-/-- String text from `i`: the end and whether the closing `"` was found. -/
+/-- String text from `i`: the end, and `true` if the scanner found the closing `"`. -/
 partial def scanStr (s : String) (n i : Nat) : Nat × Bool :=
   if i ≥ n then (n, false) else
   let b := byteAt s i
@@ -207,7 +215,7 @@ partial def scanStr (s : String) (n i : Nat) : Nat × Bool :=
   else if b == 34 then (i + 1, true)
   else scanStr s n (i + 1)
 
-/-- Raw string text from `i`: the end and whether `"` + `h` hashes closed it. -/
+/-- Raw string text from `i`: the end, and `true` if `"` and `h` hashes closed it. -/
 partial def scanRaw (s : String) (n i h : Nat) : Nat × Bool :=
   if i ≥ n then (n, false) else
   if byteAt s i == 34 then
@@ -218,8 +226,8 @@ partial def scanRaw (s : String) (n i h : Nat) : Nat × Bool :=
     if k == h then (i + 1 + h, true) else scanRaw s n (i + 1) h
   else scanRaw s n (i + 1) h
 
-/-- The rest of a line from `i` in mode `m`: the mode at its end and the end of its last code
-token (`0`: none). One tail-recursive pass (no state allocated per byte). -/
+/-- The rest of a line from `i` in mode `m`: the mode at its end, and the end of its last code token
+(`0` if there is none). This is one tail-recursive pass, which allocates no state for each byte. -/
 partial def scanRest (s : String) (n i : Nat) (m : Mode) (sig : Nat) : Mode × Nat :=
   if i ≥ n then (m, sig) else
   match m with
@@ -256,7 +264,7 @@ partial def scanRest (s : String) (n i : Nat) (m : Mode) (sig : Nat) : Mode × N
         let j := if j == i then i + 1 else j
         scanRest s n j m j
 
-/-- `b` moved back over trailing blanks. -/
+/-- `b` moved back over the blanks at the end. -/
 def trimBack (s : String) (b : Nat) : Nat := Id.run do
   let mut j := b
   while j > 0 && isWsB (byteAt s (j - 1)) do j := j - 1
@@ -452,19 +460,24 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
     if let some x := en.idx then out := out.modify x fun y => { y with range := (y.range.1, eof) }
   return out
 
-/-! ### Merging with the engine's outline -/
+/-! ### Merge with the outline of the engine -/
 
-/-- The engine's outline `eng` plus the declarations only the scanner found in `syn`
-(`leanSymbols` of the current text). Lean's server lists nothing inside `mutual … end` and not
-Mathlib's `lemma`, so without this those rows would vanish when the answer arrives.
+/-- The outline `eng` of the engine, and the declarations that only the scanner found in `syn`
+(`leanSymbols` of the current text). The Lean server lists nothing inside `mutual … end`, and does
+not list the `lemma` of Mathlib. Without this merge, those rows would go away when the answer
+arrives.
 
-A scanner declaration counts as listed when an engine declaration has its name line (`selection`
-start line), or its name and start line. With `byLine := false` (the answer is for an older text,
-so lines may have moved) it counts as listed when an engine declaration has its name.
-Added rows go in source order: a merge of two position-sorted lists, the engine's preorder and
-the scanner's. Each gets depth one more than the innermost engine namespace / section that
-contains it (0 outside all). Scanner namespaces and sections are never added: the server lists
-all of them, and adding them would duplicate the `end B` after `namespace A.B` case. -/
+A declaration of the scanner counts as listed when a declaration of the engine has its name line
+(`selection` start line), or its name and start line. With `byLine := false`, the answer is for an
+older text, so it is possible that lines moved. Then the declaration counts as listed when a
+declaration of the engine has its name.
+
+The added rows go in source order, as a merge of two lists sorted by position: the preorder of the
+engine and the rows of the scanner. Each added row gets a depth one more than the innermost
+namespace or section of the engine that contains it (0 outside all).
+
+The merge never adds namespaces and sections of the scanner. The server lists all of them, and an
+added copy would duplicate the case of `end B` after `namespace A.B`. -/
 def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbol := Id.run do
   let decls := eng.filter (·.kind == "declaration")
   let listed (x : UISymbol) : Bool := decls.any fun e =>
@@ -491,10 +504,14 @@ def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbo
     out := out.push { x with depth := depthOf x }
   return out
 
-/-- Engine rows `eng` answered for an older text, checked against the current
-`lines` and its scan `syn`: a row whose name still stands at its `selection` start is kept; else
-it takes the position of the scanner row of the same name and kind; else it is dropped (the
-declaration was deleted or undone). The scanner's own declarations are then merged in. -/
+/-- Rows `eng` of the engine that answer an older text, compared with the current `lines` and its
+scan `syn`:
+
+* A row whose name is still at its `selection` start stays.
+* Otherwise, the row takes the position of the scanner row with the same name and kind.
+* Otherwise, the row is removed, because the declaration was deleted or undone.
+
+Then the declarations of the scanner itself are merged in. -/
 def reanchorLean (eng syn : Array UISymbol) (lines : Array String) : Array UISymbol :=
   let short (n : String) : String :=
     let n := ((n.splitOn ".").getLast?.getD n)

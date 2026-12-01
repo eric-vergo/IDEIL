@@ -31,30 +31,35 @@ import Ideil.UI.PxDiff
 import Ideil.UI.PxThemeSample
 
 /-!
-# Pixel chrome: the status bar and the frame's chrome
+# Pixel chrome: the status bar and the chrome of the frame
 
-The GUI's chrome drawn with the pixel primitives (`ChromeOp`, window points) instead of cells
-(`docs/design/pixel-chrome.md`). Here: the **status bar**, VS Code's 22 point band at
-the window's bottom (`PxLayout.status`), its text in the UI font at 12 points, the branch /
-problem glyphs as Codicons. The reducer keeps its status row (`Layout.status`, the last row): the
-band shows it. Its content is `View.statusText`, cut into pieces at the item separators (`pieces`:
-`|` and runs of two or more spaces).
+The chrome of the GUI, drawn with the pixel primitives (`ChromeOp`, window points) instead of cells
+(`docs/design/pixel-chrome.md`). This module has the **status bar**. It is the 22 point band of VS
+Code at the bottom of the window (`PxLayout.status`). Its text is in the UI font at 12 points, and
+the branch and problem glyphs are Codicons.
 
-Two placements (`Placement`):
-- `cells`: each piece starts where its first cell is (`col × cell width`), so every item keeps
-  its cell span as its hit target and the cell-based scripts and tests click the same items; the
-  text is the UI font's, narrower than the cells.
-- `packed` (the GUI's): pieces laid out from their measured widths with VS Code's paddings.
+The reducer keeps its status row (`Layout.status`, the last row), and the band shows it. Its content
+is `View.statusText`, cut into pieces at the item separators (`pieces`: `|` and runs of two or more
+spaces).
 
-`hitCol` maps a point of the band to the cell column `RunChrome.statusHit` reads, so a click in
-points and a click in cells reach the same item. The ops come from `ops` (the GUI shell puts them
-in `Screen.chrome` each frame); nothing here runs in the terminal (`State.pxGeom = none`).
+There are two placements (`Placement`):
+
+- `cells`: each piece starts where its first cell is (`col × cell width`). Thus each item keeps its
+  cell span as its hit target, and the scripts and tests that use cells click the same items. The
+  text is in the UI font, which is narrower than the cells.
+- `packed` (the placement of the GUI): the pieces are laid out from their measured widths, with the
+  paddings of VS Code.
+
+`hitCol` maps a point of the band to the cell column that `RunChrome.statusHit` reads. Thus a click
+in points and a click in cells go to the same item. The ops come from `ops`, and the GUI shell puts
+them in `Screen.chrome` for each frame. Nothing in this module runs in the terminal
+(`State.pxGeom = none`).
 
 ## Main definitions
 
 * `segments`, `hitCol`, `statusOps`, `statusCol?`: the status bar.
-* `ops`, `overlayOps`: every painter's ops of a frame, under and over the overlays.
-* `overlayRects`: the overlays' boxes, where a native web view gets a hole.
+* `ops`, `overlayOps`: the ops of all painters of a frame, under and over the overlays.
+* `overlayRects`: the boxes of the overlays, where a native web view gets a hole.
 * `cursor?`, `caretOps`: the caret of a pixel input.
 -/
 
@@ -65,33 +70,35 @@ open Ideil.Term
 /-- Pixel placement of the status pieces. -/
 inductive Placement
   /-- Each piece starts at its first cell (`col × cell width`), so an item keeps its cell span as
-  its hit target; the text is the UI font's. -/
+  its hit target. The text is in the UI font. -/
   | cells
-  /-- Pieces laid out from their measured widths with VS Code's paddings (the GUI's). -/
+  /-- The pieces are laid out from their measured widths, with the paddings of VS Code (the
+  placement of the GUI). -/
   | packed
 deriving Repr, BEq, Inhabited
 
-/-- VS Code's status bar metrics (points): text 12, icons 14 (stand-ins for its 16 px codicons
-at the narrower cell placement), item padding 5, the first item 8 from the edge. -/
+/-- The status bar metrics of VS Code, in points. The text is 12, and icons are 14. The icons stand
+in for its 16 px codicons at the narrower cell placement. The item padding is 5, and the first item
+is 8 from the edge. -/
 def statusFont : Nat := 12
-/-- The size of a status bar codicon in the cell placement (points), VS Code's 16 px icon
-narrowed. -/
+/-- The size of a status bar codicon in the cell placement (points). This is the 16 px icon of VS
+Code, made narrower. -/
 def statusIcon : Nat := 14
-/-- The padding on each side of a status bar item (points), VS Code's 5. -/
+/-- The padding on each side of a status bar item (points), 5 as in VS Code. -/
 def itemPad : Nat := 5
 
-/-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
-own) and at runs of two or more spaces; single spaces stay inside a piece. -/
+/-- The pieces of the status text: `(first cell column, cell width, text)`. The text is cut at `|`
+(a piece of its own) and at runs of two or more spaces. Single spaces stay inside a piece. -/
 def pieces (t : String) : Array (Nat × Nat × String) := statusPieces t
 
-/-- The Codicon standing for a status glyph (`⑂` branch, `⊗` errors, `⚠` warnings). -/
+/-- The Codicon that stands for a status glyph (`⑂` branch, `⊗` errors, `⚠` warnings). -/
 def iconOf : Char → Option Nat
   | '⑂' => some Codicon.gitBranch
   | '⊗' => some Codicon.error
   | '⚠' => some Codicon.warning
   | _ => none
 
-/-- A piece split into text runs and icons (`none` when the icons are unavailable). -/
+/-- A piece split into text runs and icons (`none` when the icons are not available). -/
 def runs (m : UiMetrics) (t : String) : Array (Sum String Nat) := Id.run do
   let mut out : Array (Sum String Nat) := #[]
   let mut cur := ""
@@ -109,48 +116,52 @@ def runs (m : UiMetrics) (t : String) : Array (Sum String Nat) := Id.run do
   if !cur.isEmpty then out := out.push (.inl cur)
   return out
 
-/-- VS Code's status bar codicons (16, the codicon font size) in the packed placement.
--/
+/-- The status bar codicons of VS Code (16, the codicon font size) in the packed placement. -/
 def packedIcon : Nat := 16
-/-- The floating status bar's side padding (`padding-left: spacing.size120`), an item's
-label margin (3 each side) and padding (5 each side). -/
+/-- The side padding of the floating status bar (`padding-left: spacing.size120`). Also, the label
+margin of an item (3 on each side) and its padding (5 on each side). -/
 def sidePad : Nat := 12
-/-- The margin on each side of a status bar item's label (points), VS Code's 3. -/
+/-- The margin on each side of the label of a status bar item (points), 3 as in VS Code. -/
 def labelMargin : Nat := 3
 
-/-- Width of a piece in points (icons `icon` wide). -/
+/-- The width of a piece in points (icons are `icon` wide). -/
 def pieceWidth (m : UiMetrics) (t : String) (icon : Nat := statusIcon) : Nat :=
   (runs m t).foldl (init := 0) fun acc r => acc + match r with
     | .inl s => m.widthPt statusFont 400 s
     | .inr _ => icon
 
-/-- The packed placement's groups: the pieces before the `Ln` item on the left (product,
-branch, problems, file), the rest on the right (VS Code's left / right status groups); the `|`
-separators are dropped. -/
+/-- The groups of the packed placement, as the left and right status groups of VS Code. The pieces
+before the `Ln` item go on the left (product, branch, problems, file). The other pieces go on the
+right. The `|` separators are removed. -/
 def groups (ps : Array (Nat × Nat × String)) :
     Array (Nat × Nat × String) × Array (Nat × Nat × String) :=
   let ps := ps.filter (·.2.2 != "|")
   let i := (ps.findIdx? (·.2.2.startsWith "Ln ")).getD ps.size
   (ps.extract 0 i, ps.extract i ps.size)
 
-/-- A placed piece: its cell column and width (the cell rules' item), its text, its rectangle in
-the band (`x`, `w`: the hit target), and the room its drawing may take (`room`). -/
+/-- A placed piece. It has these values:
+
+* its cell column and width (the item of the cell rules);
+* its text;
+* its rectangle in the band (`x`, `w`: the hit target);
+* the width that it can use to draw (`room`). -/
 structure Seg where
-  /-- The piece's first cell column. -/
+  /-- The first cell column of the piece. -/
   col : Nat
-  /-- The piece's width in cells. -/
+  /-- The width of the piece in cells. -/
   cells : Nat
-  /-- The piece's text. -/
+  /-- The text of the piece. -/
   text : String
-  /-- The left edge of the piece's hit target in the band (points). -/
+  /-- The left edge of the hit target of the piece in the band (points). -/
   x : Nat
-  /-- The width of the piece's hit target (points). -/
+  /-- The width of the hit target of the piece (points). -/
   w : Nat
-  /-- The width the piece's drawing may take (points). -/
+  /-- The width that the piece can use to draw (points). -/
   room : Nat
 deriving Repr, BEq, Inhabited
 
-/-- The status bar's pieces placed in the band `band` (cell width `cellW` hundredths of a point). -/
+/-- The pieces of the status bar placed in the band `band`. The cell width `cellW` is in hundredths
+of a point. -/
 def segments (m : UiMetrics) (t : String) (band : PxRect) (cellW : Nat) (pl : Placement := .cells) :
     Array Seg := Id.run do
   let ps := pieces t
@@ -184,16 +195,17 @@ def segments (m : UiMetrics) (t : String) (band : PxRect) (cellW : Nat) (pl : Pl
       rx := rx + ws[i]! + 2 * labelMargin
   return out
 
-/-- The cell column a point of the band stands for (`none`: between the items): the column under
-`x` with `cells` placement, the item's first column with `packed`. -/
+/-- The cell column that a point of the band stands for (`none`: between the items). With the
+`cells` placement, this is the column under `x`. With `packed`, it is the first column of the item.
+-/
 def hitCol (segs : Array Seg) (pl : Placement) (cellW : Nat) (bandX x : Nat) : Option Nat :=
   (segs.find? fun g => g.x ≤ x && x < g.x + g.w).map fun g =>
     match pl with
     | .cells => min (g.col + g.cells - 1) ((x - min x bandX) * 100 / max cellW 1)
     | .packed => g.col
 
-/-- The ops of one piece: text runs and icons from `x`, vertically centred in `band`, clipped to its
-room when it does not fit. -/
+/-- The ops of one piece: text runs and icons from `x`, vertically centered in `band`. When they do
+not fit, they are clipped to the room of the piece. -/
 def segOps (m : UiMetrics) (g : Seg) (band : PxRect) (fg : Color) (pl : Placement)
     (hoverBg : Option Color := none) : Array ChromeOp := Id.run do
   let icon := if pl == .packed then packedIcon else statusIcon
@@ -218,11 +230,11 @@ def segOps (m : UiMetrics) (g : Seg) (band : PxRect) (fg : Color) (pl : Placemen
   if !fits then out := out.push .unclip
   return out
 
-/-- The placement the GUI uses: `packed`, VS Code's item groups. -/
+/-- The placement that the GUI uses: `packed`, the item groups of VS Code. -/
 def placement : Placement := .packed
 
-/-- The status bar as pixel chrome: the band's background, the slack strip above it (the message
-row's background), the pieces. Empty without `State.pxGeom`. -/
+/-- The status bar as pixel chrome: the background of the band, the strip above it (the background
+of the message row) and the pieces. Empty without `State.pxGeom`. -/
 def statusOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if l.status.isEmpty then return #[]
@@ -251,9 +263,10 @@ def statusCol? (s : State) (x y : Nat) (l : Layout := layout s) : Option Nat := 
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement
     p.geom.cellW p.statusItems.x x
 
-/-- Every pixel chrome op of the frame below the overlays, bottom to top: each painter's ops
-(Welcome, theme editor, gutter, web toolbar, title bar, trust banner, side bar, tabs, infoview,
-breadcrumbs, panel, image and diff chrome, scrollbars) and the status bar. -/
+/-- Each pixel chrome op of the frame below the overlays, from bottom to top. First come the ops of
+each painter, then the status bar. The painters are Welcome, the theme editor, the gutter, the web
+toolbar, the title bar, the trust banner, the side bar, the tabs, the infoview, the breadcrumbs, the
+panel, the image and diff chrome, and the scrollbars. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
     PxGutter.ops s l ++ PxLibrary.ops s l ++
@@ -264,30 +277,30 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     PxDiff.ops s l ++
   PxScroll.ops s l ++ statusOps s l
 
-/-- The pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native
-web view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
+/-- The boxes of the pixel overlays (find widget, toast, quick pick, menus, dialog). A native web
+view gets a hole there (`Backend.webViewHoles`), so a page never hides an overlay. -/
 def overlayRects (s : State) (l : Layout := layout s) : Array PxRect :=
   ((PxFind.frame? s l).bind (·.2.get? .box)).toArray ++ (PxDialog.toasts s l).map (·.box) ++
   (PxPick.geo? s l).toArray.map (·.box) ++ (PxMenu.boxes s l).map (·.box) ++
     (PxDialog.geo? s l).toArray.map (·.box) ++
   PxHover.boxes s l ++ ((PxHelp.frame? s l).bind (·.2.get? .box)).toArray
 
-/-- The overlays in pixels, over everything else: hovers, the find widget, the toasts, the quick
-pick, the context menus, the dialog, the key reference. -/
+/-- The overlays in pixels, over all other items: hovers, the find widget, the toasts, the quick
+pick, the context menus, the dialog and the key reference. -/
 def overlayOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxHover.ops s l ++ ((PxFind.frame? s l).map fun (vm, hs) => PxFind.ops vm s hs).getD #[] ++
   PxDialog.toastOps s l ++ PxPick.ops s l ++ PxMenu.ops s l ++ PxDialog.dialogOps s l ++
   ((PxHelp.frame? s l).map fun (vm, hs) => PxHelp.ops vm s hs).getD #[]
 
-/-- The text cursor of a pixel input (the quick pick's, the tree's inline name input, the find
-widget's field), if one has it. -/
+/-- The text cursor of a pixel input (of the quick pick, the inline name input of the tree, or the
+field of the find widget), if one has it. -/
 def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
   ((PxPick.cursor? s l).orElse fun _ => PxSide.inputCursor? s l).orElse fun _ =>
     (PxFind.frame? s l).bind fun (vm, hs) => PxFind.cursor? vm s hs
 
-/-- A UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
-editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point
-(whose 18 point box it is centred in). -/
+/-- The caret of a UI input. It is 1 point wide, as in the browser, in `input.foreground` (the caret
+of the editor stays 2: `editor.cursorWidth`). It is as high as the line box of 13 points. It is at
+the point of `cursor?`, centered in the box of 18 points of that point. -/
 def caretOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match cursor? s l with
   | some (x, y) =>

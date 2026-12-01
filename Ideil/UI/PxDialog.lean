@@ -10,63 +10,76 @@ import Ideil.UI.Codicon
 
 `docs/design/chrome.md`, "Dialogs" and "Messages".
 
-**Dialogs** (VS Code's custom dialog box): 480 points wide, centred, a third down the window;
-`editorWidget.background`, the widget border and shadow, `cornerRadius.large` 8; a 32 point icon
-(warning in `notificationsWarningIcon.foreground` when a button discards, else info), the title
-bold 13, the body 13, the buttons at the bottom right (26 high, at least 80 wide, 8 apart): the
-selected one `button.background` with the focus border, the others the secondary button. Each
-button stands for its cell (`Dialog.buttonCells`).
+**Dialogs** follow the custom dialog box of VS Code:
 
-The body is laid out by measured width (`bodyLines`), never cut: each line is wrapped between
-words, a word wider than a line between its characters (VS Code's dialog text,
-`word-wrap: break-word`), and a wrapped line keeps its indent. The rows of a table
-(`Dialog.stops`, Verify This Build's groups) are cut into cells drawn at measured columns, so they
-line up in the proportional font, and their last cell wraps within its column. The box grows with
-the body up to the window's height less `margin` above and below (VS Code's dialog grows with its
-message); a body taller than that shows as many lines as fit, scrolls with the wheel
-(`Dialog.scroll`, clamped to `scrollMax`) and draws a slider at its right edge.
+* The box is 480 points wide, centered, a third of the way down the window.
+* It has `editorWidget.background`, the widget border and shadow, and `cornerRadius.large` 8.
+* It has a 32 point icon. This is a warning in `notificationsWarningIcon.foreground` when a button
+  discards, and otherwise info.
+* The title is bold 13, and the body is 13.
+* The buttons are at the bottom right (26 high, at least 80 wide, 8 apart). The selected button has
+  `button.background` with the focus border. The other buttons are secondary buttons.
 
-**Messages**: the reducer's message line (`State.message`) becomes a notification toast at the
-bottom right (VS Code's toasts: 450 wide, 7 in from the right above the status bar,
-`notifications.background`, its border, radius 8, the shadow): the severity icon and the text,
-wrapped onto as many lines as fit above the status bar; a message that needs more is shown in its
-short form when it has one (`State.shortOf?`, its qualification first), else ends with `…`, and
-the toast's hover shows it whole. The message row has no band; a diagnostic at the cursor is
-not repeated there (the error lens and the Problems panel show it, as in VS Code).
+Each button stands for its cell (`Dialog.buttonCells`).
+
+The body is laid out by measured width (`bodyLines`), and never cut. Each line wraps between words,
+and a word wider than a line wraps between its characters (the dialog text of VS Code,
+`word-wrap: break-word`). A wrapped line keeps its indent.
+
+The rows of a table (`Dialog.stops`, the groups of Verify This Build) are cut into cells drawn at
+measured columns. Thus they line up in the proportional font. The last cell of a row wraps inside
+its column.
+
+The box grows with the body, up to the height of the window less `margin` above and below, as the
+dialog of VS Code grows with its message. A body that is taller than that shows as many lines as
+fit. It scrolls with the wheel (`Dialog.scroll`, clamped to `scrollMax`), and draws a slider at its
+right edge.
+
+**Messages**: the message line of the reducer (`State.message`) becomes a notification toast at the
+bottom right. It follows the toasts of VS Code: 450 wide, 7 in from the right above the status bar,
+`notifications.background`, its border, radius 8 and the shadow.
+
+* The toast shows the severity icon and the text, wrapped onto as many lines as fit above the status
+  bar.
+* A message that is longer is shown in its short form when it has one (`State.shortOf?`, its
+  qualification first). Otherwise it ends with `…`. The hover of the toast shows the whole message.
+
+The message row has no band. A diagnostic at the cursor does not show again there, because the error
+lens and the Problems panel show it, as in VS Code.
 -/
 
 namespace Ideil.UI.PxDialog
 
 open Ideil.Term
 
-/-- The dialog and toast text size (points). -/
+/-- The text size of the dialog and the toast (points). -/
 def font : Nat := 13
 
-/-- A soft shadow (`ChromeOp.shadow`): VS Code 1.145's `--vscode-shadow-xl` (`0 0 20px`
-black at 15 %) by default, `--vscode-shadow-lg` (`0 0 12px`, 14 %) for `blur` 12. -/
+/-- A soft shadow (`ChromeOp.shadow`). By default this is `--vscode-shadow-xl` of VS Code 1.145
+(`0 0 20px` black at 15 %). For `blur` 12, it is `--vscode-shadow-lg` (`0 0 12px`, 14 %). -/
 def shadowOps (_s : State) (b : PxRect) (r : Nat) (blur : Nat := 20) : Array ChromeOp :=
   #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) r blur (if blur ≥ 20 then 38 else 36)]
 
-/-- A body line's height, in points. -/
+/-- The height of a body line, in points. -/
 def lineH : Nat := 18
 
 /-- The room between two cells of a table row (`Dialog.stops`), in points. -/
 def colGap : Nat := 12
 
-/-- The room the box keeps from the window's top and bottom edges, in points. -/
+/-- The room that the box keeps from the top and bottom edges of the window, in points. -/
 def margin : Nat := 20
 
-/-- The box's height without its body: the top padding, the title, the room above the buttons,
-the buttons and the bottom padding, in points. -/
+/-- The height of the box without its body, in points: the top padding, the title, the room above
+the buttons, the buttons and the bottom padding. -/
 def chromeH : Nat := 20 + 18 + 20 + 26 + 20
 
-/-- The narrowest a table's last column is laid out, in points (a narrower one would wrap a word
-per line). -/
+/-- The smallest width of the last column of a table, in points. A narrower column will wrap each
+word onto its own line. -/
 def minCol : Nat := 60
 
-/-- `t` as lines of at most `w` points in the dialog's font: broken between words, a word wider
-than `w` between its characters (VS Code's dialog text: `word-wrap: break-word`), each piece at
-least one character. An empty `t` is one empty line. -/
+/-- `t` as lines of at most `w` points in the font of the dialog. The lines break between words, and
+a word wider than `w` breaks between its characters (the dialog text of VS Code,
+`word-wrap: break-word`). Each piece has at least one character. An empty `t` is one empty line. -/
 def wrapPt (m : UiMetrics) (t : String) (w : Nat) : Array String := Id.run do
   let fits (x : String) : Bool := m.widthPt font 400 x ≤ w
   let mut out : Array String := #[]
@@ -88,13 +101,13 @@ def wrapPt (m : UiMetrics) (t : String) (w : Nat) : Array String := Id.run do
     cur := String.ofList rest
   return out.push cur
 
-/-- One line of the body as drawn: its pieces, each at an offset in points from the body's left
-edge. -/
+/-- One line of the body as drawn: its pieces, each at an offset in points from the left edge of the
+body. -/
 abbrev VLine := Array (Nat × String)
 
-/-- The cells of `l` at the character columns `stops` when it is a row of the table
-(`Dialog.stops`: it reaches past the last stop, with a blank just before each stop and none at
-it), each without its padding; `none` otherwise. -/
+/-- The cells of `l` at the character columns `stops`, each without its padding, when `l` is a row
+of the table. A row of the table (`Dialog.stops`) goes past the last stop, and has a blank
+immediately before each stop and none at the stop. Otherwise, the value is `none`. -/
 def rowCells? (stops : Array Nat) (l : String) : Option (Array String) := do
   let last ← stops.back?
   let cs := l.toList.toArray
@@ -104,10 +117,12 @@ def rowCells? (stops : Array Nat) (l : String) : Option (Array String) := do
   return (Array.range (bounds.size - 1)).map fun i =>
     (String.ofList (cs.extract bounds[i]! bounds[i + 1]!).toList).trimAsciiEnd.toString
 
-/-- The body of `d` laid out in `tw` points, line by line as drawn: every line wrapped
-(`wrapPt`), its leading blanks kept as an indent of every piece; a row of the table
-(`rowCells?`) cut into cells, each drawn at its column (each column as wide as its widest cell in
-any row, `colGap` apart), the last cell wrapped within its column (at least `minCol` wide). -/
+/-- The body of `d` laid out in `tw` points, line by line as drawn:
+
+* Each line wraps (`wrapPt`), and its first blanks stay as an indent of each piece.
+* A row of the table (`rowCells?`) is cut into cells, each drawn at its column. Each column is as
+  wide as its widest cell in any row, and columns are `colGap` apart.
+* The last cell wraps inside its column, which is at least `minCol` wide. -/
 def bodyLines (m : UiMetrics) (d : Dialog) (tw : Nat) : Array VLine := Id.run do
   let rows := d.body.map (rowCells? d.stops)
   let n := d.stops.size
@@ -134,18 +149,18 @@ def bodyLines (m : UiMetrics) (d : Dialog) (tw : Nat) : Array VLine := Id.run do
         out := out.push #[(ind, piece)]
   return out
 
-/-- The open dialog's box and its buttons' boxes (with their indices), and its body as laid out
-(`bodyLines`) with the lines shown. -/
+/-- The box of the open dialog and the boxes of its buttons (with their indices). Also, its body as
+laid out (`bodyLines`) and the lines that are shown. -/
 structure Geo where
   /-- The open dialog. -/
   d : Dialog
-  /-- The dialog's box in cells. -/
+  /-- The box of the dialog in cells. -/
   cells : Rect
-  /-- The dialog's box in points. -/
+  /-- The box of the dialog in points. -/
   box : PxRect
-  /-- Each button's index into the dialog's buttons with its box in points. -/
+  /-- The index of each button in the buttons of the dialog, with its box in points. -/
   buttons : Array (Nat × PxRect)
-  /-- The body's lines as drawn (`bodyLines`). -/
+  /-- The lines of the body as drawn (`bodyLines`). -/
   lines : Array VLine := #[]
   /-- The first line shown (`Dialog.scroll`, clamped). -/
   top : Nat := 0
@@ -153,9 +168,9 @@ structure Geo where
   shown : Nat := 0
 deriving Inhabited
 
-/-- The open dialog's geometry in points; `none` without a dialog or pixel geometry. The box grows
-with the wrapped body up to the window's height less `margin` above and below; a body taller
-than that shows the lines from `Dialog.scroll` (clamped) that fit. -/
+/-- The geometry of the open dialog in points, or `none` without a dialog or pixel geometry. The box
+grows with the wrapped body, up to the height of the window less `margin` above and below. A body
+that is taller than that shows the lines from `Dialog.scroll` (clamped) that fit. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let d ← s.dialog?
   let p ← l.px
@@ -180,15 +195,15 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs, lines, top,
            shown }
 
-/-- How far the open dialog's body scrolls: the lines that do not fit (0 without pixel geometry,
-in the terminal, or when the body fits). -/
+/-- How far the body of the open dialog scrolls: the lines that do not fit. This is 0 without pixel
+geometry, in the terminal, or when the body fits. -/
 def scrollMax (s : State) (l : Layout := layout s) : Nat :=
   match geo? s l with
   | some G => G.lines.size - G.shown
   | none => 0
 
-/-- The painter of the open dialog: shadow, box, border, icon, title, body lines and buttons, in
-points; empty without a dialog. -/
+/-- The painter of the open dialog, in points: shadow, box, border, icon, title, body lines and
+buttons. Empty without a dialog. -/
 def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let m := s.uiMetrics
@@ -247,7 +262,8 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font tfg)
   return out
 
-/-- The cell a point stands for while a dialog is open: a button's cell, else no cell. -/
+/-- The cell that a point stands for when a dialog is open: the cell of a button. Otherwise, there
+is no cell. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
     Option (Nat × Nat) := do
   let G ← G?
@@ -260,19 +276,25 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :=
 
 /-! ### The message toast -/
 
-/-- The severity of a message by its words (`error`, `warning`), else info. -/
+/-- The severity of a message by its words (`error`, `warning`). Otherwise, the severity is info. -/
 def severityOf (msg : String) : Severity :=
   let t := msg.toLower
   if t.startsWith "error" || (t.splitOn "failed").length > 1 then .error
   else if t.startsWith "warning" then .warning else .info
 
-/-- The lines of a toast's message, each at most `tw` points wide, and whether they are the
-whole message: wrapped between words, a word wider than a line between its characters (`wrapPt`),
-`maxLines` lines at most (at least one). A message that needs more is shown in its short form
-`short?` (`State.shortOf?`, which says its qualification first) when it has one; a text that still
-needs more ends its last line with `…`. Only the message itself wrapped whole counts as whole (the
-toast's hover shows the whole message otherwise, `toastFull?`). Reads at most `maxLines × 400`
-characters of the message. -/
+/-- The lines of the message of a toast, each at most `tw` points wide, and `true` if they are the
+whole message.
+
+* The lines wrap between words, and a word wider than a line wraps between its characters
+  (`wrapPt`).
+* There are at most `maxLines` lines, and at least one.
+* A message that is longer is shown in its short form `short?` when it has one (`State.shortOf?`,
+  which gives its qualification first).
+* A text that is still longer ends its last line with `…`.
+
+Only the message itself, wrapped whole, counts as whole. Otherwise, the hover of the toast shows the
+whole message (`toastFull?`). This function reads at most `maxLines × 400` characters of the
+message. -/
 def toastFit (s : State) (msg : String) (tw : Nat) (maxLines : Nat := 3)
     (short? : Option String := none) : Array String × Bool :=
   let m := s.uiMetrics
@@ -291,20 +313,23 @@ def toastFit (s : State) (msg : String) (tw : Nat) (maxLines : Nat := 3)
   let last := m.ellipsize font 400 rest (tw - min tw (m.widthPt font 400 "…"))
   ((ls.extract 0 (cap - 1)).push (if last.endsWith "…" then last else last ++ "…"), false)
 
-/-- The lines of a toast's message (`toastFit` without a short form). -/
+/-- The lines of the message of a toast (`toastFit` without a short form). -/
 def toastLines (s : State) (msg : String) (tw : Nat) (maxLines : Nat := 3) : Array String :=
   (toastFit s msg tw maxLines).1
 
-/-- How long an older (stacked) toast stays (VS Code purges toasts after a while). -/
+/-- How long an older (stacked) toast stays (VS Code removes toasts after some time). -/
 def stackMs : Nat := 10_000
 /-- At most this many older toasts. -/
 def stackMax : Nat := 2
-/-- A message replaced sooner than this was a transient (a step of a flow): not stacked.
--/
+/-- A message replaced sooner than this was a short step of a flow. It is not stacked. -/
 def stackMinShown : Nat := 2000
 
-/-- A toast as drawn: its box, its lines, its message, which one it is (`none` the current
-message's, `some i` the stacked `toastStack[i]`) and whether its lines are the whole message. -/
+/-- A toast as drawn. It has these values:
+
+* its box, its lines and its message;
+* which toast it is (`none` for the toast of the current message, `some i` for the stacked
+  `toastStack[i]`);
+* `true` if its lines are the whole message. -/
 structure Toast where
   /-- The box, in points. -/
   box : PxRect
@@ -312,17 +337,20 @@ structure Toast where
   lines : Array String
   /-- The whole message. -/
   msg : String
-  /-- `none`: the current message's toast; `some i`: the stacked `toastStack[i]`. -/
+  /-- `none` for the toast of the current message, or `some i` for the stacked `toastStack[i]`. -/
   stack? : Option Nat
   /-- The lines are the whole message, wrapped (not its short form, not cut). -/
   whole : Bool
   deriving Inhabited, Repr
 
-/-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
-newest first), each with its box, lines and message: 8 points apart, a close button
-each. The current message is wrapped onto as many lines as the room above the status bar holds
-(VS Code shows a notification's whole message); an older one onto 3 at most. A message that does
-not fit shows its short form when it has one (`toastFit`). -/
+/-- Each toast, from the bottom up: the toast of the current message (`none`), then the stacked
+older toasts (`some i`, the newest first). Each has its box, lines and message, and a close button.
+The toasts are 8 points apart.
+
+* The current message wraps onto as many lines as the room above the status bar holds (VS Code shows
+  the whole message of a notification).
+* An older message wraps onto 3 lines at most.
+* A message that does not fit shows its short form when it has one (`toastFit`). -/
 def toasts (s : State) (l : Layout := layout s) : Array Toast := Id.run do
   if s.dialog?.isSome then return #[]
   let some p := l.px | return #[]
@@ -349,24 +377,24 @@ def toasts (s : State) (l : Layout := layout s) : Array Toast := Id.run do
     bottom := bottom - h - 8
   return out
 
-/-- The whole message of the toast named `name` (`toast`, `toast:<i>`, as `targets` names them)
-exactly when its lines are not the whole message (`Toast.whole`: they are its short form, or end
-with `…`): the toast's hover. -/
+/-- The whole message of the toast named `name` (`toast`, `toast:<i>`, as `targets` names them), for
+the hover of the toast. The value is not `none` exactly when the lines are not the whole message
+(`Toast.whole`). That is, the lines are its short form, or end with `…`. -/
 def toastFull? (s : State) (name : String) (l : Layout := layout s) : Option String := do
   let t ← (toasts s l).find? fun t =>
     name == (match t.stack? with | none => "toast" | some i => s!"toast:{i}")
   if t.whole then none else some t.msg
 
-/-- The current message's toast: its box and lines (`none`: no message). -/
+/-- The toast of the current message: its box and lines (`none` if there is no message). -/
 def toast? (s : State) : Option (PxRect × Array String) :=
   ((toasts s).find? (·.stack?.isNone)).map fun t => (t.box, t.lines)
 
-/-- A toast's close button (VS Code's toolbar at the top right: `codicon-close` 16 in a
-22 point action). -/
+/-- The close button of a toast. This is the toolbar of VS Code at the top right: `codicon-close` 16
+in a 22 point action. -/
 def closeBox (b : PxRect) : PxRect := ⟨b.x + b.w - min (b.x + b.w) 30, b.y + 10, 22, 22⟩
 
-/-- The painter of the toasts: each one's shadow, box, border, severity icon, text lines and
-close button, in points. -/
+/-- The painter of the toasts, in points. For each toast, it draws the shadow, box, border, severity
+icon, text lines and close button. -/
 def toastOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
@@ -396,9 +424,13 @@ def toastOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
           (s.theme.fgOr .notification th.editor.fg))
   return out
 
-/-- A message replaced by another goes onto the stack; a
-cleared message clears the stack; stacked toasts older than `stackMs` go; a message shown for less
-than `stackMinShown` is not stacked (the steps of a flow replace each other quickly). -/
+/-- Updates the toast stack:
+
+* A message that another message replaces goes onto the stack.
+* A cleared message clears the stack.
+* Stacked toasts older than `stackMs` go away.
+* A message shown for less than `stackMinShown` is not stacked, because the steps of a flow replace
+  each other quickly. -/
 def noteMessage (s : State) : State :=
   let st := s.toastStack.filter fun (_, t0) => s.nowMs < t0 + stackMs
   if s.message == s.toastSeen then
@@ -409,12 +441,12 @@ def noteMessage (s : State) : State :=
   { s with toastStack := st.extract (st.size - min st.size stackMax) st.size,
            toastSeen := s.message, toastSeenAt := s.nowMs }
 
-/-- A stacked toast will have expired by `now` (the shell then draws one frame). -/
+/-- At least one stacked toast is expired at `now`. The shell then draws one frame. -/
 def toastExpired (s : State) (now : Nat) : Bool := s.toastStack.any fun (_, t0) =>
     now ≥ t0 + stackMs
 
-/-- A left press on a toast's close button closes it (the current one clears the
-message, the stack stays); the press is taken. -/
+/-- A left press on the close button of a toast closes it. For the current toast, this clears the
+message, and the stack stays. The press is used. -/
 def toastEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     match m.pt with
@@ -426,8 +458,8 @@ def toastEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil
       | none => (s, out.push m)
     | none => (s, out.push m)
 
-/-- The named targets in points: `dialog`, `dialog.button:<label>` per button, `toast` and
-`toast.close` per toast (`:<i>` after a stacked one). -/
+/-- The named targets in points: `dialog`, `dialog.button:<label>` for each button, and `toast` and
+`toast.close` for each toast (`:<i>` after a stacked toast). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out := #[]
   if let some G := geo? s l then

@@ -8,9 +8,16 @@ import Ideil.UI.Diff
 /-!
 # Markdown preview tab state
 
-`EditorDoc.md` of a `DocKind.markdown src` tab (`Ideil/UI/RunMarkdown.lean` fills it): the
-folded headings, the source generation and text last rendered, the debounce deadline, the
-width the rows were laid out for and the rendered logical lines. Tiny, so `State` can hold it.
+`EditorDoc.md` of a `DocKind.markdown src` tab. `Ideil/UI/RunMarkdown.lean` fills it. It holds these
+values:
+
+* the folded headings;
+* the source generation and the text of the last render;
+* the debounce deadline;
+* the width for which the rows were laid out;
+* the rendered logical lines.
+
+The value is small, so `State` can hold it.
 -/
 
 namespace Ideil.UI
@@ -21,31 +28,33 @@ structure MarkdownView where
   collapsed : Array Nat := #[]
   /-- The source tab's `EditorDoc.editGen` that `text` was taken at. -/
   srcGen : Option Nat := none
-  /-- Debounce: re-render (from the source tab) not before this `nowMs`. -/
+  /-- Debounce: render again (from the source tab) at this `nowMs` or later. -/
   dueAt : Option Nat := none
-  /-- Width the rows were rendered and laid out for (the text area's). -/
+  /-- The width for which the rows were rendered and laid out (the width of the text area). -/
   width : Nat := 0
-  /-- The rendered logical lines (`Markdown.render`, before wrapping). -/
+  /-- The rendered logical lines (`Markdown.render`), before the wrap. -/
   rows : Array Infoview.Line := #[]
-  /-- The source text last rendered (kept when the source tab closes, so folding and resizing
-  still work). -/
+  /-- The source text of the last render. It is kept when the source tab closes, so the fold and the
+  resize continue to work. -/
   text : String := ""
-  /-- The formulas of the text as last rendered with the math preview on: the TeX source and
-  whether it is display math. The GUI lays them out (`texWarm`). -/
+  /-- The formulas of the text at the last render with the math preview on: the TeX source, and
+  `true` for display math. The GUI lays them out (`texWarm`). -/
   math : Array (String × Bool) := #[]
-  /-- Whether the math preview was on at the last render (a change re-renders). -/
+  /-- The math preview was on at the last render (a change causes a new render). -/
   mathOn : Bool := false
-  /-- The `State.mathGen` the last render saw (a newer one re-renders when there are formulas). -/
+  /-- The `State.mathGen` of the last render (a newer one causes a new render when there are
+  formulas). -/
   mathGen : Nat := 0
-  /-- The formulas of `math` are laid out in `State.texCache` (`prepareFrame` does it once after
-  each render). -/
+  /-- The formulas of `math` are laid out in `State.texCache`. `prepareFrame` does this one time
+  after each render. -/
   texWarm : Bool := false
-  /-- The rows wrapped at `width` (`Infoview.layoutLines rows width`), made once per render: the
-  frames, the keys and the mouse read them (`RunMarkdown.layoutAt`) while `layFor` is `rows`. -/
+  /-- The rows wrapped at `width` (`Infoview.layoutLines rows width`), made one time for each
+  render. The frames, the keys and the mouse read them (`RunMarkdown.layoutAt`) when `layFor` is
+  `rows`. -/
   built : Infoview.Built := {}
-  /-- The rendered lines `built` was made from (the same object as `rows` after a render). -/
+  /-- The rendered lines from which `built` was made (the same object as `rows` after a render). -/
   layFor : Array Infoview.Line := #[]
-  /-- The theme the rows were rendered in (a theme change renders again). -/
+  /-- The theme of the render (a theme change causes a new render). -/
   theme : Theme := {}
 deriving Inhabited
 
@@ -54,7 +63,7 @@ def DocKind.markdownSrc? : DocKind → Option System.FilePath
   | .markdown p => some p
   | _ => none
 
-/-- Whether the tab is a Markdown preview. -/
+/-- The tab is a Markdown preview. -/
 def DocKind.isMarkdown (k : DocKind) : Bool := k.markdownSrc?.isSome
 
 end Ideil.UI
