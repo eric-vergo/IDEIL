@@ -5,58 +5,65 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Regex
 
 /-!
-# VS Code's fuzzy score, for the workspace symbols
+# The fuzzy score of VS Code, for the workspace symbols
 
-VS Code scores a workspace symbol's name against the query with its `fuzzyScore` (the scorer of
-the suggest widget and the outline, called with `firstMatchCanBeWeak` and `boostFullMatch`, through
-`scoreFuzzy2`) and sorts the picker's rows by that score, then by name (`compareSymbols`). This
-module ports that scorer, so Go to Symbol in Workspace orders its rows as VS Code does:
+VS Code scores the name of a workspace symbol against the query with its `fuzzyScore`. This is the
+scorer of the suggest widget and of the outline, called with `firstMatchCanBeWeak` and
+`boostFullMatch`, through `scoreFuzzy2`. VS Code sorts the rows of the picker by that score, then
+by name (`compareSymbols`). This module ports that scorer, so Go to Symbol in Workspace orders its
+rows as VS Code does:
 
-* `score? pattern word`: VS Code's `fuzzyScore(pattern, patternLow, 0, word, wordLow, 0,
-  { firstMatchCanBeWeak: true, boostFullMatch: true })`'s score, `none` when the pattern does not
-  match. A dynamic program over the pattern's and the word's characters: a match scores more at the
-  word's start, after a separator or at an upper-case letter, and in a run; a gap costs; each
-  skipped character before the match costs one; a full match gains two.
-* `Query`, `query`: the query prepared as VS Code's `prepareQuery` does (spaces, quotes, `*` and
-  `…` removed; split at spaces into pieces).
-* `symbolScore? q name detail`: the picker's score of a row as `doGetSymbolPicks` computes it: the
-  whole query against the name; else, for a query of several pieces, the first piece against the
-  name plus the others against the row's detail (its file).
-* `serverQuery q`: what VS Code asks the language server for: the first piece of a query of
-  several, else the query as typed.
+* `score? pattern word`: the score of the VS Code call `fuzzyScore(pattern, patternLow, 0, word,
+  wordLow, 0, { firstMatchCanBeWeak: true, boostFullMatch: true })`. It is `none` when the pattern
+  does not match. It is a dynamic program over the characters of the pattern and of the word:
+  * a match scores more at the start of the word, after a separator, at an upper-case letter, and
+    in a run;
+  * a gap costs;
+  * each skipped character before the match costs one;
+  * a full match gets two.
+* `Query`, `query`: the query prepared as the `prepareQuery` of VS Code does it. It removes
+  spaces, quotes, `*` and `…`, and splits the query at spaces into pieces.
+* `symbolScore? q name detail`: the score of a row in the picker, as `doGetSymbolPicks`
+  calculates it. It is the full query against the name. Else, for a query of more than one piece,
+  it is the first piece against the name plus the others against the detail of the row (its
+  file).
+* `serverQuery q`: what VS Code asks the language server for. It is the first piece of a query of
+  more than one piece, else the query as typed.
 
 ## Implementation notes
 
-Positions are codepoints (VS Code's are UTF-16 code units: they differ only after characters
-outside the BMP); lower case is `Ideil.Core.foldCase` (Unicode simple case folding; VS
-Code's `toLowerCase` is the full lower case); an emoji is not a separator here (VS Code treats
-one as a separator). The tables are allocated per call (VS Code reuses module-level tables; it
-reads only the cells the call wrote).
+* Positions are codepoints. Those of VS Code are UTF-16 code units, and they are different only
+  after characters outside the BMP.
+* Lower case is `Ideil.Core.foldCase` (Unicode simple case folding). The `toLowerCase` of VS Code
+  is the full lower case.
+* An emoji is not a separator here (VS Code treats one as a separator).
+* The tables are allocated for each call. VS Code uses module-level tables again, and reads only
+  the cells that the call wrote.
 
 ## References
 
 * VS Code (Code-OSS, MIT): `src/vs/base/common/filters.ts` (`fuzzyScore`, `_doScore`,
   `isPatternInWord`, `_fillInMaxWordMatchPos`, `isSeparatorAtPos`), `src/vs/base/common/
   fuzzyScorer.ts` (`prepareQuery`, `scoreFuzzy2`), `src/vs/workbench/contrib/search/browser/
-  symbolsQuickAccess.ts` (`doGetSymbolPicks`, `compareSymbols`); checked against the bundle of the
-  pinned VS Code 1.145.3. The logic is ported, not the text.
+  symbolsQuickAccess.ts` (`doGetSymbolPicks`, `compareSymbols`). These were checked against the
+  bundle of VS Code 1.145.3, the version that IDEiL follows. The logic is ported, not the text.
 -/
 
 namespace Ideil.UI.FuzzyScore
 
-/-- VS Code's longest pattern and word: characters after the first 128 are not scored. -/
+/-- The longest pattern and word of VS Code. Characters after the first 128 are not scored. -/
 def maxLen : Nat := 128
 
-/-- VS Code's separators (`isSeparatorAtPos`). -/
+/-- The separators of VS Code (`isSeparatorAtPos`). -/
 def isSepChar (c : Char) : Bool :=
   "_-. /\\'\":$<>()[]{}".contains c
 
-/-- The cells of a pattern position's row of the tables, read with `Int` positions (outside the
-word: false). -/
+/-- The cells of the row of a pattern position in the tables, read with `Int` positions (outside
+the word: false). -/
 structure Word where
-  /-- The word's characters. -/
+  /-- The characters of the word. -/
   cs : Array Char
-  /-- Lower-cased. -/
+  /-- In lower case. -/
   low : Array Char
 
 namespace Word
@@ -74,9 +81,9 @@ def space (w : Word) (i : Int) : Bool :=
 
 end Word
 
-/-- The score of matching pattern character `pp` with word character `wp` (`_doScore`), and
-whether it is a strong first match; `none` when the characters differ. `newMatchStart`: no
-match just before it. -/
+/-- The score of a match of pattern character `pp` with word character `wp` (`_doScore`), and if
+it is a strong first match. It is `none` when the characters are different. `newMatchStart` means
+that there is no match immediately before it. -/
 def doScore (p pLow : Array Char) (w : Word) (pp wp : Nat) (newMatchStart : Bool) :
     Option Int × Bool := Id.run do
   if pLow[pp]! != w.low[wp]! then return (none, false)
@@ -102,8 +109,8 @@ def doScore (p pLow : Array Char) (w : Word) (pp wp : Nat) (newMatchStart : Bool
   if wp + 1 == w.cs.size then score := score - (if gap then 3 else 5)
   return (some score, strong)
 
-/-- VS Code's `fuzzyScore` of `pattern` against `word` from their starts, with
-`firstMatchCanBeWeak` and `boostFullMatch` (module docstring); `none`: no match. -/
+/-- The `fuzzyScore` of VS Code for `pattern` against `word` from their starts, with
+`firstMatchCanBeWeak` and `boostFullMatch` (see the module docstring). `none`: no match. -/
 def score? (pattern word : String) : Option Int := Id.run do
   -- only the first `maxLen` characters are read (a pasted query of any length costs no more)
   let p := (pattern.take maxLen).toString.toList.toArray
@@ -193,20 +200,20 @@ def score? (pattern word : String) : Option Int := Id.run do
   if wl == pl then result := result + 2
   return some (result - (maxMatchColumn - pl))
 
-/-- A query as VS Code's `prepareQuery` prepares it: `normalized` without spaces, quotes, `*` and
-`…` (and a trailing `#`), and its pieces (the parts between spaces that are not empty after the
-same normalisation) when there are several. -/
+/-- A query as the `prepareQuery` of VS Code prepares it. `normalized` is without spaces, quotes,
+`*` and `…` (and a trailing `#`). Its pieces are the parts between spaces that are not empty after
+the same normalization, when there is more than one. -/
 structure Query where
   /-- The query as typed. -/
   original : String
-  /-- Normalised. -/
+  /-- Normalized. -/
   normalized : String
-  /-- The pieces, each as typed and normalised (empty for a query of one piece). -/
+  /-- The pieces, each as typed and normalized (empty for a query of one piece). -/
   pieces : Array (String × String) := #[]
 deriving Repr, Inhabited
 
-/-- `q` without the characters VS Code's `normalizeQuery` removes, and without a trailing `#`
-after other characters. -/
+/-- `q` without the characters that the `normalizeQuery` of VS Code removes, and without a
+trailing `#` after other characters. -/
 def normalize (q : String) : String :=
   let s := String.ofList (q.toList.filter fun c => !(c.isWhitespace || c == '"' || c == '*' ||
     c == '…'))
@@ -222,32 +229,33 @@ def query (q : String) : Query :=
     else #[]
   { original := q, normalized := normalize q, pieces }
 
-/-- `scoreFuzzy2`: the score of `target` for a prepared query: one piece's score, or the sum over
-several pieces (each must match). -/
+/-- `scoreFuzzy2`: the score of `target` for a prepared query. It is the score of one piece, or
+the sum over more than one piece (each must match). -/
 def scoreQuery? (target : String) (q : Query) : Option Int :=
   if q.pieces.size > 1 then
     q.pieces.foldl (init := some 0) fun acc (_, n) => do
       return (← acc) + (← score? n target)
   else score? q.normalized target
 
-/-- The longest query the workspace-symbol picker scores, in characters: the rest of a longer one
-(a large paste) is not read. Each piece is scored on its first `maxLen` characters anyway, so only
-a query of more than eight pieces of `maxLen` could rank differently. -/
+/-- The longest query that the workspace-symbol picker scores, in characters. The function does not
+read the rest of a longer query (a large paste). Each piece is scored on its first `maxLen`
+characters in all cases. Thus only a query of more than eight pieces of `maxLen` can rank
+differently. -/
 def maxQueryLen : Nat := 8 * maxLen
 
-/-- A workspace-symbol query prepared once for all the rows it ranks (`symbolQuery`). -/
+/-- A workspace-symbol query prepared one time for all the rows that it ranks (`symbolQuery`). -/
 structure SymbolQuery where
   /-- Nothing typed. -/
   empty : Bool
-  /-- The whole query (at most `maxQueryLen` characters). -/
+  /-- The full query (at most `maxQueryLen` characters). -/
   whole : Query
-  /-- With several pieces: the first, normalised (scored on the name). -/
+  /-- With more than one piece: the first piece, normalized (scored on the name). -/
   first? : Option String := none
-  /-- With several pieces: the others (scored on the file). -/
+  /-- With more than one piece: the other pieces (scored on the file). -/
   rest : Query
 deriving Repr, Inhabited
 
-/-- `q` prepared for `symbolScoreIn?`: cut to `maxQueryLen`, normalised and split once. -/
+/-- `q` prepared for `symbolScoreIn?`: cut to `maxQueryLen`, normalized and split one time. -/
 def symbolQuery (q : String) : SymbolQuery :=
   let q := (q.take maxQueryLen).toString
   let pq := query q
@@ -256,8 +264,9 @@ def symbolQuery (q : String) : SymbolQuery :=
     rest := query (" ".intercalate (pq.pieces.extract 1 pq.pieces.size |>.map (·.1)).toList) }
 
 /-- The score of a workspace symbol named `name` whose row shows `detail` (its file), for the
-prepared query `sq`, as VS Code's picker computes it (module docstring); `none`: the row is not
-shown. The empty query shows every row the server answered, with no score (`some 0`). -/
+prepared query `sq`, as the picker of VS Code calculates it (see the module docstring). `none`
+means that the row is not shown. The empty query shows each row that the server answered, with no
+score (`some 0`). -/
 def symbolScoreIn? (sq : SymbolQuery) (name detail : String) : Option Int :=
   if sq.empty then some 0 else
   match sq.first? with
@@ -271,13 +280,13 @@ def symbolScoreIn? (sq : SymbolQuery) (name detail : String) : Option Int :=
       let r ← scoreQuery? detail sq.rest
       return s + r
 
-/-- `symbolScoreIn?` of query `q` as typed (prepared here: a caller ranking many rows prepares it
-once with `symbolQuery`). -/
+/-- `symbolScoreIn?` of query `q` as typed, prepared here. A caller that ranks many rows prepares
+it one time with `symbolQuery`. -/
 def symbolScore? (q : String) (name detail : String) : Option Int :=
   symbolScoreIn? (symbolQuery q) name detail
 
-/-- What VS Code asks the language server for: the first piece of a query of several, else the
-query as typed. -/
+/-- What VS Code asks the language server for: the first piece of a query of more than one piece,
+else the query as typed. -/
 def serverQuery (q : String) : String :=
   let pq := query q
   if pq.pieces.size > 1 then (pq.pieces[0]?.map (·.1)).getD q else q

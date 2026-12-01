@@ -6,13 +6,16 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Fuzzy matching
 
-Case-insensitive subsequence match with a score, shared by the palette, quick open and the
-outline: every query character must appear in the candidate in order. Points per matched
-character, a bonus for each character that directly follows the previous match (runs), and a
-bonus for matches at a word start (position 0, after a non-alphanumeric character, or a
-lower → upper case change). Every start position of the first character is tried, the rest
-matched greedily; the best score wins. Ties are broken by the caller with the shorter
-candidate (`Fuzzy.rank`).
+A subsequence match with case ignored and with a score. The palette, quick open and the outline use
+it. Each query character must occur in the candidate in order. The score has these parts:
+
+* points for each matched character;
+* a bonus for each character that immediately follows the previous match (runs);
+* a bonus for matches at a word start (position 0, after a character that is not alphanumeric, or
+  a change from lower case to upper case).
+
+The function tries each start position of the first character, and matches the rest greedily. The
+best score wins. The caller breaks ties with the shorter candidate (`Fuzzy.rank`).
 -/
 
 namespace Ideil.UI.Fuzzy
@@ -23,8 +26,8 @@ private def isWordStart (cs : Array Char) (i : Nat) : Bool :=
   let c := cs[i]!
   !(p.isAlphanum) || (p.isLower && c.isUpper)
 
-/-- Score of matching `q` (already lower-cased) as a subsequence of `cand` starting the
-first character at `start`; `none` if the rest does not match. -/
+/-- The score of a match of `q` (already in lower case) as a subsequence of `cand`, with the first
+character at `start`. It is `none` if the rest does not match. -/
 private def scoreFrom (q : Array Char) (cs lc : Array Char) (start : Nat) : Option Nat := Id.run do
   let mut score := 0
   let mut j := start
@@ -46,8 +49,8 @@ private def scoreFrom (q : Array Char) (cs lc : Array Char) (start : Nat) : Opti
       j := i + 1
   return some score
 
-/-- Score of `query` against `cand`, `none` when it is not a subsequence. The empty query
-matches everything with score 0. -/
+/-- The score of `query` against `cand`, or `none` when it is not a subsequence. The empty query
+matches all candidates with score 0. -/
 def score (query cand : String) : Option Nat := Id.run do
   -- more characters than the candidate has cannot be a subsequence of it (a byte holds at most
   -- one character, a character at most four bytes): a pasted query costs no more than the
@@ -65,8 +68,8 @@ def score (query cand : String) : Option Nat := Id.run do
       | none => pure ()
   return best
 
-/-- The score of a quick-open path query. The query's directories (`Check/`, `Ch/Ba`) match
-the path segments `cs` one by one (fuzzy inside each), and the last part matches the rest. -/
+/-- The score of a quick-open path query. The directories of the query (`Check/`, `Ch/Ba`) match
+the path segments `cs` one by one (fuzzy in each), and the last part matches the rest. -/
 def pathScoreAt (qs cs : List String) : Option Nat := do
   let dirs := qs.dropLast
   if cs.length < dirs.length + 1 then none
@@ -75,9 +78,10 @@ def pathScoreAt (qs cs : List String) : Option Nat := do
     total := total + (← score q c) + 1
   return total + (← score (qs.getLast?.getD "") ("/".intercalate (cs.drop dirs.length)))
 
-/-- `pathScoreAt` from the candidate's first segment, else from a later one (`Blueprint/Partial`
-finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open does), the earliest
-start that matches; a match from the first segment scores higher. -/
+/-- `pathScoreAt` from the first segment of the candidate, else from a later one. For example,
+`Blueprint/Partial` finds `blueprint/RokickiBlueprint/PartialSums.lean`, as the quick open of VS
+Code does. The earliest start that matches is used, and a match from the first segment has a
+higher score. -/
 def pathScore (query cand : String) : Option Nat := Id.run do
   -- as `score`: the query's characters other than `/` match the candidate's in order, and each `/`
   -- needs a segment of the candidate, so a longer query cannot match
@@ -90,9 +94,9 @@ def pathScore (query cand : String) : Option Nat := Id.run do
     if let some s := pathScoreAt qs (cs.drop k) then return some s
   return none
 
-/-- Indices of the matching candidates with their scores, best first; ties: shorter
-candidate first, then the original order. The empty query keeps the original order.
-`path`: score with `pathScore` (quick open's files). -/
+/-- The indices of the candidates that match, with their scores, best first. For ties, the shorter
+candidate comes first, then the original order. The empty query keeps the original order. `path`
+means a score with `pathScore` (the files of quick open). -/
 def rank (query : String) (cands : Array String) (path : Bool := false) : Array (Nat × Nat) :=
   -- nothing typed: everything, in the given order
   if query.isEmpty then cands.zipIdx.map fun (_, i) => (i, 0) else

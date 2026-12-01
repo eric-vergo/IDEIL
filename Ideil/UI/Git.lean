@@ -8,13 +8,16 @@ import Ideil.Core.Path
 /-!
 # Git marks: the pure side
 
-`parseStatus` reads `git status --porcelain=v1 -z -b` (the branch header and one `GitMark` per
-path, relative to the repository's top level), `parseHunks` reads `git diff -U0` (one `Hunk` per
-`@@ -a,b +c,d @@` header), `gutterMark` says what the editor gutter shows on a line (`▎` added /
-modified, `▔` where lines were deleted). `GitState` is the reducer's view of the repository
-(`State.git`); the IO side is `Ideil/Project/Git.lean`, the reducer `Ideil/UI/RunGit.lean`.
+* `parseStatus` reads `git status --porcelain=v1 -z -b`: the branch header, and one `GitMark` for
+  each path, relative to the top level of the repository.
+* `parseHunks` reads `git diff -U0`: one `Hunk` for each `@@ -a,b +c,d @@` header.
+* `gutterMark` tells what the editor gutter shows on a line (`▎` added or modified, `▔` where lines
+  were deleted).
 
-The gutter's hunk menu works on the same hunks: `hunkAt` (the hunk under a gutter mark),
+`GitState` is the view of the repository that the reducer has (`State.git`). The IO side is
+`Ideil/Project/Git.lean`, and the reducer is `Ideil/UI/RunGit.lean`.
+
+The hunk menu of the gutter works on the same hunks: `hunkAt` (the hunk under a gutter mark),
 `oldStart`, `hunkSummary` (Show diff) and `revertHunk` (Revert hunk).
 
 ## References
@@ -26,7 +29,7 @@ namespace Ideil.UI
 
 open Ideil.Term
 
-/-- A file's state in `git status` (index and work tree folded into one mark). -/
+/-- The state of a file in `git status` (index and work tree folded into one mark). -/
 inductive GitMark where
   /-- Changed in the index or the work tree. -/
   | modified
@@ -38,26 +41,26 @@ inductive GitMark where
   | deleted
   /-- Renamed or copied (shown for the new path). -/
   | renamed
-  /-- A merge conflict (`U` on either side, `AA`, `DD`). -/
+  /-- A merge conflict (`U` on one of the two sides, `AA`, `DD`). -/
   | conflict
 deriving Repr, BEq, Inhabited
 
 namespace GitMark
 
-/-- The tree suffix letter. -/
+/-- The suffix letter in the tree. -/
 def glyph : GitMark → Char
   | modified => 'M' | added => 'A' | untracked => '?' | deleted => 'D' | renamed => 'R'
   | conflict => '!'
 
-/-- The tree suffix style: added / untracked green, modified / renamed in the modified colour,
-deleted / conflict red. -/
+/-- The style of the suffix in the tree. Added and untracked are green, modified and renamed are in
+the modified color, and deleted and conflict are red. -/
 def style (th : Theme) : GitMark → Style
   | modified | renamed => th.gitModified
   | added | untracked => th.gitAdded
   | deleted | conflict => th.gitDeleted
 
-/-- The colour of a file's name and letter in the file tree (VS Code's `gitDecoration.*`
-colours): `git.tree*`, else the gutter's colour of the same kind (`style`). -/
+/-- The color of the name and the letter of a file in the file tree (the `gitDecoration.*` colors
+of VS Code). It is `git.tree*`, else the gutter color of the same kind (`style`). -/
 def treeFg (th : Theme) : GitMark → Color
   | modified | renamed => th.fgOr .gitTreeModified th.gitModified.fg
   | added => th.fgOr .gitTreeAdded th.gitAdded.fg
@@ -65,15 +68,15 @@ def treeFg (th : Theme) : GitMark → Color
   | deleted => th.fgOr .gitTreeDeleted th.gitDeleted.fg
   | conflict => th.fgOr .gitTreeConflict th.gitDeleted.fg
 
-/-- The colour of a folder holding changes, in the file tree (its name and its `•`), when its
-children's marks are not known: the modified colour. -/
+/-- The color of a folder that holds changes, in the file tree (its name and its `•`), when the
+marks of its children are not known: the modified color. -/
 def dirFg (th : Theme) : Color := th.fgOr .gitTreeModified th.gitModified.fg
 
-/-- How important a mark is when a folder takes the colour of its most important child: a
-conflict, then deleted, then modified (and renamed), then added, then untracked. VS Code's git
-extension ranks a conflict above a modified file above the rest (`Resource.priority`: 4, 2, 1), and
-a folder shows its most important child's decoration; where that ranking ties (deleted against
-modified, added against untracked), deleted and added come first here. -/
+/-- How important a mark is when a folder takes the color of its most important child. The order
+is a conflict, then deleted, then modified (and renamed), then added, then untracked. The git
+extension of VS Code ranks a conflict above a modified file above the rest (`Resource.priority`:
+4, 2, 1). A folder shows the decoration of its most important child. Where that ranking has a tie
+(deleted against modified, added against untracked), deleted and added come first here. -/
 def weight : GitMark → Nat
   | conflict => 5
   | deleted => 4
@@ -86,7 +89,7 @@ def diffable : GitMark → Bool
   | modified | added | renamed => true
   | _ => false
 
-/-- The mark of a porcelain `XY` pair; `none` for ignored entries (`!!`). -/
+/-- The mark of a porcelain `XY` pair. It is `none` for ignored entries (`!!`). -/
 def ofXY (x y : Char) : Option GitMark :=
   if x == '?' && y == '?' then some .untracked
   else if x == '!' && y == '!' then none
@@ -99,10 +102,10 @@ def ofXY (x y : Char) : Option GitMark :=
 
 end GitMark
 
-/-- One `@@ -a,b +c,d @@` hunk of `git diff -U0` (1-based `newStart`; a pure deletion has
-`newCount = 0` and `newStart` = the line after which the lines went). -/
+/-- One `@@ -a,b +c,d @@` hunk of `git diff -U0` (1-based `newStart`). A pure deletion has
+`newCount = 0`, and `newStart` is the line after which the lines were. -/
 structure Hunk where
-  /-- The first new line (1-based; for a pure deletion the line after which lines went). -/
+  /-- The first new line (1-based; for a pure deletion, the line after which the lines were). -/
   newStart : Nat
   /-- The number of new lines (0: a pure deletion). -/
   newCount : Nat
@@ -116,19 +119,20 @@ inductive GutterMark where
   | added
   /-- The line was changed. -/
   | modified
-  /-- Lines were deleted just above this one (or after the last line). -/
+  /-- Lines were deleted immediately above this one (or after the last line). -/
   | deleted
 deriving Repr, BEq, Inhabited
 
 namespace GutterMark
 
-/-- The gutter glyph: `▎` for added and modified lines, `▔` (on the line's top edge) for a
+/-- The gutter glyph: `▎` for added and modified lines, `▔` (on the top edge of the line) for a
 deletion. -/
 def glyph : GutterMark → Char
   | deleted => '▔'
   | _ => '▎'
 
-/-- The gutter mark's style: added green, modified in the modified colour, deleted red. -/
+/-- The style of the gutter mark: added is green, modified is in the modified color, deleted is
+red. -/
 def style (th : Theme) : GutterMark → Style
   | added => th.gitAdded
   | modified => th.gitModified
@@ -138,9 +142,11 @@ end GutterMark
 
 namespace Git
 
-/-- The branch of a `## …` header: `main` from `## main...origin/main [ahead 1]`, `main` from
-`## No commits yet on main` (or `## Initial commit on main`); `none` when detached
-(`## HEAD (no branch)`). -/
+/-- The branch of a `## …` header:
+
+* `main` from `## main...origin/main [ahead 1]`;
+* `main` from `## No commits yet on main` (or `## Initial commit on main`);
+* `none` when detached (`## HEAD (no branch)`). -/
 def branchOf (header : String) : Option String :=
   let h := (header.drop 3).toString
   let h := if h.startsWith "No commits yet on " then (h.drop 18).toString
@@ -151,10 +157,10 @@ def branchOf (header : String) : Option String :=
     let b := (b.splitOn " ").headD b
     if b.isEmpty then none else some b
 
-/-- Parse `git status --porcelain=v1 -z -b`: the branch (`none` when detached or no header)
-and (path relative to the top level, mark) for each entry. A rename (`R  new\0old\0`) is one
-entry for the new path (the old one is skipped). An untracked directory (`?? dir/`) is listed
-without its slash. -/
+/-- Parses `git status --porcelain=v1 -z -b`. It gives the branch (`none` when detached or with no
+header), and (path relative to the top level, mark) for each entry. A rename (`R  new\0old\0`) is
+one entry for the new path, and the old path is skipped. An untracked directory (`?? dir/`) is
+listed without its slash. -/
 def parseStatus (out : String) : Option String × Array (String × GitMark) := Id.run do
   let fields := (out.splitOn "\x00").toArray
   let mut branch : Option String := none
@@ -177,14 +183,14 @@ def parseStatus (out : String) : Option String × Array (String × GitMark) := I
     if let some m := GitMark.ofXY x y then entries := entries.push (path, m)
   return (branch, entries)
 
-/-- `a` or `a,b` of a hunk header (`b` defaults to 1). -/
+/-- `a` or `a,b` of a hunk header (the default of `b` is 1). -/
 private def range (s : String) : Option (Nat × Nat) :=
   match s.splitOn "," with
   | [a] => a.toNat?.map (·, 1)
   | [a, b] => do return (← a.toNat?, ← b.toNat?)
   | _ => none
 
-/-- Parse the `@@ -a,b +c,d @@` headers of `git diff -U0`. -/
+/-- Parses the `@@ -a,b +c,d @@` headers of `git diff -U0`. -/
 def parseHunks (diff : String) : Array Hunk := Id.run do
   let mut hs : Array Hunk := #[]
   for l in diff.splitOn "\n" do
@@ -197,10 +203,12 @@ def parseHunks (diff : String) : Array Hunk := Id.run do
     | _ => pure ()
   return hs
 
-/-- The gutter mark of 0-based buffer `line`: inside a hunk's new lines, `added` (no old lines)
-or `modified`; `deleted` on line `newStart` (0-based, the line below the gap: `▔` sits on its
-top edge) of a pure deletion, or on the last line (`lines - 1`) when the deletion was at the end
-of the file. -/
+/-- The gutter mark of 0-based buffer `line`:
+
+* in the new lines of a hunk, `added` (no old lines) or `modified`;
+* `deleted` on line `newStart` of a pure deletion (0-based, the line below the gap: `▔` is on its
+  top edge);
+* `deleted` on the last line (`lines - 1`) when the deletion was at the end of the file. -/
 def gutterMark (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option GutterMark :=
   let inHunk := hunks.find? fun h =>
     h.newCount > 0 && h.newStart ≤ line + 1 && line + 1 < h.newStart + h.newCount
@@ -212,11 +220,11 @@ def gutterMark (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Gut
       some .deleted
     else none
 
-/-! ### The gutter's hunk menu -/
+/-! ### The hunk menu of the gutter -/
 
-/-- The index of the hunk whose gutter mark 0-based `line` carries (`gutterMark`'s
-rule: inside the hunk's new lines; a pure deletion on line `newStart`, or on the last line when
-it was at the end of the file). -/
+/-- The index of the hunk whose gutter mark 0-based `line` carries. The rule is that of
+`gutterMark`: in the new lines of the hunk, or, for a pure deletion, on line `newStart` or on the
+last line when the deletion was at the end of the file. -/
 def hunkAt (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Nat :=
   match hunks.findIdx? (fun h =>
       h.newCount > 0 && h.newStart ≤ line + 1 && line + 1 < h.newStart + h.newCount) with
@@ -224,9 +232,9 @@ def hunkAt (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Nat :=
   | none => hunks.findIdx? fun h => h.newCount == 0 &&
       (h.newStart == line || (lines > 0 && line + 1 == lines && h.newStart ≥ lines))
 
-/-- The 1-based start of hunk `i`'s old lines at HEAD: its new start minus the net
-lines the hunks before it added (`-U0` hunks come in file order); a pure deletion sits after new
-line `newStart`, so its old lines start one later. -/
+/-- The 1-based start of the old lines of hunk `i` at HEAD. It is its new start minus the net lines
+that the hunks before it added (`-U0` hunks come in file order). A pure deletion is after new line
+`newStart`, so its old lines start one line later. -/
 def oldStart (hunks : Array Hunk) (i : Nat) : Nat := Id.run do
   let mut delta : Int := 0
   for j in [0:min i hunks.size] do
@@ -236,7 +244,7 @@ def oldStart (hunks : Array Hunk) (i : Nat) : Nat := Id.run do
   let ns := if h.newCount == 0 then h.newStart + 1 else h.newStart
   Int.toNat (Int.ofNat ns - delta)
 
-/-- `Show diff`'s one-line summary of hunk `i`. -/
+/-- The one-line summary of hunk `i` for `Show diff`. -/
 def hunkSummary (hunks : Array Hunk) (i : Nat) : String :=
   let h := hunks.getD i default
   let plural (n : Nat) := if n == 1 then "" else "s"
@@ -250,9 +258,9 @@ def hunkSummary (hunks : Array Hunk) (i : Nat) : String :=
       (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1}, \
       {h.oldCount} line{plural h.oldCount})"
 
-/-- `Revert hunk`: the buffer lines after putting hunk `i`'s HEAD lines (from `head`,
-the file at HEAD) back in place of its new lines in `buf` (the saved text the hunks describe), and
-the 0-based line to put the cursor on; `none` when the hunk is out of range. -/
+/-- `Revert hunk`. It puts the HEAD lines of hunk `i` (from `head`, the file at HEAD) back instead
+of its new lines in `buf` (the saved text that the hunks describe). It gives the new buffer lines
+and the 0-based line for the cursor. It is `none` when the hunk is out of range. -/
 def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) :
     Option (Array String × Nat) := do
   let h ← hunks[i]?
@@ -269,8 +277,8 @@ def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) :
   let lines := if lines.isEmpty then #[""] else lines
   return (lines, min from_ (lines.size - 1))
 
-/-- The directories strictly between `root` and each marked path, each with its most important
-child's mark (`GitMark.weight`): the colour of a folder holding changes. -/
+/-- The directories strictly between `root` and each marked path, each with the mark of its most
+important child (`GitMark.weight`). This gives the color of a folder that holds changes. -/
 def dirMarksOf (root : System.FilePath) (entries : Array (System.FilePath × GitMark)) :
     Array (System.FilePath × GitMark) := Id.run do
   let mut ds : Array (System.FilePath × GitMark) := #[]
@@ -285,7 +293,7 @@ def dirMarksOf (root : System.FilePath) (entries : Array (System.FilePath × Git
       | none => ds := ds.push (cur, m)
   return ds
 
-/-- The directories strictly between `root` and each marked path (the tree's `•`). -/
+/-- The directories strictly between `root` and each marked path (the `•` of the tree). -/
 def dirsOf (root : System.FilePath) (paths : Array System.FilePath) :
     Array System.FilePath := Id.run do
   let mut ds : Array System.FilePath := #[]
@@ -300,12 +308,13 @@ def dirsOf (root : System.FilePath) (paths : Array System.FilePath) :
 
 end Git
 
-/-- What a status job answered. `ok = false`: not a repository (or git failed); `missing`: the
-`git` program could not be run (git is then off for the session). `entries` are absolute. -/
+/-- What a status job answered. `ok = false` means that it is not a repository (or that git
+failed). `missing` means that IDEiL could not run the `git` program (git is then off for the
+session). `entries` are absolute. -/
 structure GitAnswer where
-  /-- The status was read (a repository, git ran). -/
+  /-- IDEiL read the status (a repository, and git ran). -/
   ok : Bool := false
-  /-- The `git` program could not be run. -/
+  /-- IDEiL could not run the `git` program. -/
   missing : Bool := false
   /-- The branch (`""`: detached, or no header). -/
   branch : String := ""
@@ -313,7 +322,7 @@ structure GitAnswer where
   entries : Array (System.FilePath × GitMark) := #[]
 deriving Repr, BEq, Inhabited
 
-/-- The reducer's git state (`State.git`). -/
+/-- The git state of the reducer (`State.git`). -/
 structure GitState where
   /-- `IDEIL_GIT` is not `off` and `git` was found. -/
   enabled : Bool := false
@@ -321,38 +330,39 @@ structure GitState where
   root? : Option System.FilePath := none
   /-- The current branch (`""`: detached or unknown). -/
   branch : String := ""
-  /-- Marked files (absolute paths). -/
+  /-- The marked files (absolute paths). -/
   marks : Array (System.FilePath × GitMark) := #[]
-  /-- Directories with something marked below them. -/
+  /-- The directories with a marked item below them. -/
   dirs : Array System.FilePath := #[]
-  /-- Those directories with their most important child's mark (`Git.dirMarksOf`; a directory not
-  here takes the modified colour, `GitMark.dirFg`). -/
+  /-- Those directories, with the mark of their most important child (`Git.dirMarksOf`). A
+  directory that is not here takes the modified color (`GitMark.dirFg`). -/
   dirMarks : Array (System.FilePath × GitMark) := #[]
-  /-- The status job in flight. -/
+  /-- The status job in progress. -/
   pending : Option Nat := none
-  /-- The id the next status job gets. -/
+  /-- The id that the next status job gets. -/
   nextId : Nat := 1
-  /-- A status is wanted (first frame, save, focus, F5, …); `gitKick` sends it. -/
+  /-- A status is wanted (first frame, save, focus, F5, …). `gitKick` sends it. -/
   want : Bool := true
-  /-- A status was wanted while one was in flight: ask again when it answers (coalesces). -/
+  /-- A status was wanted while one was in progress. Ask again when it answers (the requests
+  merge). -/
   again : Bool := false
-  /-- The diff job in flight: (id, absolute path). -/
+  /-- The diff job in progress: (id, absolute path). -/
   diffPending : Option (Nat × System.FilePath) := none
-  /-- The commit to run once `git add -- <file>` succeeded (message, file). -/
+  /-- The commit to run when `git add -- <file>` was successful (message, file). -/
   commitAfterAdd : Option (String × System.FilePath) := none
-  /-- The untracked file IDEiL staged for a commit itself (unstaged again
-  when that commit fails, so the index is as before the attempt). -/
+  /-- The untracked file that IDEiL itself staged for a commit. IDEiL unstages it again when that
+  commit fails, so the index is as before the attempt. -/
   stagedForCommit : Option System.FilePath := none
 deriving Repr, BEq, Inhabited
 
 namespace GitState
 
-/-- The mark of `p` (absolute); `none` when it has none. -/
+/-- The mark of `p` (absolute), or `none` when it has none. -/
 def markOf (g : GitState) (p : System.FilePath) : Option GitMark :=
   (g.marks.find? (·.1 == p)).map (·.2)
 
-/-- The tree colour of directory `p` when it holds changes (`none`: it holds none): its most
-important child's (`dirMarks`), else the modified colour. -/
+/-- The tree color of directory `p` when it holds changes (`none`: it holds none). It is the color
+of its most important child (`dirMarks`), else the modified color. -/
 def dirFg? (g : GitState) (th : Theme) (p : System.FilePath) : Option Color :=
   match g.dirMarks.find? (·.1 == p) with
   | some (_, m) => some (m.treeFg th)
@@ -360,9 +370,9 @@ def dirFg? (g : GitState) (th : Theme) (p : System.FilePath) : Option Color :=
 
 end GitState
 
-/-- Why a git command failed, from its output: the first line git marks as the reason
-(`fatal:`, `error:`, `nothing to commit…`, `no changes added…`, `nothing added…`), else the
-last non-empty line (git prints the context first: `On branch …`), else `""`. -/
+/-- Why a git command failed, from its output. It is the first line that git marks as the reason
+(`fatal:`, `error:`, `nothing to commit…`, `no changes added…`, `nothing added…`). Else it is the
+last line that is not empty (git prints the context first: `On branch …`). Else it is `""`. -/
 def Git.failReason (out : String) : String :=
   let ls := ((out.splitOn "\n").map (·.trimAscii.toString)).filter (!·.isEmpty)
   let marked (l : String) := ["fatal:", "error:", "nothing to commit", "no changes added",
