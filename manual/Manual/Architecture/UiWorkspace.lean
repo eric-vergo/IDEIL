@@ -40,21 +40,22 @@ Terminal, and, after their first use, Search, Audit, Sorries and Scratchpad.
 {name}`Ideil.UI.PanelState` keeps the active tab, and the selection and scroll of each list tab.
 The header names the tabs, with the active one in brackets. A tab can show a row of buttons.
 
-The engine bridge owns the data of the Build tab ({name}`Ideil.UI.BuildPanel`). It runs
-`lake build` and parses its output. Only the visibility and the selection of the tab are part of
-the reducer. The pane takes a third of the rows, at most ten. In the terminal, it is not drawn
-below twelve rows. Thus the editor always keeps most of a small terminal. IDEiL calculates the
-Problems rows from the state on request, and never stores them, so they cannot become stale. They
-are the diagnostics of each open document, then the entries of the build for files that are not
-open.
+The engine bridge owns the data of the Build tab ({name}`Ideil.UI.BuildPanel`). It runs `lake build`
+and parses its output. Only the visibility and the selection of the tab are part of the reducer. The
+pane takes a third of the rows, at most ten.
+
+In the terminal, it is not drawn below twelve rows. Thus the editor always keeps most of a small
+terminal. IDEiL calculates the Problems rows from the state on request, and never stores them, so
+they cannot become stale. They are the diagnostics of each open document, then the entries of the
+build for files that are not open.
 
 # The File Tree
 %%%
 tag := "arch-ui-workspace-tree"
 %%%
 
-{name}`Ideil.UI.FileTree` is the tree of the side bar, and it is lazy: the children of a folder are
-not known until the shell has listed it. An expansion of a folder gives
+{name}`Ideil.UI.FileTree` is the tree of the side bar, and it is lazy. The children of a folder are
+not known until the shell lists it. An expansion of a folder gives
 {name Ideil.UI.AppJob.listDir}`AppJob.listDir`. {name}`Ideil.UI.FileTree.setChildren` applies the
 answer, {name Ideil.UI.AppMsg.dirLoaded}`AppMsg.dirLoaded`. It keeps the expansion of the folders
 that are still there. The rows are a pre-order flattening of the expanded nodes.
@@ -78,15 +79,15 @@ dialog). Then they send the shell a job. The answer of the job does these steps:
 tag := "arch-ui-workspace-git"
 %%%
 
-{name}`Ideil.UI.GitState` is the view of the repository that the reducer has: the branch, a mark
-for each changed path, and the hunks of the active file. An update hook (`gitKick`) asks for
+{name}`Ideil.UI.GitState` is the view of the repository that the reducer has. It holds the branch, a
+mark for each changed path, and the hunks of the active file. An update hook (`gitKick`) asks for
 `git status` when IDEiL wants one and none is running. It wants one at the first frame, a save, when
 the window gets the focus again, at Refresh, and at a commit. If IDEiL wants a status while one
 runs, the hook asks one more time when it answers. Thus bursts become one request, and typing never
 asks.
 
-When the status is known, the hook asks for the `git diff -U0` of the active file, if the file is
-changed and its hunks are not in the cache. The parse is pure:
+When the status is known, the hook asks for the `git diff -U0` of the active file. It asks only if
+the file is changed and its hunks are not in the cache. The parse is pure:
 
 * {name}`Ideil.UI.Git.parseStatus` reads `git status --porcelain=v1 -z -b`.
 * {name}`Ideil.UI.Git.parseHunks` reads the `@@ -a,b +c,d @@` headers.
@@ -122,10 +123,10 @@ Commit commits only the active file.
 tag := "arch-ui-workspace-search"
 %%%
 
-Find in Files asks for the query in an input prompt, and searches while you type. The reducer
-({name}`Ideil.UI.State.searchTypeTick`, run on each tick and after each key) keeps the text of the
-box and the time of its last change in {name Ideil.UI.State.searchTyped?}`State.searchTyped?`. It
-uses the rule of {name}`Ideil.UI.Debounce.decide` and the clock of the reducer,
+Find in Files asks for the query in an input prompt, and searches while you type. The reducer runs
+{name}`Ideil.UI.State.searchTypeTick` on each tick and after each key. It keeps the text of the box
+and the time of its last change in {name Ideil.UI.State.searchTyped?}`State.searchTyped?`. It uses
+the rule of {name}`Ideil.UI.Debounce.decide` and the clock of the reducer,
 {name Ideil.UI.State.nowMs}`State.nowMs`:
 
 * {name Ideil.UI.Search.typeDelayMs}`Search.typeDelayMs` (300 ms) after the last key, it starts the
@@ -139,13 +140,14 @@ Go to Symbol in Workspace asks its request in the same way, after
 {name Ideil.UI.QuickPick.wsDelayMs}`QuickPick.wsDelayMs` (200 ms) without a key
 ({name Ideil.UI.QuickPickState.wsPending}`QuickPickState.wsPending`).
 
-The search gives {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a new id, and shows
-the Search tab. {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the full exchange as an example.
-The shell searches the files on disk. The reducer takes only the answer of the running id, and
-merges the open buffers into it ({name}`Ideil.UI.Search.merge`). The unsaved text of an open file
-wins over its copy on disk. Thus the results always describe what the user sees. Replace in Files
-changes the open documents through the editor, as one undo step each. It sends the shell the hits
-in files that are not open. After that, the search runs again.
+The search gives {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a new id, and shows the
+Search tab. {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the full exchange as an example. The
+shell searches the files on disk. The reducer takes only the answer of the running id, and merges
+the open buffers into it ({name}`Ideil.UI.Search.merge`).
+
+The unsaved text of an open file wins over its copy on disk. Thus the results always describe what
+the user sees. Replace in Files changes the open documents through the editor, as one undo step
+each. It sends the shell the hits in files that are not open. After that, the search runs again.
 
 The sorry tracker works in the same way, with its own scanner ({name}`Ideil.UI.Sorries.scanLines`).
 A hit is the full word `sorry` outside comments and string literals. Thus `sorry_lemma` and
@@ -292,9 +294,11 @@ shown in a web tab that the in-process server serves
 
 When a build ends, each blueprint tab whose page changed reloads and keeps its scroll position.
 IDEiL does not touch unchanged pages. A save of a Lean or Lake file while the site is served
-schedules a check two seconds later. The delay starts again with each save. Saves during a build
-put one check in a queue for its end. Thus builds never overlap. The rules are pure
-({name}`Ideil.UI.BpAuto`, with time injected), and the tests control them with ticks.
+schedules a check two seconds later.
+
+The delay starts again with each save. Saves during a build put one check in a queue for its end.
+Thus builds never overlap. The rules are pure ({name}`Ideil.UI.BpAuto`, with time injected), and the
+tests control them with ticks.
 
 Links in the pages lead back into the editor:
 

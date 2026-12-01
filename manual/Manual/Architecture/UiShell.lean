@@ -111,15 +111,16 @@ IDEiL answers a paste immediately. It gives the text of the clipboard back throu
 
 `runJob` has one case for each {name}`Ideil.UI.AppJob`. A job that can take time runs in a task
 (`IO.asTask`). Jobs that block in a process or in a long walk of the file system use
-`prio := .dedicated`, so that they do not hold threads of the pool of the runtime. The result of
-the task is the one event that answers the job. The task joins
+`prio := .dedicated`. Thus they do not hold threads of the pool of the runtime.
+
+The result of the task is the one event that answers the job. The task joins
 {name Ideil.UI.Shell.jobs}`Shell.jobs`, and `drainJobs` collects the finished tasks at the start of
 each iteration. A job that fails answers nothing, and does not stop the loop.
 
-The synchronous jobs (the small writes that must be on disk before a quit, and the native dialogs)
-run before the next command, and IDEiL puts their answer in the queue in the same way. Directory
-lists, the workspace scan, searches, git, file operations, sessions, the site server and page
-queries all get to the reducer only as events.
+The synchronous jobs run before the next command. These are the small writes that must be on disk
+before a quit, and the native dialogs. IDEiL puts their answer in the queue in the same way.
+Directory lists, the workspace scan, searches, git, file operations, sessions, the site server and
+page queries all get to the reducer only as events.
 
 A job does its work in its task. The task gets the values of the state, never a calculation of
 them on the main thread. A large answer is marked shared in its task (`App.sharedHere`). Thus the
@@ -153,8 +154,8 @@ The shell also does the file work that the reducer cannot do:
 * the bytes that a save writes: line endings and the final newline as the document recorded them
 * the recovery copies of each unsaved buffer (`wantedCopies`): the tab of a file, a tab that was
   never saved, and the input of the scratchpad. IDEiL writes a copy one second after the last
-  change, at most three seconds after the first change that is not yet copied, and only when the
-  source of the copy changed. The copies are in the settings folder
+  change, and at most three seconds after the first change that is not yet copied. It writes a copy
+  only when the source of the copy changed. The copies are in the settings folder
   ({ref "arch-project-modules"}[{api}`Ideil.Project.Recovery`]).
 * the disk check. It reads the metadata of the open files and gives the results to the pure rule
   of the reducer ({ref "arch-ui-editing-disk"}[Files Changed on Disk]).
@@ -162,19 +163,19 @@ The shell also does the file work that the reducer cannot do:
 The shell of the terminal panel starts on a pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals])
 with the environment of the editor. IDEiL reads its output without blocking on each iteration.
 
-*Recovery copies and hot exit.* IDEiL never writes a copy on the main thread. `writeCopyLater`
-gives the buffer to a task. The task serializes it, puts the header in front
-({name}`Ideil.UI.Backup`),
-and writes the copy durably ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`): a temporary
-name, `fcntl(F_FULLFSYNC)` through {file}`c/ideil_flush.c`, a rename, and the entry of the folder
-flushed. The tasks are one chain, so copies are written in the order in which they were made. A
-removal of a copy, and the read of File ▸ Restore from Recovery Copy, wait for the chain.
+*Recovery copies and hot exit.* IDEiL never writes a copy on the main thread. `writeCopyLater` gives
+the buffer to a task. The task serializes it, puts the header in front ({name}`Ideil.UI.Backup`),
+and writes the copy durably ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`). A durable write
+is a temporary name, `fcntl(F_FULLFSYNC)` through {file}`c/ideil_flush.c`, a rename, and the entry
+of the folder flushed. The tasks are one chain, so copies are written in the order in which they
+were made. A removal of a copy, and the read of File ▸ Restore from Recovery Copy, wait for the
+chain.
 
 The shell removes the copies that it owns when no unsaved buffer wants them. It owns a copy if it
 wrote it, or if the state restored it ({name Ideil.UI.State.restoredCopies}`State.restoredCopies`).
 Each write reads its copy back ({name Ideil.Project.Recovery.writeChecked}`Recovery.writeChecked`),
-and records how it ended (`Files.copyOutcomes` by the path of the copy, `Files.copyReports` by the
-tab, each a `CopyResult`).
+and records how it ended. The records are `Files.copyOutcomes` by the path of the copy, and
+`Files.copyReports` by the tab, each a `CopyResult`.
 
 * {name Ideil.UI.State.recoveryOn}`State.recoveryOn` tells if IDEiL keeps copies at all. IDEiL
   restores them at the start and on Open Folder.
@@ -183,9 +184,9 @@ tab, each a `CopyResult`).
   then the outcome of each write (`noteCopyResults`). Thus a folder that becomes unwritable, or a
   full disk, sets it to off with one message.
 
-Some quits keep the unsaved buffers ({name Ideil.UI.State.quitKeeps}`State.quitKeeps`): the quit key
-with copies kept, the close button, a quit request from the system, and a quit signal. Such a quit
-runs `Files.quitKeeping`:
+Some quits keep the unsaved buffers ({name Ideil.UI.State.quitKeeps}`State.quitKeeps`). These are
+the quit key with copies kept, the close button, a quit request from the system, and a quit signal.
+Such a quit runs `Files.quitKeeping`:
 
 1. It writes each copy that is not yet current, and waits for the chain.
 2. It asks `Files.uncopied` which unsaved tabs have no copy of their current text: a tab that can
@@ -212,19 +213,20 @@ tag := "arch-ui-shell-tui"
 
 {api}`Ideil.UI.App` is the side of the terminal. It holds these functions:
 
-* {name}`Ideil.UI.initialState`, shared with the GUI: the files and folder from the command line,
-  the restored session, the settings, the recent lists, and the Welcome tab when there is nothing
-  to show.
+* {name}`Ideil.UI.initialState`, shared with the GUI. It holds the files and folder from the command
+  line, the restored session, the settings and the recent lists. It also holds the Welcome tab when
+  there is nothing to show.
 * {name}`Ideil.UI.run`. It sets raw mode, the alternate screen, bracketed paste, and mouse and focus
   reporting to on. Then it runs the loop with the input and output of a terminal.
 
 Input waits at most 100 ms for standard input or for the pty of the terminal panel. Thus a tick
 comes at least ten times a second, and the output of the panel shows when it arrives. The bytes go
-through the incremental decoder. A single Esc arrives after 50 ms without more bytes. IDEiL draws a
-frame only when something changed, as the difference from the last frame
-({ref "arch-term-ansi"}[Terminal Output]). A resize signal forces a full repaint. IDEiL restores
-the terminal in a `finally`, before the engine shuts down. Thus a slow shutdown never leaves the
-user in raw mode.
+through the incremental decoder. A single Esc arrives after 50 ms without more bytes.
+
+IDEiL draws a frame only when something changed, as the difference from the last frame
+({ref "arch-term-ansi"}[Terminal Output]). A resize signal forces a full repaint. IDEiL restores the
+terminal in a `finally`, before the engine shuts down. Thus a slow shutdown never leaves the user in
+raw mode.
 
 {api}`Main` parses the command line and selects the engine and the checker (`con-leche` or `off`;
 the flag, then the environment variable, then the default). It creates the bridge and runs the
@@ -246,7 +248,7 @@ cases:
 
 * on open, on each change, save, switch and restart, and on a build or blueprint command
 * one time for each engine tick, to *poll*. This is every 100 ms, and also in the tick of a tab
-  switch, so that the frame after a switch shows the engine item of the new tab.
+  switch. Thus the frame after a switch shows the engine item of the new tab.
 * on each tick of the loop, for the goals at the caret (`pollGoals`), and then for the search of
   workspace symbols ({name Ideil.UI.Hooks.pollSymbols}`Hooks.pollSymbols`,
   {name Ideil.UI.EngineBridge.pollWsTick}`EngineBridge.pollWsTick`).
@@ -255,9 +257,9 @@ An answer of either of the last two marks the frame as the frame of an answer
 ({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`). Thus the background pacing never holds the
 frame that shows it.
 
-The rule of the bridge is that no hook blocks. An engine call that can wait runs on its own task:
-the open of a document, an edit sent, a restart, a request for goals, any request. The hooks only
-record what is wanted, and look at what the tasks left.
+The rule of the bridge is that no hook blocks. An engine call that can wait runs on its own task.
+Examples are the open of a document, an edit sent, a restart, a request for goals, and any request.
+The hooks only record what is wanted, and look at what the tasks left.
 
 : Operations, serialized
 
@@ -270,21 +272,20 @@ record what is wanted, and look at what the tasks left.
   does not change the epoch. Thus what was answered about the shown document stays current.
 
   The end of "busy" reads the diagnostics and starts the checks. A poll that finds the engine not
-  busy at a different epoch than the last such poll counts as such an end. This is true also when
-  no poll between them saw it busy
-  ({name Ideil.UI.EngineBridge.Local.idleEpoch?}`Local.idleEpoch?`).
-  Thus IDEiL never reports a text as checked with the diagnostics of the text before it, when the
-  text was given and finished between two reads of the status.
+  busy at a different epoch than the last such poll counts as such an end. This is true also when no
+  poll between them saw it busy ({name Ideil.UI.EngineBridge.Local.idleEpoch?}`Local.idleEpoch?`).
+  Assume that the text was given and finished between two reads of the status. Even then, IDEiL
+  never reports the text as checked with the diagnostics of the text before it.
 
 : Requests, single-flight
 
-  Goals at the caret, semantic tokens, declaration statuses, navigation requests, re-checks: each
-  kind has a busy flag, so at most one of each is in flight. Each leaves its answer in a slot, with
-  the epoch at which it was asked.
+  The kinds are goals at the caret, semantic tokens, declaration statuses, navigation requests and
+  re-checks. Each kind has a busy flag, so at most one of each is in flight. Each leaves its answer
+  in a slot, with the epoch at which it was asked.
 
-  An answer that describes the text by position (tokens, statuses, goals, rename edits) is dropped
-  if the epoch moved on, that is, if an edit, a restart or a tab switch occurred after the
-  question. Thus IDEiL never applies it to text for which it was not calculated.
+  Some answers describe the text by position: tokens, statuses, goals and rename edits. Such an
+  answer is dropped if the epoch moved on. That is, an edit, a restart or a tab switch occurred
+  after the question. Thus IDEiL never applies it to text for which it was not calculated.
 
   An answer that is a verdict on one version of the text (of the re-check, of the replay) must
   meet more conditions. The epoch moves when an operation ends, but the generation that each report
@@ -299,22 +300,24 @@ record what is wanted, and look at what the tasks left.
   * the generation is the generation at which its question started
     ({name Ideil.UI.EngineBridge.Local.checkRunGen?}`Local.checkRunGen?`).
 
-  Without these conditions, an answer about the text before an Undo, that arrives while the text
-  after it goes to the engine, can be recorded as a verdict on that text.
+  Without these conditions, IDEiL can record an answer about the text before an Undo as a verdict on
+  the text after it. This occurs when the answer arrives while the text after the Undo goes to the
+  engine.
 
-  Goals also have a tag with the caret for which they were asked. The bridge asks for them and
-  shows them on each tick of the loop, not only at the engine poll. A caret that moves from rest is
-  asked for in the frame of its move. The answer is drawn in the first frame after it came. A caret
-  that continues to move (a held arrow key) is asked for after it rested for 50 ms, the infoview
-  delay of VS Code, and only at the position where it rests. With one request in flight, a newer
-  position replaces any that waited ({name}`Ideil.UI.EngineBridge.GoalsPace`).
+  Goals also have a tag with the caret for which they were asked. The bridge asks for them and shows
+  them on each tick of the loop, not only at the engine poll. A caret that moves from rest is asked
+  for in the frame of its move. The answer is drawn in the first frame after it came.
+
+  A caret that continues to move (a held arrow key) is asked for after it rested for 50 ms, the
+  infoview delay of VS Code. It is asked for only at the position where it rests. With one request
+  in flight, a newer position replaces any that waited ({name}`Ideil.UI.EngineBridge.GoalsPace`).
 
   The bridge asks for goals while the file is still checked, when the check has passed the line of
-  the caret. `goalsStep` separates three facts: if the bridge holds the current text (`stale`), if
-  the engine elaborates, and its progress line (`goalsReached`;
-  {name Ideil.UI.EngineBridge.Local.elaborating}`Local.elaborating`,
-  {name Ideil.UI.EngineBridge.Local.progressAt}`Local.progressAt`, counted only from a poll that
-  holds the current text):
+  the caret. `goalsStep` separates three facts
+  ({name Ideil.UI.EngineBridge.Local.elaborating}`Local.elaborating`,
+  {name Ideil.UI.EngineBridge.Local.progressAt}`Local.progressAt`). These are if the bridge holds
+  the current text (`stale`), if the engine elaborates, and its progress line (`goalsReached`). The
+  progress line counts only from a poll that holds the current text:
 
   * Before the check passes the line, it shows `waitingGoalsNote` ("Waiting for Lean…") instead of
     the old goals, one time for each key
@@ -367,10 +370,10 @@ and requests are asked only when the engine holds the current text.
 
 The bridge also does the work that runs next to the engine:
 
-* *Re-checks* ({ref "arch-kernel"}[Kernel Checks]). After a save, and one time after an open or an
-  engine restart when the file has no errors, an idle poll starts a background export and a
-  re-check by con-leche. IDEiL merges its verdict purely into the declaration statuses. It asks
-  again if a worker was replaced during the check.
+* *Re-checks* ({ref "arch-kernel"}[Kernel Checks]). An idle poll starts a background export and a
+  re-check by con-leche after a save. It also does this one time after an open or an engine restart,
+  when the file has no errors. IDEiL merges its verdict purely into the declaration statuses. It
+  asks again if a worker was replaced during the check.
 * *Builds*. F7 starts `lake build` in the root of the workspace. Its output becomes the data of the
   Build panel while it changes. When a build finishes and the open file had an import error, the
   engine restarts, so that it imports the new `.olean`s.
@@ -383,11 +386,12 @@ nothing.
 The bridge also decides which engine a tab gets ({name}`Ideil.UI.EngineBridge.kindFor`). The
 embedded engine runs in the process of the editor itself. There, IDEiL cannot stop a runaway
 `#eval`, never frees an imported environment, and can import only `.olean`s of the own toolchain of
-the editor. Thus a file that can hit one of these limits goes to a different engine, and a
-workspace set to a different Lean gets the external server. The supervised engine runs the same
-code in a worker that a restart replaces, so only the toolchain rule applies to it. The conversions
-from the types of the engine to the mirrors of the user interface are pure
-({api}`Ideil.UI.EngineBridge.Convert`). This keeps the reducer free of `Lean.*`.
+the editor. Thus a file that can hit one of these limits goes to a different engine. A workspace set
+to a different Lean gets the external server.
+
+The supervised engine runs the same code in a worker that a restart replaces, so only the toolchain
+rule applies to it. The conversions from the types of the engine to the mirrors of the user
+interface are pure ({api}`Ideil.UI.EngineBridge.Convert`). This keeps the reducer free of `Lean.*`.
 
 # Testing
 %%%
@@ -396,9 +400,9 @@ tag := "arch-ui-shell-tests"
 
 Each GUI stub test tests the loop, because it runs the frames of the GUI shell over it. The pty
 suite also tests it, because it runs the terminal editor through a pseudo-terminal
-({ref "arch-testing-layers"}[The Test Layers]). The bridge has unit tests with a fake engine for
-the scheduling rules: one operation at a time, the epoch, answers held back during a switch, and
-the debounce. The engine suite runs it against the three real engines.
+({ref "arch-testing-layers"}[The Test Layers]). The bridge has unit tests with a fake engine for the
+scheduling rules. These rules are one operation at a time, the epoch, answers held back during a
+switch, and the debounce. The engine suite runs it against the three real engines.
 
 # Modules
 %%%

@@ -18,9 +18,9 @@ htmlSplit := .never
 
 The world of the reducer is three types: the {name}`Ideil.UI.State` that it changes, the
 {name}`Ideil.Term.Event`s that it gets, and the {name}`Ideil.UI.Cmd`s that it returns. This chapter
-describes them. It also describes the documents that the state holds, the updates of the engine,
-and the two files that the editor remembers between runs: the settings and the session of each
-project.
+describes them. It also describes the documents that the state holds and the updates of the engine.
+Last, it describes the two files that the editor keeps between runs: the settings and the session of
+each project.
 
 # The State Record
 %%%
@@ -29,10 +29,15 @@ tag := "arch-ui-state-record"
 
 {name}`Ideil.UI.State` is one flat record of about two hundred fields. The fields of each subsystem
 are together, under a comment that names the subsystem and the module of its reducer. Examples are
-the open documents and the active one, the window size, the mode and the overlay, the layout
-preferences, the focus, and the labels of the engine. Others are the build panel, the find bar, the
-tabs of the panel, the file tree, the navigation requests, the theme, git, the split editor, the
-session, the web tabs, and the formulas laid out for the math preview.
+these:
+
+* the open documents and the active one
+* the window size, the mode and the overlay
+* the layout preferences, the focus and the labels of the engine
+* the build panel, the find bar and the tabs of the panel
+* the file tree and the navigation requests
+* the theme, git, the split editor and the session
+* the web tabs, and the formulas laid out for the math preview.
 
 The flat record is deliberate. A reducer step is a function `State → State`, and a record update
 touches only the fields that it names. Thus features do not have to agree on a nesting. Also, the
@@ -84,14 +89,14 @@ Each tab is an {name}`Ideil.UI.EditorDoc`. It holds these items:
 * the {name}`Ideil.Core.Buffer` and its {name}`Ideil.Core.Undo` history
 * the {name}`Ideil.Core.Document` on disk
 * the scroll position and the selection anchor
-* all that IDEiL calculates for the tab: its diagnostics and goals, the state of the infoview, the
-  syntax-highlight cache, the semantic tokens, the declaration statuses, the git hunks, the symbols
-  of the outline, and the math spans.
+* all that IDEiL calculates for the tab. This is its diagnostics and goals, the state of the
+  infoview, the syntax-highlight cache and the semantic tokens. It is also the declaration statuses,
+  the git hunks, the symbols of the outline and the math spans.
 
-A tab also has a kind ({name}`Ideil.UI.DocKind`): text, a side-by-side diff, the theme editor, the
-Welcome page, an image, a Markdown preview, or a web page. Each kind other than text is read-only.
-Each special kind keeps one line in its buffer for each row that you can select. Thus the movement
-keys, `Ln N` and scrolling work on it without code of their own.
+A tab also has a kind ({name}`Ideil.UI.DocKind`). The kind is text, a side-by-side diff, the theme
+editor, the Welcome page, an image, a Markdown preview or a web page. Each kind other than text is
+read-only. Each special kind keeps one line in its buffer for each row that you can select. Thus the
+movement keys, `Ln N` and scrolling work on it without code of their own.
 
 The reducer is written against *the active document*. `State.docs` and
 {name Ideil.UI.State.active}`State.active` are the tabs of the focused editor group. The accessors
@@ -123,11 +128,14 @@ tag := "arch-ui-state-events"
 
 The first three are what a terminal can send. {api}`Ideil.Term.Input` or the input decoder of the
 GUI decodes them, and {name}`Ideil.Term.Event.ofInput` puts a decoded event in the type. The last
-case holds an {name}`Ideil.UI.AppMsg`, and there are about forty. Examples are a directory list, the
-workspace scan, the hits of a search, the status and diffs of git, the output of the terminal panel
-and a file read. Others are the answer of a native dialog, a loaded session, a served site, an
-event of a web view, a choice in the menu bar (`command`), and the font size to which the GUI
-changed.
+case holds an {name}`Ideil.UI.AppMsg`, and there are about forty. Examples are these:
+
+* a directory list, the workspace scan and the hits of a search
+* the status and diffs of git
+* the output of the terminal panel, and a file read
+* the answer of a native dialog, a loaded session and a served site
+* an event of a web view, and a choice in the menu bar (`command`)
+* the font size to which the GUI changed.
 
 Each answer names what it answers: the id of a search or of a terminal, or the path that it was
 about. Thus the reducer can drop an answer that is no longer important. Examples are a search that
@@ -143,16 +151,29 @@ tag := "arch-ui-state-cmds"
 %%%
 
 The reducer asks for an array of {name}`Ideil.UI.Cmd`s, which the shell runs in order. Examples are
-save, save all, quit, redraw, and a message to the engine that the text changed (`docChanged`) or
-that the tab switched (`docSwitched`). Others are restart the engine, build, put text on the
-clipboard, ask for the clipboard, set the title, open a file, compare the open tabs with the disk,
-open a URL, and a blueprint operation.
+these:
 
-The command `io` holds one of about fifty {name}`Ideil.UI.AppJob`s. Examples are a directory list,
-a workspace scan, a search, a replace on disk, a git call, and a spawn of or input to the shell of
-the terminal. Others are a file read, a native dialog, a load or save of a session, a create,
-rename or delete of a path, a site to serve, the search for the source of a declaration, and a
-script to run in a web page.
+* save, save all, quit and redraw
+* a message to the engine that the text changed (`docChanged`) or that the tab switched
+  (`docSwitched`)
+* restart the engine, and build
+* put text on the clipboard, and ask for the clipboard
+* set the title, and open a file
+* compare the open tabs with the disk
+* open a URL
+* a blueprint operation.
+
+The command `io` holds one of about fifty {name}`Ideil.UI.AppJob`s. Examples are these:
+
+* a directory list, a workspace scan, a search and a replace on disk
+* a git call
+* a spawn of the shell of the terminal, or input to it
+* a file read, and a native dialog
+* a load or save of a session
+* a create, rename or delete of a path
+* a site to serve
+* the search for the source of a declaration
+* a script to run in a web page.
 
 A job answers with exactly one {name}`Ideil.UI.AppMsg`, which its docstring names. A search of the
 project also gives its hits in batches while it runs ({name}`Ideil.UI.AppMsg.searchBatch`, through
@@ -160,9 +181,9 @@ project also gives its hits in batches while it runs ({name}`Ideil.UI.AppMsg.sea
 itself. Thus the Search tab fills while the search continues.
 
 Most jobs run in a task, and their answers get to the reducer on a later iteration. A few jobs are
-*synchronous*: the shell finishes them before it runs the next command. They are small writes that
-must be on disk before a quit (the settings, the session, the history of the scratchpad), or jobs
-that block on the user in all cases (a native dialog).
+*synchronous*: the shell finishes them before it runs the next command. Some are small writes that
+must be on disk before a quit: the settings, the session and the history of the scratchpad. Others
+are jobs that block on the user in all cases (a native dialog).
 
 Commands as data make the editor testable from end to end. Here, the reducer asks for a search of
 the project, and the example gives its answer back by hand, as the shell does:

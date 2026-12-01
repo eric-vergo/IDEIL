@@ -77,8 +77,8 @@ edge. Thus the terminal first decides which panes it shows:
 * the split, not below 80 editor columns.
 
 A window below the minimum shows one line that tells this. The terminal tests fix the geometry of a
-plain 80 × 24 terminal: the text at column 6, 74 wide and 22 high, the message line on row 22 and
-the status bar on row 23.
+plain 80 × 24 terminal. The text is at column 6, 74 wide and 22 high. The message line is on row 22,
+and the status bar on row 23.
 
 ```lean (name := uiLayoutEx)
 open Ideil.UI in
@@ -97,12 +97,14 @@ open Ideil.UI in
 80: side 0, text 34, infoview 40
 ```
 
-{name}`Ideil.UI.Layout.hit` answers the other question: to which region a cell belongs. The
-regions are the text, the gutter, a border, a tab and a panel row. The mouse rules of the reducer
-start there. In the GUI, the hit of a border takes one more cell on each side, because a border of
-one cell is hard to grab with a pointer. With pixel chrome, IDEiL makes the same
-{name}`Ideil.UI.Layout` in the opposite direction. It lays out the panes in points, and calculates
-the cells from them ({ref "arch-ui-views-points"}[The Point Layout]).
+{name}`Ideil.UI.Layout.hit` answers the other question: to which region a cell belongs. The regions
+are the text, the gutter, a border, a tab and a panel row. The mouse rules of the reducer start
+there. In the GUI, the hit of a border takes one more cell on each side. The reason is that a border
+of one cell is hard to grab with a pointer.
+
+With pixel chrome, IDEiL makes the same {name}`Ideil.UI.Layout` in the opposite direction. It lays
+out the panes in points, and calculates the cells from them
+({ref "arch-ui-views-points"}[The Point Layout]).
 
 # The Split View
 %%%
@@ -125,13 +127,14 @@ ratio of a split stays the same at any window size. When all views have size zer
 are an even split ({name Ideil.UI.SplitView.proportionalOf}`SplitView.proportionalOf`). Thus the
 layout does not depend on the order in which IDEiL got to it.
 
-A dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views on the two sides of it. A drag
-of a snap view more than half its minimum below that minimum hides it, and IDEiL remembers its
-size. A drag back shows it at the size that it had. As in Code-OSS, a container smaller than the
-minimums of the views overflows. IDEiL does not hide views to make them fit. The window of the GUI
-clips the overflow at its edge. The terminal, which cannot clip, selects its panes before the
-layout ({ref "arch-ui-views-layout"}[The Layout]). The caller gives the unit: points in the GUI,
-cells in the terminal.
+A dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views on the two sides of it. A drag of
+a snap view more than half its minimum below that minimum hides it, and IDEiL remembers its size. A
+drag back shows it at the size that it had.
+
+As in Code-OSS, a container smaller than the minimums of the views overflows. IDEiL does not hide
+views to make them fit. The window of the GUI clips the overflow at its edge. The terminal, which
+cannot clip, selects its panes before the layout ({ref "arch-ui-views-layout"}[The Layout]). The
+caller gives the unit: points in the GUI, cells in the terminal.
 
 ```lean (name := uiSplitEx)
 open Ideil.UI SplitView in
@@ -170,12 +173,17 @@ in points with three split views ({api}`Ideil.UI.Layout.Points`), as the workben
 
 : The root row
 
-  The activity bar (fixed), the side bar (Low, at least 170 points, snap), a gap, the editor part
-  (High, at least the minimum of its groups), the infoview (Low, at least 170 points) and the
-  margin of the window. A window resize thus goes only to the editor part while each group is wider
-  than 220 points. Thus the left edge of the editor and its text do not move. Then the side bar
-  gives way, and then the infoview. Below the sum of the minimums, the views overflow the window
-  and are cut at its right edge. A resize hides nothing.
+  * the activity bar (fixed)
+  * the side bar (Low, at least 170 points, snap)
+  * a gap
+  * the editor part (High, at least the minimum of its groups)
+  * the infoview (Low, at least 170 points)
+  * the margin of the window.
+
+  A window resize thus goes only to the editor part while each group is wider than 220 points. Thus
+  the left edge of the editor and its text do not move. Then the side bar gives way, and then the
+  infoview. Below the sum of the minimums, the views overflow the window and are cut at its right
+  edge. A resize hides nothing.
 
 : The editor groups
 
@@ -224,16 +232,18 @@ keep a copy of it. {name}`Ideil.UI.Layout.compose` then puts the cards at the po
 
 The state does not keep the split views. Each layout builds them again from the sizes of the panes
 in points (the layout preferences) and the size of the window. This gives what the long-lived split
-views of VS Code give. The reason is that a change of size goes to the editor part first, and that
-part has no maximum, so it always holds what the others leave. For this, the sizes that a layout
-gives become the sizes of the panes one time each frame ({name}`Ideil.UI.State.syncPanePts`). Thus
-a side bar that gave way to a narrow window keeps that width when the window becomes larger again,
-as in VS Code.
+views of VS Code give.
+
+The reason is that a change of size goes to the editor part first. That part has no maximum, so it
+always holds what the others leave. For this, the sizes that a layout gives become the sizes of the
+panes one time each frame ({name}`Ideil.UI.State.syncPanePts`). Thus a side bar that gave way to a
+narrow window keeps that width when the window becomes larger again, as in VS Code.
 
 IDEiL uses a split view that it built again as it is, if it already fills the window with each view
 in its limits ({name}`Ideil.UI.SplitView.laidOut`). The layout runs many times each frame, and this
 is so in each frame in which no pane gives way. Thus the layout is a function of the state and a
 size in points and nothing else. {name}`Ideil.UI.PxFrame.sized` lays out a state for any rectangle.
+
 A dragged border goes through the same split views ({name}`Ideil.UI.State.sashDragTo`). The drag
 starts at the edge of the pane. Each motion resizes from the sizes at the start of the drag. The
 side bar snaps shut more than half its minimum below 170 points.
@@ -243,11 +253,11 @@ side bar snaps shut more than half its minimum below 170 points.
 tag := "arch-ui-views-render"
 %%%
 
-{name}`Ideil.UI.render` draws the state into a new screen. It paints the panes in a fixed order:
-the tab bar, the breadcrumbs, the side bar, the editor, the other group of the split editor, the
-infoview, the panel, the find bar, the message line, the status bar, the command bar. Then it
-paints the overlays on top: the key reference, a dialog, a popup, the quick pick, the context menu,
-and the hover and completion pop-ups.
+{name}`Ideil.UI.render` draws the state into a new screen. It paints the panes in a fixed order. The
+order is the tab bar, the breadcrumbs, the side bar, the editor and the other group of the split
+editor. Then the infoview, the panel, the find bar, the message line, the status bar and the command
+bar. Then it paints the overlays on top. These are the key reference, a dialog, a popup, the quick
+pick, the context menu, and the hover and completion pop-ups.
 
 It puts the cursor, or hides it when an overlay or a special tab has no caret. It also collects the
 layers of the GUI:
@@ -257,10 +267,11 @@ layers of the GUI:
 * the images
 * the rectangles of the web views.
 
-The cell painters are split by area: the status bar and the message line, the editor area, the
-bars above it, the side panes and the split editor, and the overlays. {api}`Ideil.UI.View` composes
-them. A painter gets the screen, the state and the layout, and returns the screen. It reads the
-theme for each color ({ref "arch-ui-themes"}[Themes]), and nothing else of the outside world.
+The cell painters are split by area. The areas are the status bar and the message line, the editor
+area, and the bars above it. Others are the side panes and the split editor, and the overlays.
+{api}`Ideil.UI.View` composes them. A painter gets the screen, the state and the layout, and returns
+the screen. It reads the theme for each color ({ref "arch-ui-themes"}[Themes]), and nothing else of
+the outside world.
 
 ```lean (name := uiRenderEx)
 open Ideil.Core Ideil.Term Ideil.UI in
@@ -325,13 +336,16 @@ Map]). This is the buffer columns of the line from the horizontal scroll on. The
 drawn cell by cell and, with the math preview, concealed formulas drawn as their rendered cells.
 
 The style of each cell is the result of *decoration layers* applied in order, and a later layer
-wins. The layers are these: the syntax colors, the semantic tokens, the current line, indent
-guides, the git marks, the selection, the find matches, the bracket pair, the pending Unicode
-abbreviation, the underlines of the diagnostics, and the error lens. Last, IDEiL replaces a
-bidirectional or invisible character ({name}`Ideil.Core.Invisible.kind?`) with its marker in the
-warning color, in a box with pixel chrome. Each layer has the buffer column as its key, never the
-screen column. Thus wide characters and concealed formulas do not move a decoration onto the
-incorrect text.
+wins. The layers are these:
+
+* the syntax colors and the semantic tokens
+* the current line, indent guides and the git marks
+* the selection, the find matches and the bracket pair
+* the pending Unicode abbreviation
+* the underlines of the diagnostics, and the error lens. Last, IDEiL replaces a bidirectional or
+  invisible character ({name}`Ideil.Core.Invisible.kind?`) with its marker in the warning color, in
+  a box with pixel chrome. Each layer has the buffer column as its key, never the screen column.
+  Thus wide characters and concealed formulas do not move a decoration onto the incorrect text.
 
 IDEiL draws a very long line only up to {name}`Ideil.Core.Text.renderLimit` (10,000 codepoints),
 as `editor.stopRenderingLineAfter` of VS Code does. The `LineMap` of the line holds these items:
@@ -348,13 +362,14 @@ marker puts the caret there.
 
 A press on the marker ({name Ideil.UI.State.onLongLineMark}`State.onLongLineMark`,
 {name Ideil.UI.State.showWholeLines}`State.showWholeLines`) sets
-{name}`Ideil.UI.EditorDoc.renderAll` for the tab. This is the `stopRenderingLineAfter` of -1 of
-VS Code for that editor. {name}`Ideil.UI.LineMap.identityAll` then maps its long lines. It uses a
-window of `2 * renderLimit` codepoints from {name Ideil.UI.LineMap.base}`LineMap.base`, which is
-the multiple of `renderLimit` at or before the scroll, with no marker. `fitFrom` measures the full
-line from its end. A frame costs what the window costs, at any line length. This was measured at
-2,000,000 characters: a horizontal wheel step in the middle of the line is as fast as on a line of
-2,000 characters (`LongLine.timing`).
+{name}`Ideil.UI.EditorDoc.renderAll` for the tab. This is the `stopRenderingLineAfter` of -1 of VS
+Code for that editor. {name}`Ideil.UI.LineMap.identityAll` then maps its long lines. It uses a
+window of `2 * renderLimit` codepoints from {name Ideil.UI.LineMap.base}`LineMap.base`, which is the
+multiple of `renderLimit` at or before the scroll, with no marker.
+
+`fitFrom` measures the full line from its end. A frame costs what the window costs, at any line
+length. This was measured at 2,000,000 characters (`LongLine.timing`). A horizontal wheel step in
+the middle of the line is as fast as on a line of 2,000 characters.
 
 A line of {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenized
 ({name Ideil.Core.Text.tooLongToLex}`Text.tooLongToLex`), as with `editor.maxTokenizationLineLength`
@@ -365,17 +380,22 @@ of VS Code. On such a line:
 * {name Ideil.UI.SemLines.forLine}`SemLines.forLine` gives it no tokens.
 
 The horizontal clamp reads each line from its drawn end back over the cells of the room
-(`maxScrollCol`, `scrollColAllowed`; {name Ideil.UI.State.fitFrom}`State.fitFrom` and `fitCount`
-for the rows that fit). The reveal of the math preview in `ensureVisible` finds its scroll by
-halving. All that quotes a line reads only what it shows:
-{name Ideil.Core.Text.window}`Text.window` (by bytes on an ASCII line), `cutForView`,
-`lineEndFrom`, `cutLongLines`, {name Ideil.Core.Buffer.wordWindow}`Buffer.wordWindow`, and the
-`previewAfter` of 250 characters after the match of a Search row.
+(`maxScrollCol`, `scrollColAllowed`). For the rows that fit, it uses
+{name Ideil.UI.State.fitFrom}`State.fitFrom` and `fitCount`. The reveal of the math preview in
+`ensureVisible` finds its scroll by halving. All that quotes a line reads only what it shows.
+Examples are {name Ideil.Core.Text.window}`Text.window` (by bytes on an ASCII line), `cutForView`,
+`lineEndFrom` and `cutLongLines`. Others are {name Ideil.Core.Buffer.wordWindow}`Buffer.wordWindow`,
+and the `previewAfter` of 250 characters after the match of a Search row.
 
-The other tab kinds have their own painters: the two halves of a diff, the toolbar and box of the
-image tab, the laid-out rows of the Markdown preview, the theme editor, the Welcome page, and the
-toolbar of a web tab. Display formulas take their own rows below their line. Thus a screen row is
-a pair of a buffer line and a sub-row ({name Ideil.UI.State.viewRows}`State.viewRows`).
+The other tab kinds have their own painters:
+
+* the two halves of a diff
+* the toolbar and box of the image tab
+* the laid-out rows of the Markdown preview
+* the theme editor
+* the Welcome page
+* the toolbar of a web tab. Display formulas take their own rows below their line. Thus a screen row
+  is a pair of a buffer line and a sub-row ({name Ideil.UI.State.viewRows}`State.viewRows`).
 
 An image that PILean generated holds the declaration that made it. {api}`Ideil.UI.ImageSource`
 reads that record from the first bytes of the file. The read is bounded: PNG `iTXt` chunks before
@@ -407,27 +427,30 @@ each frame. The views only read the caches.
   valid up to a line. An edit splices the cached states at the changed lines, so that the unchanged
   suffix keeps its states, and lowers the valid mark. The next frame lexes again from there towards
   the bottom of the screen. It stops early when the end state of a line lexed again is equal to the
-  stored state, and the stored chain after it is consistent. Thus an edit that does not open or
-  close a comment or a string lexes again little more than the lines that it touched.
+  stored state. The stored chain after that line must also be consistent. Thus an edit that does not
+  open or close a comment or a string lexes again little more than the lines that it touched.
 
-  IDEiL finds a buffer that changed outside an edit (undo, a reload) when it compares the lines.
-  For an unchanged line, this is one pointer comparison. The edit finds its changed lines one time
-  ({name}`Ideil.Core.LineDiff`). The cache keeps that change for its last few versions
-  ({name}`Ideil.Core.LineLog`). The caches that follow it (the math spans, the scan for invisible
-  characters) take from there the change after their own version. Thus a keystroke at the end of a
-  file of 500,000 lines compares its lines one time, not one time for each cache. A cache writes an
-  entry only when it changes. The reason is that the state of the GUI is shared with other threads,
-  and a write to a shared array copies all of it.
+  IDEiL finds a buffer that changed outside an edit (undo, a reload) when it compares the lines. For
+  an unchanged line, this is one pointer comparison. The edit finds its changed lines one time
+  ({name}`Ideil.Core.LineDiff`).
+
+  The cache keeps that change for its last few versions ({name}`Ideil.Core.LineLog`). The caches
+  that follow it (the math spans, the scan for invisible characters) take from there the change
+  after their own version. Thus a keystroke at the end of a file of 500,000 lines compares its lines
+  one time, not one time for each cache. A cache writes an entry only when it changes. The reason is
+  that the state of the GUI is shared with other threads, and a write to a shared array copies all
+  of it.
 
 : Far from the exact states: the guessed window and the catch-up
 
   A frame lexes at most a budget of lines past the exact states ({name}`Ideil.UI.FarLex`, 1,000
-  lines). A jump far down a large file (the end, Go to Line, a drag of the thumb of the scroll bar)
-  shows the visible lines from a guessed window instead. IDEiL lexes them over the current text from
-  the first state of the language, 1,000 lines above the view. The math spans start 200 lines
-  above. This gave the exact start state at each of 25,276 lines sampled across Mathlib. With 200
-  lines, 31 were incorrect. IDEiL cuts the window at each change above its lines. Thus it never
-  holds a state of an earlier text.
+  lines). A jump far down a large file shows the visible lines from a guessed window instead.
+  Examples are a jump to the end, Go to Line, and a drag of the thumb of the scroll bar. IDEiL lexes
+  them over the current text from the first state of the language, 1,000 lines above the view.
+
+  The math spans start 200 lines above. This gave the exact start state at each of 25,276 lines
+  sampled across Mathlib. With 200 lines, 31 were incorrect. IDEiL cuts the window at each change
+  above its lines. Thus it never holds a state of an earlier text.
 
   After such a frame, the shell asks for the catch-up ({api}`Ideil.UI.LexAhead`,
   {api}`Ideil.UI.RunLexAhead`). A task lexes and scans the remaining part of the text. The reducer
@@ -473,9 +496,10 @@ each frame. The views only read the caches.
   For each line of each open text tab, how many such characters it holds and where the first one is.
   Also the summary of the document, from which IDEiL makes the row of the Problems tab for the file.
   The lines that the text shares with the last frame keep their counts (the common prefix and
-  suffix, one pointer comparison for each line). IDEiL reads again only the lines between them, and,
-  of a line changed in place, only the part that the edit changed. IDEiL skips the scan of a tab
-  when it already holds the exact lines of the tab.
+  suffix, one pointer comparison for each line).
+
+  IDEiL reads again only the lines between them, and, of a line changed in place, only the part that
+  the edit changed. IDEiL skips the scan of a tab when it already holds the exact lines of the tab.
   {name Ideil.Core.Invisible.Scan.update}`Invisible.Scan.update` always ends with the lines to which
   it was brought. Thus IDEiL compares a background tab reloaded from disk one time.
 
@@ -489,10 +513,11 @@ tag := "arch-ui-views-scrollbars"
 
 The GUI has scrollbars on the editor, the file tree, the infoview and the panel. The terminal has
 none, and the wheel and the keys scroll there. Their geometry is pure and in cells
-({name}`Ideil.UI.Scrollbar.thumb`): a track of one cell at the right edge of the pane, and a thumb
-sized by the visible fraction. A press on the thumb starts a drag. A press above or below it
-scrolls so that the thumb is centered on it, and starts a drag there
-({name}`Ideil.UI.Scrollbar.jump`, the default of VS Code).
+({name}`Ideil.UI.Scrollbar.thumb`). There is a track of one cell at the right edge of the pane, and
+a thumb sized by the visible fraction.
+
+A press on the thumb starts a drag. A press above or below it scrolls so that the thumb is centered
+on it. The press also starts a drag there ({name}`Ideil.UI.Scrollbar.jump`, the default of VS Code).
 
 The pixel chrome draws the overlay sliders of VS Code over these cells, and moves them by points
 ({ref "arch-ui-pane-scroll"}[Pixel Scrolling in the Panes and Lists]). The cell events of the
@@ -509,8 +534,9 @@ These tests cover the views:
 
 * The layout is tested at many sizes, also at the collapse thresholds and the fixed 80 × 24
   geometry.
-* The point layout is tested through the own frames of the stub shell: a window dragged from 1500
-  to 600 points, sash drags by pointer events, and the derived cells at three cell sizes.
+* The point layout is tested through the own frames of the stub shell. The tests drag a window from
+  1500 to 600 points and drag sashes by pointer events. They also check the derived cells at three
+  cell sizes.
 * The views are tested when they render states. The tests compare rows of text, styles and
   decorations.
 * The highlight cache is tested when its incremental results are compared with a full lex after
