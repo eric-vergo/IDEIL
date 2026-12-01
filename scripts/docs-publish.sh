@@ -23,7 +23,7 @@
 # 4. Adds a temporary worktree of origin's gh-pages branch (or a new orphan branch when there is
 #    none), replaces its files with the site, adds `.nojekyll` (GitHub Pages then serves the
 #    folders whose names start with `-` or `_`, such as `-verso-search/`), and commits
-#    "Manual built from <short sha>". An unchanged site commits nothing.
+#    "Manual built from <short sha>". An unchanged site commits nothing and removes the worktree.
 # 5. Pushes that commit to origin's gh-pages as a fast-forward (never a force-push), then removes
 #    the worktree and its temporary branch.
 # Exit status: 0 when published (or unchanged, or committed with --no-push), 1 on a refusal or a
@@ -113,6 +113,7 @@ touch "$wt/.nojekyll"
 git -C "$wt" add -A
 if git -C "$wt" diff --cached --quiet; then
   echo "docs-publish: the site is unchanged; nothing to publish"
+  [ "$push" = 1 ] || cleanup
   exit 0
 fi
 git -C "$wt" commit --quiet -m "Manual built from $rev"
