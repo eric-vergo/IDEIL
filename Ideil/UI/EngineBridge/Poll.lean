@@ -70,15 +70,15 @@ Some answers assert something of one version of the text (the verdict of the re-
 answer is reported only when the engine still holds the text of the question. The op epoch alone
 does not show this. It moves when an op ends, but `Local.sentGen`, the generation that each report
 names, moves when the op starts. Thus such an answer also must have no op in flight, and the
-generation that its question started at (`Local.checkRunGen?`). Else an answer about the text before
-an edit can arrive when the edit goes to the engine. It is then recorded as a verdict on the text
-after the edit.
+generation that its question started at (`Local.checkRunGen?`). An answer about the text before an
+edit can arrive when the edit goes to the engine. Without these two conditions, the bridge records
+that answer as a verdict on the text after the edit.
 
 The end of "busy" is the one signal of the bridge that a text was finished. The bridge then reads
-the diagnostics, asks for the tokens and statuses, and starts the checks. Another poll can find the
-engine not busy at a different op epoch, with no busy poll between them. Such a poll is also an end
-of "busy" (`Local.idleEpoch?`). Thus an edit given and finished between two reads of the status is
-not reported as checked with the diagnostics of the text before it.
+the diagnostics, asks for the tokens and statuses, and starts the checks. A poll can find the engine
+not busy at a different op epoch than the last such poll, with no busy poll between the two. Such a
+poll is also an end of "busy" (`Local.idleEpoch?`). Thus an edit given and finished between two
+reads of the status is not reported as checked with the diagnostics of the text before it.
 -/
 
 namespace Ideil.UI

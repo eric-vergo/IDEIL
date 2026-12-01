@@ -297,8 +297,8 @@ def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
 * their cells moved to `(r.x, r.y)`, and cut to the host cell rectangle `r`;
 * cut to the cells that start inside the points of the embed, with the cell size of the host
   (`cellW`, `cellH` in hundredths of a point; 0 means not cut). The grid of a scene can be wider
-  than the points at which it is composed. Otherwise, a tile of it will go past the embed, over what
-  is next to it.
+  than the points at which it is composed. Without this cut, a tile of it goes past the embed, over
+  what is next to it.
 
 A frame without tiles is one tile of its whole grid at (0, 0). -/
 def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id.run do
