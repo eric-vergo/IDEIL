@@ -8,16 +8,16 @@ import Ideil.Rt.IO
 # Where the IDEiL manual is
 
 The manual (the `manual/` Lake package, a Verso Manual site) is built into
-`manual/_out/html-multi` and copied into the app bundle as `Contents/Resources/docs/html-multi`
-(`scripts/bundle-app.sh`). Help: Documentation serves that directory in process
+`manual/_out/html-multi`. `scripts/bundle-app.sh` copies it into the app bundle as
+`Contents/Resources/docs/html-multi`. Help: Documentation serves that directory in the process
 (`Ideil.Project.Serve`, key `Serve.docsKey`) and opens it in a web tab.
 
 `locate` finds it, in this order:
 
-1. `IDEIL_DOCS`: `off` turns the manual off (`none`), any other value is the site directory;
-2. next to the running executable in a bundle (`IDEiL.app/Contents/MacOS/IDEiL` →
+1. `IDEIL_DOCS`: `off` turns the manual off (`none`), and any other value is the site directory;
+2. next to the executable that runs, in a bundle (`IDEiL.app/Contents/MacOS/IDEiL` →
    `Contents/Resources/docs/html-multi`);
-3. in an `IDEiL.app` beside the executable (the terminal `ideil` that `scripts/bundle-app.sh`
+3. in an `IDEiL.app` next to the executable (the terminal `ideil` that `scripts/bundle-app.sh`
    writes next to the app, `dist/ideil`);
 4. in the source tree, for a binary run from `.lake/build/bin` (`manual/_out/html-multi`);
 5. in an installed app: `/Applications/IDEiL.app`, then `~/Applications/IDEiL.app`.
@@ -26,19 +26,22 @@ A directory counts only when it holds an `index.html`.
 
 ## The bundled books
 
-The Lean books IDEiL bundles (`books`; today the Lean Language Reference alone) are built by
-`scripts/books-build.sh` and copied into the bundle as `Contents/Resources/books/<id>`. Help:
+`scripts/books-build.sh` builds the Lean books that IDEiL bundles (`books`; now the Lean Language
+Reference alone). It copies them into the bundle as `Contents/Resources/books/<id>`. Help:
 Documentation serves them with the manual, under one token (`sites`, `Serve.Site.mounts`):
-`/<token>/` is a page listing what is there (`indexPage`), `/<token>/manual/` the manual,
-`/<token>/<id>/` each book. Without a book the manual is served alone, at `/<token>/`.
-`booksDir` finds them:
 
-1. `IDEIL_BOOKS`: `off` leaves them out, any other value is a directory of book sites
+* `/<token>/` is a page that lists what is there (`indexPage`);
+* `/<token>/manual/` is the manual;
+* `/<token>/<id>/` is each book.
+
+Without a book, the manual is served alone, at `/<token>/`. `booksDir` finds the books:
+
+1. `IDEIL_BOOKS`: `off` does not include them, and any other value is a directory of book sites
    (`<dir>/<id>/index.html`);
 2. with `IDEIL_DOCS` set, none: a stand-in manual comes alone;
-3. beside the manual found: `Contents/Resources/books` for the bundle's
-   `Contents/Resources/docs/html-multi`, `.lake/books/site` (where `scripts/books-build.sh` writes)
-   for the source tree's `manual/_out/html-multi`.
+3. next to the manual found: `Contents/Resources/books` for the
+   `Contents/Resources/docs/html-multi` of the bundle, and `.lake/books/site` (where
+   `scripts/books-build.sh` writes) for the `manual/_out/html-multi` of the source tree.
 -/
 
 namespace Ideil.Project.Docs
@@ -68,9 +71,13 @@ def Missing.message : Missing → String
 def inApp (app : System.FilePath) : System.FilePath :=
   app / "Contents" / "Resources" / "docs" / "html-multi"
 
-/-- The candidate site directories for an executable at `exe` and the home directory `home`, in
-`locate`'s order: the bundle's resources, an `IDEiL.app` beside the executable, the source tree's
-build output, `/Applications/IDEiL.app`, `~/Applications/IDEiL.app` (with a home). -/
+/-- The candidate site directories for an executable at `exe` and the home directory `home`, in the
+order of `locate`:
+
+* the resources of the bundle;
+* an `IDEiL.app` next to the executable;
+* the build output of the source tree;
+* `/Applications/IDEiL.app` and `~/Applications/IDEiL.app` (with a home). -/
 def candidates (exe : System.FilePath) (home : Option String := none) : List System.FilePath :=
   let dir := exe.parent.getD "."
   [dir / ".." / "Resources" / "docs" / "html-multi",
@@ -79,7 +86,7 @@ def candidates (exe : System.FilePath) (home : Option String := none) : List Sys
    inApp "/Applications/IDEiL.app"] ++
   (home.toList.map fun h => inApp (System.FilePath.mk h / "Applications" / "IDEiL.app"))
 
-/-- Whether `dir` holds a site (an `index.html`). -/
+/-- `dir` holds a site (an `index.html`). -/
 def isSite (dir : System.FilePath) : IO Bool := fileExists (dir / "index.html")
 
 /-- The manual's site directory, or why there is none (see the module doc). -/
@@ -94,18 +101,19 @@ def locate : IO (Except Missing System.FilePath) := do
 
 /-! ## The bundled books -/
 
-/-- A Lean book IDEiL bundles: its id (the folder under `Contents/Resources/books`, the path under
-the documentation's token, the Library catalogue's id), title, authors, licence and source. -/
+/-- A Lean book that IDEiL bundles: its id, title, authors, license and source. The id is the folder
+under `Contents/Resources/books`, the path under the token of the documentation, and the id in
+the catalog of the Library. -/
 structure Book where
-  /-- The folder, the mount name and the catalogue id. -/
+  /-- The folder, the mount name and the catalog id. -/
   id : String
   /-- The book's own title. -/
   title : String
   /-- Its authors, as the book names them. -/
   authors : String
-  /-- What its licence is, as its own files state it. -/
+  /-- What its license is, as its own files state it. -/
   licence : String
-  /-- The licence text's file in `vendor/licenses` (and the manual's `licenses/`). -/
+  /-- The file of the license text in `vendor/licenses` (and in `licenses/` of the manual). -/
   licenceFile : String
   /-- The repository and revision it is built from. -/
   source : String
@@ -125,8 +133,8 @@ def books : List Book :=
 /-- The mount name of the manual when books are served with it. -/
 def manualMount : String := "manual"
 
-/-- Where the books are for a manual found at `manual` (rules 3 of `booksDir`): `none` for a
-manual in neither the bundle's nor the source tree's place. -/
+/-- Where the books are for a manual found at `manual` (rule 3 of `booksDir`). The result is `none`
+for a manual that is not in the place of the bundle or of the source tree. -/
 def booksBeside (manual : System.FilePath) : Option System.FilePath :=
   let cs := (manual.normalize.toString.splitOn "/").filter (!·.isEmpty)
   let up (n : Nat) : System.FilePath :=
@@ -159,10 +167,15 @@ def htmlText (s : String) : String :=
     | '"' => acc ++ "&quot;"
     | c => acc.push c
 
-/-- The page at the documentation's root when books are served with the manual: the manual, then
-each book in `present` with its authors, licence and source ("Lean books (community)", never
-"official"), and where the other books are (Help ▸ Library). It follows the system's light or
-dark appearance. -/
+/-- The page at the documentation root when the books are served with the manual. It shows these
+items:
+
+* the manual;
+* each book in `present`, with its authors, license and source ("Lean books (community)", never
+  "official");
+* where the other books are (Help ▸ Library).
+
+It follows the light or dark appearance of the system. -/
 def indexPage (present : List Book) : String :=
   let book (b : Book) : String :=
     s!"<li><a class=\"t\" href=\"{b.id}/\">{htmlText b.title}</a>" ++
@@ -187,9 +200,9 @@ def indexPage (present : List Book) : String :=
   "<h2>Lean books (community)</h2><ul>" ++ String.join (present.map book) ++ "</ul>" ++
   "<p class=\"s\">More Lean books and games: Help ▸ Library.</p></main></body></html>\n"
 
-/-- What Help: Documentation serves for the manual at `manual` with the books in `dir?`: the
-mounts (`manual/` and each book there, `<dir>/<id>/index.html`) and the listing page, or `([], "")`
-when no book is there (the manual alone). -/
+/-- What Help: Documentation serves for the manual at `manual` with the books in `dir?`. It is the
+mounts (`manual/` and each book there, `<dir>/<id>/index.html`) and the listing page. The result
+is `([], "")` when no book is there (the manual alone). -/
 def sitesIn (dir? : Option System.FilePath) (manual : System.FilePath) :
     IO (List (String × System.FilePath) × String) := do
   let some dir := dir? | return ([], "")

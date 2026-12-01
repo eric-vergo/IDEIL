@@ -11,33 +11,34 @@ import Ideil.Project.Tree
 /-!
 # What a plain `lake build` builds
 
-Build (F7) runs `lake build`, which builds the workspace's default targets: the libraries and
-executables named by `defaultTargets` (`lakefile.toml`) or marked `@[default_target]`
-(`lakefile.lean`), their root modules, the modules their globs match, and everything those import.
-A module outside that set is not built by F7, so a message about it has to name
-`lake build <Module>` instead (`Ideil.Project.notBuiltMessage`).
+Build (F7) runs `lake build`, which builds the default targets of the workspace. These are the
+libraries and executables named by `defaultTargets` (`lakefile.toml`) or marked
+`@[default_target]` (`lakefile.lean`). The build includes their root modules, the modules that
+their globs match, and all the modules that those import. F7 does not build a module outside that
+set. Thus a message about such a module must name `lake build <Module>` instead
+(`Ideil.Project.notBuiltMessage`).
 
-The lakefile is read, never run: `parseToml` and `parseLean` recognise the common forms (a library
-or an executable with `roots`, `globs` or `root`; a library with neither has its own name as its
-root). The import closure (`closure`) follows the root package's own source files only, reading
-headers with Lean's own fast header parser (`Lean.parseImports'`, the one Lake uses). Anything
-it cannot read gives `none` (`inDefault?`), and callers then name the explicit command, which is
-right in every case.
+IDEiL reads the lakefile, but never runs it. `parseToml` and `parseLean` recognize the usual
+forms: a library or an executable with `roots`, `globs` or `root`. A library with none of these
+has its own name as its root. The import closure (`closure`) follows only the source files of the
+root package. It reads headers with the fast header parser of Lean (`Lean.parseImports'`, the one
+that Lake uses). If it cannot read something, the result is `none` (`inDefault?`). Then callers
+name the explicit command, which is correct in all cases.
 
 ## Main definitions
 
 * `Pat`, `Pat.matches`: a root module or a glob of a default target.
-* `parseToml`, `parseLean`, `patterns?`: the default targets' patterns of a lakefile.
-* `closure`: the root package's modules a set of patterns reaches through imports.
-* `inDefault?`: whether `lake build` builds a module.
+* `parseToml`, `parseLean`, `patterns?`: the patterns of the default targets of a lakefile.
+* `closure`: the modules of the root package that a set of patterns gets to through imports.
+* `inDefault?`: if `lake build` builds a module.
 -/
 
 namespace Ideil.Project.DefaultTarget
 
 open System
 
-/-- A module pattern of a default target: a root module (`one`), or the modules below one (`sub`;
-`self` when the module itself counts too, as for Lake's `andSubmodules`). -/
+/-- A module pattern of a default target: a root module (`one`), or the modules below one (`sub`).
+`self` is true when the module itself also counts, as for `andSubmodules` of Lake. -/
 inductive Pat where
   /-- Exactly this module. -/
   | one (m : String)
@@ -45,7 +46,7 @@ inductive Pat where
   | sub (m : String) (self : Bool)
   deriving Repr, BEq, Inhabited
 
-/-- Whether module `m` is matched by the pattern. -/
+/-- The pattern matches module `m`. -/
 def Pat.matches (p : Pat) (m : String) : Bool :=
   match p with
   | .one r => r == m
@@ -69,8 +70,8 @@ def tomlGlob (g : String) : Pat :=
   else if g.endsWith ".+" then .sub (g.dropEnd 2).toString false
   else .one g
 
-/-- A target of a lakefile: its name and module patterns (`roots` / `globs` / `root`; `none` when
-it states none: a library then has its own name as its root). -/
+/-- A target of a lakefile: its name and module patterns (`roots`, `globs` or `root`). The patterns
+are `none` when it states none. A library then has its own name as its root. -/
 structure Target where
   /-- The target's name. -/
   name : String
@@ -150,9 +151,10 @@ def leanGlob (g : String) : Pat :=
   else if g.startsWith ".andSubmodules" || g.startsWith "Glob.andSubmodules" then .sub name true
   else .one name
 
-/-- The default targets' patterns of a `lakefile.lean`: every `lean_lib` / `lean_exe` declared
-right after `@[default_target]`, with `roots := #[...]`, `globs := #[...]`, `root := ...` in its
-`where` block (up to the next declaration). `none` when it marks no default target. -/
+/-- The patterns of the default targets of a `lakefile.lean`. These are each `lean_lib` or
+`lean_exe` declared immediately after `@[default_target]`, with `roots := #[...]`, `globs := #[...]`
+and `root := ...` in its `where` block (up to the next declaration). The result is `none` when the
+file marks no default target. -/
 def parseLean (text : String) : Option (Array Pat) := Id.run do
   let ls := joinedLines text false
   let mut out := #[]
@@ -195,8 +197,8 @@ def parseLean (text : String) : Option (Array Pat) := Id.run do
     i := next
   return if found then some out else none
 
-/-- The default targets' patterns of the workspace's lakefile (`none`: not readable or not
-recognised). -/
+/-- The patterns of the default targets of the lakefile of the workspace (`none`: not readable or
+not recognized). -/
 def patterns? (ws : Workspace) : IO (Option (Array Pat)) := do
   let text ← try Ideil.Rt.IO.readFile ws.lakefile catch _ => return none
   return if ws.lakefile.extension == some "toml" then parseToml text else parseLean text
@@ -205,18 +207,18 @@ def patterns? (ws : Workspace) : IO (Option (Array Pat)) := do
 def moduleFile (root : FilePath) (m : String) : FilePath :=
   ((m.splitOn ".").foldl (fun (d : FilePath) (c : String) => d / c) root).addExtension "lean"
 
-/-- The direct imports of the Lean file `text` (Lean's own header parser; `#[]` on a header it
-cannot parse). -/
+/-- The direct imports of the Lean file `text`, from the header parser of Lean. The result is `#[]`
+for a header that it cannot parse. -/
 def importsOf (text : String) (fileName : String := "") : IO (Array String) := do
   try
     let h ← Lean.parseImports' text fileName
     return h.imports.map (·.module.toString (escape := false))
   catch _ => return #[]
 
-/-- The modules below module `m` of the root package at `root` (the `.lean` files under
-`<root>/A/B/` for `A.B`, outside hidden folders; at most `limit`). The walk is
-`Ideil.Project.Tree.walkWith`: a symbolic link to a folder is not followed, a linked file is listed
-only when it lies inside that folder, at most 64 levels. -/
+/-- The modules below module `m` of the root package at `root`. These are the `.lean` files under
+`<root>/A/B/` for `A.B`, outside hidden folders, at most `limit`. The walk is
+`Ideil.Project.Tree.walkWith`. It does not follow a symbolic link to a folder, and it lists a
+linked file only when the file is inside that folder. The limit is 64 levels. -/
 def modulesBelow (root : FilePath) (m : String) (limit : Nat := 20000) : IO (Array String) := do
   let dir := (m.splitOn ".").foldl (fun (d : FilePath) (c : String) => d / c) root
   let (fs, _) ← Ideil.Project.Tree.walkWith dir
@@ -225,9 +227,10 @@ def modulesBelow (root : FilePath) (m : String) (limit : Nat := 20000) : IO (Arr
   return (fs.qsort Ideil.Project.Tree.depthFirstLt).map fun r =>
     s!"{m}.{(((r.dropEnd 5).toString).replace "/" ".")}"
 
-/-- The modules of the root package at `root` that `pats` reach through imports: the root
-modules, the modules a glob matches (`modulesBelow`), and what they import (each file's header
-read once; modules without a file under `root` are not followed; at most `limit` modules). -/
+/-- The modules of the root package at `root` that `pats` get to through imports. These are the root
+modules, the modules that a glob matches (`modulesBelow`), and the modules that they import. The
+header of each file is read one time. Modules without a file under `root` are not followed. There
+are at most `limit` modules. -/
 partial def closure (root : FilePath) (pats : Array Pat) (limit : Nat := 20000) :
     IO (Std.HashSet String) := do
   let mut seen : Std.HashSet String := {}
@@ -250,9 +253,9 @@ partial def closure (root : FilePath) (pats : Array Pat) (limit : Nat := 20000) 
       if !seen.contains i then todo := todo.push i
   return seen
 
-/-- Whether `lake build` in `ws` builds module `m`: it is matched by a default target's pattern
-or reached from one through the root package's imports (`closure`). `none` when the lakefile's
-default targets cannot be read. -/
+/-- `lake build` in `ws` builds module `m`. That is, a pattern of a default target matches it, or
+the imports of the root package get to it from such a module (`closure`). The result is `none` when
+the default targets of the lakefile cannot be read. -/
 def inDefault? (ws : Workspace) (m : String) : IO (Option Bool) := do
   let some pats ← patterns? ws | return none
   if pats.any (·.matches m) then return some true
