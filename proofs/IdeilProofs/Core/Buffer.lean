@@ -15,9 +15,9 @@ These are properties of the operations of the text buffer, `Ideil.Core.Buffer`:
   The invariant is that the buffer has at least one line and that its stored cursor is in range.
 * Each edit and each cursor movement keeps the invariant, from each buffer that has a line.
 * The edits change the line count by the correct number.
-* Three sequences give the lines back. These are the insertion of a character and then the
-  deletion of the character before the cursor, and a split of the line at the cursor and then a
-  join. The third is an insertion and then the deletion of the inserted range.
+* Three sequences give back the lines. The first is the insertion of a character, and then the
+  deletion of the character before the cursor. The second is a split of the line at the cursor,
+  and then a join. The third is an insertion, and then the deletion of the inserted range.
 
 These are the operations of the buffer itself. The Enter and Backspace keys of the editor run
 `Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace`. These functions add

@@ -16,7 +16,7 @@ IDEiL do:
 * The external opens of a tab are never more than `openLimit` in a window of `openWindowMs`.
 
 The source of a page sets what its links can do (`WebSource.allows`). This is a three-row table:
-`lean:scratch/` only from a bundled book, and nothing from other sources. A page could put code
+`lean:scratch/` only from a bundled book, and nothing from other sources. Thus a page can put code
 into the Scratchpad only through a mistake in the classification (`WebSource.of`). A page counts
 as the page of a bundled book only in this case. Its address is on the base of the documentation
 server, and the rest is a page of a bundled book. Also, no path part is `.` or `..`, or
@@ -273,8 +273,8 @@ theorem of_book (url : String) (docs? : Option String) (books sites : List Strin
 
 /-- A location that `decodePart` decoded holds no `unsafeChar`. That is, it holds no control
 character, no C1 control and no invisible or direction-changing character. The location is the
-path or the fragment of a page of the sites of IDEiL, as the toolbar, the tab and the status
-messages show it. If the decoded form of a part has such a character, the part is shown raw
+path or the fragment of a page of the sites of IDEiL. The toolbar, the tab and the status messages
+show it. If the decoded form of a part has such a character, the part is shown raw
 (`forDisplay`). -/
 theorem decodePart_safe (part s : String) (h : WebLocation.decodePart part = some s) :
     s.any WebLocation.unsafeChar = false := by

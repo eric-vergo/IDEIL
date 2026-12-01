@@ -695,10 +695,10 @@ theorem layout_inLimits (sv : SplitView) (size : Nat) (h : Starts sv) :
   rw [he]
   exact fun it hit => (distribute_ok sv' none hok' it hit).2
 
-/-- The views fill the container exactly. Take a layout to `size` from any start of `Starts`. The
-sizes of the views add up to `size` when `size` is at least the sum of their minimums and at most
-the sum of their maximums. Below the minimums, the views overflow the container. That case is not
-covered. -/
+/-- The views fill the container exactly. Take a layout to `size` from any start of `Starts`. Let
+`size` be at least the sum of the minimums of the views, and at most the sum of their maximums.
+Then the sizes of the views add up to `size`. Below the minimums, the views overflow the
+container. That case is not covered. -/
 theorem layout_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
     (hmin : sv.minimumSize ≤ size) (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) :
     (sv.layout size).contentSize = size := by

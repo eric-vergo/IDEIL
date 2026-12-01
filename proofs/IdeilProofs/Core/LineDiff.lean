@@ -8,7 +8,7 @@ import Ideil.Core.LineDiff
 # What changed between two versions of a document's lines
 
 These are properties of `Ideil.Core.LineDiff.of`. This function finds the change after each edit
-in the editor, and the editor gives this change to the undo history and to the per-line caches.
+in the editor. The editor gives this change to the undo history and to the per-line caches.
 The common prefix and the common suffix that it returns are common to the two versions. They do
 not overlap in either version.
 

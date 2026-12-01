@@ -25,8 +25,8 @@ driver of a `local` or `worktree` entry.
 * `IdeilProofs.Project.Git.guardedArgs_fsmonitor`: every call starts `-c core.fsmonitor=false`.
 * `IdeilProofs.Project.Git.guardedArgs_filters`: every driver's switch-off options come before the
   subcommand.
-* `IdeilProofs.Project.Git.guardedArgs_textconv`: `diff` and `show` get `--no-textconv` right after
-  the subcommand.
+* `IdeilProofs.Project.Git.guardedArgs_textconv`: `diff` and `show` get `--no-textconv` directly
+  after the subcommand.
 * `IdeilProofs.Project.Git.guardedArgs_bad_filter`: a driver name `-c` cannot carry means no call.
 -/
 

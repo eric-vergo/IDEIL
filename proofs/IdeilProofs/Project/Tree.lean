@@ -44,9 +44,9 @@ the tree is unlinked, and that nothing behind the link is touched.
 * `IdeilProofs.Project.Tree.walkEntry_descend`: a walk goes into an entry as into a real directory
   only if it is an `lstat` directory.
 * `IdeilProofs.Project.Tree.walkEntry_follow`: a walk follows a link into a directory only if the
-  real path of the link is in the real path of the workspace, and not in a `.git` folder there.
-* `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link with a
-  real path in the real path of the workspace, and not in a `.git` folder there.
+  real path of the link is in the workspace, and not in a `.git` folder there.
+* `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link whose
+  real path is in the workspace, and not in a `.git` folder there.
 * `IdeilProofs.Project.Tree.underGit_iff`: "in a `.git` folder" means that a component below the
   real path of the workspace is `.git`.
 * `IdeilProofs.Project.Tree.insideReal_iff`: "inside" means the real path of the workspace itself,

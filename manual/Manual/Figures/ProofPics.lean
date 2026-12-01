@@ -121,7 +121,7 @@ def wheelPic (es : Array (String × Ideil.Term.Mouse)) : Pic :=
   let plotH : Float := 170
   let scale := plotH / maxPt
   { width := 2 * m + 40 + wheelPoints.size.toFloat * (barW + gap), height := 2 * m + plotH + 46
-    alt := "Bars of the distance each wheel event scrolls, in points: " ++ ", ".intercalate
+    alt := "Bars of the distance that each wheel event scrolls, in points: " ++ ", ".intercalate
       (wheelPoints.toList.map fun (n, p) => s!"{n} {p.round.toUInt64}") ++ "."
     draw := fun pal =>
       let base := m + plotH + 8

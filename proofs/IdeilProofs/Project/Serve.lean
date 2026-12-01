@@ -11,7 +11,7 @@ These are properties of `Ideil.Project.Serve`, the in-process server of the manu
 blueprint sites:
 
 * The path resolution of a request target gives only plain segments.
-* For each file system that stands in for the disk, the server reads a file only at a real path
+* Take any file system that stands in for the disk. The server reads a file only at a real path
   in the real path of a root that it serves. This is its root, or the root of a mounted site.
 * The server reads nothing for a request that it does not admit.
 * The path segments of a redirect are percent-encoded to unreserved characters and `%XX`.

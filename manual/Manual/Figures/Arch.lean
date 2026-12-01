@@ -148,7 +148,7 @@ def layerGraph : Pic :=
   let m := sizes.margin
   let legendY := l.height + 2 * m + 8
   { width := max (l.width + 2 * m) 430, height := legendY + 30
-    alt := "The layers of IDEiL's code as a graph, each layer importing the ones below it: " ++
+    alt := "The layers of the code of IDEiL as a graph. Each layer imports the layers below it: " ++
       "; ".intercalate (table.layers.toList.map fun (n, lows) =>
         s!"{n} ({modulesIn n} modules)" ++ (if lows.isEmpty then "" else
           " imports " ++ ", ".intercalate (lows.toList.map fun d =>
@@ -298,8 +298,8 @@ def processPicture : Pic :=
   let height := top + 24 + (cols.foldl (fun h (k, _) => max h (colHeight k)) 0) + m + 10
   let width := 2 * m + 3 * colW + 2 * gap
   { width, height
-    alt := "The IDEiL process and the processes it starts, in three groups. The folder's code, \
-      behind a permit: " ++ ", ".intercalate (permitKinds.toList.map (·.1)) ++
+    alt := "The IDEiL process and the processes it starts, in three groups. The code of the \
+      folder, behind a permit: " ++ ", ".intercalate (permitKinds.toList.map (·.1)) ++
       ", started by " ++ ", ".intercalate (gatedCallers.toList.map shortSite) ++ ". " ++
       " ".intercalate ((cols.toList.drop 1).map fun (k, title) =>
         s!"{title.capitalize}: " ++ ", ".intercalate
@@ -379,7 +379,7 @@ def trustPicture : Pic :=
     alt := "How trust is decided: " ++ "; ".intercalate (decisions.toList.map fun (c, t) =>
         s!"{c}: {trustName t}") ++ ". Which effects each trust lets run: restricted refuses " ++
       ", ".intercalate ((effects.filter fun (_, _, e) => !Trust.permits .restricted e).toList.map
-        (·.1)) ++ "; trusted and unchecked run every effect."
+        (·.1)) ++ ". Trusted and unchecked run every effect."
     draw := fun pal =>
       let decisionsShape := decisions.zipIdx.map fun ((case, t), i) =>
         let y := m + 34 + i.toFloat * 64
@@ -432,7 +432,7 @@ def verdictPicture : Pic :=
   let width : Float := 620
   let height := 2 * m + tabStates.size.toFloat * rowH + 18
   { width, height
-    alt := "The states of a tab's mark, most urgent first: " ++ "; ".intercalate
+    alt := "The states of the mark of a tab, most urgent first: " ++ "; ".intercalate
       (tabStates.toList.map fun (n, doc, st) => s!"{n} ({markShown st.mark}): {clause doc}") ++ "."
     draw := fun pal =>
       let rows := tabStates.zipIdx.map fun ((n, doc, s), i) =>
@@ -470,7 +470,7 @@ def framePicture : Pic :=
   let h : Float := 40 + (ops.size.toFloat) * 14
   { width := 2 * m + stages.size.toFloat * w + (stages.size - 1).toFloat * gap, height := 2 * m + h
     alt := "One frame from left to right: " ++ ", then ".intercalate (stages.toList.map (·.1)) ++
-      ". The backend's calls are " ++ ", ".intercalate (ops.toList.map (·.1)) ++ "."
+      ". The calls of the back end are " ++ ", ".intercalate (ops.toList.map (·.1)) ++ "."
     draw := fun pal =>
       let boxes := stages.zipIdx.map fun ((title, lines), i) =>
         let x := m + i.toFloat * (w + gap)

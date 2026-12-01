@@ -129,19 +129,19 @@ instance : PILeanVerso.SiteOutputs Shot where
 @[figure]
 def windowTour : Shot where
   alt := "The IDEiL window with a Lean file open, numbered: 1 the activity bar, 2 the Explorer, \
-    3 the file's tab, 4 the editor, 5 the infoview, 6 the panel's Problems tab."
+    3 the tab of the file, 4 the editor, 5 the infoview, 6 the Problems tab of the panel."
   name := "window"
   light := shot_targets% "window-light"
   dark := shot_targets% "window-dark"
   marks := #[
-    ⟨"card:activity", "The activity bar: Explorer, Search, Source Control, Blueprint, \
-      Documentation; Settings at the bottom."⟩,
-    ⟨"side.title", "The side bar, here the Explorer: the folder's files with their icons, the \
-      outline of the open file below."⟩,
-    ⟨"tab:Basic.lean", "A tab: the file's icon, its name and, while the status bar is hidden, the \
-      mark of its check."⟩,
-    ⟨"tile:editor", "The editor, with Lean's messages under the lines they are about."⟩,
-    ⟨"tile:infoview", "The infoview: the goals at the cursor and the file's messages."⟩,
+    ⟨"card:activity", "The activity bar: Explorer, Search, Source Control, Blueprint and \
+      Documentation. Settings is at the bottom."⟩,
+    ⟨"side.title", "The side bar, here the Explorer. It shows the files of the folder with their \
+      icons, and the outline of the open file below them."⟩,
+    ⟨"tab:Basic.lean", "A tab: the icon and the name of the file. While the status bar is \
+      hidden, the tab also shows the mark of its check."⟩,
+    ⟨"tile:editor", "The editor, with the messages of Lean below the lines that they are about."⟩,
+    ⟨"tile:infoview", "The infoview: the goals at the cursor and the messages of the file."⟩,
     ⟨"panel.tab:Problems", "The panel: Build, Problems, References, Search and Terminal."⟩]
 
 /-- The trust prompt on opening a Lean file of a folder IDEiL has no record for. -/
@@ -154,9 +154,10 @@ def trustPrompt : Shot where
   dark := shot_targets% "trust-dark"
   veil := true
   marks := #[
-    ⟨"dialog", "The prompt names what would run the folder's code: here the Lean file."⟩,
+    ⟨"dialog", "The prompt names the item that can run the code of the folder. Here it is the \
+      Lean file."⟩,
     ⟨"dialog.button:Trust", "Trust: records the trust and starts the engine and Git."⟩,
-    ⟨"dialog.button:Stay_restricted", "Stay restricted: nothing of the folder runs, and IDEiL \
+    ⟨"dialog.button:Stay_restricted", "Stay restricted: no part of the folder runs, and IDEiL \
       remembers the choice for this folder."⟩]
 
 /-- Restricted mode: the banner under the title bar. -/
@@ -169,7 +170,7 @@ def restrictedBanner : Shot where
   dark := shot_targets% "restricted-dark"
   marks := #[
     ⟨"banner.trust", "Trust… opens the prompt again."⟩,
-    ⟨"banner.close", "× hides the banner; restricted mode stays."⟩]
+    ⟨"banner.close", "× hides the banner. Restricted mode stays on."⟩]
 
 /-- The Library page. -/
 @[figure]
@@ -181,9 +182,10 @@ def library : Shot where
   dark := shot_targets% "library-dark"
   marks := #[
     ⟨"tab:Library", "The Library opens in a tab of its own."⟩,
-    ⟨"library:mil:Get", "Get downloads a book into IDEiL's own folder, after its license."⟩,
-    ⟨"library:tpil:Open_in_Browser", "Books IDEiL does not download open in the browser."⟩,
-    ⟨"library:reference:Website", "Website opens a book's own site in the browser."⟩]
+    ⟨"library:mil:Get", "Get downloads a book into the folder of IDEiL, after the license of \
+      the book."⟩,
+    ⟨"library:tpil:Open_in_Browser", "Books that IDEiL does not download open in the browser."⟩,
+    ⟨"library:reference:Website", "Website opens the site of the book in the browser."⟩]
 
 /-- The find widget. -/
 @[figure]
@@ -197,7 +199,7 @@ def findWidget : Shot where
   veil := true
   marks := #[
     ⟨"find.toggle", "Shows or hides the replace row."⟩,
-    ⟨"find.input", "The text to find; matches are found as you type."⟩,
+    ⟨"find.input", "The text to find. IDEiL finds the matches while you type."⟩,
     ⟨"find.case", "Match case."⟩,
     ⟨"find.word", "Whole words."⟩,
     ⟨"find.regex", "A regular expression."⟩,
@@ -214,8 +216,8 @@ def searchFiles : Shot where
   dark := shot_targets% "search-files-dark"
   marks := #[
     ⟨"activity:search", "Search in the activity bar opens Find in Files."⟩,
-    ⟨"panel.file:Lemmas.lean", "The results by file; a press folds a file's matches."⟩,
-    ⟨"panel.row:0", "A match: a press opens the file at it."⟩]
+    ⟨"panel.file:Lemmas.lean", "The results by file. A press on a file folds its matches."⟩,
+    ⟨"panel.row:0", "A match. A press opens the file at the match."⟩]
 
 /-- The command palette. -/
 @[figure]
@@ -226,21 +228,21 @@ def palette : Shot where
   dark := shot_targets% "palette-dark"
   veil := true
   marks := #[
-    ⟨"pick.input", "Type part of a command's name."⟩,
-    ⟨"pick.row:0", "The best match first; Enter runs it."⟩]
+    ⟨"pick.input", "Type part of the name of a command."⟩,
+    ⟨"pick.row:0", "The best match is first. Enter runs it."⟩]
 
 /-- Completion. -/
 @[figure]
 def completion : Shot where
-  alt := "The completion list in the editor, numbered: 1 the suggestions, 2 the selected \
-    suggestion's details."
+  alt := "The completion list in the editor, numbered: 1 the suggestions, 2 the details of the \
+    selected suggestion."
   name := "completion"
   light := shot_targets% "completion-light"
   dark := shot_targets% "completion-dark"
   veil := true
   marks := #[
-    ⟨"suggest", "The suggestions Lean gives at the cursor."⟩,
-    ⟨"suggest.details", "The selected one's signature and documentation."⟩]
+    ⟨"suggest", "The suggestions that Lean gives at the cursor."⟩,
+    ⟨"suggest.details", "The signature and documentation of the selected suggestion."⟩]
 
 /-- A hover. -/
 @[figure]
@@ -251,9 +253,10 @@ def hover : Shot where
   light := shot_targets% "hover-light"
   dark := shot_targets% "hover-dark"
   marks := #[
-    ⟨"hover", "The hover: the name's type and documentation."⟩,
+    ⟨"hover", "The hover: the type and documentation of the name."⟩,
     ⟨"hover.link", "Go to the definition."⟩,
-    ⟨"infoview.section:Expected_type", "The infoview follows the cursor: the expected type."⟩]
+    ⟨"infoview.section:Expected_type", "The infoview follows the cursor. Here it shows the \
+      expected type."⟩]
 
 /-- The theme designer. -/
 @[figure]
@@ -265,7 +268,7 @@ def themeDesigner : Shot where
   dark := shot_targets% "theme-editor-dark"
   marks := #[
     ⟨"tab:Color_Theme", "The designer opens in a tab."⟩,
-    ⟨"theme.button:Save", "Save writes the theme; Undo, Redo and Cancel beside it."⟩,
+    ⟨"theme.button:Save", "Save writes the theme. Undo, Redo and Cancel are next to it."⟩,
     ⟨"theme.mode:dark", "Edit the dark or the light variant."⟩,
     ⟨"theme.contrast", "Contrast: the pairs of colors that are too close."⟩,
     ⟨"theme.filter", "Filter the colors by name."⟩]
@@ -279,20 +282,21 @@ def blueprintTab : Shot where
   light := shot_targets% "blueprint-light"
   dark := shot_targets% "blueprint-dark"
   marks := #[
-    ⟨"tab:Noperthedron", "The blueprint's site in a tab."⟩,
+    ⟨"tab:Noperthedron", "The site of the blueprint in a tab."⟩,
     ⟨"web:back", "Back, forward and reload."⟩,
     ⟨"web:lean", "Show the Lean code beside the text."⟩]
 
 /-- The Markdown preview beside its source. -/
 @[figure]
 def markdownPreview : Shot where
-  alt := "A README beside its preview, numbered: 1 the Markdown source's tab, 2 the preview's tab."
+  alt := "A README next to its preview, numbered: 1 the tab of the Markdown source, 2 the tab of \
+    the preview."
   name := "markdown"
   light := shot_targets% "markdown-light"
   dark := shot_targets% "markdown-dark"
   marks := #[
     ⟨"tab:2:README.md", "The Markdown source."⟩,
-    ⟨"tab:Preview:_README.md", "Its preview, kept up to date as you type."⟩]
+    ⟨"tab:Preview:_README.md", "Its preview, which IDEiL updates while you type."⟩]
 
 /-- Formulas drawn in the editor. -/
 @[figure]

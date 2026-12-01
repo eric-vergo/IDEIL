@@ -297,10 +297,10 @@ private theorem cur_setCursor_split (b : Buffer) (hl : b.cur.line < b.lines.size
   show B0.clamp (B0.clamp _) = _
   rw [e, e]
 
-/-- In a buffer that has a line, the Enter key of the editor puts the cursor on the new line at
-the indentation that Enter gave it. If only spaces are before the cursor, this is the indentation
-of the line. If not, it is the indentation from `newlineIndent`. That is the indentation of the
-line, with two more columns after a block opener. -/
+/-- In a buffer that has a line, the Enter key of the editor puts the cursor on the new line. The
+cursor is at the indentation that Enter gave the line. If only spaces are before the cursor, this
+is the indentation of the line. If not, it is the indentation from `newlineIndent`. That is the
+indentation of the line, with two more columns after a block opener. -/
 theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).cur =
       ⟨b.cur.line + 1,

@@ -56,8 +56,8 @@ private theorem stamp_matches (id id' : FileId) : id.stamp.matches id' = true �
   · rintro ⟨rfl, rfl, rfl, rfl⟩; exact ⟨rfl, rfl, rfl, rfl⟩
   · rintro ⟨rfl, rfl, rfl, rfl⟩; exact ⟨rfl, rfl, rfl, rfl⟩
 
-/-- A save writes (creates or replaces) exactly when the path holds nothing, or holds the regular
-file the tab recorded (`Stamp.matches`). -/
+/-- A save writes (creates or replaces) exactly in two cases. The path holds nothing, or it holds
+the regular file that the tab recorded (`Stamp.matches`). -/
 theorem decide_writes_iff (r : Recorded) (f : Found) :
     (SaveStep.decide r f).writes = true ↔
       f = .absent ∨ ∃ s id, r = .file s ∧ f = .file id ∧ s.matches id = true := by
@@ -80,7 +80,8 @@ theorem decide_create_iff (r : Recorded) (f : Found) :
     | other id => simp [SaveStep.decide]
     | file id => by_cases h : s.matches id = true <;> simp [SaveStep.decide, h]
 
-/-- A replacement replaces the file the look found, and that file is the one the tab recorded. -/
+/-- A replacement replaces the file that the look found, and that file is the file that the tab
+recorded. -/
 theorem decide_replace {r : Recorded} {f : Found} {id : FileId}
     (h : SaveStep.decide r f = .replace id) :
     f = .file id ∧ ∃ s, r = .file s ∧ s.matches id = true := by
@@ -97,16 +98,18 @@ theorem decide_replace {r : Recorded} {f : Found} {id : FileId}
         exact ⟨rfl, s, rfl, hm⟩
       · simp [SaveStep.decide, hm] at h
 
-/-- A regular file found where the tab recorded none (a file that appeared at a missing path, a
-Save As target that is taken) is a conflict: it is not written. -/
+/-- A regular file found where the tab recorded no file is a conflict, and the save does not write
+it. Examples are a file that came into view at a missing path, and a Save As target that is taken.
+-/
 theorem decide_absent_file (id : FileId) : SaveStep.decide .absent (.file id) = .conflict := rfl
 
 /-- A save refuses (`.refuse`) all that is not a regular file. -/
 theorem decide_other (r : Recorded) (id : FileId) : SaveStep.decide r (.other id) = .refuse := by
   cases r <;> rfl
 
-/-- The answer to a conflict records the file it found (`Recorded.ofFound`): a save then replaces
-that file when it is still there, and is a conflict again when another file is there. -/
+/-- The answer to a conflict records the file that it found (`Recorded.ofFound`). Then a save
+replaces that file if it is still there. If a different file is there, the save is a conflict
+again. -/
 theorem decide_ofFound (id id' : FileId) :
     SaveStep.decide (Recorded.ofFound (.file id)) (.file id') =
       if id' = id then .replace id else .conflict := by

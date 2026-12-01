@@ -32,7 +32,7 @@ The link goes to a statement for you to read. It is not a certificate that the p
 because that also depends on one more fact: the drawing code is the code shown. The pictures are
 drawn when the manual is generated (see {ref "arch-docs-figures"}[Figures]).
 
-# Editing a Buffer
+# Edits of a Buffer
 %%%
 tag := "proved-pictures-buffer"
 %%%
@@ -59,9 +59,9 @@ their limits and fill the container (`layout_contentSize`, `layout_inLimits`,
 :::
 
 :::drawn cellsFigure (proves := cellsFigure_spec)
-The cells of a split editor, by {name}`Ideil.UI.Layout.place`: the two text areas and the border
-share no cell (`place_split_text_disjoint`, {ref "proved-IdeilProofs.UI.Layout.Cells"}[the split of
-the editor in cells]).
+The cells of a split editor, by {name}`Ideil.UI.Layout.place`: the two text areas share no cell,
+and no cell of the active text area is on the border (`place_split_text_disjoint`,
+{ref "proved-IdeilProofs.UI.Layout.Cells"}[the split of the editor in cells]).
 :::
 
 # The Mouse Wheel
@@ -70,8 +70,9 @@ tag := "proved-pictures-wheel"
 %%%
 
 :::drawn wheelFigure (proves := wheelFigure_spec)
-Wheel events and the points that each scrolls, by {name}`Ideil.UI.WheelState.distance`: each
-notch is 50 points (`distance_notch`, {ref "proved-IdeilProofs.UI.Wheel"}[the wheel's distance]).
+Wheel events and the points that each event scrolls, by {name}`Ideil.UI.WheelState.distance`:
+each notch without Option is 50 points (`distance_notch`,
+{ref "proved-IdeilProofs.UI.Wheel"}[the distance of the wheel]).
 :::
 
 # Workspace Trust

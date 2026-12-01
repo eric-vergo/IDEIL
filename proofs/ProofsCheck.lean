@@ -473,16 +473,16 @@ A theorem covers what its statement says about the logical value of the definiti
 that definition compiled. In compiled code, native implementations replace parts of the library of
 core Lean, and IDEiL trusts these implementations here. No theorem is about a definition of IDEiL
 that compiled code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses such a
-theorem. For code in C, the statement is about a Lean model of the C expression. For code that
-reads the disk or serves requests, the statement is about a model of the disk or of the state of
-the server, as each group says.
+theorem. For code in C, the statement is about a Lean model of the C expression. Code can read
+the disk or serve requests. For such code, the statement is about a model of the disk or of the
+state of the server, as each group says.
 
-In plain words: where the code of IDEiL calls the string and array operations of Lean itself, a
-theorem is about the definitions of Lean for them. The running app uses the C implementations of
-the same operations in the runtime instead. For example, the theorems about the cut of a line at a
-column (`Text.splitAtCol`) and about `String.extract` are about the model of Lean for those
-operations, not about the C code that runs. That the two agree is a promise of Lean, not a theorem
-here. The check on the real path is the differential editor test (`LeanTests/EditDiff.lean`). This
+The code of IDEiL calls the string and array operations of Lean itself. For these calls, a theorem
+is about the definitions of Lean for the operations. The running app uses the C implementations of
+the same operations in the runtime instead. For example, take the theorems about the cut of a line
+at a column (`Text.splitAtCol`) and about `String.extract`. They are about the model of Lean for
+those operations, not about the C code that runs. That the two agree is a promise of Lean, not a
+theorem here. The check on the real path is the differential editor test (`LeanTests/EditDiff.lean`). This
 test runs the editor through the compiled operations and compares each step with a model that uses
 lists of characters.
 
@@ -495,9 +495,10 @@ each run:
   the word of the process that elaborated it.
 * The axioms of each declaration are read from the built environment, as `#print axioms` reads
   them. They are compared with an allow-list of the three standard axioms of Lean: `propext`,
-  `Classical.choice` and `Quot.sound`. Thus each of these fails there: a `sorry` (which rests on
-  the axiom `sorryAx`), an axiom declared in the package, and a proof by `native_decide` (which
-  declares an axiom that trusts the compiled code that evaluated the statement).
+  `Classical.choice` and `Quot.sound`. Thus this step fails on a `sorry`, which rests on the axiom
+  `sorryAx`. It also fails on an axiom declared in the package. It also fails on a proof by
+  `native_decide`, which declares an axiom that trusts the compiled code that evaluated the
+  statement.
 * The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,
   `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add
   declarations. It also fails on a theorem without a docstring.

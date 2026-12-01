@@ -35,8 +35,8 @@ private theorem size_of_fromUTF8 (b : ByteArray) (s : String) (h : String.fromUT
   · simp at h
 
 /-- For all bytes, a copy that `decode` accepts is `valid`. Thus the restore never gets a relative
-or unnormalized path, a path with a control character, a third editor group or a text that is too
-large. -/
+or unnormalized path, or a path with a control character. It also never gets a third editor group
+or a text that is too large. -/
 theorem decode_valid (raw : ByteArray) (b : Backup) (h : Backup.decode raw = .ok b) :
     b.valid = true := by
   unfold Backup.decode at h
