@@ -480,9 +480,9 @@ tag := "non-lean-surface"
 CHAPTER_INTRO = """IDEiL is written in Lean wherever Lean can do the job. The remaining part is small, and is kept
 small on purpose. It has these parts:
 
-* C and Objective-C files, where Lean has no binding to an interface of the operating system: raw
-  terminal mode, a few system calls, AppKit menus and windows, WebKit views, and the raylib
-  graphics library
+* C and Objective-C files, where Lean has no binding to an interface of the operating system.
+  These interfaces are raw terminal mode, a few system calls, AppKit menus and windows, WebKit
+  views, and the raylib graphics library.
 * shell and Python scripts that build, bundle and test the program
 * the JavaScript of the terminal test harness
 * data: third-party fonts, scripts and colors, images, and test fixtures.
@@ -546,11 +546,14 @@ def chapter_text():
             if cells[0] != g:
                 continue
             _, purpose, why, lic, fns = cells
-            body = f"{purpose} Why not Lean: {why} License: {lic}."
+            # a `<br>` in the purpose cell starts a new paragraph (one topic, at most six sentences)
+            paras = [x.strip() for x in purpose.split("<br>")] + [f"Why not Lean: {why}"]
+            tail = f"License: {lic}."
             names = listed_names(fns)
             if names:
-                body += " Defines " + ", ".join(f"`{n}`" for n in names) + "."
-            out.append(f": `{p}` ({k})\n\n{wrap(esc(body), '  ')}\n")
+                tail += " The file defines " + ", ".join(f"`{n}`" for n in names) + "."
+            body = "\n\n".join(wrap(esc(x), "  ") for x in paras + [tail])
+            out.append(f": `{p}` ({k})\n\n{body}\n")
     return "\n".join(out).rstrip() + "\n"
 
 
