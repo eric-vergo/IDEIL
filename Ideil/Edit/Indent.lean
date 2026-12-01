@@ -8,33 +8,37 @@ import Ideil.Core.Text
 /-!
 # Auto-indent
 
-Indentation counts leading spaces (Lean source uses spaces;
-a tab character is not indentation here). Enter keeps the line's indent and adds two after a
-block opener; Backspace inside the leading whitespace removes back to the previous 2-column
-stop; Tab in the leading whitespace indents to the next 2-column stop.
+The indent of a line is its number of leading spaces. Lean source uses spaces, and this module does
+not count a tab character as indentation.
+
+* Enter keeps the indent of the line, and adds two spaces after a block opener.
+* Backspace in the leading whitespace removes back to the previous 2-column stop.
+* Tab in the leading whitespace indents to the next 2-column stop.
 -/
 
 namespace Ideil.Edit.Indent
 open Ideil.Core
 
-/-- Indent unit (columns). -/
+/-- The indent unit (in columns). -/
 def unit : Nat := 2
 
 open Ideil.Core.Text (spaces leadingSpaces)
 
-/-- Tokens after which the next line is indented one more unit. -/
+/-- The tokens after which the next line gets one more unit of indent. -/
 def openers : List String := ["by", ":=", "where", "do", "=>", "then", "else", "(", "[", "{", "⟨"]
 
 /-- A character that can continue an identifier (so `standby` does not end with `by`). -/
 def identChar (c : Char) : Bool := Buffer.isWordChar c || c == '.'
 
-/-- The text `l` with its trailing whitespace removed ends with an opener (`by`, `:=`, `where`,
-`do`, `=>`, `then`, `else`, `(`, `[`, `{`, `⟨`), or is exactly `·` once its leading whitespace is
-removed too. Word openers must not be the tail of a longer identifier. It reads `l` in place (no
-copy and no list of its characters): from its end back over the trailing whitespace and at most an
-opener and one character more, and from its start over the leading whitespace; the comparison with
-`·` copies at most the two bytes of `·`. `IdeilProofs.Edit.Indent.sliceOpensBlock_eq` states it on
-the list of `l`'s characters. -/
+/-- The text `l` ends with an opener after its trailing whitespace is removed, or `l` is exactly `·`
+after its leading whitespace is removed too. The openers are `by`, `:=`, `where`, `do`, `=>`,
+`then`, `else`, `(`, `[`, `{` and `⟨`. A word opener must not be the end of a longer identifier.
+
+The function reads `l` in place, without a copy and without a list of its characters. It reads from
+the end of `l` back over the trailing whitespace and at most an opener and one more character. It
+reads from the start of `l` over the leading whitespace. The comparison with `·` copies at most the
+two bytes of `·`. `IdeilProofs.Edit.Indent.sliceOpensBlock_eq` states this function on the list of
+the characters of `l`. -/
 def sliceOpensBlock (l : String.Slice) : Bool :=
   let t := l.dropEndWhile Char.isWhitespace
   let u := t.dropWhile Char.isWhitespace
@@ -46,26 +50,27 @@ def sliceOpensBlock (l : String.Slice) : Bool :=
 /-- `sliceOpensBlock` on the whole of `l`. -/
 def opensBlock (l : String) : Bool := sliceOpensBlock l.toSlice
 
-/-- The indent of a new line split from `line` after its part `left`: the line's indent, plus one
-unit when `left` opens a block. -/
+/-- The indent of a new line that is split from `line` after its part `left`. It is the indent of
+the line, plus one unit when `left` opens a block. -/
 def indentAfter (line : String) (left : String.Slice) : Nat :=
   leadingSpaces line + (if sliceOpensBlock left then unit else 0)
 
-/-- Indent of the line Enter creates at `p`: the line's indent, plus one unit when the text
-before `p` opens a block. The text before `p` is found as the buffer's edits find it
-(`Text.posOfCol` through the buffer's hint). -/
+/-- The indent of the line that Enter makes at `p`. It is the indent of the line, plus one unit when
+the text before `p` opens a block. The function finds the text before `p` in the same way as the
+edits of the buffer (`Text.posOfCol` through the hint of the buffer). -/
 def newlineIndent (b : Buffer) (p : Pos) : Nat :=
   let line := b.getLine p.line
   indentAfter line (line.sliceTo (Text.posOfCol line p.col b.hint))
 
-/-- Enter: split the line at the cursor, indent the new line (`newlineIndent`) and re-indent the
-split-off right part (its leading spaces are replaced). With the cursor inside the leading
-whitespace the left part becomes empty and the right part keeps the line's indent. The cursor's
-place in the line is found as the buffer's edits find it (`Text.posOfCol` through the buffer's
-hint) and the two parts are read and copied from the line's bytes, so an Enter on a very long line
-builds no list of its characters; without an indent the copied right part is the new line itself,
-not joined to an empty one (a join copies it again). `IdeilProofs.Edit.Indent.insertNewline_def`
-states it on the line's characters. -/
+/-- Enter: splits the line at the cursor, indents the new line (`newlineIndent`) and indents the
+right part again (its leading spaces are replaced). When the cursor is in the leading whitespace,
+the left part becomes empty and the right part keeps the indent of the line.
+
+The function finds the cursor in the line in the same way as the buffer edits do (`Text.posOfCol`
+through the buffer hint). It reads and copies the two parts from the bytes of the line. Thus, an
+Enter on a very long line makes no list of its characters. Without an indent, the copied right part
+is the new line itself. It is not joined to an empty line, because a join copies it again.
+`IdeilProofs.Edit.Indent.insertNewline_def` states this function on the characters of the line. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
@@ -80,11 +85,13 @@ def insertNewline (b : Buffer) : Buffer :=
   ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
     ⟨p.line + 1, n⟩
 
-/-- Backspace: inside the leading whitespace (only spaces left of the cursor, not at column 0)
-delete back to the previous 2-column stop; otherwise a plain backspace. The part before the cursor
-is found as the buffer's edits find it (`Text.posOfCol` through the buffer's hint) and read, without
-a copy, only up to its first character that is not a space, so a Backspace on a very long line
-builds no list of its characters. -/
+/-- Backspace: in the leading whitespace (only spaces to the left of the cursor, not at column 0),
+deletes back to the previous 2-column stop. In other positions, it is a plain backspace.
+
+The function finds the part before the cursor in the same way as the buffer edits do
+(`Text.posOfCol` through the buffer hint). It reads this part without a copy, and only up to its
+first character that is not a space. Thus, a Backspace on a very long line makes no list of its
+characters. -/
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
@@ -93,7 +100,8 @@ def backspace (b : Buffer) : Buffer :=
     b.deleteRange ⟨p.line, stop⟩ p
   else b.backspace
 
-/-- Tab: in the leading whitespace indent to the next 2-column stop, else two spaces. -/
+/-- Tab: in the leading whitespace, indents to the next 2-column stop. In other positions, it
+inserts two spaces. -/
 def tab (b : Buffer) : Buffer :=
   let p := b.cur
   if ((b.getLine p.line).toList.take p.col).all (· == ' ') then

@@ -6,15 +6,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Line diff
 
-`Diff.diffWith a b` aligns two arrays of lines for the side-by-side diff view (`diffLines`: the rows
-alone, for tests). The common prefix and suffix are stripped first; the middle is aligned by a
-longest common subsequence when `n * m ≤ cap` (the direction table is a `ByteArray` of `n * m`
-bytes, one rolling row of lengths, so the default cap of 4 000 000 keeps it at 4 MB), else
-positionally (line `i` against line `i`), and the result is flagged `truncated`. In each run of
-non-equal rows the removed and added lines are paired in order into `changed` rows; the rest stay
-`removed` / `added`.
+`Diff.diffWith a b` aligns two arrays of lines for the side-by-side diff view. `diffLines` gives
+only the rows, for tests. The alignment has these steps:
 
-Pure: no `Lean.*`, no IO.
+1. It removes the common prefix and the common suffix.
+2. If `n * m ≤ cap`, it aligns the middle with a longest common subsequence (LCS). The direction
+   table is a `ByteArray` of `n * m` bytes, with one rolling row of lengths. Thus, the default cap
+   of 4 000 000 keeps the table at 4 MB.
+3. If not, it aligns the middle by position (line `i` against line `i`) and sets the flag
+   `truncated` in the result.
+4. In each run of rows that are not equal, it pairs the removed and the added lines in order into
+   `changed` rows. The other rows stay `removed` or `added`.
+
+The module is pure: it uses no `Lean.*` and no IO.
 -/
 
 namespace Ideil.Edit
@@ -31,11 +35,12 @@ inductive RowKind
   | changed
 deriving Repr, BEq, Inhabited
 
-/-- One row of a side-by-side diff: the 0-based line on each side (`none`: no line there). -/
+/-- One row of a side-by-side diff. It has the 0-based line on each side (`none` if there is no line
+on that side). -/
 structure DiffRow where
-  /-- The 0-based line on the left (`a`) side, `none` when the row has no line there. -/
+  /-- The 0-based line on the left (`a`) side, or `none` when the row has no line on that side. -/
   left : Option Nat
-  /-- The 0-based line on the right (`b`) side, `none` when the row has no line there. -/
+  /-- The 0-based line on the right (`b`) side, or `none` when the row has no line on that side. -/
   right : Option Nat
   /-- How the two sides relate. -/
   kind : RowKind
@@ -43,24 +48,25 @@ deriving Repr, BEq, Inhabited
 
 namespace Diff
 
-/-- A diff and whether its middle was aligned positionally (too large for the LCS). -/
+/-- A diff, and a flag that is true if the middle was aligned by position (because it was too large
+for the LCS). -/
 structure DiffResult where
   /-- The aligned rows. -/
   rows : Array DiffRow := #[]
-  /-- Whether the middle was aligned positionally because it was too large for the LCS. -/
+  /-- True if the middle was aligned by position because it was too large for the LCS. -/
   truncated : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- A maximal run of non-equal rows `[start, stop)` (row indices). -/
+/-- A maximal run `[start, stop)` of rows that are not equal (row indices). -/
 structure Hunk where
   /-- The index of the first row of the run. -/
   start : Nat
-  /-- The index just after the last row of the run (exclusive). -/
+  /-- The index directly after the last row of the run (exclusive). -/
   stop : Nat
 deriving Repr, BEq, Inhabited
 
-/-- Pair the removed and added rows of each non-equal run into `changed` rows (in order); the
-unpaired ones stay. -/
+/-- Pairs the removed and the added rows of each run of rows that are not equal into `changed` rows
+(in order). The rows without a pair stay as they are. -/
 def pairChanged (rows : Array DiffRow) : Array DiffRow := Id.run do
   let mut out : Array DiffRow := #[]
   let mut rem : Array Nat := #[]
@@ -82,7 +88,7 @@ def pairChanged (rows : Array DiffRow) : Array DiffRow := Id.run do
       out := out.push r
   return flush out rem add
 
-/-- LCS alignment of `a[a0:a0+n]` against `b[b0:b0+m]` (raw rows: equal / removed / added). -/
+/-- The LCS alignment of `a[a0:a0+n]` against `b[b0:b0+m]` (raw rows: equal, removed or added). -/
 def lcsRows (a b : Array String) (a0 b0 n m : Nat) : Array DiffRow := Id.run do
   let ha := (Array.range n).map fun i => hash a[a0 + i]!
   let hb := (Array.range m).map fun j => hash b[b0 + j]!
@@ -124,7 +130,8 @@ def lcsRows (a b : Array String) (a0 b0 n m : Nat) : Array DiffRow := Id.run do
       | _ => out := out.push ⟨none, some (b0 + y), .added⟩; y := y + 1
   return out
 
-/-- Positional alignment (line `i` against line `i`) for a middle too large for the LCS. -/
+/-- The alignment by position (line `i` against line `i`) for a middle that is too large for the
+LCS. -/
 def positionalRows (a b : Array String) (a0 b0 n m : Nat) : Array DiffRow := Id.run do
   let mut out : Array DiffRow := #[]
   for i in [0:max n m] do
@@ -153,8 +160,8 @@ def diffWith (a b : Array String) (cap : Nat := 4_000_000) : DiffResult := Id.ru
     else (positionalRows a b p p n m, true)
   return { rows := pairChanged (pre ++ mid ++ post), truncated }
 
-/-- The side-by-side rows of `a` (left) against `b` (right); `diffWith` also says whether the
-alignment was cut to positional. -/
+/-- The side-by-side rows of `a` (left) against `b` (right). `diffWith` also tells if the alignment
+changed to the alignment by position. -/
 def diffLines (a b : Array String) (cap : Nat := 4_000_000) : Array DiffRow :=
   (diffWith a b cap).rows
 

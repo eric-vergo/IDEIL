@@ -9,19 +9,24 @@ import Ideil.Lang.AbbrevTable
 /-!
 # Unicode abbreviations: lookup and the pure input state machine
 
-Typing `\` starts a *pending* abbreviation; the keys typed after it are fed to `step`, which says
-what to do with the buffer. Nothing here touches `State`: the editor calls `step` at the top of
-its normal-key handler while `doc.abbrev? = some p` and applies the outcome.
+When you type `\`, a *pending* abbreviation starts. The keys that you type after it go to `step`,
+which tells the editor what to do with the buffer. This module does not touch `State`. When
+`doc.abbrev? = some p`, the editor calls `step` at the start of its handler for normal keys and
+applies the outcome.
 
-How the caller interprets an `Outcome` (the key `k` passed to `step` has *not* been applied yet;
-the buffer holds `\` followed by `text`, ending at the cursor):
+The caller applies an `Outcome` as follows. When the caller calls `step` with the key `k`, the
+buffer does *not* contain `k` yet. The buffer holds `\` followed by `text`, and this text ends at
+the cursor.
 
-* `keep p`: handle `k` normally (insert the char, or backspace) and make `p` the pending state.
-* `replace text off thenInsert`: replace the pending range `[p.start, p.start + p.len)` with
-  `text` (one undo snapshot, via `State.edit (applyReplace · p text off)`), drop the pending
-  state; `k` itself is consumed, then if `thenInsert = some k'` handle `k'` normally.
-* `cancel k'`: drop the pending state (the typed text stays) and handle `k'` normally. Esc gives
-  `cancel .unknown`: the pending is dropped and the key consumed (`.unknown` is a no-op key).
+* `keep p`: the caller handles `k` normally (it inserts the character, or does a backspace) and
+  makes `p` the pending state.
+* `replace text off thenInsert`: the caller replaces the pending range `[p.start, p.start + p.len)`
+  with `text` in one undo snapshot, through `State.edit (applyReplace · p text off)`. Then it drops
+  the pending state. The key `k` itself is consumed. If `thenInsert = some k'`, the caller then
+  handles `k'` normally.
+* `cancel k'`: the caller drops the pending state (the typed text stays) and handles `k'` normally.
+  Esc gives `cancel .unknown`. Thus, the pending state is dropped and the key is consumed
+  (`.unknown` is a key that does nothing).
 -/
 
 namespace Ideil.Edit.Abbrev
@@ -29,7 +34,8 @@ open Ideil.Core
 open Ideil.Lang.Abbrev (table)
 open Ideil.Term (Key)
 
-/-- First index `i` with `table[i].1 ≥ k` (binary search; `table` is sorted). -/
+/-- The first index `i` with `table[i].1 ≥ k`. The search is a binary search, because `table` is
+sorted. -/
 def lowerBound (k : String) : Nat := Id.run do
   let t := table
   let mut lo := 0
@@ -46,8 +52,8 @@ def lookup (k : String) : Option (String × Option Nat) :=
   | some (k', v, off) => if k' == k then some (v, off) else none
   | none => none
 
-/-- Some key other than `k` starts with `k`. In sorted order such a key directly follows `k`
-(or the place `k` would be), so probing that one neighbour suffices. -/
+/-- Some key other than `k` starts with `k`. In sorted order, such a key comes directly after `k`
+(or after the place of `k`). Thus, it is enough to examine that one neighbor. -/
 def hasLongerKey (k : String) : Bool :=
   let i := lowerBound k
   let j := match table[i]? with
@@ -57,27 +63,30 @@ def hasLongerKey (k : String) : Bool :=
   | some (k', _, _) => k'.startsWith k && k' != k
   | none => false
 
-/-- A pending abbreviation: where its `\` is and how much text it covers (the `\` and the
-keys typed after it). -/
+/-- A pending abbreviation. It records the position of its `\` and how much text it covers (the `\`
+and the keys typed after it). -/
 structure Pending where
   /-- Position of the `\`. -/
   start : Pos
-  /-- Length in codepoints, including the `\`. -/
+  /-- The length in codepoints, with the `\`. -/
   len : Nat
 deriving BEq, Repr, Inhabited
 
-/-- What the caller does with the key given to `step` while an abbreviation is pending. -/
+/-- What the caller does with the key that it gives to `step` when an abbreviation is pending. -/
 inductive Outcome where
-  /-- Handle the key normally (it is inserted / backspaced) and stay pending as `p`. -/
+  /-- The caller handles the key normally (it inserts the key or does a backspace), and the
+  abbreviation stays pending as `p`. -/
   | keep (p : Pending)
-  /-- Replace the pending range with `text`, cursor at `start + cursorOff` (default: after the
-  text); the key is consumed, then `thenInsert` (if any) is handled normally. -/
+  /-- The caller replaces the pending range with `text` and puts the cursor at `start + cursorOff`
+  (by default, after the text). The key is consumed. Then the caller handles `thenInsert` (if there
+  is one) normally. -/
   | replace (text : String) (cursorOff : Option Nat) (thenInsert : Option Key)
-  /-- Leave the text as typed, drop the pending state and handle the key normally. -/
+  /-- The caller keeps the text as typed, drops the pending state and handles the key normally. -/
   | cancel (thenHandle : Key)
 deriving Repr, BEq, Inhabited
 
-/-- Rule 7: a typed `\` (when not pending) starts an abbreviation. -/
+/-- A typed `\` starts an abbreviation when no abbreviation is pending. The source comments of
+`step` call this rule 7. -/
 def startsPending : Key → Bool
   | .char '\\' => true
   | _ => false
@@ -85,12 +94,13 @@ def startsPending : Key → Bool
 /-- The pending state for a `\` about to be inserted at `cursor`. -/
 def Pending.begin (cursor : Pos) : Pending := { start := cursor, len := 1 }
 
-/-- Replace using the exact match for `text`, if any, else `none`. -/
+/-- The replacement from the exact match for `text`, or `none` if there is no exact match. -/
 private def finalise (text : String) (thenInsert : Option Key) : Option Outcome :=
   (lookup text).map fun (v, off) => .replace v off thenInsert
 
-/-- One key while an abbreviation is pending. `text` is the buffer text after the `\` (so
-`text.length + 1 = p.len` when the caller keeps the two in sync). Rules 1-6 of editor.md §2. -/
+/-- The outcome of one key when an abbreviation is pending. `text` is the buffer text after the `\`.
+Thus, `text.length + 1 = p.len` when the caller keeps the two in sync. The comments in the source of
+`step` give the rules as rules 1 to 6. -/
 def step (p : Pending) (text : String) (k : Key) : Outcome :=
   match k with
   -- rule 4: space and Enter finalise (if exact) and then pass through
@@ -119,16 +129,18 @@ def step (p : Pending) (text : String) (k : Key) : Outcome :=
 def textOf (b : Buffer) (p : Pending) : String :=
   String.ofList (((b.getLine p.start.line).toList.drop (p.start.col + 1)).take (p.len - 1))
 
-/-- The pending state still describes the buffer: a `\` at `start` and the cursor at its end.
-The caller drops the pending state when this fails (e.g. after an engine-driven edit). -/
+/-- The pending state still agrees with the buffer. That is, there is a `\` at `start`, and the
+cursor is at the end of the pending range. The caller drops the pending state when this check fails
+(for example, after an edit that the engine made). -/
 def Pending.valid (b : Buffer) (p : Pending) : Bool :=
   let line := b.getLine p.start.line
   p.len ≥ 1 && line.toList[p.start.col]? == some '\\' && p.start.col + p.len ≤ line.length &&
     b.cur == { line := p.start.line, col := p.start.col + p.len }
 
-/-- Outcome helper for the caller, which runs it as `State.edit (applyReplace · p text off)`
-for `.replace text off _`: replace `[p.start, p.start + p.len)` on its line with `text` and put
-the cursor at `p.start + off` (default: after `text`). Values never contain a newline. -/
+/-- A helper for the caller, which runs it as `State.edit (applyReplace · p text off)` for the
+outcome `.replace text off _`. It replaces `[p.start, p.start + p.len)` on its line with `text` and
+puts the cursor at `p.start + off` (by default, after `text`). The values never contain a newline.
+-/
 def applyReplace (b : Buffer) (p : Pending) (text : String) (cursorOff : Option Nat) : Buffer :=
   let i := p.start.line
   let cs := (b.getLine i).toList

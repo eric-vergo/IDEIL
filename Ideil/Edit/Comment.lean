@@ -8,11 +8,16 @@ import Ideil.Core.Text
 /-!
 # Line comments
 
-`toggleComment`: over lines `lo..hi`, if every non-blank line starts with the comment prefix
-(`--` in Lean, `#` in TOML, YAML, shell and Python: `Lang.commentPrefix`) after its
-indent, strip `-- ` (or `--`); otherwise insert `-- ` at the minimum indent of the non-blank
-lines (blank lines are left alone, unless every line is blank). Files without line comments
-(JSON, Markdown, plain text) are left alone (`Ideil.UI.RunEdit.handle` says so).
+`toggleComment` works on the lines `lo..hi`. The comment prefix is `--` in Lean and `#` in TOML,
+YAML, shell and Python (`Lang.commentPrefix`).
+
+* If each line that is not blank starts with the comment prefix after its indent, the function
+  removes `-- ` (or `--`).
+* If not, it inserts `-- ` at the minimum indent of the lines that are not blank. It does not change
+  blank lines, unless all of the lines are blank.
+
+The function does not change files that have no line comments (JSON, Markdown, plain text).
+`Ideil.UI.RunEdit.handle` tells the user this.
 -/
 
 namespace Ideil.Edit.Comment
@@ -27,9 +32,9 @@ indent. -/
 def isCommented (l : String) (pfx : String := "--") : Bool :=
   (l.toList.drop (leadingSpaces l)).take pfx.length == pfx.toList
 
-/-- Toggle `pfx ` (the file's line comment, `--` for Lean) on lines `lo..hi` (clamped). Returns
-the buffer (cursor mapped) and the map that moves any other position (the selection anchor) along
-with the text. -/
+/-- Toggles `pfx ` (the line comment of the file, `--` for Lean) on lines `lo..hi` (clamped). The
+result is the buffer (with the cursor mapped) and the map that moves each other position (the
+selection anchor) with the text. -/
 def toggleComment (b : Buffer) (lo hi : Nat) (pfx : String := "--") : Buffer × (Pos → Pos) :=
   let hi := min hi (b.lineCount - 1)
   let lo := min lo hi

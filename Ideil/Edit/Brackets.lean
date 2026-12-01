@@ -6,31 +6,35 @@ import Ideil.Core.Buffer
 import Ideil.Lang.Lex
 
 /-!
-# Matching bracket pair
+# Bracket pairs
 
-With the cursor on or just after a bracket of
-`()[]{}⟨⟩⦃⦄«»`, find its partner. Brackets inside comments, strings and char literals are
-skipped (on both ends), using the lexer: lines above the cursor are lexed from their cached
-start state (`startOf`, the highlight cache's valid prefix), lines below carry the state forward
-from the cursor line. The scan is bounded to `maxLines` lines either way. Only brackets of the
-same pair are counted (as VS Code does).
+When the cursor is on a bracket of `()[]{}⟨⟩⦃⦄«»`, or directly after one, this module finds its
+partner. The scan does not count brackets in comments, strings and char literals (at both ends). It
+uses the lexer for this:
 
-A line too long to tokenise (`Ideil.Core.Text.tooLongToLex`) has no comments or strings for the
-scan (every bracket on it counts, as VS Code's brackets on a line it does not tokenise), and the
-scan reads at most `Ideil.Core.Text.tokenLimit` of its codepoints from where it enters the line:
-a partner farther along such a line is not found, and the scan ends there. So a key costs no more
-on a line of millions of characters than on one of twenty thousand.
+* For lines above the cursor, the lexer starts from the cached start state of each line. This state
+  is `startOf`, the valid prefix of the highlight cache.
+* For lines below the cursor, the lexer carries the state forward from the line of the cursor.
+
+The scan reads at most `maxLines` lines in each direction. It counts only brackets of the same pair
+(as VS Code does).
+
+A line that is too long to tokenize (`Ideil.Core.Text.tooLongToLex`) has no comments or strings for
+the scan. Every bracket on such a line counts, as in VS Code for a line that it does not tokenize.
+On such a line, the scan reads at most `Ideil.Core.Text.tokenLimit` codepoints from where it enters
+the line. The scan does not find a partner farther along the line, and it stops there. Thus, a key
+costs no more on a line of millions of characters than on a line of twenty thousand.
 -/
 
 namespace Ideil.Edit.Brackets
 
 open Ideil.Core Ideil.Lang
 
-/-- The bracket pairs `(open, close)` that `matchAt` recognises. -/
+/-- The bracket pairs `(open, close)` that `matchAt` knows. -/
 def pairs : Array (Char × Char) :=
   #[('(', ')'), ('[', ']'), ('{', '}'), ('⟨', '⟩'), ('⦃', '⦄'), ('«', '»')]
 
-/-- Lines scanned at most in either direction. -/
+/-- The maximum number of lines that the scan reads in each direction. -/
 def maxLines : Nat := 2000
 
 /-- `(open, close, isOpen)` when `c` is a bracket. -/
@@ -38,23 +42,25 @@ def classify (c : Char) : Option (Char × Char × Bool) :=
   pairs.findSome? fun (o, cl) =>
     if c == o then some (o, cl, true) else if c == cl then some (o, cl, false) else none
 
-/-- Lexer kinds whose brackets do not count. -/
+/-- The lexer kinds whose brackets do not count. -/
 def inert : Lex.Kind → Bool
   | .comment | .docComment | .string | .char => true
   | _ => false
 
-/-- Whether column `col` of a line with spans `sp` is code (not comment / string / char). -/
+/-- Column `col` of a line with spans `sp` is code (not a comment, a string or a char). -/
 @[inline] def isCode (sp : Array Lex.Span) (col : Nat) : Bool := !inert (Lex.kindAt sp col)
 
-/-- The codepoints `[a, b)` of `text` the scan reads, from column `a`: all of them on a line short
-enough to tokenise, else at most `Ideil.Core.Text.tokenLimit`; and whether the line goes on past
-them (the scan then stops). -/
+/-- The codepoints `[a, b)` of `text` that the scan reads from column `a`, and a flag. If the line
+is short enough to tokenize, the scan reads all of the codepoints. If not, it reads at most
+`Ideil.Core.Text.tokenLimit` of them. The flag is true if the line continues after these codepoints
+(the scan then stops). -/
 def readFrom (text : String) (a b : Nat) : Array Char × Bool :=
   if !Text.tooLongToLex text then (((text.toList.toArray).extract a b), false) else
   let n := min (b - min b a) Text.tokenLimit
   ((Text.window text a n).toList.toArray, a + n < b)
 
-/-- Scan forward from just after `p` for the partner of the opening bracket `o`. -/
+/-- Scans forward from the position directly after `p` for the partner of the opening bracket `o`.
+-/
 private def scanForward (lines : Array String) (st0 : Lex.State) (o cl : Char) (p : Pos) :
     Option Pos := Id.run do
   let mut depth := 1
@@ -77,7 +83,8 @@ private def scanForward (lines : Array String) (st0 : Lex.State) (o cl : Char) (
     if more then return none
   return none
 
-/-- Scan backward from just before `p` for the partner of the closing bracket `cl`. -/
+/-- Scans backward from the position directly before `p` for the partner of the closing bracket
+`cl`. -/
 private def scanBackward (lines : Array String) (startOf : Nat → Lex.State) (o cl : Char)
     (p : Pos) : Option Pos := Id.run do
   let mut depth := 1
@@ -104,10 +111,11 @@ private def scanBackward (lines : Array String) (startOf : Nat → Lex.State) (o
     ln := ln - 1
   return none
 
-/-- The bracket pair at `p`: the bracket just before the cursor first, then the one under it.
-Returns the two positions in document order. `startOf l` is the lexer state at the start of
-line `l` (it must be exact for every line up to `p.line`). The two codepoints around the cursor are
-read through `hint` (`Ideil.Core.Text.window`; the same answer whatever the hint). -/
+/-- The bracket pair at `p`. The bracket directly before the cursor comes first, then the bracket
+under the cursor. The result has the two positions in document order. `startOf l` is the lexer state
+at the start of line `l`, and it must be exact for each line up to `p.line`. The function reads the
+two codepoints around the cursor through `hint` (`Ideil.Core.Text.window`). The answer is the same
+for each hint. -/
 def matchAt (lines : Array String) (startOf : Nat → Lex.State) (p : Pos)
     (hint : Text.Hint := .none) : Option (Pos × Pos) := Id.run do
   if p.line ≥ lines.size then return none

@@ -7,18 +7,18 @@ import Ideil.Core.Buffer
 /-!
 # Word deletion
 
-Word boundaries are `Buffer.wordLeft/wordRight`, whose word class follows Lean
-identifiers: letters of any script, digits, `_`, `'`, `!`, `?` and subscripts, so `h₁` and
-`α'` are one word each; a run of other symbols is a word of its own.
+The word boundaries are those of `Buffer.wordLeft/wordRight`. Their word class follows Lean
+identifiers. A word contains letters of all scripts, digits, `_`, `'`, `!`, `?` and subscripts.
+Thus, `h₁` and `α'` are each one word. A run of other symbols is a word of its own.
 -/
 
 namespace Ideil.Edit.Words
 open Ideil.Core
 
-/-- Delete from the start of the previous word to the cursor (across a line start). -/
+/-- Deletes from the start of the previous word to the cursor (across the start of a line). -/
 def deleteWordLeft (b : Buffer) : Buffer := b.deleteRange b.wordLeft.cur b.cur
 
-/-- Delete from the cursor to the end of the next word (across a line end). -/
+/-- Deletes from the cursor to the end of the next word (across the end of a line). -/
 def deleteWordRight (b : Buffer) : Buffer := b.deleteRange b.cur b.wordRight.cur
 
 end Ideil.Edit.Words
