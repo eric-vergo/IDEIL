@@ -20,29 +20,30 @@ import Ideil.UI.State.Problems
 /-!
 # Editor state (re-export)
 
-The pure state of the editor UI, and the accessors and updates every other UI module is written
-against. Importing this module imports all of its parts; a module that needs only one part may
-import that part. Everything stays in the namespace `Ideil.UI` (the record's operations in
-`Ideil.UI.State`), whichever part defines it.
+The pure state of the editor UI, and the accessors and updates for which each other UI module is
+written. An import of this module imports all of its parts. A module that uses only one part can
+import that part. All items stay in the namespace `Ideil.UI` (the operations of the record in
+`Ideil.UI.State`), whichever part defines them.
 
-The parts, bottom first:
+The parts, from the bottom:
 
-* `State/Cmd.lean`: `Cmd`, `AppJob`, `BlueprintOp`, what the reducer asks the shell to do.
-* `State/Nav.lean`: `NavKind`, `NavRequest`, `NavAnswer`, the engine-backed navigation.
-* `State/Blueprint.lean`: `BlueprintUpdate`, `BlueprintState`, the blueprint mirror.
-* `State/Doc.lean`: `EngineUpdate`, `EditorDoc`, `EditorGroup`.
-* `State/Record.lean`: the `State` record and the modes and small records it holds.
-* `State/Access.lean`: the active document's accessors and setters, the message line.
-* `State/Math.lean`: the math preview's spans, the formulas LeAnTeX lays out, the display map.
-* `State/Groups.lean`: the split editor's groups, tab names, the window title.
-* `State/TabCheck.lean`: a Lean tab's check state while the status bar is hidden.
+* `State/Cmd.lean`: `Cmd`, `AppJob` and `BlueprintOp`, what the reducer asks the shell to do.
+* `State/Nav.lean`: `NavKind`, `NavRequest` and `NavAnswer`, the navigation through the engine.
+* `State/Blueprint.lean`: `BlueprintUpdate` and `BlueprintState`, the blueprint mirror.
+* `State/Doc.lean`: `EngineUpdate`, `EditorDoc` and `EditorGroup`.
+* `State/Record.lean`: the `State` record, and the modes and small records that it holds.
+* `State/Access.lean`: the accessors and setters of the active document, and the message line.
+* `State/Math.lean`: the spans of the math preview, the formulas that LeAnTeX lays out, and the
+  display map.
+* `State/Groups.lean`: the groups of the split editor, tab names and the window title.
+* `State/TabCheck.lean`: the check state of a Lean tab when the status bar is hidden.
 * `State/TabStrip.lean`: tab labels and widths, cells and points.
-* `State/Layout.lean`: `layout`, hit-testing, scrolling, `resize`.
-* `State/Engine.lean`: `applyEngineUpdate`, the infoview state, diagnostics alignment.
-* `State/Frame.lean`: find and abbreviation decorations, enclosing symbols, `prepareFrame`.
-* `State/Problems.lean`: the Problems tab's rows, the outline's empty text.
+* `State/Layout.lean`: `layout`, the hit test, the scroll and `resize`.
+* `State/Engine.lean`: `applyEngineUpdate`, the infoview state, and the alignment of diagnostics.
+* `State/Frame.lean`: find and abbreviation decorations, the symbols around the cursor, and
+  `prepareFrame`.
+* `State/Problems.lean`: the rows of the Problems tab, and the empty text of the outline.
 
-The engine fields (`engineLabel`, `checkLabel`, `diagnostics`, `goalsText`) are
-owned by the engine integration (`Ideil.UI.EngineBridge`), which feeds them in through
-`State.applyEngineUpdate`.
+The engine integration (`Ideil.UI.EngineBridge`) controls the engine fields (`engineLabel`,
+`checkLabel`, `diagnostics`, `goalsText`). It puts values in them through `State.applyEngineUpdate`.
 -/

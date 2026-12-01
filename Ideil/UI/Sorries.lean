@@ -7,26 +7,26 @@ import Ideil.UI.State.Record
 import Ideil.Lang.LeanDecl
 
 /-!
-# Project-wide sorry tracker: the pure side
+# Sorry tracker for the whole project: the pure side
 
-The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs on a job
-(`Ideil.Project.Search.sorryHits`, `AppJob.scanSorries` → `AppMsg.sorriesScanned`) over the
-`.lean` files under the root; this module holds what both sides share and what the reducer
-(`Ideil/UI/RunSorries.lean`) computes from the state:
+The Sorries tab of the panel lists each `sorry` of the workspace. A job does the disk half
+(`Ideil.Project.Search.sorryHits`, `AppJob.scanSorries` → `AppMsg.sorriesScanned`) over the `.lean`
+files under the root. This module holds what both sides share, and what the reducer
+(`Ideil/UI/RunSorries.lean`) calculates from the state:
 
-* `scanLines`: the scanner. A hit is the whole word `sorry` (the identifier characters of
-  `Ideil.Core.isIdentChar` on both sides, so `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
-  while `.sorry` and `(sorry)` are) outside a `--` line comment, a `"…"` string literal and a
-  `/- -/` block comment (nested, doc comments included; the comment state carries over lines).
-* `declBefore`: the enclosing declaration's name for a hit (the nearest declaration keyword
-  line at or above it), for the row text.
-* `mergeSorries`: the disk hits with every open buffer's own hits in place of its file's
-  (unsaved text wins; a tab just saved shows its new count at once), plus the engine's
-  `UIDeclStatuses` sorry declarations that no textual hit covers (an `(engine)` row), as the
-  panel's `AuditRow`s sorted by path, line and column.
+* `scanLines`: the scanner. A hit is the whole word `sorry`, with the identifier characters of
+  `Ideil.Core.isIdentChar` on both sides. Thus `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
+  but `.sorry` and `(sorry)` are. A hit must be outside a `--` line comment, a `"…"` string literal
+  and a `/- -/` block comment (nested, doc comments included; the comment state carries over lines).
+* `declBefore`: the name of the declaration around a hit (the nearest declaration keyword line at or
+  above it), for the row text.
+* `mergeSorries`: the disk hits, with the own hits of each open buffer instead of the hits of its
+  file. Unsaved text wins, and a tab that was saved shows its new count at once. It adds the sorry
+  declarations of the `UIDeclStatuses` of the engine that no textual hit covers (an `(engine)` row).
+  The result is the `AuditRow`s of the panel, sorted by path, line and column.
 
-Rows read `? <rel>:<line>:<col>  <decl>` (1-based like the status bar); the `?` is the gutter's
-sorry glyph. The jump goes to `AuditRow.pos`.
+The rows read `? <rel>:<line>:<col>  <decl>` (1-based, as in the status bar). The `?` is the sorry
+glyph of the gutter. The jump goes to `AuditRow.pos`.
 -/
 
 namespace Ideil.UI
@@ -35,7 +35,7 @@ open Ideil.Core
 
 namespace Sorries
 
-/-- The hits (`(line, col)`, 0-based) of `lines`: see the module doc for what counts. -/
+/-- The hits (`(line, col)`, 0-based) of `lines`. See the module doc for what counts. -/
 def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
   let mut out : Array (Nat × Nat) := #[]
   let mut depth : Nat := 0  -- open `/-` block comments
@@ -75,14 +75,14 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else i := i + 1
   return out
 
-/-- The name a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`; an anonymous `instance :
-C` → `instance`, an `example` → `example`), or none when it declares nothing
-(`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
+/-- The name that a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`; an anonymous
+`instance : C` → `instance`, an `example` → `example`). The value is none when the line declares
+nothing (`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
 def declName? (line : String) : Option String :=
   (Ideil.Lang.LeanDecl.head? line).map fun (kw, n?) => n?.getD kw
 
-/-- The name of the declaration a hit on `line` belongs to: the nearest declaring line at or
-above it (`""` when there is none). -/
+/-- The name of the declaration to which a hit on `line` belongs: the nearest line that declares a
+name, at or above it (`""` when there is none). -/
 def declBefore (lines : Array String) (line : Nat) : String := Id.run do
   let mut i := min line (lines.size - 1)
   if lines.isEmpty then return ""
@@ -94,32 +94,32 @@ def declBefore (lines : Array String) (line : Nat) : String := Id.run do
     i := i - 1
   return ""
 
-/-- A row: `? <rel>:<line>:<col>  <decl>` (`note` appended when given). -/
+/-- A row: `? <rel>:<line>:<col>  <decl>` (with `note` at the end when it is given). -/
 def rowText (rel : String) (line col : Nat) (decl : String) (note : String := "") : String :=
   let d := if decl.isEmpty then "" else s!"  {decl}"
   let n := if note.isEmpty then "" else s!"  {note}"
   s!"? {rel}:{line + 1}:{col + 1}{d}{n}"
 
-/-- The row of a hit in `path` (absolute) whose text is `lines`. -/
+/-- The row of a hit in `path` (absolute), whose text is `lines`. -/
 def rowOf (root : System.FilePath) (path : System.FilePath) (lines : Array String)
     (line col : Nat) : AuditRow :=
   { text := rowText (Path.relToOr path root) line col (declBefore lines line), ok := false, path,
     pos := some ⟨line, col⟩ }
 
-/-- Rows ordered by path, then position. -/
+/-- The rows ordered by path, then by position. -/
 def sortRows (rows : Array AuditRow) : Array AuditRow :=
   rows.qsort fun a b =>
     a.path.toString < b.path.toString ||
     (a.path == b.path && decide ((a.pos.getD ⟨0, 0⟩) < (b.pos.getD ⟨0, 0⟩)))
 
-/-- The rows of the disk hits (their declaration names were computed by the scan). -/
+/-- The rows of the disk hits (the scan calculated their declaration names). -/
 def diskRows (root : System.FilePath) (hits : Array SorryHit) : Array AuditRow :=
   hits.map fun h =>
     { text := rowText (Path.relToOr h.path root) h.line h.col h.decl, ok := false,
       path := h.path, pos := some ⟨h.line, h.col⟩ }
 
 /-- The open `.lean` text tabs strictly under `root` (paths resolved against `cwd`, `<…>` tabs
-skipped): each one's absolute path and document. -/
+skipped): the absolute path and document of each. -/
 def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) :
     Array (System.FilePath × EditorDoc) :=
   docs.filterMap fun d =>
@@ -128,8 +128,9 @@ def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) :
     let abs := Path.absOf d.doc.path cwd
     if Path.isStrictlyUnder abs root then some (abs, d) else none
 
-/-- The disk hits with every open buffer's own hits in place of its file's, plus the engine's
-sorry declarations with no textual hit (see the module doc); sorted. -/
+/-- The disk hits, with the own hits of each open buffer instead of the hits of its file. It adds
+the sorry declarations of the engine with no textual hit (see the module doc). The result is sorted.
+-/
 def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Array EditorDoc) :
     Array AuditRow := Id.run do
   let opened := openLeanDocs root cwd docs
@@ -151,13 +152,13 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
             ok := false, path := abs, pos := some x.sel }
   return sortRows out
 
-/-- What the Sorries tab says while it has no row: that the scan is still to come or running, or,
-once a scan answered, that it found none. "No sorry" is never said before a scan has answered. -/
+/-- What the Sorries tab says when it has no row: that the scan is still to come or runs, or, after
+a scan answered, that it found none. IDEiL never says "No sorry" before a scan answered. -/
 def emptyText (scanned pending : Bool) : String :=
   if pending || !scanned then "Scanning the project's .lean files for sorry…"
   else "No sorry in the project's .lean files (Refresh or F5 scans again)"
 
-/-- `? 4 sorries` / `? 1 sorry`; `""` when nothing was found and no scan ran yet. -/
+/-- `? 4 sorries` or `? 1 sorry`. The value is `""` when nothing was found and no scan ran yet. -/
 def statusItem (rows : Array AuditRow) (scanned : Bool) : String :=
   let n := rows.size
   if n == 0 && !scanned then "" else s!"? {n} {if n == 1 then "sorry" else "sorries"}"
