@@ -36,8 +36,13 @@ import Ideil.Engine.SrcPath
 /-!
 # IDEiL library root
 
-The root of the `Ideil` library: importing `Ideil` brings in the modules the executables and
-tests build on — the text core and lexers, the editing operations, the UI shell loop and engine
-bridge, the engines and kernel checks, the runtime layer (I/O, pty, the IR interpreter) and the
-project services (workspaces, setup, builds, engine creation).
+The root of the `Ideil` library. An import of `Ideil` brings in the modules that the executables
+and tests build on:
+
+* the text core and lexers;
+* the editing operations;
+* the UI shell loop and engine bridge;
+* the engines and kernel checks;
+* the runtime layer (I/O, pty, the IR interpreter);
+* the project services (workspaces, setup, builds, engine creation).
 -/

@@ -7,9 +7,9 @@ import EngineMain
 /-!
 # `ideil-engine`, the product
 
-The root of the engine program that ships and that every build of the editor starts as its worker
-(`lake build ideil-engine`): `engineMain` without the test hooks, whose variables it neither
-reads nor names (`Ideil.Rt.TestHooks`). The test build is `EngineTestMain.lean`.
+The root of the engine program that IDEiL includes, and that each build of the editor starts as
+its worker (`lake build ideil-engine`). It is `engineMain` without the test hooks. It does not read
+or name the variables of the hooks (`Ideil.Rt.TestHooks`). The test build is `EngineTestMain.lean`.
 -/
 
 /-- Run the engine program. -/

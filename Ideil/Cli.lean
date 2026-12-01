@@ -12,16 +12,21 @@ import Ideil.Project.BuildVerify
 /-!
 # The `ideil` terminal editor
 
-The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine
-and the checker (flag, then `IDEIL_ENGINE` / `IDEIL_CHECKER`, then the default), creates the engine
-bridge and runs the shared shell loop (`Ideil.UI.App`) on the terminal. `ideil --blueprint-status
-DIR` prints the blueprint's freshness without the editor, and
-`ideil --verify-build [APP]` checks the app this program belongs to (or `APP`) against its build
-manifests, as Help: Verify This Build does (`Ideil.Project.BuildVerify`).
+The entry point of `ideil`, the terminal UI of IDEiL. It does these steps:
 
-Two roots call `Ideil.Cli.main`: `ProductMain.lean` (the product, `ideil-product`, shipped as
-`ideil`) and `Main.lean` (the test build `ideil`, which honours the test hooks of
-`Ideil.Rt.TestHooks`).
+1. It parses the command line.
+2. It picks the engine and the checker: the flag, then `IDEIL_ENGINE` or `IDEIL_CHECKER`, then the
+   default.
+3. It creates the engine bridge, and runs the shared shell loop (`Ideil.UI.App`) on the terminal.
+
+`ideil --blueprint-status DIR` prints the freshness of the blueprint without the editor.
+`ideil --verify-build [APP]` checks the app that this program belongs to (or `APP`) against its
+build manifests, as Help: Verify This Build does (`Ideil.Project.BuildVerify`).
+
+Two roots call `Ideil.Cli.main`:
+
+* `ProductMain.lean`: the product, `ideil-product`, included as `ideil`;
+* `Main.lean`: the test build `ideil`, which obeys the test hooks of `Ideil.Rt.TestHooks`.
 -/
 
 namespace Ideil.Cli
@@ -38,22 +43,23 @@ def usage : String :=
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
      IDEIL_EMBEDDED_MAX_LINES (default 10000, 0 = no limit)"
 
-/-- The command-line flags; `none` means the environment variable or the default. -/
+/-- The command-line flags. `none` means the environment variable or the default. -/
 structure Flags where
   /-- `--engine`: `embedded`, `supervised`, `external` or `off`. -/
   engine? : Option String := none
   /-- `--checker`: the second checker after a save, `con-leche` or `off`. -/
   checker? : Option String := none
 
-/-- Flags (in any order), then the paths (one tab each; none, or a folder first, see
-`Launch.splitArgs`); `none` fields mean the default. `none` overall: a flag after a path. -/
+/-- Flags (in any order), then the paths (one tab for each). There can be no path, or a folder first
+(see `Launch.splitArgs`). `none` fields mean the default. `none` for the full result means a flag
+after a path. -/
 def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
   | "--engine" :: e :: rest => parseArgs { f with engine? := some e } rest
   | "--checker" :: c :: rest => parseArgs { f with checker? := some c } rest
   | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (f, paths)
   | [] => some (f, [])  -- no path: the Welcome tab
 
-/-- Runs the editor; the exit code (2 for a usage error). -/
+/-- Runs the editor. The result is the exit code (2 for a usage error). -/
 def main (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
