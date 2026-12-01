@@ -82,7 +82,7 @@ The algorithms are ported (logic, not text) from Code-OSS:
   `src/vs/workbench/browser/parts/` (`sidebarPart.ts`, `editorPart.ts`, the
   `DEFAULT_EDITOR_MIN_DIMENSIONS` of `editor.ts`, `panelPart.ts`, `auxiliaryBarPart.ts`).
 
-The source is commit `ba311972`; Copyright (c) 2015 - present Microsoft Corporation, MIT license
+The source is commit `ba311972`. Copyright (c) 2015 - present Microsoft Corporation, MIT license
 (`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)"). The design is in
 `docs/design/split-view-layout.md`.
 -/
