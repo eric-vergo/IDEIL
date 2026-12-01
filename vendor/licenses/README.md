@@ -29,7 +29,7 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `KaTeX-fonts-OFL-1.1.txt` | the KaTeX fonts (0.19.1 in the app, 0.16.22 in the manual): SIL Open Font License 1.1 | `Contents/Resources/katex/fonts/`, the manual | the notice from the fonts' name tables (name IDs 13 and 14), then <https://openfontlicense.org/documents/OFL.txt>, 2026-11-12 |
 | `VS-Code-MIT.txt` | Visual Studio Code's theme colours | `IDEiL` (compiled presets) | `vendor/vscode-theme/LICENSE` (checked identical) |
 | `vscode-lean4-Apache-2.0.txt` | vscode-lean4 (Unicode abbreviations, infoview colours) | `IDEiL`, `ideil` | the Apache 2.0 text quoted in `docs/THIRD-PARTY.md` |
-| `Verso-Apache-2.0.txt` | Verso (the manual's generator and page assets) | the manual | Verso's `LICENSE` (the `eric-vergo` fork, `sbs`) |
+| `Verso-Apache-2.0.txt` | Verso (the manual's generator and page assets) | the manual | Verso's `LICENSE` (the `eric-vergo` fork, `release/v4.36.0`) |
 | `marked-MIT.txt` | marked 11.1.1 (verso-slides' copy) | the blueprint site generator | Verso `vendored-js/marked/LICENSE.md` |
 | `Popper-MIT.txt` | Popper (the manual's hovers) | the manual | Verso `vendored-js/popper/LICENSE.md` |
 | `Tippy-MIT.txt` | Tippy.js (the manual's hovers) | the manual | Verso `vendored-js/tippy/LICENSE` |

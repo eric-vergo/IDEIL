@@ -6,8 +6,9 @@
 #   bash scripts/docs-build.sh [--force] [--fingerprint] [--selftest]
 #
 # The manual is the Lake package manual/ (Verso's Manual genre on the eric-vergo forks of verso and
-# subverso at `sbs`, pinned in manual/lake-manifest.json; it requires IDEiL itself by path for the
-# docstrings of the API reference). This script
+# subverso, on their branches `release/v4.36.0` and `release/verso-v4.36.0`, pinned by revision in
+# manual/lake-manifest.json; it requires IDEiL itself by path for the docstrings of the API
+# reference). This script
 #   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
 #      manual/static/, the licence texts in vendor/licenses/, manual/lakefile.lean,
 #      manual/lake-manifest.json, manual/lean-toolchain, the root's lake-manifest.json (the PILean pin) and
