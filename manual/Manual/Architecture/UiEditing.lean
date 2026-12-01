@@ -113,7 +113,8 @@ the audit, the hover of a goal, code actions, documentation, and a scratchpad co
 
 The bridge answers only the latest request. IDEiL drops an answer whose id is not the latest. Thus
 a slow answer for an old position never opens a pop-up at a place where the user no longer is. The
-answers wait in the inbox for the next tick, because they can have to give a command, and only a reducer
+answers wait in the inbox for the next tick, because they can have to give a command, and only a
+reducer
 step can give a command. For example, a definition in a different file opens that file
 ({ref "arch-ui-state-engine"}[Engine Updates]).
 

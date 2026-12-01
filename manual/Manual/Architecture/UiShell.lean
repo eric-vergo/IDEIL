@@ -287,7 +287,8 @@ record what is wanted, and look at what the tasks left.
   question. Thus IDEiL never applies it to text for which it was not calculated.
 
   An answer that is a verdict on one version of the text (of the re-check, of the replay) must
-  meet more conditions. The epoch moves when an operation ends, but the generation that each report names
+  meet more conditions. The epoch moves when an operation ends, but the generation that each report
+  names
   ({name Ideil.UI.EngineBridge.Local.sentGen}`Local.sentGen`) moves when it starts. The answer
   counts
   only with all of these conditions:
