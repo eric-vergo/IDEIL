@@ -16,10 +16,11 @@ tag := "arch-ui-reducer"
 htmlSplit := .never
 %%%
 
-{name}`Ideil.UI.State.update` is a long chain of small decisions: which part of the editor gets
-this key, this press, this answer. This chapter follows an event through the chain, then describes
-the vocabulary the chain dispatches to — the closed list of commands, their handlers, the key map —
-and the shared widgets that choose a command: the menus, the context menus and the quick pick.
+{name}`Ideil.UI.State.update` is a long chain of small decisions. Each decision selects the part of
+the editor that gets this key, this press or this answer. This chapter follows an event through
+the chain. It then describes the vocabulary to which the chain dispatches: the closed list of
+commands, their handlers and the key map. Last, it describes the shared widgets that select a
+command: the menus, the context menus and the quick pick.
 
 # One Event, Start to Finish
 %%%
@@ -27,8 +28,9 @@ tag := "arch-ui-reducer-update"
 %%%
 
 `update` is {name}`Ideil.UI.State.updateCore`, which routes the event, followed by a fixed list of
-*update hooks*: functions of the new state (and of the event and the commands so far) that keep
-derived state in step after *any* event, so that no handler has to remember them.
+*update hooks*. A hook is a function of the new state, and of the event and the commands up to
+that point. The hooks keep derived state in step after *any* event, so that no handler must
+remember them.
 
 ```
   updateCore e                      route the event (below)
@@ -41,60 +43,73 @@ derived state in step after *any* event, so that no handler has to remember them
   the title changed?                then Cmd.setTitle
 ```
 
-A hook that needs the shell asks with a command; most return nothing on most events. The ordering
-matters only at the end: the two saves are put *before* the commands of the event, so that a quit
-writes the settings and the session first.
+A hook that must use the shell asks with a command. On most events, most hooks return nothing. The
+order is important only at the end. The two saves come *before* the commands of the event, so that
+a quit writes the settings and the session first.
 
-`updateCore` routes by the event's kind:
+`updateCore` routes by the kind of the event:
 
 : Keys
 
-  {name}`Ideil.UI.State.keyEvent`: an open dialog takes every key; otherwise the mode decides (the
-  key reference and the two confirmations capture keys); in `normal` mode the message line is
-  cleared and {name}`Ideil.UI.State.dispatchKey` runs. After the key, the hooks of a key event
-  run: the completion and hover pop-ups follow the edit, the focus is normalised (a hidden pane
-  cannot keep it) and the find matches follow the text. Every key, menu command and dialog answer
-  ends with {name}`Ideil.UI.State.revealAfterKey` (with {name}`Ideil.UI.State.revealWanted`): the
-  editor scrolls to its caret only when the caret, the text
-  ({name Ideil.UI.Cmd.docChanged}`Cmd.docChanged`), the tab or the group
-  changed, or a jump asked for it; otherwise its scroll is only clamped (`clampScroll`), so a
-  toggle of a pane, Esc or a copy leaves it where it was, as a pane-size change does.
+  {name}`Ideil.UI.State.keyEvent`. An open dialog takes each key. If no dialog is open, the mode
+  decides: the key reference and the two confirmations capture keys. In `normal` mode, the message
+  line is cleared and {name}`Ideil.UI.State.dispatchKey` runs.
+
+  After the key, the hooks of a key event run. The completion and hover pop-ups follow the edit,
+  the focus is normalized (a hidden pane cannot keep it), and the find matches follow the text.
+
+  Each key, menu command and dialog answer ends with {name}`Ideil.UI.State.revealAfterKey` (with
+  {name}`Ideil.UI.State.revealWanted`). The editor scrolls to its caret only in these cases: the
+  caret, the text ({name Ideil.UI.Cmd.docChanged}`Cmd.docChanged`), the tab or the group changed,
+  or a jump asked for it. If not, the editor only clamps its scroll (`clampScroll`). Thus a toggle
+  of a pane, Esc or a copy leaves the scroll where it was, as a change of a pane size does.
 
 : Mouse events
 
-  A chain of handlers, each returning `none` for an event it does not take: the dialog, the key
-  reference and the pop-ups first; an open context menu; the file tree's inline name field; an
-  open quick pick (a press outside it closes it and goes on, so a click in the text places the
-  caret); then the scrollbars, gutter marks and tab strip; the split editor; a right press opens
-  the context menu of the region under it; the command bar, the chrome's items and the pane
-  borders; the special tabs' toolbars; the Welcome page; Ctrl-click and the resting pointer; the
-  terminal panel, the scratchpad, the panel's lists, the file tree, the infoview; and last
-  {name}`Ideil.UI.State.mouseEvent`, the editor text's own presses, drags and wheel. A wheel turn
-  during a drag selection extends the selection to the text under the pointer
+  A chain of handlers. Each handler returns `none` for an event that it does not take. The order
+  is this:
+
+  1. the dialog, the key reference and the pop-ups
+  2. an open context menu
+  3. the inline name field of the file tree
+  4. an open quick pick. A press outside it closes it and continues, so that a click in the text
+     puts the caret there.
+  5. the scrollbars, gutter marks and tab strip, and the split editor
+  6. a right press, which opens the context menu of the region under it
+  7. the command bar, the items of the chrome and the pane borders
+  8. the toolbars of the special tabs, and the Welcome page
+  9. Ctrl-click and the resting pointer
+  10. the terminal panel, the scratchpad, the lists of the panel, the file tree and the infoview
+  11. last, {name}`Ideil.UI.State.mouseEvent`: the presses, drags and wheel of the editor text
+      itself.
+
+  A wheel turn during a drag selection extends the selection to the text under the pointer
   ({name Ideil.UI.State.dragAfterWheel}`State.dragAfterWheel`, from the drag kept in
   {name Ideil.UI.State.dragMouse?}`State.dragMouse?`).
 
 : `resize`, `tick`, `closeRequest`, `focus`
 
-  A resize closes an open menu and lays the state out for the new size; a tick records the clock,
-  handles queued engine answers and the resting pointer, and fires a blueprint open that was
-  waiting for its build; the close button is Ctrl-Q; a focus report is used by the update hooks
-  (git and the disk check look again when the window comes back).
+  * A resize closes an open menu and lays out the state for the new size.
+  * A tick records the clock, and handles the engine answers in the queue and the resting pointer.
+    It also starts a blueprint open that waited for its build.
+  * The close button is Ctrl-Q.
+  * The update hooks use a focus report: git and the disk check look again when the window comes
+    back.
 
 : Answers (`app`)
 
-  The common answers have a line each; the others go down a chain of per-feature handlers
-  (search, diff, git, the terminal, the scratchpad, the workspace) that ignore what is not theirs.
-  A menu-bar choice arrives as {name Ideil.UI.AppMsg.command}`AppMsg.command` and is run by
-  {name}`Ideil.UI.State.menuCommand`, which first closes whatever modal state is open, as a click
-  on a menu does.
+  The frequent answers have one line each. The others go down a chain of handlers, one for each
+  feature (search, diff, git, the terminal, the scratchpad, the workspace). Each handler ignores
+  what is not its own. A choice in the menu bar arrives as
+  {name Ideil.UI.AppMsg.command}`AppMsg.command`, and {name}`Ideil.UI.State.menuCommand` runs it.
+  This function first closes any open modal state, as a click on a menu does.
 
 # Key Dispatch
 %%%
 tag := "arch-ui-reducer-keys"
 %%%
 
-In `normal` mode a key meets, in order:
+In `normal` mode, a key goes through these stages, in this order:
 
 ```
   dispatchKey: an open overlay (quick pick, dialog, context
@@ -108,72 +123,95 @@ In `normal` mode a key meets, in order:
                keys: text editing, or the focused pane's list
 ```
 
-Each stage either takes the key and returns, or passes it on, so the order *is* the priority: the
-terminal panel sees a key before the key map, so that Ctrl-C reaches the shell (it has a
-pass-through set — Cmd chords, F6, Ctrl-Q, the panel toggle — that it never takes); Esc closes the
-innermost thing first because the pop-ups come before the find bar, which comes before the editor.
-A key the map does not bind falls through to the pane: in the editor
-{name}`Ideil.UI.State.normalKey` inserts a character or moves the caret, in the file tree the
-arrows move the selection. An unbound Alt-character is replayed as Esc followed by the character,
-which is what a terminal sends for it, so the two shells agree.
+Each stage either takes the key and returns, or gives it to the next stage. Thus the order *is* the
+priority:
 
-{name}`Ideil.UI.State.macTextKey` is the one stage only the macOS app has: VS Code's macOS text
-keys that are not commands (Cmd-Left to the line's start, Cmd-Backspace to delete to it,
-Option-Shift-arrows to select by word).
+* The terminal panel sees a key before the key map, so that Ctrl-C gets to the shell. The panel has
+  a pass-through set that it never takes: Cmd chords, F6, Ctrl-Q, the panel toggle.
+* Esc closes the innermost thing first, because the pop-ups come before the find bar, which comes
+  before the editor.
+
+A key that the map does not bind goes to the pane. In the editor,
+{name}`Ideil.UI.State.normalKey` inserts a character or moves the caret. In the file tree, the
+arrows move the selection. IDEiL replays an Alt-character that is not bound as Esc followed by the
+character. This is what a terminal sends for it, so the two shells agree.
+
+{name}`Ideil.UI.State.macTextKey` is the one stage that only the macOS app has. It holds the macOS
+text keys of VS Code that are not commands: Cmd-Left to the start of the line, Cmd-Backspace to
+delete to it, and Option-Shift-arrows to select by word.
 
 # Commands and Their Handlers
 %%%
 tag := "arch-ui-reducer-commands"
 %%%
 
-{name}`Ideil.UI.Command` is the closed list of everything the editor can be asked to do: about
-150 commands without arguments, plus a few that carry one (`setLanguage`, `focusGroup`). Every
-key binding, menu entry, palette row and context-menu item names a command, never a function, so
-that one table can list them all: {name}`Ideil.UI.Command.title` is the palette's title,
-{name}`Ideil.UI.Command.all` the list the palette and the feature registry read, and a few
-predicates (`guiOnly`, `hidden`, `noMru`) say where a command is offered. The type has no
-dependencies, so the state can mention commands (a quick pick's accept action is one).
+{name}`Ideil.UI.Command` is the closed list of all that the editor can do on request. It has about
+170 commands without arguments, and a few that hold one (`setLanguage`, `focusGroup`). Each key
+binding, menu entry, palette row and context-menu item names a command, never a function. Thus one
+table can list them all:
 
-What a command does is {name}`Ideil.UI.Command.run`. It asks each handler of
-{name}`Ideil.UI.Command.handlers` in turn; a handler is a
-{name}`Ideil.UI.CommandHandler` — `Command → State → Option (State × Array Cmd)` — that matches
-its own family's constructors and returns `none` for the rest. The first `some` wins; a command
-nobody implements says "Not available yet". The families are the `Run` modules, one per feature
-(`RunPanel` for the find bar and the panel, `RunNav` for navigation, `RunSplit` for the split
-editor, and about thirty more), and {name}`Ideil.UI.RunCore.handle`, the basic commands, is last.
-The order is the precedence: a family that overrides a basic behaviour comes before `RunCore` —
-`RunPanel`'s next and previous diagnostic replace the core's "next build error", the image tab's
-zoom replaces the font zoom while an image tab is active.
+* {name}`Ideil.UI.Command.title` is the title in the palette.
+* {name}`Ideil.UI.Command.all` is the list that the palette and the feature registry read.
+* Some predicates (`guiOnly`, `hidden`, `noMru`) tell where IDEiL offers a command.
 
-This design keeps a feature in one place. Adding a command touches the command list (a
-constructor, its title, its place in `all`), the handler of its family, and the key map or menu
-that offers it; no central `match` over all commands exists.
-{name Ideil.UI.Command.run}`Command.run` adds two follow-ups
-that every command shares: commands that rely on the disk (Refresh, a diff, an audit) first ask
-the shell to compare the open tabs with their files, and an undo or redo while the Search tab
-shows hits searches again, so the list never shows lines that are gone.
+The type has no dependencies, so the state can mention commands. For example, the accept action of
+a quick pick is a command.
 
-The building blocks the handlers share — edits, movements, tabs, focus and scrolling, the text keys,
-mouse selection — are in {api}`Ideil.UI.Reduce`, below every handler; the editing operations of
-{ref "arch-edit"}[Editing Operations] are wrapped as commands by {api}`Ideil.UI.RunEdit`.
+{name}`Ideil.UI.Command.run` does a command. It asks each handler of
+{name}`Ideil.UI.Command.handlers` in turn. A handler is a {name}`Ideil.UI.CommandHandler`
+(`Command → State → Option (State × Array Cmd)`). It matches the constructors of its own family and
+returns `none` for the others. The first `some` wins. A command that no handler implements says
+"Not available yet".
+
+The families are the `Run` modules, one for each feature: `RunPanel` for the find bar and the
+panel, `RunNav` for navigation, `RunSplit` for the split editor, and about thirty more.
+{name}`Ideil.UI.RunCore.handle`, the basic commands, is last. The order is the precedence. A family
+that overrides a basic behavior comes before `RunCore`. For example, the next and previous
+diagnostic of `RunPanel` replace the "next build error" of the core. The zoom of the image tab
+replaces the font zoom while an image tab is active.
+
+This design keeps a feature in one place. To add a command, change these items:
+
+* the command list: a constructor, its title, its place in `all`
+* the handler of its family
+* the key map or menu that offers it.
+
+No central `match` over all commands exists. {name Ideil.UI.Command.run}`Command.run` adds two
+follow-ups that all commands share:
+
+* Commands that depend on the disk (Refresh, a diff, an audit) first ask the shell to compare the
+  open tabs with their files.
+* An undo or redo while the Search tab shows hits searches again. Thus the list never shows lines
+  that are gone.
+
+The building blocks that the handlers share are in {api}`Ideil.UI.Reduce`, below each handler.
+These are edits, movements, tabs, focus and scrolling, the text keys and mouse selection.
+{api}`Ideil.UI.RunEdit` wraps the editing operations of {ref "arch-edit"}[Editing Operations] as
+commands.
 
 # The Key Map
 %%%
 tag := "arch-ui-keymap"
 %%%
 
-The key map is data. {name}`Ideil.UI.KeyMap.table` holds the single keys and
-{name}`Ideil.UI.KeyMap.chords` the second keys after the `Ctrl-K` prefix; each is a
-{name}`Ideil.UI.Binding`: a key and its modifiers, the command, the label shown for it, a scope
-(any pane, the editor, the side bar), and three flags that say which shells have it — `gui` (only
-the GUI can produce the key), `mac` (only, or every shell but, the macOS app) and `control` (the
-physical Control key in the macOS app, which otherwise reads Ctrl bindings as Cmd).
+The key map is data. {name}`Ideil.UI.KeyMap.table` holds the single keys, and
+{name}`Ideil.UI.KeyMap.chords` holds the second keys after the `Ctrl-K` prefix. Each is a
+{name}`Ideil.UI.Binding`, which holds these items:
 
-{name}`Ideil.UI.KeyMap.lookup` is focus-aware — editing commands bind only in the editor, and F2
-renames a symbol in the editor and a file in the side bar — and shell-aware. The terminal sends a
-bare control byte for Ctrl-letter while the GUI sets the Ctrl modifier too, so for control
-characters only Shift and Alt are compared. The macOS app follows VS Code's macOS keys where they
-differ from the terminal's, so the same physical key can mean two commands:
+* a key and its modifiers
+* the command
+* the label shown for it
+* a scope: any pane, the editor, or the side bar
+* three flags that tell which shells have it. `gui` means that only the GUI can make the key.
+  `mac` means only the macOS app, or each shell other than the macOS app. `control` means the
+  physical Control key in the macOS app, which otherwise reads Ctrl bindings as Cmd.
+
+{name}`Ideil.UI.KeyMap.lookup` knows the focus. Editing commands bind only in the editor, and F2
+renames a symbol in the editor and a file in the side bar. It also knows the shell. The terminal
+sends a bare control byte for Ctrl-letter, but the GUI also sets the Ctrl modifier. Thus, for
+control characters, the lookup compares only Shift and Alt. The macOS app follows the macOS keys of
+VS Code where they are different from the keys of the terminal. Thus the same physical key can mean
+two commands:
 
 ```lean (name := uiKeymapEx)
 open Ideil.Core Ideil.Term Ideil.UI in
@@ -196,10 +234,10 @@ open Ideil.Core Ideil.Term Ideil.UI in
 ```
 
 The labels come from the same table that dispatches ({name}`Ideil.UI.KeyMap.keysFor` and its two
-variants), and so does everything that shows a key: the palette's key hints, the macOS menus' key
-equivalents, the key reference ({menu}[Help ▸ Key Reference]), and the User Guide's generated
-{ref "key-reference"}[Key Reference]. A binding cannot be documented differently from how it
-works.
+variants). All that shows a key also comes from it: the key hints of the palette, the key
+equivalents of the macOS menus, the key reference ({menu}[Help ▸ Key Reference]), and the generated
+{ref "key-reference"}[Key Reference] of the User Guide. Thus the documentation of a binding cannot
+be different from how it works.
 
 # Menus, Context Menus and the Quick Pick
 %%%
@@ -208,39 +246,51 @@ tag := "arch-ui-reducer-menus"
 
 : The menu tree
 
-  {name}`Ideil.UI.MenuTree.menus` is one table of the command menus — File, Edit, View, Go,
-  Lean, Git, Blueprint, Terminal, Help — each a list of titled commands and separators
-  ({name}`Ideil.UI.MenuDef`). The macOS menu bar is built from it (with the native application
-  and Window menus around it, {ref "arch-gui-native-menus"}[Native Menus]), and so is the
-  terminal's `≡` menu on the command bar, which shows the tree as a two-level context menu.
-  Entries marked `tuiOnly` (Quit, Redraw Screen) are left out of the macOS bar, GUI-only
-  commands out of the terminal's menu.
+  {name}`Ideil.UI.MenuTree.menus` is one table of the command menus: File, Edit, View, Go, Lean,
+  Git, Blueprint, Terminal, Help. Each is a list of titled commands and separators
+  ({name}`Ideil.UI.MenuDef`). IDEiL builds the macOS menu bar from it, with the native application
+  and Window menus around it ({ref "arch-gui-native-menus"}[Native Menus]). It also builds the `≡`
+  menu of the terminal on the command bar from it. This menu shows the tree as a two-level context
+  menu. The macOS bar leaves out entries marked `tuiOnly` (Quit, Redraw Screen). The menu of the
+  terminal leaves out commands for the GUI only.
 
 : Context menus
 
   A right press (or Shift-F10) opens the menu of the region under the cell
-  ({name}`Ideil.UI.State.openContextMenu`): the text (with the navigation commands when an
-  identifier is under the pointer), the gutter, a file tree row, a tab, a panel row, the infoview.
-  The menu is data ({name}`Ideil.UI.ContextMenu`) held as the overlay; its items name commands or
-  small actions. A menu taller than its box scrolls, with indicator rows at its ends.
+  ({name}`Ideil.UI.State.openContextMenu`). The regions are the text, the gutter, a row of the file
+  tree, a tab, a row of the panel, and the infoview. On the text, the menu has the navigation
+  commands when an identifier is under the pointer. The menu is data ({name}`Ideil.UI.ContextMenu`)
+  held as the overlay. Its items name commands or small actions. A menu taller than its box
+  scrolls, with indicator rows at its ends.
 
 : The quick pick
 
-  One widget ({name}`Ideil.UI.QuickPickState`) serves the command palette, quick open (with the
-  `>` commands, `@` symbols and `:` line prefixes), the outline, go to line, the Open Folder path
-  prompt and every one-line input prompt (rename, Find in Files, the commit message). Its mode
-  ({name}`Ideil.UI.QuickPick.Mode`) says what the rows are and what Enter does; an input prompt
-  carries the command its Enter runs, so a multi-step command (Replace in Files asks for the
-  query, the replacement, then a confirmation) runs again with the typed text and moves on a step.
-  The palette lists the recently used commands first
-  ({name Ideil.UI.State.commandMru}`State.commandMru`, saved between runs);
-  only the palette and the menu bar record them, since a key is a shortcut, not a choice.
+  One widget ({name}`Ideil.UI.QuickPickState`) serves these inputs:
 
-The palette, quick open and the outline share one matcher, {name}`Ideil.UI.Fuzzy.score`: every
-query character must appear in order, ignoring case; a character scores more when it continues a
-run or starts a word (after a non-alphanumeric character or at a lower-to-upper case change), and
-every start position of the first character is tried. {name}`Ideil.UI.Fuzzy.rank` sorts by score,
-the shorter candidate first on a tie:
+  * the command palette
+  * quick open, with the prefixes `>` for commands, `@` for symbols and `:` for lines
+  * the outline, and go to line
+  * the path prompt of Open Folder
+  * each one-line input prompt: rename, Find in Files, the commit message.
+
+  Its mode ({name}`Ideil.UI.QuickPick.Mode`) tells what the rows are and what Enter does. An input
+  prompt holds the command that its Enter runs. Thus a multi-step command runs again with the
+  typed text and goes to the next step. For example, Replace in Files asks for the query, then the
+  replacement, then a confirmation.
+
+  The palette lists the recently used commands first
+  ({name Ideil.UI.State.commandMru}`State.commandMru`, saved between runs). Only the palette and
+  the menu bar record them, because a key is a shortcut, not a choice.
+
+The palette, quick open and the outline share one matcher, {name}`Ideil.UI.Fuzzy.score`:
+
+* Each query character must occur in order, and case is ignored.
+* A character scores more when it continues a run or starts a word. A word starts after a
+  non-alphanumeric character, or at a change from lower to upper case.
+* The matcher tries each start position of the first character.
+
+{name}`Ideil.UI.Fuzzy.rank` sorts by score, with the shorter candidate first when the scores are
+equal:
 
 ```lean (name := uiFuzzyEx)
 open Ideil.UI in
@@ -253,34 +303,42 @@ open Ideil.UI in
 #[(1, 8), (2, 8), (0, 5)]
 ```
 
-"Go to Line…" and "Theme: Light+" match both letters at word starts. In "Toggle Line Comment" the
-`t` starts a word too, but the greedy match takes the first `l` after it, inside "Toggle", which
-earns no bonus, so it comes last.
+"Go to Line…" and "Theme: Light+" match the two letters at word starts. In "Toggle Line Comment",
+the `t` also starts a word. But the greedy match takes the first `l` after it, in "Toggle", which
+gets no bonus. Thus this candidate comes last.
 
 # Dialogs
 %%%
 tag := "arch-ui-reducer-dialogs"
 %%%
 
-A confirmation — quit with unsaved tabs, close a modified tab, overwrite a file changed on disk,
-Replace in Files, delete a file — is a {name}`Ideil.UI.Dialog` held as the overlay: a title, body
-lines and a row of buttons, each with an action and the keys that press it. The dialog is modal: it
-takes every key and every mouse event while it is up ({api}`Ideil.UI.RunDialog`), Left, Right and
-Tab move the selection, Enter presses it, Esc presses the cancel button, and the one-key answers of
-the old message-line prompts still work (Ctrl-Q discards and quits, Ctrl-S saves all). The message
-line repeats the prompt, which is what the terminal tests read.
+A confirmation is a {name}`Ideil.UI.Dialog` held as the overlay. Examples are a quit with unsaved
+tabs, a close of a modified tab, an overwrite of a file changed on disk, Replace in Files, and the
+delete of a file. The dialog has a title, body lines, and a row of buttons. Each button has an
+action and the keys that press it.
+
+The dialog is modal: it takes each key and each mouse event while it is shown
+({api}`Ideil.UI.RunDialog`):
+
+* Left, Right and Tab move the selection.
+* Enter presses the selected button.
+* Esc presses the cancel button.
+* The one-key answers of the old message-line prompts still work. Ctrl-Q discards and quits, and
+  Ctrl-S saves all.
+
+The message line repeats the prompt, and the terminal tests read it.
 
 # Testing
 %%%
 tag := "arch-ui-reducer-tests"
 %%%
 
-The reducer is tested by feeding events to `update` and checking the state and the commands, in
-the unit suite (`ideil-test`) and the GUI stub suite (`ideil-gui-test`), and end to end by the pty
-scenarios ({ref "arch-testing-scenarios"}[Scenarios]). The key map has round-trip tests — every
-binding a shell shows must reach its command in that shell, typed as that shell delivers it — and
-the feature registry checks that every command, key and menu entry has a test and a section of the
-User Guide ({ref "arch-testing-features"}[The Feature Registry]).
+The tests give events to `update` and check the state and the commands. The unit suite
+(`ideil-test`) and the GUI stub suite (`ideil-gui-test`) do this. The pty scenarios test the reducer
+from end to end ({ref "arch-testing-scenarios"}[Scenarios]). The key map has round-trip tests. Each
+binding that a shell shows must get to its command in that shell, typed as that shell sends it. The
+feature registry checks that each command, key and menu entry has a test and a section of the User
+Guide ({ref "arch-testing-features"}[The Feature Registry]).
 
 # Modules
 %%%
@@ -289,13 +347,12 @@ tag := "arch-ui-reducer-modules"
 
 : {api}`Ideil.UI.Update`, {api}`Ideil.UI.Reduce`
 
-  The reducer: `update`, the key dispatch and the mouse chain; its building blocks.
+  The reducer: `update`, the key dispatch and the mouse chain. Its building blocks.
 
 : {api}`Ideil.UI.Commands`, {api}`Ideil.UI.Run`, {api}`Ideil.UI.RunCore`, {api}`Ideil.UI.RunEdit`
 
-  The command list and titles; {name Ideil.UI.Command.run}`Command.run` and the handler list; the
-  basic commands; the
-  editing operations as commands.
+  The command list and titles. {name Ideil.UI.Command.run}`Command.run` and the handler list. The
+  basic commands. The editing operations as commands.
 
 : {api}`Ideil.UI.KeyMap`
 
@@ -303,17 +360,17 @@ tag := "arch-ui-reducer-modules"
 
 : {api}`Ideil.UI.MenuTree`, {api}`Ideil.UI.ContextMenu`, {api}`Ideil.UI.RunMenu`
 
-  The menu tree; the context menus as data; opening and running them.
+  The menu tree. The context menus as data. How IDEiL opens and runs them.
 
 : {api}`Ideil.UI.QuickPick`, {api}`Ideil.UI.RunPick`, {api}`Ideil.UI.Fuzzy`, {api}`Ideil.UI.RunMru`
 
-  The quick pick's state, filtering and drawing; its mouse; the matcher; recently used commands.
+  The state, filter and drawing of the quick pick. Its mouse. The matcher. Recently used commands.
 
 : {api}`Ideil.UI.Dialog`, {api}`Ideil.UI.RunDialog`
 
-  The dialog's geometry and drawing; its keys and mouse, and the key reference's mouse.
+  The geometry and drawing of the dialog. Its keys and mouse, and the mouse of the key reference.
 
 : {api}`Ideil.UI.RunMouse`, {api}`Ideil.UI.RunBounds`
 
   The mouse on scrollbars, gutter marks, the tab strip, breadcrumbs, the panel header and the
-  outline; pane borders, the command bar and the settings' debounced save.
+  outline. Pane borders, the command bar, and the debounced save of the settings.
