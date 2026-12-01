@@ -10,14 +10,15 @@ import Ideil.UI.Search
 /-!
 # Dialogs, the key reference and the popups by mouse
 
-The reducer side of `Ideil/UI/Dialog.lean`: `dialogKey` / `dialogMouse` run the buttons of the
-open `Overlay.prompt` (`dialogRun`), hooked in `Update.keyEvent` / `updateCore` before the
-`mode == .normal` checks, so a dialog takes every key and every mouse event while it is up.
-Each dialog keeps the keys of its message-line prompt through `Dialog.keys` (Ctrl-Q, Ctrl-S,
-Ctrl-W), and the message line shows the prompt text too (the pty tests and the TUI read it).
+The reducer side of `Ideil/UI/Dialog.lean`. `dialogKey` and `dialogMouse` run the buttons of the
+open `Overlay.prompt` (`dialogRun`). They are hooked in `Update.keyEvent` and `updateCore` before
+the `mode == .normal` checks. Thus a dialog takes each key and each mouse event when it is open.
 
-Also here: `helpMouse` (the key reference's `[×]`, the wheel, a press outside closes it) and the
-pointer helpers the GUI's `shapeAt` uses (`overlayPointer?`).
+Each dialog keeps the keys of its message-line prompt through `Dialog.keys` (Ctrl-Q, Ctrl-S,
+Ctrl-W). The message line also shows the prompt text, because the pty tests and the TUI read it.
+
+This module also has `helpMouse` (the `[×]` of the key reference, the wheel, and a press outside
+that closes it). It also has the pointer helpers that `shapeAt` of the GUI uses (`overlayPointer?`).
 -/
 
 namespace Ideil.UI
@@ -26,11 +27,11 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- Close the dialog: the overlay, the mode and the message line prompt go. -/
+/-- Closes the dialog. The overlay, the mode and the prompt of the message line go away. -/
 def dialogClose (s : State) : State :=
   { s with overlay := none, mode := .normal, message := "" }
 
-/-- Run `a` on the open dialog (`run` is `Command.run`, passed in as the menu does). -/
+/-- Runs `a` on the open dialog (`run` is `Command.run`, passed in as the menu does). -/
 def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : DialogAction) :
     State × Array Cmd :=
   let mode := s.mode
@@ -86,10 +87,13 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     (s0.withMessage "Moving the Comparator challenge into Comparator/Main/…",
       #[.io (.comparatorMigrate r true)])
 
-/-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
-selected button, Esc the cancel one, the dialog's own keys their button, Page Up / Page Down
-scroll a terminal body taller than the box (`Dialog.cellScrollMax`); everything else is
-swallowed (the dialog is modal). -/
+/-- The keys when a dialog is open. The dialog is modal, so it takes all other keys.
+
+* Left, Right and Tab (Shift-Tab) move the selection.
+* Enter runs the selected button, and Esc runs the cancel button.
+* The own keys of the dialog run their buttons.
+* Page Up and Page Down scroll a terminal body that is taller than the box (`Dialog.cellScrollMax`).
+-/
 def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : Dialog) (k : Key)
     (m : Mods) : State × Array Cmd :=
   let put (d : Dialog) : State × Array Cmd := (s.openDialog d, #[])
@@ -111,11 +115,15 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | .esc => s.dialogRun run .cancel
   | _ => (s, #[])
 
-/-- The mouse while a dialog is up: a left press on a button runs it; the wheel scrolls a body
-taller than the box (the GUI's `PxDialog.scrollMax`, the terminal's `Dialog.cellScrollMax`) by its
-lines; everything else is swallowed,
-except a press on the `×` of the very tab a close dialog is about, which closes it. Motion inside
-moves the selection to the button under the pointer. -/
+/-- The mouse when a dialog is open:
+
+* A left press on a button runs it.
+* The wheel scrolls a body taller than the box by its lines (`PxDialog.scrollMax` in the GUI,
+  `Dialog.cellScrollMax` in the terminal).
+* Motion inside moves the selection to the button under the pointer.
+
+The dialog takes all other events. The exception is a press on the `×` of the tab that a close
+dialog is about, which closes it. -/
 def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   match s.dialog? with
@@ -145,13 +153,14 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       some (s.openDialog { d with scroll := wheelTo (min d.scroll mx) n mx }, #[])
     | _ => some (s, #[])
 
-/-- The GUI pointer over a dialog: a hand on its buttons, default elsewhere; `none` without one. -/
+/-- The GUI pointer over a dialog: a hand on its buttons, and the default in other places. The value
+is `none` without a dialog. -/
 def dialogPointer? (s : State) (col row : Nat) : Option Bool :=
   s.dialog?.map fun d => (d.buttonAt (d.rect s.cols s.rows) col row).isSome
 
-/-- The key reference by mouse (`Mode.help`): a left press on `[×]` or outside the box closes it,
-the wheel scrolls it (with pixel chrome by points, `State.helpSub`); everything else is
-swallowed. -/
+/-- The key reference by mouse (`Mode.help`). A left press on `[×]` or outside the box closes it.
+The wheel scrolls it (by points with pixel chrome, `State.helpSub`). The reference takes all other
+events. -/
 def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .help then none else
   match m.kind with
@@ -180,8 +189,9 @@ def helpPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .help then none else
   some ((VM.CellHit.CellMap.of s).targetAt? col row == some (.help .close))
 
-/-- The pointer rule for `IdeilGui.Loop.shapeAt` over the dialog, the key reference, the popups
-and the find bar's buttons (`some true` = hand, `none`: none of them is under the pointer). -/
+/-- The pointer rule for `IdeilGui.Loop.shapeAt` over the dialog, the key reference, the popups and
+the buttons of the find bar. `some true` is a hand, and `none` means that none of them is under the
+pointer. -/
 def overlayPointer? (s : State) (col row : Nat) : Option Bool :=
   s.dialogPointer? col row <|> s.helpPointer? col row <|> s.popupPointer? col row <|>
     (if (s.findButtonAt col row).isSome then some true else none)
