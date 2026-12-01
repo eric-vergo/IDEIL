@@ -1308,12 +1308,14 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/release-check.sh` (code)
 
   The entry point of the release check. It checks an exported tree, or the tracked files of this
-  checkout as they will be published (`--tracked`).
+  checkout as they will be published (`--tracked`). With `--tracked`, a tracked path that
+  `.gitignore` ignores is also a finding.
 
   Why not Lean: Shell, not Lean: an entry point for a check that must run on an exported tree
   without a build.
 
-  License: Apache-2.0. The file defines `tracked_list`, `list_selftest`.
+  License: Apache-2.0. The file defines `tracked_list`, `list_selftest`, `ignored_tracked`,
+  `ignored_selftest`.
 
 : `scripts/release_check.py` (code)
 

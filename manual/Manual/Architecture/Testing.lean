@@ -499,7 +499,8 @@ tag := "arch-testing-gates"
   * a work identifier or a workflow word
   * a path that a text names and that the tree does not hold
   * a file over 1 MiB
-  * a missing {file}`README.md`, {file}`LICENSE` or {file}`SECURITY.md`.
+  * a missing {file}`README.md`, {file}`LICENSE` or {file}`SECURITY.md`
+  * with `--tracked`, a tracked path that {file}`.gitignore` ignores.
 
   Accepted hits are rows of {file}`scripts/release-allow.txt`. Its self-test plants one fault for
   each rule.

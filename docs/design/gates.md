@@ -268,7 +268,8 @@ self-test (stage `gate-selftest`) checks the summary on stand-in steps and that 
 `scripts/release-tree.sh <folder>` writes the files of the commit `HEAD` into an empty folder with
 `git archive` (never from the working folder, so no untracked file). Every tracked file is published:
 the maintainers' working notes and tool state stay on disk under paths `.gitignore` ignores, and the
-export refuses a commit that tracks such a path. `scripts/release-check.sh <tree>` runs
+export refuses a commit that tracks such a path; `release-check.sh --tracked` reports such a path
+in the gate. `scripts/release-check.sh <tree>` runs
 `scripts/release_check.py`, which reads every file and path and fails on a path under a user's home
 folder (other than the placeholder names the tests use), a tool's scratch folder, a working-session
 link or id, the working branch's name, a work identifier, a numbered working round, a working log, a

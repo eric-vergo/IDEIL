@@ -6,7 +6,10 @@
 #   bash scripts/release-check.sh <tree> [--allow FILE]   check a tree exported by release-tree.sh
 #   bash scripts/release-check.sh --tracked               check this checkout as it would be
 #                                                         published: its tracked files as they are
-#                                                         in the working folder (a gate stage)
+#                                                         in the working folder (a gate stage);
+#                                                         a tracked path that .gitignore ignores
+#                                                         is also a finding (release-tree.sh
+#                                                         refuses to export such a commit)
 #   bash scripts/release-check.sh --selftest              the planted faults, and a planted fault in
 #                                                         a tracked file with a non-ASCII name
 # Exit status: the checker's (0 pass, 1 findings, 2 usage).
@@ -41,15 +44,40 @@ list_selftest() {
   fi
   echo "release-check list selftest: FAIL (a tracked non-ASCII name was not read): $got"; return 1
 }
+# ignored_tracked ROOT: print the tracked paths of the checkout ROOT that .gitignore ignores (the
+# maintainers' notes and tool state are kept out of the repository that way); status 1 if any.
+ignored_tracked() {
+  local got
+  got="$(git -C "$1" ls-files -ci --exclude-standard)"
+  [ -z "$got" ] && return 0
+  printf '%s\n' "$got" | sed 's/^/ignored-but-tracked: /'; return 1
+}
+# ignored_selftest: a tracked path that .gitignore ignores must be reported.
+ignored_selftest() {
+  local d got
+  d="$(mktemp -d /tmp/ideil-release-ignored.XXXXXX)" || return 1
+  git -C "$d" init -q . && printf 'notes/\n' >"$d/.gitignore" && mkdir "$d/notes" \
+    && printf 'text\n' >"$d/notes/plan.md" && git -C "$d" add .gitignore \
+    && git -C "$d" add -f notes/plan.md || { rm -rf "$d"; return 1; }
+  got="$(ignored_tracked "$d")"; local rc=$?
+  rm -rf "$d"
+  if [ "$rc" = 1 ] && [ "$got" = "ignored-but-tracked: notes/plan.md" ]; then
+    echo "release-check ignored selftest: PASS"; return 0
+  fi
+  echo "release-check ignored selftest: FAIL (a tracked ignored path was not reported): $got"
+  return 1
+}
 if [ "${1:-}" = "--tracked" ]; then
   list="$(mktemp /tmp/ideil-release-files.XXXXXX)"; trap 'rm -f "$list"' EXIT
   tracked_list "$root" "$list"
-  python3 -I "$here/release_check.py" "$root" --files-from "$list"
-  exit $?
+  python3 -I "$here/release_check.py" "$root" --files-from "$list"; rc=$?
+  ignored_tracked "$root" || rc=1
+  exit $rc
 fi
 if [ "${1:-}" = "--selftest" ]; then
   python3 -I "$here/release_check.py" --selftest || exit 1
-  list_selftest
+  list_selftest || exit 1
+  ignored_selftest
   exit $?
 fi
 exec python3 -I "$here/release_check.py" "$@"
