@@ -8,24 +8,26 @@ import Std.Sync.Mutex
 /-!
 # Settings-file plumbing
 
-The settings files (in the default settings directory `~/.config/ideil/`: `config`, `commands`,
-`scratch`, `theme.conf`, `sessions/`, `recent`, `projects`) each take an `IDEIL_*` override, can
-be switched `off`, and are read and written the same way. Each owning module keeps its own API
-(`Config.load`, `Session.save`, …) and its `disabled` ref (set by the test mains); the shared
-parts live here.
+The settings files are in the default settings directory `~/.config/ideil/`: `config`,
+`commands`, `scratch`, `theme.conf`, `sessions/`, `recent` and `projects`. Each takes an
+`IDEIL_*` override and can be switched `off`, and IDEiL reads and writes them all in the same way.
+Each owner module keeps its own API (`Config.load`, `Session.save`, …) and its `disabled` ref (set
+by the test mains). The shared parts are here.
 
-**One settings directory.** Every per-user file derives from one directory (`dir`, `dirFor`):
+**One settings directory.** Each per-user file comes from one directory (`dir`, `dirFor`). The
+first rule that applies gives the directory:
 
-1. `IDEIL_HOME=<dir>`: that directory; `IDEIL_HOME=off`: none (no per-user file at all, unless
-   its own variable names a path);
-2. else `IDEIL_CONFIG=<file>` (a path): that file's directory, so an isolated config takes every
-   other file with it (`IDEIL_CONFIG=/tmp/x/config` → `/tmp/x/theme.conf`, `/tmp/x/sessions/`, …);
-3. else `~/.config/ideil` (`$HOME`; no `HOME`, or an empty or relative one: none, so nothing is
-   written under the working directory; `noDirWhy` says which).
+1. `IDEIL_HOME=<dir>` gives that directory. `IDEIL_HOME=off` gives none: there is no per-user file
+   at all, unless the variable of the file names a path.
+2. Else `IDEIL_CONFIG=<file>` (a path) gives the directory of that file. Thus an isolated config
+   takes each other file with it (`IDEIL_CONFIG=/tmp/x/config` → `/tmp/x/theme.conf`,
+   `/tmp/x/sessions/`, …).
+3. Else the directory is `~/.config/ideil` (`$HOME`). With no `HOME`, or an empty or relative one,
+   there is none, so nothing is written under the working directory. `noDirWhy` gives the reason.
 
-Each file's own variable still overrides its path (a path) or switches it off (`off`):
+The variable of each file still overrides its path (a path) or switches it off (`off`):
 
-**The per-file rules** (pinned by tests; do not unify them):
+**The per-file rules** (fixed by tests; do not make them the same):
 
 | File | Variable | `off` | empty value | other words |
 |---|---|---|---|---|
@@ -38,36 +40,46 @@ Each file's own variable still overrides its path (a path) or switches it off (`
 | `projects` | (beside `recent`) | with `recent` | **off** | — |
 | blueprint cache | `IDEIL_BLUEPRINT_CACHE` | none | see below | — |
 
-`IDEIL_CONFIG=off` switches only the config file (and `commands`) off; the directory is then
-`IDEIL_HOME`'s or `~/.config/ideil`. The pure `pathFor env home` functions of the owners are the
-rules for the default directory (`$HOME/.config/ideil`); `pathIn env dir` takes the directory.
+`IDEIL_CONFIG=off` switches off only the config file (and `commands`). The directory is then that
+of `IDEIL_HOME`, or `~/.config/ideil`. The pure `pathFor env home` functions of the owners are the
+rules for the default directory (`$HOME/.config/ideil`). `pathIn env dir` takes the directory.
 
 The blueprint cache directory (`BlueprintCache.dirFor`) is `<dir>/blueprint-cache` when the
-settings directory was moved (rule 1 or 2), else the platform cache directory.
+settings directory was moved (rule 1 or 2). Else it is the cache directory of the platform.
 
-File **names on disk** are fixed by the owners: `Session.fileName` (the unpadded hex of the root
-string's hash, no extension) and `BlueprintCache.fileIn` (16 hex digits of another hash, `.json`)
-name existing users' files and must not change.
+The owners fix the file **names on disk**. These names must not change, because they name the
+files of existing users:
 
-**Reads** go through one bounded reader (`read`, `readText?`): a symbolic link is resolved first
-(a settings file kept as a link to a file elsewhere works), then only a regular file is read,
-opened without blocking and never past its kind's size cap (`smallCap`, `sessionCap`, `themeCap`,
-`dataCap`), and it must be UTF-8 text. What is refused (a FIFO, a device such as `/dev/zero`, a
-folder, a file over its cap, bytes that are not UTF-8) reads as no file, so the defaults are used,
-and a settings file says why once per run on the message line (`note`, `takeNotes`); the session
-file's own corrupt-file rule (moved aside to `.bad`) stays in `Project/Session.lean`.
+* `Session.fileName`: the unpadded hex of the hash of the root string, with no extension;
+* `BlueprintCache.fileIn`: 16 hex digits of a different hash, with `.json`.
 
-**Writes** (`writeText`): every settings file is written whole to a temporary file of a name no
-other write uses, beside it (`tempFor`), flushed to the disk, and renamed over the file, so a
-reader (or a crash, or a power cut) never sees half a file; on a failure the temporary file is
-removed. Writes are serialised inside the process (`writeLock`), so two saves of one file never
-interleave, and a temporary file left by a process that was killed is removed by the next write
-beside it (`sweepTemps`). A file that is a symbolic link is written through it (the link's target is
-replaced, the link stays).
+**Reads** go through one bounded reader (`read`, `readText?`). These rules apply:
+
+* A symbolic link is resolved first, so a settings file kept as a link to a file in a different
+  place works.
+* Only a regular file is read. It is opened without blocking, and never read past the size cap of
+  its kind (`smallCap`, `sessionCap`, `themeCap`, `dataCap`).
+* The file must be UTF-8 text.
+
+A refused file reads as no file, so IDEiL uses the defaults. Examples are a FIFO, a device such as
+`/dev/zero`, a folder, a file over its cap, and bytes that are not UTF-8. A settings file gives the
+reason one time for each run on the message line (`note`, `takeNotes`). The rule of the session
+file for a corrupt file (moved to `.bad`) stays in `Project/Session.lean`.
+
+**Writes** (`writeText`) follow these rules:
+
+* Each settings file is written fully to a temporary file next to it, with a name that no other
+  write uses (`tempFor`). The temporary file is flushed to the disk and renamed over the file.
+  Thus a reader (or a crash, or a power cut) never sees half a file.
+* On a failure, the temporary file is removed.
+* Writes are serialized in the process (`writeLock`), so two saves of one file never interleave.
+* The next write next to it removes a temporary file that a killed process left (`sweepTemps`).
+* A file that is a symbolic link is written through it. The target of the link is replaced, and
+  the link stays.
 
 ## References
 
-* `LeanTests/SharedHelpers.lean`: the tests that pin the per-file rules.
+* `LeanTests/SharedHelpers.lean`: the tests that fix the per-file rules.
 -/
 
 namespace Ideil.Project.ConfigDir
@@ -75,8 +87,8 @@ namespace Ideil.Project.ConfigDir
 /-- `~/.config/ideil` for the home directory `home`. -/
 def configHome (home : System.FilePath) : System.FilePath := home / ".config" / "ideil"
 
-/-- The settings directory for `IDEIL_HOME`, `IDEIL_CONFIG` and `$HOME` (`none`: no per-user
-files); see the module doc. -/
+/-- The settings directory for `IDEIL_HOME`, `IDEIL_CONFIG` and `$HOME` (`none`: no per-user files).
+See the module doc. -/
 def dirFor (ideilHome config home : Option String) : Option System.FilePath :=
   match ideilHome with
   | some "off" => none
@@ -95,8 +107,8 @@ where
 def dir : IO (Option System.FilePath) := do
   return dirFor (← IO.getEnv "IDEIL_HOME") (← IO.getEnv "IDEIL_CONFIG") (← Ideil.Rt.IO.homeDir?)
 
-/-- Why this process has no settings directory (`dir` is `none`), as the messages of the features
-that need one say it; `none` when it has one. -/
+/-- The reason why this process has no settings directory (`dir` is `none`), in the words of the
+messages of the features that use one. The result is `none` when it has one. -/
 def noDirWhy : IO (Option String) := do
   if (← dir).isSome then return none
   if (← IO.getEnv "IDEIL_HOME") == some "off" then return some "IDEIL_HOME=off"
@@ -105,9 +117,13 @@ def noDirWhy : IO (Option String) := do
     | some "" => "HOME is empty"
     | some _ => "HOME is not an absolute path"
 
-/-- The settings file `name` for an override value `env` in the settings directory `dir`
-(`none`: off, or no directory): `off` is off; an empty value is `dir / name` (`emptyIsOff`: off
-instead); a value in `defaultWords` is `dir / name`; anything else is the path itself. -/
+/-- The settings file `name` for an override value `env` in the settings directory `dir` (`none`:
+off, or no directory). These rules apply:
+
+* `off` is off;
+* an empty value is `dir / name` (with `emptyIsOff`, off instead);
+* a value in `defaultWords` is `dir / name`;
+* each other value is the path itself. -/
 def resolveIn (env : Option String) (dir : Option System.FilePath) (name : String)
     (emptyIsOff : Bool := false) (defaultWords : List String := []) : Option System.FilePath :=
   let dflt := dir.map (· / name)
@@ -122,9 +138,9 @@ def resolve (env home : Option String) (name : String) (emptyIsOff : Bool := fal
     (defaultWords : List String := []) : Option System.FilePath :=
   resolveIn env (home.map configHome) name emptyIsOff defaultWords
 
-/-- `p`'s real path (`realpath(3)`: every symbolic link along it resolved, `/tmp/…` and
-`/private/tmp/…` one spelling); `none` when that fails (nothing at `p`, a dangling link, a link
-cycle). -/
+/-- The real path of `p` (`realpath(3)`). Each symbolic link along it is resolved, and `/tmp/…` and
+`/private/tmp/…` have one spelling. The result is `none` when that fails (nothing at `p`, a
+dangling link, a link cycle). -/
 def realPath? (p : String) : IO (Option String) := do
   try return some (← IO.FS.realPath p).toString catch _ => return none
 
@@ -133,12 +149,12 @@ exist). -/
 def canonical (p : String) : IO String := do
   return (← realPath? p).getD p
 
-/-- The canonical spelling of a path that may not exist yet: absolute (a relative `p` taken from
-the current directory), every symbolic link resolved (`realpath(3)`), so `/tmp/x` and
-`/private/tmp/x` are one path; a path that does not exist (a new file not saved) is its nearest
-existing ancestor's real path followed by the rest, so a folder's spelling is a prefix of its new
-files' whichever spelling named them. The one such spelling for the trust records
-(`Ideil.Project.Trust.canonical`). -/
+/-- The canonical spelling of a path that possibly does not exist yet. It is absolute (a relative
+`p` is taken from the current directory). Each symbolic link is resolved (`realpath(3)`), so
+`/tmp/x` and `/private/tmp/x` are one path. For a path that does not exist (a new file not saved),
+the result is the real path of its nearest existing ancestor followed by the rest. Thus the spelling
+of a folder is a prefix of that of its new files, independent of which spelling named them. This
+is the one spelling for the trust records (`Ideil.Project.Trust.canonical`). -/
 def canonicalPath (p : System.FilePath) : IO String := do
   -- (the current directory is asked for only by a relative path, and a path that leads somewhere
   -- is resolved in one call: this runs for every open tab several times a second)
@@ -163,24 +179,24 @@ def smallCap : Nat := 1024 * 1024
 /-- The size cap of a session file (bytes): a few hundred bytes per open tab. -/
 def sessionCap : Nat := 4 * 1024 * 1024
 
-/-- The size cap of the theme file (bytes): its slot lines and up to 4096 `#@` recipe lines of at
+/-- The size cap of the theme file (bytes). Its slot lines and up to 4096 `#@` recipe lines of at
 most 512 characters (`ThemeFile.maxRecipeLines`, `ThemeFile.maxRecipeLine`) take at most about
 2 MiB. -/
 def themeCap : Nat := 4 * 1024 * 1024
 
-/-- The size cap of `readText?` by default (bytes): the data files IDEiL writes and reads back
-(the auto-blueprint index and module data, a generated site's files) and the project files read
-through it (`lake-manifest.json`, a lakefile). -/
+/-- The default size cap of `readText?` (bytes). It applies to the data files that IDEiL writes and
+reads back (the auto-blueprint index and module data, the files of a generated site). It also
+applies to the project files read through it (`lake-manifest.json`, a lakefile). -/
 def dataCap : Nat := 64 * 1024 * 1024
 
 /-- What `read` found at a path. -/
 inductive Found where
   /-- Nothing is there (or a symbolic link that leads nowhere). -/
   | absent
-  /-- Something is there that is not read (`why`, a phrase such as "it is not a regular file"):
-  not a regular file, or larger than the cap. -/
+  /-- There is something that is not read (`why`, a phrase such as "it is not a regular file"). It
+  is not a regular file, or it is larger than the cap. -/
   | refused (why : String)
-  /-- A regular file within the cap whose bytes are not UTF-8 text (`why` says where). -/
+  /-- A regular file in the cap whose bytes are not UTF-8 text (`why` says where). -/
   | notText (why : String)
   /-- The file's text. -/
   | ok (text : String)
@@ -192,10 +208,14 @@ def sizeText (n : Nat) : String :=
   else if n ≥ 1024 && n % 1024 == 0 then s!"{n / 1024} KiB"
   else s!"{n} bytes"
 
-/-- Read the file `f` so that whatever is at that path cannot stall or exhaust the reader: a
-symbolic link is resolved first (`realPath?`; one that leads nowhere is `absent`), then only a
-regular file is read (`Rt.IO.readControl`: decided without following a link and again on the open
-descriptor, opened without blocking, at most `cap` bytes read), and its bytes must be UTF-8. -/
+/-- Reads the file `f` so that nothing at that path can stall or exhaust the reader. These are the
+steps:
+
+1. A symbolic link is resolved first (`realPath?`). A link that goes nowhere is `absent`.
+2. Only a regular file is read (`Rt.IO.readControl`). The check does not follow a link, and it
+   occurs again on the open descriptor. The file is opened without blocking, and at most `cap`
+   bytes are read.
+3. Its bytes must be UTF-8. -/
 def read (f : System.FilePath) (cap : Nat) : IO Found := do
   let some real ← realPath? f.toString | return .absent
   let some st ← (try some <$> Ideil.Rt.IO.lstat real catch _ => pure none) | return .absent
@@ -218,12 +238,13 @@ def read (f : System.FilePath) (cap : Nat) : IO Found := do
 /-- The notes of the run (`note`): the paths noted so far, and the messages not yet shown. -/
 initialize notes : IO.Ref (Array String × Array String) ← IO.mkRef (#[], #[])
 
-/-- Keep `msg` about the file `f` for the message line (`takeNotes`), once per path per run. -/
+/-- Keeps `msg` about the file `f` for the message line (`takeNotes`), one time for each path in
+each run. -/
 def note (f : System.FilePath) (msg : String) : IO Unit :=
   notes.modify fun (seen, msgs) =>
     if seen.contains f.toString then (seen, msgs) else (seen.push f.toString, msgs.push msg)
 
-/-- The notes not shown yet, which this call clears; the shells put them on the message line (at
+/-- The notes not shown yet. This call clears them. The shells put them on the message line (at
 launch, and on the tick after a later read was refused). -/
 def takeNotes : IO (Array String) :=
   notes.modifyGet fun (seen, msgs) => (msgs, (seen, #[]))
@@ -233,9 +254,10 @@ instead (`fallback`): `theme.conf not read: it is larger than 4 MiB; the default
 def notReadMessage (f : System.FilePath) (why fallback : String) : String :=
   s!"{f.fileName.getD f.toString} not read: {why}; {fallback}"
 
-/-- The text of `f` through the bounded reader (`read`, at most `cap` bytes); `none` when there is
-nothing there or it is refused. With a `fallback` (what is used instead, for a settings file) a
-refusal is noted for the message line once (`note`, `notReadMessage`). -/
+/-- The text of `f` through the bounded reader (`read`, at most `cap` bytes). The result is `none`
+when there is nothing there or the reader refuses it. With a `fallback` (what IDEiL uses instead,
+for a settings file), a refusal is noted for the message line one time (`note`,
+`notReadMessage`). -/
 def readText? (f : System.FilePath) (cap : Nat := dataCap) (fallback : String := "") :
     IO (Option String) := do
   match ← read f cap with
@@ -247,7 +269,7 @@ def readText? (f : System.FilePath) (cap : Nat := dataCap) (fallback : String :=
 
 /-! ### Writing -/
 
-/-- Serialises the settings writes of this process (`writeText`), so two saves of one file (two
+/-- Serializes the settings writes of this process (`writeText`). Thus two saves of one file (two
 jobs, or a job and a synchronous save) never interleave their temporary files and renames. -/
 initialize writeLock : Std.Mutex Unit ← Std.Mutex.new ()
 
@@ -257,9 +279,9 @@ def selfPid : IO Nat := return (← IO.Process.getPID).toNat
 /-- A counter that makes every temporary name of this process new (`tempFor`). -/
 initialize tempSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- The temporary file a write of `f` uses: beside it, named after it with this process's id and a
-counter, `<file>.<pid>-<n>.tmp`, so no other write (of this process or another) uses the same
-name. -/
+/-- The temporary file that a write of `f` uses. It is next to `f`, and its name has the process id
+and a counter: `<file>.<pid>-<n>.tmp`. Thus no other write (of this process or a different one)
+uses the same name. -/
 def tempFor (f : System.FilePath) : IO System.FilePath := do
   let n ← tempSeq.modifyGet fun n => (n, n + 1)
   return f.toString ++ s!".{← selfPid}-{n}.tmp"
@@ -275,8 +297,9 @@ def tempPid? (f : System.FilePath) (name : String) : Option Nat := do
     pid.toNat?
   | _ => none
 
-/-- Remove the temporary files of `f`'s writes (`tempFor`) left by processes that are gone (a
-process killed during a save); those of running processes are left alone. Errors are ignored. -/
+/-- Removes the temporary files of the writes of `f` (`tempFor`) that processes left before they
+stopped (a process killed during a save). It does not touch those of processes that run. It
+ignores errors. -/
 def sweepTemps (f : System.FilePath) : IO Unit := do
   let some d := f.parent | return
   let d : System.FilePath := if d.toString.isEmpty then "." else d
@@ -290,11 +313,16 @@ def sweepTemps (f : System.FilePath) : IO Unit := do
     unless alive do
       try Ideil.Rt.IO.remove (d / n) catch _ => pure ()
 
-/-- Write `text` to `f` safely: the parent created, the text written to a fresh temporary file
-beside it (`tempFor`, mode 0600, never through a link), flushed to the disk and renamed over the
-file (`Rt.IO.writeDurable`); on a failure the temporary file is removed and `f` keeps its old
-contents. A symlinked file is written through the link. Writes are serialised in the process
-(`writeLock`), and stale temporary files of killed processes are swept (`sweepTemps`). `false` when
+/-- Writes `text` to `f` safely. These are the steps:
+
+1. The parent directory is created.
+2. The text is written to a new temporary file next to `f` (`tempFor`, mode 0600, never through
+   a link).
+3. The file is flushed to the disk and renamed over `f` (`Rt.IO.writeDurable`).
+
+On a failure, the temporary file is removed and `f` keeps its old contents. A file that is a
+symbolic link is written through the link. Writes are serialized in the process (`writeLock`).
+Old temporary files of killed processes are removed (`sweepTemps`). The result is `false` when
 the write failed. -/
 def writeText (f : System.FilePath) (text : String) : IO Bool := do
   writeLock.atomically do
