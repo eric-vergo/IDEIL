@@ -7,11 +7,13 @@ import Ideil.UI.Scene.Build
 /-!
 # The split scene
 
-Two editor groups: the theme sample on the left, focused, and a second file moved to the right
-group, drawn in the unfocused group's look; the move's message shows as a notification (a toast in
-the GUI, the message line in the terminal). The toast lives here because the app hides toasts
-while a dialog is open, so the dialog scene cannot show one. The status bar shows a restricted
-folder's engine label (a prominent item) and a check that declined (a warning item).
+Two editor groups. The theme sample is on the left, and it has the focus. A second file is moved to
+the right group, which is drawn with the look of an unfocused group. The message of the move shows
+as a notification (a toast in the GUI, the message line in the terminal).
+
+The toast is in this scene because the app hides toasts when a dialog is open. Thus the dialog scene
+cannot show a toast. The status bar shows the engine label of a restricted folder (a prominent item)
+and a check that declined (a warning item).
 -/
 
 namespace Ideil.UI.Scene.Split

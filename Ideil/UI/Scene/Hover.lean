@@ -7,8 +7,8 @@ import Ideil.UI.Scene.Build
 /-!
 # The hover scene
 
-A hover box over an identifier of the theme sample: the signature as code, a docstring with inline
-code, a code block and a link.
+A hover box over an identifier of the theme sample. It shows the signature as code, a docstring with
+inline code, a code block and a link.
 -/
 
 namespace Ideil.UI.Scene.Hover

@@ -7,10 +7,10 @@ import Ideil.UI.Scene.Build
 /-!
 # The dialog scene
 
-The "save changes?" dialog of closing a dirty tab, over the editor scrolled down two lines (its
-scroll shadow in the GUI), with a re-check that rejected the file in the status bar (an error
-item). The
-app hides toasts while a dialog is open, so the notification is in the split scene.
+The "save changes?" dialog that shows when the user closes a dirty tab. It is over the editor, which
+is scrolled down two lines (its scroll shadow shows in the GUI). The status bar shows a re-check
+that rejected the file (an error item). The app hides toasts when a dialog is open, so the
+notification is in the split scene.
 -/
 
 namespace Ideil.UI.Scene.Dialog

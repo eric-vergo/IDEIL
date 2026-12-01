@@ -8,9 +8,11 @@ import Ideil.UI.Search
 /-!
 # The search scene
 
-Searching: the find bar open on the theme sample with its matches and the current one, the Search
-panel holding find-in-files results (filled in as a finished search's answer), and the command
-palette open over them with a query typed.
+The search scene has these parts:
+
+* the find bar, open on the theme sample, with its matches and the current match;
+* the Search panel with find-in-files results (filled in as the answer of a finished search);
+* the command palette, open over them, with a query typed.
 -/
 
 namespace Ideil.UI.Scene.Search

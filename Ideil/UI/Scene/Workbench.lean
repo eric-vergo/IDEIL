@@ -7,13 +7,19 @@ import Ideil.UI.Scene.Build
 /-!
 # The workbench scene
 
-The whole window at work: the theme sample's Lean text with an error, a warning, four information
-diagnostics and a `sorry`, a selection on the current line with the bracket pair at the caret and
-trailing white space, the gutter's added, modified and deleted marks; the explorer with a folder
-holding changes and git marks (`M`, `A`, `?`, `D`, `!`), the names in their git colours; an
-active, a dirty and a plain tab; the breadcrumbs; the infoview with goals (a case name, an
-inserted hypothesis, a removed goal) and messages; the problems panel; the status bar with engine
-and check labels.
+The full window at work. It has these parts:
+
+* the Lean text of the theme sample, with an error, a warning, four information diagnostics and a
+  `sorry`;
+* a selection on the current line, with the bracket pair at the caret and trailing white space;
+* the added, modified and deleted marks of the gutter;
+* the explorer, with a folder that holds changes and git marks (`M`, `A`, `?`, `D`, `!`), and the
+  names in their git colors;
+* an active, a dirty and a plain tab;
+* the breadcrumbs;
+* the infoview with goals (a case name, an inserted hypothesis, a removed goal) and messages;
+* the problems panel;
+* the status bar with engine and check labels.
 -/
 
 namespace Ideil.UI.Scene.Workbench
