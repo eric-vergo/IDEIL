@@ -5,25 +5,41 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.ThemePreview.Kick
 
 /-!
-# The contrast check at a reduced colour depth, and the Check page's step
+# The contrast check at a reduced color depth, and the step of the Check page
 
-**Depth** (`q`) checks the scenes as a terminal of 256 or 16 colours draws them, in every front end:
-only a terminal draws at those depths (the GUI never quantises its constants or the terminal
-panel's colours, and its light/dark tests read a quantised colour as dark), so a GUI frame at
-reduced depth shows something no front end draws, and none is measured. Each scene is built for the
-terminal at its reference size and drawn with the real theme twice: at 24 bits, decoded with the
-value and owner probes into its map, and at the depth checked. The depth frame keeps the shape, so
-each of its elements is attributed by position through the 24-bit map, and measured with the
-colour that depth draws (`Ansi.quantize`; entries 0 to 15 of the palette are the theme's
-`terminal.ansi*` colours, or the terminal's own when it reports them, else unknown). An element
-whose colour is not the quantised value of the slot the 24-bit map names (the 16-colour border
-swap, `Theme.ofSpec`'s `edge`) is labelled "16-colour fallback". This runs off the main thread
-(`AppJob.themeDepth`); the preview's own scene at that depth is drawn on the step (one render).
+**Depth** (`q`) checks the scenes as a terminal of 256 or 16 colors draws them, in all front ends.
+The reasons are these:
 
-**The step** (`kick`, after `ThemePreview.kick` at the end of the reducer's step): while the
-designer is the active tab it issues the depth job when the depth or the theme changed, draws the
-visible scene at the depth shown, and, while the Check page is shown, builds its report
-(`ThemeCheck.build` / `buildDepth`) when what it was built from changed.
+* Only a terminal draws at those depths.
+* The GUI never quantizes its constants or the colors of the terminal panel.
+* The light/dark tests of the GUI read a quantized color as dark.
+
+Thus a GUI frame at reduced depth shows something that no front end draws, and IDEiL does not
+measure it.
+
+Each scene is built for the terminal at its reference size. IDEiL draws it two times with the real
+theme:
+
+* at 24 bits, decoded with the value and owner probes into its map;
+* at the depth that is checked.
+
+The depth frame keeps the shape. Thus each of its elements is attributed by position through the
+24-bit map. Each element is measured with the color that the depth draws (`Ansi.quantize`). Entries
+0 to 15 of the palette are the `terminal.ansi*` colors of the theme. If the terminal reports its own
+colors, these are used. Else the entries are unknown.
+
+An element is labeled "16-colour fallback" when its color is not the quantized value of the slot
+that the 24-bit map names (the 16-color border swap, the `edge` of `Theme.ofSpec`). This work runs
+off the main thread (`AppJob.themeDepth`). The scene of the preview itself at that depth is drawn on
+the step (one render).
+
+**The step** (`kick`) comes after `ThemePreview.kick` at the end of the step of the reducer. When
+the designer is the active tab, the step does these tasks:
+
+* It issues the depth job when the depth or the theme changed.
+* It draws the visible scene at the depth that is shown.
+* When the Check page is shown, it builds the report of the page (`ThemeCheck.build` / `buildDepth`)
+  if the input of the report changed.
 
 ## References
 
@@ -35,16 +51,18 @@ namespace Ideil.UI.ThemeCheck
 open Ideil.Term Ideil.UI.Scene ThemePreview
 open Ideil.Core.Color (Rgb contrast)
 
-/-- Every cell colour of a frame as a terminal of depth `caps` draws it. -/
+/-- Each cell color of a frame, as a terminal of depth `caps` draws it. -/
 def quantizeCells (caps : Ansi.Caps) (scr : Screen) : Screen :=
   { scr with cells := scr.cells.map fun row => row.map fun c =>
       { c with style := { c.style with fg := Ansi.quantize caps c.style.fg,
                                        bg := Ansi.quantize caps c.style.bg } } }
 
-/-- The 8-bit colour of a quantised colour under spec `sp`: entries 0 to 15 as the theme's
-`terminal.ansi*` colours (the terminal's reported ones in `term?`, `#[fg, bg, ansi 0 … 15]`, when
-the theme's are not explicit), the others from the xterm table; the default colour from `term?`
-only (`fg`: the foreground's). -/
+/-- The 8-bit color of a quantized color under spec `sp`. It comes from these sources:
+
+* entries 0 to 15: the `terminal.ansi*` colors of the theme. When the colors of the theme are not
+  explicit, the reported colors of the terminal in `term?` are used (`#[fg, bg, ansi 0 … 15]`);
+* the other entries: the xterm table;
+* the default color: only `term?` (`fg`: the foreground color). -/
 def depthRgb (sp : ThemeSpec) (term? : Option (Array UInt32)) (c : Color) (fg : Bool) :
     Option Rgb :=
   let entry (n : Nat) : Option Rgb :=
@@ -65,8 +83,8 @@ def chValue (sp : ThemeSpec) (k : ThemeSlot) (ch : Paint.Channel) : Color :=
   if ch == .fg then (sp.get k).fg else (sp.get k).bg
 
 /-- The pairs of scene `id`, built for the terminal at `size`, as a terminal of depth `caps` draws
-them under `sp` (none when the scene's probes or its depth frame fail the shape gate): one per
-distinct pair of paints and role, with its worst colours there. -/
+them under `sp`. There is one pair for each different pair of paints and role, with its worst colors
+there. The result is empty when the probes of the scene or its depth frame fail the shape gate. -/
 def depthScenePairs (id : Scene.Id) (size : Size) (sp : ThemeSpec) (caps : Ansi.Caps)
     (m : UiMetrics) (term? : Option (Array UInt32) := none) : Array DepthPair := Id.run do
   let base := buildFor id .terminal size m
@@ -128,19 +146,19 @@ def depthKey (sp : ThemeSpec) (caps : Ansi.Caps) (term? : Option (Array UInt32) 
     UInt64 :=
   mixHash (mixHash (specHash sp) (hash caps.colors)) (hash term?)
 
-/-- The depth view's port of scene `id` at `size`: its terminal rendition, built once. -/
+/-- The port of scene `id` at `size` for the depth view: its terminal rendition, built one time. -/
 def depthPortOf (id : Scene.Id) (size : Size) (m : UiMetrics) : DepthPort :=
   let base := buildFor id .terminal size m
   { scene := id, size, frame := fun sp caps => quantizeCells caps (frameOf (themed base sp caps)) }
 
-/-- The terminal's own colours the Check page measures with, `#[fg, bg, ansi 0 … 15]`: what the
-terminal answered at start-up (`State.termColors?`), in the terminal only; `none` otherwise, and
-then the pairs drawn in them are not measurable. -/
+/-- The colors of the terminal itself that the Check page measures with, `#[fg, bg, ansi 0 … 15]`.
+These are what the terminal answered at start-up (`State.termColors?`), only in the terminal. Else
+the value is `none`, and IDEiL cannot measure the pairs drawn in these colors. -/
 def termColours? (s : State) : Option (Array UInt32) := termFor s s.frontEnd
 
-/-- The Check page's step (after `ThemePreview.kick`): the depth job and the depth view's frame
-while a reduced depth is shown, and the Check page's report while it is shown; nothing unless the
-designer is the active tab. -/
+/-- The step of the Check page (after `ThemePreview.kick`). It does nothing unless the designer is
+the active tab. When a reduced depth is shown, it runs the depth job and the frame of the depth
+view. When the Check page is shown, it makes the report of the page. -/
 def kick (s : State) : State × Array Cmd := Id.run do
   if s.cur.kind != .themeEditor then return (s, #[])
   let te0 := s.cur.themeEd
@@ -213,8 +231,8 @@ def kick (s : State) : State × Array Cmd := Id.run do
     | none, none => pure ()
   return ((s.setThemeEd te), cmds)
 
-/-- `AppMsg.themeDepth`: keep the depth job's pairs while its key is the theme and the depth shown;
-drop them otherwise. -/
+/-- `AppMsg.themeDepth`: keeps the pairs of the depth job when its key is the theme and the depth
+that are shown. Else it drops them. -/
 def depthMsg (s : State) (key : UInt64) (pairs : Array DepthPair) : State × Array Cmd :=
   let sp := s.themeSpec
   let term? := termColours? s
