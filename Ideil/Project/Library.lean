@@ -234,9 +234,9 @@ names itself immediately after `git init` made the folder. -/
 def unnamedGraceS : Nat := 60
 
 /-- The partial folder `p` belongs to a fetch that still runs. This is a fetch of this process
-(`running`), or the process that its owner file names, if it is alive (a different IDEiL that uses
-the same folder). A folder that names no process counts as running if it is younger than
-`unnamedGraceS`. -/
+(`running`), or the process that its owner file names, if it is alive. That process is a different
+IDEiL that uses the same folder. A folder that names no process counts as running if it is younger
+than `unnamedGraceS`. -/
 def partialOwned (p : FilePath) : IO Bool := do
   if (← running.get).any (·.2 == p) then return true
   let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""

@@ -55,8 +55,9 @@ full as before, and they stay authoritative:
   * When both are different, the result is the same, and the start message says that someone
     edited both (`Contents.bothEdited`).
 
-  A file without the line (written by an older build), or with a line that is not understood
-  (reported as an ignored line), loads as described above. A wrong digest only means "edited".
+  A file without the line (written by an older build) loads as described above. So
+  does a file with a line that is not understood (reported as an ignored line). A wrong digest only
+  means "edited".
 * IDEiL rejects a `#@` line by line number, with the one message of the file about ignored lines,
   in these cases:
   * it is longer than `maxRecipeLine`;
@@ -115,8 +116,8 @@ recipe line is under 100 characters, and a name has at most `maxName`. -/
 def maxRecipeLine : Nat := 512
 
 /-- The most `#@` lines read. IDEiL rejects the lines after them. A complete recipe of both modes
-has at most about 800 lines (a seed on each line, an override for each slot and mode, pins and
-links). -/
+has at most about 800 lines. These are a seed on each line, an override for each slot and mode, pins
+and links. -/
 def maxRecipeLines : Nat := 4096
 
 /-- The longest theme name the recipe keeps, in characters. -/
@@ -441,8 +442,8 @@ def designerRecipe (sp : ThemeSpec) (c? : Option Contents)
     | none => (sp.designRecipe contrast?, #[])
   | none => (sp.designRecipe contrast?, #[])
 
-/-- The recipe of the file, when the file (its contents `c?`) has one and its slot lines are those
-of `sp` (a theme saved unchanged keeps its design). Else none. This is the first case of
+/--  The recipe of the file, when the file (its contents `c?`) has one and its slot lines are those
+of `sp`. Thus a theme saved unchanged keeps its design. Else none. This is the first case of
 `designerRecipe`. -/
 def keptRecipe (sp : ThemeSpec) (c? : Option Contents) : Option ThemeRecipe :=
   c?.bind fun c => if c.spec.complete.styles == sp.complete.styles then c.recipe else none

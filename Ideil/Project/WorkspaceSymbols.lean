@@ -210,7 +210,7 @@ def Index.skipped (ix : Index) : Nat := (ix.files.filter (·.skipped)).size
 def Index.size (ix : Index) : Nat := ix.entries.size
 
 /-- The modules of the toolchain itself (`Init`, `Std`, `Lean`, `Lake`) of the workspace at `root`,
-as `Ilean.ModuleFile`s, with their sources below the `src/lean` of the toolchain. The result is
+as `Ilean.ModuleFile`s. Their sources are below the `src/lean` of the toolchain. The result is
 empty when its toolchain is not installed. -/
 def toolchainModules (root : FilePath) : IO (Array Ilean.ModuleFile) := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)

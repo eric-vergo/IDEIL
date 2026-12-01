@@ -26,8 +26,8 @@ sizes and sha256 compiled into IDEiL). `locate` chooses in this order:
    executable.
 3. the VersoBlueprint build of the project, `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`.
 
-When IDEiL finds none, the answer gives the reason. It names what stopped the generator of the app:
-a runtime that is not the one IDEiL was built with, or no generator in this build.
+When IDEiL finds none, the answer gives the reason. It names what stopped the generator of the app.
+This is a runtime that is not the one IDEiL was built with, or no generator in this build.
 
 ## The fonts of build-time math
 

@@ -24,11 +24,11 @@ folder has these parts:
   statement, which is true. It does not count a placeholder sentence as a statement. The folder
   also has the dependency graph and the summary pages.
 * Its own Lake package (`lakefile.toml`, `lake-manifest.json`, `lean-toolchain`). It has a `require`
-  of the project by path. It has a `require` of the forks of verso-blueprint, verso and subverso at
-  the revisions that the generator of IDEiL is built from (`generator/lake-manifest.json`, compiled
-  in). It takes the dependencies of the project from where the project keeps them (path entries into
-  its `.lake/packages`). Thus its build uses the build of the project, and writes nothing into the
-  folders of the project.
+  of the project by path. It has a `require` of the forks of verso-blueprint, verso and subverso.
+  Their revisions are those that the generator of IDEiL is built from
+  (`generator/lake-manifest.json`, compiled in). It takes the dependencies of the project from where
+  the project keeps them (path entries into its `.lake/packages`). Thus its build uses the build of
+  the project, and writes nothing into the folders of the project.
 * `BlueprintMain.lean`, which `lake exe vbp build` runs. Thus the folder is a Verso blueprint that
   IDEiL builds and opens (`Workspace.blueprint?` in the folder). The lakefile names the root of the
   project (the weak option `verso.blueprint.projectRoot`, `projectRootOption`). Thus the Project

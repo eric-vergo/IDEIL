@@ -22,7 +22,7 @@ open.
   3. the checkout that a binary in `.lake/build/bin` was built from (three levels up).
   A directory counts only when it holds `Ideil.lean` and `lakefile.lean`.
 * `relOk`: the paths that a link can name. A path must be relative, have no `..` part, not start
-  with `~`, have no backslash or NUL, and be a `.lean`, `.c`, `.m` or `.h` file.
+  with `~`, and have no backslash or NUL. It must be a `.lean`, `.c`, `.m` or `.h` file.
 * `resolve`: the file of a link. It must obey `relOk`, be under the source tree after symbolic
   links are resolved (`BlueprintAnchors.within`), and exist. Any other path gives `none`.
 
