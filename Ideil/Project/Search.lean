@@ -11,32 +11,33 @@ import Ideil.UI.Sorries
 /-!
 # Project-wide search and replace: the file system side
 
-`searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and
-the hidden suffixes) and runs the find bar's search (`Search.inLines`) over every text file: a
-file over `maxBytes`, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped. It hands
-its hits on in batches while it runs (`Progress`), stops at `cap` hits (VS Code's 20,000), and early
-when `live` says a newer search started. `replaceOnDisk` loads each file
-with `Document.load` and writes it with `Document.save`, so CRLF line endings and the final
-newline stay as they were. The shell runs both on a job thread (`App.runCmd`). The module also
-finds where a declaration is defined (`findDecl`) and lists the `sorry`s of the workspace
-(`sorryHits`).
+`searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and the
+hidden suffixes). It runs the search of the find bar (`Search.inLines`) over each text file. It
+skips a file over `maxBytes`, a file with a NUL byte in its first 8 KiB, and a file that is not
+valid UTF-8. It gives its hits in batches when it runs (`Progress`). It stops at `cap` hits (the
+20,000 of VS Code), and early when `live` says that a newer search started.
+
+`replaceOnDisk` loads each file with `Document.load` and writes it with `Document.save`. Thus CRLF
+line endings and the final newline stay as they were. The shell runs both on a job thread
+(`App.runCmd`). The module also finds where a declaration is defined (`findDecl`), and lists the
+`sorry`s of the workspace (`sorryHits`).
 
 ## Main definitions
 
 * `searchFiles`, `replaceOnDisk`: project-wide search and replace.
 * `filesMentioning`: how many files mention an identifier.
-* `findDecl`: the file and line declaring a name.
-* `sorryHits`: every `sorry` of the workspace.
+* `findDecl`: the file and line that declare a name.
+* `sorryHits`: each `sorry` of the workspace.
 -/
 
 namespace Ideil.Project.Search
 
 open Ideil.Core Ideil.UI
 
-/-- The id of the newest search job; an older job stops at its next file. -/
+/-- The id of the newest search job. An older job stops at its next file. -/
 initialize latest : IO.Ref Nat ← IO.mkRef 0
 
-/-- Whether `b` looks like a binary file: a NUL byte in its first 8 KiB. -/
+/-- `b` looks like a binary file: a NUL byte in its first 8 KiB. -/
 def looksBinary (b : ByteArray) : Bool := Id.run do
   for i in [0:min b.size 8192] do
     if b[i]! == 0 then return true
@@ -54,12 +55,12 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
     return some buf.lines
   catch _ => return none
 
-/-- What a running search hands on (`searchFiles`'s `emit`): the hits of the files up to `upTo`
-that were not handed on before, and how many of the files it has searched. -/
+/-- What a search gives when it runs (the `emit` of `searchFiles`). It is the hits of the files up
+to `upTo` that it did not give before, and the number of files that it searched. -/
 structure Progress where
   /-- The new hits, sorted. -/
   hits : Array SearchHit
-  /-- The last file searched (absolute); the walk goes in path order. -/
+  /-- The last file searched (absolute). The walk goes in path order. -/
   upTo : System.FilePath
   /-- Files searched so far. -/
   done : Nat
@@ -69,21 +70,25 @@ structure Progress where
 /-- `IDEIL_GUI_TRACE=1`: the search job logs `fts` lines on stderr (`searchFiles`). -/
 initialize traceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 
-/-- One `fts` trace line of search `id` at time `t` (ns, `IO.monoNanosNow`): `ev` (`batch`: hits
-handed on, `tenth`: a tenth of the files reached, `done`), the files searched of the total and the
-hits so far. -/
+/-- One `fts` trace line of search `id` at time `t` (ns, `IO.monoNanosNow`). It has these values:
+
+* `ev`: `batch` (hits given), `tenth` (a tenth of the files reached) or `done`;
+* the files searched, of the total;
+* the hits until now. -/
 def traceLine (id : Nat) (ev : String) (t done total hits : Nat) : String :=
   s!"fts v=1 id={id} ev={ev} t={t} files={done}/{total} hits={hits}"
 
-/-- Print a trace line when tracing is on. -/
+/-- Prints a trace line when the trace is on. -/
 def trace (id : Nat) (ev : String) (done total hits : Nat) : IO Unit := do
   if traceOn then IO.eprintln (traceLine id ev (← IO.monoNanosNow) done total hits)
 
-/-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`; the flag says
-the result is incomplete: the cap was reached, or a regular expression's step budget stopped a
-line early (the search then goes on with the next files). With `emit`, the hits are handed on
-while the search runs: the first as soon as a file has any, then at most every `everyMs`; the
-answer then holds only the hits not handed on. `traceId` names the search in the trace. -/
+/-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`. The flag says that
+the result is not complete. This occurs when the cap was reached, or when the step budget of a
+regular expression stopped a line early. The search then continues with the next files.
+
+With `emit`, the search gives the hits when it runs. It gives the first as soon as a file has
+any, then at most every `everyMs`. The answer then holds only the hits that it did not give.
+`traceId` names the search in the trace. -/
 def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.cap)
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
     (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10) (traceId : Nat := 0) :
@@ -141,20 +146,22 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
     if lines.any (Search.mentionsWord · name) then n := n + 1
   return n
 
-/-- Whether the file `p` is, fully resolved, inside the workspace whose real path is `rootReal`
-(`Tree.insideReal`) and not in a repository's `.git` folder there (`Tree.underGit`); `false` when
-it cannot be resolved (gone, a dangling link, a link cycle). -/
+/-- The file `p`, fully resolved, is inside the workspace whose real path is `rootReal`
+(`Tree.insideReal`). It is also not in the `.git` folder of a repository there (`Tree.underGit`).
+The result is `false` when it cannot be resolved (gone, a dangling link, a link cycle). -/
 def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do
   let some real ← Ideil.Project.ConfigDir.realPath? p.toString | return false
   return Ideil.Project.Tree.insideReal rootReal real && !Ideil.Project.Tree.underGit rootReal real
 
-/-- Replace the hits by `r` in their files on disk under the workspace `root` (each file loaded
-and saved once; `$1` / `$&` expanded when `q` is a regular expression). A hit whose line changed
-since the search is skipped. A file whose real path is not inside `root`'s real path, or lies in a
-repository's `.git` folder there, is neither read nor written: the check runs before the file is
-loaded and again immediately before it is
-written, so a symbolic link swapped in after the search cannot send a write outside the
-workspace. Returns the number of files changed and of hits replaced. -/
+/-- Replaces the hits by `r` in their files on disk under the workspace `root`. Each file is loaded
+and saved one time. `$1` and `$&` are expanded when `q` is a regular expression. IDEiL skips a hit
+whose line changed after the search.
+
+IDEiL does not read or write a file whose real path is not inside the real path of `root`. The
+same applies to a file in the `.git` folder of a repository there. The check runs before the file
+is loaded, and again immediately before it is written. Thus a symbolic link put in after the search
+cannot send a write outside the workspace. Returns the number of files changed and of hits
+replaced. -/
 def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String)
     (q : SearchQuery := {}) : IO (Nat × Nat) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
@@ -180,9 +187,9 @@ namespace Ideil.Project.Search
 
 /-! ## Where is declaration `name`? -/
 
-/-- Find the declaration `name` (fully qualified, as the manifest writes it) in the `.lean` files
-under `root` (`Search.declLine?` per file, in path order): the first file declaring `name` itself,
-else the first weak match. `(path, 0-based line)`. -/
+/-- Finds the declaration `name` (fully qualified, as the manifest writes it) in the `.lean` files
+under `root` (`Search.declLine?` for each file, in path order). The result is the first file that
+declares `name` itself, else the first weak match, as `(path, 0-based line)`. -/
 def findDecl (root : System.FilePath) (name : String) (maxBytes : Nat := 2_000_000) :
     IO (Option (System.FilePath × Nat)) := do
   if name.isEmpty then return none
@@ -206,9 +213,9 @@ namespace Ideil.Project.Search
 /-! ## Every `sorry` of the workspace (the panel's Sorries tab) -/
 
 open Ideil.UI in
-/-- The `sorry` hits of the `.lean` files under `root` (`Tree.walk`: `.lake`, `.git`, hidden
-files skipped), scanned with `Sorries.scanLines` (comments and strings skipped); each hit carries
-its enclosing declaration's name. Sorted by path; at most `cap` hits. -/
+/-- The `sorry` hits of the `.lean` files under `root` (`Tree.walk`, which skips `.lake`, `.git` and
+hidden files). IDEiL scans them with `Sorries.scanLines`, which skips comments and strings. Each
+hit carries the name of its enclosing declaration. The hits are sorted by path, at most `cap`. -/
 def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_000_000) :
     IO (Array SorryHit) := do
   let files ← Ideil.Project.Tree.walk root

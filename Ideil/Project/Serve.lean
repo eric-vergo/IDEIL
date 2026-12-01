@@ -14,72 +14,91 @@ import Ideil.Term.Base64
 /-!
 # In-process static site server
 
-`Serve.listen root port?` serves the files under `root` (a built blueprint site,
-`_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/<token>/` until
-`Server.stop`: no child process (unlike a `vbp build --serve` preview, which runs a server process
-tree). Loopback only. Used by the Blueprint viewer and Help: Documentation.
+`Serve.listen root port?` serves the files under `root` on `http://127.0.0.1:<port>/<token>/`
+until `Server.stop`. `root` is a built blueprint site, `_out/site/html-multi`, or the bundled
+manual. There is no child process. A `vbp build --serve` preview is different, because it runs a
+server process tree. The server uses loopback only. The Blueprint viewer and Help: Documentation
+use it.
 
-Several sites at once, one per *key*: `Serve.start root key` returns the running server of `key`
-when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use are
-`docsKey` (the IDEiL manual, Help: Documentation) and, for a blueprint, the realpath of its
-project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual
-are served side by side.
+More than one site can run at the same time, one for each *key*. `Serve.start root key` returns
+the running server of `key` when it serves `root`, else it replaces it. `Serve.stop key` and
+`Serve.stopAll` stop servers. The keys in use are these:
 
-Several sites under one token (`Site.mounts`): `/<token>/<name>/…` is a path in the site mounted as
-`name`, `/<token>/` a page given to `listen` (`Site.index`), any other first segment 404. Help:
-Documentation serves the manual and the bundled books this way (`Ideil.Project.Docs.sites`), so
-the books are one origin with the manual and links between them stay in the tab; every check
-below applies to each mounted site against its own root.
+* `docsKey`: the IDEiL manual, Help: Documentation;
+* for a blueprint, the real path of its project root (`Ideil.Project.Session.canonical`, in
+  `Ideil.UI.App`).
+
+Thus a blueprint and the manual are served next to each other.
+
+More than one site can be under one token (`Site.mounts`):
+
+* `/<token>/<name>/…` is a path in the site mounted as `name`;
+* `/<token>/` is a page given to `listen` (`Site.index`);
+* any other first segment gives 404.
+
+Help: Documentation serves the manual and the bundled books in this way
+(`Ideil.Project.Docs.sites`). Thus the books have one origin with the manual, and links between
+them stay in the tab. Each check below applies to each mounted site against its own root.
 
 ## Main definitions
 
-* `listen`, `Server.stop`, `Server.url`: one server on a port, unregistered.
+* `listen`, `Server.stop`, `Server.url`: one server on a port, not registered.
 * `start`, `get?`, `stop`, `stopAll`: the keyed servers of the process.
 * `parseRequest`, `admitted`, `stripToken`, `resolvePath`, `parseRange`: the pure request handling.
-* `contentPolicy`, `inlineScriptHashes`, `policyFor`: the content policy of every response.
+* `contentPolicy`, `inlineScriptHashes`, `policyFor`: the content policy of each response.
 * `FS`, `FS.disk`, `locate`, `respond`: the answer, over a file system given as a record (the disk
   in the app, a model in proofs and tests).
 
 ## Implementation notes
 
-* Who may ask. The server answers only requests whose `Host` is `127.0.0.1:<port>` or
-  `localhost:<port>` (a page that reaches the port under another name, by DNS rebinding, is
-  refused), that carry no foreign `Origin` and no `Sec-Fetch-Site: cross-site`, and whose path
-  starts with the server's token: 32 hex digits, random per server (`newToken`), so the URL of a
-  site cannot be guessed from its port. Anything else is 403.
-* What it serves. The path below the token is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces),
-  query and fragment dropped; `.` segments skipped, any `..` segment refused (403), as is a NUL or
-  a backslash anywhere in the path. The file's *real* path (links resolved) must lie inside the
-  root's real path (`inside`), else 403: a symbolic link in the site cannot reach a file or a
-  directory outside it, and the file read is the real path checked. A directory serves its
-  `index.html`, and is first redirected (301) to its `/`-terminated URL so the page's relative
-  links resolve; anything else missing is 404.
-* How much at once. One accept loop (a dedicated task polling the listening socket every 200 ms,
-  so `stop` ends it) and one dedicated task per connection, at most `maxConns` (32) at a time: the
-  next connection gets 503 and is closed at once. A connection must deliver its request head
-  (≤ 64 KiB) within `deadlineMs` (10 s) in all, however slowly it trickles in; then it is answered
-  and closed (`Connection: close`). The end of a head is found in its bytes, so a head that is not
-  UTF-8 is answered at once (400), and one longer than 64 KiB gets 431. An error of the accept loop
-  other than a connection gone before it was taken (a process out of descriptors) waits and tries
-  again; the loop never ends but by `stop`, and a server whose loop ended anyway is replaced by
-  `start` (and not returned by `get?`).
-* `GET` and `HEAD`; `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable:
-  416); content types by extension (`contentType`).
-* What a page may do. Every response carries the content policy `contentPolicy` (defence in
-  depth, in `head`, so no answer leaves without it) and `X-Content-Type-Options: nosniff` (a
-  browser takes the content type as sent and never guesses another from the bytes); a page's
-  policy names the hashes of the inline script elements in its head (`inlineScriptHashes`), the
-  only inline script that runs: the sites' own inline scripts are all in the head, a page's text
-  is in its body.
+* Who can ask. The server answers only requests that obey all of these rules. Else the answer is
+  403.
+  * The `Host` is `127.0.0.1:<port>` or `localhost:<port>`. The server refuses a page that gets to
+    the port under a different name, by DNS rebinding.
+  * There is no foreign `Origin` and no `Sec-Fetch-Site: cross-site`.
+  * The path starts with the token of the server: 32 hex digits, random for each server
+    (`newToken`). Thus a person cannot guess the URL of a site from its port.
+* What it serves. The path below the token is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces).
+  Query and fragment are dropped, and `.` segments are skipped. The server refuses (403) any `..`
+  segment, and a NUL or a backslash anywhere in the path. The *real* path of the file (links
+  resolved) must be inside the real path of the root (`inside`), else the answer is 403. Thus a
+  symbolic link in the site cannot get to a file or a directory outside it. The file that the
+  server reads is the real path that it checked. A directory serves its `index.html`. The server
+  first redirects it (301) to its URL that ends in `/`, so that the relative links of the page
+  resolve. Anything else that is missing gives 404.
+* How much at the same time:
+  * One accept loop runs in a dedicated task that polls the listening socket every 200 ms, so
+    `stop` ends it.
+  * One dedicated task runs for each connection, at most `maxConns` (32) at a time. The next
+    connection gets 503 and is closed at once.
+  * A connection must send its request head (≤ 64 KiB) in `deadlineMs` (10 s) in total, at any
+    speed. Then the server answers it and closes it (`Connection: close`).
+  * The server finds the end of a head in its bytes. Thus it answers a head that is not UTF-8 at
+    once (400), and a head longer than 64 KiB gets 431.
+  * Some errors of the accept loop make it wait and try again. These are all errors other than a
+    connection that is gone before the loop took it (a process out of descriptors). The loop ends
+    only by `stop`. If the loop of a server ends anyway, `start` replaces the server, and `get?`
+    does not return it.
+* `GET` and `HEAD`. `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (416 when it cannot
+  be satisfied). Content types come from the extension (`contentType`).
+* What a page can do. Each response carries these headers:
+  * the content policy `contentPolicy` (defense in depth, in `head`, so no answer goes without
+    it);
+  * `X-Content-Type-Options: nosniff` (a browser takes the content type as sent, and never
+    guesses a different one from the bytes).
+
+  The policy of a page names the hashes of the inline script elements in its head
+  (`inlineScriptHashes`). These are the only inline scripts that run. All the inline scripts of
+  the sites are in the head, and the text of a page is in its body.
 
 `LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
-of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/WebTabs.lean` the rest.
+of the root, `Host`, `Origin`, the token, the connection cap). `LeanTests/WebTabs.lean` tests the
+rest.
 
 ## References
 
 * `docs/SECURITY.md` S-2 and S-3; `docs/design/site-server.md`.
-* `docs/design/site-server.md`: the content policy, measured directive by
-  directive.
+* `docs/design/site-server.md`: the content policy, measured directive by directive.
 -/
 
 namespace Ideil.Project.Serve
@@ -90,7 +109,7 @@ open Ideil.Rt Ideil.Rt.IO
 structure Request where
   /-- The method (`GET`, `HEAD`, …). -/
   method : String
-  /-- The request target as sent (path, query, fragment; still percent-encoded). -/
+  /-- The request target as sent (path, query, fragment, still percent-encoded). -/
   target : String
   /-- The `Range` header's value, if any. -/
   range? : Option String := none
@@ -102,8 +121,8 @@ structure Request where
   fetchSite? : Option String := none
 deriving Repr, BEq, Inhabited
 
-/-- The value of the first header line `name: value` among `lines` (`name` in lower case; the
-header's name is compared without case), trimmed. -/
+/-- The value of the first header line `name: value` among `lines`, trimmed. `name` is in lower
+case, and the comparison with the name of the header ignores case. -/
 def headerValue? (lines : List String) (name : String) : Option String :=
   lines.findSome? fun l =>
     match l.splitOn ":" with
@@ -134,36 +153,39 @@ structure Site where
   root : System.FilePath
   /-- The loopback port. -/
   port : Nat
-  /-- The token every path starts with (`/<token>/…`); never empty for a running server. -/
+  /-- The token that each path starts with (`/<token>/…`). It is never empty for a server that runs.
+  -/
   token : String
-  /-- Several sites under one token (`[]`: just `root`): the first path segment names one, the
-  rest is a path in that site's real root; `/<token>/` itself is `index`. -/
+  /-- More than one site under one token (`[]`: only `root`). The first path segment names one site,
+  and the rest is a path in the real root of that site. `/<token>/` itself is `index`. -/
   mounts : List (String × System.FilePath) := []
   /-- The page at `/<token>/` (and `/<token>/index.html`) when there are `mounts`. -/
   index : String := ""
 deriving Repr, BEq, Inhabited
 
-/-- A `Host` header naming this server: `127.0.0.1:<port>` or `localhost:<port>` (the name in any
-case). Any other name is a page that reached the port under a name of its own (DNS rebinding). -/
+/-- A `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>` (the name in
+any case). Any other name is a page that got to the port under a name of its own (DNS rebinding). -/
 def hostOk (port : Nat) (h : String) : Bool :=
   let h := h.toLower
   h == s!"127.0.0.1:{port}" || h == s!"localhost:{port}"
 
-/-- An `Origin` header of this server's own pages (`http://127.0.0.1:<port>`,
-`http://localhost:<port>`); `null` and every other origin are foreign. -/
+/-- An `Origin` header of the pages of this server (`http://127.0.0.1:<port>`,
+`http://localhost:<port>`). `null` and each other origin are foreign. -/
 def originOk (port : Nat) (o : String) : Bool :=
   let o := o.toLower
   o == s!"http://127.0.0.1:{port}" || o == s!"http://localhost:{port}"
 
-/-- Whether `req` may be answered at all: a `Host` of this server (required), no foreign `Origin`,
-no `Sec-Fetch-Site: cross-site`. -/
+/-- The server can answer `req` at all. The request must have a `Host` of this server, no foreign
+`Origin`, and no `Sec-Fetch-Site: cross-site`. -/
 def admitted (site : Site) (req : Request) : Bool :=
   req.host?.any (hostOk site.port) && req.origin?.all (originOk site.port) &&
     req.fetchSite?.all (·.toLower != "cross-site")
 
-/-- The request target below the token prefix: `some "/…"` for a target `/<token>/…`, `some ""`
-for exactly `/<token>` (redirected to `/<token>/`), `none` without the token (and always `none`
-for an empty token). -/
+/-- The request target below the token prefix:
+
+* `some "/…"` for a target `/<token>/…`;
+* `some ""` for exactly `/<token>` (redirected to `/<token>/`);
+* `none` without the token, and always `none` for an empty token. -/
 def stripToken (token target : String) : Option String :=
   let pre := "/" ++ token
   if token.isEmpty then none
@@ -183,9 +205,9 @@ inductive Resolved where
   | bad
 deriving Repr, BEq, Inhabited
 
-/-- The segments of a request target: query and fragment dropped, percent-decoded, `.` and empty
-segments skipped; a `..` segment, a NUL or a backslash is `forbidden`. (`dir` vs `file` is decided
-against the disk.) -/
+/-- The segments of a request target. Query and fragment are dropped, the segments are
+percent-decoded, and `.` and empty segments are skipped. A `..` segment, a NUL or a backslash is
+`forbidden`. The disk decides between `dir` and `file`. -/
 def resolvePath (target : String) : Resolved :=
   let path := ((target.splitOn "?").headD "").splitOn "#" |>.headD ""
   if !path.startsWith "/" then .bad else
@@ -197,8 +219,11 @@ def resolvePath (target : String) : Resolved :=
     else if p.endsWith "/" then .dir segs false
     else .file segs
 
-/-- `Range: bytes=…` against a file of `size` bytes: `some (some (a, b))` the inclusive byte
-span, `some none` unsatisfiable, `none` no (usable) range: the whole file. -/
+/-- `Range: bytes=…` against a file of `size` bytes:
+
+* `some (some (a, b))`: the inclusive byte span;
+* `some none`: the range cannot be satisfied;
+* `none`: no (usable) range, thus the full file. -/
 def parseRange (h : String) (size : Nat) : Option (Option (Nat × Nat)) :=
   if !h.startsWith "bytes=" then none else
   let spec := (h.drop 6).toString
@@ -242,28 +267,32 @@ def contentType (name : String) : String :=
 
 /-! ### The content policy -/
 
-/-- The Content-Security-Policy every response of the server carries, defence in depth for every
-site IDEiL serves (the manual, the books, blueprint sites, sites generated from code), with
-`scriptHashes` the `'sha256-…'` sources of the inline script elements in the head of the page it
-answers with (`inlineScriptHashes`; none for anything else). What it allows, directive by directive:
+/-- The Content-Security-Policy that each response of the server carries. It is defense in depth for
+each site that IDEiL serves: the manual, the books, blueprint sites, and sites generated from
+code. `scriptHashes` are the `'sha256-…'` sources of the inline script elements in the head of
+the page of the answer (`inlineScriptHashes`), and none for anything else. This is what each
+directive permits:
 
-* `default-src 'self'`: a page loads nothing from outside its own site (the server's origin,
-  `127.0.0.1` and the site's own port), images, fonts, styles, fetches and workers included;
-* `script-src 'self' <hashes>`: script runs from the site's own files and from the inline script
-  elements in the head of the page as it was served (`inlineScriptHashes`), nothing else: an
-  inline script in the page's body, one inserted later and a script address (`javascript:` URL)
-  run nowhere, and no WebAssembly is compiled (a blueprint site's dependency graph is drawn when
-  the site is generated, so no served page needs it);
-* `script-src-attr 'none'`: no inline event-handler attribute runs, on any element;
-* `style-src 'self' 'unsafe-inline'`: the site's style sheets and inline styles (the pages and their
-  typeset formulas set styles inline; a style loads nothing from elsewhere, `default-src` applies);
-* `object-src 'none'`: no plug-in content;
-* `base-uri 'self'`: a page's base address stays in its site (the pages set it to the site's root);
-* `form-action 'none'`: no form is sent anywhere;
+* `default-src 'self'`: a page loads nothing from outside its own site (the origin of the server,
+  `127.0.0.1` and the port of the site). This includes images, fonts, styles, fetches and
+  workers.
+* `script-src 'self' <hashes>`: script runs only from the files of the site and from the inline
+  script elements in the head of the page as served (`inlineScriptHashes`). An inline script in
+  the body of the page, a script inserted later and a script address (`javascript:` URL) do not
+  run. No WebAssembly is compiled. The dependency graph of a blueprint site is drawn when the site
+  is generated, so no served page uses WebAssembly.
+* `script-src-attr 'none'`: no inline event-handler attribute runs, on any element.
+* `style-src 'self' 'unsafe-inline'`: the style sheets and inline styles of the site. The pages and
+  their typeset formulas set styles inline. A style loads nothing from a different place, because
+  `default-src` applies.
+* `object-src 'none'`: no plug-in content.
+* `base-uri 'self'`: the base address of a page stays in its site (the pages set it to the root of
+  the site).
+* `form-action 'none'`: no form is sent anywhere.
 * `frame-src 'none'`, `frame-ancestors 'none'`: no frame in a page, and no page in a frame.
 
-Each directive was chosen by measuring every kind of site in IDEiL's web view (the module
-docstring's references). -/
+Each directive was chosen from measurements of each kind of site in the web view of IDEiL (see the
+references of the module docstring). -/
 def contentPolicy (scriptHashes : List String := []) : String :=
   let scripts := " ".intercalate ("'self'" :: scriptHashes)
   s!"default-src 'self'; script-src {scripts}; script-src-attr 'none'; \
@@ -273,7 +302,7 @@ def contentPolicy (scriptHashes : List String := []) : String :=
 /-- The byte `b` in ASCII lower case. -/
 def lowerByte (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
 
-/-- Whether the ASCII lower-case bytes `p` occur in `bs` at `i`, ASCII case ignored. -/
+/-- The ASCII lower-case bytes `p` occur in `bs` at `i`, with ASCII case ignored. -/
 def bytesAt (bs : ByteArray) (i : Nat) (p : ByteArray) : Bool := Id.run do
   if bs.size < i + p.size then return false
   for k in [0:p.size] do
@@ -294,7 +323,8 @@ def findBytes (bs : ByteArray) (pat : String) (start : Nat) : Option Nat := Id.r
 def tagAttrs (s : String) : List (String × String) :=
   go s.toList s.length []
 where
-  /-- One attribute per step; `fuel` bounds the steps (each consumes a character at least). -/
+  /-- One attribute for each step. `fuel` is the bound on the steps (each step consumes at least one
+character). -/
   go : List Char → Nat → List (String × String) → List (String × String)
     | [], _, acc | _, 0, acc => acc.reverse
     | c :: cs, fuel + 1, acc =>
@@ -318,9 +348,9 @@ where
         go after fuel ((key, String.ofList v) :: acc)
       | _ => go rest fuel ((key, "") :: acc)
 
-/-- Whether a script element with the attributes `attrs` holds script a page would run inline: it
-has no `src`, and its `type` is absent, empty, `module`, `importmap` or a JavaScript type (a data
-block of another type runs nothing and needs no hash). -/
+/-- A script element with the attributes `attrs` holds script that a page runs inline. It has no
+`src`, and its `type` is absent, empty, `module`, `importmap` or a JavaScript type. A data block of
+a different type runs nothing, and has no hash. -/
 def runsInline (attrs : List (String × String)) : Bool :=
   !(attrs.any (·.1 == "src")) &&
     match attrs.lookup "type" with
@@ -341,8 +371,8 @@ def normalizeNewlines (bs : ByteArray) : ByteArray := Id.run do
     else out := out.push b
   return out
 
-/-- The bytes of the lower-case hex text `h` (`sha256Bytes`'s answer); pairs that are not hex
-digits are left out. -/
+/-- The bytes of the lower-case hex text `h` (the answer of `sha256Bytes`). Pairs that are not hex
+digits are not included. -/
 def hexBytes (h : String) : ByteArray := Id.run do
   let cs := h.toList.toArray
   let mut out := ByteArray.empty
@@ -357,7 +387,7 @@ def hexBytes (h : String) : ByteArray := Id.run do
 def scriptHash (text : ByteArray) : String :=
   s!"'sha256-{Ideil.Term.Base64.encode (hexBytes (Ideil.Rt.sha256Bytes (normalizeNewlines text)))}'"
 
-/-- Whether the byte `b` may follow a tag's name: `>`, `/` or ASCII white space. -/
+/-- The byte `b` can follow the name of a tag: `>`, `/` or ASCII white space. -/
 def endsTagName (b : UInt8) : Bool := b == 62 || b == 47 || b == 32 || (9 ≤ b && b ≤ 13)
 
 /-- The first `i` in `[start, stop)` where the page `html`'s head ends: a `</head` or `<body` tag
@@ -372,13 +402,14 @@ def headEndIn (html : ByteArray) (start stop : Nat) : Option Nat := Id.run do
   return none
 
 /-- The content sources of the inline script elements in the head of the page `html` that run
-(`runsInline`), each once, in the order they first appear: the text from the end of a
-`<script …>` start tag (quotes in its attributes honoured) to the next `</script`. The head ends at
-the first `</head` or `<body` tag outside a script's text (`headEndIn`); a script element after it
-gets no hash, and a page without that tag gets none. The site's own inline scripts are in the
-head on every measured site (the manual, the books, Verso blueprint sites, sites generated from
-code and their stats pages), and a page's text is in its body, so a script element that reached
-the body from the text does not run. -/
+(`runsInline`). Each occurs one time, in the order of their first occurrence. A source is the text
+from the end of a `<script …>` start tag (with quotes in its attributes) to the next `</script`.
+
+The head ends at the first `</head` or `<body` tag outside the text of a script (`headEndIn`). A
+script element after that tag gets no hash, and a page without that tag gets none. On each
+measured site, the inline scripts of the site are in the head. The measured sites are the manual,
+the books, Verso blueprint sites, and sites generated from code with their stats pages. The text
+of a page is in its body. Thus a script element that got to the body from the text does not run. -/
 def inlineScriptHashes (html : ByteArray) : List String := Id.run do
   let mut out : Array String := #[]
   let mut seen : Std.HashSet String := {}
@@ -419,8 +450,9 @@ def inlineScriptHashes (html : ByteArray) : List String := Id.run do
     pos := stop
   return if headEnded then out.toList else []
 
-/-- The content policy of a response with the bytes `data` of the file `name`: a page's names the
-hashes of the inline scripts in its head (`inlineScriptHashes`), any other file's none. -/
+/-- The content policy of a response with the bytes `data` of the file `name`. For a page, it names
+the hashes of the inline scripts in its head (`inlineScriptHashes`). For any other file, it names
+none. -/
 def policyFor (name : String) (data : ByteArray) : String :=
   if (contentType name).startsWith "text/html" then contentPolicy (inlineScriptHashes data)
   else contentPolicy
@@ -448,9 +480,9 @@ def encodeSegment (s : String) : String :=
     if ok b then acc.push (Char.ofNat b.toNat)
     else acc ++ "%" ++ Ideil.Core.Hex.hexByteUpper b.toNat
 
-/-- The file system `respond` sees, as a record so that a model can stand in for the disk (tests,
-proofs): `realPath` resolves every link (`none`: no such path), `stat` says what a real path is
-(`none`: nothing there), `read` reads a file. The app's instance is `FS.disk`. -/
+/-- The file system that `respond` sees, as a record, so that a model can replace the disk (tests,
+proofs). `realPath` resolves each link (`none`: no such path). `stat` tells what a real path is
+(`none`: nothing there). `read` reads a file. The instance of the app is `FS.disk`. -/
 structure FS (m : Type → Type) where
   /-- The real path of `p` (`realpath(3)`), `none` when it does not exist. -/
   realPath : System.FilePath → m (Option System.FilePath)
@@ -465,9 +497,9 @@ def FS.disk : FS IO where
   stat p := do try return some (← Ideil.Rt.IO.stat p).kind catch _ => return none
   read := readBytes
 
-/-- Whether the real path `p` lies inside the real root `root` (the root itself included):
-textual, on paths whose links are already resolved (`Ideil.Core.Path.within`, so `/site2` is not
-inside `/site`). -/
+/-- The real path `p` is inside the real root `root` (the root itself included). The check is
+textual, on paths whose links are already resolved (`Ideil.Core.Path.within`). Thus `/site2` is not
+inside `/site`. -/
 def inside (root p : System.FilePath) : Bool := Ideil.Core.Path.within root.toString p.toString
 
 /-- Where a path below the root lands, links resolved. -/
@@ -482,7 +514,7 @@ inductive Located where
   | missing
 deriving Repr, BEq, Inhabited
 
-/-- Resolve `p` with `fs` and check that its real path is inside `root`. -/
+/-- Resolves `p` with `fs`, and makes sure that its real path is inside `root`. -/
 def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) : m Located := do
   match ← fs.realPath p with
   | none => return .missing
@@ -493,7 +525,7 @@ def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) 
     | some .dir => return .dir
     | _ => return .missing
 
-/-- The answer with the bytes `data` of the file `name` (its content type), honouring `Range` and
+/-- The answer with the bytes `data` of the file `name` (its content type). It obeys `Range` and
 `HEAD`. -/
 def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray :=
   let ct := contentType name
@@ -518,9 +550,9 @@ def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray 
 def redirect (loc : String) : ByteArray :=
   (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
 
-/-- Which site of `site` the path segments `segs` are in: its real root, the segments naming it
-(`[]` without mounts, `[name]` for a mount) and the segments below it; `none` when `site` has
-mounts and the first segment names none of them. -/
+/-- Which site of `site` the path segments `segs` are in. The result is its real root, the segments
+that name it (`[]` without mounts, `[name]` for a mount) and the segments below it. It is `none`
+when `site` has mounts and the first segment names none of them. -/
 def mountOf (site : Site) (segs : List String) :
     Option (System.FilePath × List String × List String) :=
   if site.mounts.isEmpty then some (site.root, [], segs) else
@@ -528,10 +560,10 @@ def mountOf (site : Site) (segs : List String) :
   | name :: rest => (site.mounts.lookup name).map fun r => (r, [name], rest)
   | [] => none
 
-/-- The response to `req` for `site`, reading through `fs`. Refused (403) unless `admitted` and
-below the token; a file is read only at a real path `inside` the root of its site (`mountOf`).
-With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first segment that
-names no mount is 404. -/
+/-- The response to `req` for `site`, read through `fs`. The server refuses it (403) unless it is
+`admitted` and below the token. A file is read only at a real path `inside` the root of its site
+(`mountOf`). With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first
+segment that names no mount gives 404. -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m ByteArray := do
   if !admitted site req then return textResponse 403 "Forbidden" req.method
@@ -566,7 +598,7 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
     | .outside => return textResponse 403 "Forbidden" req.method
     | .missing => return textResponse 404 "Not Found" req.method
 
-/-- The most connections served at once; the next one gets 503 and is closed. -/
+/-- The most connections served at the same time. The next one gets 503 and is closed. -/
 def maxConns : Nat := 32
 
 /-- The time a connection has to deliver its whole request head, in milliseconds. -/
@@ -575,9 +607,10 @@ def deadlineMs : Nat := 10000
 /-- The largest request head read (bytes). -/
 def maxHeadBytes : Nat := 65536
 
-/-- The request head of connection `c`, `none` when it was not complete within `ms` milliseconds,
-however slowly it trickled in: the bytes up to the first blank line (`CR LF CR LF`, found in the
-bytes, whatever they are), else what came before the peer closed or past `maxHeadBytes`. -/
+/-- The request head of connection `c`. The result is `none` when the head was not complete in `ms`
+milliseconds, at any speed. The head is the bytes up to the first blank line (`CR LF CR LF`, found
+in the bytes, whatever they are). Else it is what came before the peer closed, or before
+`maxHeadBytes`. -/
 partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) := do
   let deadline := (← monoMs) + ms
   let rec go (acc : ByteArray) (from_ : Nat) : IO (Option ByteArray) := do
@@ -590,9 +623,11 @@ partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) :
     if b.isEmpty then return some acc else go (acc ++ b) (acc.size - min acc.size 3)
   go .empty 0
 
-/-- The answer to the bytes `raw` of a request head (`readHead`): 431 for a head longer than
-`maxHeadBytes` (its blank line included), with or without its end; 400 when it is not UTF-8 or not
-a request; else `respond`'s. -/
+/-- The answer to the bytes `raw` of a request head (`readHead`):
+
+* 431 for a head longer than `maxHeadBytes` (its blank line included), with or without its end;
+* 400 when it is not UTF-8 or not a request;
+* else the answer of `respond`. -/
 def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
   let some stop := findBytes raw "\r\n\r\n" 0
     | if raw.size > maxHeadBytes then
@@ -606,8 +641,8 @@ def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
   | some req => respond FS.disk site req
   | none => return textResponse 400 "Bad Request" "GET"
 
-/-- Serve one connection: read the head (within `ms` milliseconds), answer (`answerHead`), close
-(a head not complete in time: closed without an answer). -/
+/-- Serves one connection: reads the head (in `ms` milliseconds), answers (`answerHead`), and
+closes. A head that is not complete in time is closed without an answer. -/
 def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) : IO Unit := do
   try
     if let some raw ← readHead c ms then
@@ -620,7 +655,7 @@ def newToken : IO String := do
   let b ← IO.getRandomBytes 16
   return (b.foldl (fun acc x => acc ++ Ideil.Core.Hex.hexByteUpper x.toNat) "").toLower
 
-/-- A running server. -/
+/-- A server that runs. -/
 structure Server where
   /-- The directory served, as given to `listen`. -/
   root : System.FilePath
@@ -628,13 +663,13 @@ structure Server where
   port : Nat
   /-- The path token every URL of the site starts with. -/
   token : String
-  /-- The sites under the token, as given to `listen` (`[]`: just `root`). -/
+  /-- The sites under the token, as given to `listen` (`[]`: only `root`). -/
   mounts : List (String × System.FilePath) := []
-  /-- The listening socket (closed by the accept loop once `stopRef` is set). -/
+  /-- The listening socket. The accept loop closes it after `stopRef` is set. -/
   listenFd : Fd
-  /-- Set by `Server.stop`; the accept loop checks it every 200 ms. -/
+  /-- `Server.stop` sets it. The accept loop checks it every 200 ms. -/
   stopRef : IO.Ref Bool
-  /-- The connections being served (at most `maxConns`). -/
+  /-- The connections that the server serves now (at most `maxConns`). -/
   active : IO.Ref Nat
   /-- The accept loop's task. -/
   loop : Task (Except IO.Error Unit)
@@ -646,12 +681,12 @@ def Server.url (s : Server) : String := s!"http://127.0.0.1:{s.port}/{s.token}/"
 private def takeSlot (active : IO.Ref Nat) : IO Bool :=
   active.modifyGet fun n => if n < maxConns then (true, n + 1) else (false, n)
 
-/-- Serve `root` on `127.0.0.1:port` (`none`: a free port) under a fresh token, each connection
-given `deadline` milliseconds for its request head (tests shorten it). With `mounts` (name,
+/-- Serves `root` on `127.0.0.1:port` (`none`: a free port) under a new token. Each connection gets
+`deadline` milliseconds for its request head (tests make it shorter). With `mounts` (name,
 directory), the server serves those sites instead, each under `/<token>/<name>/`, and `index` at
-`/<token>/` (`Site.mounts`); `root` then only names the server (`start`, `preferredPort`). Not
-registered under a key: the caller stops it (`Server.stop`). Fails when `root` or a mounted
-directory does not exist. -/
+`/<token>/` (`Site.mounts`). `root` then only names the server (`start`, `preferredPort`). The
+server is not registered under a key, so the caller stops it (`Server.stop`). Fails when `root` or
+a mounted directory does not exist. -/
 def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs)
     (mounts : List (String × System.FilePath) := []) (index : String := "") : IO Server := do
   let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
@@ -685,7 +720,8 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
       fd.close
   return { root, port, token, mounts, listenFd := fd, stopRef, active, loop }
 
-/-- Stop accepting (the loop closes the socket within 200 ms; connections in flight finish). -/
+/-- Stops the accept loop. The loop closes the socket in 200 ms, and connections in progress finish.
+-/
 def Server.stop (s : Server) : IO Unit := s.stopRef.set true
 
 /-- The process's site servers by key (`start`). -/
@@ -694,15 +730,17 @@ initialize servers : IO.Ref (Std.HashMap String Server) ← IO.mkRef {}
 /-- The key of the IDEiL manual's server (Help: Documentation). -/
 def docsKey : String := "docs"
 
-/-- The port tried first for `root`, the same in every run (41000–48999, below macOS's
-ephemeral range): a page's origin, and so its `localStorage` (the blueprint's light / dark choice,
-its sidebar state), stays the same across restarts. -/
+/-- The port tried first for `root`, the same in each run (41000–48999, below the ephemeral range of
+macOS). Thus the origin of a page stays the same across restarts. So does its `localStorage`
+(the light or dark choice of the blueprint, the state of its sidebar). -/
 def preferredPort (root : System.FilePath) : Nat := 41000 + (hash root.toString).toNat % 8000
 
-/-- The server of `key` serving `root` (with `mounts` and `index`, as `listen`): the running one
-when it serves `root` with the same mounts, else a new one (the old one of that key stops) on
-`preferredPort root`, or on a free port when that one is taken (by another process, or by another
-key's server of the same root). Other keys' servers keep running. -/
+/-- The server of `key` that serves `root` (with `mounts` and `index`, as for `listen`). It is the
+server that runs, when it serves `root` with the same mounts. Else it is a new server, and the
+old server of that key stops. The new server uses `preferredPort root`, or a free port when that
+port is taken. A different process, or the server of a different key for the same root, can take
+it.
+The servers of other keys continue to run. -/
 def start (root : System.FilePath) (key : String) (mounts : List (String × System.FilePath) := [])
     (index : String := "") : IO Server := do
   if let some s := (← servers.get)[key]? then
@@ -714,13 +752,13 @@ def start (root : System.FilePath) (key : String) (mounts : List (String × Syst
   servers.modify (·.insert key s)
   return s
 
-/-- The running server of `key`, if any. -/
+/-- The server of `key` that runs, if there is one. -/
 def get? (key : String) : IO (Option Server) := do
   match (← servers.get)[key]? with
   | some s => return if (← s.stopRef.get) || (← IO.hasFinished s.loop) then none else some s
   | none => return none
 
-/-- Stop the server of `key`, if any (the others keep running). -/
+/-- Stops the server of `key`, if there is one. The others continue to run. -/
 def stop (key : String) : IO Unit := do
   if let some s := (← servers.get)[key]? then s.stop
   servers.modify (·.erase key)
