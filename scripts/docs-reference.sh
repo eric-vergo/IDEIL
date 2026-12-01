@@ -163,21 +163,27 @@ def grouped(items):
 
 # ---------------------------------------------------------------- Key Reference
 k = [HEAD, '#doc (Manual) "Key Reference" =>\n%%%\ntag := "key-reference"\nhtmlSplit := .never\n%%%\n']
-k.append("""Every command key of IDEiL, generated from the table the editor dispatches keys with, so
-the tables cannot drift from the code. The *App* column shows the keys of IDEiL.app on macOS, as
-its menus and command palette show them; they are VS Code for Mac's default keys wherever IDEiL
-has the command, and a VS Code key whose command IDEiL does not have does nothing. The
-*Terminal* column shows the keys of the terminal editor `ideil`. A key marked
-(editor) works only while the text has the focus, (Explorer) only in the file tree; every other
-key works from any pane. Two keys separated by a space are a chord: press {kbd}[Cmd-K], release,
-then press the second key.
+k.append("""This chapter lists each command key of IDEiL. A script generates it from the table that the
+editor uses to dispatch keys. Thus the tables cannot drift from the code. The *App* column shows
+the keys of IDEiL.app on macOS, as its menus and command palette show them. These are the default
+keys of VS Code for Mac wherever IDEiL has the command. A VS Code key whose command IDEiL does not
+have does nothing. The *Terminal* column shows the keys of the terminal editor `ideil`.
 
-Not in the tables: the keys of the text itself (arrows, Home and End, Page Up and Page Down, with
-Shift to select, and in the app {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys), in
-{ref "moving-selecting"}[Moving and Selecting]; the tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in
-the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the terminal, in {ref "tabs"}[Tabs]; inside the find bar, the quick pick and the other boxes the keys are explained
-with each of them. {menu}[Help ▸ Key Reference] shows this list
-inside IDEiL.
+A key marked (editor) works only while the text has the focus. A key marked (Explorer) works only
+in the file tree. All other keys work from all panes. Two keys with a space between them are a
+chord: press {kbd}[Cmd-K], release it, and then press the second key.
+
+These keys are not in the tables:
+
+* The keys of the text itself: arrows, Home and End, Page Up and Page Down, with Shift to select.
+  In the app, also {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys. See
+  {ref "moving-selecting"}[Moving and Selecting].
+* The tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the
+  terminal. See {ref "tabs"}[Tabs].
+* The keys in the find bar, the quick pick and the other boxes. The description of each box
+  explains its keys.
+
+{menu}[Help ▸ Key Reference] shows this list in IDEiL.
 """)
 for ch, cs in grouped([c for c in visible if gui_keys(c["key"]) or tui_keys(c["key"])]):
     title = tags[ch][0] if ch in tags else "Other"
@@ -191,14 +197,14 @@ for ch, cs in grouped([c for c in visible if gui_keys(c["key"]) or tui_keys(c["k
 
 # ---------------------------------------------------------------- Command Reference
 d = [HEAD, '#doc (Manual) "Command Reference" =>\n%%%\ntag := "command-reference"\nhtmlSplit := .never\n%%%\n']
-d.append("""Every command of IDEiL, generated from the editor's command list. Each one is in the command
-palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name shown here; the table also gives its place in
-the menus and its keys (the *App* keys first, then the *Terminal* ones; the
-{ref "key-reference"}[Key Reference] lists them by key). A command marked *app only* exists only
-in IDEiL.app: zooming the font, web tabs and scrollbars need a window.
+d.append("""This chapter lists each command of IDEiL. A script generates it from the command list of the
+editor. Each command is in the command palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name
+shown here. The table also gives its place in the menus and its keys: the *App* keys first, then
+the *Terminal* keys. The {ref "key-reference"}[Key Reference] lists them by key. A command marked
+*app only* exists only in IDEiL.app, because the font zoom, web tabs and scrollbars need a window.
 
-The menus are the macOS menu bar in the app and the {kbd}[≡] menu at the top left in the terminal;
-both have the same entries, except that the terminal has no app-only commands and adds
+The menus are the macOS menu bar in the app and the {kbd}[≡] menu at the top left in the terminal.
+The two have the same entries, but the terminal has no app-only commands. It also adds
 {menu}[File ▸ Quit] and {menu}[View ▸ Redraw Screen].
 """)
 for ch, cs in grouped(visible):
@@ -214,8 +220,8 @@ for ch, cs in grouped(visible):
 
 # the menus in order
 d.append('# The Menus\n%%%\ntag := "menu-map"\n%%%\n')
-d.append("""The menu bar of IDEiL.app from left to right, entry by entry (the terminal's {kbd}[≡] menu has the
-same menus and entries, without the app-only ones).
+d.append("""This section shows the menu bar of IDEiL.app from left to right, entry by entry. The {kbd}[≡]
+menu of the terminal has the same menus and entries, without the app-only entries.
 """)
 order = []
 for m in menus:

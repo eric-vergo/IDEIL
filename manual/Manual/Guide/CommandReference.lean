@@ -18,15 +18,14 @@ tag := "command-reference"
 htmlSplit := .never
 %%%
 
-Every command of IDEiL, generated from the editor's command list. Each one is in the command
-palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name shown here; the table also gives its place
-in
-the menus and its keys (the *App* keys first, then the *Terminal* ones; the
-{ref "key-reference"}[Key Reference] lists them by key). A command marked *app only* exists only
-in IDEiL.app: zooming the font, web tabs and scrollbars need a window.
+This chapter lists each command of IDEiL. A script generates it from the command list of the
+editor. Each command is in the command palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name
+shown here. The table also gives its place in the menus and its keys: the *App* keys first, then
+the *Terminal* keys. The {ref "key-reference"}[Key Reference] lists them by key. A command marked
+*app only* exists only in IDEiL.app, because the font zoom, web tabs and scrollbars need a window.
 
-The menus are the macOS menu bar in the app and the {kbd}[≡] menu at the top left in the terminal;
-both have the same entries, except that the terminal has no app-only commands and adds
+The menus are the macOS menu bar in the app and the {kbd}[≡] menu at the top left in the terminal.
+The two have the same entries, but the terminal has no app-only commands. It also adds
 {menu}[File ▸ Quit] and {menu}[View ▸ Redraw Screen].
 
 # The Window
@@ -1064,8 +1063,8 @@ tag := "commands-other"
 tag := "menu-map"
 %%%
 
-The menu bar of IDEiL.app from left to right, entry by entry (the terminal's {kbd}[≡] menu has the
-same menus and entries, without the app-only ones).
+This section shows the menu bar of IDEiL.app from left to right, entry by entry. The {kbd}[≡]
+menu of the terminal has the same menus and entries, without the app-only entries.
 
 : IDEiL
 

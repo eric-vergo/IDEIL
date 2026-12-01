@@ -427,20 +427,21 @@ out = HEADER + "import VersoManual\nimport Manual.Meta\n"
 out += "".join(f"import Manual.Api.Layer.{l}\n" for l in layers)
 out += "\n" + NOTE + "\nopen Verso.Genre Manual\nopen IdeilManual\n\n"
 out += '#doc (Manual) "API Reference" =>\n%%%\ntag := "api-reference"\n%%%\n\n'
-out += """This part documents IDEiL's modules one page at a time: the module's own docstring, then
-each public declaration with its signature and docstring, taken from the source when the manual
-is built. Names in signatures link to their definitions, and hovering over them shows their types.
-Every module and every declaration has a *source* link: inside IDEiL it opens the file read-only
-at that line, from the source the app ships; in an ordinary browser it shows the file and line.
+out += """This part documents the modules of IDEiL, with one page for each module. A page starts with the
+docstring of the module. Then it gives each public declaration with its signature and docstring.
+The manual build takes this text from the source. Names in signatures link to their definitions.
+When you hover over a name, its type comes into view. Each module and each declaration has a
+*source* link. In IDEiL, this link opens the file read-only at that line, from the source that the
+app includes. In an ordinary browser, it shows the file and the line.
 
-The pages are generated (`scripts/api-coverage.sh`), so the reference cannot fall behind the code:
-a new or renamed module or public declaration is a failing check until its page is regenerated,
-and a public declaration without a docstring fails the manual's build.
+A script generates the pages (`scripts/api-coverage.sh`). Thus the reference cannot fall behind
+the code. A new or renamed module or public declaration makes a check fail until the script
+generates its page again. A public declaration without a docstring makes the manual build fail.
 
-The modules are grouped by layer, bottom first: a module may use the modules of its own layer and
-of the layers below it (the layer table is `scripts/layers.txt`; the
-{ref "arch-overview"}[Architecture overview] explains it). Each layer's page lists its modules with
-a one-line summary.
+The modules are in groups by layer, with the bottom layer first. A module can use the modules of
+its own layer and of the layers below it. The layer table is `scripts/layers.txt`, and the
+{ref "arch-overview"}[Architecture overview] explains it. The page of each layer lists its modules,
+each with a summary of one line.
 
 """
 for l in layers:

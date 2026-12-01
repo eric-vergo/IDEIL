@@ -18,22 +18,27 @@ tag := "key-reference"
 htmlSplit := .never
 %%%
 
-Every command key of IDEiL, generated from the table the editor dispatches keys with, so
-the tables cannot drift from the code. The *App* column shows the keys of IDEiL.app on macOS, as
-its menus and command palette show them; they are VS Code for Mac's default keys wherever IDEiL
-has the command, and a VS Code key whose command IDEiL does not have does nothing. The
-*Terminal* column shows the keys of the terminal editor `ideil`. A key marked
-(editor) works only while the text has the focus, (Explorer) only in the file tree; every other
-key works from any pane. Two keys separated by a space are a chord: press {kbd}[Cmd-K], release,
-then press the second key.
+This chapter lists each command key of IDEiL. A script generates it from the table that the
+editor uses to dispatch keys. Thus the tables cannot drift from the code. The *App* column shows
+the keys of IDEiL.app on macOS, as its menus and command palette show them. These are the default
+keys of VS Code for Mac wherever IDEiL has the command. A VS Code key whose command IDEiL does not
+have does nothing. The *Terminal* column shows the keys of the terminal editor `ideil`.
 
-Not in the tables: the keys of the text itself (arrows, Home and End, Page Up and Page Down, with
-Shift to select, and in the app {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys), in
-{ref "moving-selecting"}[Moving and Selecting]; the tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in
-the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the terminal, in {ref "tabs"}[Tabs]; inside the find
-bar, the quick pick and the other boxes the keys are explained
-with each of them. {menu}[Help ▸ Key Reference] shows this list
-inside IDEiL.
+A key marked (editor) works only while the text has the focus. A key marked (Explorer) works only
+in the file tree. All other keys work from all panes. Two keys with a space between them are a
+chord: press {kbd}[Cmd-K], release it, and then press the second key.
+
+These keys are not in the tables:
+
+* The keys of the text itself: arrows, Home and End, Page Up and Page Down, with Shift to select.
+  In the app, also {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys. See
+  {ref "moving-selecting"}[Moving and Selecting].
+* The tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the
+  terminal. See {ref "tabs"}[Tabs].
+* The keys in the find bar, the quick pick and the other boxes. The description of each box
+  explains its keys.
+
+{menu}[Help ▸ Key Reference] shows this list in IDEiL.
 
 # The Window
 %%%
