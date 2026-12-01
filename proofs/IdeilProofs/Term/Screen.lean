@@ -6,7 +6,7 @@ import Ideil.Term.Screen
 import IdeilProofs.Core.Invisible
 
 /-!
-# The characters in the cells of the terminal editor, and moved chrome
+# Terminal cells and moved chrome
 
 These are properties of `Ideil.Term.Screen`. The first function is `Ideil.Term.Screen.safeChar`. It
 gives the character that a cell of the terminal editor shows for any character of a buffer, a

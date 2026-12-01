@@ -44,7 +44,7 @@ Ideil.Core.Document	IdeilProofs.Core.SaveCheck	A save never writes over a file i
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
-Ideil.Core.Invisible	IdeilProofs.Term.Screen	The characters in the cells of the terminal editor, and moved chrome	safeChar_safe
+Ideil.Core.Invisible	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
 Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions of a document's lines	of_valid
 Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions of a document's lines	preFrom_spec
 Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions of a document's lines	sufFrom_spec
@@ -146,9 +146,9 @@ Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntr
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Term.ColorQuery	IdeilProofs.Term.ColorQuery	The color answers of the terminal	reply_color_bounds
-Ideil.Term.Screen	IdeilProofs.Term.Screen	The characters in the cells of the terminal editor, and moved chrome	safeChar_blank
-Ideil.Term.Screen	IdeilProofs.Term.Screen	The characters in the cells of the terminal editor, and moved chrome	safeChar_safe
-Ideil.Term.Screen	IdeilProofs.Term.Screen	The characters in the cells of the terminal editor, and moved chrome	translate_zero
+Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_blank
+Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
+Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
 Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns

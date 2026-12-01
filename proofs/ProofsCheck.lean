@@ -482,9 +482,9 @@ is about the definitions of Lean for the operations. The running app uses the C 
 the same operations in the runtime instead. For example, take the theorems about the cut of a line
 at a column (`Text.splitAtCol`) and about `String.extract`. They are about the model of Lean for
 those operations, not about the C code that runs. That the two agree is a promise of Lean, not a
-theorem here. The check on the real path is the differential editor test (`LeanTests/EditDiff.lean`). This
-test runs the editor through the compiled operations and compares each step with a model that uses
-lists of characters.
+theorem here. The check on the real path is the differential editor test
+(`LeanTests/EditDiff.lean`). This test runs the editor through the compiled operations and
+compares each step with a model that uses lists of characters.
 
 The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
 each run:
