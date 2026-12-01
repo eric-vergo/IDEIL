@@ -20,8 +20,8 @@ import Ideil.UI.Nav
 
 This module has these types:
 
-* `EngineUpdate`, the partial update of the UI from the engine bridge (the fields for one document,
-  the engine and check labels, build and blueprint data, navigation answers);
+* `EngineUpdate`, the partial update of the UI from the engine bridge. It has the fields for one
+  document, the engine and check labels, build and blueprint data, and navigation answers;
 * `EditorDoc`, one open tab (buffer, undo, the document on disk, scroll, diagnostics, goals,
   infoview and the engine results of the tab);
 * `EditorGroup`, the tabs of the editor group that does not have the focus.
@@ -146,15 +146,15 @@ structure EditorDoc where
   /-- The file behind the tab: its path, the name that is shown, if it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
-  /-- The render limit is off for this editor (a press on the `Show more` marker of a cut line, the
-  `stopRenderingLineAfter` of -1 of VS Code for that editor). A line longer than
+  /-- The render limit is off for this editor. A press on the `Show more` marker of a cut line sets
+  this (the `stopRenderingLineAfter` of -1 of VS Code). A line longer than
   `Ideil.Core.Text.renderLimit` is drawn fully as the horizontal scroll reaches each part of it
   (`LineMap.identityAll`). This stays for the life of the tab. -/
   renderAll : Bool := false
   /-- First buffer line shown in the editor area (0-based). -/
   scrollLine : Nat := 0
   /-- The part of the scroll position below `scrollLine`, in hundredths of a point. In the GUI with
-  pixel chrome, for text tabs, it is less than the cell height, and the first row is drawn this far
+  pixel chrome, for text tabs, it is less than the cell height. The first row is drawn this far
   above the top of the text area. It is always 0 in the terminal UI, which scrolls by lines. -/
   scrollSub : Nat := 0
   /-- First codepoint column shown in the editor area (0-based). -/
@@ -222,9 +222,9 @@ structure EditorDoc where
   codeActions : Option (Nat × Nat × Array UICodeAction) := none
   /-- The version tag of the text. Each change of the lines of the tab moves it, in the function
   that changes them (`EditorDoc.withText`). Such a change is an edit, undo, redo, a reload from the
-  disk, a restored recovery copy, or Replace in Files, for the active tab and each other tab. What
-  an engine says is said of one tag (`DocVerdict`), and it counts for the tab only when that is its
-  tag. -/
+  disk, a restored recovery copy, or Replace in Files. This applies to the active tab and each other
+  tab. What an engine says is said of one tag (`DocVerdict`), and it counts for the tab only when
+  that is its tag. -/
   editGen : Nat := 0
   /-- The records of the automatic code-action requests (debounce, in flight). -/
   caTrack : CodeActionTrack := {}
@@ -236,8 +236,8 @@ structure EditorDoc where
   symbolsGot : Option Nat := none
   /-- The disk mtime that the "changed on disk" notice was shown for (one time each). -/
   diskNoticed : Option (Nat × Nat) := none
-  /-- The last read of the file of the tab after it changed on disk failed, for this reason (not
-  UTF-8, too large, a folder in its place, and other reasons). The tab kept its text, which is not
+  /-- The last read of the file of the tab after it changed on disk failed, for this reason.
+  Examples are not UTF-8, too large, or a folder in its place. The tab kept its text, which is not
   the text of the file now. Thus the tab counts as modified, and a save asks before it overwrites
   the file. The value is `none` after the tab is loaded again, reverted or saved. A check mark of
   the saved file is not current when this is set. -/
@@ -270,14 +270,15 @@ structure EditorDoc where
   symbolsSyn : Bool := false
   /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
   symbolsSynAt : Option (Nat × Nat) := none
-  /-- The syntactic outline of a large file that a task computes now (`AppJob.leanOutline`): the
-  number of the job (`State.nextJob`, which its answer names), and when it was asked for (ms). -/
+  /-- The syntactic outline of a large file that a task computes now (`AppJob.leanOutline`). It has
+  the number of the job (`State.nextJob`, which its answer names), and when it was asked for (ms).
+  -/
   symbolsSynJob : Option (Nat × Nat) := none
-  /-- The catch-up of the lexer that a task computes now (`AppJob.lexAhead`): the number of the job
-  (`State.nextJob`, which its answer names), and when it was asked for (ms). -/
+  /-- The catch-up of the lexer that a task computes now (`AppJob.lexAhead`). It has the number of
+  the job (`State.nextJob`, which its answer names), and when it was asked for (ms). -/
   lexAhead? : Option (Nat × Nat) := none
   /-- The engine outline of a large file that a task merges now with the syntactic outline
-  (`AppJob.outlineMerge`): the number of the job (`State.nextJob`, which its answer names). -/
+  (`AppJob.outlineMerge`). It is the number of the job (`State.nextJob`, which its answer names). -/
   outlineMerge? : Option Nat := none
   /-- The symbols around the cursor (`enclosingSyms`) and the index of the innermost one into
   `symbols` (`currentSymIdx?`), for (cursor, a fingerprint of `symbols`). `prepareFrame` refreshes
@@ -296,17 +297,17 @@ deriving Inhabited
 
 /-- `d` with the text `b`: the one way that the lines of an open tab change. The version tag moves
 with them (`editGen`). Thus nothing said of the earlier text (a check, code actions, an outline) is
-read as said of this text, whichever caller changed it, and if the tab is shown or not. A change of
-only the cursor assigns `buf` directly. -/
+read as said of this text. This is true whichever caller changed it, and if the tab is shown or not.
+A change of only the cursor assigns `buf` directly. -/
 def EditorDoc.withText (d : EditorDoc) (b : Buffer) : EditorDoc :=
   { d with buf := b, editGen := d.editGen + 1 }
 
 /-- `d` pointed again at the file `path` (shown as `displayName`). This is the one way that an open
-tab comes to name a different file: the rename in the Explorer of its file or of a folder above it,
-or the first save of an untitled tab.
+tab comes to name a different file. Examples are the rename in the Explorer of its file or of a
+folder above it, and the first save of an untitled tab.
 
 What an engine said of the file under its old name is not said of this one. The row of the board is
-under the old path, so the tab has no verdict (`State.verdictOf`) until an engine reports on the
+under the old path. Thus the tab has no verdict (`State.verdictOf`) until an engine reports on the
 file under its new name. The declaration statuses also go, so no mark, tick or dash of the engine of
 the old name stays. The text and its version tag do not change. -/
 def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
@@ -314,9 +315,9 @@ def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : S
   { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 
-/-- Verdict `v` (what the board says of this tab, `State.verdictOf`) holds the statement of a
-running engine that it finished the text of this tab as it is now (`DocVerdict.finishedAt` for
-`editGen`). There is also no line of a check in progress. -/
+/-- Verdict `v` (what the board says of this tab, `State.verdictOf`) holds a statement of a running
+engine. The engine stated that it finished the text of this tab as it is now
+(`DocVerdict.finishedAt` for `editGen`). There is also no line of a check in progress. -/
 def EditorDoc.checked (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.finishedAt d.editGen
 
@@ -333,14 +334,14 @@ def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
 
 /-- The acceptance by the re-check of what it judged can be shown for this tab under verdict `v`.
 This is the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now, with no
-line of a check in progress. It is behind the tick next to a declaration (`EditorDoc.declKernel`),
-and behind the words and counts of a file that the re-check judged in part (`TabCheck.partlyJudged`,
-the check item of the bar). `recheckAccepted` implies it. -/
+line of a check in progress. It is behind the tick next to a declaration (`EditorDoc.declKernel`).
+It is also behind the words and counts of a file that the re-check judged in part
+(`TabCheck.partlyJudged`, the check item of the bar). `recheckAccepted` implies it. -/
 def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
 
 /-- The declaration statuses of the tab are those of the engine run that verdict `v` names
-(`UIDeclStatuses.run?` against `DocVerdict.run`, both known), and of the text as it is now
+(`UIDeclStatuses.run?` against `DocVerdict.run`, both known). They are also of the text as it is now
 (`UIDeclStatuses.gen?`). -/
 def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
   match d.declStatus, v.run with
@@ -372,10 +373,10 @@ def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : U
     else if !x.constants.isEmpty then .verified
     else .notRun
 
-/-- A tab with no file behind it. This is the `untitled-N.lean` of File > New File (`untitled`), or
-the placeholder `untitled.lean` left when the last tab closes (the default `EditorDoc`, never loaded
-from disk). Such a tab has no directory. It is not resolved against the cwd of the process
-(breadcrumbs, the pick start), and the workspace rule leaves it writable. -/
+/-- A tab with no file behind it. This is the `untitled-N.lean` of File > New File (`untitled`). It
+can also be the placeholder `untitled.lean` left when the last tab closes (the default `EditorDoc`,
+never loaded from disk). Such a tab has no directory. It is not resolved against the cwd of the
+process (breadcrumbs, the pick start), and the workspace rule leaves it writable. -/
 def EditorDoc.isUntitled (d : EditorDoc) : Bool :=
   d.untitled || (d.kind == .text && !d.doc.existed && d.doc.path.toString == "untitled.lean")
 

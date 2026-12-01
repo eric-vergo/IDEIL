@@ -24,9 +24,9 @@ This is the bottom of the `State` modules: it uses none of the others.
 ## Implementation notes
 
 The docstring of a job names its answer, the `AppMsg` that the shell sends back. "Synchronous" means
-that the shell does the work before it runs the next command (small files that must be written
-before a quit, native dialogs). Each other job runs in a task, and `drainJobs` gives its answer to
-the reducer on a later tick.
+that the shell does the work before it runs the next command. Examples are small files that must be
+written before a quit, and native dialogs. Each other job runs in a task, and `drainJobs` gives its
+answer to the reducer on a later tick.
 -/
 
 namespace Ideil.UI
@@ -52,8 +52,8 @@ inductive AppJob where
   /-- Writes the UI config, `~/.config/ideil/config` (synchronous, answer: `AppMsg.configSaved`). -/
   | saveConfig (cfg : UIConfig)
   /-- Starts the shell `id` of the terminal panel in `cwd` on a `cols × rows` pty, and closes the
-  shell that runs (answer: `AppMsg.ptySpawned`, then `ptyOutput` / `ptyExited` from
-  `App.drainTerminal`). -/
+  shell that runs. The answer is `AppMsg.ptySpawned`, then `ptyOutput` / `ptyExited` from
+  `App.drainTerminal`. -/
   | spawnShell (id : Nat) (cwd : System.FilePath) (cols rows : Nat)
   /-- Writes `bytes` to the pty of shell `id`. There is no answer, and the job is ignored when `id`
   is not the running shell. -/
@@ -228,7 +228,7 @@ inductive AppJob where
   | autoBlueprint (root : System.FilePath)
   -- Blueprint: Create from Code (`Ideil/UI/RunScaffold.lean`)
   /-- Writes a Verso blueprint for the Lake project at `root` into the new folder `folder?`
-  (`blueprint` when `none`), from the data of its generated site (`Project.Scaffold.create`). It
+  (`blueprint` when `none`). The data comes from its generated site (`Project.Scaffold.create`). It
   never writes into a folder that exists, and it is refused in restricted mode. The answer is
   `AppMsg.scaffoldDone`, or `AppMsg.scaffoldAsk` when the folder exists. -/
   | scaffold (root : System.FilePath) (folder? : Option String)
@@ -251,8 +251,8 @@ inductive AppJob where
   `AppMsg.codeSiteDone` of the generation, which says that it was canceled. -/
   | codeSiteCancel (root : System.FilePath)
   /-- If the project at `root` has a Verso blueprint, and if its generated site exists and is up to
-  date (`Project.CodeSite.check`, which reads only the hash files of the build, answer:
-  `AppMsg.codeSiteChecked`). -/
+  date (answer: `AppMsg.codeSiteChecked`). `Project.CodeSite.check` reads only the hash files of the
+  build. -/
   | codeSiteCheck (root : System.FilePath)
   /-- Serves the generated site `dir` of the project at `root` in process (`Project.Serve`, answer:
   `AppMsg.siteServed`). The subject of workspace trust is `root`, not the cache folder. -/
@@ -284,8 +284,9 @@ inductive AppJob where
       (contrast? : Option ThemeRules.Contrast)
   /-- The work of the edit `edit` of the designer on `recipe`, off the main thread
   (`ThemeEditor.work`, answer: `AppMsg.themeWork`, made for `key`). The edit is a mode switch, the
-  other mode generated, the macOS appearance followed with the system light when `light?` says so,
-  or a contrast level. The work generates the other mode and derives the full theme that is shown.
+  other mode generated, or a contrast level. It can also follow the macOS appearance, with the
+  system light when `light?` says so. The work generates the other mode and derives the full theme
+  that is shown.
   -/
   | themeWork (recipe : ThemeRecipe) (edit : ThemeRecipe.Edit) (light? : Option Bool)
       (key : UInt64)
@@ -334,14 +335,14 @@ inductive AppJob where
   (answer: `AppMsg.lexAhead`). -/
   | lexAhead (path : System.FilePath) (seed : LexAhead.Seed)
   /-- The engine outline `eng` of a large file merged with its syntactic outline
-  (`Outline.engineMerge`), for text version `gen` of the tab of `path`, in a task as job `job`
-  (`State.nextJob`, answer: `AppMsg.outlineMerge`). The syntactic outline is the scan of `lines`,
-  unless `syn?` is the shown outline for this text. `current` means that the answer is for this
-  text. -/
+  (`Outline.engineMerge`), for text version `gen` of the tab of `path`. It runs in a task as job
+  `job` (`State.nextJob`, answer: `AppMsg.outlineMerge`). The syntactic outline is the scan of
+  `lines`, unless `syn?` is the shown outline for this text. `current` means that the answer is for
+  this text. -/
   | outlineMerge (path : System.FilePath) (gen job : Nat) (eng : Array UISymbol)
       (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
   /-- Line `line` of `path`, read from the disk, to change UTF-16 column `col` of a workspace symbol
-  into a codepoint column (answer: `AppMsg.symbolTarget`, with `readOnly` passed on). -/
+  into a codepoint column. The answer is `AppMsg.symbolTarget`, with `readOnly` passed on. -/
   | symbolAt (path : System.FilePath) (line col : Nat) (readOnly : Bool)
 deriving Repr, BEq, Inhabited
 

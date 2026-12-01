@@ -149,9 +149,9 @@ structure SiteState where
   /-- The bundled books served with the manual, by their path below `docsUrl?` (`reference`). Only
   their pages can put code into the Scratchpad (`WebSource.book`). -/
   docsBooks : List String := []
-  /-- What each served blueprint site (a written blueprint, a site generated from code) says of its
-  marks, by its URL, most recent first (eight at most). It is read from the record of the site
-  itself when the site was served (`AppMsg.siteServed`). -/
+  /-- What each served blueprint site says of its marks, by its URL, most recent first (eight at
+  most). A site is a written blueprint or a site generated from code. It is read from the record of
+  the site itself when the site was served (`AppMsg.siteServed`). -/
   marks : List (String × SiteMarks) := []
 deriving Repr, BEq, Inhabited
 
@@ -310,7 +310,7 @@ structure State where
   /-- First row of the key reference (`Mode.help`) shown. -/
   helpScroll : Nat := 0
   /-- (GUI) The points of the first shown row of the key reference that the wheel scrolled out above
-  its list (below the 22 points of a row). The pixel page scrolls by points, as the Keyboard
+  its list. This is below the 22 points of a row. The pixel page scrolls by points, as the Keyboard
   Shortcuts list of VS Code does. It is 0 in the terminal and after a key. -/
   helpSub : Nat := 0
   -- Find bar, panel tabs, diagnostics navigation, back and forward
@@ -404,8 +404,8 @@ structure State where
   /-- The error lens (the first line of the most severe diagnostic of a line, after its text).
   `IDEIL_ERROR_LENS=off` starts with it off, and "View: Toggle Error Lens" toggles it. -/
   errorLens : Bool := true
-  /-- Where the box of the pending goal hover of the infoview hangs: the infoview row (as `render`
-  indexes it) and the cell column in the pane. -/
+  /-- Where the box of the pending goal hover of the infoview hangs. This is the infoview row (as
+  `render` indexes it) and the cell column in the pane. -/
   goalHoverAnchor? : Option (Nat × Nat) := none
   /-- Git marks (`Ideil/UI/Git.lean`, reducer `RunGit.lean`). -/
   git : GitState := {}
@@ -436,7 +436,7 @@ structure State where
   /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on the Explorer row of this file opened it. When the file arrives, the keyboard
-  focus stays in the tree (as in VS Code), so F2 renames the file and the arrows move in the tree.
+  focus stays in the tree (as in VS Code). Thus F2 renames the file and the arrows move in the tree.
   -/
   treeFocusFor : Option System.FilePath := none
   /-- Explorer deletes go to the Trash (`Project.Tree.trashAvailable`). -/
@@ -544,8 +544,9 @@ structure State where
   symbol. -/
   outlineScroll? : Option Nat := none
   /-- (GUI) The points of the first symbol row of the OUTLINE section that the wheel scrolled out
-  above its rows (below the 22 points of a row), when `outlineScroll?` is set. The Outline view of
-  VS Code scrolls by pixels. It is read through `Chrome.outlineSub`, and it is 0 in the terminal. -/
+  above its rows. This is below the 22 points of a row, when `outlineScroll?` is set. The Outline
+  view of VS Code scrolls by pixels. It is read through `Chrome.outlineSub`, and it is 0 in the
+  terminal. -/
   outlineSub : Nat := 0
   /-- The tree operation whose name prompt is open (`treeOpAccept` reads it). -/
   treeOp? : Option TreeOp := none
@@ -595,7 +596,7 @@ structure State where
   paneCell : Nat × Nat := (0, 0)
   /-- Pixel chrome: the automatic height of the panel in points, as the first panel size of VS Code.
   It is a third of the height of the window, taken one time at the first layout with a window
-  geometry (`syncPanePts`), and kept when the window changes. The value 0 means not taken yet. A
+  geometry (`syncPanePts`). It is kept when the window changes. The value 0 means not taken yet. A
   height set by hand (`panelRows`) replaces it. It is not saved. -/
   panelAutoPt : Nat := 0
   /-- A sash drag of the pixel chrome that is in progress (the border of the side bar, the infoview,
@@ -611,8 +612,8 @@ structure State where
   stopped to show (`State.nowMs` clock). They are dropped when the fade ends. -/
   sliderFades : Array (Layout.ScrollPane × Nat) := #[]
   /-- The scrollbar thumb of the tab strip is dragged (that of the GUI shell, `PxTabs.thumbDrag`).
-  It has the strip (0 for the focused group, 1 for the other group), and the x of the pointer and
-  the offset of the strip at the press. -/
+  It has the strip (0 for the focused group, 1 for the other group). It also has the x of the
+  pointer and the offset of the strip at the press. -/
   tabThumbDrag? : Option (Nat × Nat × Nat) := none
   /-- A scrollbar of a tab strip that fades out (the 800 ms `fade` of VS Code): the strip, and when
   the pointer left it. -/
@@ -666,9 +667,9 @@ structure State where
   (`Welcome.top`). It is kept when that item stays selected or the selected row is in view. `none`
   means that the page follows the selection. -/
   welcomeTop? : Option (Nat × Nat) := none
-  /-- (GUI) The points of the first shown row of the Welcome page that the wheel scrolled out (below
-  the height of the row, `Welcome.advancePt`), when `welcomeTop?` is the first row of the page
-  (`Welcome.subShown`). -/
+  /-- (GUI) The points of the first shown row of the Welcome page that the wheel scrolled out
+  (`Welcome.subShown`). This is below the height of the row (`Welcome.advancePt`), when
+  `welcomeTop?` is the first row of the page. -/
   welcomeSub : Nat := 0
   /-- The visibility of the status bar that the start of the app began with (`State.withStatusBar`).
   The UI config writes `statusBarVisible` after the bar is toggled away from it. -/

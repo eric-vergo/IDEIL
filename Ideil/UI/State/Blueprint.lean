@@ -7,8 +7,8 @@ import Ideil.UI.BlueprintFresh
 /-!
 # Blueprint mirror
 
-What the UI knows about the Verso blueprint of the workspace: `BlueprintUpdate` (the partial update
-of the engine bridge, carried in `EngineUpdate.blueprint`) and `BlueprintState` with `apply` and
+What the UI knows about the Verso blueprint of the workspace. This is `BlueprintUpdate`, the partial
+update of the engine bridge in `EngineUpdate.blueprint`, and `BlueprintState` with `apply` and
 `port?`. The bridge builds, serves and polls. The reducer only reads and updates this mirror.
 -/
 

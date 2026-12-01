@@ -93,7 +93,7 @@ structure UICodeAction where
   /-- Why the action cannot be applied. `edits` is then empty. -/
   unavailable? : Option String := none
   /-- `Try exact? here`: when the user chooses it, it asks the engine for the code actions at this
-  position (where the engine runs `exact?`), and it does not apply an edit. -/
+  position. The engine runs `exact?` there. No edit is applied. -/
   runAt? : Option Pos := none
 deriving Repr, BEq, Inhabited
 

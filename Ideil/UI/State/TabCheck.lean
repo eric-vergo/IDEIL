@@ -9,19 +9,18 @@ import Ideil.UI.State.Groups
 
 What a Lean tab says about the check of its file when the status bar is hidden
 (`LayoutPrefs.statusBar` off). Then the engine and check items of the status bar and the problem
-counts are not on screen, so each tab of a Lean file carries them. A read-only file carries a lock,
-where the bar said `[read-only]`. This follows the problem decorations of VS Code on tabs: the label
-in the error or warning color and the count after it (`workbench.editor.decorations.colors` and
-`.badges`). The states for which VS Code has no item show as one codicon in the same place. These
-states are: checking, the verdict of the re-check pending, rejected or not given, checked, stopped,
-and restricted.
+counts are not on screen. Thus each tab of a Lean file carries them. A read-only file carries a
+lock, where the bar said `[read-only]`. This follows the problem decorations of VS Code on tabs
+(`workbench.editor.decorations.colors` and `.badges`). The label is in the error or warning color,
+and the count follows it. The states for which VS Code has no item show as one codicon in the same
+place. These states are: checking, the verdict of the re-check pending, rejected or not given,
+checked, stopped, and restricted.
 
 A tab never shows a positive mark for something that the status bar would have qualified. It also
 never shows one for a version of its text or a set of imports that the engine did not report on.
 There is one positive state, and one state that only reports the absence of bad news. They have
 different shapes. **Only the followed tab** (the active tab of the focused editor group,
-`State.follows`) can have either, because its engine is the engine that the bridge reads on each
-poll.
+`State.follows`) can have either. Its engine is the engine that the bridge reads on each poll.
 
 * `passed route` (the double tick). The kernel of Lean also checked the declarations when the file
   was elaborated, but IDEiL takes no mark from that. For this state, all of these are true:
@@ -34,30 +33,30 @@ poll.
 * `elaborated why` (a dash, never a tick): the same statement of the engine, and no acceptance by
   con-leche of this text. `why` is unsaved changes, the re-check switched off, no checker on this
   route, not run yet, or the text changed after the re-check. This state claims that the elaborator
-  of Lean reported no errors or warnings, and nothing else. It gives no kernel verdict, because a
+  of Lean reported no errors or warnings, and nothing else. It gives no kernel verdict. A
   `set_option debug.skipKernelTC` in the file keeps a declaration from the kernel of Lean, and IDEiL
   does not know, for each declaration, if the kernel saw it. Its words never say kernel, accepted,
   verified or proved.
 
-* `seen` (a dim dot, never a tick): a tab that is not the followed tab, whose engine finished its
-  text without errors or warnings when the tab was last followed. It claims nothing of the present:
-  IDEiL checks such a tab again when it is shown.
+* `seen` (a dim dot, never a tick): a tab that is not followed now. Its engine finished its text
+  without errors or warnings when the tab was last followed. It claims nothing of the present: IDEiL
+  checks such a tab again when it is shown.
 
 `State.tabCheck?` derives the state of each tab, each time it is drawn, from what the engines say
 now. It uses the row of the board for the path and identity of the tab (`State.verdictOf`). The row
-gives the engine and re-check items as data, never the text of the labels, each with the text
+gives the engine and re-check items as data, never the text of the labels. Each item has the text
 generation that it was said of. `State.tabCheck?` compares this with the text generation and saved
 state of the tab itself. It also uses the diagnostics, the progress line and the re-check verdicts
 of the declarations of the tab (`UIDeclStatus.kernel`).
 
 No tab keeps a verdict. A tab given a different path, a tab opened again, and a second tab of one
-file have no row of their own, and so no positive state. These rules apply:
+file have no row of their own. Thus they have no positive state. These rules apply:
 
-* A tab whose text changed after the statement of the engine is `checking` when it is the active tab
-  (its engine has the new text), and `outdated` else.
+* A tab whose text changed after the statement of the engine is `checking` when it is the active
+  tab, because its engine has the new text. Else it is `outdated`.
 * A tab behind which no statement of a running engine stands is `unconfirmed`. For example, a build
-  product that it imported changed, the toolchain or lakefile of its project changed, its engine is
-  gone or began a different run, or its second check had not ended when it was hidden.
+  product that it imported changed, or the toolchain or lakefile of its project changed. Its engine
+  can also be gone or in a different run, or its second check had not ended when it was hidden.
 * A tab that no engine ever reported on shows only the errors or warnings that its diagnostics name,
   else nothing.
 
@@ -112,7 +111,7 @@ inductive TabCheck where
   /-- No errors or warnings reported by Lean's elaborator, and no second checker has checked this
   version (`why`). It reports the absence of bad news: not a positive state, and not a tick. -/
   | elaborated (why : String)
-  /-- Accepted by con-leche. There are no errors or warnings, the file is saved, and this version
+  /-- Accepted by con-leche. There are no errors or warnings, and the file is saved. This version
   was re-checked and accepted with all that it uses (`route`: the words for the re-check). The file
   holds nothing that the re-check does not judge. -/
   | passed (route : String)
@@ -127,8 +126,8 @@ inductive TabCheck where
   /-- Elaborated without the settings of the project (`why`: Lake gave no answer for the file), with
   no error found that way. This is not the verdict of the project, and never a positive state. -/
   | noProject (why : String)
-  /-- A tab that is not the followed tab, whose engine finished this text without errors or warnings
-  when the tab was last the followed tab (`EngineRun.seen`). Nothing confirms it now. It is not a
+  /-- A tab that is not followed now (`EngineRun.seen`). Its engine finished this text without
+  errors or warnings when the tab was last the followed tab. Nothing confirms it now. It is not a
   positive state, never a tick and never the success color, whatever a second checker said then. -/
   | seen
 deriving Repr, BEq, Inhabited
@@ -278,8 +277,8 @@ def declKernel (d? : Option UIDeclStatuses) : Nat × Bool :=
     | .pending => (n, true)
     | _ => (n, p)
 
-/-- What the re-check said of the current version, as the tab knows it: rejected (with the reason),
-still to come, the reason that it gave no verdict, an acceptance, or why there is none. -/
+/-- What the re-check said of the current version, as the tab knows it. This is rejected (with the
+reason), still to come, the reason that it gave no verdict, an acceptance, or why there is none. -/
 structure KernelSays where
   /-- Why the re-check rejected the file, when it did. -/
   rejected? : Option String := none
@@ -290,17 +289,18 @@ structure KernelSays where
   /-- The words for con-leche's acceptance of this version of the text, when it accepted it and
   the buffer is saved. -/
   accepted? : Option String := none
-  /-- The acceptance by con-leche of what it judged of this version of a saved buffer whose file
-  holds items that it does not judge: the declarations of the file judged in full, and those items.
+  /-- The acceptance by con-leche of what it judged of this version of a saved buffer. The file
+  holds items that it does not judge. The value has the declarations of the file judged in full, and
+  those items.
   -/
   acceptedExcept? : Option (Nat × Array UnjudgedItem) := none
   /-- Why this version has no acceptance. -/
   weak : String := ""
 
 /-- **What a tab shows for a file with items that the re-check does not judge**, whose judged part
-con-leche accepted (`decls` declarations in full; `items`: what it left out). The one function that
-decides it is `TabCheck.partlyJudged`: a neutral mark (`K∅`, the codicon `eye-closed`, dim) and the
-counts, never the double tick. -/
+con-leche accepted. `decls` is the declarations in full, and `items` is what it left out. The one
+function that decides it is `TabCheck.partlyJudged`: a neutral mark (`K∅`, the codicon `eye-closed`,
+dim) and the counts, never the double tick. -/
 def partlyJudgedTab (decls : Nat) (items : Array UnjudgedItem) : TabCheck :=
   .partlyJudged decls items
 
@@ -372,8 +372,8 @@ different place. -/
 def notKeptWhy : String := "no engine is kept for it under its present name"
 
 /-- The check state of the tab of document `i`. The value is `none` when the file is not a Lean file
-that the engine checks, or when nothing is known yet and its diagnostics name no problem. A
-read-only text file of any language is `readOnly`.
+that the engine checks. It is also `none` when nothing is known yet and its diagnostics name no
+problem. A read-only text file of any language is `readOnly`.
 
 The state is derived now from what the engines say of that tab (`State.verdictOf`: the row of the
 board for its path and identity). It uses these items:
@@ -445,8 +445,8 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
 
 /-- How many open Lean files (in the two editor groups) have no statement of a finished check of
 their current text. For such a file, the engine item of its verdict (`verdictOf`) is not `ready` at
-its `EditorDoc.editGen`: restricted, stopped, checking, the engine off, changed after, or never
-reported. Or the check of the file still runs. The time is linear in the number of tabs. -/
+its `EditorDoc.editGen`. It is restricted, stopped, checking, the engine off, changed after, or
+never reported. Or the check of the file still runs. The time is linear in the number of tabs. -/
 def uncheckedOpen (s : State) : Nat :=
   s.allDocs.foldl (init := 0) fun n d =>
     if d.kind != .text || d.readOnly || !d.lang.hasEngine then n

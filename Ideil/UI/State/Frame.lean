@@ -101,8 +101,8 @@ def enclosingIdx (ss : Array UISymbol) (p : Pos) : Array Nat := Id.run do
 def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol :=
   (enclosingIdx ss p).map (ss[·]!)
 
-/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`: the symbols around
-the cursor and the index of the innermost one. -/
+/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`. It has the symbols
+around the cursor and the index of the innermost one. -/
 def encEntry (ss : Array UISymbol) (fp : UInt64) (p : Pos) :
     Pos × UInt64 × Array UISymbol × Option Nat :=
   let ix := enclosingIdx ss p
@@ -197,7 +197,7 @@ def prepareFrameGroup (s : State) : State :=
 /-- The scan of bidirectional and invisible characters of each text tab, brought up to its text.
 Only lines that changed after the last frame are read again. A tab whose scan describes its same
 lines is not read (one pointer comparison: `Invisible.Scan.update` keeps the lines that it was
-brought to). Thus a tab that was loaded again from the disk when a different tab was shown is
+brought to). A tab can be loaded again from the disk when a different tab is shown. Such a tab is
 compared one time, in the first frame after the reload. It is not compared on each tick until it is
 shown. -/
 def refreshInvisible (s : State) : State :=
@@ -247,8 +247,8 @@ def texEnsureRows (s : State) (spans : Array (Array (Nat × Nat × SpanRef)))
 * those of the editor, from the first row on screen to the rows after the text area, line by line.
   Thus the block rows that the display formulas of a line take are known before the rows below it
   are counted;
-* those of a Markdown preview: all of them one time after each render (unless it has more than half
-  of `texKeep`), and those of its rows on screen in each frame (`texEnsureRows`). The second covers
+* those of a Markdown preview: all of them one time after each render, unless it has more than half
+  of `texKeep`. Also those of its rows on screen in each frame (`texEnsureRows`). The second covers
   the time after the cache started again, and a preview of more formulas.
 
 The work is the lines on screen, whatever the length of the document. Past `texKeep` formulas, the

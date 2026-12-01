@@ -96,9 +96,9 @@ followed. When that group is drawn as its own group (`drawingOther`), no tab is 
 def follows (s : State) (d : EditorDoc) : Bool :=
   !s.drawingOther && d.uid != 0 && d.uid == s.cur.uid
 
-/-- What the engines say of tab `d` now. This is the verdict of the row of the board for the path by
-which `d` names its file, when that row is of this same tab (`Board.find?`). Else it is nothing (the
-empty verdict).
+/-- What the engines say of tab `d` now. This is the verdict of the row of the board for the path of
+the file of `d`. The row must be of this same tab (`Board.find?`). Else it is nothing (the empty
+verdict).
 
 **Only the followed tab reads `ready`** (`follows`). For each other tab, hidden or shown in the
 other editor group, a row that says `ready` reads `seen` (`DocVerdict.notFollowed`). Thus the rule
@@ -109,7 +109,7 @@ def verdictOf (s : State) (d : EditorDoc) : DocVerdict :=
   if s.follows d then v else v.notFollowed
 
 /-- When no tab of the focused group satisfies `p` and a tab of the other group does, focuses that
-group with that tab active (the same file is never open in the two groups). -/
+group with that tab active. The same file is never open in the two groups. -/
 def toGroupWith (s : State) (p : EditorDoc → Bool) : State × Array Cmd :=
   if s.docs.any p then (s, #[]) else
   match s.other? with
@@ -128,8 +128,8 @@ def dropFocusedGroup (s : State) : State :=
   | some g => { s with docs := g.docs, active := min g.active (g.docs.size - 1), other? := none,
                        activeGroup := 0, splitDropHover := false }
 
-/-- How the inactive group is drawn: through the real draw functions on the swapped state, with
-nothing that looks focused (no current-line background, no popups, no drag). -/
+/-- How the inactive group is drawn: through the real draw functions on the swapped state. Nothing
+looks focused (no current-line background, no popups, no drag). -/
 def inactiveLook (s : State) : State :=
   let s := s.swapped
   { s with theme := { s.theme with currentLineBg := .default }, focus := .sidebar, hover? := none,

@@ -39,7 +39,7 @@ open Ideil.Core
 
 namespace State
 
-/-- The math preview applies to the active tab: the setting is on, and the tab is a text tab of a
+/-- The math preview applies to the active tab. The setting is on, and the tab is a text tab of a
 language with math (Lean, Markdown). -/
 def mathActive (s : State) : Bool :=
   s.mathPreview && s.cur.kind == .text && Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang != .none
@@ -127,7 +127,7 @@ def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool
 
 /-- How span `sp` is drawn in the GUI: the layout of LeAnTeX and the em (hundredths of a point) that
 it is drawn at. The value is `none` (the approximation, or the source) for a formula that LeAnTeX
-rejects, and for an inline formula too tall for its row at 1× (`mathTooTall`). -/
+rejects. It is also `none` for an inline formula too tall for its row at 1× (`mathTooTall`). -/
 def mathShown? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option (TexMath.Laid × Nat) := do
   let l ← s.texDrawn? sp.tex sp.display
   if s.mathTooTall sp ((l.extent s.mathEm + 99) / 100) then none
@@ -142,9 +142,9 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
 def cellsOfPt100 (w cellW : Nat) : Nat := max 1 ((w + cellW - 1) / max cellW 1)
 
 /-- The most rows that a formula takes. This applies to the block rows of a display formula in the
-editor, and to the rows of a formula in a pane (the Markdown preview, the infoview). A taller
-formula is cut at this limit (`cutRows`), as a wide formula is cut at the pane. Thus the rows of a
-pane stay bounded, whatever the height of a formula. -/
+editor. It also applies to the rows of a formula in a pane (the Markdown preview, the infoview). A
+taller formula is cut at this limit (`cutRows`), as a wide formula is cut at the pane. Thus the rows
+of a pane stay bounded, whatever the height of a formula. -/
 def mathRowsMax : Nat := 200
 
 /-- `clip` (cells) cut to the rows `[y, y + h)`: what a formula taller than its rows is drawn
@@ -273,8 +273,8 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
         | none => pure ()
   return scr
 
-/-- `scr` with the display formulas of a pane of cells whose head row is above its first shown row,
-but whose block reaches into the view. These are the rows `first - k` for `k` from 1 to
+/-- `scr` with some display formulas of a pane of cells. Their head row is above the first shown
+row, but their block reaches into the view. These are the rows `first - k` for `k` from 1 to
 `mathRowsMax - 1`, not below row `lowest` (the rows of the pane itself start there). Each row is
 drawn by `mathOverRow` with `above := k` and its spans `spansAt` (the spans of the pane by row). The
 first shown row is on screen row `y`, and the rows are cut at `clip`.
@@ -305,7 +305,7 @@ def texWants (s : State) (scr : Ideil.Term.Screen) : Array (String × Char) :=
       else (out.push k, seen.insert k)).1
 
 /-- `s` with the advances `got` measured (`texAdv`). The formulas laid out without one of them are
-laid out again: they are dropped from `texCache`, and the layouts of the panes and of the hover
+laid out again. They are dropped from `texCache`, and the layouts of the panes and of the hover
 follow `mathGen`. The caller prepares the frame again. -/
 def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : State :=
   if got.isEmpty then s else

@@ -144,7 +144,7 @@ def shortOf? (s : State) (m : String) : Option String :=
 def recentMax : Nat := 6
 
 /-- `s` with its message added to `recentMessages`, when the message is not empty and not the newest
-of them (`update` calls this function after each event). Notifications: Show Recent Messages shows
+of them. `update` calls this function after each event. Notifications: Show Recent Messages shows
 these messages after the message line was cleared or replaced. This includes a message that was
 replaced immediately. -/
 def noteRecentMessage (s : State) : State :=

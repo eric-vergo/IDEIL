@@ -52,9 +52,9 @@ def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false)
 
 /-! ### The pixel tab strip's widths (`Ideil/UI/PxTabs.lean` draws it) -/
 
-/-- The tab of VS Code (connected tabs, `sizing-fit`, measured on the reference capture): padding 8,
-the file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), and the actions slot 28.
-This is the left padding, in points. -/
+/-- The tab of VS Code (connected tabs, `sizing-fit`, measured on the reference capture). It has
+padding 8, the file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), and the actions
+slot 28. This is the left padding, in points. -/
 def pxTabPadL : Nat := 8
 /-- The file icon's width in a pixel tab, in points. -/
 def pxTabIcon : Nat := 16
@@ -80,7 +80,7 @@ def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
     min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
 
 /-- The room that a pixel tab keeps for its check state (`TabCheck`) after the label, when tabs show
-it: 6 points and a 16-point codicon, or a count up to `99+`. -/
+it. It is 6 points and a 16-point codicon, or a count up to `99+`. -/
 def pxTabCheckW : Nat := 26
 
 /-- The width in points of the pixel tab of document `i`. It is `pxTabWidth`, plus `pxTabCheckW` for
@@ -115,8 +115,8 @@ def pxTabRoom (g : PxGeom) (w : Nat) : Nat :=
   w * g.cellW / 100 - min (w * g.cellW / 100) pxGroupActionsW
 
 /-- The scroll (points) of the pixel strip in a room `room` wide. It is the stored offset when the
-active tab is the tab that it was set for (the user scrolled, and it is possible that the active tab
-is out of view). Else it is the least change of the offset that shows the full active tab (VS Code
+active tab is the tab that it was set for. The user scrolled, and it is possible that the active tab
+is out of view. Else it is the least change of the offset that shows the full active tab (VS Code
 reveals the active tab). It is clamped to the overflow of the strip. -/
 def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
   let ws := s.pxTabWs
@@ -131,9 +131,9 @@ def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
     else if x + w > off + room then off := x + w - min (x + w) room
   return min off (total - room)
 
-/-- What the tab bar shows in `w` cells: if tabs are hidden on the left (`‹`) and on the right
-(`›`), and the visible tabs as (index, x offset, label). The bar scrolls so that the active tab is
-always on it. Each marker takes one cell. -/
+/-- What the tab bar shows in `w` cells. It tells if tabs are hidden on the left (`‹`) and on the
+right (`›`). It gives the visible tabs as (index, x offset, label). The bar scrolls so that the
+active tab is always on it. Each marker takes one cell. -/
 def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
   let labels := (List.range s.docs.size).toArray.map fun i =>
     (s.docs.getD i default).tabLabel s.prefs.chrome.tabClose

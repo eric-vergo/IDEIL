@@ -40,9 +40,9 @@ def invisibleMessage (f : Ideil.Core.Invisible.Found) : String :=
   s!"{what} (first: {Ideil.Core.Invisible.describe f.first}): the text may read differently \
     from what Lean reads"
 
-/-- Problems: the diagnostics of each open document, in tab order. When the text of a document holds
-bidirectional or invisible characters (as of the last `prepareFrame`), there is also one warning at
-the first of them, by position. Then come the build entries about files that are not open. -/
+/-- Problems: the diagnostics of each open document, in tab order. A document can hold bidirectional
+or invisible characters (as of the last `prepareFrame`). Then there is also one warning at the first
+of them, by position. Then come the build entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
   -- both groups' tabs
