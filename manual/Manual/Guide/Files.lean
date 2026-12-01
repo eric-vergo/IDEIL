@@ -433,9 +433,9 @@ modification time, size and place on the disk. These cases are possible:
 
 * If the name of the first save of a new file is taken, IDEiL asks a question. VS Code and the
   macOS save panel ask the same question: "“made.lean” already exists. Do you want to replace
-  it?". The dialog has {menu}[Replace] and {menu}[Cancel], with Cancel selected. Cancel writes nothing, and the tab
-  stays untitled. Replace writes there, and the tab takes the name. IDEiL has no native save
-  panel. This question is its own, in the window and in the terminal.
+  it?". The dialog has {menu}[Replace] and {menu}[Cancel], with Cancel selected. Cancel writes
+  nothing, and the tab stays untitled. Replace writes there, and the tab takes the name. IDEiL has
+  no native save panel. This question is its own, in the window and in the terminal.
 * If another file is at the path of a tab, the save asks {menu}[Overwrite], {menu}[Revert] or
   {menu}[Cancel], with Cancel selected. Another file is a file that changed since the tab read it.
   It is also a file that another program made where there was none. Examples are a tab opened on a
