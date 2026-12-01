@@ -17,8 +17,8 @@ import Ideil.Core.Path
 `GitState` is the view of the repository that the reducer has (`State.git`). The IO side is
 `Ideil/Project/Git.lean`, and the reducer is `Ideil/UI/RunGit.lean`.
 
-The hunk menu of the gutter works on the same hunks: `hunkAt` (the hunk under a gutter mark),
-`oldStart`, `hunkSummary` (Show diff) and `revertHunk` (Revert hunk).
+The hunk menu of the gutter works on the same hunks. It uses `hunkAt` (the hunk under a gutter
+mark), `oldStart`, `hunkSummary` (Show diff) and `revertHunk` (Revert hunk).
 
 ## References
 
@@ -68,8 +68,8 @@ def treeFg (th : Theme) : GitMark → Color
   | deleted => th.fgOr .gitTreeDeleted th.gitDeleted.fg
   | conflict => th.fgOr .gitTreeConflict th.gitDeleted.fg
 
-/-- The color of a folder that holds changes, in the file tree (its name and its `•`), when the
-marks of its children are not known: the modified color. -/
+/-- The color of a folder in the file tree (its name and its `•`) when the folder holds changes and
+the marks of its children are not known. It is the modified color. -/
 def dirFg (th : Theme) : Color := th.fgOr .gitTreeModified th.gitModified.fg
 
 /-- How important a mark is when a folder takes the color of its most important child. The order
@@ -84,7 +84,7 @@ def weight : GitMark → Nat
   | added => 2
   | untracked => 1
 
-/-- `git diff HEAD` has something to say about the file (the others get no gutter marks). -/
+/-- True if `git diff HEAD` has something to say about the file (the others get no gutter marks). -/
 def diffable : GitMark → Bool
   | modified | added | renamed => true
   | _ => false
@@ -105,7 +105,8 @@ end GitMark
 /-- One `@@ -a,b +c,d @@` hunk of `git diff -U0` (1-based `newStart`). A pure deletion has
 `newCount = 0`, and `newStart` is the line after which the lines were. -/
 structure Hunk where
-  /-- The first new line (1-based; for a pure deletion, the line after which the lines were). -/
+  /-- The first new line (1-based). For a pure deletion, it is the line after which the lines were.
+  -/
   newStart : Nat
   /-- The number of new lines (0: a pure deletion). -/
   newCount : Nat
@@ -223,8 +224,8 @@ def gutterMark (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Gut
 /-! ### The hunk menu of the gutter -/
 
 /-- The index of the hunk whose gutter mark 0-based `line` carries. The rule is that of
-`gutterMark`: in the new lines of the hunk, or, for a pure deletion, on line `newStart` or on the
-last line when the deletion was at the end of the file. -/
+`gutterMark`: the mark is in the new lines of the hunk. For a pure deletion, it is on line
+`newStart`, or on the last line when the deletion was at the end of the file. -/
 def hunkAt (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Nat :=
   match hunks.findIdx? (fun h =>
       h.newCount > 0 && h.newStart ≤ line + 1 && line + 1 < h.newStart + h.newCount) with
@@ -258,9 +259,9 @@ def hunkSummary (hunks : Array Hunk) (i : Nat) : String :=
       (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1}, \
       {h.oldCount} line{plural h.oldCount})"
 
-/-- `Revert hunk`. It puts the HEAD lines of hunk `i` (from `head`, the file at HEAD) back instead
-of its new lines in `buf` (the saved text that the hunks describe). It gives the new buffer lines
-and the 0-based line for the cursor. It is `none` when the hunk is out of range. -/
+/-- `Revert hunk`. It puts the HEAD lines of hunk `i` back instead of its new lines in `buf`. `head`
+is the file at HEAD, and `buf` is the saved text that the hunks describe. It gives the new buffer
+lines and the 0-based line for the cursor. It is `none` when the hunk is out of range. -/
 def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) :
     Option (Array String × Nat) := do
   let h ← hunks[i]?
@@ -312,9 +313,9 @@ end Git
 failed). `missing` means that IDEiL cannot run the `git` program (git is then off for the
 session). `entries` are absolute. -/
 structure GitAnswer where
-  /-- IDEiL read the status (a repository, and git ran). -/
+  /-- True if IDEiL read the status (a repository, and git ran). -/
   ok : Bool := false
-  /-- IDEiL cannot run the `git` program. -/
+  /-- True if IDEiL cannot run the `git` program. -/
   missing : Bool := false
   /-- The branch (`""`: detached, or no header). -/
   branch : String := ""
@@ -324,7 +325,7 @@ deriving Repr, BEq, Inhabited
 
 /-- The git state of the reducer (`State.git`). -/
 structure GitState where
-  /-- `IDEIL_GIT` is not `off` and `git` was found. -/
+  /-- True if `IDEIL_GIT` is not `off` and `git` was found. -/
   enabled : Bool := false
   /-- The tree root of the last good status (`none`: not a repository, or not asked yet). -/
   root? : Option System.FilePath := none
@@ -341,10 +342,10 @@ structure GitState where
   pending : Option Nat := none
   /-- The id that the next status job gets. -/
   nextId : Nat := 1
-  /-- A status is wanted (first frame, save, focus, F5, …). `gitKick` sends it. -/
+  /-- True if a status is wanted (first frame, save, focus, F5, …). `gitKick` sends it. -/
   want : Bool := true
-  /-- A status was wanted while one was in progress. Ask again when it answers (the requests
-  merge). -/
+  /-- True if a status was wanted while one was in progress. Then IDEiL asks again when it answers
+  (the requests merge). -/
   again : Bool := false
   /-- The diff job in progress: (id, absolute path). -/
   diffPending : Option (Nat × System.FilePath) := none

@@ -14,8 +14,8 @@ import Ideil.UI.Nav
 
 `F4` or `Ctrl-K Ctrl-I` asks the engine for the hover at a position. In the GUI, the mouse at rest
 on an identifier also asks. IDEiL shows the answer as a box of up to `maxRows` rows × `maxCols`
-columns below the row of the anchor, or above it when there is no space below. The signature comes
-first (one row for each line, wrapped), then the docstring (wrapped).
+columns below the row of the anchor. When there is no space below, the box is above that row. The
+signature comes first (one row for each line, wrapped), then the docstring (wrapped).
 
 The box closes on each key, edit, movement or mouse press (`Ideil/UI/RunNav.lean`). The wheel
 scrolls a box whose text was cut (`HoverState.all`). A `Go to Definition` link row ends the box
@@ -44,7 +44,7 @@ structure HoverState where
   sigRows : Nat := 0
   /-- The buffer position that the box hangs from. -/
   anchor : Pos
-  /-- Opened by the mouse at rest (GUI). It closes when the mouse moves. -/
+  /-- True if the mouse at rest opened the hover (GUI). Then it closes when the mouse moves. -/
   byMouse : Bool := false
   /-- A goal-term hover hangs from infoview row `r` (`render` indexing), cell column `c` of the
   pane, instead of `anchor`. -/
@@ -67,7 +67,7 @@ structure HoverState where
   /-- The target of the `Go to Definition` link row when it is a known location (goal-term hovers).
   -/
   defOf? : Option UILocation := none
-  /-- The link row runs the definition request at `anchor` in this file. -/
+  /-- True if the link row runs the definition request at `anchor` in this file. -/
   gotoAnchor : Bool := false
   /-- The signature as answered (not wrapped). The pixel hover lays it out itself. -/
   sig : String := ""
@@ -75,7 +75,7 @@ deriving Repr, BEq, Inhabited
 
 namespace HoverState
 
-/-- The link row is shown. -/
+/-- True if the link row is shown. -/
 def hasLink (h : HoverState) : Bool := h.defOf?.isSome || h.gotoAnchor
 
 /-- The rows shown: `lines` (with its `…`) when not scrolled, else the window of `all` at `scroll`.

@@ -15,8 +15,9 @@ Pure. Each `EditorDoc` has one `HighlightCache`.
 
 * `lex.starts[i]` is the scanner state at the start of line `i` (`Ideil.Lang.Scan.Cache`, for each
   language: `lang`). Lines `[0, valid)` have exact end states. The rest is a stale copy kept for
-  early convergence. When the end state of a line lexed again is equal to the stored one, *and*
-  the stored chain from there on is consistent (`i ≥ dirtyEnd`), each later line is valid again.
+  early convergence. Each later line is valid again when both of these are true:
+  * the end state of a line lexed again is equal to the stored one;
+  * the stored chain from there on is consistent (`i ≥ dirtyEnd`).
 * `State.edit` calls `invalidateFrom` with the old and new lines. It finds the first changed line
   and the common suffix. It splices `starts` with `LexCache.insertLines/deleteLines`, so the
   unchanged suffix keeps its states, and it lowers `valid`.
@@ -48,7 +49,7 @@ structure SemLines where
   text : Array String := #[]
   /-- The document version that the tokens describe. -/
   version : Nat := 0
-  /-- The full file was elaborated, so the tokens cover all of it. -/
+  /-- True if the full file was elaborated, so that the tokens cover all of it. -/
   complete : Bool := false
 deriving Inhabited
 
@@ -86,7 +87,7 @@ structure FarLex where
   first state of the language. Thus it sees a comment or string opened above it. -/
   lookback : Nat := 1000
   /-- The guessed window of the math spans starts this number of lines above the first line that it
-  must show (a display block or a fence in a comment rarely spans more). -/
+  must show. A display block or a fence in a comment rarely spans more. -/
   mathLookback : Nat := 200
   /-- A window that becomes larger than this number of lines starts again from a new guess. -/
   windowMax : Nat := 4000
@@ -135,17 +136,18 @@ structure HighlightCache where
   guess (`view`). Each change at or above its lines cuts it, so it never holds a state of an
   earlier text. -/
   prov : Array Scan.LineState := #[]
-  /-- The last frame needed lines past the exact states (it showed some from the guessed window, or
-  the math spans are behind). The shell asks for the catch-up (`Ideil.UI.LexAhead`). -/
+  /-- True if the last frame needed lines past the exact states (it showed some from the guessed
+  window, or the math spans are behind). Then the shell asks for the catch-up (`Ideil.UI.LexAhead`).
+  -/
   wants : Bool := false
 deriving Inhabited
 
 namespace HighlightCache
 
-/-- The cache now describes `new` (it described `c.snap`). The function finds the first changed
-line `a` and the common suffix `k` (`LineDiff.of`, or `diff?` when the caller knows the change from
-`c.snap` to `new`). Then it splices, so new line `j > a` keeps the state of old line `j - delta`.
-The change goes into the log under the old `gen` (`log`). -/
+/-- The cache now describes `new` (it described `c.snap`). The function finds the first changed line
+`a` and the common suffix `k`. It uses `LineDiff.of`, or `diff?` when the caller knows the change
+from `c.snap` to `new`. Then it splices, so new line `j > a` keeps the state of old line `j -
+delta`. The change goes into the log under the old `gen` (`log`). -/
 def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option LineDiff := none) :
     HighlightCache := Id.run do
   let old := c.snap
@@ -238,7 +240,7 @@ def startState (c : HighlightCache) (l : Nat) : Scan.LineState :=
   else if c.provFrom ≤ l && l < c.provFrom + c.prov.size then c.prov[l - c.provFrom]!
   else c.lex.starts.getD l (Scan.initState c.lang)
 
-/-- The start state of line `l` is exact (not a guess). -/
+/-- True if the start state of line `l` is exact (not a guess). -/
 def exactAt (c : HighlightCache) (l : Nat) : Bool := l ≤ c.valid
 
 /-- The start states for the lines `[first, stop)` of `lines` (the text that the cache describes,
@@ -248,7 +250,7 @@ guessed window cover the lines past `valid`:
 * if the window already starts above them and ends at most `far.lookback` lines above them, it
   extends the window from its last state;
 * else it lexes the window again from the first state of the language, `far.lookback` lines above
-  them (from the exact state at `valid` when that is nearer).
+  them. When the exact state at `valid` is nearer, it starts from that state.
 
 `lastLexed` counts the lexed lines. -/
 def view (c : HighlightCache) (lines : Array String) (first stop : Nat) : HighlightCache :=
@@ -275,7 +277,7 @@ def view (c : HighlightCache) (lines : Array String) (first stop : Nat) : Highli
   return { c with provFrom := w0, prov, lastLexed := c.lastLexed + count }
 
 /-- `ensure` and `view` for one line `l` in `far.budget`. Its start state is then the best that the
-cache can give without a far lex (`startState`), for the checks of the reducer at the caret. -/
+cache can give without a far lex (`startState`). The checks of the reducer at the caret use it. -/
 def near (c : HighlightCache) (lines : Array String) (l : Nat) : HighlightCache :=
   (c.ensure lines l c.far.budget).view lines l (l + 1)
 

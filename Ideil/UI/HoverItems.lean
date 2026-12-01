@@ -47,13 +47,17 @@ structure Flow where
   y : Nat := 0
   /-- The widest line placed. -/
   w : Nat := 0
-  /-- A block was placed (the next block gets `blockGap` above it). -/
+  /-- True if a block was placed (the next block gets `blockGap` above it). -/
   any : Bool := false
 deriving Inhabited
 
-/-- What the laid-out contents of the hover depend on. These are the answer and its rows, the
-width, the theme and the UI fonts (the objects themselves: a change makes new ones), the geometry
-of the editor font, and the drawing of the formulas (`State.mathSig`). -/
+/-- What the laid-out contents of the hover depend on:
+
+* the answer and its rows;
+* the width;
+* the theme and the UI fonts (the objects themselves: a change makes new ones);
+* the geometry of the editor font;
+* the drawing of the formulas (`State.mathSig`). -/
 structure FlowKey where
   /-- The signature as answered. -/
   sig : String
@@ -75,7 +79,7 @@ structure FlowKey where
   mathSig : UInt64
 deriving Inhabited
 
-/-- The two keys describe the same contents. -/
+/-- True if the two keys describe the same contents. -/
 def FlowKey.fits (a b : FlowKey) : Bool :=
   a.width == b.width && a.sigRows == b.sigRows && a.geom == b.geom && a.mathSig == b.mathSig &&
     Ideil.Core.samePtr a.theme b.theme && Ideil.Core.samePtr a.metrics b.metrics &&

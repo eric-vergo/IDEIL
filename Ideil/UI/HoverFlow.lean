@@ -10,28 +10,28 @@ import Ideil.UI.Markdown
 # The contents of the pixel hover, laid out
 
 The contents of the pixel hover (`Ideil.UI.PxHover` draws them) as a flow of items in content
-coordinates. The signature is a code block in the editor font, then comes a rule, then the Markdown
-of the docstring in the UI font at 13 on 19 point lines (`docs/design/chrome.md`).
+coordinates. The signature is a code block in the editor font. Then comes a rule, and then the
+Markdown of the docstring in the UI font at 13 on 19 point lines (`docs/design/chrome.md`).
 
-**Formulas.** With the math preview on, LeAnTeX lays out the formulas of the docstring
-(`MathScan`'s Markdown rules, outside code) at the size of the prose × 1.21 (the
-`font-size: 1.21em` of KaTeX). IDEiL places them as inline boxes. The height of a line is the
-larger of the prose line and the height and depth of the formulas. Its formulas are on the
-baseline of the text. A display formula is a separate block, centered. A formula that LeAnTeX
-rejects (KaTeX also rejects it) shows its source.
+**Formulas.** With the math preview on, LeAnTeX lays out the formulas of the docstring at the size
+of the prose × 1.21 (the `font-size: 1.21em` of KaTeX). It finds them with the Markdown rules of
+`MathScan`, outside code. IDEiL places them as inline boxes. The height of a line is the larger of
+the prose line and the height and depth of the formulas. Its formulas are on the baseline of the
+text. A display formula is a separate block, centered. A formula that LeAnTeX rejects (KaTeX also
+rejects it) shows its source.
 
 **The cache.** `prepareHoverFlow` (from `State.prepareFrame`) lays out the open hover when it
-opened, or when its contents, width, theme, fonts or the drawing of its formulas changed
-(`FlowKey.fits`). It keeps the flow in `State.hoverFlow`. Each frame and event reads it
-(`contentsCached`).
+opened. It also lays it out again when its contents, width, theme, fonts or the drawing of its
+formulas changed (`FlowKey.fits`). It keeps the flow in `State.hoverFlow`. Each frame and event
+reads it (`contentsCached`).
 -/
 
 namespace Ideil.UI.PxHover
 
 open Ideil.Term Ideil.Lang
 
-/-- The weight of `ChromeOp.text` plus this value is the editor font on its fixed advance
-(`c/ideil_gui_uitext.c`: font 1, with the line box centered in a line of `round(1.5 em)`). -/
+/-- The weight of `ChromeOp.text` plus this value is the editor font on its fixed advance. In
+`c/ideil_gui_uitext.c`, it is font 1, with the line box centered in a line of `round(1.5 em)`. -/
 def mono : Nat := 1000
 
 /-- The em of the editor font (points). -/
@@ -64,11 +64,11 @@ def mathEm : Nat := proseSize * 121
 structure Run where
   /-- The text of the run (for a formula, its source, shown when the formula is not drawn). -/
   t : String
-  /-- The run is a code span (drawn in the editor font on a code background). -/
+  /-- True if the run is a code span (drawn in the editor font on a code background). -/
   code : Bool := false
-  /-- The run is bold. -/
+  /-- True if the run is bold. -/
   bold : Bool := false
-  /-- The run is a link (drawn in the link color). -/
+  /-- True if the run is a link (drawn in the link color). -/
   link : Bool := false
   /-- A formula: its TeX, and if it is display math. -/
   math : Option (String × Bool) := none
@@ -78,12 +78,12 @@ deriving Inhabited
 structure Mark where
   /-- The TeX. -/
   tex : String
-  /-- It is display math. -/
+  /-- True if the formula is display math. -/
   display : Bool
   /-- The source as written (shown when the formula is not drawn). -/
   src : String
-  /-- It is drawn because it is in the budget of the hover (`withinBudget`). Else its source shows.
--/
+  /-- True if the formula is drawn, because it is in the budget of the hover (`withinBudget`). If
+  false, its source shows. -/
   draw : Bool := true
 deriving Inhabited
 
@@ -288,9 +288,9 @@ def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) :
       | .formula x y z c => .formula x (y + y0 * 100) z c),
     y := y0 + h, w := max f.w w, any := true }
 
-/-- The lines of the docstring with its formulas marked (`Markdown.markMath`), and what the marks
-stand for (TeX, display, the source as written), with the math preview on. Else the lines as they
-are. -/
+/-- With the math preview on, the lines of the docstring with its formulas marked
+(`Markdown.markMath`). It also gives what the marks stand for (TeX, display, the source as written).
+Else it gives the lines as they are. -/
 def markDoc (s : State) (lines : Array String) : Array String × Marks :=
   if !s.mathPreview then (lines, #[]) else
   let fs := Markdown.formulas lines
@@ -308,8 +308,8 @@ GUI, for any docstring of a dependency. -/
 def opsMax : Nat := 32768
 
 /-- `fm` with the formulas past the budget of the hover marked to show their source. IDEiL counts
-the formulas in order, each by the ops with which LeAnTeX draws it (`shapeOf?`; a formula that it
-rejects costs none). It draws them while the count stays in `opsMax`. -/
+the formulas in order, each by the ops with which LeAnTeX draws it (`shapeOf?`). A formula that
+LeAnTeX rejects costs none. It draws them while the count stays in `opsMax`. -/
 def withinBudget (s : State) (fm : Marks) : Marks := Id.run do
   let mut left := opsMax
   let mut out : Marks := #[]
@@ -426,10 +426,10 @@ def contentsCached (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flo
   | some (k, f) => if k.fits (flowKey s g h width) then f else contents s g h width
   | none => contents s g h width
 
-/-- The open hover, laid out for the next frame when what it was laid out for changed (or it
-opened in this frame), and kept in `State.hoverFlow`. Nothing is kept without a hover. Before the
-flow is laid out, `ensure` lays out each formula of the docstring into the formula cache
-(`State.texEnsure`). Thus the flow and its budget (`withinBudget`) find each formula there, and a
+/-- The open hover, kept in `State.hoverFlow`. It is laid out again for the next frame when what it
+was laid out for changed, or when it opened in this frame. Nothing is kept without a hover. Before
+the flow is laid out, `ensure` lays out each formula of the docstring into the formula cache
+(`State.texEnsure`). Thus the flow and its budget (`withinBudget`) find each formula there. A
 formula is laid out one time, for any number of layouts of the hover. -/
 def prepareHoverFlow (s : State) (ensure : State → String → Bool → State := fun s _ _ => s) :
     State :=
