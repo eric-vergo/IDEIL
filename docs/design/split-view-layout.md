@@ -37,7 +37,7 @@ designer's embed), `Ideil/UI/SessionText.lean` and `Ideil/UI/Session.lean` (sess
 `SplitView` (`Ideil/UI/Layout/SplitView.lean`) is a row or a column of views, each with a minimum, an
 optional maximum, a layout `Priority` (`low`, `normal`, `high`), a snap flag and a size. It is a port of
 Code-OSS `src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`,
-`distributeEmptySpace`, `relayout`, `resizeView`, `setViewVisible`, `distributeViewSizes`,
+`distributeEmptySpace`, `relayout`, `distributeViewSizes`,
 `saveProportions`, `onSashStart`, `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`,
 `LayoutPriority`) and of `pushToStart` / `pushToEnd` from `src/vs/base/common/arrays.ts`, with the part
 limits and priorities from `src/vs/workbench/browser/layout.ts` and the parts under
@@ -50,7 +50,7 @@ terminal.
   window resize the editor (High) takes the whole change, and the side bar and the infoview (Low) keep
   their widths until the editor is at its minimum.
 - **Proportional** (the editor-group grid): each view keeps the share it had when the proportions were
-  last saved (after a sash drag, a `resizeView`, a show or hide), rounded and clamped; what rounding
+  last saved (after a sash drag, a show or hide), rounded and clamped; what rounding
   and clamping leave over goes out by priority.
 - **Snap** applies to sash drags only: dragging a snap view more than half its minimum below that
   minimum hides it (its size cached), and dragging back shows it. `layout` never hides a view; below
@@ -317,8 +317,7 @@ Proved (in `proofs/`):
   minimums and maximums; below the minimums the overflow is not covered), `layout_layout_proportional`
   (a proportional split view laid out to one size and then another has the sizes of a layout to the
   second size at once), `proportionalOf_proportioned`, `groups_inLimits` (the GUI's two groups are each
-  at least 220 after every layout), `clampSize_mem`, and `setViewVisible_inLimits`,
-  `resizeView_inLimits` (ported API that only the tests call). Sash drags, and the rule that a window
+  at least 220 after every layout), and `clampSize_mem`. Sash drags, and the rule that a window
   resize changes only the High view while it is within its limits, are not proved; they are tested.
 - `proofs/IdeilProofs/UI/Layout/Cells.lean`: `place_split_columns`, `place_split_gutter`,
   `place_split_text_disjoint` (in the terminal's split, the groups and the border tile the editor's
@@ -330,7 +329,7 @@ Proved (in `proofs/`):
 Tested:
 
 - `LeanTests/SplitView.lean`: the workbench row on a resize, two groups nested in the row, sash drags
-  (limits, snap, cached size, showing by dragging), hide and show, `resizeView`, `distributeViewSizes`.
+  (limits, snap, cached size, showing by dragging), hide and show, `distributeViewSizes`.
 - `LeanTests/PointLayout.lean`: through the stub shell's own frames, a resize keeps the text where it is,
   who gives way and in which order, the groups' ratio, growing back, sash drags in window points, the
   overflow, the panel's automatic height.
