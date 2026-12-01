@@ -31,21 +31,26 @@ structure ImageInfo where
   /-- The size of the file on disk in bytes. -/
   bytes : Nat := 0
   /-- The source record of an image that PILean generated, with the verdict of a manifest next to it
-  (`Ideil.UI.ImageSource`; the shell reads it, `App.Files.probeImage`). -/
+  (`Ideil.UI.ImageSource`). The shell reads it (`App.Files.probeImage`). -/
   source : Option ImageSource := none
   /-- The number of the probe while the shell reads the file in a task (`App.Files.probeImage`). The
   tab then shows "checking…" and no picture, and only the answer of that probe fills it in
   (`State.imageProbedMsg`). It is `none` after the header was read. -/
   checking : Option Nat := none
   /-- The lower-case hexadecimal SHA-256 of the bytes of the file as the probe read them, one time.
-  These are the bytes that all of these are about: the header above, the source record, the
-  verdict of the manifest and the picture of the GUI (`App.Files.probeImage`). The picture is
-  decoded from those same bytes, with this hash as key (`textureKey`). It is `""` while no bytes
-  were read. -/
+  All of these items are about these bytes:
+
+  * the header above;
+  * the source record;
+  * the verdict of the manifest;
+  * the picture of the GUI (`App.Files.probeImage`).
+
+  The picture is decoded from those same bytes, with this hash as key (`textureKey`). It is `""`
+  while no bytes were read. -/
   sha : String := ""
-  /-- Why the file, read again after it changed on disk, is not a picture now (it is gone, it is in
-  a write, it is not an image). The tab stays open without a picture, a source line or a verdict
-  until the file reads as an image again. -/
+  /-- Why the file is not a picture now, when IDEiL read it again after it changed on disk. The
+  reasons are these: it is gone, it is in a write, or it is not an image. The tab stays open without
+  a picture, a source line or a verdict until the file reads as an image again. -/
   unreadable : Option String := none
 deriving Repr, BEq, Inhabited
 
@@ -60,7 +65,7 @@ namespace Image
 /-- The suffixes that IDEiL opens as images (in lower case). -/
 def suffixes : List String := [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
 
-/-- `p` ends in one of `suffixes`, with case ignored. -/
+/-- True if `p` ends in one of `suffixes`, with case ignored. -/
 def isImagePath (p : System.FilePath) : Bool :=
   let l := p.toString.map Char.toLower
   suffixes.any (l.endsWith ·)
@@ -132,7 +137,7 @@ a header that says more before it decodes anything. Thus a small file cannot mak
 more. -/
 def maxPixels : Nat := 64 * 1024 * 1024
 
-/-- A picture of `w` × `h` pixels is in the limits `maxSide` and `maxPixels`. -/
+/-- True if a picture of `w` × `h` pixels is in the limits `maxSide` and `maxPixels`. -/
 def withinBudget (w h : Nat) : Bool := w ≤ maxSide && h ≤ maxSide && w * h ≤ maxPixels
 
 /-- The file extension by which raylib decodes the format `f` (`ImageInfo.format`). -/

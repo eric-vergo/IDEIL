@@ -7,9 +7,10 @@ import Ideil.Core.Invisible
 /-!
 # The source record of a generated image
 
-Pure. A PILean image carries the Lean declaration that made it: module, declaration, file, line,
-column, version, and as an option repository, commit and fingerprint (the `docs/TRUST.md` of
-PILean, "The record"). `ImageSource.read?` finds that record in the bytes of these formats:
+Pure. A PILean image carries a record of the Lean declaration that made it (the `docs/TRUST.md` of
+PILean, "The record"). The record has the module, declaration, file, line, column and version. As an
+option, it also has the repository, commit and fingerprint. `ImageSource.read?` finds that record in
+the bytes of these formats:
 
 * a PNG or APNG: one uncompressed `iTXt` chunk for each field, keyword `PILean:<key>`, before the
   first `IDAT`, with a correct CRC;
@@ -118,7 +119,8 @@ structure ImageSource where
   /-- What a manifest next to the file says (the shell fills it). -/
   verdict : ManifestVerdict := .noManifest
   /-- The page of this figure on the built blueprint site of the workspace (`Figures/<name>/`,
-  relative to the folder of the site), when the site has one (the shell fills it). -/
+  relative to the folder of the site). It is there only when the site has such a page (the shell
+  fills it). -/
   figurePage : Option String := none
 deriving Repr, BEq, Inhabited
 
@@ -140,7 +142,7 @@ private def u8 (b : ByteArray) (i : Nat) : Nat := (b.get! i).toNat
 private def be32 (b : ByteArray) (i : Nat) : Nat :=
   ((u8 b i * 256 + u8 b (i + 1)) * 256 + u8 b (i + 2)) * 256 + u8 b (i + 3)
 
-/-- `b` has the bytes `p` at `i`. -/
+/-- True if `b` has the bytes `p` at `i`. -/
 def bytesAt (b : ByteArray) (i : Nat) (p : List Nat) : Bool :=
   b.size ≥ i + p.length && (List.range p.length).all fun k => u8 b (i + k) == p[k]!
 
@@ -153,7 +155,7 @@ def crc32 (b : ByteArray) (a z : Nat) : UInt32 := Id.run do
       c := if c &&& 1 == 1 then (c >>> 1) ^^^ 0xEDB88320 else c >>> 1
   return c ^^^ 0xFFFFFFFF
 
-/-- `c` is a character that XML 1.0 can carry. -/
+/-- True if `c` is a character that XML 1.0 can carry. -/
 def xmlChar (c : Char) : Bool :=
   let n := c.toNat
   n == 9 || n == 10 || n == 13 || (0x20 ≤ n && n ≤ 0xD7FF) || (0xE000 ≤ n && n ≤ 0xFFFD) ||
@@ -163,8 +165,8 @@ def xmlChar (c : Char) : Bool :=
 def natField? (s : String) : Option Nat :=
   if s.isEmpty || s.length > 9 || !s.all Char.isDigit then none else s.toNat?
 
-/-- `v` is a value of `standing` that IDEiL reads as a link to theorems: `linked`, or `proved`, the
-name of PILean for it in its earlier releases. -/
+/-- True if `v` is a value of `standing` that IDEiL reads as a link to theorems. These values are
+`linked`, and `proved`, the name of PILean for it in its earlier releases. -/
 def linkedValue (v : String) : Bool := v == "linked" || v == "proved"
 
 /-- The theorems of a record from its fields `theorems` and `proves` (the name of PILean for the
@@ -176,8 +178,8 @@ def theoremsOf? (theorems proves : Option String) : Option (Option String) :=
   | some t, none | none, some t => some (some t)
   | none, none => some none
 
-/-- `c` is written `%XX` in a list of theorems (the `theoremsText` of PILean): `%`, `,`, `[`, `]`,
-the backslash and the control characters. -/
+/-- True if `c` is written `%XX` in a list of theorems (the `theoremsText` of PILean): `%`, `,`,
+`[`, `]`, the backslash and the control characters. -/
 def listSpecial (c : Char) : Bool :=
   c == '%' || c == ',' || c == '[' || c == ']' || c == '\\' || c.toNat < 0x20 || c.toNat == 0x7F
 
@@ -221,10 +223,10 @@ def encodeList (names : Array String) : String :=
     else acc.push c) ""
   "[" ++ ",".intercalate (names.toList.map enc) ++ "]"
 
-/-- The theorems that the text of a record names. It is the list form of PILean when the text
-starts with `[` (unless `oldForm`: a manifest of an earlier format has only the older form). Else
-it is the older form: names separated by single spaces, none empty or with white space. In both
-forms there is at least one name, and no name two times. All other text is `none`. -/
+/-- The theorems that the text of a record names. It is the list form of PILean when the text starts
+with `[` and `oldForm` is false. A manifest of an earlier format has only the older form
+(`oldForm`). Else it is the older form: names separated by single spaces, none empty or with white
+space. In both forms there is at least one name, and no name two times. All other text is `none`. -/
 def theoremNames? (v : String) (oldForm : Bool := false) : Option (Array String) := do
   let names ← if !oldForm && v.startsWith "[" then do
       if !v.endsWith "]" || v.length < 2 then none
@@ -388,8 +390,12 @@ def unescape? (s : String) : Option String := Id.run do
   return some out
 
 /-- The attributes of the one `<pilean:source` element of an SVG text (IDEiL examines at most
-`maxInput` bytes). It is `none` in these cases: there is none, there are two, a value has a `<` or
-an unknown entity, or the element does not declare the namespace of PILean. -/
+`maxInput` bytes). It is `none` in these cases:
+
+* there is none;
+* there are two;
+* a value has a `<` or an unknown entity;
+* the element does not declare the namespace of PILean. -/
 def svgFields? (s : String) : Option (Array (String × String)) := do
   if !(s.take 4096).toString.contains "<svg" then none
   let parts := s.splitOn "<pilean:source"
