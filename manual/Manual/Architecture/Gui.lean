@@ -48,9 +48,11 @@ touches a window:
 
 : Cells and frames
 
-  `init`, `beginFrame` (which tells if the canvas was lost and must be painted again), `drawRun` (a
-  run of text in one style at a cell), `drawCursor`, `endFrame`, `size`, the metrics and size of
-  the font, and the backing scale.
+  * `init`
+  * `beginFrame`, which tells if the canvas was lost and must be painted again
+  * `drawRun`, a run of text in one style at a cell
+  * `drawCursor`, `endFrame` and `size`
+  * the metrics and size of the font, and the backing scale.
 
 : The stored layers
 
@@ -60,9 +62,13 @@ touches a window:
 
 : Input and the window
 
-  Keys and characters, mouse events, the close button, the pointer and if it left the window, the
-  clipboard, the title, the shape of the pointer, the appearance of the window, its size in points,
-  the inset of the title bar and its regions that you can drag, and focus.
+  * keys and characters, mouse events and the close button
+  * the pointer, and if it left the window
+  * the clipboard and the title
+  * the shape of the pointer and the appearance of the window
+  * the size of the window in points
+  * the inset of the title bar, and its regions that you can drag
+  * focus.
 
 : The native parts
 
@@ -72,15 +78,17 @@ touches a window:
 
 : Waiting and live frames
 
-  `frameWanted`, `idle` (a wait of up to some milliseconds for input), `gatherInput` (the event poll
-  of the window system, the first call of each step), `drawOnly` and `setLiveHook` (frames drawn
-  from inside a window resize).
+  * `frameWanted`
+  * `idle`, a wait of up to some milliseconds for input
+  * `gatherInput`, the event poll of the window system, which is the first call of each step
+  * `drawOnly` and `setLiveHook`, for frames drawn from inside a window resize.
 
 Each field other than the core fields has a default that does what a backend without the feature
-does: no clipboard, no menu bar, no pixel chrome, no web views, no math. The canvas is
-*persistent*. Cells that a frame does not draw again keep their content. Thus the renderer sends
-only what changed. When the backend loses the canvas (a resize, a zoom, new fallback fonts),
-`beginFrame` tells this, and the renderer paints all cells again. The units are these:
+does. That is, no clipboard, no menu bar, no pixel chrome, no web views and no math.
+
+The canvas is *persistent*. Cells that a frame does not draw again keep their content. Thus the
+renderer sends only what changed. When the backend loses the canvas (a resize, a zoom, new fallback
+fonts), `beginFrame` tells this, and the renderer paints all cells again. The units are these:
 
 * cells for the grid, the cursor and the decorations
 * window points for the pixel chrome, the web views and the title bar. The backend applies the
@@ -142,10 +150,11 @@ arranged so that Lean objects still never leave the Lean thread.
 tag := "arch-gui-loop"
 %%%
 
-{name}`IdeilGui.run` prepares the state for the GUI: the file tree shown, the key names of the GUI,
-the command bar and the chrome, the theme, and the fonts of KaTeX as glyph faces. It opens the
-window, sends the menu bar, and installs the live-resize hook. Then it repeats
-{name}`IdeilGui.step`, one iteration of the shared loop for each frame. A step does these parts:
+{name}`IdeilGui.run` prepares the state for the GUI. It prepares the file tree shown, the key names
+of the GUI, the command bar and the chrome. It also prepares the theme, and the fonts of KaTeX as
+glyph faces. It opens the window, sends the menu bar, and installs the live-resize hook. Then it
+repeats {name}`IdeilGui.step`, one iteration of the shared loop for each frame. A step does these
+parts:
 
 1. The event poll of the window system ({name IdeilGui.Backend.gatherInput}`Backend.gatherInput`,
    the `PollInputEvents` of raylib in {file}`c/ideil_gui_pace.c`). The callbacks of GLFW fill the
@@ -154,29 +163,31 @@ window, sends the menu bar, and installs the live-resize hook. Then it repeats
    comes first, so that the step reads and draws the input that woke the idle wait. After an idle
    wait that timed out, the queue was empty, and the step skips the poll.
 2. The own events of the shell: the window size of a restored session, one time.
-3. {name}`IdeilGui.readInput`. It reads first the geometry: the window and cell sizes into the
-   state, and the grid that the composed layout fits, which can be a resize. Then it reads the mouse
-   events, with their points changed into cells through the hit map of the frame
-   ({ref "arch-ui-chrome-hit"}[The Hit Map]). Then it reads the keys, scripted steps, the pointer
-   for the hover states of the chrome, the choices in the menu bar, documents sent to the app, web
-   events and the close button.
+3. {name}`IdeilGui.readInput`. It reads the geometry first. This is the window and cell sizes into
+   the state, and the grid that the composed layout fits, which can be a resize. Then it reads the
+   mouse events, with their points changed into cells through the hit map of the frame
+   ({ref "arch-ui-chrome-hit"}[The Hit Map]). Then it reads the keys, scripted steps, and the
+   pointer for the hover states of the chrome. It also reads the choices in the menu bar, documents
+   sent to the app, web events and the close button.
 4. {name}`IdeilGui.zoomEvents`. The zoom keys and menu items are part of the GUI itself. They load
    the font again and become a resize. In an image tab, the zoom is part of the reducer.
 5. The shared `tickOnce`, with the engine polled every 100 ms, the tick of the terminal editor, and
    the goals at the caret on each tick.
 6. {name}`IdeilGui.present`.
 
-`present` draws a frame only when something changed. A change is a state change, a timed change
-that is due (for example a toast that expires, or the delay of a tooltip), or a request of the
-backend ({name}`IdeilGui.tickPlan`, a pure function). If nothing changed, it waits in
-{name IdeilGui.Backend.idle}`Backend.idle`, on the main thread, for a Cocoa event or a timeout.
-Thus an idle editor uses no CPU.
+`present` draws a frame only when something changed. A change is a state change, a timed change that
+is due, or a request of the backend ({name}`IdeilGui.tickPlan`, a pure function). Examples of a
+timed change are a toast that expires, and the delay of a tooltip. If nothing changed, it waits in
+{name IdeilGui.Backend.idle}`Backend.idle`, on the main thread, for a Cocoa event or a timeout. Thus
+an idle editor uses no CPU.
 
 The wait is 16 ms while input is recent, and 200 ms in other cases. Input ends it immediately, and
-the poll of the next step takes the event. A frame follows only if the event changed something.
-Thus the scroll of a web page or a wake-up draws nothing. An open web tab changes nothing. The wait
-itself runs the main run loop, where WebKit does its work. Each event that a page sends (a
-navigation, a title, a click) ends the wait. Thus an idle page costs what an idle editor costs.
+the poll of the next step takes the event. A frame follows only if the event changed something. Thus
+the scroll of a web page or a wake-up draws nothing.
+
+An open web tab changes nothing. The wait itself runs the main run loop, where WebKit does its work.
+Each event that a page sends (a navigation, a title, a click) ends the wait. Thus an idle page costs
+what an idle editor costs.
 
 Some frames only follow background work, for example the progress of the engine. After the user
 stops typing for 300 ms, these frames come at most two times a second. Thus a long elaboration
@@ -201,12 +212,12 @@ shows it is the frame of an answer ({name Ideil.UI.Shell.answerFrame}`Shell.answ
 
 Before a frame, `present` does these steps:
 
-* It sends what changed of the title, the appearance (light or dark, from the theme), the palette
-  and the shape of the pointer of the window.
+* It sends what changed of the title, the appearance (light or dark, from the theme) and the
+  palette. It also sends what changed of the shape of the pointer of the window.
 * It builds the hit map of the frame.
 * It composes the screen ({name}`IdeilGui.screenOf`, the pure frame of the window,
-  {name Ideil.UI.Draw.frame}`Draw.frame`): the cells, the pixel chrome with the preview of the
-  theme designer in it, and a tooltip.
+  {name Ideil.UI.Draw.frame}`Draw.frame`). The screen has the cells, the pixel chrome with the
+  preview of the theme designer in it, and a tooltip.
 * It draws the screen.
 * In the test build only, it records the frame for the probes of the scripted runs.
   {api}`IdeilGui.Probe` keeps presented frames only when {name IdeilGui.Probe.wanted}`Probe.wanted`.
@@ -217,18 +228,19 @@ The frame ends in {file}`c/ideil_gui_trace.c`. This file does the `EndDrawing` o
 steps, without the event poll, which is the first call of the next step. It flushes the GL batch,
 swaps, and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
 
-Frames that follow each other end on a grid with one refresh interval between them. The interval
-is the refresh rate of the display on which the window is, from GLFW: 120 Hz on a 120 Hz or
-ProMotion display, 60 on a 60 Hz display. IDEiL asks again on the first frame half a second after
-the last query. Thus a window moved to a different display takes the rate of that display.
+Frames that follow each other end on a grid with one refresh interval between them. The interval is
+the refresh rate of the display on which the window is, from GLFW. It is 120 Hz on a 120 Hz or
+ProMotion display, and 60 on a 60 Hz display. IDEiL asks again on the first frame half a second
+after the last query. Thus a window moved to a different display takes the rate of that display.
 `IDEIL_GUI_REFRESH=<hz>` fixes it for tests.
 
 The wait is a one-shot kqueue timer marked critical, which the kernel does not coalesce. A plain
 sleep woke more than a millisecond late in an app that is not frontmost. This is sufficient to miss
-a refresh at 120 Hz. A frame that took longer than its slot waits for the next slot. After a pause,
-the grid starts again at the next frame, which thus never waits. Thus a moving view (a scroll, a
-drag, a fade) draws at the rate of the display, and a still view draws nothing. The split of the
-call also lets the frame trace stamp the end of the work of the frame and the swap.
+a refresh at 120 Hz. A frame that took longer than its slot waits for the next slot.
+
+After a pause, the grid starts again at the next frame, which thus never waits. Thus a moving view
+(a scroll, a drag, a fade) draws at the rate of the display, and a still view draws nothing. The
+split of the call also lets the frame trace stamp the end of the work of the frame and the swap.
 
 With `IDEIL_GUI_TRACE=1`, each drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`).
 The line holds these items:
@@ -241,19 +253,22 @@ The line holds these items:
   section, the Key Reference and the scratchpad included. For a panel list, these are display rows
   ({name Ideil.UI.PxScroll.listWindow}`PxScroll.listWindow`).
 * the width `gw` of the editor groups in points
-* `why`, what asked for the frame: the pacing flags and the causes that the loop noted with
-  {name}`Ideil.UI.noteCause`, the kind of an event or the fields that an engine update set.
+* `why`, what asked for the frame. These are the pacing flags and the causes that the loop noted
+  with {name}`Ideil.UI.noteCause`. A cause is the kind of an event, or the fields that an engine
+  update set.
 
 There is also an `fi` line for each idle wait. It tells if an event ended the wait or if it timed
-out. Thus a trace counts the wakes of the loop while it draws nothing. The C side writes an `ftc`
-line: the end of the work, the swap, the poll of the step and the poll before it, the arrival of
-the first input of the frame at its GLFW callback, and the pace. It also writes an `fwh` line for
-each scroll event. C and Lean read the same monotonic clock.
+out. Thus a trace counts the wakes of the loop while it draws nothing.
 
-{file}`scripts/trace-stats.py` changes such a log into the figures that the Feel gates read: frame
-rates, input to swap, scroll distances, the movement of the layout during a resize, and the width
-of the editor groups when the side bar first changes. The module docstring of
-{api}`IdeilGui.FrameTrace` gives the line format.
+The C side writes an `ftc` line. It holds the end of the work, the swap, the poll of the step and
+the poll before it. It also holds the arrival of the first input of the frame at its GLFW callback,
+and the pace. It also writes an `fwh` line for each scroll event. C and Lean read the same monotonic
+clock.
+
+{file}`scripts/trace-stats.py` changes such a log into the figures that the Feel gates read. These
+are frame rates, input to swap, scroll distances and the movement of the layout during a resize.
+Another figure is the width of the editor groups when the side bar first changes. The module
+docstring of {api}`IdeilGui.FrameTrace` gives the line format.
 
 Scroll events get to the reducer one by one, each with its own size:
 
@@ -265,8 +280,8 @@ Scroll events get to the reducer one by one, each with its own size:
   trackpad.
 * Each surface that scrolls changes it into rows through
   {name Ideil.UI.State.wheelRows}`State.wheelRows` ({api}`Ideil.UI.Wheel`). The rules are those of
-  VS Code: 50 points for each notch, a trackpad delta at 1.25 points for each point, Option × 5,
-  and the remainder taken to the next event. A text tab scrolls by whole points
+  VS Code. A notch is 50 points, and a trackpad delta is 1.25 points for each point. Option gives ×
+  5, and the remainder goes to the next event. A text tab scrolls by whole points
   ({ref "arch-ui-pixel-scroll"}[Pixel Scrolling]).
 
 IDEiL handles a wheel over the editor group without the focus on the swapped groups
@@ -281,14 +296,14 @@ tag := "arch-gui-resize"
 %%%
 
 While the user drags the edge of a window, AppKit runs its own event loop in the event poll of the
-backend, the first call of a step (`gatherInput`). It runs on the main thread, in a job for which
-the Lean thread waits. Thus Lean draws no frame until the drag ends, and the window shows the last
-frame stretched.
+backend. This poll is the first call of a step (`gatherInput`). It runs on the main thread, in a job
+for which the Lean thread waits. Thus Lean draws no frame until the drag ends, and the window shows
+the last frame stretched.
 
 Instead, IDEiL does these steps:
 
-1. The resize callback of GLFW, chained after the callback of raylib (so the sizes of raylib are
-   already updated), asks for a frame at the new size. It sets a request and waits.
+1. The resize callback of GLFW asks for a frame at the new size. It is chained after the callback of
+   raylib, so the sizes of raylib are already updated. It sets a request and waits.
 2. The Lean thread, which waits in the job queue in all cases, sees the request and runs the stored
    closure, {name}`IdeilGui.liveResize`.
 3. The raylib calls of that closure come back to the main thread through a second job slot. The main
@@ -297,19 +312,22 @@ Instead, IDEiL does these steps:
 Thus Lean objects stay on the Lean thread, and raylib calls stay on the main thread, as in all other
 places.
 
-A live frame lays out the state last drawn at the new size, exactly as the resize event does: the
-composed grid, the pure resize of the reducer, `prepareFrame`. It draws it completely and moves the
-web views. It reads no input, and runs no reducer step, no command and no engine poll. It keeps
-nothing other than the positions of the web views. Thus, when the poll returns, the same step
-handles the real resize, and draws its frame at the new size, with all cells painted again. IDEiL
-ignores a nested resize during a live frame.
+A live frame lays out the state last drawn at the new size, exactly as the resize event does. It
+uses the composed grid, the pure resize of the reducer and `prepareFrame`.
 
-The same path serves the other resizes of AppKit: the zoom animation (Window > Zoom, the double
-click on the title row, the green button), and the entry to and exit from full screen. A menu item
-selected through Accessibility, as the own items of the menu bar can be, is done where the run loop
-next runs. This is mostly in the idle wait ({name IdeilGui.Backend.idle}`Backend.idle`). Thus the
-idle wait serves live frames as the poll does, with the state last drawn. `IDEIL_GUI_LIVE=off`
-restores the old behavior.
+It draws it completely and moves the web views. It reads no input, and runs no reducer step, no
+command and no engine poll. It keeps nothing other than the positions of the web views. Thus, when
+the poll returns, the same step handles the real resize, and draws its frame at the new size, with
+all cells painted again. IDEiL ignores a nested resize during a live frame.
+
+The same path serves the other resizes of AppKit. These are the zoom animation, and the entry to and
+exit from full screen. Window > Zoom, the double click on the title row and the green button start
+the zoom animation.
+
+A menu item selected through Accessibility, as the own items of the menu bar can be, is done where
+the run loop next runs. This is mostly in the idle wait
+({name IdeilGui.Backend.idle}`Backend.idle`). Thus the idle wait serves live frames as the poll
+does, with the state last drawn. `IDEIL_GUI_LIVE=off` turns the live frames off.
 
 IDEiL does not swap a live frame. A swap of the surface of the GL view gets to the screen
 immediately. But AppKit shows the new size of the window with its Core Animation transaction one to
@@ -323,12 +341,14 @@ does this in the transaction that holds the new size of the window. Thus the fra
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never
 scale.
 
-The window server shows the pixels of a surface as they are when it composes. A commit can take
-some refreshes to get there. Thus each live frame gets a new surface of its size, which IDEiL never
-draws again. IDEiL sets the alpha of the surface to 1 after the copy. Blending leaves it below 1 at
-anti-aliased edges. The window server composites the contents of a layer as premultiplied over what
-is below it, and this drew text and icons bolder while the layer was shown. The GL surface itself
-is opaque.
+The window server shows the pixels of a surface as they are when it composes. A commit can take some
+refreshes to get there. Thus each live frame gets a new surface of its size, which IDEiL never draws
+again. IDEiL sets the alpha of the surface to 1 after the copy. Blending leaves it below 1 at
+anti-aliased edges.
+
+The window server composites the contents of a layer as premultiplied over what is below it. Without
+the alpha of 1, this drew text and icons bolder while the layer was shown. The GL surface itself is
+opaque.
 
 When the loop has swapped a frame after the resize and that frame is on the screen, the layer and
 its surfaces go. The GL view then shows the frames of the loop again. `IDEIL_GUI_LIVE=swap` swaps
@@ -336,11 +356,13 @@ each live frame immediately instead. This is the control with which the flicker 
 {file}`docs/measurements/live-resize-flicker.md` has the measurements.
 
 AppKit sets the next size only when the live frame returns. Thus the cost of the frame is the pace
-of the resize. To follow the pointer at the refresh of the display (16.7 ms at 60 Hz, 8.3 ms at
-120 Hz), a live frame must fit in that time. At about 2200 × 1100 points with two editor groups, a
-web tab and the panel, it takes about 1.5 ms of layout, 1.5 ms of composition and a swap.
-`IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the refresh of the
-display in nine intervals of ten.
+of the resize.
+
+To follow the pointer at the refresh of the display, a live frame must fit in that time. The refresh
+is 16.7 ms at 60 Hz, and 8.3 ms at 120 Hz. Take a window of about 2200 × 1100 points with two editor
+groups, a web tab and the panel. A live frame takes about 1.5 ms of layout, 1.5 ms of composition
+and a swap. `IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the refresh
+of the display in nine intervals of ten.
 
 Three costs were removed for that:
 
@@ -355,9 +377,9 @@ Three costs were removed for that:
 tag := "arch-gui-launch"
 %%%
 
-{api}`IdeilGui.Entry` is the body of the executable. It selects the engine and the checker as in
-the terminal editor, takes the editor font from {env}`IDEIL_GUI_FONT`, and runs the loop over the
-raylib backend, wrapped by the script runner. Two roots run it:
+{api}`IdeilGui.Entry` is the body of the executable. It selects the engine and the checker as in the
+terminal editor, and takes the editor font from {env}`IDEIL_GUI_FONT`. Then it runs the loop over
+the raylib backend, wrapped by the script runner. Two roots run it:
 
 * {api}`IdeilGui.ProductMain` is the product, the app as supplied (`ideil-gui-product`). It obeys
   no test hook, and links none of the C test objects. It links {file}`c/ideil_gui_nohooks.c` in
@@ -397,10 +419,10 @@ that each resource is in place, and that a product bundle holds no test hook
 
 Each bundle holds two build manifests in `Contents/Resources` ({file}`scripts/build-manifest.py`):
 
-* `BUILD-INPUTS.json` names what went into the build. These are the flavour (product or test), the
-  commit, tree and dirty flag, the hash of the supplied source, the Lean toolchain and the hashes
-  of its key files, and the vendored dependencies. They are also raylib, the C compiler, the linkers
-  and the SDK, and the build settings. The identity line names its hash (`inputs …`).
+* `BUILD-INPUTS.json` names what went into the build. These are the flavor (product or test), the
+  commit, tree and dirty flag, and the hash of the supplied source. Also, the Lean toolchain and the
+  hashes of its key files, and the vendored dependencies. They are also raylib, the C compiler, the
+  linkers and the SDK, and the build settings. The identity line names its hash (`inputs …`).
 * `BUILD-OUTPUTS.json` holds the hash of each file of the bundle, and the manual as one tree hash.
   The executables are normalized: the code signature is cut off, and the identity slot is reset.
   Thus the hashes stay the same before and after stamping and signing.
@@ -426,12 +448,12 @@ against these manifests in Lean, by the same rules as `scripts/build-manifest.py
 * It groups the result (source, build record, programs, other files, manual, terminal editor,
   signature), and keeps each problem for the printed form.
 
-The shell runs it as a job on its own thread, with progress at most every 100 ms and a cancel flag
-checked between files ({name Ideil.UI.AppJob.verifyBuild}`AppJob.verifyBuild`, `verifyCancel`). The
-side of the reducer, a dialog that shows the progress and then the report, is
-{api}`Ideil.UI.RunVerify`. The types and text of the report, shared with `ideil --verify-build`,
-are {api}`Ideil.UI.VerifyBuild`. The runtime libraries of the Lean toolchain are not in the bundle,
-and not part of this check. The engine checks them when it starts
+The shell runs it as a job on its own thread. The job gives progress at most every 100 ms, and
+checks a cancel flag between files ({name Ideil.UI.AppJob.verifyBuild}`AppJob.verifyBuild`,
+`verifyCancel`). The side of the reducer, a dialog that shows the progress and then the report, is
+{api}`Ideil.UI.RunVerify`. The types and text of the report, shared with `ideil --verify-build`, are
+{api}`Ideil.UI.VerifyBuild`. The runtime libraries of the Lean toolchain are not in the bundle, and
+not part of this check. The engine checks them when it starts
 ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
 
 # Modules

@@ -89,9 +89,9 @@ Objective-C file:
   request at the next frame.
 
   IDEiL rasterizes a glyph the first time that it draws it. Immediately after the first frame, the
-  loop makes the backend rasterize printable ASCII and the symbols that Lean source uses most
-  ({name}`IdeilGui.warmGlyphSet`, regular and bold, about 0.1 s one time). Thus the first frame of a
-  file draws from the atlas.
+  loop makes the backend rasterize printable ASCII and the symbols that Lean source uses most. This
+  is {name}`IdeilGui.warmGlyphSet`, regular and bold, and costs about 0.1 s one time. Thus the first
+  frame of a file draws from the atlas.
 * *The pixel chrome* is a store of operations in window points ({file}`c/ideil_gui_px.c`), which
   IDEiL replays each frame ({file}`c/ideil_gui_pxplay.c`). The store starts at
   {name}`Ideil.UI.Draw.opStore` operations and {name}`Ideil.UI.Draw.textPool` bytes of text. It
@@ -111,11 +111,12 @@ Objective-C file:
   each shape.
 
   The shader draws each other operation of the replay exactly as the default shader of raylib does.
-  It stays bound through the replay. The batch is no longer flushed between a shape and the text
-  next to it. A texture change only starts a new draw in the same upload. Each flush with
-  `glBufferSubData` made the driver wait for the GPU. With a flush for each shape, the live-resize
-  frames of the theme designer composed in 9.4 ms at 1500 by 894 points, and in 11 ms at 2540 by
-  1374. Now they compose in 2.9 and 4.5 ms.
+  It stays bound through the replay. The batch is not flushed between a shape and the text next to
+  it. A texture change only starts a new draw in the same upload.
+
+  Each flush with `glBufferSubData` made the driver wait for the GPU. With a flush for each shape,
+  the live-resize frames of the theme designer composed in 9.4 ms at 1500 by 894 points. At 2540 by
+  1374, they composed in 11 ms. With one batch, they compose in 2.9 and 4.5 ms.
 
   The batch of raylib itself has one vertex buffer. IDEiL replaces it by one of 16 buffers, used in
   turn ({env}`IDEIL_GUI_BATCH`), with the normals attached. rlgl attaches them only to its own
@@ -140,18 +141,19 @@ Objective-C file:
 
   {api}`IdeilGui.MaskStore` is that store as a Lean model, read from the C source. The stub backend
   keeps its masks in it. IDEiL draws a mask tinted, in operation order (chrome op 14,
-  {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at its own pixel size, with its top-left
-  corner on the nearest device pixel.
+  {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at its own pixel size. Its top-left corner is
+  on the nearest device pixel.
 
 # The Palette and the Title Bar
 %%%
 tag := "arch-gui-render-palette"
 %%%
 
-Lean resolves the colors. {name}`Ideil.UI.ThemePalette.ofTheme` takes twenty words from the theme:
-the default text and background (the background is also the clear color of the window), the
-cursor, the decoration line, and the sixteen ANSI colors. `present` sends them when they change. A
-role that the theme leaves at the default of the terminal falls back to a built-in constant. The
+Lean resolves the colors. {name}`Ideil.UI.ThemePalette.ofTheme` takes twenty words from the theme.
+These are the default text and background, the cursor, the decoration line and the sixteen ANSI
+colors. The background is also the clear color of the window. `present` sends them when they change.
+
+A role that the theme leaves at the default of the terminal falls back to a built-in constant. The
 palette is defined in the UI core, so that the theme designer resolves a frame as the backend draws
 it ({name}`Ideil.Term.Screen.resolve`). {api}`IdeilGui.Palette` exports it again for the shell.
 
@@ -160,8 +162,8 @@ own title row of 32 points under the traffic lights. {file}`c/ideil_gui_titlebar
 on that row, in this order:
 
 1. In the resize margin of AppKit, IDEiL leaves the press to AppKit, which resizes. In this margin,
-   the frame view of the window answers its own hit test: about 2 points inside the top edge, and
-   more at the corners.
+   the frame view of the window answers its own hit test. The margin is about 2 points inside the
+   top edge, and more at the corners.
 2. On one of the controls of IDEiL, or on a traffic light, it is a press. The controls are the
    rectangles that {name}`Ideil.UI.PxTitle.noDrag` sends each frame.
 3. In all other places, it moves the window. A double press zooms or minimizes the window, as the
@@ -194,8 +196,8 @@ tag := "arch-gui-render-keys"
 
 An editor must get each character and each edge. The character queue of raylib holds sixteen code
 points for each frame. A paste typed by a tool, or a fast typist during a slow frame, sends more.
-raylib keeps one state for each mouse button in each frame. A press and its release in one frame, a
-trackpad tap, are two edges.
+The raylib library keeps one state for each mouse button in each frame. A press and its release in
+one frame, a trackpad tap, are two edges.
 
 Thus the native side hooks the callbacks of GLFW directly. It keeps each key press and character in
 one ring buffer, in the order in which they came. Thus IDEiL never changes the order of a key and

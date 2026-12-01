@@ -17,11 +17,11 @@ tag := "arch-gui-native"
 htmlSplit := .never
 %%%
 
-Some parts of the macOS app are native AppKit and WebKit objects that the cell grid cannot draw:
-the menu bar, the Open dialogs, and the web views that show blueprints, the manual, the books and
-other pages. Web tabs are the only web views of the app. The own code of IDEiL lays out and draws
-formulas ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]). For each native object, the work is in
-three parts:
+Some parts of the macOS app are native AppKit and WebKit objects that the cell grid cannot draw.
+These are the menu bar, the Open dialogs, and the web views. The web views show blueprints, the
+manual, the books and other pages. Web tabs are the only web views of the app. The own code of IDEiL
+lays out and draws formulas ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]). For each native
+object, the work is in three parts:
 
 * The reducer keeps the data and tells what must be there.
 * The shell tells the native side what changed.
@@ -36,11 +36,11 @@ tag := "arch-gui-native-menus"
 %%%
 
 The menu bar is data ({name}`IdeilGui.Menu.menus`). It holds the command menus of the shared menu
-tree ({ref "arch-ui-reducer-menus"}[Menus, Context Menus and the Quick Pick]), with the application
-menu of AppKit itself (About, Hide, Quit) and the Window menu around them. After the window is
-open, the shell sends the C side one line for each entry ({name}`IdeilGui.Menu.encode`). The line
-holds the menu, the title, a *key spec* and an id. The id is the index of the entry or, for a
-native item, the selector that AppKit sends to the responder chain.
+tree ({ref "arch-ui-reducer-menus"}[Menus, Context Menus and the Quick Pick]). Around them are the
+application menu of AppKit itself (About, Hide, Quit) and the Window menu. After the window is open,
+the shell sends the C side one line for each entry ({name}`IdeilGui.Menu.encode`). The line holds
+the menu, the title, a *key spec* and an id. The id is the index of the entry or, for a native item,
+the selector that AppKit sends to the responder chain.
 
 The native side puts a choice in a queue. The frame loop reads it and delivers it as
 {name Ideil.UI.AppMsg.command}`AppMsg.command`. The reducer runs it as a menu command, and first
@@ -75,6 +75,7 @@ Control-minus and Control-Shift-minus of Go Back. The labels come from the key m
 The key equivalents of the command menus are *only shown*. The delegate of the menus claims none of
 them. Thus the key still gets to the editor through the key events of the window, and the reducer
 handles it in context. For example, Cmd-V in the find bar pastes into the query, not into the text.
+
 Chords and the keys that macOS keeps for itself get no equivalent. The application and Window menus
 keep their native equivalents (Cmd-H, Cmd-Q, Cmd-M). *About IDEiL* is the native About panel with
 the Credits of the bundle.
@@ -85,13 +86,15 @@ tag := "arch-gui-native-dialogs"
 %%%
 
 *Open Folder* and *Open File* show the native open panel. The reducer asks with a synchronous job,
-{name Ideil.UI.AppJob.pickPath}`AppJob.pickPath`, because the panel blocks on the user in all
-cases. The native side runs it on the main thread. The answer comes back as
-{name Ideil.UI.AppMsg.pathPicked}`AppMsg.pathPicked`. It is a path, a cancel, or `unsupported` for
-a backend without dialogs. With `unsupported`, the reducer shows its own path prompt
-({ref "arch-ui-workspace-root"}[The Workspace]). Documents sent to the running app arrive through
-the same queue rules, as {name Ideil.UI.AppMsg.openPaths}`AppMsg.openPaths`. Examples are an `open`
-command, a drop on the Dock icon, and *Open With*.
+{name Ideil.UI.AppJob.pickPath}`AppJob.pickPath`, because the panel blocks on the user in all cases.
+The native side runs it on the main thread. The answer comes back as
+{name Ideil.UI.AppMsg.pathPicked}`AppMsg.pathPicked`. It is a path, a cancel, or `unsupported` for a
+backend without dialogs. With `unsupported`, the reducer shows its own path prompt
+({ref "arch-ui-workspace-root"}[The Workspace]).
+
+Documents sent to the running app arrive through the same queue rules, as
+{name Ideil.UI.AppMsg.openPaths}`AppMsg.openPaths`. Examples are an `open` command, a drop on the
+Dock icon, and *Open With*.
 
 # Web Tabs
 %%%
@@ -120,17 +123,19 @@ only the difference, in a fixed order:
 
 With pixel chrome, the rectangle of a page comes from the tile that shows its cells. If not, it
 comes from its cells and the metrics of the font. The *holes* are the regions where the own pixel
-overlays of IDEiL are over a docked page: a toast, a menu, the quick pick, a dialog. The native side
-masks the page there. Thus a native view never hides an overlay that the editor draws. Detach moves
-the same view, with its page state, into its own window, and dock moves it back. Each call is one
-line in the log of the stub, so the tests fix the order above.
+overlays of IDEiL are over a docked page. Examples are a toast, a menu, the quick pick and a dialog.
+The native side masks the page there. Thus a native view never hides an overlay that the editor
+draws.
 
-On the own sites of IDEiL, the toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, with no address, and
-the tab has no breadcrumbs ({name Ideil.UI.State.webSlim}`State.webSlim`). These sites are the
-documentation server with the manual and the bundled books, a blueprint or a generated site (by
-{name Ideil.UI.WebSource.of}`WebSource.of`), and the site on which the tab was opened. Open in
-Browser and Detach are commands of the View menu, the palette and the menu of the tab. An external
-page, and an own page whose load failed, have the full toolbar.
+Detach moves the same view, with its page state, into its own window, and dock moves it back. Each
+call is one line in the log of the stub, so the tests fix the order above.
+
+On the own sites of IDEiL, the toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, with no address, and the
+tab has no breadcrumbs ({name Ideil.UI.State.webSlim}`State.webSlim`). These sites are the
+documentation server with the manual and the bundled books, and a blueprint or a generated site (by
+{name Ideil.UI.WebSource.of}`WebSource.of`). Another is the site on which the tab was opened. Open
+in Browser and Detach are commands of the View menu, the palette and the menu of the tab. An
+external page, and an own page whose load failed, have the full toolbar.
 
 The full toolbar shows a page of the own sites of IDEiL by its path in the site
 ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`). The tab remembers the base of the site on
@@ -143,8 +148,9 @@ The path and the fragment are shown percent-decoded
 cases:
 
 * Its escapes are malformed, or are not UTF-8.
-* It can show a control, direction-changing or invisible formatting character: the zero-width
-  space and joiners, the word joiner and U+2061 to U+2064, the byte-order mark, the soft hyphen.
+* It can show a control, direction-changing or invisible formatting character. Examples are the
+  zero-width space and joiners, the word joiner, U+2061 to U+2064, the byte-order mark and the soft
+  hyphen.
 
 The escapes of `/`, `?`, `#` and `%` stay, so that the text names the same page. The status messages
 about these pages go through the same function
@@ -152,10 +158,14 @@ about these pages go through the same function
 each tab). These messages are about opening, failed loads, the served blueprint, and the viewer of
 the terminal.
 
-The native side reports back as web events. These are a finished load (with the URL actually
-shown), the title of the page, its history (if back and forward are possible), a failed load (shown
-as a local error page), and a link to a different site. The reducer gets them as
-{name Ideil.UI.AppMsg.webEvent}`AppMsg.webEvent`, and applies them to the data of the tab.
+The native side reports back as web events:
+
+* a finished load, with the URL really shown
+* the title of the page
+* its history, that is, if back and forward are possible
+* a failed load, shown as a local error page
+* a link to a different site. The reducer gets them as
+  {name Ideil.UI.AppMsg.webEvent}`AppMsg.webEvent`, and applies them to the data of the tab.
 
 The host view stops what the page gets (keys, clicks, scrolls) before it gets to the view of the
 editor. It routes Cmd keys between the page, the menu bar and IDEiL. Find in a page uses the own
@@ -180,10 +190,9 @@ The navigation delegate cancels each such navigation and reports it:
   made, a new window.
 
 Lean makes the decision (`WebGate` in {api}`Ideil.UI.WebPolicy`, pure). A jump acts only when IDEiL
-itself recorded a pointer press in that page in the last two seconds, and the jump uses up the
-press. The press comes from the host view of the page, which reports each left press that lands in
-the page (the `focus` event). Thus the judgement of WebKit itself is a second check, not the only
-one.
+itself recorded a pointer press in that page in the last two seconds. The jump uses up the press.
+The press comes from the host view of the page, which reports each left press that lands in the page
+(the `focus` event). Thus the judgement of WebKit itself is a second check, not the only one.
 
 Links to other sites go through the same gate, with a limit for each tab of three in ten seconds.
 The `web <id> click` step of a scripted GUI sends its own press before its click, as the hand of a

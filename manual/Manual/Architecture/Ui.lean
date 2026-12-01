@@ -23,22 +23,23 @@ front ends show it. Its core is pure. It has about 230 modules, which do these t
 * change events into a new state and a list of requests
 * describe each frame as data.
 
-Some modules on top of the core are not pure: the loop that the two shells share, which does the
-requests, and the engine bridge, which connects the editor to an engine. This chapter is the map of
-the user interface. Each chapter after it is about one part.
+Some modules on top of the core are not pure. One is the loop that the two shells share, which does
+the requests. Another is the engine bridge, which connects the editor to an engine. This chapter is
+the map of the user interface. Each chapter after it is about one part.
 
 # Two Front Ends, One Core
 %%%
 tag := "arch-ui-two"
 %%%
 
-The terminal editor `ideil` draws the editor in character cells with escape sequences. The macOS
-app `ideil-gui` draws the *same cells* with its own renderer. Over them, it draws a layer of *pixel
+The terminal editor `ideil` draws the editor in character cells with escape sequences. The macOS app
+`ideil-gui` draws the *same cells* with its own renderer. Over them, it draws a layer of *pixel
 chrome*: tabs, the side bar, the status bar, pop-ups and widgets. The app draws this layer in window
-points, so that it looks like VS Code. The two front ends run the same reducer on the same state.
-Thus a feature written for one works in the other. Pure functions calculate the extra layer of the
-GUI from the same state. Each point of the layer stands for a cell of the grid, so the mouse rules
-of the reducer serve the two front ends.
+points, so that it looks like VS Code.
+
+The two front ends run the same reducer on the same state. Thus a feature written for one works in
+the other. Pure functions calculate the extra layer of the GUI from the same state. Each point of
+the layer stands for a cell of the grid, so the mouse rules of the reducer serve the two front ends.
 
 ```
             ┌────────── pure: the Ideil.UI core ──────────┐
@@ -131,20 +132,21 @@ record, and its *behavior*, which reads and writes the full state, must be above
                                       the hit map
 ```
 
-Thus a feature usually has up to three modules. For example, {api}`Ideil.UI.Find` holds the state
-of the find bar and its search. {api}`Ideil.UI.RunPanel` holds the keys and commands that change
-it, and {api}`Ideil.UI.PxFind` holds its pixel widget. The `Run` modules are the *command
-handlers*. {api}`Ideil.UI.Update` puts them together into the reducer. A view that uses the helpers
-of a handler is drawn in the module of the handler or above it. For this reason, some cell painters
-are in `Run` modules. The toolbar of the image tab is drawn in {api}`Ideil.UI.RunImage`, and the
-toolbar of the web tab in {api}`Ideil.UI.RunWebTab`.
+Thus a feature usually has up to three modules. For example, {api}`Ideil.UI.Find` holds the state of
+the find bar and its search. {api}`Ideil.UI.RunPanel` holds the keys and commands that change it,
+and {api}`Ideil.UI.PxFind` holds its pixel widget.
+
+The `Run` modules are the *command handlers*. {api}`Ideil.UI.Update` puts them together into the
+reducer. A view that uses the helpers of a handler is drawn in the module of the handler or above
+it. For this reason, some cell painters are in `Run` modules. The toolbar of the image tab is drawn
+in {api}`Ideil.UI.RunImage`, and the toolbar of the web tab in {api}`Ideil.UI.RunWebTab`.
 
 Three conventions apply in all places:
 
 * Each function of the core is a function of its arguments. Time is the `nowMs` of the state, which
   the clock tick sets. Sizes come in through {name Ideil.Term.Event.resize}`Event.resize`. The
-  measurements of the GUI (the cell size in points, the advances of the UI font) are fields that
-  the GUI shell sets before a frame.
+  measurements of the GUI are fields that the GUI shell sets before a frame. Examples are the cell
+  size in points and the advances of the UI font.
 * The core imports nothing of the `Lean` library, and nothing of the engines or the project
   services. Where it uses their data (diagnostics, goals, symbols, locations), it has its own
   mirror types ({name}`Ideil.UI.Diag`, {name}`Ideil.UI.UILocation`, {name}`Ideil.UI.UISymbol`, …).

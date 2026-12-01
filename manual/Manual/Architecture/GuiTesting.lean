@@ -27,9 +27,9 @@ is built so that neither is true:
 * The frame is a `Screen` and a list of backend calls.
 * The window is one implementation of an interface.
 
-This chapter describes the three parts that make the GUI testable at each level: the stub backend,
-scripted runs of the real window, and the probes. A probe lets a script make an assertion on
-behavior and not on pixels. The chapter also tells how many such runs share one machine.
+This chapter describes the three parts that make the GUI testable at each level. These are the stub
+backend, scripted runs of the real window, and the probes. A probe lets a script make an assertion
+on behavior and not on pixels. The chapter also tells how many such runs share one machine.
 {ref "arch-testing-gui"}[Scripted GUI Runs] describes the suites that use them.
 
 # The Stub Backend
@@ -37,12 +37,12 @@ behavior and not on pixels. The chapter also tells how many such runs share one 
 tag := "arch-gui-testing-stub"
 %%%
 
-{name}`IdeilGui.Stub.backend` implements {name}`IdeilGui.Backend` with no window and no native
-code. It appends each drawing call to a log as a line of text: a run with its cell, text and style,
-a decoration, a pixel operation, or a web view shown at a rectangle. Each input call reads what the
-test put into the refs of the record ({name}`IdeilGui.Stub.Rec`). These are keys, events, mouse
-words, the clipboard, the window size, the close button, menu choices, dialog answers, documents,
-web events and the pointer.
+{name}`IdeilGui.Stub.backend` implements {name}`IdeilGui.Backend` with no window and no native code.
+It appends each drawing call to a log as a line of text. A line is a run with its cell, text and
+style, a decoration, a pixel operation, or a web view shown at a rectangle. Each input call reads
+what the test put into the refs of the record ({name}`IdeilGui.Stub.Rec`). These are keys, events,
+mouse words, the clipboard, the window size, the close button, menu choices, dialog answers,
+documents, web events and the pointer.
 
 A test runs the real frame loop on it, gives events, and makes assertions on the log, on the state,
 or on both. The cell of the stub is a fixed fraction of the font size, so the geometry is
@@ -55,9 +55,14 @@ tag := "arch-gui-testing-scripts"
 %%%
 
 A script is a list of steps, one on each line ({name}`IdeilGui.Script.parse`, pure). The steps are
-wait, a key, typed text, a mouse action at a cell or at a named target, a pointer move, a menu
-choice by its titles, a resize, a screenshot, quit, and the assertions `expect` and `probe`. The
-same parser serves the stub tests and the real app. Thus a script is checked before a window opens.
+these:
+
+* wait, a key, and typed text
+* a mouse action at a cell or at a named target, and a pointer move
+* a menu choice by its titles
+* a resize, a screenshot and quit
+* the assertions `expect` and `probe`. The same parser serves the stub tests and the real app. Thus
+  a script is checked before a window opens.
 
 ```lean (name := guiScriptEx)
 open Ideil.Term IdeilGui in
@@ -116,23 +121,25 @@ reads a value from them ({name}`IdeilGui.Probe.value`). It waits, up to a limit,
 contains, is equal to, or is different from the pattern. A run whose condition never becomes true
 exits with an error.
 
-The keys cover the behavior that a feature is about. Examples are the active tab and its path, the
-cursor, the dirty flag, the tabs of the two groups, the focus, the overlay, the message and the
-panel. Others are the pin and goals of the infoview, the web tabs, the freshness of the blueprint,
-the text of the screen, and the named targets and their rectangles. Others again are the text of
-the hover, the counts of the formulas (`math`: laid out, rejected, drawn), the find bar, the Search
-view, and the URL of the site server. A wait for a condition, not a sleep for a fixed time, keeps
-the scripts fast and stable on a loaded machine.
+The keys cover the behavior that a feature is about. Examples are these:
+
+* the active tab and its path, the cursor, the dirty flag, and the tabs of the two groups
+* the focus, the overlay, the message and the panel
+* the pin and goals of the infoview, the web tabs, and the freshness of the blueprint
+* the text of the screen, and the named targets and their rectangles
+* the text of the hover, and the counts of the formulas (`math`: laid out, rejected, drawn)
+* the find bar, the Search view, and the URL of the site server. A wait for a condition, not a sleep
+  for a fixed time, keeps the scripts fast and stable on a loaded machine.
 
 The tests of web pages are similar. `web <id> <verb> [arg]` acts in the page of a tab. It clicks an
 element or a link by its text, types into a field, presses a key, scrolls, or evaluates an
 expression. It also opens the find bar of the page, or presses the buttons of a detached window.
+
 `expect page <id> <query>` makes an assertion on the URL, title or scroll position of the page, or
 on the text or count of an element. Each verb is a JavaScript expression that pure Lean builds
-({name}`IdeilGui.WebTest.action`, {name}`IdeilGui.WebTest.query`), and the view of the tab
-evaluates it. A click made in this way counts as the click of the user. Thus a test can follow the
-`lean:` links that the own script of a page cannot follow
-({ref "arch-gui-web-links"}[Links in the Pages]).
+({name}`IdeilGui.WebTest.action`, {name}`IdeilGui.WebTest.query`), and the view of the tab evaluates
+it. A click made in this way counts as the click of the user. Thus a test can follow the `lean:`
+links that the own script of a page cannot follow ({ref "arch-gui-web-links"}[Links in the Pages]).
 
 # Many Runs on One Machine
 %%%
@@ -169,8 +176,8 @@ of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` dra
 real and records the screen.
 
 The drag is `mac-drive.sh edgedrag`. This is the one action that posts through the input stream of
-the system, because AppKit starts a resize only for a press that comes through the window server.
-It has these limits:
+the system. The reason is that AppKit starts a resize only for a press that comes through the window
+server. It has these limits:
 
 * It runs under the GUI lock.
 * It runs only while the instance is frontmost and its window is the topmost one at the press.
@@ -186,7 +193,7 @@ display. It records the bounds of the window and the pointer for each frame.
 same drag. It reports, in points on any display, the three things that a user sees:
 
 * text that jumps. The script follows patches of the text of the side bar and the editor to a tenth
-  of a point, against the movement that the layout expects.
+  of a point. It compares them with the movement that the layout expects.
 * frames whose content is a scaled copy drawn for a different size. The script uses the scale that
   the text patches imply, and their sharpness.
 * pane edges that move against the drag, or away from where the layout puts them.
@@ -198,14 +205,17 @@ It also reports more items that a crop instead of a scale can show:
 * lost content: an empty or half-drawn frame
 * a strip near black along an edge: a part of the window that no frame covers
 * a weight shift. The script compares the frame that a resize left on the screen with the ordinary
-  frame of that size shown after it, over edge and flat pixels. This finds text drawn bolder, or a
-  color converted differently.
+  frame of that size shown after it. It compares edge and flat pixels. This finds text drawn bolder,
+  or a color converted differently.
 
-The script lines up each frame with the live frame that the app drew last. Thus a frame whose
-window size is not the size for which the app drew shows as such. Over many drags (`--aggregate`),
-it gives these values for each kind of drag: the share of drags, frames and display time affected,
-the longest burst, the factors with which the affected frames cluster, and the number of clean
-drags that a fix must show.
+The script lines up each frame with the live frame that the app drew last. Thus a frame whose window
+size is not the size for which the app drew shows as such. Over many drags (`--aggregate`), it gives
+these values for each kind of drag:
+
+* the share of drags, frames and display time affected
+* the longest burst
+* the factors with which the affected frames cluster
+* the number of clean drags that a fix must show.
 
 The drag follows a motion profile: constant, ramps, steps, stop-and-go, sine, or a seeded random
 walk. It can also be one of the animated resizes of AppKit, selected in the menu bar: Window > Zoom,
@@ -228,8 +238,9 @@ Two checks keep this result:
   Recording permission, its row is `SKIPPED` with the reason.
 * {file}`tests/gui/live_present_check.sh` (the `live_present` flow of gui-smoke, hidden). It checks
   in the log of the app that each live frame of an in-process live resize is presented in the
-  transaction of the window, and that the layer goes after the drag. It also checks that a zoom
-  done from the run loop, as a menu item selected through Accessibility is, also draws live frames.
+  transaction of the window. It also checks that the layer goes after the drag. It also checks that
+  a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
+  frames.
 
 # Measuring Against VS Code
 %%%
@@ -237,10 +248,10 @@ tag := "arch-gui-testing-parity"
 %%%
 
 {file}`scripts/parity.sh` measures the metrics of the Feel track on background instances. These are
-live resize, scrolling, input to swap, launch, file open, the file of 500,001 lines, the infoview
-after a cursor move, memory, idle CPU, typing next to a busy machine, and elaboration. It puts them
-next to the numbers that the VS Code harness of {file}`tests/parity/vscode/` took on the same Mac
-and files.
+live resize, scrolling, input to swap, launch, file open and the file of 500,001 lines. Others are
+the infoview after a cursor move, memory, idle CPU, typing next to a busy machine, and elaboration.
+It puts them next to the numbers that the VS Code harness of {file}`tests/parity/vscode/` took on
+the same Mac and files.
 
 Each figure comes from the own frame trace of the app:
 
