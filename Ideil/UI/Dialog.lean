@@ -61,8 +61,9 @@ inductive DialogAction where
   /-- Runs a command (the dialog closes first). -/
   | run (c : Command)
   /-- Deletes `p` (the `Delete…` of the file tree). It moves `p` to the Trash when `toTrash`, else
-  it deletes `p` permanently. A permanent delete comes only from a dialog that says so: there is
-  no Trash, or it is the question of VS Code after the move to the Trash failed. -/
+  it deletes `p` permanently. A permanent delete comes only from a dialog that says so. Such a
+  dialog shows when there is no Trash, or when the move to the Trash failed (the question of VS
+  Code). -/
   | deletePath (p : System.FilePath) (toTrash : Bool)
   /-- Removes the trust `records` (**Stop Trusting** in `Workspace: Manage Trust…`). -/
   | revokeTrust (records : Array String)
@@ -95,11 +96,11 @@ structure Dialog where
   sel : Nat := 0
   /-- Extra keys: `(key, button index)` (the one-key answers of the confirmations). -/
   keys : Array (Key × Nat) := #[]
-  /-- The character columns at which the table rows of the body start a new cell (the report of
-  Verify This Build: the verdict of the group and its detail). A body line is a row when it goes
-  past the last stop, has a blank immediately before each stop, and has no blank at a stop. The
-  terminal draws the padded text as it is. The GUI draws each cell at its column in points
-  (`PxDialog.bodyLines`). -/
+  /-- The character columns at which the table rows of the body start a new cell. The report of
+  Verify This Build uses them (the verdict of the group and its detail). A body line is a row when
+  it goes past the last stop. It must also have a blank immediately before each stop and no blank at
+  a stop. The terminal draws the padded text as it is. The GUI draws each cell at its column in
+  points (`PxDialog.bodyLines`). -/
   stops : Array Nat := #[]
   /-- The first body line that the GUI shows when the body is taller than the dialog can be
   (`PxDialog.scrollMax`). The wheel over the dialog moves it. -/
@@ -116,9 +117,9 @@ def buttonsWidth (d : Dialog) : Nat :=
   let ls := d.buttonLabels
   ls.foldl (fun n l => n + listWidth l.toList) 0 + (ls.size - min ls.size 1)
 
-/-- The box. It is wide enough for the title, the widest body line and the buttons (2 cells of
-padding on each side, and the frame), at most `cols - 2`. It has `body.size + 3` rows (frame, body,
-buttons, frame), centered in the rows above the status bar. -/
+/-- The box. It is wide enough for the title, the widest body line and the buttons, with 2 cells of
+padding on each side and the frame. Its width is at most `cols - 2`. It has `body.size + 3` rows
+(frame, body, buttons, frame), centered in the rows above the status bar. -/
 def rect (d : Dialog) (cols rows : Nat) : Rect :=
   let inner := max (max (listWidth d.title.toList + 2) d.buttonsWidth)
     (d.body.foldl (fun m l => max m (listWidth l.toList)) 0)
@@ -175,7 +176,7 @@ def keyButton? (d : Dialog) (k : Key) : Option Nat :=
 
 /-- Draws the dialog into `rc`. It draws these parts:
 
-* the frame (`┌─┐│└┘` in the terminal; blank in the GUI, whose rounded outline is a `Deco.box`);
+* the frame: `┌─┐│└┘` in the terminal, and blank in the GUI, whose rounded outline is a `Deco.box`;
 * the title on the top edge;
 * the body;
 * the buttons (the selected one in `popupSel`, the others in `accent`).

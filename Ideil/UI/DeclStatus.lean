@@ -97,7 +97,7 @@ structure UIDeclStatuses where
   version : Nat := 0
   /-- 0-based. Declarations that start at or after this line are `pending`. -/
   coveredThroughLine : Nat := 0
-  /-- The full version is elaborated. -/
+  /-- True if the full version is elaborated. -/
   complete : Bool := false
   /-- The text generation (`EditorDoc.editGen`) that the engine held when IDEiL asked for these
   statuses. The bridge sets it for an answer that it took when no operation ended or was in
@@ -130,7 +130,7 @@ structure UIAuditDecl where
   line : Nat
   /-- The type, pretty-printed in the final environment (root namespace, no `open`s). -/
   typeText : String
-  /-- It depends on `sorryAx`. -/
+  /-- True if the declaration depends on `sorryAx`. -/
   hasSorry : Bool
   /-- The axioms that it depends on, fully qualified, sorted, with no duplicates. -/
   axioms : Array String := #[]
@@ -141,13 +141,13 @@ deriving Repr, BEq, Inhabited
 /-- What the re-check of the current version says. The caller leaves out runs for older versions.
 -/
 structure KernelFacts where
-  /-- A re-check of this version is in progress. -/
+  /-- True if a re-check of this version is in progress. -/
   running : Bool := false
-  /-- The checker accepted the full file. -/
+  /-- True if the checker accepted the full file. -/
   accepted : Bool := false
   /-- The checker rejected or declined, and named this constant (fully qualified). -/
   failing? : Option String := none
-  /-- The checker rejected the file (for any name that it gave). -/
+  /-- True if the checker rejected the file (for any name that it gave). -/
   rejected : Bool := false
 deriving Repr, BEq, Inhabited
 

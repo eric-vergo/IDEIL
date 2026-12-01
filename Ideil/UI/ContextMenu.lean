@@ -41,7 +41,7 @@ inductive MenuAction where
   | closeOthers (i : Nat)
   /-- Tab bar: saves tab `i`. -/
   | saveTab (i : Nat)
-  /-- Tab bar: the Close to the Right of VS Code (of tab `i`; unsaved tabs stay). -/
+  /-- Tab bar: the Close to the Right of VS Code (of tab `i`). Unsaved tabs stay. -/
   | closeRight (i : Nat)
   /-- Tab bar: the Close Saved of VS Code. -/
   | closeSaved
@@ -98,8 +98,8 @@ structure MenuItem where
   keys : String := ""
   /-- What a selection of the row does. -/
   action : MenuAction
-  /-- The row starts a group of the menu. The GUI draws a separator line above it (the menu groups
-  of VS Code). -/
+  /-- True if the row starts a group of the menu. Then the GUI draws a separator line above it (the
+  menu groups of VS Code). -/
   groupStart : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -151,7 +151,7 @@ def cmdItem (isGui : Bool) (c : Command) (title : String := c.title) : MenuItem 
 
 /-- The text area. It has these rows:
 
-* Cut and Copy (with a selection; Cut only when writable);
+* Cut and Copy (with a selection, and Cut only when writable);
 * Paste (writable);
 * the identifier commands (an identifier under the click, outside comments and strings);
 * Toggle Line Comment (writable);
@@ -320,7 +320,7 @@ def forGitHunk (line : Nat) (isGui : Bool := false) : Array MenuItem :=
     cmdItem isGui .gitDiffHead "Diff with HEAD"]
 
 /-- The file segment of the breadcrumbs: Reveal in Sidebar and Copy Path. Then come the files next
-to it in its directory (`siblings`, without the file itself; at most 12). -/
+to it in its directory (`siblings`, without the file itself, at most 12). -/
 def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui : Bool := false) :
     Array MenuItem :=
   #[{ title := "Reveal in Sidebar", keys := keyOf isGui .revealInSidebar, action := .revealPath p },
@@ -361,7 +361,7 @@ def selected? (m : ContextMenu) : Option MenuItem := m.items[m.sel]?
 
 /-! ### Scroll of a menu that is taller than its box -/
 
-/-- There are more items than rows in the box, so the box scrolls. -/
+/-- True if there are more items than rows in the box, so that the box scrolls. -/
 def overflow (m : ContextMenu) : Bool := m.items.size > m.rect.h
 
 /-- The item rows of the box: all rows, or (on overflow) all rows except the two indicator rows. -/
@@ -400,9 +400,9 @@ def indicatorAt (m : ContextMenu) (col row : Nat) : Option Bool :=
   else if row + 1 == m.rect.y + m.rect.h then some true
   else none
 
-/-- There are more items above the window (else the `▲` row is dim). -/
+/-- True if there are more items above the window (if false, the `▲` row is dim). -/
 def canScrollUp (m : ContextMenu) : Bool := m.overflow && m.scroll > 0
-/-- There are more items below the window (else the `▼` row is dim). -/
+/-- True if there are more items below the window (if false, the `▼` row is dim). -/
 def canScrollDown (m : ContextMenu) : Bool := m.overflow && m.scroll + m.bodyRows < m.items.size
 
 /-- Moves the selection by `d`, clamped to the items (the window follows). -/

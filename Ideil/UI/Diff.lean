@@ -15,7 +15,8 @@ import Ideil.UI.WebPolicy
 # Tab kinds, diff documents and the Comparator audit: pure data
 
 * `DocKind` is what a tab shows: text, a diff, the theme editor, the Welcome page, an image, a
-  Markdown preview or a web page (`WebTab`, with the last state of the native views, `WebSync`).
+  Markdown preview or a web page. A web page is a `WebTab`, with the last state of the native views
+  (`WebSync`).
 * `DiffData` is what a side-by-side diff tab shows (`DocKind.diff` on `EditorDoc.kind`). Its
   buffer holds the right-hand line of each row (`DiffData.bufferLines`). Thus the scroll, the
   cursor, `Ln N` and the movement keys work as in a text tab.
@@ -51,11 +52,11 @@ structure DiffData where
   right : Array String
   /-- The aligned rows (each names a left line, a right line, or both). -/
   rows : Array DiffRow
-  /-- The middle was too large for the LCS, and is aligned line by line. -/
+  /-- True if the middle was too large for the LCS and is aligned line by line. -/
   truncated : Bool := false
 deriving BEq, Inhabited
 
-/-- A web tab (`DocKind.web`; `Ideil/UI/RunWebTab.lean`). `State.webTabs` holds the live copy,
+/-- A web tab (`DocKind.web`, see `Ideil/UI/RunWebTab.lean`). `State.webTabs` holds the live copy,
 and IDEiL refreshes the copy of the doc on each change. -/
 structure WebTab where
   /-- The id of its native view. -/
@@ -64,26 +65,27 @@ structure WebTab where
   url : String
   /-- The title of the page. -/
   title : String := ""
-  /-- The page is in its own window. -/
+  /-- True if the page is in its own window. -/
   detached : Bool := false
   /-- Each load that the reducer asks for increments it, and sets the new `url`. The shell then
   calls `webViewLoad`. -/
   loadSeq : Nat := 0
-  /-- The last load of `url` failed. The view shows an error page, and ⟳ loads `url` again instead
-  of a reload of that page. -/
+  /-- True if the last load of `url` failed. Then the view shows an error page, and ⟳ loads `url`
+  again instead of a reload of that page. -/
   failed : Bool := false
-  /-- The page has back history (the `hist` event of the native view). Without it, the toolbar dims
-  ◀. -/
+  /-- True if the page has back history (the `hist` event of the native view). If false, the toolbar
+  dims ◀. -/
   canBack : Bool := false
-  /-- The page has forward history. Without it, the toolbar dims ▶. -/
+  /-- True if the page has forward history. If false, the toolbar dims ▶. -/
   canForward : Bool := false
   /-- The Lean declarations of page `declsPage`: the `id` of each blueprint node with its
   `data-lean-decls` names, in page order. The `Lean` of the toolbar jumps to them. It is dimmed on
   a page without any. -/
   decls : Array (String × Array String) := #[]
-  /-- The page that `decls` describes (a URL without its fragment; empty: not known yet). -/
+  /-- The page that `decls` describes (a URL without its fragment). It is empty when the page is not
+  known yet. -/
   declsPage : String := ""
-  /-- The user pressed `Lean` before `decls` were known, so the answer acts. -/
+  /-- True if the user pressed `Lean` before `decls` were known, so that the answer acts. -/
   declsWanted : Bool := false
   /-- The base of the IDEiL site (manual, blueprint) that the tab was opened on (`""`: none). Its
   pages show their path in the site (`WebLocation.shown`). -/
@@ -91,12 +93,12 @@ structure WebTab where
   /-- The presses of the page, and the jumps and external opens that they permitted (`WebGate`). -/
   gate : WebGate := {}
   /-- The page that a navigation of the tab itself goes to (the `nav` event of the view for a page
-  other than `url`), until the load ends (`done`, `fail`; `""`: none). A link of the page acts
-  only when both pages can send it (`WebSource.allows`). -/
+  other than `url`). It is kept until the load ends (`done`, `fail`). `""` means none. A link of the
+  page acts only when both pages can send it (`WebSource.allows`). -/
   navTo : String := ""
-  /-- A load that the reducer asked for (the open of the tab, `loadSeq`) is not finished yet. The
-  tab follows a redirect of that load to a different origin (the `open` of
-  `State.webTabMsg`). -/
+  /-- True if a load that the reducer asked for (the open of the tab, `loadSeq`) is not finished
+  yet. While this is true, the tab follows a redirect of that load to a different origin (the `open`
+  of `State.webTabMsg`). -/
   loading : Bool := true
 deriving Repr, BEq, Inhabited
 
@@ -124,7 +126,7 @@ def leanTargets (w : WebTab) : Array String :=
     (w.decls.filter fun (i, _) => !i.startsWith "node=").foldl (fun acc (_, ns) =>
       ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
 
-/-- `Lean` is off: the page is known to document no declaration. -/
+/-- True if `Lean` is off: the page is known to document no declaration. -/
 def leanOff (w : WebTab) : Bool := w.declsPage == pageOf w.url && w.leanTargets.isEmpty
 
 end WebTab
@@ -138,7 +140,7 @@ structure WebSync where
   /-- The holes that the mask of each docked view has (overlay boxes in window points, flattened).
   These are the holes of the shown views, and the last holes given to a hidden view. -/
   holes : Array (Nat × Array Nat) := #[]
-  /-- A modal overlay (menu, quick pick, dialog) was open. -/
+  /-- True if a modal overlay (menu, quick pick, dialog) was open. -/
   modal : Bool := false
   /-- The window size (points) for which `shown` was laid out. After a change, each view is shown
   again (in the meantime, AppKit resizes the docked views with the window). -/
@@ -155,11 +157,11 @@ inductive DocKind where
   | themeEditor
   /-- The Welcome tab (`Ideil/UI/Welcome.lean`). -/
   | welcome
-  /-- An image (read-only; `Ideil.UI.RunImage`). -/
+  /-- An image (read-only, see `Ideil.UI.RunImage`). -/
   | image (info : ImageInfo)
-  /-- The Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/
+  /-- The Markdown preview of `src` (read-only, see `Ideil.UI.RunMarkdown`). -/
   | markdown (src : System.FilePath)
-  /-- A web page (read-only; `Ideil.UI.RunWebTab`, the native view in the GUI). -/
+  /-- A web page (read-only, see `Ideil.UI.RunWebTab`, the native view in the GUI). -/
   | web (w : WebTab)
   /-- The Library page (`Ideil/UI/Library.lean`). -/
   | library
@@ -199,7 +201,7 @@ def changeFrom? (d : DiffData) (cur : Nat) (fwd : Bool) : Option (Nat × Nat) :=
 
 end DiffData
 
-/-- The tab is a diff. -/
+/-- True if the tab is a diff. -/
 def DocKind.isDiff : DocKind → Bool
   | .diff _ => true
   | _ => false
@@ -209,7 +211,7 @@ def DocKind.image? : DocKind → Option ImageInfo
   | .image i => some i
   | _ => none
 
-/-- The tab is an image. -/
+/-- True if the tab is an image. -/
 def DocKind.isImage (k : DocKind) : Bool := k.image?.isSome
 
 /-- The data of the web tab. -/
@@ -217,7 +219,7 @@ def DocKind.web? : DocKind → Option WebTab
   | .web w => some w
   | _ => none
 
-/-- The tab is a web page. -/
+/-- True if the tab is a web page. -/
 def DocKind.isWeb (k : DocKind) : Bool := k.web?.isSome
 
 /-- The data of the diff tab. -/
@@ -231,7 +233,7 @@ def DocKind.diff? : DocKind → Option DiffData
 structure AuditRow where
   /-- The text of the row. -/
   text : String
-  /-- The row passes (`✓`). -/
+  /-- True if the row passes (`✓`). -/
   ok : Bool
   /-- The file Enter jumps to (`""`: none). -/
   path : System.FilePath := ""
@@ -262,9 +264,10 @@ def mainOf (chal : Array UIAuditDecl) : Option UIAuditDecl :=
 
 /-- The result of an audit. -/
 structure Report where
-  /-- Each declaration of the Challenge is in the Solution under the same name with the same
-  printed type, without `sorry` and without an axiom other than the standard three. Printed types
-  can be equal for different terms. Thus the audit is a drafting aid, not `lake comparator`. -/
+  /-- True if each declaration of the Challenge is in the Solution under the same name with the same
+  printed type. The declaration in the Solution must also be without `sorry` and without an axiom
+  other than the standard three. Printed types can be equal for different terms. Thus the audit is a
+  drafting aid, not `lake comparator`. -/
   ok : Bool
   /-- The verdict line (`✓ Printed statements match: …` or `✗ Solution differs: …`). It tells what
   was compared. -/
@@ -381,7 +384,7 @@ structure ComparatorRun where
   returnTo : System.FilePath
   /-- The `NavKind.audit` request in progress: the file that it is for, and its id. -/
   req? : Option (System.FilePath × Nat) := none
-  /-- IDEiL asked for the files that were not open (`Cmd.openFile`). -/
+  /-- True if IDEiL asked for the files that were not open (`Cmd.openFile`). -/
   openAsked : Bool := false
   /-- No engine can list declarations. Open only the diff, with this message. -/
   diffOnly? : Option String := none
@@ -400,8 +403,8 @@ structure AuditCacheEntry where
   version : UInt64
   /-- The declarations of the file. -/
   decls : Array UIAuditDecl
-  /-- The engine answered with the file fully elaborated. `false` means that nothing came in the
-  wait cap. Such an entry only finishes the audit that made it. -/
+  /-- True if the engine answered with the file fully elaborated. `false` means that nothing came in
+  the wait cap. Such an entry only finishes the audit that made it. -/
   ready : Bool := true
   /-- The error diagnostics of the file when the answer came. -/
   errors : Nat := 0
