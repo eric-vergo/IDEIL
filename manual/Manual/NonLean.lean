@@ -3578,7 +3578,7 @@ file := "Vendored-third-party"
 
   Why not Lean: License texts.
 
-  License: different (each file has its own).
+  License: each file has its own.
 
 : `vendor/licenses/README.md` (docs)
 
