@@ -7,28 +7,29 @@ import Ideil.Lang.AbbrevTable
 /-!
 # TeX to Unicode approximation
 
-`approx tex` turns a formula into one line of Unicode text: the terminal's rendering of inline
-math, and the GUI's for an inline formula too tall to read in its row at 1×
-(`docs/design/math-renderer.md`). Pure.
+`approx tex` changes a formula into one line of Unicode text. The terminal shows inline math in this
+form. The GUI also uses it for an inline formula that is too tall to read in its row at 1×
+(`docs/design/math-renderer.md`). The module is pure.
 
-* Commands: a TeX-specific table first (`\colon` → `:`, `\to` → `→`, `\ldots` → `…`, function
-  names such as `\sin` → `sin`, spacing commands → a space), then the Lean input abbreviations
-  (`Ideil.Lang.Abbrev.table`: `\alpha` → `α`, `\subseteq` → `⊆`, …) for keys made of letters;
-  unknown commands stay as `\cmd`.
-* `^x` / `^{…}` and `_x` / `_{…}` become super- / subscript characters when every character has
-  one, else `^(…)` / `_(…)`.
-* `\frac{a}{b}` → `a⁄b` (parenthesised parts when longer than one symbol), `\sqrt{x}` → `√x`
-  (`\sqrt[3]{x}` → `∛x`, `\sqrt[n]{x}` → `ⁿ√x`), `\binom{n}{k}` → `C(n,k)`,
-  `\pmod{n}` → ` (mod n)`,
-  accents precomposed where Unicode has the letter (`\hat{a}` → `â`, `\bar{x}` → `x‾`,
-  `\vec{v}` → `→v`), `\mathbb{R}` → `ℝ`, `\mathcal{C}` → `𝒞`; `\text`, `\mathrm`, `\operatorname`,
-  `\mathbf`, … keep their argument; `\left` / `\right` vanish; braces group; runs of blanks
-  become one space.
+* Commands: the function uses a table specific to TeX first. Examples are `\colon` → `:`, `\to` →
+  `→`, `\ldots` → `…`, function names such as `\sin` → `sin`, and spacing commands → a space. Then,
+  for keys made of letters, it uses the Lean input abbreviations (`Ideil.Lang.Abbrev.table`:
+  `\alpha` → `α`, `\subseteq` → `⊆`, …). Unknown commands stay as `\cmd`.
+* `^x`, `^{…}`, `_x` and `_{…}` become superscript or subscript characters when each character has
+  one. If not, they become `^(…)` or `_(…)`.
+* `\frac{a}{b}` → `a⁄b`, with parentheses around each part that is longer than one symbol.
+* `\sqrt{x}` → `√x` (`\sqrt[3]{x}` → `∛x`, `\sqrt[n]{x}` → `ⁿ√x`), `\binom{n}{k}` → `C(n,k)` and
+  `\pmod{n}` → ` (mod n)`.
+* Accents are precomposed where Unicode has the letter (`\hat{a}` → `â`, `\bar{x}` → `x‾`, `\vec{v}`
+  → `→v`).
+* `\mathbb{R}` → `ℝ` and `\mathcal{C}` → `𝒞`.
+* `\text`, `\mathrm`, `\operatorname`, `\mathbf` and the similar commands keep their argument.
+* `\left` and `\right` are removed. Braces make groups, and each run of blanks becomes one space.
 -/
 
 namespace Ideil.Lang.TexUnicode
 
-/-- TeX names whose Unicode differs from (or is missing in) the Lean abbreviations. -/
+/-- The TeX names whose Unicode is different from the Lean abbreviations, or is not in them. -/
 def texTable : Array (String × String) := #[
   ("colon", ":"), ("to", "→"), ("mapsto", "↦"), ("ldots", "…"), ("cdots", "⋯"), ("dots", "…"),
   ("vdots", "⋮"), ("ddots", "⋱"), ("cdot", "⋅"), ("quad", " "), ("qquad", " "), (",", " "),
@@ -113,7 +114,7 @@ def script (sup : Bool) (s : String) : String :=
     let mark := if sup then "^" else "_"
     if s.length == 1 then mark ++ s else mark ++ "(" ++ s ++ ")"
 
-/-- `ℂ ℍ ℕ ℙ ℚ ℝ ℤ` and the other double-struck capitals; `𝒜 …` for `\mathcal`. -/
+/-- `ℂ ℍ ℕ ℙ ℚ ℝ ℤ` and the other double-struck capitals, and `𝒜 …` for `\mathcal`. -/
 def letterFont (bb : Bool) (c : Char) : Char :=
   if !(c.isUpper) then c else
   let specials : List (Char × Char) := if bb then
@@ -124,7 +125,7 @@ def letterFont (bb : Bool) (c : Char) : Char :=
   | some d => d
   | none => Char.ofNat ((if bb then 0x1D538 else 0x1D49C) + (c.toNat - 'A'.toNat))
 
-/-- One symbol, or a longer part that needs parentheses in `a⁄b` / `√x`. -/
+/-- One symbol, or a longer part that must have parentheses in `a⁄b` or `√x`. -/
 private def atom (s : String) : String :=
   let s := s.trimAscii.toString
   if s.length ≤ 1 || s.all Char.isAlphanum then s else "(" ++ s ++ ")"
@@ -141,8 +142,9 @@ private def squash (s : String) : String := Id.run do
       out := out.push c; blank := false
   return out
 
-/-- The accent commands and their precomposed letters (`\hat{a}` → `â`); a letter with none
-takes the fallback mark after it (`\hat{x}` → `x^`: the terminal draws no combining marks). -/
+/-- The accent commands and their precomposed letters (`\hat{a}` → `â`). A letter without a
+precomposed form takes the fallback mark after it (`\hat{x}` → `x^`), because the terminal draws no
+combining marks. -/
 private def accents : List (String × List (Char × Char) × String) :=
   [("hat", [('a', 'â'), ('e', 'ê'), ('i', 'î'), ('o', 'ô'), ('u', 'û'), ('c', 'ĉ'), ('g', 'ĝ'),
      ('h', 'ĥ'), ('j', 'ĵ'), ('s', 'ŝ'), ('w', 'ŵ'), ('y', 'ŷ'), ('z', 'ẑ'), ('A', 'Â'), ('E', 'Ê'),
@@ -160,8 +162,9 @@ private def accents : List (String × List (Char × Char) × String) :=
    ("ddot", [('a', 'ä'), ('e', 'ë'), ('i', 'ï'), ('o', 'ö'), ('u', 'ü'), ('y', 'ÿ'), ('x', 'ẍ'),
      ('t', 'ẗ'), ('A', 'Ä'), ('O', 'Ö'), ('U', 'Ü')], "¨")]
 
-/-- `\hat{a}` and the other accents on an approximated argument: one precomposed letter, else
-the argument then the mark; `\vec{v}` → `v⃗` is not drawable, so `→v`. -/
+/-- `\hat{a}` and the other accents on an approximated argument. The result is one precomposed
+letter, or else the argument followed by the mark. The terminal cannot draw `\vec{v}` → `v⃗`, so the
+result is `→v`. -/
 private def accent (name a : String) : Option String :=
   if name == "vec" || name == "overrightarrow" then some ("→" ++ atom a) else
   match accents.find? (·.1 == name) with
@@ -171,13 +174,13 @@ private def accent (name a : String) : Option String :=
     | [c] => some ((pre.lookup c).map String.singleton |>.getD (String.singleton c ++ mark))
     | _ => some (atom a ++ mark)
 
-/-- Groups nested deeper than this are shown as their source: every level copies what it
-approximated into its own text, so without a bound nested groups (`\frac{\frac{…`) cost the
-square of their length. -/
+/-- Groups nested deeper than this are shown as their source. Each level copies what it approximated
+into its own text. Thus, without a limit, nested groups (`\frac{\frac{…`) cost the square of their
+length. -/
 def maxDepth : Nat := 32
 
-/-- The source of the group whose content starts at `i` (blanks squashed later), up to its closing
-`}` at depth 0, and the index after it. -/
+/-- The source of the group whose content starts at `i`, up to its closing `}` at depth 0, and the
+index after it. A later step makes the blanks shorter. -/
 def rawGroup (cs : Array Char) (i : Nat) : String × Nat := Id.run do
   let mut out := ""
   let mut depth := 0
@@ -193,8 +196,9 @@ def rawGroup (cs : Array Char) (i : Nat) : String × Nat := Id.run do
 
 mutual
 
-/-- Approximate `cs[i:]` up to a closing `}` at depth 0 (when `inGroup`): text and the index
-after it. `d` is the groups' nesting (past `maxDepth` a group is its source). -/
+/-- Approximates `cs[i:]` up to a closing `}` at depth 0 (when `inGroup` is true). The result is the
+text and the index after it. `d` is the nesting depth of the groups. Past `maxDepth`, a group is
+shown as its source. -/
 partial def go (cs : Array Char) (i : Nat) (inGroup : Bool) (d : Nat := 0) : String × Nat :=
     Id.run do
   if inGroup && d > maxDepth then return rawGroup cs i
@@ -220,7 +224,7 @@ partial def go (cs : Array Char) (i : Nat) (inGroup : Bool) (d : Nat := 0) : Str
     out := out.push c; i := i + 1
   return (out, i)
 
-/-- One argument at `i` (blanks skipped): a group, a command or one character; `d` as for `go`. -/
+/-- One argument at `i` (after blanks): a group, a command or one character. `d` is as for `go`. -/
 partial def arg (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run do
   let mut i := i
   while i < cs.size && cs[i]! == ' ' do i := i + 1
@@ -231,8 +235,8 @@ partial def arg (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run 
   if c == '\\' then return cmd cs i (d + 1)
   return (String.singleton c, i + 1)
 
-/-- The command at `i` (the backslash) and its arguments; `d` as for `go` (past `maxDepth` the
-command is its source, its arguments left to the caller). -/
+/-- The command at `i` (the backslash) and its arguments. `d` is as for `go`. Past `maxDepth`, the
+command is shown as its source, and the caller handles its arguments. -/
 partial def cmd (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run do
   let mut j := i + 1
   while j < cs.size && cs[j]!.isAlpha do j := j + 1

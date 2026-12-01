@@ -13,16 +13,17 @@ import Ideil.Lang.PythonLex
 import Ideil.Lang.Chars
 
 /-!
-# Per-language line scanning
+# Line scanners for each language
 
-`scanLine lang st line` dispatches to the language's scanner with its carried state.
-`Cache` mirrors `Lex.LexCache` (the start state of every line) for any language.
+`scanLine lang st line` sends the line to the scanner of the language, with its carried state.
+`Cache` is the same as `Lex.LexCache` (the start state of each line), for all languages.
 -/
 
 namespace Ideil.Lang.Scan
 
-/-- The scanner state carried from one line to the next: one case per language, holding that
-language's lexer state (for the stateless ones, nothing). -/
+/-- The scanner state that is carried from one line to the next. There is one case for each
+language, and each case holds the lexer state of that language (nothing for the languages without
+state). -/
 inductive LineState where
   /-- Lean: the lexer state (inside a block comment, a string, ...). -/
   | lean (st : Lex.State)
@@ -53,7 +54,8 @@ def initState : Lang → LineState
   | .json => .json
   | .text => .text
 
-/-- Scan one line of `lang` starting in `st` (a state of another language starts fresh). -/
+/-- Scans one line of `lang` that starts in `st`. A state of a different language starts again from
+the start state. -/
 def scanLine (lang : Lang) (st : LineState) (line : String) : Array Lex.Span × LineState :=
   match lang, st with
   | .lean, .lean s => let (sp, s) := Lex.scanLine s line; (sp, .lean s)
@@ -76,7 +78,8 @@ def LineState.leanState? : LineState → Option Lex.State
   | .markdown (.fence _ _ _ (some st)) => some st
   | _ => none
 
-/-- `starts[i]` is the scanner state at the start of line `i`; `starts.size = lines.size + 1`. -/
+/-- `starts[i]` is the scanner state at the start of line `i`, and `starts.size = lines.size + 1`.
+-/
 structure Cache where
   /-- The start state of every line, plus the state after the last line. -/
   starts : Array LineState := #[.lean .normal]
@@ -96,7 +99,7 @@ def Cache.build (lang : Lang) (lines : Array String) : Cache := Id.run do
 def Cache.insertLines (c : Cache) (ln k : Nat) : Cache :=
   { starts := Chars.insertAfter c.starts ln k (c.starts.getD ln (c.starts.getD 0 default)) }
 
-/-- Splice for `k` lines deleted starting at line `ln`. -/
+/-- The splice for `k` lines deleted from line `ln`. -/
 def Cache.deleteLines (c : Cache) (ln k : Nat) : Cache :=
   { starts := Chars.deleteAt c.starts ln k }
 

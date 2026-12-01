@@ -9,22 +9,25 @@ import Ideil.Core.LineDiff
 /-!
 # Math spans in comments, Markdown and Verso text
 
-Finds the TeX formulas an editor line shows as rendered math (inline math preview,
-`docs/design/math-renderer.md`). Pure, no `Lean.*` import.
+This module finds the TeX formulas that an editor line shows as rendered math (the inline math
+preview, `docs/design/math-renderer.md`). It is pure and has no `Lean.*` import.
 
-* **Lean** files: only inside the lexer's `comment` / `docComment` spans (line comments, block
-  comments, docstrings, module docs), never in strings or code. Delimiters `$…$`, `$$…$$`,
-  `\(…\)`, `\[…\]` and Verso's roles `` $`…` `` / `` $$`…` ``; Markdown code spans (backticks) and
-  fenced blocks inside a comment hold no math.
-* **Markdown** files: outside code spans and fences (`MarkdownLex`'s `string` spans); `$…$`,
-  `$$…$$`, `\(…\)`, `\[…\]`; a blank line ends an open display block.
-* **Verso** text: a Lean file's lines after its `#doc … =>` line; the roles `` $`…` `` and
-  `` $$`…` `` only (a plain `$` is text there), outside code spans, fences and `%%%` blocks.
+* **Lean** files: the module looks only in the `comment` and `docComment` spans of the lexer (line
+  comments, block comments, docstrings, module docs). It never looks in strings or code. The
+  delimiters are `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and the Verso roles `` $`…` `` and `` $$`…` ``.
+  Markdown code spans (backticks) and fenced blocks in a comment hold no math.
+* **Markdown** files: the module looks outside code spans and fences (the `string` spans of
+  `MarkdownLex`). The delimiters are `$…$`, `$$…$$`, `\(…\)` and `\[…\]`. A blank line ends an open
+  display block.
+* **Verso** text: the lines of a Lean file after its `#doc … =>` line. The delimiters are only the
+  roles `` $`…` `` and `` $$`…` `` (a plain `$` is text there). The module looks outside code spans,
+  fences and `%%%` blocks.
 
-`\$` is an escape; an unclosed delimiter is no span. Inline forms stay on one line; display forms
-(`$$`, `\[`, `` $$` ``) may span lines (the `MState` carries the open block). Columns are
-codepoints; `start`/`stop` cover the delimiters, `srcStart`/`srcStop` the TeX body (for a
-multi-line span `srcStart` is on `line` and `srcStop` on `stopLine`).
+`\$` is an escape. A delimiter that does not close makes no span. Inline forms stay on one line.
+Display forms (`$$`, `\[`, `` $$` ``) can continue over more than one line (the `MState` carries the
+open block). Columns are codepoints. `start` and `stop` include the delimiters. `srcStart` and
+`srcStop` cover the TeX body. For a span on more than one line, `srcStart` is on `line` and
+`srcStop` is on `stopLine`.
 -/
 
 namespace Ideil.Lang.MathScan
@@ -47,7 +50,7 @@ inductive Delim where
   | versoDisplay
 deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- Whether the delimiter is display math (a block below the line). -/
+/-- The delimiter is display math (a block below the line). -/
 def Delim.display : Delim → Bool
   | .dollar2 | .bracket | .versoDisplay => true
   | _ => false
@@ -58,28 +61,29 @@ structure MathSpan where
   line : Nat
   /-- Column of the first delimiter character, on `line` (0-based codepoints). -/
   start : Nat
-  /-- Column just after the last delimiter character, on `stopLine` (exclusive). -/
+  /-- The column directly after the last delimiter character, on `stopLine` (exclusive). -/
   stop : Nat
   /-- Column where the TeX body starts, on `line`. -/
   srcStart : Nat
-  /-- Column just after the TeX body, on `stopLine` (exclusive). -/
+  /-- The column directly after the TeX body, on `stopLine` (exclusive). -/
   srcStop : Nat
-  /-- Whether it is display math (a block below the line), as `Delim.display` says. -/
+  /-- The span is display math (a block below the line), as `Delim.display` tells. -/
   display : Bool
   /-- The TeX body (lines joined with `\n`). -/
   tex : String
   /-- The delimiter the span was written with. -/
   delim : Delim
-  /-- Last line of the span (`line` unless a display block spans lines). -/
+  /-- The last line of the span (`line`, unless a display block continues over more than one line).
+  -/
   stopLine : Nat
 deriving BEq, Repr, Inhabited
 
-/-- Whether the span sits on one line. -/
+/-- The span is on one line. -/
 def MathSpan.singleLine (sp : MathSpan) : Bool := sp.line == sp.stopLine
 
 /-- What kind of text a document holds for the scanner. -/
 inductive DocLang where
-  /-- Lean source: comments; Verso text after a `#doc … =>` line. -/
+  /-- Lean source: comments, and Verso text after a `#doc … =>` line. -/
   | lean
   /-- Markdown: everything outside code spans and fences. -/
   | markdown
@@ -95,7 +99,7 @@ def DocLang.ofLang : Lang → DocLang
   | .markdown => .markdown
   | _ => .none
 
-/-- A display block opened on an earlier line and not yet closed. -/
+/-- A display block that opened on an earlier line and did not close yet. -/
 structure OpenBlock where
   /-- The delimiter that opened it. -/
   delim : Delim
@@ -103,7 +107,7 @@ structure OpenBlock where
   ticks : Nat := 0
   /-- The line it was opened on. -/
   line : Nat
-  /-- Column of the opening delimiter, on `line`. -/
+  /-- The column of the opening delimiter, on `line`. -/
   start : Nat
   /-- Column where the TeX body starts, on `line`. -/
   srcStart : Nat
@@ -113,7 +117,7 @@ deriving BEq, Repr, Inhabited
 
 /-- The scanner state at the start of a line. -/
 structure MState where
-  /-- The display block still open at the start of the line, if any. -/
+  /-- The display block that is still open at the start of the line, if there is one. -/
   open? : Option OpenBlock := none
   /-- Inside a fenced block (marker, run length) of a comment or of Verso text. -/
   fence : Option (Char × Nat) := none
@@ -130,7 +134,7 @@ def MState.init : DocLang → MState
 
 /-! ## The inline scanner -/
 
-/-- Which delimiters a region allows. -/
+/-- The delimiters that a region permits. -/
 structure Rules where
   /-- `$…$`, `$$…$$`, `\(…\)` and `\[…\]` are math. -/
   dollar : Bool
@@ -180,10 +184,16 @@ private def closerLen (d : Delim) (ticks : Nat) : Nat :=
   | .dollar2 | .paren | .bracket => 2
   | .versoInline | .versoDisplay => ticks
 
-/-- Scan the region `[a, b)` of line `ln` (characters `cs`) with `open?` carried in: the spans
-found, the block still open at `b`, and whether `b` is inside a formula being typed: the
-earliest construct left unclosed at `b` is a formula (an inline opener `$`, `\(`, `` $` `` with no
-closer, or a display block) rather than a code span (an unmatched backtick run). -/
+/-- Scans the region `[a, b)` of line `ln` (characters `cs`) with `open?` carried in. The result has
+three parts:
+
+* the spans found;
+* the block that is still open at `b`;
+* a flag that is true if `b` is in a formula that the user types now.
+
+The flag is true when the earliest construct that is not closed at `b` is a formula, not a code span
+(a run of backticks without a match). Such a formula is an inline opener `$`, `\(` or `` $` `` with
+no closer, or a display block. -/
 def scanRegionT (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
     Array MathSpan × Option OpenBlock × Bool := Id.run do
   let mut out : Array MathSpan := #[]
@@ -276,7 +286,7 @@ def scanRegionT (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Ope
     i := i + 1
   return (out, none, first.getD false)
 
-/-- `scanRegionT` without the typing flag. -/
+/-- `scanRegionT` without the flag for typed text. -/
 def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
     Array MathSpan × Option OpenBlock :=
   let (sp, o, _) := scanRegionT cs ln a b r open?
@@ -291,7 +301,7 @@ private def fenceAt? (cs : Array Char) (i : Nat) : Option (Char × Nat) :=
   let k := runLen cs i c
   if k ≥ 3 then some (c, k) else none
 
-/-- Whether the line closes the fence `(c, k)`: only blanks around a run of ≥ `k` of `c`. -/
+/-- The line closes the fence `(c, k)`: it has only blanks around a run of `k` or more of `c`. -/
 private def closesFence (cs : Array Char) (from_ : Nat) (f : Char × Nat) : Bool :=
   let i := skipWs cs from_
   let k := runLen cs i f.1
@@ -316,7 +326,8 @@ private def scanVerso (cs : Array Char) (ln : Nat) (st : MState) : Array MathSpa
     let (sp, o) := scanRegion cs ln 0 cs.size { dollar := false, verso := true } st.open?
     (sp, { st with open? := o })
 
-/-- The comment regions of a Lean line: maximal runs of adjacent comment spans. -/
+/-- The comment regions of a Lean line: maximal runs of comment spans that are next to each other.
+-/
 private def commentRegions (spans : Array Lex.Span) : Array (Nat × Nat) := Id.run do
   let mut out : Array (Nat × Nat) := #[]
   for s in spans do
@@ -327,13 +338,15 @@ private def commentRegions (spans : Array Lex.Span) : Array (Nat × Nat) := Id.r
       | none => out := out.push (s.start, s.stop)
   return out
 
-/-- Where a comment region's text starts (after the comment's opening dashes). -/
+/-- The column where the text of a comment region starts (after the opening dashes of the comment).
+-/
 private def bodyStart (cs : Array Char) (a : Nat) : Nat :=
   if matchAt cs a "/--" || matchAt cs a "/-!" then a + 3
   else if matchAt cs a "/-" || matchAt cs a "--" then a + 2 else a
 
-/-- A Lean line: the comment regions (a block comment carries an open block and a fence to the
-next line; a line comment does not); the `#doc` line switches to Verso text. -/
+/-- A Lean line. The function finds the comment regions. A block comment carries an open block and a
+fence to the next line, but a line comment does not. The `#doc` line changes the mode to Verso text.
+-/
 private def scanLean (cs : Array Char) (ln : Nat) (st : MState) (lexSt : Lex.State)
     (text : String) : Array MathSpan × MState := Id.run do
   let (spans, lexEnd) := Lex.scanLine lexSt text
@@ -366,7 +379,8 @@ private def scanLean (cs : Array Char) (ln : Nat) (st : MState) (lexSt : Lex.Sta
   let verso := lexSt == .normal && isDocLine text
   return (out, { st with open?, fence, verso := st.verso || verso })
 
-/-- A Markdown line: everything but code (`string` spans); a blank line ends an open block. -/
+/-- A Markdown line: all of the line except code (`string` spans). A blank line ends an open block.
+-/
 private def scanMarkdown (cs : Array Char) (ln : Nat) (st : MState) (mdSt : MarkdownLex.State)
     (text : String) : Array MathSpan × MState := Id.run do
   if skipWs cs 0 ≥ cs.size then return (#[], { st with open? := none })
@@ -388,9 +402,10 @@ private def scanMarkdown (cs : Array Char) (ln : Nat) (st : MState) (mdSt : Mark
     out := out ++ sp; open? := o
   return (out, { st with open? })
 
-/-- Scan line `ln` (text `text`) of a document of kind `k`, starting in math state `st` and
-editor-scanner state `lexSt`: the spans that end on this line and the next line's state. A line
-too long to tokenise (`Ideil.Core.Text.tooLongToLex`) holds no span and keeps the state. -/
+/-- Scans line `ln` (text `text`) of a document of kind `k`, which starts in the math state `st` and
+the editor scanner state `lexSt`. The result is the spans that end on this line and the state of the
+next line. A line that is too long to tokenize (`Ideil.Core.Text.tooLongToLex`) holds no span and
+keeps the state. -/
 def scanLine (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String) :
     Array MathSpan × MState :=
   if Ideil.Core.Text.tooLongToLex text then (#[], st) else
@@ -405,8 +420,9 @@ def scanLine (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (te
     let lx := match lexSt with | .lean s => s | _ => .normal
     scanLean cs ln st lx text
 
-/-- Every line's spans (each span in the array of its `stopLine`). `lex` gives the Lean lexer's
-start state per line (`Lex.LexCache.build lines` when omitted); Markdown is lexed here. -/
+/-- The spans of all lines (each span is in the array of its `stopLine`). `lex` gives the start
+state of the Lean lexer for each line (`Lex.LexCache.build lines` when it is not given). This
+function lexes Markdown itself. -/
 def scanLines (kind : DocLang) (lines : Array String)
     (lex : Lex.LexCache := Lex.LexCache.build lines) : Array (Array MathSpan) := Id.run do
   let mut st := MState.init kind
@@ -423,12 +439,16 @@ def scanLines (kind : DocLang) (lines : Array String)
     if kind == .markdown then md := (MarkdownLex.scanLine md text).2
   return out
 
-/-! ## Typing into a formula -/
+/-! ## Typed text in a formula -/
 
-/-- Whether the end of `cs` (a line's text up to and including what is being typed) is inside a
-formula: an inline opener with no closer yet, or a display block still open (opened on this line
-or carried in by `st`), in a part of the line that holds math (a comment region of a Lean line,
-Markdown outside code, Verso text outside code, fences and metadata). -/
+/-- The end of `cs` is in a formula. `cs` is the text of a line up to and with the text that the
+user types. The formula is one of these:
+
+* an inline opener with no closer yet;
+* a display block that is still open (opened on this line or carried in by `st`).
+
+The formula must be in a part of the line that holds math: a comment region of a Lean line, Markdown
+outside code, or Verso text outside code, fences and metadata. -/
 private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat)
     (cs : Array Char) (text : String) : Bool := Id.run do
   let n := cs.size
@@ -477,12 +497,17 @@ private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : 
       res := b ≥ n && tl
     return res
 
-/-- Whether text typed at column `col` of line `ln` (`text`, start states `lexSt` / `st`) lands
-inside a formula, so that a typed `\` is TeX and not a Unicode abbreviation: inside a span of the
-line, or after an opener of any delimiter not closed before `col` (the formula the user is typing,
-on one line or the inner lines of an open display block). With `typed := "\\("` (or `"\\["`) it
-answers whether that opener starts a formula here. Never on a line too long to tokenise
-(`Ideil.Core.Text.tooLongToLex`), which holds no formula. -/
+/-- Text typed at column `col` of line `ln` goes into a formula. Thus, a typed `\` is TeX, not a
+Unicode abbreviation. The line has the text `text` and the start states `lexSt` and `st`. The text
+goes into a formula in these cases:
+
+* it is in a span of the line;
+* it is after an opener of a delimiter that does not close before `col`. This is the formula that
+  the user types, on one line or on the inner lines of an open display block.
+
+With `typed := "\\("` (or `"\\["`), the function tells if that opener starts a formula at this
+place. The result is always false on a line that is too long to tokenize
+(`Ideil.Core.Text.tooLongToLex`), because such a line holds no formula. -/
 def inMathAt (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String)
     (col : Nat) (typed : String := "\\") : Bool :=
   if k == .none || Ideil.Core.Text.tooLongToLex text then false else
@@ -493,8 +518,9 @@ def inMathAt (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (te
 
 /-! ## The per-document cache -/
 
-/-- Spans of lines `[0, valid)` and the scanner state at the start of each of lines `[0, valid]`
-(`EditorDoc.math`, filled by `State.prepareFrame` from the highlight cache's lexer states). -/
+/-- The spans of lines `[0, valid)`, and the scanner state at the start of each of lines
+`[0, valid]`. This is `EditorDoc.math`, which `State.prepareFrame` fills from the lexer states of
+the highlight cache. -/
 structure Cache where
   /-- The document kind the cache was built for. -/
   kind : DocLang := .none
@@ -502,41 +528,45 @@ structure Cache where
   gen : Nat := 0
   /-- The lines the spans describe. -/
   snap : Array String := #[]
-  /-- The spans of each scanned line, indexed by the line they end on (entries from `valid` on
-  are left from an earlier text: kept so that a rescan writes only the entries that change). -/
+  /-- The spans of each scanned line, with the index of the line they end on. The entries from
+  `valid` on are from an earlier text. The cache keeps them, so that a scan writes only the entries
+  that change. -/
   spans : Array (Array MathSpan) := #[]
   /-- The scanner state at the start of each scanned line, plus the next one (exact up to
   `valid`, as `spans`). -/
   starts : Array MState := #[{}]
   /-- Lines `[0, valid)` have their spans in `spans` and their start states in `starts`. -/
   valid : Nat := 0
-  /-- The scanned lines on which display math ends, ascending: the lines whose block rows the
-  editor's scrollbar and its row arithmetic add up, without visiting every line. -/
+  /-- The scanned lines on which display math ends, in ascending order. The scrollbar of the editor
+  and its row arithmetic add up the block rows of these lines, and do not go through each line. -/
   display : Array Nat := #[]
   /-- The guessed window's first line (`provSpans[i]` holds line `provFrom + i`'s spans). -/
   provFrom : Nat := 0
-  /-- The guessed window: the spans of lines `[provFrom, provFrom + provSpans.size)`, scanned for
-  the text of `provGen` from a guessed state at `provFrom` (`Cache.view`); lines a frame shows past
-  `valid` until the exact scan reaches them. -/
+  /-- The guessed window. It holds the spans of lines `[provFrom, provFrom + provSpans.size)`,
+  scanned for the text of `provGen` from a guessed state at `provFrom` (`Cache.view`). A frame shows
+  these lines past `valid` until the exact scan gets to them. -/
   provSpans : Array (Array MathSpan) := #[]
   /-- The scanner state at the start of each line of the window, plus the next one. -/
   provStarts : Array MState := #[]
-  /-- The highlight generation the window was scanned for (it is used only while `gen` is that). -/
+  /-- The highlight generation that the window was scanned for. The window is used only when `gen`
+  is that generation. -/
   provGen : Nat := 0
-  /-- What the lexer states the window was scanned with depend on (`Cache.view`'s `lexKey`): a
-  window is extended only while that is the same. -/
+  /-- The input of the lexer states that the window was scanned with (`lexKey` of `Cache.view`). The
+  window is extended only when this input does not change. -/
   provLex : Nat × Nat := (0, 0)
 deriving Inhabited
 
-/-- The spans that end on line `l`: the exact ones of a scanned line, else the guessed window's
-when it covers the line (none otherwise). -/
+/-- The spans that end on line `l`. These are the exact spans of a scanned line. If the line is not
+scanned, they are the spans of the guessed window when it covers the line. If not, there are none.
+-/
 def Cache.on (c : Cache) (l : Nat) : Array MathSpan :=
   if l < c.valid then c.spans.getD l #[]
   else if c.provGen == c.gen && c.provFrom ≤ l then c.provSpans.getD (l - c.provFrom) #[]
   else #[]
 
-/-- The scanner state at the start of line `l`: exact up to `valid`, else the guessed window's
-when it covers the line, else the document's first state. -/
+/-- The scanner state at the start of line `l`. It is exact up to `valid`. After that, it is the
+state of the guessed window when the window covers the line. If not, it is the first state of the
+document. -/
 def Cache.startAt (c : Cache) (l : Nat) : MState :=
   if l ≤ c.valid then c.starts.getD l (MState.init c.kind)
   else if c.provGen == c.gen && c.provFrom ≤ l && l < c.provFrom + c.provStarts.size then
@@ -558,16 +588,18 @@ def Cache.truncate (c : Cache) (a : Nat) : Cache := Id.run do
   while display.back?.any (· ≥ a) do display := display.pop
   return { c with valid := a, display }
 
-/-- `xs` with `x` at index `i` (pushed at its end when `i = xs.size`), written only when the entry
-there differs: the cache's arrays are shared with earlier states in the GUI (so a write copies the
-whole array), and a keystroke rarely changes a line's spans or its end state. -/
+/-- `xs` with `x` at index `i` (pushed at its end when `i = xs.size`). The function writes only when
+the entry there is different. In the GUI, the arrays of the cache are shared with earlier states, so
+a write copies the whole array. A keystroke usually does not change the spans of a line or its end
+state. -/
 @[inline] def setIfChanged {α : Type} [BEq α] (xs : Array α) (i : Nat) (x : α) : Array α :=
   if h : i < xs.size then (if xs[i] == x then xs else xs.set i x) else xs.push x
 
-/-- Bring the cache to `lines` (highlight generation `gen`) and scan up to line `upTo`.
-`lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). `diff?`, when
-given, is the change from the cache's lines to `lines` (`HighlightCache.diffSince` of its `gen`),
-so the first changed line is known without comparing the lines before it. -/
+/-- Brings the cache to `lines` (highlight generation `gen`) and scans up to line `upTo`.
+`lexStart l` is the start state of the editor scanner for line `l` (exact up to `upTo`). `diff?`,
+when it is given, is the change from the lines of the cache to `lines` (`HighlightCache.diffSince`
+of its `gen`). Thus, the function knows the first changed line and does not compare the lines before
+it. -/
 def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     (lexStart : Nat → Scan.LineState) (upTo : Nat) (diff? : Option Ideil.Core.LineDiff := none)
     (budget : Nat := lines.size + 1) : Cache := Id.run do
@@ -610,16 +642,21 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     i := i + 1
   return { c with spans, starts, display, valid := max c.valid i }
 
-/-- Spans for the lines `[first, stop)` of `lines` (highlight generation `gen`, after `ensure`):
-nothing to do when they are all scanned; otherwise the guessed window is made to cover the lines
-past `valid`, extended from its last state when it is for this text, starts above them and ends
-at most `lookback` lines above, else scanned anew `lookback` lines above them (not above `lo`, the
-first line whose lexer state `lexStart` knows past its exact ones), from the exact state at
-`valid` when that is where it starts, else from the document's first state with the Verso flag of
-the last exact state. `lexKey` names the guesses `lexStart` gives past its exact states (the
-highlight cache's `valid` and window start): a window scanned with other guesses is scanned anew,
-so that the spans shown always follow the colours shown. The lines scanned are returned with the
-cache. -/
+/-- The spans for the lines `[first, stop)` of `lines` (highlight generation `gen`, after `ensure`).
+If all of these lines are scanned, the function has nothing to do. If not, it makes the guessed
+window cover the lines past `valid`:
+
+* If the window is for this text, starts above the lines and ends at most `lookback` lines above
+  them, the function extends it from its last state.
+* If not, it scans a new window from `lookback` lines above the lines, but not above `lo`. `lo` is
+  the first line whose lexer state `lexStart` knows past its exact states. The scan starts from the
+  exact state at `valid` when the window starts there. If not, it starts from the first state of the
+  document, with the Verso flag of the last exact state.
+
+`lexKey` names the guesses that `lexStart` gives past its exact states (the `valid` and the window
+start of the highlight cache). The function scans a window again if it was scanned with different
+guesses. Thus, the spans shown always agree with the colors shown. The function returns the scanned
+lines with the cache. -/
 def Cache.view (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     (lexStart : Nat → Scan.LineState) (first stop lookback lo : Nat) (windowMax : Nat := 4000)
     (lexKey : Nat × Nat := (0, 0)) : Cache × Nat := Id.run do

@@ -7,8 +7,15 @@ import Ideil.Lang.ScanUtil
 /-!
 # JSON line scanner
 
-Object keys → `property`; other strings → `string`; numbers → `number`; `true false null` →
-`keyword`; `{ } [ ]` → `symbol`. Stateless (JSON strings cannot span lines).
+The scanner gives these kinds:
+
+* object keys: `property`
+* other strings: `string`
+* numbers: `number`
+* `true false null`: `keyword`
+* `{ } [ ]`: `symbol`.
+
+The scanner has no state, because a JSON string cannot continue on the next line.
 -/
 
 namespace Ideil.Lang.JsonLex
@@ -22,10 +29,11 @@ inductive State where
   | normal
 deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
-sorted, non-overlapping) and the state the next line starts in.
-A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
-`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
+/-- Scans one line that starts in state `st`. The result is the highlight spans (codepoint columns,
+half-open, sorted, with no overlaps) and the state that the next line starts in. The function does
+not scan a line of `Ideil.Core.Text.tokenLimit` codepoints or more (as
+`editor.maxTokenizationLineLength` in VS Code). Such a line gets no spans, and the state does not
+change. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line

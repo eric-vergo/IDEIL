@@ -6,12 +6,14 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Character-array helpers for the line scanners
 
-The helpers the Lean lexer (`Lex.lean`) and the other scanners (`ScanUtil.lean`, which
-re-exports them) both need. This module imports nothing, so `Lex` can use it although `ScanUtil`
-imports `Lex`. Every scanner takes its line as an `Array Char`; columns are codepoints.
+This module holds the helpers that the Lean lexer (`Lex.lean`) and the other scanners
+(`ScanUtil.lean`, which exports them again) both use. This module imports nothing. Thus, `Lex` can
+use it, although `ScanUtil` imports `Lex`. Each scanner takes its line as an `Array Char`, and the
+columns are codepoints.
 
-`insertAfter` / `deleteAt` are the line splices of the scanners' per-line start-state caches
-(`Lex.LexCache`, `Scan.Cache`), which differ only in what a new line starts with.
+`insertAfter` and `deleteAt` are the line splices of the caches of start states for each line in the
+scanners (`Lex.LexCache`, `Scan.Cache`). These caches are different only in the state that a new
+line starts with.
 -/
 
 namespace Ideil.Lang.Chars
@@ -43,8 +45,8 @@ def matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
     if cs[i+k]! != p[k]! then return false
   return true
 
-/-- A per-line cache (`starts[i]` = the state line `i` starts in) after `k` lines were inserted
-after line `ln`: the new entries are `fill`. -/
+/-- A cache with one entry for each line (`starts[i]` is the state that line `i` starts in), after
+`k` lines were inserted after line `ln`. The new entries are `fill`. -/
 def insertAfter {α : Type} (starts : Array α) (ln k : Nat) (fill : α) : Array α := Id.run do
   let p := min (ln + 1) starts.size
   let n := starts.size
@@ -58,7 +60,7 @@ def insertAfter {α : Type} (starts : Array α) (ln k : Nat) (fill : α) : Array
     s := s.swapIfInBounds i (i + k)
   return s
 
-/-- A per-line cache after `k` lines were deleted starting at line `ln`. -/
+/-- A cache with one entry for each line, after `k` lines were deleted from line `ln`. -/
 def deleteAt {α : Type} (starts : Array α) (ln k : Nat) : Array α := Id.run do
   let p := min (ln + 1) starts.size
   let k := min k (starts.size - p)

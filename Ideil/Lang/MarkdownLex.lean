@@ -8,14 +8,23 @@ import Std.Data.HashMap
 /-!
 # Markdown line scanner
 
-ATX headings → `keyword` (whole line); `**bold**` → `attribute`; `*em*` / `_em_` → `variable`;
-code spans → `string`; links `[t](u)`: `[t]` → `function`, `(u)` → `comment`; `> ` quotes →
-`comment`; list markers and rules → `symbol`; fenced blocks: a ```` ```lean ```` block is lexed by
-`Lex.scanLine` with the inner `Lex.State` carried, other fences → `string`; HTML tags →
-`comment`. TeX `$…$` stays plain text.
+The scanner gives these kinds:
 
-`inlines` exposes the same inline tokenizer as values (the preview renderer uses it, so
-highlighting and preview agree).
+* ATX headings: `keyword` (the whole line);
+* `**bold**`: `attribute`;
+* `*em*` and `_em_`: `variable`;
+* code spans: `string`;
+* links `[t](u)`: `function` for `[t]`, and `comment` for `(u)`;
+* `> ` quotes: `comment`;
+* list markers and rules: `symbol`;
+* fenced blocks: `Lex.scanLine` lexes a ```` ```lean ```` block, with the inner `Lex.State` carried.
+  Other fences are `string`;
+* HTML tags: `comment`.
+
+TeX `$…$` stays plain text.
+
+`inlines` gives access to the same inline tokenizer as values. The preview renderer uses it, so the
+highlighting and the preview agree.
 -/
 
 namespace Ideil.Lang.MarkdownLex
@@ -27,8 +36,8 @@ open Ideil.Lang.ScanUtil
 inductive State where
   /-- Ordinary text, outside any fence. -/
   | text
-  /-- Inside a fenced block opened by `len` × `marker`; `inner` is the Lean lexer state when the
-  info string is `lean` / `lean4`. -/
+  /-- In a fenced block opened by `len` × `marker`. `inner` is the Lean lexer state when the info
+  string is `lean` or `lean4`. -/
   | fence (info : String) (marker : Char) (len : Nat) (inner : Option Lex.State)
 deriving BEq, DecidableEq, Repr, Inhabited
 
@@ -54,10 +63,10 @@ deriving BEq, DecidableEq, Repr, Inhabited
 structure Tok where
   /-- The 0-based codepoint column where the token starts. -/
   start : Nat
-  /-- The column just after the token (exclusive). -/
+  /-- The column directly after the token (exclusive). -/
   stop : Nat
-  /-- For a link or image, the column where its `(url)` part starts (just after the `]`; the
-  token's `stop` for an autolink); otherwise 0. -/
+  /-- For a link or an image, the column where its `(url)` part starts. This is directly after the
+  `]`, or the `stop` of the token for an autolink. For other tokens, it is 0. -/
   mid : Nat := 0
   /-- The element. -/
   inl : Inline
@@ -80,24 +89,26 @@ def isAutolink (t : String) : Bool :=
 private def isPunct (c : Char) : Bool :=
   "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".contains c
 
-/-- The closers of a line's brackets, found in one pass each, so that looking up every `[` of a
-line costs time linear in the line (a scan per `[` to the line's end would be quadratic in the
-unmatched ones). Both arrays have one entry per column; `cs.size` means "no closer". -/
+/-- The closers of the brackets of a line. Each kind is found in one pass. Thus, the search for the
+closer of each `[` of a line costs time linear in the line. (A scan to the end of the line for each
+`[` costs time quadratic in the `[` that have no closer.) Both arrays have one entry for each
+column, and `cs.size` means "no closer". -/
 structure Closers where
-  /-- For a `[` at column `i`: the `]` that a scan from `i + 1` reaches at depth zero, where the
-  scan counts `[` and `]` and skips the character after each backslash. -/
+  /-- For a `[` at column `i`, the `]` that a scan from `i + 1` gets to at depth zero. The scan
+  counts `[` and `]`, and skips the character after each backslash. -/
   bracket : Array Nat
-  /-- For a `(` at column `i`: the `)` that closes it, counting parentheses (no escapes). -/
+  /-- For a `(` at column `i`, the `)` that closes it. The scan counts parentheses (there are no
+  escapes). -/
   paren : Array Nat
 
 /-- The `Closers` of `cs[from_:]`.
 
-A scan that skips the character after each backslash visits every column that follows a column
-other than a backslash, so the scans from all the `[` of the line run along one chain of
-columns: one pass over that chain finds every closer. A `[` the chain skips (an escaped one)
-still has its own scan from the next column; it waits on the same stack for the depth below the
-current one. The stack's targets never decrease towards its top, so a `]` resolves its openers
-from the top. -/
+A scan that skips the character after each backslash goes to each column that follows a column that
+is not a backslash. Thus, the scans from all the `[` of the line go along one chain of columns, and
+one pass over that chain finds each closer. A `[` that the chain skips (an escaped one) still has
+its own scan from the next column. It waits on the same stack for the depth below the current depth.
+The targets of the stack never decrease towards its top. Thus, a `]` finds its openers from the top.
+-/
 def closers (cs : Array Char) (from_ : Nat := 0) : Closers := Id.run do
   let n := cs.size
   let mut bracket := Array.replicate n n
@@ -129,23 +140,27 @@ def closers (cs : Array Char) (from_ : Nat := 0) : Closers := Id.run do
       if let some o := open_.back? then paren := paren.set! o k; open_ := open_.pop
   return { bracket, paren }
 
-/-- `[ … ]( … )` starting at `i` (the `[`): (`]` column, `)` column). -/
+/-- `[ … ]( … )` that starts at `i` (the `[`). The result is the `]` column and the `)` column. -/
 def linkAt? (cl : Closers) (i : Nat) : Option (Nat × Nat) :=
   let j := cl.bracket.getD i cl.bracket.size
   let k := cl.paren.getD (j + 1) cl.paren.size
   if j + 1 < cl.paren.size && k < cl.paren.size then some (j, k) else none
 
-/-- Whether `k` copies of `c` at column `j` (`j ≥ 1`) close emphasis: not after a blank, not
-followed by a third `c` when `k` is 1, and `_` not followed by a letter or digit. -/
+/-- `k` copies of `c` at column `j` (`j ≥ 1`) close emphasis. The conditions are:
+
+* the copies are not after a blank;
+* when `k` is 1, a third `c` does not follow them;
+* for `_`, a letter or a digit does not follow. -/
 def emphCloses (cs : Array Char) (j : Nat) (c : Char) (k : Nat) : Bool :=
   (List.range k).all (fun t => at? cs (j+t) == c) && !isWs (at? cs (j-1)) &&
     (k == 2 || at? cs (j+1) != c) && !(c == '_' && (at? cs (j+k)).isAlphanum)
 
-/-- For emphasis of `k` copies of `c`: at each column `j`, the first column of a closer
-(`emphCloses`) that a scan from `j` reaches (`cs.size` when none). The scan skips the character
-after a backslash and a `` `…` `` span. Each column's step goes forward, so the table is
-filled from the line's end in one pass, which keeps emphasis linear in the line (a scan per
-opener would be quadratic in the openers that have no closer). -/
+/-- For emphasis of `k` copies of `c`, a table with one entry for each column `j`. The entry is the
+first column of a closer (`emphCloses`) that a scan from `j` gets to (`cs.size` when there is none).
+The scan skips the character after a backslash, and a `` `…` `` span. The step of each column goes
+forward. Thus, the function fills the table from the end of the line in one pass, and emphasis stays
+linear in the line. (A scan for each opener costs time quadratic in the openers that have no
+closer.) -/
 def emphClosers (cs : Array Char) (c : Char) (k : Nat) : Array Nat := Id.run do
   let n := cs.size
   -- column `n` and `n + 1` stand for "past the end"
@@ -192,9 +207,10 @@ def tickRuns (cs : Array Char) : Std.HashMap Nat (Array Nat) := Id.run do
     else j := j + 1
   return out
 
-/-- Tokenize inline Markdown in `cs[from:]`. Text runs are merged. Linear in the line: every
-search for a closer goes through a table made once for the line (`closers`, `emphClosers`,
-`tickRuns`), so a line of openers without closers costs no more than any other line. -/
+/-- Tokenizes inline Markdown in `cs[from:]`. The function merges text runs. It is linear in the
+line. Each search for a closer uses a table that the function makes one time for the line
+(`closers`, `emphClosers`, `tickRuns`). Thus, a line of openers without closers costs no more than a
+different line. -/
 def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
   let n := cs.size
   let mut out : Array Tok := #[]
@@ -319,7 +335,7 @@ private def fenceRun (cs : Array Char) (i : Nat) : Option (Char × Nat) := Id.ru
   while j < cs.size && cs[j]! == c do j := j + 1
   if j - i ≥ 3 then return some (c, j - i) else return none
 
-/-- A thematic break: ≥ 3 of one of `- * _`, spaces allowed, nothing else. -/
+/-- A thematic break: 3 or more of one of `- * _`, with spaces permitted and nothing else. -/
 private def isRule (cs : Array Char) (i : Nat) : Bool := Id.run do
   let c := at? cs i
   if c != '-' && c != '*' && c != '_' then return false
@@ -341,10 +357,11 @@ private def listMarker? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
       (isWs (at? cs (j+1)) || j + 1 == cs.size) then return some (j + 1)
   return none
 
-/-- Scan one line of Markdown starting in state `st`: the highlight spans (codepoint columns,
-half-open) and the state the next line starts in.
-A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
-`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
+/-- Scans one line of Markdown that starts in state `st`. The result is the highlight spans
+(codepoint columns, half-open) and the state that the next line starts in. The function does not
+scan a line of `Ideil.Core.Text.tokenLimit` codepoints or more (as
+`editor.maxTokenizationLineLength` in VS Code). Such a line gets no spans, and the state does not
+change. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line

@@ -8,8 +8,8 @@ import Ideil.Lang.Chars
 /-!
 # Helpers shared by the non-Lean line scanners
 
-Every scanner takes the line as an `Array Char` and emits `Lex.Span`s (codepoint columns,
-half-open, sorted, non-overlapping) of the existing `Lex.Kind`s.
+Each scanner takes the line as an `Array Char`. It gives `Lex.Span`s of the current `Lex.Kind`s,
+with codepoint columns. The spans are half-open and sorted, and do not overlap.
 -/
 
 namespace Ideil.Lang.ScanUtil
@@ -18,11 +18,11 @@ open Ideil.Lang.Lex (Span Kind)
 
 export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 
-/-- Whether `c` can start an identifier in the non-Lean scanners: an ASCII letter or `_`. -/
+/-- `c` can start an identifier in the non-Lean scanners: it is an ASCII letter or `_`. -/
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
-/-- ASCII identifier characters (letters, digits, `_`): the non-Lean scanners' rule; the Lean
-rule is `Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
+/-- ASCII identifier characters (letters, digits, `_`). This is the rule of the non-Lean scanners.
+The Lean rule is `Lex.isIdRest` (see `Ideil/Core/Ident.lean`). -/
 @[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 
 /-- First column `≥ i` where `pat` occurs. -/
@@ -33,14 +33,15 @@ def findSeq (cs : Array Char) (i : Nat) (pat : String) : Option Nat := Id.run do
     j := j + 1
   return none
 
-/-- End of an identifier starting at `i`. -/
+/-- The end of an identifier that starts at `i`. -/
 def idEnd (cs : Array Char) (i : Nat) (extra : Char → Bool := fun _ => false) : Nat := Id.run do
   let mut j := i
   while j < cs.size && (isAsciiIdRest cs[j]! || extra cs[j]!) do j := j + 1
   return j
 
-/-- A quoted string whose opening quote `q` is at `i`: the end column (past the closing quote)
-and whether it closed on this line. `escapes`: `\` escapes the next character. -/
+/-- A quoted string whose opening quote `q` is at `i`. The result is the end column (after the
+closing quote) and a flag that is true if the string closed on this line. If `escapes` is true, `\`
+escapes the next character. -/
 def quotedEnd (cs : Array Char) (i : Nat) (q : Char) (escapes : Bool := true) : Nat × Bool :=
   Id.run do
   let mut j := i + 1
@@ -51,7 +52,8 @@ def quotedEnd (cs : Array Char) (i : Nat) (q : Char) (escapes : Bool := true) : 
     else j := j + 1
   return (cs.size, false)
 
-/-- Find the end of `close` from `i` (skipping `\` escapes when `escapes`): the column past it. -/
+/-- Finds the end of `close` from `i`, and returns the column after it. If `escapes` is true, the
+function skips `\` escapes. -/
 def closeEnd? (cs : Array Char) (i : Nat) (close : String) (escapes : Bool) :
     Option Nat := Id.run do
   let k := (chars close).size
@@ -62,8 +64,8 @@ def closeEnd? (cs : Array Char) (i : Nat) (close : String) (escapes : Bool) :
     else j := j + 1
   return none
 
-/-- End of a number-ish token starting at `i` (digits, letters, `._:` and a sign after an
-exponent / inside a date). -/
+/-- The end of a token like a number that starts at `i`. The token has digits, letters, `._:`, and a
+sign after an exponent or in a date. -/
 def numEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
   let mut j := i + 1
   while j < cs.size do

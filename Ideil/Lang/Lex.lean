@@ -8,19 +8,19 @@ import Ideil.Lang.Chars
 /-!
 # Lean 4 lexer for syntax highlighting
 
-Pure and dependency free (no `Lean.*` import) so the view, the GUI stub tests and the reducer can
-use it.
+The lexer is pure and has no dependencies (no `Lean.*` import). Thus, the view, the GUI stub tests
+and the reducer can use it.
 
-`scanLine st line` lexes one line starting in the carried `State` and returns the spans (codepoint
-columns, half-open, sorted, non-overlapping) and the state at the end of the line. Columns not
-covered by any span are plain `text` (whitespace, the dots between name components).
-`LexCache` keeps the start state of every line so a redraw only lexes visible rows, and `overlay`
-lays the engine's semantic tokens over the lexer spans.
+`scanLine st line` lexes one line that starts in the carried `State`. It returns the spans and the
+state at the end of the line. The spans have codepoint columns, are half-open and sorted, and do not
+overlap. Columns that no span covers are plain `text` (whitespace, and the dots between name
+components). `LexCache` keeps the start state of each line, so a redraw lexes only the visible rows.
+`overlay` puts the semantic tokens of the engine over the lexer spans.
 -/
 
 namespace Ideil.Lang.Lex
 
-/-- The kind of a highlighted span; the view maps each kind to a theme colour. -/
+/-- The kind of a highlighted span. The view maps each kind to a theme color. -/
 inductive Kind where
   /-- Plain text: whitespace and anything no other kind covers. -/
   | text
@@ -60,12 +60,13 @@ inductive Kind where
 inductive State where
   /-- In code. -/
   | normal
-  /-- Inside a block comment at nesting `depth`; `doc` for a doc comment or module doc. `attr` is
-  the bracket depth of the attribute `@[…]` the comment sits in (0 when it is in code): when the
-  comment closes, the line goes on in that attribute. -/
+  /-- In a block comment at nesting `depth`. `doc` is true for a doc comment or a module doc. `attr`
+  is the bracket depth of the attribute `@[…]` that holds the comment (0 when the comment is in
+  code). When the comment closes, the line continues in that attribute. -/
   | blockComment (depth : Nat) (doc : Bool) (attr : Nat := 0)
-  /-- Inside a string literal. `holeDepth = 0`: string characters; `holeDepth > 0`: code inside an
-  interpolation hole (brace nesting depth). -/
+  /-- In a string literal. If `holeDepth = 0`, the line is in string characters. If `holeDepth > 0`,
+  the line is in code in an interpolation hole, and `holeDepth` is the nesting depth of the braces.
+  -/
   | string (interp : Bool) (holeDepth : Nat)
   /-- Inside a raw string literal closed by `"` followed by `hashes` `#`s. -/
   | rawString (hashes : Nat)
@@ -77,7 +78,7 @@ inductive State where
 structure Span where
   /-- The 0-based codepoint column where the span starts. -/
   start : Nat
-  /-- The column just after the span (exclusive). -/
+  /-- The column directly after the span (exclusive). -/
   stop : Nat
   /-- What the span is. -/
   kind : Kind
@@ -85,12 +86,13 @@ structure Span where
 
 /-! ## Identifier character classes
 
-Copied from the Lean 4.36.0 toolchain, `src/lean/Init/Meta/Defs.lean` (`Lean.isLetterLike`,
-`Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`, `Lean.isIdRest`), so this
-module does not depend on the `Lean` namespace's parser definitions. -/
+These functions are copied from the Lean 4.36.0 toolchain, `src/lean/Init/Meta/Defs.lean`
+(`Lean.isLetterLike`, `Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`,
+`Lean.isIdRest`). Thus, this module does not use the parser definitions of the `Lean` namespace. -/
 
-/-- Lean's `isLetterLike`: Greek (but `λ`, `Π`, `Σ`), Coptic, polytonic Greek, letter-like symbols,
-script and double-struck letters, and the Latin-1 and Latin Extended-A letters. -/
+/-- The `isLetterLike` of Lean. It is true for Greek (but not `λ`, `Π`, `Σ`), Coptic, polytonic
+Greek, letter-like symbols, script and double-struck letters, and the Latin-1 and Latin Extended-A
+letters. -/
 def isLetterLike (c : Char) : Bool :=
   -- Lower greek, but lambda
   (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||
@@ -120,11 +122,11 @@ def isSubScriptAlnum (c : Char) : Bool :=
   (0x1d62 ≤ c.val && c.val ≤ 0x1d6a) ||
   c.val == 0x2c7c
 
-/-- Whether `c` can start a Lean identifier: a letter, `_` or a letter-like symbol. -/
+/-- `c` can start a Lean identifier: it is a letter, `_` or a letter-like symbol. -/
 @[inline] def isIdFirst (c : Char) : Bool :=
   c.isAlpha || c = '_' || isLetterLike c
 
-/-- Whether `c` can continue a Lean identifier: a letter or digit, `_ ' ! ?`, a letter-like
+/-- `c` can continue a Lean identifier: it is a letter or a digit, one of `_ ' ! ?`, a letter-like
 symbol or a subscript. -/
 @[inline] def isIdRest (c : Char) : Bool :=
   c.isAlphanum || c = '_' || c = '\'' || c == '!' || c == '?' || isLetterLike c ||
@@ -151,15 +153,15 @@ def keywords : Array String := #[
 /-- The words highlighted as `Kind.sorry`. -/
 def sorryWords : Array String := #["sorry", "admit", "stop"]
 
-/-- Whether `s` is in `keywords`. -/
+/-- `s` is in `keywords`. -/
 def isKeyword (s : String) : Bool := keywords.contains s
 
 /-! ## Scanner helpers (all take the line as an `Array Char`) -/
 
 open Ideil.Lang.Chars (at? isWs strOf)
 
-/-- Scan block-comment text from `j` at nesting `depth`; returns the end column and the depth left
-(0 = closed). -/
+/-- Scans block-comment text from `j` at nesting `depth`. Returns the end column and the depth that
+is left (0 means closed). -/
 private def scanComment (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run do
   let n := cs.size
   let mut j := j
@@ -173,7 +175,7 @@ private def scanComment (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run
 
 /-- How the scan of string characters stopped. -/
 inductive StrEnd where
-  /-- The closing `"` was consumed. -/
+  /-- The function consumed the closing `"`. -/
   | closed
   /-- It stopped at a `{` that opens an interpolation hole (not consumed). -/
   | hole
@@ -197,7 +199,8 @@ private def scanStrBody (cs : Array Char) (j : Nat) (interp : Bool) : Nat × Str
     else j := j + 1
   return (n, .eol)
 
-/-- Scan raw-string characters from `j`; closes at `"` followed by `hashes` `#`s. -/
+/-- Scans raw-string characters from `j`. The string closes at `"` followed by `hashes` `#`
+characters. -/
 private def scanRaw (cs : Array Char) (j hashes : Nat) : Nat × Bool := Id.run do
   let n := cs.size
   let mut j := j
@@ -209,9 +212,14 @@ private def scanRaw (cs : Array Char) (j hashes : Nat) : Nat × Bool := Id.run d
     j := j + 1
   return (n, false)
 
-/-- Scan attribute text from `j` with bracket depth `depth`, stepping over string literals (a string
-not closed on the line runs to its end); returns the end, the depth left and whether the scan
-stopped at the opener of a block or line comment (with depth left). -/
+/-- Scans attribute text from `j` with bracket depth `depth`, and steps over string literals. A
+string that does not close on the line continues to the end of the line. The function returns three
+values:
+
+* the end;
+* the depth that is left;
+* a flag that is true if the scan stopped at the opener of a block comment or a line comment (with
+  depth left). -/
 private def scanAttr (cs : Array Char) (j depth : Nat) : Nat × Nat × Bool := Id.run do
   let n := cs.size
   let mut j := j
@@ -226,10 +234,11 @@ private def scanAttr (cs : Array Char) (j depth : Nat) : Nat × Nat × Bool := I
       j := j + 1
   return (j, d, false)
 
-/-- Lex attribute text that starts at column `a` (the `@` of `@[`, or where a line goes on inside
-the attribute), scanning from `j` at bracket depth `d > 0`. It stops at the attribute's end, at the
-end of the line, or after a comment opened inside the brackets, which gets its own `comment` /
-`docComment` span as anywhere else. Returns the spans, where it stopped and the state there. -/
+/-- Lexes attribute text that starts at column `a`. This column is the `@` of `@[`, or the place
+where a line continues in the attribute. The scan starts from `j` at bracket depth `d > 0`. It stops
+at the end of the attribute, at the end of the line, or after a comment that opened in the brackets.
+Such a comment gets its own `comment` or `docComment` span, as in all other places. Returns the
+spans, the place where the scan stopped, and the state there. -/
 private def attrStep (cs : Array Char) (a j d : Nat) : Array Span × Nat × State := Id.run do
   let n := cs.size
   let (e, d', opener) := scanAttr cs j d
@@ -242,7 +251,7 @@ private def attrStep (cs : Array Char) (a j d : Nat) : Array Span × Nat × Stat
   out := out.push ⟨e, k, if doc then .docComment else .comment⟩
   return (out, k, if cd == 0 then .attribute d' else .blockComment cd doc d')
 
-/-- End of one name component starting at `k` (`«…»` or `isIdFirst isIdRest*`). -/
+/-- The end of one name component that starts at `k` (`«…»` or `isIdFirst isIdRest*`). -/
 private def compEnd (cs : Array Char) (k : Nat) : Nat := Id.run do
   let n := cs.size
   if at? cs k == '«' then
@@ -277,7 +286,7 @@ private def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   if c == '\'' then return none
   if at? cs (i+2) == '\'' then return some (i + 3) else return none
 
-/-- End of a number literal starting at digit `i`. -/
+/-- The end of a number literal that starts at digit `i`. -/
 private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
   let n := cs.size
   let c1 := at? cs (i+1)
@@ -306,9 +315,9 @@ private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
 
 /-! ## The line scanner -/
 
-/-- Lex one line starting in state `st`.
-A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
-`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
+/-- Lexes one line that starts in state `st`. The function does not scan a line of
+`Ideil.Core.Text.tokenLimit` codepoints or more (as `editor.maxTokenizationLineLength` in VS Code).
+Such a line gets no spans, and the state does not change. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := line.toList.toArray
@@ -429,7 +438,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
 
 /-! ## Per-line cache -/
 
-/-- `starts[i]` is the lexer state at the start of line `i`; `starts.size = lines.size + 1`. -/
+/-- `starts[i]` is the lexer state at the start of line `i`, and `starts.size = lines.size + 1`. -/
 structure LexCache where
   /-- The lexer state at the start of every line, plus the state after the last line. -/
   starts : Array State := #[.normal]
@@ -445,9 +454,10 @@ def LexCache.build (lines : Array String) : LexCache := Id.run do
     starts := starts.push st
   return { starts }
 
-/-- Re-lex from `fromLine` (whose start state is trusted) and stop at the first line at or after
-`toLine` whose new end state equals the stored start state of the next line. Returns the cache and
-the number of lines lexed. A cache whose size does not match `lines` is rebuilt. -/
+/-- Lexes again from `fromLine`, whose start state is trusted. The function stops at the first line
+at or after `toLine` whose new end state is equal to the stored start state of the next line.
+Returns the cache and the number of lines lexed. If the size of the cache does not agree with
+`lines`, the function builds the cache again. -/
 def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
     (toLine : Nat := fromLine) : LexCache × Nat := Id.run do
   if c.starts.size != lines.size + 1 || fromLine > lines.size then
@@ -469,8 +479,8 @@ def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
 def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache :=
   { starts := Chars.insertAfter c.starts ln k (c.starts.getD ln .normal) }
 
-/-- Splice for `k` lines deleted starting at line `ln` (old lines `ln … ln+k-1`). Follow with
-`rescanN lines ln`. -/
+/-- The splice for `k` lines deleted from line `ln` (the old lines `ln … ln+k-1`). Call
+`rescanN lines ln` after it. -/
 def LexCache.deleteLines (c : LexCache) (ln k : Nat) : LexCache :=
   { starts := Chars.deleteAt c.starts ln k }
 
@@ -488,11 +498,11 @@ inductive SemKind where
   | function
   /-- A `sorry`-like token. -/
   | sorryLike
-  /-- Any other token type; it does not recolour anything. -/
+  /-- A different token type. It does not change the color of a span. -/
   | other
   deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- A semantic token on one line (codepoint columns); the UI maps engine tokens to this. -/
+/-- A semantic token on one line (codepoint columns). The UI maps engine tokens to this type. -/
 structure SemTok where
   /-- The 0-based codepoint column where the token starts. -/
   col : Nat
@@ -502,7 +512,7 @@ structure SemTok where
   kind : SemKind
   deriving BEq, Repr, Inhabited
 
-/-- The lexer kind a semantic kind recolours to; `none` for `other`. -/
+/-- The lexer kind that a semantic kind changes a span to. The result is `none` for `other`. -/
 def SemKind.toKind? : SemKind → Option Kind
   | .keyword => some .keyword
   | .variable => some .variable
@@ -511,7 +521,7 @@ def SemKind.toKind? : SemKind → Option Kind
   | .sorryLike => some .sorry
   | .other => none
 
-/-- Lexer kinds a semantic token may recolour. -/
+/-- The lexer kinds that a semantic token can change. -/
 def overlayable : Kind → Bool
   | .ident | .keyword | .symbol | .text => true
   | _ => false
@@ -532,7 +542,7 @@ private def applyTok (spans : Array Span) (a b : Nat) (k : Kind) : Array Span :=
   if cursor < b then out := out.push ⟨cursor, b, k⟩
   return out.qsort (fun x y => x.start < y.start)
 
-/-- Lay the semantic tokens of one line over its lexer spans: a token replaces the lexer kind on
+/-- Puts the semantic tokens of one line over its lexer spans. A token replaces the lexer kind on
 its range only where that kind is `ident`, `keyword`, `symbol` or plain text. -/
 def overlay (spans : Array Span) (toks : Array SemTok) : Array Span :=
   toks.foldl (init := spans) fun acc t =>

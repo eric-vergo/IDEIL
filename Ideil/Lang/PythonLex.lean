@@ -7,9 +7,14 @@ import Ideil.Lang.ScanUtil
 /-!
 # Python line scanner
 
-Keywords → `keyword`; the names after `def` / `class` → `function`; strings (prefixes `r b f u`,
-triple-quoted strings carried across lines) → `string`; `#` → `comment`; decorators `@x.y` →
-`attribute`; numbers → `number`.
+The scanner gives these kinds:
+
+* keywords: `keyword`;
+* the names after `def` and `class`: `function`;
+* strings (prefixes `r b f u`, with triple-quoted strings carried across lines): `string`;
+* `#`: `comment`;
+* decorators `@x.y`: `attribute`;
+* numbers: `number`.
 -/
 
 namespace Ideil.Lang.PythonLex
@@ -40,10 +45,11 @@ private def prefixedQuote? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   if j > i && (at? cs j == '"' || at? cs j == '\'') then return some j
   return none
 
-/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
-sorted, non-overlapping) and the state the next line starts in.
-A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
-`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
+/-- Scans one line that starts in state `st`. The result is the highlight spans (codepoint columns,
+half-open, sorted, with no overlaps) and the state that the next line starts in. The function does
+not scan a line of `Ideil.Core.Text.tokenLimit` codepoints or more (as
+`editor.maxTokenizationLineLength` in VS Code). Such a line gets no spans, and the state does not
+change. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line

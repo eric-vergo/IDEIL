@@ -7,9 +7,14 @@ import Ideil.Lang.ScanUtil
 /-!
 # TOML line scanner
 
-`[table]` / `[[array]]` headers → `keyword`; keys before `=` → `property`; strings (basic,
-literal, multi-line carried across lines) → `string`; numbers and dates → `number`;
-`true false` → `keyword`; `#` → `comment`.
+The scanner gives these kinds:
+
+* `[table]` and `[[array]]` headers: `keyword`;
+* keys before `=`: `property`;
+* strings (basic, literal, and multi-line strings carried across lines): `string`;
+* numbers and dates: `number`;
+* `true false`: `keyword`;
+* `#`: `comment`.
 -/
 
 namespace Ideil.Lang.TomlLex
@@ -25,7 +30,8 @@ inductive State where
   | mlString (basic : Bool)
 deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- A key (bare, dotted, quoted) starting at `i` and followed by `=`: its end (before blanks). -/
+/-- A key (bare, dotted or quoted) that starts at `i` and is followed by `=`. The result is its end
+(before blanks). -/
 private def keyEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   let n := cs.size
   let mut j := i
@@ -42,10 +48,11 @@ private def keyEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
     else return none
   return none
 
-/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
-sorted, non-overlapping) and the state the next line starts in.
-A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
-`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
+/-- Scans one line that starts in state `st`. The result is the highlight spans (codepoint columns,
+half-open, sorted, with no overlaps) and the state that the next line starts in. The function does
+not scan a line of `Ideil.Core.Text.tokenLimit` codepoints or more (as
+`editor.maxTokenizationLineLength` in VS Code). Such a line gets no spans, and the state does not
+change. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
