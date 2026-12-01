@@ -7,17 +7,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Can a save write?
 
 This module holds the pure decision that each write of a user file goes through
-(`Ideil.Rt.IO.writeChecked`, which `Document.save` calls). The inputs are what the tab recorded of
-its file at load or at its last save (`Recorded`), and what is at the path now (`Found`).
-`SaveStep.decide` tells if the save creates the file, replaces the file that it knows, asks first,
-or refuses.
+(`Ideil.Rt.IO.writeChecked`, which `Document.save` calls). The inputs are what is at the path now
+(`Found`), and what the tab recorded of its file (`Recorded`). The tab records this at load and at
+each save. `SaveStep.decide` tells if the save creates the file, replaces the file that it knows,
+asks first, or refuses.
 
 * Nothing at the path: the save **creates** the file, exclusively. If something comes into the path
   before then, the create fails. A regular file is then a conflict that the save asks about, and all
   other things are refused.
-* The file that the tab recorded (`Stamp.matches`: the same modification time and, when recorded,
-  the same device, inode and size): the save **replaces** it. When the new text takes its name, the
-  save checks the replacement again against the identity found here.
+* The file that the tab recorded: the save **replaces** it. (`Stamp.matches` requires the same
+  modification time and, when recorded, the same device, inode and size.) When the new text takes
+  its name, the save checks the replacement again against the identity found here.
 * A different regular file: this is a **conflict**, which the editor changes into a question. The
   file came into a path that the tab knew as empty, or it changed after the tab read it.
 * All that is not a regular file (a folder, a device, a dangling or looping link): the save is
@@ -75,8 +75,8 @@ def Stamp.matches (s : Stamp) (id : FileId) : Bool :=
 
 /-- What a tab recorded of the disk at its path at load or its last save. -/
 inductive Recorded where
-  /-- No file was there (a tab opened on a path with no file, a Save As target that was free, or a
-  file that the tab saw go away). -/
+  /-- No file was there. Examples are a tab opened on a path with no file, a Save As target that was
+  free, and a file that the tab saw go away. -/
   | absent
   /-- The file of stamp `s`. -/
   | file (s : Stamp)

@@ -488,8 +488,8 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
 (`sysLib`):
 
-* for each module that the header names, its `.olean` as the search path finds it now (with its time
-  and size when it exists, or else as an absent file);
+* for each module that the header names, its `.olean` as the search path finds it now. It has its
+  time and size when it exists, or else it is an absent file;
 * when no entry of the search path holds its package, the file that it is expected to be in, for
   each entry;
 * the files that the messages of the header name as not there (`missingObjects`).
@@ -551,8 +551,8 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
 /-- `Engine.inputs`: the `.olean` files that the current, finished check imported are still the
 files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`).
 Each later call is one `stat` for each listed file. A file that the import looked for and did not
-find (a header whose imports did not load) is listed as absent, and its arrival is a change.
-The result is `untracked` during the elaboration, or without a document. -/
+find is listed as absent, and its arrival is a change. (This occurs for a header whose imports did
+not load.) The result is `untracked` during the elaboration, or without a document. -/
 def inputs (st : State) : IO InputsState := do
   let some d ← st.doc.get | return .untracked
   let r ← st.report.get

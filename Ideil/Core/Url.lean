@@ -9,8 +9,8 @@ import Ideil.Core.Hex
 
 This module has these functions:
 
-* percent-decoding, which the site server in the process (`Project/Serve.lean`, request paths) and
-  the relative links of the Markdown preview (`RunMarkdown.followLink`) share;
+* percent-decoding, for the request paths of the site server in the process (`Project/Serve.lean`)
+  and the relative links of the Markdown preview (`RunMarkdown.followLink`);
 * percent-encoding, for the links that the build of a book writes (`Project/BookLinks.lean`).
 -/
 

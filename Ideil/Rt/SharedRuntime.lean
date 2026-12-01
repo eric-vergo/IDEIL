@@ -18,9 +18,9 @@ The shared-runtime worker of the engine (`Ideil.Engine.SharedRuntime`) uses two 
   `libleanshared.dylib` of the toolchain. Thus, the worker knows that it can load the plugins of
   Lake (`runtimeIsShared`).
 
-Verify This Build (`Ideil.Project.BuildVerify`) also hashes the files of the app with `sha256File`,
-and the normalized bytes of a program with `sha256Bytes`. It finds the identity slot in a program
-with `bytesFind`.
+Verify This Build (`Ideil.Project.BuildVerify`) also hashes the files of the app with `sha256File`.
+It hashes the normalized bytes of a program with `sha256Bytes`. It finds the identity slot in a
+program with `bytesFind`.
 -/
 
 namespace Ideil.Rt

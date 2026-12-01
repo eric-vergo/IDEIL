@@ -19,7 +19,7 @@ of VS Code do.
   * Bidirectional (`Kind.bidi`): the `Bidi_Control` set of Unicode, that is U+061C, U+200E, U+200F,
     U+202A–U+202E and U+2066–U+2069.
   * Invisible (`Kind.invisible`): characters that show as nothing (or as a blank) in a name or a
-    line of text, so that the text reads as a different text. These are the format characters
+    line of text. Thus, the text reads as a different text. These are the format characters
     U+200B–U+200D, U+2060–U+2064 and U+FEFF, the soft hyphen U+00AD, and the combining grapheme
     joiner U+034F. Also the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, and the Khmer inherent
     vowels U+17B4 and U+17B5. Also the Mongolian free variation selectors and vowel separator
@@ -33,10 +33,10 @@ of VS Code do.
 * `controlShown`: the glyph for a C0 control character or DEL, as `editor.renderControlCharacters`
   of VS Code draws them. It is the picture of the character from the Control Pictures block of
   Unicode (`␇` for BEL, `␛` for ESC, `␡` for DEL). A tab is a blank. Each name and each line of text
-  shows this set, the C1 controls and the flagged characters with a mark
-  (`Ideil.Term.Screen.safeChar`, the painter of the editor).
-* `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that the highlight of invisible
-  characters in VS Code puts in a box (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000).
+  marks this set, the C1 controls and the flagged characters. (See `Ideil.Term.Screen.safeChar`, the
+  painter of the editor.)
+* `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that VS Code puts in a box when it
+  highlights invisible characters. These are U+00A0, U+2000–U+200A, U+202F, U+205F and U+3000.
   * A cell shows each of them as a blank of one cell (two for U+3000), which reads as a gap.
   * A text drawn in a proportional font shows each of them as `␣` (`Ideil.Term.Screen.safeText`).
     This is the pixel chrome of the GUI, which draws each file name outside the editor: tabs, the
@@ -97,8 +97,8 @@ These are the rules, as `editor.renderControlCharacters` of VS Code draws them:
 
 * a tab is a blank (it is layout, as in VS Code);
 * DEL is `␡` (U+2421);
-* each other character is its picture in the Control Pictures block of Unicode, U+2400 plus its code
-  (`␀` … `␟`, for example `␇` for BEL and `␛` for ESC). -/
+* each other character is its picture in the Control Pictures block of Unicode, that is U+2400 plus
+  its code. These pictures are `␀` … `␟`, for example `␇` for BEL and `␛` for ESC. -/
 def controlShown (c : Char) : Char :=
   let n := c.toNat
   if c == '\t' then ' '
@@ -183,9 +183,9 @@ def describe (c : Char) : String :=
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
-/-- Byte `b` can start the encoding of a flagged character (`C2`, `CD`, `D8`, `E1`, `E2`, `E3`,
-`EF`, `F3`). The scan skips each other byte (ASCII, continuation bytes, other lead bytes) with one
-read. -/
+/-- Byte `b` can start the encoding of a flagged character. Such bytes are `C2`, `CD`, `D8`, `E1`,
+`E2`, `E3`, `EF` and `F3`. The scan skips each other byte (ASCII, continuation bytes, other lead
+bytes) with one read. -/
 @[inline] private def leadOf (b : UInt8) : Bool :=
   b == 0xC2 || b == 0xCD || b == 0xD8 || b == 0xE1 || b == 0xE2 || b == 0xE3 || b == 0xEF ||
     b == 0xF3
@@ -262,8 +262,8 @@ character boundary. -/
 
 /-- The longest `k ≤ m` such that `same i k` holds for blocks `[i, i + k)`. The function reads
 blocks that double in size, then blocks that halve in size. (`same p n` means that the `n` bytes
-after the first `p` agree.) The result is the length of a common prefix or suffix, found with
-`O(log k)` comparisons of at most `2k` bytes in total. -/
+after the first `p` agree.) The result is the length of a common prefix or suffix. The function
+finds it with `O(log k)` comparisons of at most `2k` bytes in total. -/
 private def gallop (m : Nat) (same : Nat → Nat → Bool) : Nat := Id.run do
   let mut k := 0
   let mut step := 64
@@ -275,7 +275,7 @@ private def gallop (m : Nat) (same : Nat → Nat → Bool) : Nat := Id.run do
     if k + step ≤ m && same k step then k := k + step
   return k
 
-/-- The bytes that line `o` and line `w` share at their start and at their end, as a cut of each
+/-- The bytes that line `o` and line `w` share at their start and at their end. The result cuts each
 line into three parts at character boundaries. The result is `(p, q)`. `o` and `w` agree on their
 first `p` bytes and on their last `q` bytes, and `p + q` is at most the size of each line. After an
 edit in a line, these two parts hold all of the line except the edited part. -/
@@ -292,7 +292,7 @@ def sharedEnds (o w : String) : Nat × Nat := Id.run do
 characters in the shared start and end of the two lines (`sharedEnds`) count the same in both lines.
 Thus, the function reads only the part between them in each line (in `o` only when `co` is not 0).
 An edit of a long line then costs a comparison of its bytes at memory speed and a read of the edited
-part, not a read of each character. -/
+part. It does not cost a read of each character. -/
 def lineCountAfter (o w : String) (co : Nat) : Nat :=
   if w.length == w.utf8ByteSize then 0 else
   let (p, q) := sharedEnds o w

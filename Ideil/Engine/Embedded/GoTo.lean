@@ -182,8 +182,9 @@ def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
 
 /-! ### Finished snapshots -/
 
-/-- The elaborated commands of `d`. That is all of them after the version is fully reported (their
-tasks are finished, so this does not wait for the elaboration), or else the finished prefix. -/
+/-- The elaborated commands of `d`. That is all of them after the version is fully reported, or else
+the finished prefix. (After the report, their tasks are finished, so this does not wait for the
+elaboration.) -/
 def finishedSnaps (st : State) (d : DocState) : RequestM (List Snapshots.Snapshot) := do
   let doc ← readDoc
   let r ← st.report.get
@@ -234,8 +235,8 @@ def rangeText (text : FileMap) (r : Range) : String :=
 
 /-- A rename in the file. It replaces the last dotted component of the definition and of each usage.
 The edits are sorted in decreasing order (apply them in order). The result is `none` when nothing is
-under the cursor, the identifier is not defined in this file, or `newName` is not a single
-identifier component. -/
+under the cursor or the identifier is not defined in this file. It is also `none` when `newName` is
+not a single identifier component. -/
 def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array TextEdit)) := do
   unless isIdentComponent newName do return none
   let some (ranges, true) ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d =>

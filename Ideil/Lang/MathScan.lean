@@ -191,9 +191,9 @@ three parts:
 * the block that is still open at `b`;
 * a flag that is true if `b` is in a formula that the user types now.
 
-The flag is true when the earliest construct that is not closed at `b` is a formula, not a code span
-(a run of backticks without a match). Such a formula is an inline opener `$`, `\(` or `` $` `` with
-no closer, or a display block. -/
+The flag is true when the earliest construct that is not closed at `b` is a formula. If that
+construct is a code span (a run of backticks without a match), the flag is false. Such a formula is
+an inline opener `$`, `\(` or `` $` `` with no closer, or a display block. -/
 def scanRegionT (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
     Array MathSpan × Option OpenBlock × Bool := Id.run do
   let mut out : Array MathSpan := #[]
@@ -402,10 +402,10 @@ private def scanMarkdown (cs : Array Char) (ln : Nat) (st : MState) (mdSt : Mark
     out := out ++ sp; open? := o
   return (out, { st with open? })
 
-/-- Scans line `ln` (text `text`) of a document of kind `k`, which starts in the math state `st` and
-the editor scanner state `lexSt`. The result is the spans that end on this line and the state of the
-next line. A line that is too long to tokenize (`Ideil.Core.Text.tooLongToLex`) holds no span and
-keeps the state. -/
+/-- Scans line `ln` (text `text`) of a document of kind `k`. The line starts in the math state `st`
+and the editor scanner state `lexSt`. The result is the spans that end on this line and the state of
+the next line. A line that is too long to tokenize (`Ideil.Core.Text.tooLongToLex`) holds no span
+and keeps the state. -/
 def scanLine (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String) :
     Array MathSpan × MState :=
   if Ideil.Core.Text.tooLongToLex text then (#[], st) else
@@ -447,8 +447,8 @@ user types. The formula is one of these:
 * an inline opener with no closer yet;
 * a display block that is still open (opened on this line or carried in by `st`).
 
-The formula must be in a part of the line that holds math: a comment region of a Lean line, Markdown
-outside code, or Verso text outside code, fences and metadata. -/
+The formula must be in a part of the line that holds math. That is a comment region of a Lean line,
+Markdown outside code, or Verso text outside code, fences and metadata. -/
 private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat)
     (cs : Array Char) (text : String) : Bool := Id.run do
   let n := cs.size
@@ -646,8 +646,8 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
 If all of these lines are scanned, the function has nothing to do. If not, it makes the guessed
 window cover the lines past `valid`:
 
-* If the window is for this text, starts above the lines and ends at most `lookback` lines above
-  them, the function extends it from its last state.
+* The window can be for this text, start above the lines, and end at most `lookback` lines above
+  them. Then the function extends it from its last state.
 * If not, it scans a new window from `lookback` lines above the lines, but not above `lo`. `lo` is
   the first line whose lexer state `lexStart` knows past its exact states. The scan starts from the
   exact state at `valid` when the window starts there. If not, it starts from the first state of the

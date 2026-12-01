@@ -44,9 +44,9 @@ deadline. When the deadline passes, `$/cancelRequest` cancels the request, and t
 `Reply.timeout`.
 
 Each write also has a deadline (`Client.Link.watchWrites`). If the server did not take a frame in
-`Client.writeDeadlineMs` (it stopped the read of its input), the client kills the server, which is
-then reported as exited. The blocked write fails at once. Thus, the other writers, a restart and the
-quit do not wait for it.
+`Client.writeDeadlineMs`, the client kills the server, which is then reported as exited. (The server
+stopped the read of its input.) The blocked write fails at once. Thus, the other writers, a restart
+and the quit do not wait for it.
 
 The error answers of the server keep their code (`Reply.error`). `callDoc` tries again one time when
 the server says that the document changed in the meantime (`contentModified`). A dead server answers
@@ -58,14 +58,15 @@ nothing. Its exit is reported through `status.lastError`, and pending requests f
 The server reports a file worker that stopped with one `fatalError` progress for the document. There
 are two different reasons for this report, and the report does not tell which one applies:
 
-* The worker itself sends it when the imports of the file did not build (each version from 4.3
-  to 4.36). The worker stays alive and answers requests at once.
+* The worker itself sends it when the imports of the file did not build (each version from 4.3 to
+  4.36). The worker stays alive and answers requests at once.
 * The watchdog of Lean sends it for each worker that exits with an error, also for a kill or a
   crash. The watchdog then answers the pending requests of that document with `workerCrashed` or
-  `workerExited`, publishes nothing, and starts a new worker only on the next `didChange`.
+  `workerExited`. It publishes nothing, and starts a new worker only on the next `didChange`.
 
 Thus, a report makes the document `Stop.probing`, and the engine asks the worker if it is alive
-(`probeStopped`: `textDocument/waitForDiagnostics` with a short deadline, `stopProbeMs`).
+(`probeStopped`). The question is `textDocument/waitForDiagnostics` with a short deadline,
+`stopProbeMs`.
 
 * An alive worker answers. The document is then `Stop.stopped` until its next edit. It gets one note
   (`Limits.workerCrashed`), requests answer nothing at once, and `waitIdle` returns.
@@ -82,20 +83,19 @@ A report for an older version than the last one sent is late, and the engine ign
 version has its own worker). The note for a stopped document is given when that document is the
 current one (`status`). Thus, the engine announces a file that stopped in the background when the
 file is shown. A request made with `recover := true` that gets to its deadline also sends its
-document again (`resend`), for a worker that stopped without a report. This occurs at most one time
-in each `recoverEveryMs`.
+document again (`resend`). This is for a worker that stopped without a report. This occurs at most
+one time in each `recoverEveryMs`.
 
 The navigation requests of both routes (`Ideil.Engine.External.Nav`) and the own requests of Beam
 (`Ideil.Engine.Beam`) are functions over `State`. They build their parameters with `docPosParams`
 and send them with `callDoc`. Their `extend` adds them to the `Engine` record that `engineOf`
 returns. A method that the server answers with `methodNotFound` switches its feature off
-(`State.off`), with a note for the message line that shows one time (`State.notes`, read by
-`status`).
+(`State.off`). A note for the message line tells this one time (`State.notes`, read by `status`).
 
 ## Implementation notes
 
 The positions of the server are UTF-16, and refer to the version that they were calculated for.
-Thus, each document keeps the texts of its last eight versions (`DocInfo.texts`), and the engine
+Thus, each document keeps the texts of its last eight versions (`DocInfo.texts`). The engine
 converts each late message against the text of its own version. The versions on the wire come from
 the own counter of the engine (`State.nextVersion`, which increases over all documents), not from
 the editor. Thus, a document sent again for recovery never has the same version as the next version
@@ -414,13 +414,13 @@ def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit :=
 never answers. -/
 def stopProbeMs : Nat := 2000
 
-/-- If the worker of a document crashes in this many ms after the last time that the same text was
-sent again after a crash (`DocInfo.crashResentAt`), the document stops. Thus, the text crashes its
+/-- A time in ms. The same text can be sent again after a crash (`DocInfo.crashResentAt`). If the
+worker of the document crashes again in this time, the document stops. Thus, the text crashes its
 worker each time. -/
 def crashLoopMs : Nat := 60000
 
-/-- After the server reported that the worker of document `uri` stopped at version `v`, this
-function asks the worker (`textDocument/waitForDiagnostics`, deadline `stopProbeMs`).
+/-- The server reported that the worker of document `uri` stopped at version `v`. This function then
+asks the worker (`textDocument/waitForDiagnostics`, deadline `stopProbeMs`).
 
 * An answer that is not one of the `workerGoneCodes` of the watchdog means that the worker is alive
   (its imports do not build). The document is `stopped` until its next edit.
@@ -471,8 +471,8 @@ version and text), and the request is sent with a deadline of `timeoutMs`.
   text of that version.
 * With `recover`, a timeout sends the document again (`resend`).
 * The result is `failed` without a document. It is `failed` at once (`stoppedReason`) when the
-  worker of the document is reported stopped (`DocInfo.crashed`), because the server answers nothing
-  for it.
+  worker of the document is reported stopped (`DocInfo.crashed`). The server answers nothing for
+  such a document.
 * An answer that says that the worker stopped (`workerGoneCodes`) reports the worker stopped
   (`reportStopped`). -/
 def callDocWith (st : State) (method : String) (params : DocInfo → Json) (timeoutMs : Nat)
@@ -531,8 +531,8 @@ def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit :=
 
 `$/lean/fileProgress` comes for each command that the server elaborates. A full JSON parse of each
 one takes most of the time of the reader thread on a big file. Thus, the reader takes the body of
-each message as bytes, and reads these few fields directly from them (with a byte search, and only
-the first range). All that it cannot read (and each other message) goes through `Json.parse`. -/
+each message as bytes. It reads these few fields directly from them, with a byte search, and only
+from the first range. All that it cannot read (and each other message) goes through `Json.parse`. -/
 
 /-- The index directly after the first `pat` in `b` at or after `i`. -/
 private def findAfter (b pat : ByteArray) (i : Nat := 0) : Option Nat := Id.run do
@@ -652,8 +652,8 @@ before it reports the exit (ms). -/
 def exitReportMs : Nat := 500
 
 /-- The stdout of the server, one LSP message at a time, until it ends. The bodies are bytes, and
-`progressEveryMs` limits the rate of busy progress (the state of the fold is the time when the last
-busy progress was handled). Then the exit report. -/
+`progressEveryMs` limits the rate of busy progress. The state of the fold is the time when the last
+busy progress was handled. Then the exit report. -/
 def readerLoop (st : State) (c : Conn) (stdout : Fd) : IO Unit := do
   let isCurrent : IO Bool := return (← st.conn.get).map (·.gen) == some c.gen
   let fr ← Client.FrameReader.new stdout.readSome
@@ -883,10 +883,10 @@ def symbols (st : State) : IO (Array Symbol) := do
 for at most `timeoutMs`. On its answer, the document is idle unless a newer version was sent in the
 meantime.
 
-The result is true when the server answered in time, and when the worker of the document is
-`stopped` (the server answers nothing more about it, and its diagnostics are final). When the engine
-probes a stopped worker, the function waits for the result (`probeStopped`). After a crash, it waits
-for the version that was sent again. -/
+The result is true when the server answered in time. It is also true when the worker of the document
+is `stopped`, because the server answers nothing more about it and its diagnostics are final. When
+the engine probes a stopped worker, the function waits for the result (`probeStopped`). After a
+crash, it waits for the version that was sent again. -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let deadline := (← IO.monoMsNow) + timeoutMs
   repeat
@@ -1002,7 +1002,7 @@ def memoryMb (st : State) : IO (Option Nat) := do
   return mb?
 
 /-- The status of the engine: the progress of the current document, with the pid of the server in
-the label. It is `busy` when the engine probes a worker that is reported stopped, and `stopped`
+the label. It is `busy` when the engine probes a worker that is reported stopped. It is `stopped`
 after the worker is found stopped (with its note, one time). -/
 def status (st : State) : IO EngineStatus := do
   -- a progress the reader dropped for the rate limit is read here

@@ -50,9 +50,9 @@ def toLspItem (i : Lsp.ResolvableCompletionItem) : Lsp.CompletionItem :=
     textEdit? := i.textEdit?, sortText? := i.sortText?, data? := i.data?.map toJson,
     tags? := i.tags? }
 
-/-- The identifier component around `pos` (on its line, and it stops at `.`), as a range, and the
-part of it before `pos` (what the user typed up to now). The identifier labels of Lean are relative
-to the typed namespace (`Nat.su` → `succ`). Thus, an item replaces this component. -/
+/-- The identifier component around `pos`, as a range (on its line, and it stops at `.`). Also the
+part of it before `pos`, which is what the user typed up to now. The identifier labels of Lean are
+relative to the typed namespace (`Nat.su` → `succ`). Thus, an item replaces this component. -/
 def identComponentAt (text : FileMap) (pos : Pos) : Range × String := Id.run do
   let lineStart := Pos.toUtf8 text ⟨pos.line, 0⟩
   let lineStop := Pos.toUtf8 text ⟨pos.line + 1, 0⟩
@@ -63,9 +63,9 @@ def identComponentAt (text : FileMap) (pos : Pos) : Range × String := Id.run do
   let fwd := (after.takeWhile isIdRest).length
   return (⟨⟨pos.line, pos.col - typed.length⟩, ⟨pos.line, pos.col + fwd⟩⟩, String.ofList typed)
 
-/-- The match quality of `label` (its last component) against the typed text: 0 for a prefix, 1 for
-a case-insensitive prefix, 2 for a substring, and 3 for all other labels. (Lean already filtered by
-subsequence match.) -/
+/-- The match quality of `label` (its last component) against the typed text. It is 0 for a prefix,
+1 for a case-insensitive prefix, 2 for a substring, and 3 for all other labels. (Lean already
+filtered by subsequence match.) -/
 def matchTier (typed label : String) : Nat :=
   let comp := (label.splitOn ".").getLastD label
   if typed.isEmpty || comp.startsWith typed then 0

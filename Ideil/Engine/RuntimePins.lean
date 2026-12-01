@@ -9,12 +9,12 @@ import Ideil.Kernel.BuildHash
 # The runtime libraries that IDEiL was built against, pinned
 
 The shared-runtime worker (`Ideil.Engine.SharedRuntime`) runs the engine of IDEiL on the own shared
-runtime of the Lean toolchain, which it loads from the installed toolchain at run time. It can do
-this only when those libraries are the libraries that the engine library of IDEiL was linked
+runtime of the Lean toolchain. It loads this runtime from the installed toolchain at run time. It
+can do this only when those libraries are the libraries that the engine library of IDEiL was linked
 against. A library of a different build of the same version can have a different data layout or
-different symbols, and the worker then fails in ways that no message explains. Thus, the build
-records the size and the sha256 of each of them here, as a constant of the program. The supervisor
-compares the installed files with it before it starts the worker.
+different symbols. The worker then fails in ways that no message explains. Thus, the build records
+the size and the sha256 of each of them here, as a constant of the program. The supervisor compares
+the installed files with it before it starts the worker.
 
 `buildPins` is calculated when this module is compiled. The `build_runtime_pins%` term
 (`elabBuildRuntimePins`) reads the libraries of the toolchain that compiles it. That is the `lean`

@@ -23,17 +23,17 @@ decoder (`Ideil.Term.Input`) finds them and gives them to this module. The termi
 IDEiL does not trust:
 
 * an answer is at most `maxBody` bytes between `ESC ]` and its terminator (BEL or ST);
-* the parse is strict: `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and three channels of 1
-  to 4 hex digits, separated by `/`;
+* the parse is strict. The answer is `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and three
+  channels of 1 to 4 hex digits, separated by `/`;
 * the decoder drops all other text.
 
 An answer can change only the stored colors (`Store`), and only when the query window is open
 (`Window`). The window is open from the query until the attributes answer or `limitMs`, whichever
 comes first.
 
-The store is plain data. It holds 18 palette words (`RRGGBBAA`, the palette word of the IDEiL GUI):
-the default foreground, the default background and the 16 entries, in that order. An entry without
-an answer is 0 (alpha 0). An answered color has alpha `0xFF`.
+The store is plain data. It holds 18 palette words (`RRGGBBAA`, the palette word of the IDEiL GUI).
+These are the default foreground, the default background and the 16 entries, in that order. An entry
+without an answer is 0 (alpha 0). An answered color has alpha `0xFF`.
 -/
 
 namespace Ideil.Term.ColorQuery
@@ -61,7 +61,7 @@ def query : String := Id.run do
     q := q ++ s!"\x1b]4;{n};?{st}"
   return q ++ "\x1b[c"
 
-/-- What the decoder found in the input: a color answer (store entry `i`, palette word `w`), a
+/-- What the decoder found in the input. It is a color answer (store entry `i`, palette word `w`), a
 device attributes answer, or an OSC string that was dropped. -/
 inductive Reply where
   /-- A color answer for store entry `i` with palette word `w`. Entry 0 is the foreground, 1 is the
@@ -227,7 +227,7 @@ def Window.due (w : Window) (now : Nat) (answered : Bool) : Bool :=
 
 /-- How long a quit at `now` waits for the answers that did not come yet, before the terminal goes
 back to cooked mode. (In cooked mode, the shell echoes a late answer.) This is the rest of the
-window when the query was sent and the attributes answer did not come. If not, it is 0. -/
+window, when the query was sent and the attributes answer did not come. If not, it is 0. -/
 def Window.exitWaitMs (w : Window) (now : Nat) (answered : Bool) : Nat :=
   match w.sentAt? with
   | some t => if answered then 0 else t + limitMs - min now (t + limitMs)

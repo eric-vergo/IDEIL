@@ -12,17 +12,17 @@ import Ideil.Rt.IO
 
 This module holds what the two out-of-process engines share. They are `Ideil.Engine.External`
 (`lean --server`, LSP over stdio) and `Ideil.Engine.Supervised` (the `ideil-engine --serve` worker,
-one JSON object on each line). Each engine keeps its own transport (the type of the child process,
-the pipe that it reads, the message type that it decodes) and its own document state. This module
-holds the rest of the client:
+one JSON object on each line). Each engine keeps its own transport and its own document state. The
+transport is the type of the child process, the pipe that it reads, and the message type that it
+decodes. This module holds the rest of the client:
 
 * **Frames**: `lspFrame` and `readLspBody` give `Content-Length` framing, with the body as bytes, so
   that a caller can examine it before the parse. `FrameReader` is the buffered byte source through
   which `readLspBody` reads the pipe of a child. `lineFrame` gives one line for each message.
 * **Request records** (`Client`): the allocation of ids, the table of pending requests with one
-  promise each, and `await` with a timeout. Also `failPending` when the child goes away, the write
-  lock under which each frame is sent, the generation counter of spawns, and the bounded tail of
-  stderr.
+  promise each, and `await` with a timeout. Also `failPending` when the child goes away, and the
+  write lock under which each frame is sent. Also the generation counter of spawns, and the bounded
+  tail of stderr.
 * **The life of the child** (`Link`): the alive flag, the exit code (set by one waiter task), and
   the end of its stderr. Also `endOfOutput`, the last steps of the reader: a short wait for the exit
   code, the report, and the failure of what is pending. Also `kill`, and `stop` (an orderly shutdown
@@ -67,11 +67,11 @@ def maxLspBodyBytes : Nat := 256 * 1024 * 1024
 `getLine` gives a line with its ` `, and `read` gives at most that many bytes. Both give an empty
 result at the end.
 
-* The result is `none` at the end of the stream, also when the stream ends in a header (a last line
-  without its `\n`) or in a body.
+* The result is `none` at the end of the stream. This is also true when the stream ends in a header
+  (a last line without its ` `) or in a body.
 * The function skips header lines other than `Content-Length`.
-* A header without `Content-Length`, or one that announces more than `maxBody` bytes
-  (`maxLspBodyBytes`), throws before the function reads any part of the body.
+* A header without `Content-Length` throws before the function reads any part of the body. So does a
+  header that announces more than `maxBody` bytes (`maxLspBodyBytes`).
 
 The function reads the body in as many `read`s as the stream requires. -/
 partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
@@ -221,8 +221,8 @@ child that reads its input takes a frame of megabytes in much less time. -/
 def writeDeadlineMs : Nat := 10000
 
 /-- Starts the write watch of `l`. Every 250 ms, when `l` is alive, the watch examines the current
-frame. If its write started more than `deadlineMs` ago (the child stopped the read of its input, and
-the pipe is full), the watch marks `l` dead and runs `onStuck`. `onStuck` kills the child. The
+frame. If its write started more than `deadlineMs` ago, the watch marks `l` dead and runs `onStuck`.
+(The child stopped the read of its input, and the pipe is full.) `onStuck` kills the child. The
 blocked write then fails at once and frees the write lock. Thus, the other writers, a restart and
 the quit continue. -/
 def Link.watchWrites (l : Link) (onStuck : IO Unit) (deadlineMs : Nat := writeDeadlineMs) :
@@ -237,8 +237,8 @@ def Link.watchWrites (l : Link) (onStuck : IO Unit) (deadlineMs : Nat := writeDe
           try onStuck catch _ => pure ()
           break
 
-/-- Waits (with a poll every 10 ms) until the exit code of the child is known and, with `stderr`,
-also its stderr ended, or until `ms` passed. -/
+/-- Waits until the exit code of the child is known, or until `ms` passed. With `stderr`, it also
+waits for the end of its stderr. It polls every 10 ms. -/
 def Link.awaitExit (l : Link) (ms : Nat) (stderr : Bool := false) : IO Unit := do
   let deadline := (← IO.monoMsNow) + ms
   while ((← l.exitCode.get).isNone || (stderr && !(← l.stderrDone.get))) &&
@@ -412,8 +412,8 @@ def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
       cl.failPending why
 
 /-- Ends the use of a child by the client. The steps are `detach` (the engine forgets its
-connection), the child is no longer alive, `signal` (the kill of the engine, which closes its
-pipes), and each pending request fails with `why`. -/
+connection), and the child is no longer alive. Then `signal` runs (the kill of the engine, which
+closes its pipes), and each pending request fails with `why`. -/
 def kill (cl : Client Id Resp) (l : Link) (detach signal : IO Unit) (why : String) : IO Unit := do
   detach
   l.alive.set false

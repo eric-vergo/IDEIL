@@ -14,13 +14,13 @@ import Ideil.Engine.Embedded.GoTo
 
 `hoverGoalTerm st pos goalIdx part line col width` does these steps:
 
-1. It calculates the goals at `pos` again, exactly as `goalsStructuredAt` does (the same lookup, the
-   same order, the same `width`), and takes goal `goalIdx`.
+1. It calculates the goals at `pos` again and takes goal `goalIdx`. It does this exactly as
+   `goalsStructuredAt` does (the same lookup, the same order, the same `width`).
 2. It prints the selected part again with `ppExprWithInfos` + `prettyTagged`.
 3. It finds the span and the innermost tag at codepoint `(line, col)` of the printed text of that
    part.
-4. It answers with the kind of the term, its type (`inferType` + `ppExpr`), the docstring and, for
-   constants, the definition location (resolved as by `definitionAt`).
+4. It answers with the kind of the term, its type (`inferType` + `ppExpr`) and the docstring. For
+   constants, it also gives the definition location (resolved as by `definitionAt`).
 
 It is lazy: nothing here runs when the cursor moves, only on an explicit hover.
 

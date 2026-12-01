@@ -49,14 +49,14 @@ a new worker instead. These operations are:
 
 A new worker gets the current document again (`openDoc`, then `update` to the current version).
 
-The same poll replaces a worker that continues to use CPU when it is idle after an update (an
-`#eval` loop, which never checks for cancellation). The poll counts CPU time. Thus, it also finds a
-loop that gets only part of a core on a busy machine (`stuckStep`).
+The same poll replaces a worker that continues to use CPU when it is idle after an update. An
+example is an `#eval` loop, which never checks for cancellation. The poll counts CPU time. Thus, it
+also finds a loop that gets only part of a core on a busy machine (`stuckStep`).
 
 When a scratch evaluation is pending, `evalScratch` samples the RSS of the worker every
 `IDEIL_SCRATCH_RSS_POLL_MS` (500). It replaces the worker when the RSS grew by more than
-`IDEIL_SCRATCH_RSS_MB` (8192, and `off` turns it off) over its RSS at the start, and answers
-`scratchRssRestartedMsg`.
+`IDEIL_SCRATCH_RSS_MB` over its RSS at the start, and answers `scratchRssRestartedMsg`. (The default
+is 8192, and `off` turns it off.)
 
 A worker that stops is reported one time in `status.lastError`
 (`worker exited (exit code N): <stderr tail>`). Pending requests answer their defaults, and a
@@ -87,7 +87,7 @@ namespace Ideil.Engine.Supervised
 open Ideil.Engine.Protocol Ideil.Rt.IO
 
 /-- The connection to one worker: its `Client.Link` (generation, liveness, exit code, end of
-stderr), the child and its stdin, and what the supervisor records for each worker. -/
+stderr), and the child and its stdin. Also what the supervisor records for each worker. -/
 structure Conn extends Client.Link where
   /-- The worker process. -/
   child : Child
@@ -160,9 +160,9 @@ structure State where
   /-- The `busy` of the worker, from its latest current push. A mutation sets it at once. -/
   busy : IO.Ref Bool
   /-- The version that the current worker stated as finished (`EngineStatus.finished` of its latest
-  current push), when it is the version that the worker was last given. It is kept with the
-  generation of the worker that stated it (`Conn.gen`). Each mutation, start, kill and end of a
-  worker clears it. `status` reports a finished check only from this value, and only for the
+  current push). It is kept only when it is the version that the worker was last given. It is kept
+  with the generation of the worker that stated it (`Conn.gen`). Each mutation, start, kill and end
+  of a worker clears it. `status` reports a finished check only from this value, and only for the
   generation of the present worker. -/
   finished : IO.Ref (Option (Nat × Nat))
   /-- The worker's `progressLine`, from its latest current push. -/
@@ -199,9 +199,9 @@ structure State where
   /-- How often (ms) the engine samples the RSS of the worker when a scratch evaluation is pending
   (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
-  /-- The engine asks this before each worker start (the first and each replacement: a restart, a
-  later `openDoc`, a change of the header, or the watchdog), after the old worker was killed. It
-  gives the proof that workspace trust permits an engine for the folder now
+  /-- The engine asks this before each worker start, after the old worker was killed. This is the
+  first start, and each replacement: a restart, a later `openDoc`, a change of the header, or the
+  watchdog. It gives the proof that workspace trust permits an engine for the folder now
   (`Ideil.Rt.Permit.ask .engine`). It throws when trust does not permit it. No worker starts without
   the permit that it gives. -/
   gate : IO (Ideil.Rt.Permit .engine)
@@ -229,7 +229,7 @@ waits and does not work: it used no more than its start costs (250 ms), or under
 def idleSince (cpuMs elapsedMs : Nat) : Bool := cpuMs ≤ 250 || cpuMs * 20 < elapsedMs
 
 /-- The one-time note for worker `pid`, started `elapsedMs` ago, that did not say `hello`. The note
-is `stalledNote` when its CPU time says that it is idle, `slowStartNote` when it did work, and
+is `stalledNote` when its CPU time says that it is idle, and `slowStartNote` when it did work. It is
 `noAnswerNote` when its CPU time cannot be read. -/
 def noAnswerNoteFor (pid elapsedMs : Nat) : IO String := do
   match ← Ideil.Rt.Proc.sample pid with
@@ -309,8 +309,8 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.fallback.set none
     if ← st.parked.get then sendLevel st c
 
-/-- How long the reader waits for the exit code and the rest of the stderr (the crash report) of the
-worker, after the output of the worker ended, before it reports the exit (ms). -/
+/-- How long (ms) the reader waits, after the output of the worker ended, before it reports the
+exit. It waits for the exit code and the rest of the stderr (the crash report) of the worker. -/
 def exitReportMs : Nat := 1000
 
 /-- Kills the worker (if any) and closes its stdin. Its reader then sees EOF but is no longer
@@ -411,8 +411,8 @@ partial def spawn (st : State) : IO Unit := do
 
 /-- A new worker with the current document. Call it under `mutLock`. After the engine was shut down
 (`stopped`), nothing starts, and the engine reports `stoppedError` instead. Thus, a stopped engine
-that is still asked to elaborate (an `openDoc`, an `update` that changes the header, a restart)
-never runs a worker that nothing stops. -/
+never runs a worker that nothing stops. This is true also when it is still asked to elaborate (an
+`openDoc`, an `update` that changes the header, a restart). -/
 partial def respawn (st : State) : IO Unit := do
   if ← st.stopped.get then
     st.lastError.set (some stoppedError)
@@ -424,9 +424,9 @@ partial def respawn (st : State) : IO Unit := do
   catch e =>
     st.lastError.set (some s!"worker spawn failed: {e}")
 
-/-- When worker `c` ended with the launch-failure status of the fallback before it said `hello`, the
-fallback becomes the worker command, and the reader of `c` must start its worker (`relaunch`). The
-result is then `true` (the exit is not reported as a crash). -/
+/-- Worker `c` can end with the launch-failure status of the fallback before it said `hello`. Then
+the fallback becomes the worker command, and the reader of `c` must start its worker (`relaunch`).
+The result is then `true` (the exit is not reported as a crash). -/
 partial def switchToFallback (st : State) (c : Conn) (code? : Option UInt32) (tail : String) :
     IO Bool := do
   -- a worker already replaced (by an `openDoc` that found it ended) is not the one to judge
@@ -538,8 +538,8 @@ structure WatchCfg where
   stuckMs : Nat := 5000
   /-- CPU time (ms) an idle worker must burn, over consecutive busy polls, to count as stuck. -/
   stuckCpuMs : Nat := 2000
-  /-- A poll in which an idle worker used less than this share (percent) of the wall time of the
-  poll ends its run of busy polls. An idle worker uses almost nothing. -/
+  /-- A share (percent) of the wall time of a poll. A poll in which an idle worker used less than
+  this share ends its run of busy polls. An idle worker uses almost nothing. -/
   stuckFloorPct : Nat := 5
   deriving Repr, Inhabited
 
@@ -587,7 +587,7 @@ def watchLimit (cfg : WatchCfg) (baseline : Nat) (ref : Nat := baseline) : Nat :
 
 /-- The decision of the watchdog on one sample. The watchdog never holds against the worker what an
 elaboration or a request added during its run. (An `exact?` builds the library-search cache, +2 GB
-on Mathlib.) The first idle poll after work measures the reference again (`rebase`), and the growth
+on Mathlib.) The first idle poll after work measures the reference again (`rebase`). The growth
 limit applies from there. The hard cap still applies to that poll, against the baseline after the
 import. -/
 def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
@@ -606,7 +606,7 @@ def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
         else .none
 
 /-- The run of consecutive polls in which an idle worker with nothing in progress continued to use
-CPU: the number of polls, and the CPU time (ms) that they used. -/
+CPU. It holds the number of polls, and the CPU time (ms) that they used. -/
 structure StuckRun where
   /-- Polls in the run. -/
   polls : Nat := 0
@@ -752,8 +752,8 @@ def scratchRssCapFromEnv : IO (Option Nat) := do
 /-- The supervised engine that runs worker `exe`. The function starts the worker now, and throws
 when the worker cannot start.
 
-* `args`: the command line of the worker after the executable (`Worker.Args.toList`, which starts
-  with `--serve`), after the own arguments of a launcher.
+* `args`: the command line of the worker after the executable, after the own arguments of a
+  launcher. It is `Worker.Args.toList`, which starts with `--serve`.
 * `fallback?`: the worker to run instead when this one cannot start (`Fallback`).
 * `note?`: a message that the first status of the engine carries (`EngineStatus.note?`).
 * `gate`: asked before each worker start (`State.gate`). -/

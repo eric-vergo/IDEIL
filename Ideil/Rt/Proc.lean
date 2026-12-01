@@ -8,9 +8,9 @@ import Ideil.Rt.IO
 # Process samples
 
 The resident memory and the CPU time of a process. The module reads them in this process (`sample`,
-the task information of the system), or else from one run of `ps -o rss=,time=` (`psSample`). The
-watchdog of the supervised engine samples its worker every few seconds. The `ideil-engine` test tool
-reads the same numbers for its memory and watchdog checks.
+the task information of the system). If not, it reads them from one run of `ps -o rss=,time=`
+(`psSample`). The watchdog of the supervised engine samples its worker every few seconds. The
+`ideil-engine` test tool reads the same numbers for its memory and watchdog checks.
 -/
 
 namespace Ideil.Rt.Proc
@@ -49,10 +49,10 @@ def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option N
   let some kb := ws[0]?.bind (·.toNat?) | return none
   return some (kb, ws[1]?.bind parseCpuTime)
 
-/-- The resident size of `pid` in KiB (high 32 bits) and its CPU time in ms (low 32 bits), from the
-task information of the system (`c/ideil_procinfo.c`). The function does not start a process. The
-result is `2^64 - 2` when the system cannot read it (the process is gone, or belongs to a different
-user). It is `2^64 - 1` when the system has no such call (not macOS). -/
+/-- The resident size of `pid` in KiB (high 32 bits) and its CPU time in ms (low 32 bits). The
+values come from the task information of the system (`c/ideil_procinfo.c`). The function does not
+start a process. The result is `2^64 - 2` when the system cannot read it (the process is gone, or
+belongs to a different user). It is `2^64 - 1` when the system has no such call (not macOS). -/
 @[extern "ideil_proc_sample"] opaque sampleRaw (pid : UInt32) : IO UInt64
 
 /-- The resident set size of `pid` (KB) and its CPU time (ms), as `psSample` answers them.

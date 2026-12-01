@@ -12,8 +12,8 @@ form. The GUI also uses it for an inline formula that is too tall to read in its
 (`docs/design/math-renderer.md`). The module is pure.
 
 * Commands: the function uses a table specific to TeX first. Examples are `\colon` → `:`, `\to` →
-  `→`, `\ldots` → `…`, function names such as `\sin` → `sin`, and spacing commands → a space. Then,
-  for keys made of letters, it uses the Lean input abbreviations (`Ideil.Lang.Abbrev.table`:
+  `→` and `\ldots` → `…`. Function names such as `\sin` → `sin`, and spacing commands → a space.
+  Then, for keys made of letters, it uses the Lean input abbreviations (`Ideil.Lang.Abbrev.table`:
   `\alpha` → `α`, `\subseteq` → `⊆`, …). Unknown commands stay as `\cmd`.
 * `^x`, `^{…}`, `_x` and `_{…}` become superscript or subscript characters when each character has
   one. If not, they become `^(…)` or `_(…)`.

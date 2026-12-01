@@ -91,8 +91,8 @@ These functions are copied from the Lean 4.36.0 toolchain, `src/lean/Init/Meta/D
 `Lean.isIdRest`). Thus, this module does not use the parser definitions of the `Lean` namespace. -/
 
 /-- The `isLetterLike` of Lean. It is true for Greek (but not `λ`, `Π`, `Σ`), Coptic, polytonic
-Greek, letter-like symbols, script and double-struck letters, and the Latin-1 and Latin Extended-A
-letters. -/
+Greek and letter-like symbols. It is also true for script and double-struck letters, and the Latin-1
+and Latin Extended-A letters. -/
 def isLetterLike (c : Char) : Bool :=
   -- Lower greek, but lambda
   (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||
@@ -455,9 +455,9 @@ def LexCache.build (lines : Array String) : LexCache := Id.run do
   return { starts }
 
 /-- Lexes again from `fromLine`, whose start state is trusted. The function stops at the first line
-at or after `toLine` whose new end state is equal to the stored start state of the next line.
-Returns the cache and the number of lines lexed. If the size of the cache does not agree with
-`lines`, the function builds the cache again. -/
+at or after `toLine` for which this is true: the new end state is equal to the stored start state of
+the next line. Returns the cache and the number of lines lexed. If the size of the cache does not
+agree with `lines`, the function builds the cache again. -/
 def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
     (toLine : Nat := fromLine) : LexCache × Nat := Id.run do
   if c.starts.size != lines.size + 1 || fromLine > lines.size then

@@ -22,15 +22,15 @@ recorded. Then:
   system copies them. The function flushes the new file to the disk, and swaps the two names in one
   step (`renamex_np` with `RENAME_SWAP`).
   * Then it compares the file that the swap moved aside with the identity found at the examination.
-    If it is a different file (a program wrote between the examination and the swap), the function
-    swaps the names back and the save reports a conflict. Thus, the text of that program stays at
-    the path.
+    If it is a different file, the function swaps the names back and the save reports a conflict. (A
+    program wrote between the examination and the swap.) Thus, the text of that program stays at the
+    path.
   * On a volume that cannot swap, the function examines the path a second time directly before a
     plain rename.
-  * A file with more than one name (a hard link), or a file in a folder where IDEiL cannot create a
-    file, is written in place. The write goes through a descriptor whose file the function first
-    checks against the identity. The function refuses a file that IDEiL does not have permission to
-    write.
+  * Some files are written in place. These are a file with more than one name (a hard link), and a
+    file in a folder where IDEiL cannot create a file. The write goes through a descriptor whose
+    file the function first checks against the identity. The function refuses a file that IDEiL does
+    not have permission to write.
 * **conflict** and **refuse**: the function writes nothing.
 
 The tab next records the identity of the new file, read from its own descriptor. Thus, IDEiL sees a
@@ -46,7 +46,7 @@ open Ideil.Core
 /-- The C binding of `ftruncate(2)`. -/
 @[extern "ideil_sys_ftruncate"] opaque sysFtruncate (fd len : UInt64) : IO Unit
 /-- The C binding that puts the permission bits, the ACL and the extended attributes of the file
-`src` on the descriptor `dst` (not its times, and not its owner). -/
+`src` on the descriptor `dst`. It does not copy the times, or the user that the file belongs to. -/
 @[extern "ideil_fd_copy_meta"] opaque sysCopyMeta (src : @& String) (dst : UInt64) : IO Unit
 /-- The C binding of an atomic exchange of the names `a` and `b` (both must exist). -/
 @[extern "ideil_sys_rename_swap"] opaque sysRenameSwap (a b : @& String) : IO Unit
@@ -155,9 +155,9 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     catch _ => pure ()
     throw e
 
-/-- Writes `b` into the file `target` itself (a file with more than one name, or a file in a folder
-where no file can be created). The write goes through a descriptor whose file the function first
-checks to be `id`. -/
+/-- Writes `b` into the file `target` itself. This is for a file with more than one name, or a file
+in a folder where no file can be created. The write goes through a descriptor whose file the
+function first checks to be `id`. -/
 private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId) :
     IO WriteOutcome := do
   let f : Fd := ⟨← sysOpenInPlace target.toString⟩

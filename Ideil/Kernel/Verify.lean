@@ -26,8 +26,8 @@ is a `Verdict`, and `judge` decides it:
   declaration record counts one, and all the `quot` records of the quotient package together count
   one. Second, before the run, IDEiL confirmed two facts about the file that it read back. The file
   holds a record of each declaration that IDEiL means to judge, and the file ends with a complete
-  last line. (con-leche accepts these files with exit 0 and a smaller count: an empty file, a file
-  with only the metadata line, and a file cut at a line boundary.)
+  last line. (con-leche accepts three kinds of such files with exit 0 and a smaller count. These are
+  an empty file, a file with only the metadata line, and a file cut at a line boundary.)
 * Exit 1 is a rejection only with the rejection text of the checker (`invalid:`). Exit 1 with a
   different output (an uncaught exception, such as a file that is not there) is an error.
 * Exit 2 is a decline (a use of `sorryAx`, or a different axiom that the checker does not accept).
@@ -435,8 +435,8 @@ def reasonOf (l : String) : String :=
 /-- The reason of a run that ended with exit code `code`, from its standard error `err` and its
 output `out`. The reason is the first line that carries the text that the code calls for (a
 rejection for 1, a decline for 2). If there is no such line, the reason is the first line that is
-not informational (`informational`) and is not the verdict line of an acceptance. The function reads
-the standard error first. -/
+not informational (`informational`). That line must also not be the verdict line of an acceptance.
+The function reads the standard error first. -/
 def parseReason (code : UInt32) (out err : String) : String :=
   let lines := ((err.splitOn "\n") ++ (out.splitOn "\n")).map (·.trimAscii.toString)
     |>.filter (!·.isEmpty)

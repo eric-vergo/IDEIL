@@ -13,10 +13,11 @@ wrappers, each for one system call (open/read/write/close/fstat/lseek,
 stat/lstat/mkdir/opendir+readdir/ unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime).
 `c/ideil_spawn.c` is `posix_spawnp` with the spawn attributes of the child.
 
-All policy is in Lean: buffers, whole-file reads, UTF-8 validation, `mkdir -p`, recursive removal
-(never through a symbolic link), the merge of environments, the timeout loop and the split into
-lines. This module uses none of the file, process or async modules of the toolchain (the `FS` and
-`Process` namespaces under `IO`, and the libuv bindings). `scripts/purity-check.sh` checks this.
+All policy is in Lean: buffers, whole-file reads, UTF-8 validation, `mkdir -p`, and recursive
+removal (never through a symbolic link). Also the merge of environments, the timeout loop and the
+split into lines. This module uses none of the file, process or async modules of the toolchain.
+These are the `FS` and `Process` namespaces under `IO`, and the libuv bindings.
+`scripts/purity-check.sh` checks this.
 
 ## What stays on the Lean runtime, and why
 
@@ -42,8 +43,8 @@ close-on-exec. (The libraries of the system, among them the shader cache of Meta
 are not marked.) The child starts with each signal at its default action and with no signal blocked.
 
 A child with `SpawnArgs.ownGroup` (a build) runs in its own process group. This group also holds a
-stopped placeholder (`/bin/sleep`, the leader of the group, a child of this process). When this
-process ends, in any way (also by `SIGKILL`), the group loses its last parent in the session when it
+stopped placeholder (`/bin/sleep`, the leader of the group, a child of this process). This process
+can end in any way (also by `SIGKILL`). The group then loses its last parent in the session when it
 has a stopped member. The system then sends `SIGHUP` and `SIGCONT` to each process in the group (the
 rule for orphaned process groups of POSIX). Thus, the build and all that it started end with this
 process. The placeholder prevents the reuse of the number of the group while the child runs. IDEiL
@@ -63,8 +64,8 @@ Each child also starts with two attributes:
 
 ## References
 
-* `docs/design/testing.md`: the dumps that the crash reporter of a terminal wrote for test children,
-  and the reset that the test scripts apply (`scripts/crashpad_off.py`).
+* `docs/design/testing.md`: the dumps that the crash reporter of a terminal wrote for test children.
+  Also the reset that the test scripts apply (`scripts/crashpad_off.py`).
 * `docs/design/frame-pacing.md`: the classes that IDEiL gives its threads and children.
 -/
 
@@ -114,8 +115,8 @@ link itself, not what it names). -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
 /-- The C binding of a directory list: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
-/-- The C binding of a bounded directory list: at most `max` entry names (without `.` and `..`), in
-the order that the directory gives them. The binding never reads the rest. -/
+/-- The C binding of a bounded directory list: at most `max` entry names (without `.` and `..`).
+They are in the order that the directory gives them. The binding never reads the rest. -/
 @[extern "ideil_sys_list_dir_max"]
 opaque sysListDirMax (path : @& String) (max : UInt32) : IO (Array String)
 /-- The C binding of `removeAll` (`c/ideil_rmtree.c`). If `path` is not a real directory, the
@@ -130,11 +131,11 @@ these:
 * `argv` (`argv[0]` is found on `PATH`);
 * `envp` (empty: inherit);
 * `cwd` (`""`: inherit);
-* the descriptors that the child gets as 0, 1 and 2 (`i` for stream `i` means the own descriptor of
-  this process, inherited as itself). No other descriptor goes to the child;
+* the descriptors that the child gets as 0, 1 and 2. The value `i` for stream `i` means the own
+  descriptor of this process, inherited as itself. No other descriptor goes to the child;
 * its class `qos` (`SpawnQos.code`);
-* its process group `pg` (`0`: the group of this process, `1`: a new group with the child as leader,
-  else the existing group `pg`).
+* its process group `pg`. `0` means the group of this process, and `1` means a new group with the
+  child as leader. Other values mean the existing group `pg`.
 
 Each signal starts at its default action, and no signal is blocked. Under the crash reporter of a
 terminal, the crash exception ports of the child are reset (see the module docstring). This does not
@@ -476,9 +477,9 @@ def readUser (p : System.FilePath) (cap : Nat := userFileMax) (truncate : Bool :
   finally f.close
 
 /-- All bytes of the file at `p`, read by `readUser` (thus, no path stalls the caller). The function
-fails with the reason for all that is not a regular file of at most `cap` bytes, and for a file that
-does not exist. Examples are a directory, a FIFO, a device, a socket, a loop of symbolic links and a
-larger file.
+fails with the reason for all that is not a regular file of at most `cap` bytes. It also fails for a
+file that does not exist. Examples are a directory, a FIFO, a device, a socket, a loop of symbolic
+links and a larger file.
 
 Each whole-file read in IDEiL goes through this function or `readUser`. The reach gate
 (`lake exe ideil-reach check`) fails on a declaration that opens a file and is not in its lists. -/
@@ -539,8 +540,8 @@ tree, `p` itself included, and touches nothing behind it. (Examples are a link t
 `p`, to a file, a dangling link and a cycle of links.)
 
 Each step below `p` is relative to the open descriptor of the folder that it is in
-(`sysRemoveTree`), never by a path from the top. Thus, if a different process replaces a folder with
-a link during the removal, the removal cannot go outside `p`. Only the path of `p` itself is
+(`sysRemoveTree`). No step uses a path from the top. Thus, if a different process replaces a folder
+with a link during the removal, the removal cannot go outside `p`. Only the path of `p` itself is
 resolved. The function refuses folders nested more than 100 levels deep (the error names `p`). -/
 def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
@@ -774,9 +775,9 @@ private def startGuard (null : UInt32) : IO UInt64 := do
 /-- Starts a child. The child gets its class `a.qos` and only the streams that `a` names. Under the
 crash reporter of a terminal, its crash exception ports are reset (see the module docstring). For
 each `.piped` stream, the end of the parent is in the `Child`. A streaming consumer such as the
-build panel follows the output when it reads that end step by step (`Fd.readSome`, `LineReader`). If
-a step fails (a pipe that cannot be made, or the spawn itself), the function closes each descriptor
-that it opened and ends the placeholder of `a.ownGroup`, before it throws the error.
+build panel follows the output when it reads that end step by step (`Fd.readSome`, `LineReader`). A
+step can fail (a pipe that cannot be made, or the spawn itself). Then, before it throws the error,
+the function closes each descriptor that it opened and ends the placeholder of `a.ownGroup`.
 
 This primitive has no gate: it does not ask for workspace trust. A child that runs the code of a
 folder starts through `Ideil.Rt.Permit.spawn`, which takes the proof that trust permitted it. Only
@@ -1029,7 +1030,7 @@ partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   return out
 
 /-- Sends `sig` (by default 9, SIGKILL) to each of `pids`. The caller collects them with
-`descendants` before a shutdown, so that it finds the grandchildren that a worker leaves (`lake`,
+`descendants` before a shutdown. Thus, it finds the grandchildren that a worker leaves (`lake`,
 `git`) when they still belong to this process. Give 15 (SIGTERM) for a gentler first pass. -/
 def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
@@ -1076,9 +1077,9 @@ def termTree (pid : Nat) (graceMs : Nat := 300) (depth : Nat := 6) : IO Unit := 
 
 /-- Ends process `pid` and each process under it, also a process that it starts during this
 function. The function stops the tree (`stopTree`), then sends SIGKILL to each member, which a
-stopped process takes. A list of the children first and a signal to them after (`descendants`,
-`killAll`) does not find a child started between the two steps. That child then continues to run and
-keeps the pipes of the parent open. -/
+stopped process takes. A different method lists the children first and sends a signal to them after
+(`descendants`, `killAll`). That method does not find a child started between the two steps. That
+child then continues to run and keeps the pipes of the parent open. -/
 def killTree (pid : Nat) (depth : Nat := 6) : IO Unit := do
   killAll (← stopTree pid depth)
 

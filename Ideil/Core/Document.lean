@@ -29,8 +29,8 @@ The record carries these rules:
 
 namespace Ideil.Core
 
-/-- What IDEiL knows about the file of a buffer: its path, its conventions for line ends and the
-final newline, its modification time, and its load error. -/
+/-- What IDEiL knows about the file of a buffer. This is its path, its conventions for line ends and
+the final newline, its modification time, and its load error. -/
 structure Document where
   /-- The file's path. -/
   path : System.FilePath

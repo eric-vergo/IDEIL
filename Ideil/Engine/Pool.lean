@@ -8,10 +8,10 @@ import Ideil.Engine.Types
 # Document pool
 
 The engines that the editor keeps alive, one for each open document. Each open tab keeps its worker
-until the tab is closed. Nothing stops or evicts a worker to save memory. These actions get to the
-engine that already holds the elaborated file: a change to a different tab, a jump into a different
-file of the project and Back, or a move of the focus between the editor groups. Thus, nothing is
-elaborated again.
+until the tab is closed. Nothing stops or evicts a worker to save memory. Some actions get to the
+engine that already holds the elaborated file. These are a change to a different tab, a jump into a
+different file of the project and Back, and a move of the focus between the editor groups. Thus,
+nothing is elaborated again.
 
 A pool is plain data: an array of members. Each member is an `Engine` under a key, with the own
 state `σ` of the caller next to it. (The editor keeps the project of the document, the text that the
@@ -21,8 +21,8 @@ runs the engine calls that they name (`setParked`, `shutdown`) where its threads
 ## Main definitions
 
 * `Sharing`, `keyFor`: how a member gets its key. There is one member for each document (the own
-  supervised engine of IDEiL), or one for each project (an engine that manages the workers of its
-  files itself, as the server of Lean does).
+  supervised engine of IDEiL), or one for each project. The second case is for an engine that
+  manages the workers of its files itself, as the server of Lean does.
 * `Member`, `Pool`: the members, and their lookup, insertion and removal.
 * `Pool.unheld`, `Pool.levelChanges`: the members that no open tab holds now (their engines are shut
   down). Also the members whose parked level must change, because their document became visible or
@@ -126,8 +126,8 @@ def covers (key : String) (docs : Array String) : Bool :=
 
 /-- One of `docs` uses the member under `key` in pool `p` (`covers`). A document of a nested project
 counts only for the innermost member for each project whose root holds it. A Lake project in a
-different project (a blueprint folder, examples) has its own member, and the server of the outer
-project is not kept for it. -/
+different project (a blueprint folder, examples) has its own member. The server of the outer project
+is not kept for it. -/
 def coversIn (p : Pool σ) (key : String) (docs : Array String) : Bool :=
   if !key.startsWith "project:" then covers key docs else
   let root := (key.drop 8).toString

@@ -15,8 +15,8 @@ none of its code. A type holds this rule.
 These starts and loads go only through the functions of this module (`Permit.spawn`, `Permit.run`,
 `Permit.loadDynlib`, `Permit.loadPlugin`):
 
-* a process that runs the code of a folder (the worker of the engine, `lean --server`, Lake, git
-  with the configuration of the folder, the site generator, the extraction worker);
+* a process that runs the code of a folder. Examples are the worker of the engine, `lean --server`,
+  Lake, git with the configuration of the folder, the site generator and the extraction worker;
 * code loaded into a process of IDEiL (the precompiled library of a project, its plugins).
 
 Each of these functions takes a `Permit`. This is a value whose constructor is private to this
@@ -39,36 +39,37 @@ lists each such route that it knows (below).
 
 ## Implementation notes
 
-The primitives without a gate stay for the starts that run none of the code of a folder: the own
-tools of IDEiL by full path, and the shell of the user. These primitives are
+The primitives without a gate stay for the starts that run none of the code of a folder. These are
+the own tools of IDEiL by full path, and the shell of the user. These primitives are
 `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
 
 ## What holds the rule, and what does not
 
 The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` must have a
-`Permit`, and only `ask` and `ofInvocation` make one. The type does not prevent a declaration that
-calls one of these instead: the primitive without a gate, the own process start of Lean, or
-`Lean.loadDynlib`.
+`Permit`. Only `ask` and `ofInvocation` make one. The type does not prevent a declaration that calls
+a different function instead. That function can be the primitive without a gate, the own process
+start of Lean, or `Lean.loadDynlib`.
 
 The reach gate (`lake exe ideil-reach check`, `LeanTests/Reach.lean`) checks this on the built
 program, after elaboration. It examines each declaration of IDEiL, and of the packages linked with
-it, from which one of these effects is reachable: a process start, a load of native code, an import
-of compiled modules, an elaboration or an evaluation. "Reachable" means along the references that
-the compiler follows. Each such declaration must be a function that takes a `Permit`, or it must
-have a line with its reason in `LeanTests/Reach/Allow.lean`. The gate examines the references up to
-the first function that takes a permit or that the list names as safe to call from all places. It
-does not examine what is behind those functions.
+it, from which one of these effects is reachable. The effects are a process start, a load of native
+code, an import of compiled modules, an elaboration and an evaluation. "Reachable" means along the
+references that the compiler follows. Each such declaration must be a function that takes a
+`Permit`, or it must have a line with its reason in `LeanTests/Reach/Allow.lean`. The gate examines
+the references up to the first function that takes a permit. It also stops at a function that the
+list names as safe to call from all places. It does not examine what is behind those functions.
 
-The same rule applies to each declaration that refers to `installTrustDecision`, `ofInvocation`, the
-constructor, `unsafeCast`, `sorryAx` or the erased-proof constants of the compiler. It also applies
-to each declaration that returns a permit and is unsafe, opaque or bound to C. The gate reads the
-environment, not the text. Thus, it finds a reference to one of the primitives that it lists in any
-form (an `open`, a namespace, a second binding of a C symbol). It does not find an effect reached
-through a constant that is on none of its lists.
+The same rule applies to each declaration that refers to `installTrustDecision`, `ofInvocation` or
+the constructor. It also applies to references to `unsafeCast`, `sorryAx` or the erased-proof
+constants of the compiler. It also applies to each declaration that returns a permit and is unsafe,
+opaque or bound to C. The gate reads the environment, not the text. Thus, it finds a reference to
+one of the primitives that it lists, in any form. Examples are an `open`, a namespace, and a second
+binding of a C symbol. It does not find an effect reached through a constant that is on none of its
+lists.
 
-The type and the gate do not prove that a function which takes a permit uses it for the folder and
-the effect that the permit was asked for. A reader must examine the function for that. The gate
-follows references. Thus, it checks a function value given to other code where the primitive is
+The type and the gate do not prove one property: that a function which takes a permit uses it for
+the folder and the effect that it was asked for. A reader must examine the function for that. The
+gate follows references. Thus, it checks a function value given to other code where the primitive is
 named, not where the value is called. In the library of the toolchain, tables find the elaborators,
 so the gate names the entry points of elaboration one by one. Its limits for the C layer are in
 `LeanTests/Reach/CObjects.lean`.
@@ -140,13 +141,13 @@ def ask (e : Permit.For) (path : System.FilePath) : IO (Permit e) := do
 
 /-- The permit of a process whose own start is the authority. These processes are:
 
-* the worker of the engine, which a supervisor that held a permit for the folder started (the worker
-  reads no trust store of its own);
+* the worker of the engine, which a supervisor that held a permit for the folder started. The worker
+  reads no trust store of its own;
 * the `ideil-engine` command line, where the user named the file or folder (as with a run of `lean`
   on it).
 
 This is not a trust decision. The reach gate (`LeanTests/Reach/Allow.lean`, class `mint`) permits a
-reference to it in two declarations of the engine program, and in no other place. -/
+reference to it only in two declarations of the engine program. -/
 def ofInvocation (e : Permit.For) (subject : String := "this process's own invocation") :
     IO (Permit e) :=
   return ⟨subject, none⟩

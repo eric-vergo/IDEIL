@@ -14,8 +14,9 @@ toolchain, started as `lean --server --plugin=<toolchain>/lib/lean-beam/libbeam_
 (`Ideil.Engine.External`), as it speaks to plain `lean --server` on older toolchains. This module
 holds the parts that belong to Beam:
 
-* the toolchains that carry it: `leanVersion?` (the version that a toolchain name names), `beamFrom`
-  (4.36.0, the first release with Beam) and `pluginPath` (the plugin in a toolchain directory);
+* the toolchains that carry it: `leanVersion?` (the version that a toolchain name names) and
+  `beamFrom` (4.36.0, the first release with Beam). Also `pluginPath` (the plugin in a toolchain
+  directory);
 * how the server starts with it: `serverArgs`;
 * the requests of Beam on top of those of Lean (`extend`):
   * `$/lean/goalsPrev` gives the goals before the tactic at a position as structured hypotheses and
@@ -200,9 +201,9 @@ def runMessages (j : Json) : Array (Severity × String) :=
       | _ => .info
     return (sev, text)
 
-/-- The suggestions in `Try this:` messages. A suggestion is the text after `Try this:` on its line,
-or each line after a `Try this:` or `Try these:` line that ends there (`exact?` gives
-`Try this:\n  [apply] exact h`). The function removes the `•` bullet and the `[apply]` marker. -/
+/-- The suggestions in `Try this:` messages. A suggestion is the text after `Try this:` on its line.
+It is also each line after a `Try this:` or `Try these:` line that ends there (`exact?` gives
+`Try this: [apply] exact h`). The function removes the `•` bullet and the `[apply]` marker. -/
 def suggestionsOf (msgs : Array (Severity × String)) : Array String := Id.run do
   let mut out := #[]
   for (_, m) in msgs do

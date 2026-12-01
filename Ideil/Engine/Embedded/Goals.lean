@@ -12,8 +12,8 @@ import Ideil.Engine.Embedded.Spans
 
 `goalToPlain` is a copy of `Lean.Widget.goalToInteractive` with two differences:
 
-* It prints with `Meta.ppExpr` + `Format.pretty` for the `width` of the pane (each part at that
-  width less the lead of its row: `hypWidth`, `targetWidth`), not as tagged code at 120 columns.
+* It prints with `Meta.ppExpr` + `Format.pretty` for the `width` of the pane, not as tagged code at
+  120 columns. Each part is at that width less the lead of its row (`hypWidth`, `targetWidth`).
 * It marks hypotheses and goals that are new in the tactic (`isInserted`) or gone after it
   (`isRemoved`), as `Lean.Widget.diffInteractiveGoals` does.
 
@@ -52,9 +52,9 @@ def ppLetValue (width : Nat) (tactic : Bool) (val : Expr) (spans := false) :
 matching goal on the other side of the tactic. If it is `none` (no counterpart, or a term goal), no
 hypothesis is marked.
 
-* With `useAfter`, a bundle is `isInserted` when one of its fvars is not in `ctx₀` and has no user
-  name in common with a hypothesis there. (The same name means a mutation, for example `rw at`,
-  which is not marked.)
+* With `useAfter`, a bundle is `isInserted` when one of its fvars is not in `ctx₀`. That fvar must
+  also have no user name in common with a hypothesis there. (The same name means a mutation, for
+  example `rw at`, which is not marked.)
 * Without `useAfter`, such a bundle is `isRemoved`.
 
 This is the same as `Lean.Widget.diffHypothesesBundle`. With `spans`, the strings come from
@@ -188,7 +188,7 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
   return some { goals := #[g], isTermGoal := true, termRange? }
 
 /-- `g`, with `accomplished` set when no goals are left and `pos` is in a declaration that Lean
-tagged `goalsAccomplished` (a silent message logged on the whole declaration). -/
+tagged `goalsAccomplished`. (That tag is a silent message logged on the whole declaration.) -/
 def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoals) :
     IO StructuredGoals := do
   unless g.goals.isEmpty do return g

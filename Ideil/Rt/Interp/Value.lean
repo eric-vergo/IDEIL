@@ -9,9 +9,10 @@ import Lean.Compiler.IR.Basic
 
 The representation (`docs/design/engine-worker.md`):
 
-* Each unsigned scalar (`u8`, `u16`, `u32`, `u64`, `usize`, `Bool`, `Char`, enum tags), each scalar
-  ("tagged") constructor and each `Nat` is `.num n`. The primitive that made a scalar keeps it in
-  range (with the wrap of its type). Thus, `box` and `unbox` are the identity.
+* Each unsigned scalar, each scalar ("tagged") constructor and each `Nat` is `.num n`. The unsigned
+  scalars are `u8`, `u16`, `u32`, `u64`, `usize`, `Bool`, `Char` and enum tags. The primitive that
+  made a scalar keeps it in range (with the wrap of its type). Thus, `box` and `unbox` are the
+  identity.
 * Constructor objects are `.ctor tag objs scalars`. The scalar area is a list of
   `(byteOffset, value)` pairs. A `usize` field `i` is at `8 * i`, and an `sset x[n, o]` field is at
   `8 * n + o` (the same layout arithmetic as `lean.h` on a 64-bit target).

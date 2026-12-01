@@ -10,9 +10,9 @@ import Ideil.Engine.Types
 # Embedded engine: shared state and request infrastructure
 
 The state of the embedded engine (`DocState`, `State`) is in this module. Thus, the request modules
-(`Goals`, `GoTo`, `Completion`, `Tokens`, `Status`, `CodeActions`, `GoalHover`) and the core in
-`Ideil.Engine.Embedded` share one definition without an import cycle. This module also answers
-hovers.
+and the core in `Ideil.Engine.Embedded` share one definition without an import cycle. The request
+modules are `Goals`, `GoTo`, `Completion`, `Tokens`, `Status`, `CodeActions` and `GoalHover`. This
+module also answers hovers.
 
 Requests run the own handlers of the toolchain (`FileWorker.handleHover`, …) in the process.
 `mkRequestContext` builds a `RequestContext` on a new `EditableDocument`. `runRequest` runs a
@@ -58,7 +58,7 @@ structure ReportState where
   progressLine : Option Nat := none
   deriving Inhabited
 
-/-- One build product that the import of the header read: its module, the `.olean` file, and the
+/-- One build product that the import of the header read: its module and the `.olean` file. Also the
 modification time (ns after the Unix epoch) and size of the file when it was listed. -/
 structure InputFile where
   /-- The module's name. -/

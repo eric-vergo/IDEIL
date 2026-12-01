@@ -18,10 +18,10 @@ All the other parts are here:
 * EOF and EIO as the end of the stream;
 * the close sequence (close the master → SIGHUP, grace period, SIGKILL, reap).
 
-Readiness always comes from `poll`. The master is in non-blocking mode only so that a write larger
-than the free space in the input queue of the slave returns short and does not block. (A blocking
-write on a ready master still blocks. See `docs/design/terminal.md`.) The module reads only after
-`poll` reports that the master is readable.
+Readiness always comes from `poll`. The master is in non-blocking mode for one reason only. A write
+larger than the free space in the input queue of the slave then returns short and does not block. (A
+blocking write on a ready master still blocks. See `docs/design/terminal.md`.) The module reads only
+after `poll` reports that the master is readable.
 -/
 
 namespace Ideil.Rt
@@ -33,9 +33,9 @@ open Ideil.Rt.IO
     (cwd : @& String) (cols rows : UInt32) : IO (Array UInt64)
 /-- The C binding of `TIOCSWINSZ` on the master descriptor `fd`. -/
 @[extern "ideil_pty_resize"] opaque sysPtyResize (fd : UInt64) (cols rows : UInt32) : IO Unit
-/-- The C binding of `poll(2)`. `fds` packs each descriptor with its request: the low 32 bits are
-the descriptor, and the bits above them are 1 for input or 2 for output. Bit `i` of the result is
-set when entry `i` is ready, hung up or in error. -/
+/-- The C binding of `poll(2)`. `fds` packs each descriptor with its request. The low 32 bits are
+the descriptor. The bits above them are 1 for input or 2 for output. Bit `i` of the result is set
+when entry `i` is ready, hung up or in error. -/
 @[extern "ideil_pty_poll"] opaque sysPoll (fds : @& Array UInt64) (timeoutMs : UInt32) : IO UInt64
 /-- The C binding of `tcgetpgrp` on the master descriptor `fd`: the foreground process group, 0 on
 error. -/

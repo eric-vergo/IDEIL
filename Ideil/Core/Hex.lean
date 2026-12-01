@@ -6,15 +6,16 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Hexadecimal digits
 
-The parsers and formatters of hex digits that these parts of IDEiL share: theme files, the color
-picker, Markdown entities, regex escapes, percent-decoding, cache keys and stub logs.
+The parsers and formatters of hex digits that some parts of IDEiL share. These parts are theme
+files, the color picker, Markdown entities, regex escapes, percent-decoding, cache keys and stub
+logs.
 
 The **case of the output is set by each caller and must not change**:
 
 * Theme files, the color picker, the GUI palette logs and percent-encoding print upper case
   (`hexByteUpper`, `rgbHexUpper`).
-* Cache keys (the mask keys of `TexMath`, the file names of `BlueprintCache`) and the `ui …` log
-  lines of the stub print lower case (`hexLower`).
+* Cache keys and the `ui …` log lines of the stub print lower case (`hexLower`). The cache keys are
+  the mask keys of `TexMath` and the file names of `BlueprintCache`.
 
 Tests compare both forms byte by byte, and both forms name files on disk.
 -/

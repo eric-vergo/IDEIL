@@ -9,10 +9,10 @@ import Ideil.Term.Screen
 
 A pure terminal emulator that is compatible with xterm. `VtScreen.feed` consumes the bytes that a
 program writes to a pty. It updates a cell grid (`Ideil.Term.Cell`), the scrollback, the cursor, the
-modes, the title and the replies that the program asked for (DSR and DA, read with `takeReplies`).
-`render off` returns the rows to draw, with `off` rows scrolled back. The parser is a byte state
-machine whose state is in the screen. Thus, chunk boundaries do not have an effect: UTF-8 and escape
-sequences can be split at any place.
+modes and the title. It also updates the replies that the program asked for (DSR and DA, read with
+`takeReplies`). `render off` returns the rows to draw, with `off` rows scrolled back. The parser is
+a byte state machine whose state is in the screen. Thus, chunk boundaries do not have an effect:
+UTF-8 and escape sequences can be split at any place.
 
 The semantics follow xterm (and pyte where the two agree). See `docs/design/terminal.md`.
 -/

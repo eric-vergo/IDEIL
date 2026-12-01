@@ -165,12 +165,12 @@ def moveDocEnd (b : Buffer) : Buffer :=
 /-! ## Edits -/
 
 /-! The edits cut a line with `Text.splitAtCol`. Backspace and Delete use `Text.takeCol` and
-`Text.dropCol`, which keep the parts on the two sides of the deleted character and copy each part
+`Text.dropCol`. These keep the parts on the two sides of the deleted character, and copy each part
 one time.
 
 * On an ASCII line, the cut is found in constant time.
-* On other lines, the cut is found by a walk from the cut of the last edit on that line (`hint`), or
-  from the nearer end.
+* On other lines, a walk finds the cut. The walk starts from the cut of the last edit on that line
+  (`hint`), or from the nearer end.
 
 The parts are copied at memory speed. An edit in a line records its new cut at the caret
 (`Text.ColHint.at`). Thus, when you type in the middle of a very long line, the walk is only as long

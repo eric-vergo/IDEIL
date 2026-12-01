@@ -28,7 +28,7 @@ All of this module is pure arithmetic on `Float`s. It draws and reads nothing.
 * `gamutMap`: an OKLCH color in sRGB, by the chroma reduction of CSS Color 4.
 * `relLum`, `contrast`: the WCAG 2 relative luminance and contrast ratio.
 * `solveL`: the lightness, for a fixed hue and chroma, whose 8-bit color gets to a contrast target
-  against a background on a given side of it (`Solved`).
+  (`Solved`). The target is against a background, on a given side of it.
 * `Cvd`, `Mat3`, `simulateWith`, `simulate?`: the simulation of color-vision deficiencies as a 3×3
   matrix in linear light.
 
@@ -83,7 +83,7 @@ structure RgbF where
   b : Float
 deriving Repr, Inhabited
 
-/-- A color in OKLab. It has a perceived lightness `l`, from 0 (black) to 1 (white), and two
+/-- A color in OKLab. It has a perceived lightness `l`, from 0 (black) to 1 (white). It also has two
 opponent axes: `a` (green to red) and `b` (blue to yellow). -/
 structure OkLab where
   /-- Lightness. -/

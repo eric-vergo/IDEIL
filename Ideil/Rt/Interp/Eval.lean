@@ -64,8 +64,8 @@ def bind (fr : Frame) (x : VarId) (v : Value) : Frame :=
 
 end Frame
 
-/-- The constructor tag that a `case` dispatches on. It is the tag of an object or a scalar, 0 for
-an erased value, and 0 or 1 by the sign of an `Int`. -/
+/-- The constructor tag that a `case` dispatches on. It is the tag of an object or a scalar, and 0
+for an erased value. For an `Int`, it is 0 or 1 by the sign. -/
 def tagOf : Value → M Nat
   | .ctor t .. => pure t
   | .num n => pure n

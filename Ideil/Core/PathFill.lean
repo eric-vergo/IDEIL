@@ -35,7 +35,8 @@ a line, and the error across lines is at most half a sample line, 1/32 of a pixe
 Parts that overlap count one time. The surd of KaTeX draws its vinculum two times (the top of the
 outline and a separate bar). An accumulation of signed areas counts it two times at its anti-aliased
 edges. Spans are cut at the left and right edges of the mask. Thus, a path much wider than its mask
-(a stretchy image clipped to its box) fills the mask in the same way as when it is drawn whole.
+fills the mask in the same way as when it is drawn whole. (An example is a stretchy image clipped to
+its box.)
 
 ## References
 
@@ -432,9 +433,9 @@ private def addSpan (cov : FloatArray) (base w : Nat) (a b v : Float) : FloatArr
     if hi > lo then cov := cov.set! (base + i) (cov.get! (base + i) + v * (hi - lo))
   return cov
 
-/-- The coverage of each pixel of a `w × h` mask by the closed polygon of `segs`, under the non-zero
-rule, row by row, in `[0, 1]`. The coordinates are device pixels, with the top-left of the mask at
-(0, 0). -/
+/-- The coverage of each pixel of a `w × h` mask by the closed polygon of `segs`. It uses the
+non-zero rule, goes row by row, and is in `[0, 1]`. The coordinates are device pixels, with the
+top-left of the mask at (0, 0). -/
 def coverage (segs : Array (Float × Float × Float × Float)) (w h : Nat) : FloatArray := Id.run do
   -- the segments crossing each pixel row
   let mut rows : Array (Array Nat) := Array.replicate h #[]
@@ -502,8 +503,8 @@ def rgba (m : ByteArray) : ByteArray := Id.run do
   return out
 
 /-- `mask` as RGBA pixels (`rgba`), written directly from the coverage. When it works, it uses 12
-bytes for each pixel (the float of the coverage and the four bytes of the pixel), and nothing is
-boxed. -/
+bytes for each pixel, and nothing is boxed. (These are the float of the coverage and the four bytes
+of the pixel.) -/
 def fill (d : String) (v : Viewport) (w h : Nat) : Option ByteArray := do
   let cmds ← parse d
   let cov := coverage (flatten cmds v.transform) w h

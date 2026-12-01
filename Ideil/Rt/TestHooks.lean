@@ -28,13 +28,13 @@ in two flavors from one tree:
 
 * The **product** (`ideil-product`, `ideil-gui-product`, and `ideil-engine`, the engine program that
   each build starts as its worker) obeys none of them. This is what `scripts/bundle-app.sh` ships.
-  Each `get` below is `none`, `trustOffAllowed` is false, the trust records are those of the
+  Each `get` below is `none`, and `trustOffAllowed` is false. The trust records are those of the
   settings folder, and the binary does not contain the names of the variables.
 * The **test build** has a root module that calls `Ideil.Rt.TestBuild.install` before all other
-  code. The test build is `ideil` and `ideil-gui` (the executables that each suite and harness
-  runs), and `ideil-engine-hooks` (the engine program for the tests of its own faults). This call
-  fills `table` with the reads of the real variables. Its window and terminal titles then say "test
-  mode" when one of them is set (`titleMark`).
+  code. The test build is `ideil` and `ideil-gui`, the executables that each suite and harness runs.
+  It also includes `ideil-engine-hooks`, the engine program for the tests of its own faults. This
+  call fills `table` with the reads of the real variables. Its window and terminal titles then say
+  "test mode" when one of them is set (`titleMark`).
 
 A hook is a constructor of `Hook`. Only `Ideil.Rt.TestBuild` names the variable that it stands for.
 Thus, a new hook is one constructor here and one line there, and it exists in the test build only.
@@ -95,7 +95,7 @@ inductive Hook where
   project (`off`: none). -/
   | blueprintGenerator
   /-- The program that the kernel replay of a generated site runs as `con-leche`, instead of the one
-  in the Lean installation of the project (a stand-in checker for the replay flows). -/
+  in the Lean installation of the project. It is a stand-in checker for the replay flows. -/
   | siteConLeche
   /-- The program a generated site's kernel replay runs as `con-ron`, likewise. -/
   | siteConRon
@@ -119,7 +119,7 @@ inductive Hook where
   /-- The documentation site that Open in Docs links to, instead of the online docs of Mathlib. -/
   | docsBase
   /-- The milliseconds that IDEiL holds back the goals answer of the infoview after the engine gave
-  it (a slow answer, for the pacing tests of the frame loop). -/
+  it. This makes a slow answer, for the pacing tests of the frame loop. -/
   | goalsDelayMs
   /-- `on` or `off`: the status bar shows when the settings file does not tell. The product hides
   it. The suites keep it on, so their frames keep the bar. -/

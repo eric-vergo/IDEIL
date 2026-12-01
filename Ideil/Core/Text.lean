@@ -206,9 +206,9 @@ def window (s : String) (a n : Nat) (h : Hint := .none) : String :=
 
 * On an ASCII line, the cut is the byte offset `col`, found in constant time. (On such a line, the
   codepoints are the bytes, because `length` and `utf8ByteSize` are stored.)
-* On a different line, `posOfCol` finds the cut, from hint `h` when it is about `s`, or else from
-  the nearer end of the line. Thus, a cut near the last edit or near either end costs the same as on
-  a short line.
+* On a different line, `posOfCol` finds the cut. It starts from hint `h` when the hint is about `s`,
+  or else from the nearer end of the line. Thus, a cut near the last edit or near either end costs
+  the same as on a short line.
 
 Then the function copies the two parts at memory speed. It makes no list of characters. -/
 def splitAtCol (s : String) (col : Nat) (h : Hint := .none) : String × String :=
@@ -220,9 +220,9 @@ def splitAtCol (s : String) (col : Nat) (h : Hint := .none) : String × String :
     ((s.sliceTo p).copy, (s.sliceFrom p).copy)
 
 /-- The first `col` codepoints of line `s` (all of `s` when `col` is past its end). This is the
-first part of `splitAtCol s col h`. The function finds it in the same way (the byte offset `col` on
-an ASCII line, or else `posOfCol` from hint `h`) and copies it alone. Thus, an edit that keeps the
-part before one column and the part from a different column copies each part one time
+first part of `splitAtCol s col h`. The function finds it in the same way and copies it alone. (It
+uses the byte offset `col` on an ASCII line, or else `posOfCol` from hint `h`.) Thus, an edit that
+keeps the part before one column and the part from a different column copies each part one time
 (`IdeilProofs.Core.Text.takeCol_eq`). -/
 def takeCol (s : String) (col : Nat) (h : Hint := .none) : String :=
   if s.length == s.utf8ByteSize then String.Pos.Raw.extract s ⟨0⟩ ⟨col⟩

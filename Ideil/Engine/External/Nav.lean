@@ -43,16 +43,16 @@ the same message at once, without a new request to the server.
 
 A request that was pending when the worker of its own document crashed is a strike against it. (The
 watchdog of Lean answers it with `workerCrashed`.) The second strike for the same text switches its
-feature off for that document until it is edited or closed, or the engine restarts
-(`Limits.crashedOn`, `blameCrash`). Thus, an automatic request cannot crash the worker again and
-again, and a feature is never switched off for a crash that it did not cause.
+feature off for that document (`Limits.crashedOn`, `blameCrash`). It stays off until the document is
+edited or closed, or the engine restarts. Thus, an automatic request cannot crash the worker again
+and again. Also, a feature is never switched off for a crash that it did not cause.
 
 When the worker is reported stopped, requests answer nothing at once. The features that only the own
 engine of IDEiL has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
 
 Positions in other files (definitions, references) are converted against the text of that file. That
-is the text of the open document when the server has it open, or else the file read from disk one
-time for each answer.
+is the text of the open document when the server has it open. If not, it is the file, read from disk
+one time for each answer.
 -/
 
 namespace Ideil.Engine.External.Nav
@@ -160,8 +160,8 @@ def askExtra (st : State) (method : String) (params : Json) (timeoutMs : Nat) :
 
 /-! ### Locations in any file -/
 
-/-- The raw locations of a definition answer or a references answer: `null`, one `Location`, or an
-array of `Location`s or `LocationLink`s, each as (URI, range, selection range). -/
+/-- The raw locations of a definition answer or a references answer, each as (URI, range, selection
+range). The answer is `null`, one `Location`, or an array of `Location`s or `LocationLink`s. -/
 def rawLocations (j : Json) : Array (String × Lsp.Range × Lsp.Range) :=
   let one (x : Json) : Option (String × Lsp.Range × Lsp.Range) :=
     match x.getObjValAs? String "targetUri" with
@@ -377,8 +377,9 @@ def completionItemsOf (j : Json) : Array Json × Bool :=
 
 /-- `Engine.completionsAt`: `textDocument/completion`, ranked as the embedded engine ranks
 (`Embedded.sortCompletions`), and cut to `maxItems`. The first `resolveTop` items that carry `data`
-get their type from `completionItem/resolve`. An item without an edit, or whose edit is not one line
-of the text that holds `pos`, replaces the identifier component around `pos`. -/
+get their type from `completionItem/resolve`. Some items replace the identifier component around
+`pos`. These are an item without an edit, and an item whose edit is not one line of the text that
+holds `pos`. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
   let some (j, d) ← askWith st "Completion" "textDocument/completion" (docPosParams · pos)
@@ -517,8 +518,8 @@ def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run 
     out := out.set! i (idx[data[i]!]?.getD names.size)
   return out
 
-/-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` after the document is checked (the
-server of Lean answers it only for the whole file), decoded with the legend of the server. -/
+/-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` after the document is checked,
+decoded with the legend of the server. The server of Lean answers it only for the whole file. -/
 def semanticTokens (st : State) : IO (Option Tokens) := do
   let some d0 ← currentDoc? st | return none
   if d0.busy then return none

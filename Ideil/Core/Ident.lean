@@ -39,9 +39,10 @@ def isIdentChar (c : Char) : Bool :=
   (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
 
 /-- The identifier word around `p` (the run of `Buffer.wordAt`, as codepoint columns
-`(start, stop)`). The result is `none` when that run is empty, holds a character that is not a word
-character (`isWordChar`), or starts with a digit. The docs lookup (`RunDocs.wordAt`) and Go to
-Definition (`State.identAt`) both use it. The function reads only the run (`Buffer.wordAt`). -/
+`(start, stop)`). The result is `none` when that run is empty or starts with a digit. It is also
+`none` when the run holds a character that is not a word character (`isWordChar`). The docs lookup
+(`RunDocs.wordAt`) and Go to Definition (`State.identAt`) both use it. The function reads only the
+run (`Buffer.wordAt`). -/
 def Buffer.identWordAt? (b : Buffer) (p : Pos) : Option (Nat × Nat) :=
   let (a, e) := b.wordAt p
   let cs := (Text.window (b.getLine p.line) a (e - a) b.hint).toList

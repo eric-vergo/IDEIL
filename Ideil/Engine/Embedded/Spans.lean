@@ -35,8 +35,8 @@ def spanKeywords : Array String :=
 
 /-- What a tag says about the text directly in it: its kind and, for an application with a constant
 head, that head. (The delaborator does not tag the head separately unless `pp.tagAppFns`.) Thus,
-identifier tokens directly in the tag (`Nat.succ` in `Nat.succ n`, `.x` in `p.x`) become
-`.const head`. -/
+identifier tokens directly in the tag become `.const head`. Examples are `Nat.succ` in `Nat.succ n`
+and `.x` in `p.x`. -/
 structure TagKind where
   /-- The kind of the tag's expression. -/
   kind : SpanKind := .other

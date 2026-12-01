@@ -7,7 +7,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Quit signals and the children of the process
 
 The C side is `c/ideil_signal.c`. After `install`, SIGTERM, SIGHUP and SIGINT only set the flag that
-`pending` reads. The loop of the shells polls it on each tick and quits in order: it writes the
+`pending` reads. The loop of the shells polls it on each tick and quits in order. It writes the
 settings and the session, makes recovery copies of dirty tabs, and shuts down the engines. A second
 such signal, or no exit in 3 s, gives control to the handler that was installed before, or to the
 default action. (That handler is the crash handler of the terminal, which saves the dirty buffer and

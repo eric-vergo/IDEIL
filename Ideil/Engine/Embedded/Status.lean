@@ -19,10 +19,10 @@ never blocks. A command counts as finished only when each task of its subtree is
 
 * The declarations come from the command syntax (`declsOfStx`, a port of the declaration case of
   `handleDocumentSymbol` plus `mutual`).
-* The `example`s, the constants that were not kept, and the flag that the command was seen come from
-  what Lean elaborated (its information tree, `foundOf`).
+* What Lean elaborated (its information tree, `foundOf`) gives the `example`s and the constants that
+  were not kept. It also gives the flag that the command was seen.
 * The diagnostics, the new constants and their axioms of a finished command are calculated one time
-  for each `(gen, command index)` (`State.statusCache`), and `classify` classifies them.
+  for each `(gen, command index)` (`State.statusCache`). `classify` classifies them.
 
 `auditDecls` lists the own constants of the file with their types and axioms, after the version is
 fully elaborated (the Comparator audit).
@@ -127,9 +127,9 @@ def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
   return ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
 
 /-- The position of the first token of `stx` that has one. `Syntax.getPos?` reads only the first
-token. This function also looks past tokens without a position, because a parser can start a command
-with an atom that it made (the lists of Verso start with one). The function stops at the first token
-found. -/
+token. This function also looks past tokens without a position. A parser can start a command with an
+atom that it made (the lists of Verso start with one). The function stops at the first token found.
+-/
 partial def firstTokenPos? : Syntax → Option String.Pos.Raw
   | .node _ _ args => args.findSome? firstTokenPos?
   | stx => stx.getPos?
@@ -145,10 +145,10 @@ def tokenRange (text : FileMap) (stx : Syntax) : Option Range := do
   return ⟨Pos.ofUtf8 text (← firstTokenPos? stx), Pos.ofUtf8 text (← lastTokenTailPos? stx)⟩
 
 /-- The declarations of one command. This is the declaration case of
-`handleDocumentSymbol.toDocumentSymbols` of the toolchain (`declId`, an anonymous `instance` named
-`instance : C α`, and the `isIdOrAtom?` fallback, for example `example`). It also includes `mutual`
-blocks, whose members become separate entries. Names are shown with macro scopes erased. Syntax
-without a position takes `at?` as its range and selection (`none` gives no entry). -/
+`handleDocumentSymbol.toDocumentSymbols` of the toolchain. It has `declId`, an anonymous `instance`
+named `instance : C α`, and the `isIdOrAtom?` fallback (for example `example`). It also includes
+`mutual` blocks, whose members become separate entries. Names are shown with macro scopes erased.
+Syntax without a position takes `at?` as its range and selection (`none` gives no entry). -/
 partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := none) :
     Array RawDecl :=
   if stx.isOfKind ``Lean.Parser.Command.«mutual» then
@@ -192,9 +192,9 @@ def newConstNames (prev env : Environment) : Array Name :=
   env.toKernelEnv.constants.foldStage2 (fun acc n _ =>
     if prevK.constants.contains n then acc else acc.push n) #[]
 
-/-- Not an implementation detail. Implementation details are internal names (`_proof_`, `match_`,
-`eq_`, …, with private names judged by their user name), auxiliary recursors, `noConfusion` and
-recursors. -/
+/-- Not an implementation detail. Implementation details are internal names, auxiliary recursors,
+`noConfusion` and recursors. Internal names are `_proof_`, `match_`, `eq_`, …, with private names
+judged by their user name. -/
 def isUserConst (env : Environment) (n : Name) : Bool :=
   !(privateToUserName n).isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n &&
     !isRecCore env n
@@ -226,7 +226,8 @@ the command are finished.
 
 `Lean.Elab.addPreDefInfo` names the constant of a declaration in the tree (a binder `TermInfo` of
 the constant), after `addDecl`. A constant that is not in the result environment of the command was
-elaborated and put back (`recall`, or a command elaborator that runs `withoutModifyingEnv`).
+elaborated and put back. Examples are `recall`, and a command elaborator that runs
+`withoutModifyingEnv`.
 
 The tree cannot show what a command elaborator does when it does one of these:
 
@@ -296,11 +297,11 @@ partial def infoRoot : InfoTree → InfoTree
   | t => t
 
 /-- What the information tree `tree?` of the command `cmd` says that Lean elaborated other than the
-command itself (`Found`), and a flag that is true if the tree records `cmd`.
+command itself (`Found`). Also a flag that is true if the tree records `cmd`.
 
-* The tree records `cmd` when its root is the `CommandInfo` of syntax of the kind of `cmd`, and its
-  first token with a position is that of `cmd` (`firstTokenPos?`). A command whose tokens have no
-  position is never recorded.
+* The tree records `cmd` when its root is the `CommandInfo` of syntax of the kind of `cmd`. Also,
+  the first token with a position must be that of `cmd` (`firstTokenPos?`). A command whose tokens
+  have no position is never recorded.
 * The own declarations of the command (`declsOfStx`) are not in `Found.examples`.
 * A tree that does not record `cmd` is walked whole.
 * A hole of the tree (information that Lean never filled in, such as that of a `decreasing_by`
@@ -318,9 +319,9 @@ def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found
       else (walkInfo env tree false false {}, false)
     | _ => (walkInfo env tree false false {}, false)
 
-/-- The data of one finished command `cmd`. It holds the diagnostics of its subtree, and the user
-constants that it added (`env` against `prev`) with the selection start and the axioms. It also
-holds what its information tree says that Lean elaborated (`foundOf`). -/
+/-- The data of one finished command `cmd`. It holds the diagnostics of its subtree. It also holds
+the user constants that it added (`env` against `prev`), with the selection start and the axioms. It
+also holds what its information tree says that Lean elaborated (`foundOf`). -/
 def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
@@ -377,9 +378,9 @@ where the selection range of `n` starts at `sel?`. The rules, in order:
 * range containment (`where` helpers, generated instances);
 * the only declaration of the command that can own a constant.
 
-If the selection of more than one declaration contains `sel?` (the declarations that one macro call
-made share its range), the result is the first one whose name `n` ends in. An `example` owns no
-constant. -/
+The selection of more than one declaration can contain `sel?`, because the declarations that one
+macro call made share its range. Then the result is the first one whose name `n` ends in. An
+`example` owns no constant. -/
 def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none) :
     Option Nat :=
   let owns (i : Nat) : Bool := (raws[i]?.map (·.kind != .example)).getD false
@@ -522,7 +523,7 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
 
 /-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls, unjudged)`
 (`Verdict.judgedDecls`, `Verdict.unjudged`). These are the declarations whose constants all go into
-the export, and the items that the re-check does not include, in the order of the file.
+the export, and the items that the re-check does not include. Both are in the order of the file.
 
 An item is an entry of `statusesOf` with an excluded part (the most severe kind gives the name,
 `worstUnjudged`). The items are these:

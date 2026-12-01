@@ -11,9 +11,9 @@ IDEiL checks it with one pass over the bytes before a parser runs.
 
 Each JSON file that IDEiL reads from a project or its build products goes through this check, and
 through the size limits of its reader. These files are the `.ilean` files of the reference and
-symbol indexes, the manifest and HTML cache of the Verso blueprint, the code-site cache and
-`lake-manifest.json`. Thus, IDEiL refuses at once a file that is nested deeper than any real file,
-with one message (`refusal`), before a parser runs.
+symbol indexes, and the manifest and HTML cache of the Verso blueprint. They are also the code-site
+cache and `lake-manifest.json`. Thus, IDEiL refuses at once a file that is nested deeper than any
+real file, with one message (`refusal`), before a parser runs.
 
 ## Main definitions
 

@@ -14,10 +14,10 @@ A comparison finds them with one pointer comparison for each line that did not c
 keystroke at the end of a very large file, this is one pass over the whole file for each cache.
 
 `LineDiff` is that answer. `LineLog` keeps the answers of the last few versions, each with the
-version number of the text that it started from. Thus, a cache that holds an older version (number
-`g`) gets the change after that version without a pass of its own (`LineLog.since`). The owner of
-the log (`HighlightCache`) numbers its versions and never uses a number again. A cache whose version
-is not in the log uses its own comparison.
+version number of the text that it started from. Thus, a cache can hold an older version (number
+`g`). It then gets the change after that version without a pass of its own (`LineLog.since`). The
+owner of the log (`HighlightCache`) numbers its versions and never uses a number again. A cache
+whose version is not in the log uses its own comparison.
 -/
 
 namespace Ideil.Core
@@ -97,7 +97,7 @@ def andThen (d₁ d₂ : LineDiff) (n₀ n₂ : Nat) : LineDiff :=
 end LineDiff
 
 /-- The changes of the last few versions of the lines of a document. For each change, the log has
-the number of the version that it started from, the size of that version, and the diff to the next
+the number and the size of the version that it started from. It also has the diff to the next
 version. -/
 structure LineLog where
   /-- Oldest first: (version, its size, the diff to version + 1). -/

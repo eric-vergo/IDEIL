@@ -23,8 +23,8 @@ IDEiL on the shared runtime of the installed toolchain:
 `ideil-engine-rt` (`c/ideil_engine_rt.c`) loads the runtime libraries of the toolchain by the
 absolute paths given here, then the engine library, and runs the engine. Its plugins later bind to
 the same copies. The launcher starts without the `DYLD_` variables of the dynamic loader
-(`loaderEnv`), because these can make it load a library of the same name from a different folder. It
-refuses to run when one is set. Thus, it loads exactly the files that the check below saw.
+(`loaderEnv`). These variables can make it load a library of the same name from a different folder.
+It refuses to run when one is set. Thus, it loads exactly the files that the check below saw.
 `workerCommand` selects the worker:
 
 1. The `workerExe` hook of the test build is set (`IDEIL_WORKER_EXE`, `Ideil.Rt.TestHooks`, which
@@ -42,18 +42,18 @@ refuses to run when one is set. Thus, it loads exactly the files that the check 
 
 ## The check
 
-Each of `libNames` in the `lib/lean` of the toolchain must exist and have the size and the sha256
-that the IDEiL build recorded (`buildPins`, a constant compiled into the program). The check
+Each of `libNames` in the `lib/lean` of the toolchain must exist. It must have the size and the
+sha256 that the IDEiL build recorded (`buildPins`, a constant compiled into the program). The check
 compares the sizes first. It calculates the hashes (about 0.1 s for all five, `Ideil.Rt.sha256File`)
 only when all the sizes match. The process keeps the verdict, with the path, size and modification
 time of each file (`FileState`). A later engine does a stat of the five files and uses the verdict
 again when they did not change. Thus, the check runs one time for each run of the app and each state
 of the libraries.
 
-A worker that the launcher did not start is replaced by the built-in engine for that file and for
-the rest of the run (`noteLaunchFailure`), with the same kind of message. (Such a worker gives exit
-status `launchFailedCode` before it said `hello`. The cause is a library that passed the check but
-does not load.)
+The built-in engine replaces a worker that the launcher did not start (`noteLaunchFailure`), with
+the same kind of message. This applies to that file and to the rest of the run. (Such a worker gives
+exit status `launchFailedCode` before it said `hello`. The cause is a library that passed the check
+but does not load.)
 
 ## Main definitions
 
@@ -131,8 +131,8 @@ builtin_initialize lastCheck : IO.Ref (Option (Array (Option FileState) × Verdi
 /-- How many times `check` hashed the libraries in this process (tests and the measurement). -/
 builtin_initialize hashRuns : IO.Ref Nat ← IO.mkRef 0
 
-/-- The verdict on the runtime libraries in `dir` against `pins` (by default those of the build),
-and a flag that is true if this call calculated it. The verdict is the last verdict when each file
+/-- The verdict on the runtime libraries in `dir` against `pins` (by default those of the build).
+Also a flag that is true if this call calculated it. The verdict is the last verdict when each file
 keeps its path, size and modification time. If not, it is `verify` (which is kept as the new last
 verdict). -/
 def check (dir : System.FilePath) (pins : Array Pin := buildPins) : IO (Verdict × Bool) := do

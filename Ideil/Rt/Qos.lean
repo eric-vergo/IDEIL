@@ -19,16 +19,18 @@ first. IDEiL gives each of its threads and processes the class of what it does:
 * a worker whose file is not active (parked): the priority of utility, through `park` from the
   parent. Its reader thread has the priority of the default class;
 * the builds that IDEiL starts by itself (a blueprint build on save), and the builds of the Library
-  and of the code site: a utility clamp, through `SpawnArgs.qos`. A build that the user starts (F7,
-  the Build and Blueprint commands) runs at the normal priority (`Ideil.Project.buildQos`);
+  and of the code site. These get a utility clamp, through `SpawnArgs.qos`. A build that the user
+  starts (F7, the Build and Blueprint commands) runs at the normal priority
+  (`Ideil.Project.buildQos`);
 * all other processes (git, the Lake queries that the editor waits for): inherited.
 
 Three rules of the system shape the part of the worker:
 
 1. Only the thread itself can set its class (`pthread_set_qos_class_self_np`). The threads that the
    Lean runtime starts for tasks (where the work of the elaborator runs) start without a class.
-2. A process that is not an application in front (a child of the editor, a command in a terminal)
-   has its classes capped at the default. A request for user-initiated there changes nothing.
+2. A process that is not an application in front has its classes capped at the default. Examples are
+   a child of the editor and a command in a terminal. A request for user-initiated there changes
+   nothing.
 3. The class of a spawned child can only lower it (`posix_spawnattr_set_qos_class_np` accepts
    utility and background).
 
@@ -36,7 +38,7 @@ Thus, the parent clamps builds at spawn. The worker sets each of its threads to 
 to the default class (`threads`, the precedence policy of Mach). In this policy, 37 is the priority
 of user-initiated, and 20 is that of utility. It does this again every `periodMs`, so that it
 includes the threads that the runtime starts later. The worker must not give those threads a class
-of their own, because a thread with a class cannot go below the priority of its class.
+of their own. A thread with a class cannot go below the priority of its class.
 
 The worker does not include the main thread of the process. In a Lean program, the main thread only
 waits for the thread that runs `main` (the reader of the worker). A thread that waits lends its

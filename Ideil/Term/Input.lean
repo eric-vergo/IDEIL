@@ -30,8 +30,8 @@ The decoder also finds what the terminal sends back to the queries of IDEiL
 * a device attributes answer (`CSI ? … c`, `CSI > … c`).
 
 These never become events. When the query window is open, the decoder stores a color answer
-(`Decoder.accept`). It drops all other answers. If an OSC string without a terminator can still
-become a color answer, the decoder keeps it across a read timeout and does not send it as keys.
+(`Decoder.accept`). It drops all other answers. An OSC string without a terminator can still become
+a color answer. If so, the decoder keeps it across a read timeout and does not send it as keys.
 Thus, an answer split across reads never comes in as typed text. With `Decoder.hold` (the attributes
 answer did not come yet), the decoder also keeps a bare `ESC ]`.
 
@@ -185,8 +185,8 @@ structure Mouse where
   map). It is 0 from the terminal and from scripted cells. -/
   nextRow : Nat := 0
   /-- (GUI) A wheel event that smooth scrolling posts for an eased notch (`Ideil.UI.RunSmooth`). The
-  value is its distance in whole points, taken as it is (no classifier, no Option). 0 means an event
-  of the OS or of a script. -/
+  value is its distance in whole points, taken as it is (no classifier, no Option). The value 0
+  means an event of the OS or of a script. -/
   easedPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -353,8 +353,8 @@ def skipString : Bool → List UInt8 → List UInt8 ⊕ Bool
 `ColorQuery.maxBody + 1` bytes. The terminator is one of these:
 
 * BEL or ST (`ESC \`);
-* the first byte that cannot be in a color answer (a control, DEL, a byte above `0x7f`, or an `ESC`
-  not followed by `\`). The function skips the rest of the string from there (`skipString`).
+* the first byte that cannot be in a color answer. That is a control, DEL, a byte above `0x7f`, or
+  an `ESC` not followed by `\`. The function skips the rest of the string from there (`skipString`).
 
 The result is `none` when the input ends in the string. If not, the function returns the body, a
 flag that is true if the string is terminated, and the rest. -/
@@ -397,9 +397,9 @@ private def oscStep (body : List UInt8) : StepEv :=
     else .str (body.getLast? == some 0x1b)
 
 /-- Decodes one event. With `force`, the function never reports `incomplete` (timeout flush). There
-are two exceptions: an OSC string that is not finished and can still become a color answer, and,
-with `hold`, a bare `ESC ]`. A string control sequence gives `str` when the input ends in it (see
-the module doc). -/
+are two exceptions. One is an OSC string that is not finished and can still become a color answer.
+The other is a bare `ESC ]` with `hold`. A string control sequence gives `str` when the input ends
+in it (see the module doc). -/
 def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv :=
   match bs with
   | [] => .incomplete
@@ -535,8 +535,8 @@ structure Decoder where
   answered : Bool := false
   /-- The colors that the terminal answered when `accept` was on. -/
   colors : ColorQuery.Store := {}
-  /-- With `hold`, the last read timeout sent a bare `ESC` as the Esc key. If the next read starts
-  with `]` or `[`, it can be the rest of an answer that was split directly after its `ESC`. -/
+  /-- With `hold`, the last read timeout sent a bare `ESC` as the Esc key. The next read can start
+  with `]` or `[`. Then it can be the rest of an answer that was split directly after its `ESC`. -/
   escFlushed : Bool := false
   /-- `pending` starts with an `ESC` that was already sent as the Esc key (`escFlushed`). It only
   completes an answer of the terminal. The decoder drops it if the bytes are something else. -/
@@ -647,11 +647,12 @@ middle of a paste still sends one paste. Such a writer is a terminal, or a proce
 little processor time. -/
 def pasteQuietMs : Nat := 5000
 
-/-- How long stdin can stay silent in a string control sequence (or in a color answer that is not
-finished) before the decoder drops it and starts again (ms). This is the same rule and number as for
-the paste (`pasteQuietMs`), for the same reason. A terminal or a process that gets too little
-processor time can pause in the middle of a long reply, and the rest must not come in as typed keys.
-A broken sender that never ends a string costs this much silence before typed keys work again. -/
+/-- How long (ms) stdin can stay silent in a string control sequence before the decoder drops it and
+starts again. This also applies to a color answer that is not finished. This is the same rule and
+number as for the paste (`pasteQuietMs`), for the same reason. A terminal or a process that gets too
+little processor time can pause in the middle of a long reply. The rest must not come in as typed
+keys. A broken sender that never ends a string costs this much silence before typed keys work again.
+-/
 def stringQuietMs : Nat := pasteQuietMs
 
 /-- `pending` holds an OSC string that is not finished and can still become a color answer. The

@@ -23,11 +23,11 @@ order. Actions that touch a different file or carry edits that overlap stay in t
 `unavailable?` set. IDEiL also gives `Try exact? here` on each `sorry` (see the section of that name
 below).
 
-IDEiL does not give the own fix of Lean for an unknown identifier (add the import or the namespace
-of a declaration found in a different place, `FileWorker.handleUnknownIdentifierCodeAction`). That
-fix asks the watchdog of the language server for its index of the modules of the project
-(`$/lean/queryModule`). An engine that runs the elaborator itself does not have this index, so the
-fix always answers nothing.
+IDEiL does not give the own fix of Lean for an unknown identifier
+(`FileWorker.handleUnknownIdentifierCodeAction`). That fix adds the import or the namespace of a
+declaration found in a different place. That fix asks the watchdog of the language server for its
+index of the modules of the project (`$/lean/queryModule`). An engine that runs the elaborator
+itself does not have this index, so the fix always answers nothing.
 
 ## References
 
@@ -112,9 +112,9 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
   return out
 
 /-- The action `ca` of the toolchain makes the same change as one of the unused-variable fixes `uv`
-of IDEiL: one edit that replaces the name with `_name`. With asynchronous elaboration, the hint of
-the linter (`[apply] _m`) also gets to the `Try this` provider of the toolchain. The menu lists the
-fix one time, under the title of IDEiL. -/
+of IDEiL. That change is one edit that replaces the name with `_name`. With asynchronous
+elaboration, the hint of the linter (`[apply] _m`) also gets to the `Try this` provider of the
+toolchain. The menu lists the fix one time, under the title of IDEiL. -/
 def sameAsUnusedFix (text : FileMap) (uv : Array CodeAction) (ca : CodeAction) : Bool :=
   match ca.edits with
   | #[e] => uv.any fun u => u.edits.any fun ue =>
@@ -128,10 +128,11 @@ gives the action.
 
 * For a range that is larger than the cursor (the bridge asks for the whole line), the action is
   only listed. `runAt?` is the start of the `sorry`, there is no edit, and nothing runs.
-* For an empty range on the `sorry` (when you select the action, or with `--code-actions L:C`),
-  `exact?` runs at the goal of the `sorry` in the final context of the command. `exactTimeoutMs`
-  limits it, and an edit cancels it. Its `Try this` suggestions are the answer. These are the
-  `TryThisInfo` leaves that the run pushes, the same as the own `exact?` of Lean gives.
+* For an empty range on the `sorry`, `exact?` runs at the goal of the `sorry` in the final context
+  of the command. (This occurs when you select the action, or with `--code-actions L:C`.)
+  `exactTimeoutMs` limits it, and an edit cancels it. Its `Try this` suggestions are the answer.
+  These are the `TryThisInfo` leaves that the run pushes, the same as the own `exact?` of Lean
+  gives.
 
 If `exact?` finds nothing, the action stays, unavailable, with `exact? found nothing`. -/
 
@@ -201,7 +202,7 @@ partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.
   go hp.cmdState.env hp.firstCmdSnap.get
 
 /-- Runs `exact?` at `site`, in the final context of its command, with the `FileMap` of the
-document, so that the edit of the suggestion has the range of the `sorry`. Returns its `Try this`
+document. Thus, the edit of the suggestion has the range of the `sorry`. Returns its `Try this`
 (title, edit) pairs. -/
 def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite)
     (tk : IO.CancelToken) : IO (Array (String × Lsp.TextEdit)) := do

@@ -22,7 +22,7 @@ role Ideil/Project/CodeSite.lean [Oo]wner
 role Ideil/Project/Library.lean [Oo]wner
 role Ideil/Project/ThemeImport.lean owner probe
 role Ideil/Core/LineDiff.lean owner of the log
-role Ideil/Term/Vt.lean the owner writes
+role Ideil/Term/Vt.lean [Tt]he owner writes
 role manual/Manual/Architecture/UiThemes.lean owner
 role manual/Manual/Architecture/Sites.lean owner
 role manual/Manual/Architecture/Term.lean the owner collects

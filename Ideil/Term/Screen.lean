@@ -126,9 +126,10 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- GUI only: the picture of the image file `path` (the bytes that `key` names), drawn over the cell
-canvas in the cell rectangle `x y w h`, centered. If `scalePct` is 0, the picture fits the rectangle
-with its aspect kept. If not, it is the percent of its pixel size. The terminal ignores it. -/
+/-- GUI only: the picture of the image file `path` (the bytes that `key` names). It is drawn over
+the cell canvas in the cell rectangle `x y w h`, centered. If `scalePct` is 0, the picture fits the
+rectangle with its aspect kept. If not, it is the percent of its pixel size. The terminal ignores
+it. -/
 structure ImageDraw where
   /-- The image file. -/
   path : String
@@ -173,8 +174,9 @@ and the back end does the HiDPI scaling. Colors carry an `alpha` (255 is opaque)
 ops after the cells, decorations and images. The terminal ignores them.
 
 The sub-point ops (`rule`, `glyph`, `tile`, `shift`, `bitmap`) take signed coordinates in hundredths
-of a point (the unit of the advances of `Ideil.UI.UiMetrics`). Thus, a position can be fractional,
-or to the left of or above the window. The raylib back end draws them on the nearest device pixel.
+of a point. This is the unit of the advances of `Ideil.UI.UiMetrics`. Thus, a position can be
+fractional, or to the left of or above the window. The raylib back end draws them on the nearest
+device pixel.
 -/
 inductive ChromeOp where
   /-- A filled rectangle, corners rounded by `radius` points. -/
@@ -214,8 +216,8 @@ inductive ChromeOp where
   /-- One character `ch` of the glyph face `face`, at an em of `size` hundredths of a point. The
   face is `ChromeOp.faceUi`, `faceEditor`, `faceIcons`, or a font file that the back end was given
   (`Backend.glyphFace`). The baseline origin of the character is at (x, y) hundredths of a point. If
-  `mirror` is true, the character is reflected in the vertical line through the origin, so its
-  advance goes to the left (the `\reflectbox` of TeX). -/
+  `mirror` is true, the character is reflected in the vertical line through the origin (the
+  `\reflectbox` of TeX). Thus, its advance goes to the left. -/
   | glyph (x y : Int) (ch : Char) (face size : Nat) (color : Color) (mirror : Bool := false)
       (alpha : Nat := 255)
   /-- The canvas cells `cols × rows` from (`col`, `row`), with their top-left at (x, y) hundredths
@@ -228,7 +230,7 @@ inductive ChromeOp where
   | shift (dx dy : Int) (op : ChromeOp)
   /-- The mask that the back end stores under `key` (`Backend.memPut`). The mask has white pixels
   whose alpha is the coverage of the path of a rendered formula. The op tints the mask with `color`
-  and draws it at its own pixel size, with its top-left at (x, y) hundredths of a point, on the
+  and draws it at its own pixel size. Its top-left is at (x, y) hundredths of a point, on the
   nearest device pixel. `w × h` is its size in hundredths of a point. Nothing is drawn when the back
   end does not hold the key. -/
   | bitmap (key : String) (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
@@ -254,8 +256,8 @@ def floorPt (v : Int) : Int := v / 100
 def ceilPt (v : Int) : Int := -((-v) / 100)
 
 /-- The rectangle `(x0, y0, x1, y1)`, in hundredths of a point, that holds all that `op` draws. The
-result is `none` for an op without its own extent: `clip`, `unclip`, the `tiles` marker, and a
-`tile`, whose size is the cells of the back end.
+result is `none` for an op without its own extent. These ops are `clip`, `unclip`, the `tiles`
+marker, and a `tile`, whose size is the cells of the back end.
 
 The rectangle can be larger than the ink, but never smaller. A text run is taken as at most 2 em for
 each character and 2 em high. A glyph is taken to go at most 4 em from its origin in each direction.
@@ -319,8 +321,8 @@ where
   nothing of it is left.
 * `unclip` and the `tiles` marker stay as they are.
 * A whole-point op moved by whole points to a place that its fields can hold keeps its constructor.
-  If not, it is put in a `shift`. The offsets of a `shift` add up, and a total of whole points is
-  taken out of the `shift` again when the fields of the op can hold it.
+  If not, it is put in a `shift`. The offsets of a `shift` add up. When the fields of the op can
+  hold a total of whole points, the op is taken out of the `shift` again.
 * The sub-point ops move in their own fields. -/
 def translateSub (dx dy : Int) : ChromeOp → Option ChromeOp
   | .clip x y w h =>
@@ -448,9 +450,9 @@ at `clip` (cells). The values of `place` are these:
 * 9: flush left;
 * 2: a display block at the left, centered vertically.
 
-A display block whose top rows are scrolled out of its pane is drawn with `y` as its first shown
-row, and `above` as the rows of its rectangle over `y`. It is placed as in the whole rectangle, rows
-`y - above` to `y + h`, and only the part that `clip` shows is drawn.
+The top rows of a display block can be scrolled out of its pane. Then the block is drawn with `y` as
+its first shown row, and `above` as the rows of its rectangle over `y`. It is placed as in the whole
+rectangle, rows `y - above` to `y + h`, and only the part that `clip` shows is drawn.
 
 `ops` draw the formula with its baseline origin at (0, 0), in hundredths of a point. An op in the
 color `Color.default` takes `color`. The GUI places the formula (`Ideil.UI.PxFrame`). The terminal
@@ -508,9 +510,9 @@ structure Screen where
   webs : Array WebDraw := #[]
   /-- The pixel chrome (GUI), drawn over everything but the cursor. -/
   chrome : Array ChromeOp := #[]
-  /-- (GUI) The canvas drawn tile by tile, with 6 numbers for each tile: the source cells (col, row,
-  cols, rows) and the window point of their top-left corner. If it is empty, the whole canvas is
-  drawn at the origin. -/
+  /-- (GUI) The canvas drawn tile by tile, with 6 numbers for each tile. These are the source cells
+  (col, row, cols, rows) and the window point of their top-left corner. If it is empty, the whole
+  canvas is drawn at the origin. -/
   tiles : Array Nat := #[]
   /-- (GUI) The cursor at a window point (top-left). It replaces the cell of `cursor`. -/
   cursorPt : Option (Nat × Nat) := none
@@ -523,9 +525,9 @@ structure Screen where
   frame places them. `Ideil.UI.PxFrame.screen` changes them into chrome ops, and keeps their masks
   here for the shell. The terminal ignores them. -/
   formulas : Array FormulaDraw := #[]
-  /-- (GUI) The number of formulas that `Ideil.UI.PxFrame.screen` did not put in the composed frame,
-  so that the frame fits the op store of the GUI with all of its chrome. It is 0 unless a frame
-  holds hundreds of thousands of formula ops. The `store` of the probe reports it. -/
+  /-- (GUI) The number of formulas that `Ideil.UI.PxFrame.screen` did not put in the composed frame.
+  Thus, the frame fits the op store of the GUI with all of its chrome. It is 0 unless a frame holds
+  hundreds of thousands of formula ops. The `store` of the probe reports it. -/
   formulasCut : Nat := 0
 deriving Inhabited
 
@@ -560,7 +562,7 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
 
 /-- The character that a cell shows for `ch`:
 
-* a C0 control or DEL shows as its control picture (`␇`, `␛`, `␡`), and a tab shows as a blank
+* a C0 control or DEL shows as its control picture (`␇`, `␛`, `␡`). A tab shows as a blank
   (`Ideil.Core.Invisible.controlShown`);
 * a C1 control (U+0080–U+009F) shows as U+FFFD;
 * a bidirectional or invisible character shows as its marker (`Ideil.Core.Invisible.markerOf`);
@@ -573,12 +575,12 @@ def safeChar (ch : Char) : Char :=
   else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
   else Ideil.Core.Invisible.markerOf ch
 
-/-- The character that an editor cell of the GUI shows for `ch`. It is as `safeChar`, but a C1
-control other than U+0085 is drawn as the font draws it, as the editor of VS Code draws them.
-(U+0085 is NEL, a line break in other places.) U+0085 shows as U+FFFD, as in VS Code. Never use this
-for a terminal, because a C1 control written to a terminal is a control sequence. Thus, the cells of
-the terminal UI keep `safeChar`. Bidirectional and invisible characters get a marker, as with
-`safeChar`. -/
+/-- The character that an editor cell of the GUI shows for `ch`. It is as `safeChar`, with one
+difference. A C1 control other than U+0085 is drawn as the font draws it, as the editor of VS Code
+draws them. (U+0085 is NEL, a line break in other places.) U+0085 shows as U+FFFD, as in VS Code.
+Never use this for a terminal, because a C1 control written to a terminal is a control sequence.
+Thus, the cells of the terminal UI keep `safeChar`. Bidirectional and invisible characters get a
+marker, as with `safeChar`. -/
 def guiCellChar (ch : Char) : Char :=
   if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 && ch.toNat != 0x85 then ch else safeChar ch
 
@@ -591,15 +593,15 @@ def safeTextChar (ch : Char) : Char :=
 
 /-- `text` with each character as `safeTextChar` shows it. The GUI draws this for a text outside the
 cells (the `ChromeOp.text` of the pixel chrome, and the title of the window). Thus, a file name or a
-different text that IDEiL does not trust shows a bidirectional control or an invisible character
-with the same marker as in the editor and the terminal. A space other than U+0020 shows as `␣`. A
-text without such characters does not change. -/
+different text that IDEiL does not trust can hold a bidirectional control or an invisible character.
+It then shows the same marker as in the editor and the terminal. A space other than U+0020 shows as
+`␣`. A text without such characters does not change. -/
 def safeText (text : String) : String := text.map safeTextChar
 
 /-- Writes `text` at (r, c) with `style`, clipped to `maxCols` cells and the edge of the screen.
 
-* Characters go through `safeChar`. A C0 control or DEL shows as its control picture, a tab as a
-  blank, a C1 control as U+FFFD, and a bidirectional or invisible character as its marker.
+* Characters go through `safeChar`. A C0 control or DEL shows as its control picture, and a tab as a
+  blank. A C1 control shows as U+FFFD, and a bidirectional or invisible character as its marker.
 * Each character advances by `charWidth`. A continuation cell follows a wide glyph, and zero-width
   characters are dropped. A wide glyph that does not fit before the limit is written as a space.
 

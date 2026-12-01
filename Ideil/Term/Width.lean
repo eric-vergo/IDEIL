@@ -14,9 +14,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 Symbols of ambiguous width (`∀ ⊢ ℕ ⟨⟩ α`) are 1, as in Terminal.app and `wcwidth` (which pyte uses).
 The bidirectional controls and the invisible format characters (`Ideil.Core.Invisible`) take one
-cell each, because the screen draws them as a visible marker (`Screen.safeChar`, the editor). The
-table is a sorted array of inclusive ranges, and a bisection searches it. See
-`docs/design/editor-buffer.md`.
+cell each. The screen draws them as a visible marker (`Screen.safeChar`, the editor). The table is a
+sorted array of inclusive ranges, and a bisection searches it. See `docs/design/editor-buffer.md`.
 -/
 
 namespace Ideil.Term
@@ -68,7 +67,7 @@ def listColAtWidth (cs : List Char) (x : Nat) : Nat := Id.run do
 
 /-- The caret index nearest to the cell position `x100` (in hundredths of a cell). This is the glyph
 under the position (a wide glyph covers both cells). If the position is on the right half of the
-glyph, it is the glyph after it, past its zero-width marks (combining marks stay with their base).
+glyph, it is the glyph after it, past its zero-width marks. (Combining marks stay with their base.)
 -/
 def listColNearest (cs : List Char) (x100 : Nat) : Nat := Id.run do
   let mut acc := 0

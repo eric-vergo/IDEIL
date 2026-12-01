@@ -45,8 +45,8 @@ def matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
     if cs[i+k]! != p[k]! then return false
   return true
 
-/-- A cache with one entry for each line (`starts[i]` is the state that line `i` starts in), after
-`k` lines were inserted after line `ln`. The new entries are `fill`. -/
+/-- A cache with one entry for each line, after `k` lines were inserted after line `ln`. `starts[i]`
+is the state that line `i` starts in. The new entries are `fill`. -/
 def insertAfter {α : Type} (starts : Array α) (ln k : Nat) (fill : α) : Array α := Id.run do
   let p := min (ln + 1) starts.size
   let n := starts.size

@@ -37,7 +37,7 @@ test build of the engine program only (`ideil-engine-hooks`). They come from the
 
 * `worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash);
 * `worker-hang-hello` sleeps for the time of the `faultHangMs` hook (default 60 000 ms) before it
-  starts and says `hello` (a frozen worker, as with a permission prompt of macOS).
+  starts and says `hello`. This is a frozen worker, as with a permission prompt of macOS.
 
 ## Implementation notes
 

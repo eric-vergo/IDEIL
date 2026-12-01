@@ -30,9 +30,9 @@ the syntax below. Columns are codepoint indices, as in `Pos`.
 | `* + ? {m} {m,} {m,n}` | repetition, greedy. Followed by `?`, lazy (`{m,n}` up to 1000) |
 | `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}` | escapes. `\` before punctuation is that character |
 
-The engine does not support these, and reports them as errors: backreferences `\1`, lookaround `(?=`
-`(?!` `(?<=` `(?<!`, named groups, `\p{…}` and other letter escapes. A `{` that does not start a
-valid repetition is a literal, as in JavaScript.
+The engine does not support these forms, and reports them as errors. They are backreferences `\1`,
+lookaround `(?=` `(?!` `(?<=` `(?<!`, named groups, `\p{…}` and other letter escapes. A `{` that
+does not start a valid repetition is a literal, as in JavaScript.
 
 A case-insensitive match compares simple case folds (`foldCase`, generated in `CaseFold`). These
 include each character that Unicode folds to one other character, in all scripts. There is no `ß` to
@@ -40,8 +40,8 @@ include each character that Unicode folds to one other character, in all scripts
 
 A whole-word search puts the pattern between two edge tests (`wordEdgeL`, `wordEdgeR`). They use
 `isIdentChar`, the one test for Lean identifiers in the code base. A match must not continue an
-identifier on either side, unless the match itself starts (or ends) with a character that is not an
-identifier character. VS Code does the same.
+identifier on either side. This rule does not apply on a side where the match itself starts (or
+ends) with a character that is not an identifier character. VS Code does the same.
 
 The search of each line has a step limit (`stepBudget` VM steps). If not, a pattern such as `a*x|a`
 on a very long line of `a` characters scans again in quadratic time between its many short matches.

@@ -63,9 +63,9 @@ where
     | x :: xs => if x.endsWith ")" then xs else go xs
     | [] => []
 
-/-- A declared name as written after the keyword, cut at its universe list, binders or type
-(`foo.{u}`, `foo(x`, `foo{α`, `foo[i`, `foo:`). The result is `none` when nothing is left
-(`instance :`, `example (x`). -/
+/-- A declared name as written after the keyword, cut at its universe list, binders or type.
+Examples are `foo.{u}`, `foo(x`, `foo{α`, `foo[i` and `foo:`. The result is `none` when nothing is
+left (`instance :`, `example (x`). -/
 def nameOf? (w : String) : Option String :=
   let cut (s sep : String) : String := (s.splitOn sep).headD s
   let n := (cut (cut (cut (cut (cut w ".{") "(") "{") "[") ":").trimAscii.toString

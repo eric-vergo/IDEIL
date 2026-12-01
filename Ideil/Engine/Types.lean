@@ -9,9 +9,10 @@ import Ideil.Kernel.Types
 /-!
 # Engine interface
 
-An `Engine` elaborates one Lean document and answers questions about it: diagnostics, goals, hovers,
-definitions, completions, semantic tokens, the outline, references and renames, declaration status,
-code actions, kernel checks and the scratchpad. There are three implementations:
+An `Engine` elaborates one Lean document and answers questions about it. The questions are about
+diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline, and references
+and renames. They are also about the declaration status, code actions, kernel checks and the
+scratchpad. There are three implementations:
 
 * `Ideil.Engine.Embedded`: elaborates in this process through `Lean.Language.Lean.process`.
 * `Ideil.Engine.Supervised`: runs the embedded engine in a child process (`ideil-engine --serve`,
@@ -34,7 +35,7 @@ engine does what it can, and the editor shows less without a failure.
   `Completions`, `Tokens`, `Symbol`, `DeclStatuses`, `AuditDecl`, `GoalTermHover`, `CodeAction`.
   They are plain data with JSON instances. Thus, the supervised engine sends them over its pipe
   without change.
-* The fixed answers of the scratchpad (`scratchNotReadyMsg`, `scratchTimeoutMsg`, …) and
+* The fixed answers of the scratchpad (`scratchNotReadyMsg`, `scratchTimeoutMsg`, …). Also
   `guardEmbeddedScratch`, which refuses commands that run code in the own process of the editor.
 
 ## Thread contract
@@ -157,11 +158,11 @@ structure EngineStatus where
   stopped : Bool := false
   /-- The document version whose check this engine states as finished.
 
-  * The running engine says this about the version that it was last given (for a child process,
-    received from the live child for that version). It is never inferred from `busy = false`.
+  * The running engine says this about the version that it was last given. For a child process, the
+    value comes from the live child for that version. It is never inferred from `busy = false`.
   * It is `none` during the elaboration, before the first document, and after a failure at the
-    engine level. It is also `none` whenever the engine does not run: its worker ended, or was
-    replaced and did not answer yet, or the engine was shut down.
+    engine level. It is also `none` whenever the engine does not run. That is, its worker ended, or
+    was replaced and did not answer yet, or the engine was shut down.
 
   A document is shown as checked only on this value. -/
   finished : Option Nat := none
@@ -527,9 +528,10 @@ structure DeclStatus where
   kernel : KernelState := .notRun
   /-- `collectAxioms` over `constants`, sorted, deduplicated. -/
   axioms : Array Lean.Name := #[]
-  /-- The reasons why the re-check does not judge all of the declaration: an `unsafe` constant or a
-  `partial` body among the constants that it introduced, or an `example` (which introduces none). It
-  is empty when each constant that it introduced goes into the export. -/
+  /-- The reasons why the re-check does not judge all of the declaration. A reason is an `unsafe`
+  constant or a `partial` body among the constants that it introduced. A different reason is an
+  `example`, which introduces none. It is empty when each constant that it introduced goes into the
+  export. -/
   unjudged : Array Kernel.Verify.UnjudgedKind := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -587,8 +589,8 @@ structure GoalTermHover where
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- A code action on the current document (`Engine.codeActionsAt`). These are the providers of Lean
-(`Try this`, `#guard_msgs`, …) normalized to the edits of this document, and the own unused-variable
-fix of IDEiL. -/
+(`Try this`, `#guard_msgs`, …) normalized to the edits of this document. Also the own
+unused-variable fix of IDEiL. -/
 structure CodeAction where
   /-- The title the menu shows. -/
   title : String
@@ -663,9 +665,9 @@ structure Engine where
   file only. -/
   referencesAt : Pos → IO (Array Range) := fun _ => pure #[]
   /-- External. Each use of the identifier under the cursor in each file that the language server
-  knows (its index of the built modules and the open documents), the declaration included. The
-  result is `none` for the engines that answer for this file only (`referencesAt`). The editor then
-  reads the uses in the other files from their `.ilean`. -/
+  knows, the declaration included. The server knows its index of the built modules and the open
+  documents. The result is `none` for the engines that answer for this file only (`referencesAt`).
+  The editor then reads the uses in the other files from their `.ilean`. -/
   projectReferencesAt : Pos → IO (Option (Array Location)) := fun _ => pure none
   /-- External. The declarations of the whole workspace that match a query, from the own index of
   the language server (`workspace/symbol`), best first. The result is `none` for the engines without
@@ -701,9 +703,9 @@ structure Engine where
   external engine). It blocks for at most the goal timeout (`exact?` can take seconds). -/
   codeActionsAt : Range → IO (Array CodeAction) := fun _ => pure #[]
   /-- The scratchpad. It elaborates `text` (commands such as `#eval` and `#check`) in the command
-  state after the last command of the current document (the header state when the file has no
-  command). It returns the messages of Lean as diagnostics, with positions in `text`. Embedded and
-  supervised, and `#[]` for the external engine.
+  state after the last command of the current document. When the file has no command, it uses the
+  header state. It returns the messages of Lean as diagnostics, with positions in `text`. Embedded
+  and supervised, and `#[]` for the external engine.
 
   It waits up to the goal timeout for the elaboration of the file to finish, and then answers
   `scratchNotReadyMsg` (an error at 0:0). It blocks when the commands run. `#eval` runs in the
@@ -718,17 +720,17 @@ structure Engine where
   setParked : Bool → IO Unit := fun _ => pure ()
   /-- The resident memory (MB) of the process in which this engine runs its document, as last
   sampled. (The watchdog of the supervised engine samples its worker every few seconds.) The result
-  is `none` before the first sample, and for the engines without their own process. It does not
-  block, because it only reads state. -/
+  is `none` before the first sample. It is also `none` for the engines without their own process. It
+  does not block, because it only reads state. -/
   memoryMb : IO (Option Nat) := pure none
   /-- External. Closes a document opened before (`openDoc`) that no tab holds now. The server ends
   its worker. It does nothing for the engines that hold one document. It does not block. -/
   closeDoc : System.FilePath → IO Unit := fun _ => pure ()
   /-- Embedded and supervised. The build products that the current check imported are still the
-  files on disk (`InputsState`). It does one `stat` for each imported module outside the toolchain,
-  in the process of the engine (the worker when supervised), never on the frame of the caller. The
-  result is `untracked` for the external engine and without a finished header. It throws when a
-  supervised worker gives no answer (it ended, is stopped, or hangs). -/
+  files on disk (`InputsState`). It does one `stat` for each imported module outside the toolchain.
+  This occurs in the process of the engine (the worker when supervised), never on the frame of the
+  caller. The result is `untracked` for the external engine and without a finished header. It throws
+  when a supervised worker gives no answer (it ended, is stopped, or hangs). -/
   inputs : IO InputsState := pure .untracked
   /-- The number of processes that this engine started for its document up to now. This is the
   number of its present run (`EngineStatus.run` is this number as of that status). The supervised
@@ -781,10 +783,10 @@ def embeddedEvalRefusedMsg : String :=
    #check/#print/#reduce work"
 
 /-- `text` holds a command that runs compiled or interpreted code in the process of the engine. Such
-a command is a word that starts with `#eval` (`#eval`, `#eval!`), or `run_cmd`, `run_elab`,
-`run_meta` or `#guard` (the same evaluation with a different name). Words are split at whitespace
-and brackets, and `--` comments are skipped. A string literal that holds such a word also counts (it
-is refused, which does no harm). -/
+a command is a word that starts with `#eval` (`#eval`, `#eval!`). It can also be `run_cmd`,
+`run_elab`, `run_meta` or `#guard` (the same evaluation with a different name). Words are split at
+whitespace and brackets, and `--` comments are skipped. A string literal that holds such a word also
+counts (it is refused, which does no harm). -/
 def scratchRunsCode (text : String) : Bool :=
   let code := "\n".intercalate (text.splitOn "\n" |>.map fun l => (l.splitOn "--").headD "")
   let words :=
