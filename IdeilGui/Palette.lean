@@ -7,10 +7,10 @@ import Ideil.UI.ThemePalette
 /-!
 # The GUI's palette from the theme
 
-The raylib backend's 20 palette words (`legacy`, `ansiSlots`, `word`, `ofTheme`, `hexOf`) are
-defined in the UI core, `Ideil.UI.ThemePalette`, so the theme designer can resolve a frame's
-colours as the backend draws them; this module re-exports them under the GUI shell's names
-(`IdeilGui.Palette.word` and so on).
+The 20 palette words of the raylib backend (`legacy`, `ansiSlots`, `word`, `ofTheme`, `hexOf`) are
+defined in the UI core, `Ideil.UI.ThemePalette`. Thus the theme designer can resolve the colors of
+a frame as the backend draws them. This module exports them again under the names of the GUI shell
+(`IdeilGui.Palette.word` and the others).
 -/
 
 namespace IdeilGui.Palette

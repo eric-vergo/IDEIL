@@ -8,22 +8,27 @@ import Ideil.UI.MenuTree
 /-!
 # The macOS menu bar
 
-The menu bar as data. `menus` lists the top-level menus and their entries; an entry either runs
-an editor `Command` (the C side, `c/ideil_gui_menu.m`, queues the entry's id, which is its
-index in `flat`, and `IdeilGui.readInput` turns it into an event, `eventOf`) or is a native
-AppKit item (`native`: a selector sent to the responder chain, e.g. `hide:`). The command menus
-are those of the shared menu tree (`Ideil.UI.MenuTree`), which the terminal's menus use too.
+The menu bar as data. `menus` lists the top-level menus and their entries. An entry does one of
+two things:
 
-Key equivalents are the GUI's own key labels (`KeyMap.guiKeysFor`, `Cmd-` for `Ctrl-` on macOS),
-rendered by `keySpec`; chords (`Cmd-K Cmd-P`), `Esc b` and the keys macOS keeps for itself
-(`Ctrl-H`, `Ctrl-Space`) get none. The equivalents of the command menus are shown only: the
-key itself still reaches the editor through GLFW (the menus' delegate claims no key
-equivalent, `menuHasKeyEquivalent:` in the C side), so Cmd-V in the find bar still pastes into
-the query. The App and Window menus keep their native key equivalents (Cmd-H, Cmd-Q, Cmd-M).
+* It runs an editor `Command`. The C side (`c/ideil_gui_menu.m`) queues the id of the entry, which
+  is its index in `flat`. `IdeilGui.readInput` changes it into an event (`eventOf`).
+* It is a native AppKit item (`native`: a selector sent to the responder chain, for example
+  `hide:`).
 
-`encode` is what the C side receives once, after the window opens: one line per entry,
-`menu\ttitle\tkeyspec\tid` (`id` a number, or the native selector ending in `:`; a separator has
-an empty title).
+The command menus are those of the shared menu tree (`Ideil.UI.MenuTree`), which the menus of the
+terminal also use.
+
+Key equivalents are the key labels of the GUI (`KeyMap.guiKeysFor`, `Cmd-` for `Ctrl-` on macOS),
+rendered by `keySpec`. These get none: chords (`Cmd-K Cmd-P`), `Esc b`, and the keys that macOS
+keeps for itself (`Ctrl-H`, `Ctrl-Space`). The equivalents of the command menus are only shown.
+The key itself still gets to the editor through GLFW, because the delegate of the menus claims no
+key equivalent (`menuHasKeyEquivalent:` in the C side). Thus Cmd-V in the find bar still pastes
+into the query. The App and Window menus keep their native key equivalents (Cmd-H, Cmd-Q, Cmd-M).
+
+`encode` is what the C side receives one time, after the window opens. It has one line for each
+entry, `menu\ttitle\tkeyspec\tid`. `id` is a number, or the native selector that ends in `:`. A
+separator has an empty title.
 -/
 
 namespace IdeilGui.Menu
@@ -32,21 +37,22 @@ open Ideil.UI Ideil.Term
 
 /-- One entry of a menu. -/
 structure MenuEntry where
-  /-- The item's title; `""`: a separator. -/
+  /-- The title of the item. `""` is a separator. -/
   title : String
   /-- The editor command the item runs (`none`: a native item or a separator). -/
   cmd : Option Command := none
-  /-- An explicit key label (native items); `""`: the command's first GUI key (`keyEquiv`). -/
+  /-- An explicit key label (native items). With `""`, it is the first GUI key of the command
+(`keyEquiv`). -/
   key : String := ""
-  /-- A native AppKit selector (`hide:`); `""`: the entry runs `cmd`. -/
+  /-- A native AppKit selector (`hide:`). With `""`, the entry runs `cmd`. -/
   native : String := ""
 deriving Repr, Inhabited
 
 private def nat (title native : String) (key : String := "") : MenuEntry := { title, native, key }
 private def sep : MenuEntry := { title := "" }
 
-/-- The application menu (native items; Quit goes through IDEiL's own confirmation, not
-`terminate:`). -/
+/-- The application menu (native items). Quit goes through the confirmation of IDEiL, not through
+`terminate:`. -/
 def appMenu : String × Array MenuEntry :=
   ("IDEiL", #[nat "About IDEiL" "orderFrontStandardAboutPanel:", sep,
     nat "Hide IDEiL" "hide:" "Cmd-H", nat "Hide Others" "hideOtherApplications:" "Cmd-Alt-H",
@@ -58,26 +64,26 @@ def windowMenu : String × Array MenuEntry :=
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])
 
-/-- A command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar
-entries: the `tuiOnly` entries (Quit, Redraw Screen) left out, separators kept. -/
+/-- A command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar entries. The `tuiOnly`
+entries (Quit, Redraw Screen) are not included, and separators are kept. -/
 def ofTree (name : String) : String × Array MenuEntry :=
   (name, (MenuTree.guiEntries name).map fun e =>
     -- the Help menu's About IDEiL is AppKit's About panel, as in the application menu
     if e.cmd == some .helpAbout then nat e.title "orderFrontStandardAboutPanel:"
     else { title := e.title, cmd := e.cmd })
 
-/-- The menu bar, left to right (the first menu is the application menu): `IDEiL`, then the
+/-- The menu bar, left to right (the first menu is the application menu). It has `IDEiL`, then the
 command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal), then
-`Window`, then `Help` (macOS order; the C side makes it AppKit's Help menu, which
-adds the menu search field). -/
+`Window`, then `Help` (macOS order). The C side makes `Help` the Help menu of AppKit, which adds the
+menu search field. -/
 def menus : Array (String × Array MenuEntry) :=
   #[appMenu] ++ (MenuTree.names.filter (· != "Help")).map ofTree ++ #[windowMenu, ofTree "Help"]
 
-/-- Every entry with its menu, in menu-bar order; an entry's id is its index here. -/
+/-- Each entry with its menu, in menu-bar order. The id of an entry is its index here. -/
 def flatWithMenu : Array (String × MenuEntry) :=
   menus.foldl (fun acc (m, es) => acc ++ es.map (m, ·)) #[]
 
-/-- Every entry in menu-bar order; an entry's id is its index here. -/
+/-- Each entry in menu-bar order. The id of an entry is its index here. -/
 def flat : Array MenuEntry := flatWithMenu.map (·.2)
 
 /-- The GUI key label of `c` shown in the menu: its first GUI key, `""` when it has none. -/
@@ -114,11 +120,13 @@ private partial def specGo (l : String) (m : Nat) : String :=
   | some k => (Char.ofNat (48 + m)).toString ++ k
   | none => ""
 
-/-- The C side's key spec of a key label: one modifier character (`'0'` plus bit 0 Cmd, bit 1
-Shift, bit 2 Option, bit 3 Control), then the key equivalent's characters; `""`: no key
-equivalent. `Ctrl-` counts as Cmd off macOS (where `guiKeysFor` keeps it); on macOS a remaining
-`Ctrl-` is the Control key (Go Back's `Ctrl--`), except for a key macOS owns
-(`KeyMap.macOwned`: none), as chords and `Esc b` get none. -/
+/-- The key spec of the C side for a key label. It is one modifier character (`'0'` plus bit 0 Cmd,
+bit 1 Shift, bit 2 Option, bit 3 Control), then the characters of the key equivalent. `""` means no
+key equivalent.
+
+`Ctrl-` counts as Cmd outside macOS (where `guiKeysFor` keeps it). On macOS, a `Ctrl-` that is left
+is the Control key (the `Ctrl--` of Go Back). The exception is a key that macOS owns
+(`KeyMap.macOwned`), which gets none, as chords and `Esc b` do. -/
 def keySpec (label : String) : String :=
   if System.Platform.isOSX && KeyMap.macOwned label then "" else specGo label 0
 
@@ -134,11 +142,11 @@ def commandOf (i : Nat) : Option Command := flat[i]?.bind (·.cmd)
 /-- Bit 16 of a polled menu id: the item fired from its key equivalent (a key-down event). -/
 def keyFlag : Nat := 0x10000
 
-/-- The event of a polled menu id. A choice made with the mouse is
-`AppMsg.command` (modes and overlays close first, `State.menuCommand`). A choice the menu bar
-took from its key equivalent (`keyFlag`) is that key again, as GLFW would have sent it (Ctrl and,
-on macOS, Cmd held for a `Ctrl-` label), so a pending `Cmd-K` chord, the quit and close prompts
-("Cmd-Q again discards") and the terminal's pass-through see the key and not a fresh command. -/
+/-- The event of a polled menu id. A choice made with the mouse is `AppMsg.command` (modes and
+overlays close first, `State.menuCommand`). A choice that the menu bar took from its key equivalent
+(`keyFlag`) is that key again, as GLFW sends it. Ctrl is held, and on macOS also Cmd for a `Ctrl-`
+label. Thus these see the key and not a new command: a pending `Cmd-K` chord, the quit and close
+prompts ("Cmd-Q again discards"), and the pass-through of the terminal. -/
 def eventOf (i : Nat) : Option Event :=
   match commandOf (i % keyFlag) with
   | none => none

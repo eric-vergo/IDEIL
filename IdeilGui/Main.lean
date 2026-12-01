@@ -8,8 +8,8 @@ import Ideil.Rt.TestBuild
 /-!
 # `ideil-gui`, the test build
 
-The root of the GUI that the suites run (`lake build ideil-gui`): `IdeilGui.Entry.main` with the
-test hooks installed first (`Ideil.Rt.TestBuild`): step scripts, injected input, background
+The root of the GUI that the suites run (`lake build ideil-gui`). It is `IdeilGui.Entry.main`, with
+the test hooks installed first (`Ideil.Rt.TestBuild`): step scripts, injected input, background
 instances, shots and a timed close. The product is `IdeilGui/ProductMain.lean`.
 -/
 
