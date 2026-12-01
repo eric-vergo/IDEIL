@@ -9,29 +9,37 @@ import Ideil.UI.KeyMap
 /-!
 # Engine kind, configuration and guards
 
-Which engine a tab gets and how it is created: `EngineKind` (embedded, external, supervised),
-the bridge's `Config`, the guards that move a file to another engine (`#eval`, the embedded
-engine's import limit, a foreign toolchain: `guardEngine`, `kindFor`), `createEngine`, and
-`realOr`, the path resolution the build and navigation answers share.
+Which engine a tab gets, and how the engine is created:
 
-`createEngine` is where every engine starts, so it is where workspace trust is applied to the
-engine (`engineAllowed`): in restricted mode it throws `Trust.refusal .engine` before anything
-runs. The document hooks (`onOpen`, `onDocSwitched`) ask the same question first, so a restricted
-tab is shown as having no engine instead of failing.
+* `EngineKind` (embedded, external, supervised);
+* the `Config` of the bridge;
+* the guards that move a file to a different engine (`#eval`, the import limit of the embedded
+  engine, a foreign toolchain: `guardEngine`, `kindFor`);
+* `createEngine`;
+* `realOr`, the path resolution that the build and navigation answers share.
 
-The bottom of the `EngineBridge` modules: it needs none of the others.
+Each engine starts in `createEngine`, so that is where workspace trust is applied to the engine
+(`engineAllowed`). In restricted mode, it throws `Trust.refusal .engine` before anything runs. The
+document hooks (`onOpen`, `onDocSwitched`) ask the same question first. Thus a restricted tab shows
+that it has no engine, and it does not fail.
+
+This is the bottom of the `EngineBridge` modules: it uses none of the others.
 
 ## Implementation notes
 
-The guards exist because the embedded engine runs in the editor's own process: a runaway
-`#eval` cannot be stopped there, imported environments are never freed, and the process can only
-import `.olean`s of its own toolchain. The supervised engine runs the same code in a worker
-process that a restart replaces, so only the toolchain guard applies to it.
+The guards exist because the embedded engine runs in the process of the editor itself:
+
+* a runaway `#eval` cannot be stopped there;
+* imported environments are never freed;
+* the process can import only the `.olean`s of its own toolchain.
+
+The supervised engine runs the same code in a worker process that a restart replaces, so only the
+toolchain guard applies to it.
 
 ## References
 
-* `docs/design/engine-worker.md`, `docs/design/engine-worker.md`,
-  `docs/design/engine-worker.md`: the guards.
+* `docs/design/engine-worker.md`, `docs/design/engine-worker.md`, `docs/design/engine-worker.md`:
+  the guards.
 -/
 
 namespace Ideil.UI
@@ -70,23 +78,23 @@ namespace EngineBridge
 
 /-! ## Engine guards -/
 
-/-- Whether the line `l` starts (after indentation) with `#eval`. -/
+/-- The line `l` starts (after indentation) with `#eval`. -/
 def lineHasEval (l : String) : Bool := (l.trimAsciiStart.copy).startsWith "#eval"
 
-/-- Whether a line of `text` starts (after indentation) with `#eval`. -/
+/-- A line of `text` starts (after indentation) with `#eval`. -/
 def hasEval (text : String) : Bool :=
   (text.splitOn "\n").any lineHasEval
 
-/-- The `IDEIL_EVAL_GUARD=warn` message (the default), naming Restart Engine's key in the
-terminal (`gui` false) or the GUI (`KeyMap.keyName`). -/
+/-- The `IDEIL_EVAL_GUARD=warn` message (the default). It names the key of Restart Engine in the
+terminal (`gui` false) or in the GUI (`KeyMap.keyName`). -/
 def evalWarnMessage (gui : Bool := false) : String :=
   s!"#eval runs inside the editor; a runaway #eval cannot be stopped by \
     {KeyMap.keyName gui .restartEngine} (IDEIL_EVAL_GUARD=external checks such a file with the \
     external engine)"
 
-/-- The embedded engine may import at most this many headers in one process
-(`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
-another file and restart re-imports, and imported environments are never freed. -/
+/-- The embedded engine can import at most this many headers in one process
+(`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit). Each header change, tab switch to a
+different file and restart imports again, and imported environments are never freed. -/
 def maxImports : IO Nat :=
   return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").bind String.toNat?).getD 4
 
@@ -95,24 +103,30 @@ def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): \
     using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- Why no engine may start for `path`: its project names no toolchain and elan gives none, or
-one that is not installed (`Project.noEngineWhy?`); `none` when one may (a loose file too). -/
+/-- Why no engine can start for `path`. Its project names no toolchain and elan gives none, or it
+names a toolchain that is not installed (`Project.noEngineWhy?`). The value is `none` when an engine
+can start (also for a loose file). -/
 def toolchainRefusal? (path : System.FilePath) : IO (Option String) := do
   match ← Project.engineWorkspace? path with
   | some ws => Project.noEngineWhy? ws
   | none => return none
 
 /--
-Engine guards for the embedded and supervised engines, used by both mains and on every tab
-switch. A project on another toolchain gets the external engine, without a message here: the
-bridge says what that means once per project (`Engine.External.Limits.banner`). The embedded
-engine past `maxImports` gets the external engine. A file with more than `IDEIL_EMBEDDED_MAX_LINES`
-lines (default 10000, 0 = no limit) is opened with the external engine. A file with `#eval` follows
-`IDEIL_EVAL_GUARD`: `warn` (default) stays embedded and says so once, `external` uses the
-external engine (a deep recursion there aborts only a `lean` child, and Ctrl-R stops a runaway
-loop), `off` says nothing; the supervised engine needs no warning. Returns the engine name to
-use and a message for the message line. `lines?` is the file's text as the tab holds it, one
-entry per line (a tab's `Buffer.lines`); without it the file is read from the disk.
+Engine guards for the embedded and supervised engines, used by the two mains and on each tab switch.
+Returns the engine name to use and a message for the message line. The guards are these:
+
+* A project on a different toolchain gets the external engine, without a message here. The bridge
+  tells one time for each project what that means (`Engine.External.Limits.banner`).
+* The embedded engine past `maxImports` gets the external engine.
+* A file with more than `IDEIL_EMBEDDED_MAX_LINES` lines (default 10000, 0 = no limit) opens with
+  the external engine.
+* A file with `#eval` follows `IDEIL_EVAL_GUARD`. With `warn` (default), it stays embedded and says
+  so one time. With `external`, it uses the external engine (a deep recursion there stops only a
+  `lean` child, and Ctrl-R stops a runaway loop). With `off`, it says nothing.
+* The supervised engine does not need a warning.
+
+`lines?` is the text of the file as the tab holds it, one entry for each line (the `Buffer.lines` of
+a tab). Without it, the file is read from the disk.
 -/
 def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false)
     (lines? : Option (Array String) := none) : IO (String × String) := do
@@ -152,29 +166,30 @@ def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false)
 
 /-- The bridge's configuration, fixed for the run (from the command line and the environment). -/
 structure Config where
-  /-- The engine asked for (flag / `IDEIL_ENGINE`); each tab's engine is this after the
+  /-- The engine asked for (flag / `IDEIL_ENGINE`). The engine of each tab is this engine after the
   guards (`kindFor`). -/
   kind : EngineKind := .embedded
-  /-- Wait this long after the last edit before sending the text. -/
+  /-- The time to wait after the last edit before the text is sent. -/
   debounceMs : Nat := 200
   /-- Delay before the one automatic restart after an external engine failure. -/
   autoRestartDelayMs : Nat := 1000
-  /-- While elaboration runs longer than this, show its partial diagnostics. -/
+  /-- When elaboration runs longer than this, its partial diagnostics show. -/
   progressiveAfterMs : Nat := 1000
-  /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
+  /-- The poll interval of the diagnostics when the engine is idle (each tick when it is busy). -/
   idlePollMs : Nat := 500
-  /-- How often (ms) the engine of the followed tab is asked whether the build products its check
-  imported are still the ones on disk (`Engine.inputs`); it is also asked once before its
-  document is reported checked, and every kept engine is asked when a build ends. -/
+  /-- How often (ms) IDEiL asks the engine of the followed tab if the build products that its check
+  imported are still the ones on disk (`Engine.inputs`). IDEiL also asks it one time before its
+  document is reported checked, and it asks each kept engine when a build ends. -/
   inputsPollMs : Nat := 2000
-  /-- How long (ms) a round of questions about the inputs waits for an engine's answer. An engine
-  that has not answered by then (its worker is stopped, or hangs) counts as unable to say: what
-  it said is not confirmed, and the other engines' answers are not held up by it. -/
+  /-- How long (ms) a round of questions about the inputs waits for the answer of an engine. An
+  engine that did not answer by then (its worker is stopped, or hangs) counts as unable to say. What
+  it said is not confirmed, and it does not delay the answers of the other engines. -/
   inputsAnswerMs : Nat := 1500
-  /-- How often (ms) the followed tab's path is resolved again, whatever happened: how long it may
-  keep its mark after a link on its path was given another target. The statements of the engines
-  of the other tabs are read again from the engines every four of these (`hiddenHoldMs`); such a
-  tab shows no positive mark. A change the bridge makes itself is published at the next poll. -/
+  /-- How often (ms) the path of the followed tab is resolved again, whatever occurred. This is how
+  long the tab can keep its mark after a link on its path was given a different target. The
+  statements of the engines of the other tabs are read again from the engines every four of these
+  intervals (`hiddenHoldMs`), and such a tab shows no positive mark. A change that the bridge makes
+  itself is published at the next poll. -/
   holdMs : Nat := 250
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
@@ -182,43 +197,48 @@ structure Config where
   checkTimeoutMs : Nat := 30000
   /-- The GUI shell (its key names in the bridge's messages, `KeyMap.keyName`). -/
   gui : Bool := false
-  /-- What makes an engine of a kind for a path in place of `createEngine`'s own starts (`none`:
-  the product's engines). The gates around it are `createEngine`'s either way. For a caller that
-  drives the bridge over engines of its own. -/
+  /-- What makes an engine of a kind for a path, instead of the starts of `createEngine` itself
+  (`none`: the engines of the product). The gates around it are those of `createEngine` in the two
+  cases. This is for a caller that drives the bridge over engines of its own. -/
   spawn? : Option (EngineKind → System.FilePath → IO (Engine.Engine × Project.ProjectInfo)) :=
     none
 
-/-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message; `lines?`
-is the tab's text (`guardEngine`). -/
+/-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. `lines?` is
+the text of the tab (`guardEngine`). -/
 def kindFor (cfg : Config) (path : System.FilePath) (lines? : Option (Array String) := none) :
     IO (EngineKind × String) := do
   let (name, msg) ← guardEngine cfg.kind.name path cfg.gui lines?
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
-/-- Workspace trust at the engine's start path: an engine may elaborate `path` (its Lake
-workspace's root, else the loose file, is not in restricted mode: `Project.Trust.forWorkspace`). -/
+/-- Workspace trust at the start path of the engine: an engine can elaborate `path`. This is true
+when the root of its Lake workspace, else the loose file, is not in restricted mode
+(`Project.Trust.forWorkspace`). -/
 def engineAllowed (path : System.FilePath) : IO Bool := do
   Project.Trust.lets (← Project.Trust.forWorkspace path) .engine
 
-/-- The trust gate of an engine for `path`: the proof that workspace trust allows an engine there
-now (`Ideil.Rt.Permit.ask .engine`, the process's trust decision), or the throw of
-`Trust.refusal .engine`. Asked again (the path made canonical at that moment) before every start
-of the engine's process, every restart and every text it elaborates, so a trusted folder replaced
-by a link to an untrusted one runs nothing from then on; the starts themselves take the permit it
-returns (`Engine.Supervised.State.gate`, `Engine.External.Config.gate`, `Engine.Embedded.create`),
-so an engine start without this check does not compile. -/
+/-- The trust gate of an engine for `path`. It gives the proof that workspace trust permits an
+engine there now (`Ideil.Rt.Permit.ask .engine`, the trust decision of the process), or it throws
+`Trust.refusal .engine`.
+
+It is asked again (with the path made canonical at that moment) before each start of the process of
+the engine, each restart and each text that the engine elaborates. Thus a trusted folder that is
+replaced by a link to an untrusted folder runs nothing from then on. The starts themselves take the
+permit that it returns (`Engine.Supervised.State.gate`, `Engine.External.Config.gate`,
+`Engine.Embedded.create`). Thus an engine start without this check does not compile. -/
 def engineGate (path : System.FilePath) : IO (Ideil.Rt.Permit .engine) :=
   Ideil.Rt.Permit.ask .engine path
 
-/-- Why the editor's own process must not elaborate a file of the project `info` describes with the
-embedded engine: its imports bring precompiled libraries (Lake's plugins, `extern_lib`s) that a
-process without the shared Lean runtime cannot load (`ProjectInfo.hostsPlugins`), so their code
-would be interpreted, and Lean ends the whole process when interpreted code calls a function only
-the compiled library defines. `precompiles`: the workspace has precompiled libraries
-(`Project.workspacePrecompiles`), which counts when Lake's lookup of the file gave no answer (not
-built yet), since the file's own libraries are then unknown. `none` when there is nothing to fear
-(no such library, or a process that loads them). The supervised engine's worker takes the same
-file safely: a stop ends the worker only. -/
+/-- Why the process of the editor itself must not elaborate, with the embedded engine, a file of the
+project that `info` describes. Its imports bring precompiled libraries (the plugins of Lake,
+`extern_lib`s) that a process without the shared Lean runtime cannot load
+(`ProjectInfo.hostsPlugins`). Thus their code is interpreted, and Lean ends the full process when
+interpreted code calls a function that only the compiled library defines.
+
+`precompiles` means that the workspace has precompiled libraries (`Project.workspacePrecompiles`).
+This counts when the lookup of the file by Lake gave no answer (not built yet), because the
+libraries of the file itself are then unknown. The value is `none` when there is nothing to fear (no
+such library, or a process that loads them). The worker of the supervised engine takes the same file
+safely, because a stop ends only the worker. -/
 def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) :
     Option String :=
   if info.hostsPlugins then none else
@@ -229,8 +249,9 @@ def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) 
     where running it could stop IDEiL; the supervised engine (IDEIL_ENGINE=supervised, the \
     default) checks this file"
 
-/-- `createEngine` after its first check, whose permit (`permit`) the built-in engine and Lake's
-lookup of the file take; the worker and server starts get their gate here. -/
+/-- `createEngine` after its first check. The built-in engine and the lookup of the file by Lake
+take the permit (`permit`) of that check. The starts of the worker and of the server get their gate
+here. -/
 private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
     (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
@@ -253,14 +274,15 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
     Project.createSupervised permit path (interp := true)
       (gate := engineGate path)
 
-/-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
-before anything runs, when `engineAllowed` says no; the engine asks the same gate
-(`engineGate`) before every later start of its worker or server, before every restart and before
-every text it is given to elaborate (`openDoc`, `update`).
-`.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded).
-The embedded engine refuses a file whose
-imports bring precompiled code it cannot load (`embeddedRefusal?`), before anything is elaborated:
-it runs in the editor's own process. -/
+/-- Creates the engine of `kind` for `path`, with knowledge of Lake projects. It throws
+`Trust.refusal .engine` before anything runs when `engineAllowed` says no. The engine asks the same
+gate (`engineGate`) before each later start of its worker or server, before each restart, and before
+each text that it is given to elaborate (`openDoc`, `update`).
+
+`.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded). The
+embedded engine refuses a file whose imports bring precompiled code that it cannot load
+(`embeddedRefusal?`), before anything is elaborated, because it runs in the process of the editor
+itself. -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   let permit ← engineGate path
@@ -279,35 +301,40 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     update := fun v t => do discard <| engineGate path; eng.update v t
     restart := do discard <| engineGate path; eng.restart }, info)
 
-/-- What differs while the embedded engine stands in for the supervised one, in the words of the
-message below: Lean runs inside the editor's own process, which follows the shown tab (no engine
-is kept for a hidden one), refuses `#eval` in the Scratchpad (`Engine.guardEmbeddedScratch`) and
-ends with a crash of the file's code. -/
+/-- What is different when the embedded engine stands in for the supervised engine, in the words of
+the message below. Lean runs in the process of the editor itself. This process follows the shown tab
+(no engine is kept for a hidden tab), refuses `#eval` in the Scratchpad
+(`Engine.guardEmbeddedScratch`), and ends with a crash of the code of the file. -/
 def embeddedDiffers : String :=
   "Lean runs inside the editor's own process: one file is checked at a time (a hidden tab is \
     checked again when shown), the Scratchpad runs no #eval, and a crash in a file's code ends the \
     editor"
 
-/-- The message, said once, when the supervised engine cannot be started (`e`: why; for a terminal
-editor with no worker beside it, as the one `scripts/bundle-app.sh` writes beside the app, that
-`ideil-engine` was not found beside this program): which engine is used in its place and what
-differs (`embeddedDiffers`). -/
+/-- The message, said one time, when the supervised engine cannot be started. `e` is the reason. For
+a terminal editor with no worker next to it (as the one that `scripts/bundle-app.sh` writes next to
+the app), the reason is that `ideil-engine` was not found next to this program. The message tells
+which engine is used instead and what is different (`embeddedDiffers`). -/
 def supervisedFallbackMessage (e : String) : String :=
   s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine. \
     {embeddedDiffers}"
 
-/-- The settings of the project of `path` that an engine reads once, when it is created, as one
-number: the Lake workspace root of the file's package (none for a loose file) and every file of
-the workspace's settings (`Project.settingsScan`: the `lean-toolchain`, `lakefile.lean`,
-`lakefile.toml` and `lake-manifest.json` of the workspace's own folder and of every package Lake
-has on local disk for it, a path dependency or a clone under `.lake/packages`), each with its
-name, a hash of its text, its modification time and its size (a file the scan does not read is
-told apart by those two alone). The texts are compared by a 64-bit hash that is not a
-cryptographic one: two texts that differ give the same number with a chance of about one in
-2⁶⁴, and nobody is defended against who makes such a pair on purpose. The bridge takes the
-number before an engine is created and compares it with the present one on every round of
-questions about the inputs: a statement of an engine created for other settings is not a verdict
-of the project as it is. `0` for a loose file. -/
+/-- The settings of the project of `path` that an engine reads one time, when it is created, as one
+number. They are these:
+
+* the Lake workspace root of the package of the file (none for a loose file);
+* each file of the settings of the workspace (`Project.settingsScan`). These are the
+  `lean-toolchain`, `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` of the folder of the
+  workspace itself, and of each package that Lake has on local disk for it (a path dependency or a
+  clone under `.lake/packages`).
+
+Each file comes with its name, a hash of its text, its modification time and its size. A file that
+the scan does not read is told apart by the time and size alone. The texts are compared by a 64-bit
+hash that is not a cryptographic hash. Two different texts give the same number with a chance of
+about one in 2⁶⁴, and nobody is defended against a person who makes such a pair on purpose.
+
+The bridge takes the number before an engine is created. It compares it with the present value on
+each round of questions about the inputs. A statement of an engine created for other settings is not
+a verdict of the project as it is. The value is `0` for a loose file. -/
 def settingsToken (path : System.FilePath) : IO UInt64 := do
   let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
   let some ws := ws? | return 0
