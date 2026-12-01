@@ -5,21 +5,23 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.State.Layout
 
 /-!
-# The editor's scroll position
+# The scroll position of the editor
 
-Properties of `Ideil.UI.State.scrollByPt`, which scrolls the active text tab by whole points as VS
-Code's editor scrolls by pixels: the position it keeps is in normal form (the first line shown and
-the part of a row below it, that part less than one row high), the position is exactly the target
-clamped between the top and the last line's top, and the first line shown is a line of the
-buffer.
+These are properties of `Ideil.UI.State.scrollByPt`. This function scrolls the active text tab by
+whole points, as the editor of VS Code scrolls by pixels:
 
-The statements are about the GUI with pixel chrome (`pixelScroll`), with the active tab one of the
-open tabs. The terminal's scrolling by whole rows is not covered.
+* The position that it keeps is in normal form. That is the first line shown and the part of a row
+  below it, and that part is less than one row high.
+* The position is exactly the target, clamped between the top and the top of the last line.
+* The first line shown is a line of the buffer.
+
+The statements are about the GUI with pixel chrome (`pixelScroll`), when the active tab is one of
+the open tabs. This module does not cover the scroll of the terminal by whole rows.
 
 ## Main statements
 
-* `IdeilProofs.UI.State.Layout.scrollByPt_normal`: after a scroll the position is in normal form
-  and is the clamped target.
+* `IdeilProofs.UI.State.Layout.scrollByPt_normal`: after a scroll, the position is in normal form,
+  and it is the clamped target.
 -/
 
 namespace IdeilProofs.UI.State.Layout
@@ -35,10 +37,16 @@ private theorem doc_setScrollPos (s : State) (ha : s.active < s.docs.size) (l u 
 private theorem rowHund_setScrollPos (s : State) (l u : Nat) :
     (s.setScrollPos l u).rowHund = s.rowHund := rfl
 
-/-- After scrolling by `d` points, the part of a row below the first line shown is less than one
-row high, the first line shown is a line of the buffer, and the position (`scrollPos`: lines times
-the row height, plus that part, in hundredths of a point) is the old position moved by `d` points,
-clamped to the top and to the last line's top. -/
+/-- Take the GUI with pixel chrome, with the active tab one of the open tabs. After a scroll by `d`
+points:
+
+* the part of a row below the first line shown is less than one row high;
+* the first line shown is a line of the buffer;
+* the position is the old position moved by `d` points, clamped to the top and to the top of the
+  last line.
+
+The position (`scrollPos`) is the lines times the row height, plus that part, in hundredths of a
+point. -/
 theorem scrollByPt_normal (s : State) (d : Int) (ha : s.active < s.docs.size)
     (hp : s.pixelScroll = true) :
     let s' := s.scrollByPt d

@@ -6,25 +6,35 @@ import Ideil.UI.ThemeRecipe
 import IdeilProofs.Core.Color
 
 /-!
-# The theme designer's Fix and the recipe's seeds
+# The Fix command of the theme designer
 
-Properties of `Ideil.UI.ThemeRecipe`. The theme designer's Fix is `fixOn` (one measured pair: the
-card's and the Check page's Fix) and `fixJointOn` (every measured pair of one ink at once: Fix all,
-and Fix of a failure judged with several surfaces). Both never move a pin; when they report that
-they moved an ink, the new 8-bit colour (the rounded colour that is written as hex) meets the
-target on every surface asked for, it is the old ink's hue and chroma at the reported lightness
-(or white or black at the end of the range), and the only change to the recipe is the shown mode's
-override of the slot's ink channel (`setInk`): its foreground, or its background for a reversed
-cell, the rest of its style as the spec has it. Setting a seed changes that seed and no other.
+These are properties of `Ideil.UI.ThemeRecipe`. The Fix command of the theme designer has two
+forms:
+
+* `fixOn` fixes one measured pair. This is the Fix of the card and of the Check page.
+* `fixJointOn` fixes all measured pairs of one ink together. This is Fix all, and the Fix of a
+  failure judged with more than one surface.
+
+The two forms never move a pin. When they report that they moved an ink, these are true:
+
+* The new 8-bit color meets the target on each requested surface. This is the rounded color that
+  is written as hex.
+* The new color has the hue and chroma of the old ink at the reported lightness. Or it is white or
+  black at the end of the range.
+* The only change to the recipe is the override of the ink channel of the slot in the shown mode
+  (`setInk`). This channel is the foreground, or the background for a reversed cell. The rest of
+  its style is as the spec has it.
+
+A change of a seed is not proved here. One `#guard` at the end of the file evaluates one case.
 
 ## Main statements
 
 * `IdeilProofs.UI.ThemeRecipe.setInk_rest`, `setInk_override_self`, `setInk_override_of_ne`:
-  `setInk` changes the shown mode's override of one slot's ink channel and nothing else.
+  `setInk` changes the override of the ink channel of one slot in the shown mode, and nothing else.
 * `IdeilProofs.UI.ThemeRecipe.fixOn_pinned`, `fixJointOn_pinned`: Fix answers `pinned` on a pin.
 * `IdeilProofs.UI.ThemeRecipe.fixOn_fixed`, `fixJointOn_fixed`: what a Fix that moved an ink did.
 * `IdeilProofs.UI.ThemeRecipe.fixOn_keeps_pins`, `fixJointOn_keeps_pins`: a Fix that moved an
-  ink left every pinned slot's overrides, and the pins, as they were.
+  ink did not change the overrides of the pinned slots or the pins.
 -/
 
 namespace IdeilProofs.UI.ThemeRecipe
@@ -134,21 +144,21 @@ private theorem override?_setOverride (r : ThemeRecipe) (m m' : ThemeMode) (sl s
       else r.override? m' sl' := by
   cases m <;> cases m' <;> rfl
 
-/-- `setInk` changes only the overrides: with both modes' overrides put back, the recipe is the
-one it started from (seeds, controls, names, pins and links unchanged). -/
+/-- `setInk` changes only the overrides. When the overrides of the two modes are put back, the
+recipe is the same as at the start. The seeds, controls, names, pins and links do not change. -/
 theorem setInk_rest (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool) (x : Rgb) :
     { r.setInk sp sl inkBg x with overDark := r.overDark, overLight := r.overLight } = r := by
   rcases r with ⟨nd, nl, rp, nat, md, sd, c, t, spr, od, ol, ps, ls, pd, fw⟩
   cases md <;> rfl
 
-/-- After `setInk`, slot `sl`'s override in the shown mode is its style in `sp` with the ink
+/-- After `setInk`, the override of slot `sl` in the shown mode is its style in `sp`, with the ink
 channel set to `x` (`inkStyle`). -/
 theorem setInk_override_self (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool)
     (x : Rgb) : (r.setInk sp sl inkBg x).override? r.mode sl = some (inkStyle sp sl inkBg x) := by
   simp [setInk_eq, override?_setOverride, find?_putSorted_self]
 
-/-- `setInk` leaves the override of every other slot, and every override of the other mode, as it
-was. -/
+/-- `setInk` does not change the override of the other slots, or the overrides of the other mode.
+-/
 theorem setInk_override_of_ne (r : ThemeRecipe) (sp : ThemeSpec) (sl sl' : ThemeSlot)
     (inkBg : Bool) (x : Rgb) (m : ThemeMode) (h : sl' ≠ sl ∨ m ≠ r.mode) :
     (r.setInk sp sl inkBg x).override? m sl' = r.override? m sl' := by
@@ -161,17 +171,22 @@ theorem setInk_override_of_ne (r : ThemeRecipe) (sp : ThemeSpec) (sl sl' : Theme
     · exact absurd rfl h
   · rfl
 
-/-- Fix never moves a pinned slot: on a pin `fixOn` answers `pinned`, with no recipe. -/
+/-- Fix never moves a pinned slot. On a pin, `fixOn` answers `pinned`, with no recipe. -/
 theorem fixOn_pinned (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f b : Rgb) (target : Float) (h : r.isPinned fg = true) :
     r.fixOn sp fg inkBg f b target = .pinned := by
   simp [ThemeRecipe.fixOn, h]
 
-/-- When `fixOn` reports that it moved the ink `f` drawn on the surface `b` (`fixed r' l
-flipped`), the new 8-bit colour `x`: is on one side of `b` with at least the target's contrast
-(the `meets` test, on the rounded colour); has the hue and chroma of `f` at lightness `l`, or is
-that side's extreme (white or black); and is the only change, as the shown mode's override of slot
-`fg`'s ink channel (`setInk`). -/
+/-- Let `fixOn` report that it moved the ink `f` drawn on the surface `b` (`fixed r' l flipped`).
+Then there is a new 8-bit color `x` and a side `dir` with these properties:
+
+* `x` is on side `dir` of `b`, with at least the contrast of the target (the `meets` test, on the
+  rounded color).
+* `x` has the hue and chroma of `f` at lightness `l`, or it is the extreme of that side (white or
+  black).
+* `x` is the only change. It is the override of the ink channel of slot `fg` in the shown mode
+  (`setInk`).
+-/
 theorem fixOn_fixed (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f b : Rgb) (target : Float) (r' : ThemeRecipe) (l : Float) (flipped : Bool)
     (h : r.fixOn sp fg inkBg f b target = .fixed r' l flipped) :
@@ -209,8 +224,8 @@ private theorem keeps_pins_of_setInk (r : ThemeRecipe) (sp : ThemeSpec) (fg : Th
     exact this
   · rintro rfl; simp [hp] at hpin
 
-/-- A `fixOn` that moved an ink leaves the pins, and every override of every pinned slot in both
-modes, as they were. -/
+/-- A `fixOn` that moved an ink does not change the pins. It does not change the overrides of the
+pinned slots in the two modes. -/
 theorem fixOn_keeps_pins (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f b : Rgb) (target : Float) (r' : ThemeRecipe) (l : Float) (flipped : Bool)
     (h : r.fixOn sp fg inkBg f b target = .fixed r' l flipped) :
@@ -223,7 +238,7 @@ theorem fixOn_keeps_pins (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (in
   obtain ⟨x, _, _, _, rfl⟩ := fixOn_fixed _ _ _ _ _ _ _ _ _ _ h
   exact keeps_pins_of_setInk _ _ _ _ _ hp
 
-/-- Fix all never moves a pinned slot: on a pin `fixJointOn` answers `pinned`, with no recipe. -/
+/-- Fix all never moves a pinned slot. On a pin, `fixJointOn` answers `pinned`, with no recipe. -/
 theorem fixJointOn_pinned (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f : Rgb) (surfaces : Array (Rgb × Float)) (h : r.isPinned fg = true) :
     r.fixJointOn sp fg inkBg f surfaces = .pinned := by
@@ -243,10 +258,15 @@ private theorem foldl_pick {β : Type} (g : Option β → β → Option β)
     · rw [h] at hy'; exact hi y' hy'
     · rw [h] at hy'; cases hy'; exact hl e List.mem_cons_self
 
-/-- When `fixJointOn` reports that it moved the ink `f` (`fixed r' l flipped`), the new 8-bit
-colour `x` contrasts with every surface asked for at least that surface's target (on the rounded
-colour); has the hue and chroma of `f` at lightness `l`, or is white or black; and is the only
-change, as the shown mode's override of slot `fg`'s ink channel (`setInk`). -/
+/-- Let `fixJointOn` report that it moved the ink `f` (`fixed r' l flipped`). Then there is a new
+8-bit color `x` with these properties:
+
+* On each requested surface, the contrast of `x` is at least the target of that surface (on the
+  rounded color).
+* `x` has the hue and chroma of `f` at lightness `l`, or it is white or black.
+* `x` is the only change. It is the override of the ink channel of slot `fg` in the shown mode
+  (`setInk`).
+-/
 theorem fixJointOn_fixed (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f : Rgb) (surfaces : Array (Rgb × Float)) (r' : ThemeRecipe) (l : Float) (flipped : Bool)
     (h : r.fixJointOn sp fg inkBg f surfaces = .fixed r' l flipped) :
@@ -293,8 +313,8 @@ theorem fixJointOn_fixed (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (in
           · simp at hd
         · simp at h
 
-/-- A `fixJointOn` that moved an ink leaves the pins, and every override of every pinned slot in
-both modes, as they were. -/
+/-- A `fixJointOn` that moved an ink does not change the pins. It does not change the overrides of
+the pinned slots in the two modes. -/
 theorem fixJointOn_keeps_pins (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool)
     (f : Rgb) (surfaces : Array (Rgb × Float)) (r' : ThemeRecipe) (l : Float) (flipped : Bool)
     (h : r.fixJointOn sp fg inkBg f surfaces = .fixed r' l flipped) :

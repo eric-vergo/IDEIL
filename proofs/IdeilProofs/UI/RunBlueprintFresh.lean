@@ -7,19 +7,22 @@ import Ideil.UI.RunBlueprintFresh
 /-!
 # The script string escaper
 
-Properties of `Ideil.UI.RunBlueprintFresh.jsStr`, which writes a JavaScript string literal for the
-scripts IDEiL runs in a blueprint page (the freshness banner): whatever the text, the literal
-holds no line break and no `<` (so it can close neither the line nor a `<script>` element), it
-ends exactly at its last character (so the text cannot end the string early and continue as
-code), and JavaScript reads its value back as the text.
+These are properties of `Ideil.UI.RunBlueprintFresh.jsStr`. This function writes a JavaScript
+string literal for the scripts that IDEiL runs in a blueprint page (the freshness banner). For each
+text, the literal has these properties:
 
-`jsLit` is the reading of a literal's body by ECMAScript's rules, for the escapes `jsStr` writes
-(`\"`, `\\`, `\n`, `\r`, `<`); it refuses any other escape and an unescaped line break.
+* It holds no line break and no `<`. Thus it cannot close the line or a `<script>` element.
+* It stops exactly at its last character. Thus the text cannot stop the string early and continue
+  as code.
+* JavaScript reads its value back as the text.
+
+`jsLit` reads the body of a literal by the rules of ECMAScript, for the escapes that `jsStr` writes
+(`\"`, `\\`, `\n`, `\r`, `<`). It refuses all other escapes and an unescaped line break.
 
 ## Main statements
 
-* `IdeilProofs.UI.RunBlueprintFresh.jsStr_reads_back`: the literal's body is read as the text,
-  ending at the literal's last character.
+* `IdeilProofs.UI.RunBlueprintFresh.jsStr_reads_back`: the body of the literal is read as the
+  text, and the read stops at the last character of the literal.
 * `IdeilProofs.UI.RunBlueprintFresh.jsStr_no_break`: the literal holds no CR, LF or `<`.
 -/
 
@@ -102,8 +105,8 @@ private theorem esc_safe (c : Char) : '\r' ∉ esc c ∧ '\n' ∉ esc c ∧ '<' 
   unfold esc
   split <;> simp_all [eq_comm]
 
-/-- `jsStr s` is `"` followed by a body that JavaScript reads as exactly `s`, closed by the
-literal's last character: nothing of `s` can end the string early. -/
+/-- `jsStr s` is `"` followed by a body that JavaScript reads as exactly `s`. The last character
+of the literal closes it. Thus no part of `s` can stop the string early. -/
 theorem jsStr_reads_back (s : String) :
     ∃ body, (jsStr s).toList = '"' :: body ∧ jsLit body = some (s.toList, []) := by
   refine ⟨s.toList.flatMap esc ++ ['"'], ?_, jsLit_body _⟩
