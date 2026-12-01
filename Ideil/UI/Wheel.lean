@@ -183,7 +183,7 @@ structure Item where
   score : Nat := 0
 deriving BEq, Repr, Inhabited
 
-/-- A size is an integer number of steps (the `_isAlmostInt` of VS Code: inside 0.01). -/
+/-- True if a size is an integer number of steps (the `_isAlmostInt` of VS Code: inside 0.01). -/
 def whole (a : Nat) : Bool := a % 100 == 0
 
 /-- The `_computeScore` of VS Code, in quarters:
@@ -195,9 +195,9 @@ def whole (a : Nat) : Bool := a % 100 == 0
 
 There is one deviation: the multiple rule counts only between two events of whole steps (the deltas
 of a wheel are whole). VS Code only picks smooth or immediate scroll by the verdict. Here it picks
-the distance (a step is 50 points or 10). With the rule as written, a trackpad delta of a multiple
-of 10 points after a small one will count as a wheel (3.0 steps after 0.1). So will a small one
-after it (0.9 after 1.0). It will move five times too far. -/
+the distance (a step is 50 points or 10). A trackpad delta can be a multiple of 10 points after a
+small one (3.0 steps after 0.1). With the rule as written, such a delta will count as a wheel. So
+will a small one after it (0.9 after 1.0). It will move five times too far. -/
 def scoreOf (it : Item) (prev? : Option Item) : Nat :=
   if it.x > 0 && it.y > 0 then 4 else
   let s := 2 + (if whole it.x && whole it.y then 0 else 1)
@@ -217,8 +217,8 @@ def weighted : List Item → Nat → Nat
   | [i], k => i.score * (16 / 2 ^ k)
   | i :: rest, k => i.score * (16 / 2 ^ (k + 1)) + weighted rest (k + 1)
 
-/-- A physical wheel: the weighted score is at most ½ (8 sixteenths × 4 quarters = 32). With no
-events yet, it is not physical, as in VS Code. -/
+/-- True if the events come from a physical wheel: the weighted score is at most ½ (8 sixteenths × 4
+quarters = 32). With no events yet, it is false, as in VS Code. -/
 def isPhysical (ring : List Item) : Bool :=
   !ring.isEmpty && weighted ring 0 ≤ 32
 
@@ -252,7 +252,7 @@ remainder carried for the surface and axis that took the last event. -/
 structure WheelState where
   /-- The last events, newest first (at most `Wheel.ringSize`). -/
   ring : List Wheel.Item := []
-  /-- The last event came from a physical wheel (`Wheel.isPhysical` after it). -/
+  /-- True if the last event came from a physical wheel (`Wheel.isPhysical` after it). -/
   physical : Bool := true
   /-- The remainder in wheel units (signed: + is down or right). -/
   acc : Int := 0
@@ -262,7 +262,7 @@ deriving Repr, Inhabited
 
 namespace WheelState
 
-/-- `m` is a wheel event. -/
+/-- True if `m` is a wheel event. -/
 def isWheel (m : Mouse) : Bool :=
   m.kind == .wheelUp || m.kind == .wheelDown || m.kind == .wheelLeft || m.kind == .wheelRight
 

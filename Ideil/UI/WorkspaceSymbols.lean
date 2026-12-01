@@ -41,7 +41,8 @@ structure WsRequest where
   root : System.FilePath
   /-- The query as typed (without quick open's `#`). -/
   query : String
-  /-- The first request after the picker opened. The index examines the built modules again. -/
+  /-- True if this is the first request after the picker opened. Then the index examines the built
+  modules again. -/
   refresh : Bool := false
   /-- The open documents whose outline replaces the declarations of their file in the index. -/
   live : Array WsLive := #[]
@@ -64,9 +65,9 @@ structure WsRow where
   /-- The column of the name: UTF-16 code units when `utf16` (the `.ilean` files, the server),
   otherwise codepoints (a live outline). -/
   col : Nat
-  /-- `col` counts UTF-16 code units. -/
+  /-- True if `col` counts UTF-16 code units. -/
   utf16 : Bool := true
-  /-- Opened read-only (a package's or the toolchain's file). -/
+  /-- True if the file is opened read-only (a file of a package or of the toolchain). -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 

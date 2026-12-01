@@ -71,7 +71,8 @@ from the project and its dependencies.
 
 ## References
 
-* `docs/SECURITY.md` S-5, S-6; `docs/design/site-server.md`.
+* `docs/SECURITY.md` S-5, S-6;
+* `docs/design/site-server.md`.
 -/
 
 namespace Ideil.UI
@@ -121,7 +122,7 @@ def openWindowMs : Nat := 10000
 /-- A press in the page at `now`. -/
 def press (g : WebGate) (now : Nat) : WebGate := { g with pressAt? := some now }
 
-/-- An unused press is at most `pressWindowMs` before `now` (and not after it). -/
+/-- True if an unused press is at most `pressWindowMs` before `now` (and not after it). -/
 def recent (g : WebGate) (now : Nat) : Bool :=
   match g.pressAt? with
   | some t => t ≤ now && now ≤ t + pressWindowMs
@@ -153,8 +154,9 @@ def admit (g : WebGate) (a : WebAct) (now : Nat) : WebVerdict × WebGate :=
 as the user's). It is only counted. -/
 def blocked (g : WebGate) : WebGate := { g with refused := g.refused + 1 }
 
-/-- The URL of a `jump` event comes from the page (a `lean:` or `ideil:` link), not from a native
-button. That button is the `Lean` of the detached window, which sends the own address of the page.
+/-- True if the URL of a `jump` event comes from the page (a `lean:` or `ideil:` link), not from a
+native button. That button is the `Lean` of the detached window, which sends the own address of the
+page.
 -/
 def pageLink (url : String) : Bool :=
   let u := url.toLower
@@ -166,7 +168,7 @@ namespace WebLocation
 
 open Ideil.Core.Path (withSlash)
 
-/-- A character that a decoded location never shows:
+/-- True if `c` is a character that a decoded location never shows:
 
 * a control character (C0, DEL, C1);
 * a character that the editor and each name mark (`Ideil.Core.Invisible.isFlagged`).
@@ -182,8 +184,9 @@ def unsafeChar (c : Char) : Bool :=
   let n := c.toNat
   n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || Ideil.Core.Invisible.isFlagged c
 
-/-- A byte whose escape stays as it is in a decoded location: `/`, `?`, `#` and `%`. A decode of
-these will make the text name another page (the address bars of browsers also keep them). -/
+/-- True if `b` is a byte whose escape stays as it is in a decoded location: `/`, `?`, `#` and `%`.
+A decode of these will make the text name another page (the address bars of browsers also keep
+them). -/
 def keptByte (b : Nat) : Bool := b == 0x2F || b == 0x3F || b == 0x23 || b == 0x25
 
 /-- `cs` cut into chunks: the runs to decode (`false`, in order) and, between them, the escapes of
@@ -261,8 +264,9 @@ def under? (url b : String) : Option String :=
   let b := withSlash b
   if (url ++ "/").startsWith b then some (url.drop b.length).toString else none
 
-/-- `rest` (an address below the base of the documentation server) is a page of book `id`. Its path
-starts with `<id>/`, and no part of the path is, or decodes to, `.` or `..`. -/
+/-- True if `rest` (an address below the base of the documentation server) is a page of book `id`.
+This is true when its path starts with `<id>/` and no part of the path is, or decodes to, `.` or
+`..`. -/
 def inBook (rest id : String) : Bool :=
   let path := ((rest.splitOn "#").headD "").splitOn "?" |>.headD ""
   let parts := path.splitOn "/"
@@ -283,7 +287,7 @@ def of (url : String) (docs? : Option String) (books : List String) (sites : Lis
   | some rest => if books.any (inBook rest) then .book else .ownSite
   | none => if sites.any fun b => (under? url b).isSome then .ownSite else .elsewhere
 
-/-- A link of a page from `src` can act:
+/-- True if a link of a page from `src` can act. These links can act:
 
 * `lean:scratch/` (`scratch`, which puts code where the next Run runs it) only from a bundled book;
 * `lean:decl`, `lean:source` and `ideil:source` (which open a file in the editor) from any own page
@@ -317,7 +321,7 @@ def schemeOf (url : String) : String :=
       s.toLower else ""
   | _ => ""
 
-/-- `url` is an http or https address. -/
+/-- True if `url` is an http or https address. -/
 def isHttp (url : String) : Bool := schemeOf url == "http" || schemeOf url == "https"
 
 /-- The origin of an http(s) `url` (`scheme://host:port`, lower-case, the default port filled
@@ -333,8 +337,8 @@ def origin? (url : String) : Option String :=
     | _ => (hostPort, if sch == "https" then "443" else "80")
   some s!"{sch}://{host.toLower}:{port}"
 
-/-- IDEiL can open `url` outside the page (the browser, the mail application): http, https and
-mailto only. -/
+/-- True if IDEiL can open `url` outside the page (the browser, the mail application): http, https
+and mailto only. -/
 def outsideOk (url : String) : Bool := isHttp url || schemeOf url == "mailto"
 
 /-- What IDEiL does with address `url` that a page of tab `page` asked to open outside its own
@@ -348,8 +352,8 @@ def verdict (url page : String) : WebSchemeVerdict :=
   | some o => if origin? page == some o then .inTab else .outside
   | none => if outsideOk url then .outside else .refuse
 
-/-- A page of tab `page` can navigate itself to `url` (the native side reports it, and lets it
-continue). These are permitted:
+/-- True if a page of tab `page` can navigate itself to `url` (the native side reports it, and lets
+it continue). These are permitted:
 
 * http and https (another origin never gets here, because it is reported as a link elsewhere);
 * `about:` (the empty and error pages);

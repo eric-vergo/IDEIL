@@ -60,7 +60,7 @@ def actionLabel : Command → String
   | .newFile => "New File"
   | c => c.title
 
-/-- A row can be selected (an action or a recent entry). -/
+/-- True if a row can be selected (an action or a recent entry). -/
 def selectable : Row → Bool
   | .action _ | .project _ | .file _ => true
   | _ => false
@@ -188,18 +188,19 @@ def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
     some (((rs.extract 0 j).filter selectable).size)
   | none => none
 
-/-- The cell is on a row's text (the row width from `cols`). -/
+/-- True if the cell is on the text of a row (the row width from `cols`). -/
 def onRow (l : Layout) (col : Nat) : Bool :=
   let (x0, w) := cols (area l)
   x0 ≤ col && col < x0 + w
 
-/-- The cell is the `×` of a recent row. -/
+/-- True if the cell is the `×` of a recent row. -/
 def onClose (s : State) (l : Layout) (col row : Nat) : Bool :=
   col == closeCol (area l) && (match (rowAt s l row).bind ((items s)[·]?) with
     | some (.project _) | some (.file _) => true
     | _ => false)
 
-/-- A click target (the pointing hand of the GUI): a row that can be selected, or its `×`. -/
+/-- True if the cell is a click target (the pointing hand of the GUI): a row that can be selected,
+or its `×`. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   if s.cur.kind != .welcome || s.overlay.isSome then false else
   let l := layout s
