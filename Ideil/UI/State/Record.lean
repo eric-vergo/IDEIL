@@ -479,7 +479,7 @@ structure State where
   splitDropHover : Bool := false
   -- Recovery copies and quitting without the save prompt (`Ideil/UI/RunBackup.lean`)
   /-- True if recovery copies are kept at all (a recovery folder is named, `IDEIL_RECOVERY` not
-  `off`): a start and an Open Folder restore the root's copies. -/
+  `off`). Then a start and an Open Folder restore the root's copies. -/
   recoveryOn : Bool := false
   /-- Recovery copies can be written now. This is true when `recoveryOn` is set, the folder was
   writable at the start, and the last copy write succeeded. The shell keeps it current. A quit then

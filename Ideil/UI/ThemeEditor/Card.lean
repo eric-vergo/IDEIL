@@ -103,9 +103,14 @@ def cardRows (sel : Selection) : Array (Array CardAct) :=
   | .seed _ => #[#[.colour, .close]]
   | .slot .. => #[#[.colour, .reset, .pin], #[.link, .source, .fix]]
 
-/-- The controls at the foot of the card. Each control is a tuple: the row from the last row of the
-card (0 is the last), the column in the card, the width in cells, and the action. The text of the
-rows is `cardKeys`. The controls are its parts, separated by ` · `. -/
+/-- The controls at the foot of the card. Each control is a tuple of four parts:
+
+* the row from the last row of the card (0 is the last)
+* the column in the card
+* the width in cells
+* the action.
+
+The text of the rows is `cardKeys`. The controls are its parts, separated by ` · `. -/
 def cardActions (sel : Selection) : Array (Nat × Nat × Nat × CardAct) := Id.run do
   let rs := cardRows sel
   let mut out := #[]

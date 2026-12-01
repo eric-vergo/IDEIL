@@ -337,7 +337,7 @@ structure DocMember where
   (`sendHidden`). -/
   uid : Nat := 0
   /-- True if the project's settings are no longer the ones the engine was created for
-  (`settingsToken`): a new engine takes its place when its tab is shown. -/
+  (`settingsToken`). Then a new engine takes its place when its tab is shown. -/
   stale : Bool := false
   /-- A note of the status of the engine, read when its tab was not the followed tab
   (`Engine.EngineStatus.note?` is given one time). It shows when the tab becomes the followed tab.
