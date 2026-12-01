@@ -8,97 +8,104 @@ import Ideil.Engine.Types
 /-!
 # Worker protocol
 
-The wire format between the supervised engine and its worker process.
-`ideil-engine --serve` (`Ideil.Engine.Worker`) runs the embedded engine in a child process;
-`Ideil.Engine.Supervised` drives it. One JSON object per line (`Json.compress` never emits a
-newline) over `Ideil.Rt.IO` pipes:
+The wire format between the supervised engine and its worker process. `ideil-engine --serve`
+(`Ideil.Engine.Worker`) runs the embedded engine in a child process, and `Ideil.Engine.Supervised`
+drives it. There is one JSON object on each line (`Json.compress` never writes a newline), over
+`Ideil.Rt.IO` pipes:
 
-* parent → child `{"id":n,"req":<Req>}`;
-* child → parent `{"id":n,"resp":<Resp>}` and unsolicited `{"notify":<Notify>}`.
+* from parent to child: `{"id":n,"req":<Req>}`;
+* from child to parent: `{"id":n,"resp":<Resp>}`, and `{"notify":<Notify>}`, which the parent did
+  not ask for.
 
 ## Main definitions
 
-* `Req`, `Resp`, `Notify`: the requests, their answers and the worker's unsolicited pushes.
-* `ReqMsg`, `Msg`: one line in each direction; `encodeLine`, `decodeLine`.
+* `Req`, `Resp`, `Notify`: the requests, their answers, and the pushes of the worker that the parent
+  did not ask for.
+* `ReqMsg`, `Msg`: one line in each direction, with `encodeLine` and `decodeLine`.
 * `WireTokens`: semantic tokens flattened to numbers.
-* `importKey`: the import header with comments and layout dropped, which decides when the
-  supervised engine replaces its worker.
+* `importKey`: the import header with comments and layout dropped. It decides when the supervised
+  engine replaces its worker.
 
 ## Implementation notes
 
-Every `Engine` field is one `Req` constructor answered by one `Resp` constructor: a new field
-adds one of each, one case in `Worker.query` (or `Worker.serve` for a mutation) and one line in
-`Supervised`. `Req.autoBlueprint` is the one request that is not an `Engine` field: the worker
-answers it through the handler its caller passes to `Worker.serve` (`EngineMain`), since the
-extractor sits in the Project layer, and `Ideil.Project.AutoBlueprint` sends it to a worker it
-starts for that request alone. `status` and `diagnostics` are not requested: the worker pushes them
-(`Notify.status`, `Notify.diagnostics`) and the parent mirrors them in refs, so they stay
-non-blocking.
+Each `Engine` field is one `Req` constructor, answered by one `Resp` constructor. A new field adds
+one of each, one case in `Worker.query` (or `Worker.serve` for a mutation), and one line in
+`Supervised`.
 
-`seq` in the notifications is the number of mutations (`openDoc`, `update`) the worker had
-applied when it read the state; the parent drops pushes older than its last
-mutation, so a stale `busy = false` never overwrites the `busy = true` it set on `update`.
+`Req.autoBlueprint` is the one request that is not an `Engine` field. The worker answers it through
+the handler that its caller gives to `Worker.serve` (`EngineMain`), because the extractor is in the
+Project layer. `Ideil.Project.AutoBlueprint` sends it to a worker that it starts for that request
+only.
 
-The JSON of `Req`, `Resp` and `Notify` is the derived `ToJson` / `FromJson`, so renaming a
-constructor or a parameter changes the wire format.
+`status` and `diagnostics` are not requested. The worker pushes them (`Notify.status`,
+`Notify.diagnostics`), and the parent keeps copies of them in refs. Thus, they do not block.
+
+`seq` in the notifications is the number of mutations (`openDoc`, `update`) that the worker applied
+when it read the state. The parent drops pushes that are older than its last mutation. Thus, an old
+`busy = false` never writes over the `busy = true` that the parent set on `update`.
+
+The JSON of `Req`, `Resp` and `Notify` is the derived `ToJson` and `FromJson`. Thus, a new name for
+a constructor or a parameter changes the wire format.
 -/
 
 namespace Ideil.Engine.Protocol
 
 open Lean
 
-/-- A request from the supervised engine to its worker: one constructor per `Engine` field
-except `status` and `diagnostics` (pushed as `Notify`) and `restart` (the supervised engine
-restarts by replacing the worker: an imported environment is never freed inside a process). The
-worker runs the mutations `openDoc` and `update` in order on its reader thread and answers
-`Resp.unit`; `shutdown` is answered, then ends the worker; every other request is a query, run
-on a thread of its own. -/
+/-- A request from the supervised engine to its worker. There is one constructor for each `Engine`
+field, except `status` and `diagnostics` (pushed as `Notify`) and `restart`. (The supervised engine
+restarts with a new worker, because a process never frees an imported environment.)
+
+* The worker runs the mutations `openDoc` and `update` in order on its reader thread, and answers
+  `Resp.unit`.
+* The worker answers `shutdown`, and then ends.
+* Each other request is a query, which runs on its own thread. -/
 inductive Req where
-  /-- `Engine.openDoc`; answered by `Resp.unit`. -/
+  /-- `Engine.openDoc`. The answer is `Resp.unit`. -/
   | openDoc (path : System.FilePath) (text : String)
-  /-- `Engine.update`; answered by `Resp.unit`. -/
+  /-- `Engine.update`. The answer is `Resp.unit`. -/
   | update (version : Nat) (text : String)
-  /-- `Engine.goalsAt`; answered by `Resp.goals`. -/
+  /-- `Engine.goalsAt`. The answer is `Resp.goals`. -/
   | goalsAt (pos : Pos)
-  /-- `Engine.waitIdle`; answered by `Resp.bool`. -/
+  /-- `Engine.waitIdle`. The answer is `Resp.bool`. -/
   | waitIdle (timeoutMs : Nat)
-  /-- Shut the worker's engine down and exit with code 0, after answering `Resp.unit`. -/
+  /-- Shuts down the engine of the worker, and exits with code 0 after the answer `Resp.unit`. -/
   | shutdown
-  /-- `Engine.hoverAt`; answered by `Resp.hover`. -/
+  /-- `Engine.hoverAt`. The answer is `Resp.hover`. -/
   | hoverAt (pos : Pos)
-  /-- `Engine.definitionAt`; answered by `Resp.locations`. -/
+  /-- `Engine.definitionAt`. The answer is `Resp.locations`. -/
   | definitionAt (pos : Pos)
-  /-- `Engine.completionsAt`; answered by `Resp.completions`. -/
+  /-- `Engine.completionsAt`. The answer is `Resp.completions`. -/
   | completionsAt (pos : Pos) (maxItems resolveTop : Nat)
-  /-- `Engine.semanticTokens`; answered by `Resp.tokens`. -/
+  /-- `Engine.semanticTokens`. The answer is `Resp.tokens`. -/
   | semanticTokens
-  /-- `Engine.symbols`; answered by `Resp.symbols`. -/
+  /-- `Engine.symbols`. The answer is `Resp.symbols`. -/
   | symbols
-  /-- `Engine.referencesAt`; answered by `Resp.ranges`. -/
+  /-- `Engine.referencesAt`. The answer is `Resp.ranges`. -/
   | referencesAt (pos : Pos)
-  /-- `Engine.renameAt`; answered by `Resp.edits`. -/
+  /-- `Engine.renameAt`. The answer is `Resp.edits`. -/
   | renameAt (pos : Pos) (newName : String)
-  /-- `Engine.goalsStructuredAt … (spans := spans)`; answered by `Resp.structured`. -/
+  /-- `Engine.goalsStructuredAt … (spans := spans)`. The answer is `Resp.structured`. -/
   | goalsStructuredAt (pos : Pos) (width : Nat) (spans : Bool)
-  /-- `Engine.declStatus`; answered by `Resp.declStatus`. -/
+  /-- `Engine.declStatus`. The answer is `Resp.declStatus`. -/
   | declStatus
-  /-- `Engine.auditDecls`; answered by `Resp.audit`. -/
+  /-- `Engine.auditDecls`. The answer is `Resp.audit`. -/
   | auditDecls
-  /-- `Engine.verify`; answered by `Resp.verdict`. -/
+  /-- `Engine.verify`. The answer is `Resp.verdict`. -/
   | verify (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
-  /-- `Engine.hoverGoalTerm`; answered by `Resp.goalHover`. -/
+  /-- `Engine.hoverGoalTerm`. The answer is `Resp.goalHover`. -/
   | hoverGoalTerm (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col width : Nat)
-  /-- `Engine.codeActionsAt`; answered by `Resp.codeActions`. -/
+  /-- `Engine.codeActionsAt`. The answer is `Resp.codeActions`. -/
   | codeActionsAt (range : Range)
-  /-- `Engine.evalScratch`; answered by `Resp.scratch`. -/
+  /-- `Engine.evalScratch`. The answer is `Resp.scratch`. -/
   | evalScratch (text : String)
-  /-- `Engine.inputs`; answered by `Resp.inputs`. -/
+  /-- `Engine.inputs`. The answer is `Resp.inputs`. -/
   | inputs
-  /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`),
-  sent to a worker started for it alone. Imports `modules` (running their initialisers), reads
-  their declarations, with `own` the project's modules (edges and ownership), and writes the
-  result to `out`; `compat` adds the research experiment's view. Answered by
-  `Resp.autoBlueprint`, or `Resp.error` by a worker that cannot extract. -/
+  /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`), sent
+  to a worker started for it only. The worker imports `modules` (which runs their initializers) and
+  reads their declarations, with `own` as the modules of the project (for edges and ownership). It
+  writes the result to `out`. `compat` adds the view of the research experiment. The answer is
+  `Resp.autoBlueprint`, or `Resp.error` from a worker that cannot do the extraction. -/
   | autoBlueprint (modules own : Array Lean.Name) (out : System.FilePath) (compat : Bool)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
@@ -120,7 +127,8 @@ structure WireTokens where
 def tokenKinds : Array TokenKind :=
   #[.keyword, .variable, .property, .function, .sorryLike, .other]
 
-/-- `k`'s number on the wire (its index in `tokenKinds`; `other`'s for a kind not listed). -/
+/-- The number of `k` on the wire (its index in `tokenKinds`, or the index of `other` for a kind
+that is not listed). -/
 def TokenKind.idx (k : TokenKind) : Nat := (tokenKinds.idxOf? k).getD (tokenKinds.size - 1)
 
 /-- `t` flattened for the wire. -/
@@ -129,7 +137,7 @@ def WireTokens.ofTokens (t : Tokens) : WireTokens :=
       a.push k.line |>.push k.col |>.push k.len |>.push (TokenKind.idx k.kind)
     version := t.version, coveredThroughLine := t.coveredThroughLine, complete := t.complete }
 
-/-- The tokens back from the wire; an unknown kind number reads as `other`. -/
+/-- The tokens back from the wire. An unknown kind number reads as `other`. -/
 def WireTokens.toTokens (w : WireTokens) : Tokens := Id.run do
   let mut ts : Array Token := Array.mkEmpty (w.data.size / 4)
   for i in [0:w.data.size / 4] do
@@ -179,20 +187,22 @@ inductive Resp where
   | scratch (ds : Array Diagnostic)
   /-- `inputs`' answer. -/
   | inputs (i : InputsState)
-  /-- `Req.autoBlueprint`'s answer: the result is in the request's file; the counts and timings
-  (ms) of the extraction. -/
+  /-- The answer to `Req.autoBlueprint`. The result is in the file of the request. The answer has
+  the counts and timings (ms) of the extraction. -/
   | autoBlueprint (modules declarations importMs extractMs : Nat)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
-/-- A push from the worker, not asked for. `seq` is the number of mutations the worker had
-applied when it read the state. -/
+/-- A push from the worker that the parent did not ask for. `seq` is the number of mutations that
+the worker applied when it read the state. -/
 inductive Notify where
-  /-- Whenever `busy`/`progressLine`/`lastError` (or `seq`) change; polled every 50 ms. -/
+  /-- Sent when `busy`, `progressLine` or `lastError` (or `seq`) changes. The worker polls them
+  every 50 ms. -/
   | status (seq : Nat) (s : EngineStatus)
-  /-- Whenever the diagnostics (or `seq`) change; at most 10/s while busy. -/
+  /-- Sent when the diagnostics (or `seq`) change. When the worker is busy, it sends at most 10 each
+  second. -/
   | diagnostics (seq : Nat) (ds : Array Diagnostic)
-  /-- The worker's first line, sent once its engine exists: it is up and responding, with its
-  process id. -/
+  /-- The first line of the worker, sent after its engine exists. It tells that the worker is up and
+  answers, with its process id. -/
   | hello (pid : Nat)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
@@ -239,7 +249,7 @@ private partial def skipBlock (depth : Nat) : List Char → List Char × Bool
   | _ :: rest => skipBlock depth rest
   | [] => ([], false)
 
-/-- Drops whitespace and comments; also says whether a newline was crossed. -/
+/-- Drops whitespace and comments. It also tells if a newline was crossed. -/
 private partial def skipWsComments (s : List Char) (nl : Bool := false) : List Char × Bool :=
   match s with
   | '-' :: '-' :: rest => skipWsComments (rest.dropWhile (· != '\n')) nl
@@ -269,9 +279,9 @@ private partial def importWords (s : List Char) (afterImport : Bool) (acc : Arra
   else if afterImport then importWords rest true (acc.push ws)
   else acc
 
-/-- The header's words (`module`, `public import A.B`, …) with comments and layout dropped:
-two texts with the same key import the same modules. Module names are taken from the rest
-of each `import` line; the key ends at the first other token. -/
+/-- The words of the header (`module`, `public import A.B`, …) with comments and layout dropped. Two
+texts with the same key import the same modules. The module names come from the rest of each
+`import` line. The key ends at the first other token. -/
 def importKey (text : String) : String :=
   " ".intercalate (importWords text.toList false #[]).toList
 

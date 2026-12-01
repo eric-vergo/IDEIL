@@ -11,40 +11,43 @@ import Ideil.Rt.TestHooks
 /-!
 # Engine worker
 
-The worker process of the supervised engine (`ideil-engine --serve`): it runs the embedded engine
-in its own process so that the parent (`Ideil.Engine.Supervised`) can reclaim its memory by
-ending it, since imported environments are never freed inside a process.
+The worker process of the supervised engine (`ideil-engine --serve`). It runs the embedded engine in
+its own process. Thus, the parent (`Ideil.Engine.Supervised`) can get its memory back when it ends
+the worker, because a process never frees imported environments.
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
                          [--src-root R]* [--interp] [--goal-timeout MS]
 
-`--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options`
-(the project's plugin libraries and its lakefile's `leanOptions`), which Lean's own file worker
-gives its import and its elaboration.
+`--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options` (the
+plugin libraries of the project and the `leanOptions` of its lakefile). The own file worker of Lean
+gives these to its import and to its elaboration.
 
-Requests arrive on fd 0, one `ReqMsg` per line (`Ideil.Engine.Protocol`). Mutations
-(`openDoc`, `update`) run inline on the reader thread, in order; queries run in
-dedicated tasks, so a slow `goalsAt` never blocks an `update`. Every line to fd 1 is written
-under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when they change
-(every 50 ms; diagnostics at most 10/s while busy), and the same push runs, forced, right
-before each response: a `waitIdle` answer therefore always follows the final diagnostics.
+Requests come in on fd 0, one `ReqMsg` on each line (`Ideil.Engine.Protocol`). Mutations (`openDoc`,
+`update`) run inline on the reader thread, in order. Queries run in dedicated tasks, so a slow
+`goalsAt` never blocks an `update`. Each line to fd 1 is written under one mutex.
 
-EOF on stdin (the parent died), a failed write to stdout and `shutdown` end the process with
-exit code 0. Two faults let the tests produce failures on demand, in the engine program's test
-build only (`ideil-engine-hooks`; the `fault` hook of `Ideil.Rt.TestHooks`, which the product
-does not read): `worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash), and
-`worker-hang-hello` sleeps the `faultHangMs` hook's time (default 60 000 ms) before it starts and
-says `hello` (a worker frozen, as by a macOS permission prompt).
+A poller pushes `Notify.status` and `Notify.diagnostics` when they change (every 50 ms, and
+diagnostics at most 10 each second when busy). The same push also runs, forced, directly before each
+response. Thus, a `waitIdle` answer always comes after the final diagnostics.
+
+EOF on stdin (the parent stopped), a failed write to stdout, and `shutdown` end the process with
+exit code 0. Two faults let the tests cause failures when they ask for them, in the test build of
+the engine program only (`ideil-engine-hooks`, the `fault` hook of `Ideil.Rt.TestHooks`, which the
+product does not read):
+
+* `worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash);
+* `worker-hang-hello` sleeps for the time of the `faultHangMs` hook (default 60 000 ms) before it
+  starts and says `hello` (a frozen worker, as with a permission prompt of macOS).
 
 ## Implementation notes
 
-Process exit and the pid come from the caller (`EngineMain`), which keeps this module free of
-the toolchain's process API.
+The process exit and the pid come from the caller (`EngineMain`). Thus, this module does not use the
+process API of the toolchain.
 
 ## References
 
-* `docs/design/engine-worker.md`: why imported environments are never freed in-process.
-* `docs/PURITY.md`: which modules may use the toolchain's process API.
+* `docs/design/engine-worker.md`: why a process never frees imported environments.
+* `docs/PURITY.md`: which modules can use the process API of the toolchain.
 -/
 
 namespace Ideil.Engine.Worker
@@ -55,23 +58,23 @@ open Ideil.Engine.Protocol Ideil.Rt.IO
 structure Args where
   /-- The `.olean` search path (`--search-path`, repeatable). -/
   searchPath : Array System.FilePath := #[]
-  /-- Shared libraries to load before elaborating (`--dynlib`, repeatable). -/
+  /-- The shared libraries to load before the elaboration (`--dynlib`, repeatable). -/
   dynlibs : Array System.FilePath := #[]
-  /-- Plugin libraries the import loads (`--plugin`, repeatable; Lake's `plugins`). -/
+  /-- The plugin libraries that the import loads (`--plugin`, repeatable, the `plugins` of Lake). -/
   plugins : Array System.FilePath := #[]
-  /-- The project's options as Lake's JSON object (`--options`; Lake's `options`), `{}` for
-  none. -/
+  /-- The options of the project, as the JSON object of Lake (`--options`, the `options` of Lake).
+  It is `{}` for none. -/
   options : String := "{}"
-  /-- Source roots for go to definition (`--src-root`, repeatable; `Ideil.Engine.SrcPath`). -/
+  /-- The source roots for go to definition (`--src-root`, repeatable, `Ideil.Engine.SrcPath`). -/
   srcRoots : Array System.FilePath := #[]
-  /-- Turn on the `#eval` display through IDEiL's IR interpreter (`--interp`,
+  /-- Turns on the `#eval` display through the IR interpreter of IDEiL (`--interp`,
   `Embedded.interpDisplay`). -/
   interp : Bool := false
   /-- The embedded engine's goal timeout, in ms (`--goal-timeout`). -/
   goalTimeoutMs : Nat := 5000
   deriving Inhabited
 
-/-- `a` updated by the worker arguments; an error names the first bad one. -/
+/-- `a` updated by the worker arguments. An error names the first argument that is not correct. -/
 def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--search-path" :: p :: rest => parseArgs { a with searchPath := a.searchPath.push p } rest
@@ -117,22 +120,23 @@ structure Out where
 
 /-! ### Messages that fit a line
 
-The parent reads each line with a cap (`Ideil.Rt.IO.maxLineBytes`, 16 MiB) and drops a line cut
-there, so every message text the worker sends is cut first: a diagnostics push or a scratch answer
-always reaches the parent, with each cut message saying how much of it is not shown. -/
+The parent reads each line with a limit (`Ideil.Rt.IO.maxLineBytes`, 16 MiB), and drops a line that
+is cut there. Thus, the worker first cuts each message text that it sends. A diagnostics push or a
+scratch answer always gets to the parent, and each cut message tells how much of it is not shown. -/
 
 /-- The most UTF-8 bytes of one message's text that are sent whole. -/
 def msgMaxBytes : Nat := 256 * 1024
 
-/-- The most UTF-8 bytes of message text one push or answer sends in all (JSON escaping can make a
-byte six, so this stays well below the line cap); past it each message keeps `msgTailBytes`. -/
+/-- The maximum number of UTF-8 bytes of message text that one push or answer sends in total. JSON
+escapes can make one byte into six, so this value stays far below the line limit. Past it, each
+message keeps `msgTailBytes`. -/
 def pushMaxBytes : Nat := 2 * 1024 * 1024
 
-/-- How much of a message's text is kept once a push used up `pushMaxBytes`. -/
+/-- How much of the text of a message is kept after a push used `pushMaxBytes`. -/
 def msgTailBytes : Nat := 256
 
-/-- `text` cut to at most `max` UTF-8 bytes (at a character boundary) with a line saying how many
-bytes are not shown; unchanged when it fits. -/
+/-- `text` cut to at most `max` UTF-8 bytes (at a character boundary), with a line that tells how
+many bytes are not shown. The text does not change when it fits. -/
 def cutText (text : String) (max : Nat) : String :=
   let n := text.utf8ByteSize
   if n ≤ max then text else
@@ -143,8 +147,8 @@ def cutText (text : String) (max : Nat) : String :=
   let kept := (String.fromUTF8? (bs.extract 0 cut)).getD ""
   kept ++ s!"\n… [{n - kept.utf8ByteSize} more bytes of this message not shown: {n} in all]"
 
-/-- `ds` with each message cut so that the push fits a line (module section above): at most
-`msgMaxBytes` each, and once `pushMaxBytes` were sent, `msgTailBytes` each. -/
+/-- `ds` with each message cut so that the push fits a line (see the module section above). Each
+message is at most `msgMaxBytes`, and after `pushMaxBytes` were sent, `msgTailBytes`. -/
 def capMessages (ds : Array Diagnostic) : Array Diagnostic := Id.run do
   let mut used := 0
   let mut out := #[]
@@ -155,12 +159,12 @@ def capMessages (ds : Array Diagnostic) : Array Diagnostic := Id.run do
     out := out.push { d with message := m }
   return out
 
-/-- Writes one line; a dead parent ends the worker. Call under `o.lock`. -/
+/-- Writes one line. A dead parent ends the worker. Call it under `o.lock`. -/
 def writeMsg (o : Out) (m : Msg) : IO Unit := do
   try (Fd.mk 1).writeAll (encodeLine m ++ "\n").toUTF8
   catch _ => o.exit 0
 
-/-- Pushes status/diagnostics that changed since the last push. Call under `o.lock`. -/
+/-- Pushes the status and diagnostics that changed after the last push. Call it under `o.lock`. -/
 def pushState (o : Out) (eng : Engine) (force : Bool) : IO Unit := do
   let s1 ← o.seq.get
   let st ← eng.status
@@ -209,10 +213,10 @@ def query (eng : Engine) : Req → IO Resp
 def Args.leanOptions (a : Args) : Lean.LeanOptions :=
   ((Lean.Json.parse a.options >>= Lean.fromJson?).toOption).getD {}
 
-/-- The worker's main loop: creates the embedded engine, says `hello` with `pid`, starts the
-50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. A
-request `extra` answers (`some`) runs on a thread of its own like a query: the caller's handler
-for the requests that are not `Engine` fields (`Req.autoBlueprint`). -/
+/-- The main loop of the worker. It creates the embedded engine, says `hello` with `pid`, starts the
+50 ms poller, and serves requests from stdin until EOF or `shutdown`. Then it calls `exit 0`. A
+request that `extra` answers (`some`) runs on its own thread, as a query does. `extra` is the
+handler of the caller for the requests that are not `Engine` fields (`Req.autoBlueprint`). -/
 partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
     (exit : UInt8 → IO Unit)
     (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do

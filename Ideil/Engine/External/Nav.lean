@@ -11,43 +11,48 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.Embedded.GoTo
 
 /-!
-# Navigation and completion over Lean's language server
+# Navigation and completion over the language server of Lean
 
-The requests of IDEiL's `Engine` interface that Lean's own language server answers, for both
-routes of the external engine (lean-beam's server on 4.36 and newer, plain `lean --server` on
-older toolchains), mapped onto the same answer types the embedded engine gives, so the editor's
-hover, Go to Definition, Find All References, completion, rename, code actions and semantic
-highlighting take the same paths:
+This module holds the requests of the `Engine` interface of IDEiL that the own language server of
+Lean answers, for both routes of the external engine (the server of lean-beam on 4.36 and newer,
+plain `lean --server` on older toolchains). It maps them to the same answer types that the embedded
+engine gives. Thus, the hover, Go to Definition, Find All References, completion, rename, code
+actions and semantic highlighting of the editor use the same paths:
 
 | `Engine` field | LSP request |
 |---|---|
 | `hoverAt` | `textDocument/hover` (the markdown split as the embedded engine splits it) |
 | `definitionAt` | `textDocument/definition` (`Location` or `LocationLink`) |
 | `referencesAt`, `projectReferencesAt` | `textDocument/references` (with the declaration) |
-| `workspaceSymbols` | `workspace/symbol` (the server's index of every built module) |
+| `workspaceSymbols` | `workspace/symbol` (the index of the server of each built module) |
 | `completionsAt` | `textDocument/completion`, then `completionItem/resolve` for the first items |
-| `renameAt` | `textDocument/rename` (this document's edits) |
+| `renameAt` | `textDocument/rename` (the edits of this document) |
 | `codeActionsAt` | `textDocument/codeAction`, then `codeAction/resolve` for the lazy ones |
-| `semanticTokens` | `textDocument/semanticTokens/full`, decoded with the server's legend |
+| `semanticTokens` | `textDocument/semanticTokens/full`, decoded with the legend of the server |
 
-`goalsAt` and `symbols` are `Ideil.Engine.External`'s; lean-beam's own requests are
-`Ideil.Engine.Beam`'s.
+`goalsAt` and `symbols` belong to `Ideil.Engine.External`. The own requests of lean-beam belong to
+`Ideil.Engine.Beam`.
 
-Every request has the goal timeout as its deadline (`External.callDoc`); a timeout while the
-document is checked again re-sends it (`recover`) only when the server reports it idle, since
-while it elaborates an answer can wait for its turn. A method the server answers with
-`methodNotFound` (an older server) switches its feature off: a one-shot note says so
-(`Limits.serverLacks`), and each later request throws `Limits.unavailable` with the same message
-at once, without asking the server again. A request that was pending when its own document's
-worker crashed (Lean's watchdog answers it with `workerCrashed`) is a strike against it; the
-second strike for the same text switches its feature off for that document until it is edited,
-closed or the engine restarts (`Limits.crashedOn`, `blameCrash`), so an automatic request cannot
-crash the worker over and over, and a feature is never switched off for a crash it did not cause.
-While the worker is reported stopped, requests answer nothing at once. The features only IDEiL's
-own engine has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
+Each request has the goal timeout as its deadline (`External.callDoc`). A timeout when the document
+is checked again sends the document again (`recover`) only when the server reports it idle. During
+the elaboration, an answer can wait for its turn.
 
-Positions in other files (definitions, references) are converted against that file's text: the
-open document's when the server has it open, else the file read from disk once per answer.
+A method that the server answers with `methodNotFound` (an older server) switches its feature off. A
+note tells this one time (`Limits.serverLacks`). Each later request throws `Limits.unavailable` with
+the same message at once, without a new request to the server.
+
+A request that was pending when the worker of its own document crashed is a strike against it. (The
+watchdog of Lean answers it with `workerCrashed`.) The second strike for the same text switches its
+feature off for that document until it is edited or closed, or the engine restarts
+(`Limits.crashedOn`, `blameCrash`). Thus, an automatic request cannot crash the worker again and
+again, and a feature is never switched off for a crash that it did not cause.
+
+When the worker is reported stopped, requests answer nothing at once. The features that only the own
+engine of IDEiL has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
+
+Positions in other files (definitions, references) are converted against the text of that file. That
+is the text of the open document when the server has it open, or else the file read from disk one
+time for each answer.
 -/
 
 namespace Ideil.Engine.External.Nav
@@ -55,7 +60,7 @@ namespace Ideil.Engine.External.Nav
 open Lean Lean.Lsp
 open Ideil.Engine.External (State DocInfo currentDoc? callDoc docPosParams methodNotFound)
 
-/-! ### Asking, and switching a feature off -/
+/-! ### Requests, and how a feature is switched off -/
 
 /-- The message line's text for `feature` when the server lacks `method`. -/
 def lacksMessage (st : State) (feature method : String) : String :=
@@ -66,19 +71,24 @@ file twice. -/
 def crashMessage (st : State) (feature : String) : String :=
   Limits.crashedOn feature st.cfg.toolchain st.cfg.label
 
-/-- Switches `feature` (served by `method`) off: later requests throw at once; one note says so. -/
+/-- Switches `feature` (served by `method`) off. Later requests throw at once, and one note tells
+this. -/
 def switchOff (st : State) (feature method : String) : IO Unit := do
   let fresh ← st.off.modifyGet fun ms =>
     if ms.contains method then (false, ms) else (true, ms.push method)
   if fresh then st.notes.modify (·.push (lacksMessage st feature method))
 
-/-- Records that the request for `method` about document `d` (sent while its worker ran, at
-`d`'s version) was pending when that worker crashed (its answer was one of
-`External.workerGoneCodes`): the first time for this text it is a strike, the second time the
-feature is switched off for that document until it is edited, closed or the engine restarts, with
-one note, and the document's crash is not counted against its text (`DocInfo.crashResentAt`: the
-cause will not be asked again, so the document is sent again). Nothing when the document was
-edited meanwhile (the crash may be the new text's). True when the feature was switched off. -/
+/-- Records that the request for `method` about document `d` was pending when the worker of `d`
+crashed. The request was sent when the worker ran, at the version of `d`, and its answer was one of
+`External.workerGoneCodes`.
+
+* The first time for this text, this is a strike.
+* The second time, the feature is switched off for that document until it is edited or closed, or
+  the engine restarts, with one note. The crash of the document is not counted against its text
+  (`DocInfo.crashResentAt`). The cause is not asked again, so the document is sent again.
+
+The function does nothing when the document was edited in the meantime, because the crash can come
+from the new text. The result is true when the feature was switched off. -/
 def blameCrash (st : State) (feature method : String) (d : DocInfo) : IO Bool := do
   let some now := (← st.docs.get)[d.uri]? | return false
   if now.version != d.version && now.crashResentAt.isNone then return false
@@ -92,16 +102,21 @@ def blameCrash (st : State) (feature method : String) (d : DocInfo) : IO Bool :=
   if fresh then st.notes.modify (·.push (crashMessage st feature))
   return true
 
-/-- Whether the current document is being elaborated. -/
+/-- The current document is in elaboration. -/
 def busy (st : State) : IO Bool := return ((← currentDoc? st).map (·.busy)).getD false
 
-/-- A request about the current document for `feature`: its result with the record of the
-document it was asked for (its positions refer to that version's text), `none` for no answer (the
-deadline, an error, no document, a worker reported stopped). Throws `Limits.unavailable` when the
-server lacks `method` (and switches the feature off the first time), and when the feature is off
-for this document after its request crashed the document's worker twice (`blameCrash`). Only a
-crash of this request's own document while the request was pending counts: a timeout, or a crash
-of another document, never switches a feature off. -/
+/-- A request about the current document for `feature`. The result is the answer, with the record of
+the document that it was asked for (its positions refer to the text of that version). It is `none`
+for no answer (the deadline, an error, no document, or a worker reported stopped).
+
+The function throws `Limits.unavailable` in two cases:
+
+* the server does not have `method` (and the function switches the feature off the first time);
+* the feature is off for this document, because its request crashed the worker of the document two
+  times (`blameCrash`).
+
+Only a crash of the own document of this request, when the request was pending, counts. A timeout,
+or a crash of a different document, never switches a feature off. -/
 def askWith (st : State) (feature method : String) (params : DocInfo → Json)
     (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option (Json × DocInfo)) := do
   if (← st.off.get).contains method then
@@ -130,9 +145,9 @@ def ask (st : State) (feature method : String) (params : DocInfo → Json)
     (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option Json) :=
   return (← askWith st feature method params timeoutMs).map (·.1)
 
-/-- A request that only adds to another one's answer (`completionItem/resolve`,
-`codeAction/resolve`): `none` for no answer and when the server lacks it (nothing is switched
-off; that method is not asked again). -/
+/-- A request that only adds to the answer of a different request (`completionItem/resolve`,
+`codeAction/resolve`). The result is `none` for no answer, and when the server does not have the
+method. Nothing is switched off, and that method is not asked again. -/
 def askExtra (st : State) (method : String) (params : Json) (timeoutMs : Nat) :
     IO (Option Json) := do
   if (← st.off.get).contains method then return none
@@ -145,8 +160,8 @@ def askExtra (st : State) (method : String) (params : Json) (timeoutMs : Nat) :
 
 /-! ### Locations in any file -/
 
-/-- The raw locations of a definition or references answer: `null`, one `Location`, or an array
-of `Location`s or `LocationLink`s, each as (URI, range, selection range). -/
+/-- The raw locations of a definition answer or a references answer: `null`, one `Location`, or an
+array of `Location`s or `LocationLink`s, each as (URI, range, selection range). -/
 def rawLocations (j : Json) : Array (String × Lsp.Range × Lsp.Range) :=
   let one (x : Json) : Option (String × Lsp.Range × Lsp.Range) :=
     match x.getObjValAs? String "targetUri" with
@@ -165,9 +180,9 @@ def rawLocations (j : Json) : Array (String × Lsp.Range × Lsp.Range) :=
     | some l => #[l]
     | none => #[]
 
-/-- `p` spelled under the server's working directory as the editor spells it: the server names
-files by their real path (`/private/tmp/…` for `/tmp/…`), so a path below the real path of
-`cwd` is put back below `cwd` (the project root as it was opened). -/
+/-- `p` written under the working directory of the server as the editor writes it. The server names
+files by their real path (`/private/tmp/…` for `/tmp/…`). Thus, a path below the real path of `cwd`
+is put back below `cwd` (the project root as it was opened). -/
 def spelled (cwd? : Option System.FilePath) (p : System.FilePath) : IO System.FilePath := do
   let some cwd := cwd? | return p
   if cwd.toString == "/" then return p
@@ -177,16 +192,18 @@ def spelled (cwd? : Option System.FilePath) (p : System.FilePath) : IO System.Fi
   if real == cwd || !(p.toString.startsWith (r ++ "/")) then return p
   return cwd / (p.toString.drop (r.length + 1)).toString
 
-/-- The path a URI names: the open document's own path for one the server has open, else the
-`file:` URI's path (`spelled` under the project root; `""` for another scheme). -/
+/-- The path that a URI names. For a document that the server has open, it is the own path of the
+open document. If not, it is the path of the `file:` URI (`spelled` under the project root), or `""`
+for a different scheme. -/
 def pathOfUri (st : State) (uri : String) : IO System.FilePath := do
   if let some d := (← st.docs.get)[uri]? then return d.path
   match System.Uri.fileUriToPath? uri with
   | some p => spelled st.cfg.cwd p
   | none => return ""
 
-/-- The text positions in `uri` refer to: the open document's, else the file on disk (read once
-per answer, through `cache`); `none` when it cannot be read. -/
+/-- The text that the positions in `uri` refer to. It is the text of the open document, or else the
+file on disk (read one time for each answer, through `cache`). The result is `none` when the file
+cannot be read. -/
 def textOf (st : State) (cache : IO.Ref (Std.HashMap String (Option FileMap))) (uri : String)
     (path : System.FilePath) : IO (Option FileMap) := do
   if let some d := (← st.docs.get)[uri]? then return some d.text
@@ -224,8 +241,8 @@ def hoverMarkdown (c : Json) : String :=
     | .ok v, _ => v
     | _, _ => ""
 
-/-- A `textDocument/hover` answer in `text` (signature and docstring split as the embedded engine
-splits them); `none` for `null` or an empty hover. -/
+/-- A `textDocument/hover` answer in `text` (with the signature and the docstring split as the
+embedded engine splits them). The result is `none` for `null` or an empty hover. -/
 def hoverOfJson (text : FileMap) (pos : Pos) (j : Json) : Option HoverInfo := do
   let c ← (j.getObjVal? "contents").toOption
   let md := hoverMarkdown c
@@ -286,10 +303,10 @@ def rawSymbols (j : Json) : Array (String × String × Lsp.Position) :=
     return (name, uri, r.start)
   | _ => #[]
 
-/-- `Engine.workspaceSymbols`: `workspace/symbol`, in the server's order (Lean's server: best
-score first, at most 1,000). A server that lacks it switches Go to Symbol in Workspace off, as
-`ask` does for a request about the document; no answer (the deadline, an error) is an empty
-list. -/
+/-- `Engine.workspaceSymbols`: `workspace/symbol`, in the order of the server. The server of Lean
+gives the best score first, at most 1,000. A server that does not have it switches Go to Symbol in
+Workspace off, as `ask` does for a request about the document. No answer (the deadline, an error)
+gives an empty list. -/
 def workspaceSymbols (st : State) (query : String) : IO (Option (Array WorkspaceSymbol)) := do
   let feature := "Go to Symbol in Workspace"
   let method := "workspace/symbol"
@@ -314,9 +331,10 @@ def workspaceSymbols (st : State) (query : String) : IO (Option (Array Workspace
     return some #[]
   | .timeout | .failed _ => return some #[]
 
-/-- Whether the LSP range `r` lies in the text `raw` (lines split at `\n`): its start is not after
-its end, each end is on a line of the text at a UTF-16 column within that line, or just past the
-last line at column 0. A server's position outside the text is refused, never clamped onto it. -/
+/-- The LSP range `r` is in the text `raw` (with lines split at `\n`). Its start is not after its
+end. Each end is on a line of the text, at a UTF-16 column in that line, or directly past the last
+line at column 0. The engine refuses a position of the server outside the text, and never clamps it
+onto the text. -/
 def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
   let lines := (raw.splitOn "\n").toArray
   let posOk (p : Lsp.Position) : Bool :=
@@ -325,15 +343,16 @@ def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
     | none => p.line == lines.size && p.character == 0
   posOk r.start && posOk r.end && !(r.end < r.start)
 
-/-- Whether a completion item's edit range `r` may be applied for a request at `lp` in the text
-`raw`: in the text (`lspRangeIn`), on one line, holding the position. -/
+/-- The edit range `r` of a completion item can be applied for a request at `lp` in the text `raw`.
+That is, it is in the text (`lspRangeIn`), on one line, and holds the position. -/
 def completionEditFits (raw : String) (lp : Lsp.Position) (r : Lsp.Range) : Bool :=
   lspRangeIn raw r && r.start.line == r.end.line && r.start.line == lp.line &&
     r.start.character ≤ lp.character && lp.character ≤ r.end.character
 
-/-- One completion item of the server's answer, as the embedded engine's ranking and kinds read
-it (`data?` dropped: the raw item is kept for `completionItem/resolve`), and its edit: the range
-it replaces and the text it inserts (`InsertReplaceEdit` or a plain `TextEdit`). -/
+/-- One completion item of the answer of the server, as the ranking and the kinds of the embedded
+engine read it, and its edit. (`data?` is dropped, and the raw item is kept for
+`completionItem/resolve`.) The edit is the range that it replaces and the text that it inserts
+(`InsertReplaceEdit` or a plain `TextEdit`). -/
 def completionItemOf? (x : Json) :
     Option (Lsp.ResolvableCompletionItem × Option (Lsp.Range × String)) := do
   let label ← (x.getObjValAs? String "label").toOption
@@ -357,9 +376,9 @@ def completionItemsOf (j : Json) : Array Json × Bool :=
           (x.getObjValAs? Bool "isIncomplete").toOption.getD false)
 
 /-- `Engine.completionsAt`: `textDocument/completion`, ranked as the embedded engine ranks
-(`Embedded.sortCompletions`), truncated to `maxItems`; the first `resolveTop` that carry `data`
-get their type from `completionItem/resolve`. An item without an edit, or whose edit is not one
-line of the text holding `pos`, replaces the identifier component around `pos`. -/
+(`Embedded.sortCompletions`), and cut to `maxItems`. The first `resolveTop` items that carry `data`
+get their type from `completionItem/resolve`. An item without an edit, or whose edit is not one line
+of the text that holds `pos`, replaces the identifier component around `pos`. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
   let some (j, d) ← askWith st "Completion" "textDocument/completion" (docPosParams · pos)
@@ -398,10 +417,11 @@ def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
                           insertText?, replace?, sortText? := i.sortText? }
   return some { items, isIncomplete }
 
-/-- The edits of a `WorkspaceEdit` for the document `uri` (both `changes` and `documentChanges`,
-an edit listed in both taken once), in `text` (`raw` the same text as a string), sorted descending
-(apply in order); `none` when an edit lies outside the text (`lspRangeIn`) or two edits overlap
-(`Embedded.sortEditsDesc`): such an answer is not applied in part. -/
+/-- The edits of a `WorkspaceEdit` for the document `uri`, in `text` (`raw` is the same text as a
+string). The function reads both `changes` and `documentChanges`, and takes an edit listed in both
+one time. The edits are sorted in decreasing order (apply them in order). The result is `none` when
+an edit is outside the text (`lspRangeIn`) or two edits overlap (`Embedded.sortEditsDesc`). Such an
+answer is not applied in part. -/
 def editsFor (uri : String) (text : FileMap) (raw : String) (we : Lsp.WorkspaceEdit) :
     Option (Array TextEdit) := do
   let fromChanges : Array Lsp.TextEdit := match we.changes? with
@@ -423,11 +443,15 @@ def editsFor (uri : String) (text : FileMap) (raw : String) (we : Lsp.WorkspaceE
   guard !overlap
   return es
 
-/-- `Engine.renameAt`: `textDocument/rename`, this document's edits (the editor renames in the
-open file and counts the other files that still name it). `none` when `newName` is not one
-identifier component, the identifier is defined in another file (as the embedded engine), the
-server renames nothing, the answer is for a version that is no longer the current one, or its
-edits do not fit the text they were computed for (`editsFor`). -/
+/-- `Engine.renameAt`: `textDocument/rename`, with the edits of this document. (The editor renames
+in the open file and counts the other files that still name the identifier.) The result is `none` in
+these cases:
+
+* `newName` is not one identifier component;
+* the identifier is defined in a different file (as in the embedded engine);
+* the server renames nothing;
+* the answer is for a version that is no longer the current one;
+* its edits do not fit the text that they were calculated for (`editsFor`). -/
 def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array TextEdit)) := do
   unless Embedded.isIdentComponent newName do return none
   let some d ← currentDoc? st | return none
@@ -450,9 +474,9 @@ def diagnosticsIn (d : DocInfo) (range : Lsp.Range) : Array Lsp.Diagnostic :=
   | some (_, p) => p.diagnostics.filter (meets ·.range)
   | none => #[]
 
-/-- `Engine.codeActionsAt`: `textDocument/codeAction` over `range` with the diagnostics there;
-lazy actions (no edit, with `data`) resolved by `codeAction/resolve`; each normalised to this
-document's edits as the embedded engine normalises them (`Embedded.normalise`). -/
+/-- `Engine.codeActionsAt`: `textDocument/codeAction` over `range`, with the diagnostics there.
+`codeAction/resolve` resolves lazy actions (no edit, with `data`). Each action is normalized to the
+edits of this document, as the embedded engine normalizes them (`Embedded.normalise`). -/
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let some d ← currentDoc? st | return #[]
   let lr : Lsp.Range := ⟨range.start.toLsp d.text, range.stop.toLsp d.text⟩
@@ -473,8 +497,8 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
       out := out.push (Embedded.normalise d.uri d.text ca)
   return out
 
-/-- The server's semantic token types, in its legend's order (from `initialize`); Lean 4.36's own
-list when the server sent none. -/
+/-- The semantic token types of the server, in the order of its legend (from `initialize`). If the
+server sent none, the result is the own list of Lean 4.36. -/
 def tokenLegend (st : State) : IO (Array String) := do
   let caps ← st.caps.get
   let types := (caps.getObjVal? "semanticTokensProvider").toOption.bind fun p =>
@@ -482,8 +506,9 @@ def tokenLegend (st : State) : IO (Array String) := do
       |>.toOption)
   return types.getD SemanticTokenType.names
 
-/-- Token data re-numbered from the server's `legend` to Lean 4.36's type list (what
-`Embedded.decodeTokens` reads); a type 4.36 does not have becomes one past its list (`other`). -/
+/-- Token data numbered again from the `legend` of the server to the type list of Lean 4.36 (what
+`Embedded.decodeTokens` reads). A type that 4.36 does not have becomes one past its list (`other`).
+-/
 def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run do
   let names := SemanticTokenType.names
   let idx := legend.map fun t => (names.idxOf? t).getD names.size
@@ -492,8 +517,8 @@ def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run 
     out := out.set! i (idx[data[i]!]?.getD names.size)
   return out
 
-/-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` once the document is checked
-(Lean's server answers it for the whole file only), decoded with the server's legend. -/
+/-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` after the document is checked (the
+server of Lean answers it only for the whole file), decoded with the legend of the server. -/
 def semanticTokens (st : State) : IO (Option Tokens) := do
   let some d0 ← currentDoc? st | return none
   if d0.busy then return none
@@ -505,8 +530,8 @@ def semanticTokens (st : State) : IO (Option Tokens) := do
   return some { tokens, version := d.version, coveredThroughLine := d.text.positions.size,
                 complete := true }
 
-/-- `eng` (the external engine over `st`) with the requests of this module, and the features
-only IDEiL's own engine has answering `Limits.needsOwnEngine`. -/
+/-- `eng` (the external engine over `st`) with the requests of this module. The features that only
+the own engine of IDEiL has answer `Limits.needsOwnEngine`. -/
 def extend (st : State) (eng : Engine) : Engine :=
   let own {α : Type} (feature : String) : IO α := throw (Limits.unavailable
     (Limits.needsOwnEngine feature st.cfg.toolchain))

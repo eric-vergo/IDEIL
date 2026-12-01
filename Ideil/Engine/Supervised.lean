@@ -15,57 +15,71 @@ import Ideil.Rt.Proc
 /-!
 # Supervised engine
 
-The embedded engine in a child process (`ideil-engine --serve`, `Ideil.Engine.Worker`), driven
-like `Ideil.Engine.External` drives `lean --server`: a reader task resolves request promises
-and folds the worker's pushed `status`/`diagnostics` into refs (so `status` and `diagnostics`
-never block), a stderr task keeps the last lines for crash reports, a waiter task reaps the
-child. Every `Engine` field is one `Req` and one `Resp`; a missing, late or mismatched answer
-gives the field's default.
+The embedded engine in a child process (`ideil-engine --serve`, `Ideil.Engine.Worker`). It is driven
+as `Ideil.Engine.External` drives `lean --server`:
+
+* a reader task resolves request promises, and puts the pushed `status` and `diagnostics` of the
+  worker into refs (thus, `status` and `diagnostics` never block);
+* a stderr task keeps the last lines for crash reports;
+* a waiter task reaps the child.
+
+Each `Engine` field is one `Req` and one `Resp`. An answer that is not there, late or of the wrong
+kind gives the default of the field.
 
 ## Main definitions
 
-* `create`: spawns the worker and returns the `Engine`.
-* `Fallback`: the worker to switch to when the first one cannot be launched.
-* `State`, `Conn`: the supervisor's state and its connection to the current worker.
+* `create`: starts the worker and returns the `Engine`.
+* `Fallback`: the worker to change to when the first one cannot start.
+* `State`, `Conn`: the state of the supervisor, and its connection to the current worker.
 * `WatchCfg`, `WatchSample`, `WatchAct`, `watchDecide`, `StuckRun`, `stuckStep`, `stuckDecide`: the
-  watchdog's policy, as pure functions.
+  policy of the watchdog, as pure functions.
 * `findWorker`: where the worker executable is.
 
 ## Implementation notes
 
-Memory: imported environments are never freed inside a process, so every operation that imports
-again starts a new worker instead: `restart`, an `openDoc` after the first, an `update` whose
-`import` lines differ (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`), and the RSS watchdog
-(`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; the rule is in "Watchdog policy" below:
-growth over the post-import baseline or the hard cap, idle and no request in flight → respawn
-with `status.note?`). A respawn replays the current document (`openDoc`, then `update` to the
-current version). The same poll replaces a worker that keeps using CPU while idle after an update
-(an `#eval` loop, which never checks for cancellation): counted in CPU time, so that a loop that
-gets only part of a core on a busy machine is still found (`stuckStep`). While a scratch
-evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS`
-(500) and replaces it once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables)
-over its RSS at the start, answering `scratchRssRestartedMsg`.
+Memory: a process never frees imported environments. Thus, each operation that imports again starts
+a new worker instead. These operations are:
 
-A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
-tail>`); pending requests answer their defaults, and a request to a dead worker is refused at
-once; `restart` starts a new one. A launcher that cannot start its worker (`Fallback`: the
-shared-runtime worker's launcher, `Ideil.Engine.SharedRuntime`) is replaced instead by the
-fallback's worker with the current document, after its requests were failed, and `waitIdle`
-waits for that worker. A worker that has not said `hello` within `helloMs` (on macOS,
-one blocked behind a permission prompt) is labelled `[no answer]` and noted once.
+* `restart`;
+* an `openDoc` after the first one;
+* an `update` whose `import` lines are different (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`);
+* the RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, and `0` turns it off). The rule is in
+  "Watchdog policy" below: growth over the baseline after the import, or the hard cap, when the
+  worker is idle with no request in progress, gives a new worker with `status.note?`.
 
-Scheduling: the worker runs its threads at user-initiated's priority; `Engine.setParked true`
-lowers them to utility's (SIGUSR1 to the worker, `Ideil.Rt.Qos.park`) and `false` raises them
-again. The choice is kept in `State.parked` and sent once the worker has said `hello` (before
-that the signal would end it), so a respawned worker gets it too.
+A new worker gets the current document again (`openDoc`, then `update` to the current version).
 
-Locking: `mutLock` serialises every mutation and respawn (the UI thread and the watchdog both
-respawn); every line to the worker is written under the client's write lock.
+The same poll replaces a worker that continues to use CPU when it is idle after an update (an
+`#eval` loop, which never checks for cancellation). The poll counts CPU time. Thus, it also finds a
+loop that gets only part of a core on a busy machine (`stuckStep`).
+
+When a scratch evaluation is pending, `evalScratch` samples the RSS of the worker every
+`IDEIL_SCRATCH_RSS_POLL_MS` (500). It replaces the worker when the RSS grew by more than
+`IDEIL_SCRATCH_RSS_MB` (8192, and `off` turns it off) over its RSS at the start, and answers
+`scratchRssRestartedMsg`.
+
+A worker that stops is reported one time in `status.lastError`
+(`worker exited (exit code N): <stderr tail>`). Pending requests answer their defaults, and a
+request to a dead worker is refused at once. `restart` starts a new worker.
+
+A launcher that cannot start its worker is replaced by the worker of the fallback, with the current
+document, after its requests failed (`Fallback`: the launcher of the shared-runtime worker,
+`Ideil.Engine.SharedRuntime`). `waitIdle` waits for that worker. A worker that did not say `hello`
+in `helloMs` gets the label `[no answer]` and one note. (On macOS, an example is a worker that waits
+for a permission prompt.)
+
+Scheduling: the worker runs its threads at the priority of user-initiated. `Engine.setParked true`
+lowers them to the priority of utility (SIGUSR1 to the worker, `Ideil.Rt.Qos.park`), and `false`
+raises them again. The choice is kept in `State.parked`, and sent after the worker said `hello`
+(before that, the signal ends the worker). Thus, a new worker also gets it.
+
+Locks: `mutLock` puts each mutation and each new worker in sequence (the UI thread and the watchdog
+both start new workers). Each line to the worker is written under the write lock of the client.
 
 ## References
 
-* `docs/design/engine-worker.md`: why an imported environment is never freed in-process.
-* `docs/design/frame-pacing.md`: the worker's scheduling classes.
+* `docs/design/engine-worker.md`: why a process never frees an imported environment.
+* `docs/design/frame-pacing.md`: the scheduling classes of the worker.
 -/
 
 namespace Ideil.Engine.Supervised
@@ -73,7 +87,7 @@ namespace Ideil.Engine.Supervised
 open Ideil.Engine.Protocol Ideil.Rt.IO
 
 /-- The connection to one worker: its `Client.Link` (generation, liveness, exit code, end of
-stderr), the child and its stdin, and what the supervisor tracks per worker. -/
+stderr), the child and its stdin, and what the supervisor records for each worker. -/
 structure Conn extends Client.Link where
   /-- The worker process. -/
   child : Child
@@ -87,20 +101,19 @@ structure Conn extends Client.Link where
   spawnedMs : Nat
   /-- RSS (MB) when its first elaboration after an import went idle. -/
   baseline : IO.Ref (Option Nat)
-  /-- RSS (MB) at the last idle poll that followed work (an update or a
-  request); the growth rule measures from here. `none`: use `baseline`. -/
+  /-- The RSS (MB) at the last idle poll that came after work (an update or a request). The growth
+  rule measures from here. `none` means: use `baseline`. -/
   idleRef : IO.Ref (Option Nat)
   /-- The worker said `hello` (it started). -/
   hello : IO.Ref Bool
-  /-- The worker's process id: the spawned child's until `hello`, then the one `hello` reports.
-  They differ when a test's worker (`findWorker`) is a wrapper that starts the worker as its own
-  child, and
-  the watchdog must sample the worker, not the wrapper. -/
+  /-- The process id of the worker. It is the id of the spawned child until `hello`, then the id
+  that `hello` reports. They are different when the worker of a test (`findWorker`) is a wrapper
+  that starts the worker as its own child. The watchdog must sample the worker, not the wrapper. -/
   pid : IO.Ref Nat
 
-/-- The worker to start instead when the current one cannot be launched: a shared-runtime
-worker whose launcher exits with `code` before the worker said `hello` is replaced by `exe` with
-`args`, and `onSwitch` (given the launcher's stderr tail) returns the message to show. -/
+/-- The worker to start instead when the current one cannot start. A shared-runtime worker whose
+launcher exits with `code` before the worker said `hello` is replaced by `exe` with `args`.
+`onSwitch` (given the stderr tail of the launcher) returns the message to show. -/
 structure Fallback where
   /-- The launcher's exit status that means "could not start" (not a crash of the worker). -/
   code : UInt32
@@ -114,27 +127,29 @@ structure Fallback where
 /-- The supervisor's state, shared by the UI thread, the reader and stderr tasks of the current
 worker and the watchdog. -/
 structure State where
-  /-- The worker executable and its command line after it (the worker's own starts with
-  `--serve`); the fallback's once a launch failed. -/
+  /-- The worker executable and its command line after it (the command line of the worker starts
+  with `--serve`). After a launch failed, these are those of the fallback. -/
   cmd : IO.Ref (String × Array String)
-  /-- The worker to switch to when the launch fails (`Fallback`); `none` once used. -/
+  /-- The worker to change to when the launch fails (`Fallback`). It is `none` after it was used. -/
   fallback : IO.Ref (Option Fallback)
   /-- Set from the switch to the fallback until its worker is started (`waitIdle` waits). -/
   switching : IO.Ref Bool
-  /-- The worker whose end switched to the fallback (its generation) and the message: its
-  reader starts the fallback's worker once it has failed the requests it had. -/
+  /-- The worker whose end caused the change to the fallback (its generation), and the message. Its
+  reader starts the worker of the fallback after it failed the requests that it had. -/
   relaunch : IO.Ref (Option (Nat × Option String))
-  /-- The goal timeout (ms); queries wait `queryTimeout`, which is derived from it. -/
+  /-- The goal timeout (ms). Queries wait `queryTimeout`, which comes from it. -/
   goalTimeoutMs : Nat
   /-- Replace the worker when an `update` changes the import header
   (`IDEIL_WORKER_RESPAWN_ON_HEADER`, on unless `0`). -/
   respawnOnHeader : Bool
-  /-- The current worker; `none` before the first spawn, after a kill and after a failed spawn. -/
+  /-- The current worker. It is `none` before the first spawn, after a kill and after a failed
+  spawn. -/
   conn : IO.Ref (Option Conn)
-  /-- Ids (from 1; mutations use them too), pending requests, the write lock, generations and
-  the stderr tail. -/
+  /-- The ids (from 1, and mutations also use them), the pending requests, the write lock, the
+  generations and the stderr tail. -/
   client : Client.Client Nat Resp
-  /-- Serialises mutations: the UI thread and the RSS watchdog both respawn. -/
+  /-- Puts mutations in sequence, because the UI thread and the RSS watchdog both start new workers.
+  -/
   mutLock : Std.Mutex Unit
   /-- The worker is parked (`Engine.setParked`): its threads at utility's priority. -/
   parked : IO.Ref Bool
@@ -142,12 +157,13 @@ structure State where
   current : IO.Ref (Option (System.FilePath × Nat × String))
   /-- `Protocol.importKey` of the current text. -/
   headerKey : IO.Ref String
-  /-- The worker's `busy`, from its latest current push; set at once by a mutation. -/
+  /-- The `busy` of the worker, from its latest current push. A mutation sets it at once. -/
   busy : IO.Ref Bool
-  /-- The version the current worker stated as finished (`EngineStatus.finished` of its latest
-  current push), when it is the version it was last given, with the generation of the worker that
-  stated it (`Conn.gen`); cleared by every mutation, start, kill and end of a worker. `status`
-  reports a finished check only from this, and only of the present worker's generation. -/
+  /-- The version that the current worker stated as finished (`EngineStatus.finished` of its latest
+  current push), when it is the version that the worker was last given. It is kept with the
+  generation of the worker that stated it (`Conn.gen`). Each mutation, start, kill and end of a
+  worker clears it. `status` reports a finished check only from this value, and only for the
+  generation of the present worker. -/
   finished : IO.Ref (Option (Nat × Nat))
   /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
@@ -155,7 +171,7 @@ structure State where
   workerError : IO.Ref (Option String)
   /-- The worker's diagnostics, from its latest current push (`Engine.diagnostics`). -/
   diags : IO.Ref (Array Diagnostic)
-  /-- Supervisor-level failure (worker died, spawn failed). -/
+  /-- A failure at the level of the supervisor (the worker stopped, or the spawn failed). -/
   lastError : IO.Ref (Option String)
   /-- The one-shot note for `EngineStatus.note?` (why the worker was replaced). -/
   note : IO.Ref (Option String)
@@ -165,79 +181,80 @@ structure State where
   stopped : IO.Ref Bool
   /-- When the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
   updateSentMs : IO.Ref (Option Nat)
-  /-- Bumped by every mutation and request sent; the watchdog re-measures its
-  reference RSS at the first idle poll after a change. -/
+  /-- Each mutation and each request sent increases it by one. The watchdog measures its reference
+  RSS again at the first idle poll after a change. -/
   workEpoch : IO.Ref Nat
   /-- The current worker printed Lean's stack overflow (or deep recursion) report. -/
   sawOverflow : IO.Ref Bool
-  /-- A worker that has not said `hello` this long after its spawn is reported
-  as not responding (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
+  /-- A worker that did not say `hello` this long after its spawn is reported as not responsive
+  (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
   helloMs : Nat := 10000
   /-- Environment overrides for the worker (tests: a fault for a test build of the worker). -/
   env : Array (String × Option String) := #[]
-  /-- The not-responding note was given for the current worker. -/
+  /-- The current worker got the note that it is not responsive. -/
   helloWarned : IO.Ref Bool
-  /-- The RSS growth (MB) a scratch evaluation may add to the worker before it
-  is replaced (`IDEIL_SCRATCH_RSS_MB`, default 8192; `off` / `0`: `none`, no cap). -/
+  /-- The RSS growth (MB) that a scratch evaluation can add to the worker before the worker is
+  replaced (`IDEIL_SCRATCH_RSS_MB`, default 8192). `off` or `0` gives `none`, that is, no limit. -/
   scratchRssCapMb : Option Nat := some 8192
-  /-- How often (ms) the worker's RSS is sampled while a scratch evaluation is
-  pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
+  /-- How often (ms) the engine samples the RSS of the worker when a scratch evaluation is pending
+  (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
-  /-- Asked before every worker start, the first and every replacement (a restart, a later
-  `openDoc`, a header change, the watchdog's), after the old worker was killed: the proof that
-  workspace trust allows an engine for the folder now (`Ideil.Rt.Permit.ask .engine`); it throws
-  when it does not, and no worker starts without the permit it gives. -/
+  /-- The engine asks this before each worker start (the first and each replacement: a restart, a
+  later `openDoc`, a change of the header, or the watchdog), after the old worker was killed. It
+  gives the proof that workspace trust permits an engine for the folder now
+  (`Ideil.Rt.Permit.ask .engine`). It throws when trust does not permit it. No worker starts without
+  the permit that it gives. -/
   gate : IO (Ideil.Rt.Permit .engine)
 
-/-- Appended to the status label while the worker has not said `hello`. -/
+/-- Appended to the status label when the worker did not say `hello`. -/
 def noAnswerTag : String := " [no answer]"
 /-- The error a shut-down engine reports (`status`), and why it starts no worker any more: its
 document is never shown as checked. -/
 def stoppedError : String := "worker shut down: this engine checks nothing any more"
 /-- The status detail for a worker that has not said `hello`. -/
 def noAnswerNote : String := "worker not responding"
-/-- The one-shot note for a worker that has not said `hello` and has used almost no CPU since it
-started (`idleSince`): it waits for something, as a process does while macOS asks the user for a
-permission. -/
+/-- The one-time note for a worker that did not say `hello` and used almost no CPU after it started
+(`idleSince`). It waits for something, as a process does when macOS asks the user for a permission.
+-/
 def stalledNote : String :=
   "worker not responding: it has used no CPU since it started, as when a macOS permission \
     prompt is waiting for an answer"
-/-- The one-shot note for a worker that has not said `hello` but has been working since it
-started: it is still loading (the machine is busy). -/
+/-- The one-time note for a worker that did not say `hello` but did work after it started. It is
+still in the process of loading (the machine is busy). -/
 def slowStartNote : String :=
   "worker not responding yet: it is still starting (the machine is busy)"
 
-/-- Whether a process that used `cpuMs` of CPU time in the `elapsedMs` since it started is idle,
-waiting rather than working: no more than its start costs (250 ms), or under 5 % of the time. -/
+/-- A process that used `cpuMs` of CPU time in the `elapsedMs` after it started is idle. That is, it
+waits and does not work: it used no more than its start costs (250 ms), or under 5 % of the time. -/
 def idleSince (cpuMs elapsedMs : Nat) : Bool := cpuMs ≤ 250 || cpuMs * 20 < elapsedMs
 
-/-- The one-shot note for worker `pid`, spawned `elapsedMs` ago, that has not said `hello`:
-`stalledNote` when its CPU time says it is idle, `slowStartNote` when it has been working,
+/-- The one-time note for worker `pid`, started `elapsedMs` ago, that did not say `hello`. The note
+is `stalledNote` when its CPU time says that it is idle, `slowStartNote` when it did work, and
 `noAnswerNote` when its CPU time cannot be read. -/
 def noAnswerNoteFor (pid elapsedMs : Nat) : IO String := do
   match ← Ideil.Rt.Proc.sample pid with
   | some (_, some cpu) => return if idleSince cpu elapsedMs then stalledNote else slowStartNote
   | _ => return noAnswerNote
 
-/-- `c` is still the current worker (not replaced or killed since). -/
+/-- `c` is still the current worker (it was not replaced or killed in the meantime). -/
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
 
-/-- Writes one line to `c`'s stdin under the write lock; a failed write sets `lastError` unless
-one is set already. -/
+/-- Writes one line to the stdin of `c` under the write lock. A failed write sets `lastError`,
+unless it is already set. -/
 def writeLine (st : State) (c : Conn) (line : String) : IO Unit :=
   st.client.write c.toLink (c.stdin.writeAll (Client.lineFrame line)) fun e => do
     -- the reader reports the exit; a write error alone (EPIPE) means the same
     if (← st.lastError.get).isNone then st.lastError.set (some s!"write to worker failed: {e}")
 
-/-- Sends request `id` to the current worker; nothing without one. -/
+/-- Sends request `id` to the current worker. Without a current worker, it sends nothing. -/
 def send (st : State) (id : Nat) (req : Req) : IO Unit := do
   let some c ← st.conn.get | return
   writeLine st c (encodeLine ({ id, req } : ReqMsg))
 
-/-- Sends a request; its promise resolves with the answer (or an error when the worker dies).
-Without a live worker nothing is sent and the promise already holds the error `no worker`, so
-the caller gets its default at once instead of after its timeout. -/
+/-- Sends a request. Its promise resolves with the answer (or with an error when the worker stops).
+Without a live worker, nothing is sent, and the promise already holds the error `no worker`. Thus,
+the caller gets its default at once, not after its timeout. -/
 def request (st : State) (req : Req) : IO (Nat × IO.Promise (Except String Resp)) := do
   let alive ← match ← st.conn.get with
     | some c => c.alive.get
@@ -246,8 +263,8 @@ def request (st : State) (req : Req) : IO (Nat × IO.Promise (Except String Resp
     st.workEpoch.modify (· + 1)
     send st id req
 
-/-- The answer to `req`, `none` on timeout (a late answer is ignored; nothing is cancelled: the
-worker has no cancellation) or error. -/
+/-- The answer to `req`, or `none` on timeout or error. A late answer is ignored. Nothing is
+cancelled, because the worker has no cancellation. -/
 def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
   let (id, p) ← request st req
   match ← st.client.await id p timeoutMs with
@@ -258,8 +275,8 @@ def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
 processor hand-off), plus the round trip. -/
 def queryTimeout (st : State) : Nat := 2 * st.goalTimeoutMs + 2000
 
-/-- Sends worker `c` its level (`State.parked`, `Ideil.Rt.Qos.park`) once it has said `hello`;
-nothing for a worker that has not, or that ended. -/
+/-- Sends worker `c` its level (`State.parked`, `Ideil.Rt.Qos.park`) after it said `hello`. The
+function does nothing for a worker that did not say it, or that ended. -/
 def sendLevel (st : State) (c : Conn) : IO Unit := do
   unless (← c.hello.get) && (← c.alive.get) do return
   if (← c.child.status.get).isSome then return
@@ -267,8 +284,8 @@ def sendLevel (st : State) (c : Conn) : IO Unit := do
   let sig := Ideil.Rt.Qos.parkSignal (← st.parked.get)
   try discard <| sysKill (← c.pid.get).toUInt64 sig catch _ => pure ()
 
-/-- Folds one message of worker `c` into the state: an answer resolves its request; a push older
-than `c`'s last mutation is dropped. -/
+/-- Puts one message of worker `c` into the state. An answer resolves its request. A push older than
+the last mutation of `c` is dropped. -/
 def handleMsg (st : State) (c : Conn) : Msg → IO Unit
   | .resp id r => st.client.resolve id (.ok r)
   | .notify (.status seq s) => do
@@ -292,8 +309,8 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.fallback.set none
     if ← st.parked.get then sendLevel st c
 
-/-- How long the reader waits, once the worker's output ended, for its exit code and the rest of
-its stderr (the crash report) before reporting the exit (ms). -/
+/-- How long the reader waits for the exit code and the rest of the stderr (the crash report) of the
+worker, after the output of the worker ended, before it reports the exit (ms). -/
 def exitReportMs : Nat := 1000
 
 /-- Kills the worker (if any) and closes its stdin. Its reader then sees EOF but is no longer
@@ -305,8 +322,8 @@ def kill (st : State) (why : String := "worker restarted") : IO Unit := do
     try c.child.kill catch _ => pure ()
     st.client.writeLock.atomically (m := IO) (c.stdin.close)
 
-/-- The worker's stderr into the tail (and whether it reported a stack overflow), until it
-ends. -/
+/-- The stderr of the worker goes into the tail until it ends, and the result tells if the worker
+reported a stack overflow. -/
 def stderrLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
   Client.readLoop rd.next (s := ()) (fun () line => do
       if ← isCurrent st c then
@@ -339,9 +356,10 @@ def replay (st : State) : IO Unit := do
 /-! The worker's start, its reader, and the switch to the fallback, which starts a worker again
 from the reader: one mutual block. -/
 
-/-- The diagnostics shown when a message of the worker was longer than the line cap and was lost
-(the worker cuts its messages to fit, `Worker.capMessages`, so this is a defence): one error at
-the file's start that says so, so the file never looks checked with its messages missing. -/
+/-- The diagnostics shown when a message of the worker was longer than the line limit and was lost.
+(The worker cuts its messages to fit, `Worker.capMessages`, so this is a defense.) This is one error
+at the start of the file that tells this. Thus, the file never looks checked when its messages are
+not there. -/
 def lostMessagesDiag : Diagnostic :=
   { range := { start := ⟨0, 0⟩, stop := ⟨0, 0⟩ }, severity := .error,
     message := s!"The engine's report for this file was larger than \
@@ -391,10 +409,10 @@ partial def spawn (st : State) : IO Unit := do
   Client.background do
     stderrLoop st c (← LineReader.new stderr) stderr
 
-/-- New worker with the current document. Call under `mutLock`. Once the engine was shut down
-(`stopped`) nothing starts: the engine reports `stoppedError` instead, so a stopped engine that is
-still asked to elaborate (an `openDoc`, an `update` that changes the header, a restart) never runs a
-worker that nothing would stop. -/
+/-- A new worker with the current document. Call it under `mutLock`. After the engine was shut down
+(`stopped`), nothing starts, and the engine reports `stoppedError` instead. Thus, a stopped engine
+that is still asked to elaborate (an `openDoc`, an `update` that changes the header, a restart)
+never runs a worker that nothing stops. -/
 partial def respawn (st : State) : IO Unit := do
   if ← st.stopped.get then
     st.lastError.set (some stoppedError)
@@ -406,9 +424,9 @@ partial def respawn (st : State) : IO Unit := do
   catch e =>
     st.lastError.set (some s!"worker spawn failed: {e}")
 
-/-- When worker `c` ended with the fallback's launch-failure status before it said `hello`: the
-fallback becomes the worker command and `c`'s reader is to start its worker (`relaunch`); `true`
-then (the exit is not reported as a crash). -/
+/-- When worker `c` ended with the launch-failure status of the fallback before it said `hello`, the
+fallback becomes the worker command, and the reader of `c` must start its worker (`relaunch`). The
+result is then `true` (the exit is not reported as a crash). -/
 partial def switchToFallback (st : State) (c : Conn) (code? : Option UInt32) (tail : String) :
     IO Bool := do
   -- a worker already replaced (by an `openDoc` that found it ended) is not the one to judge
@@ -423,9 +441,10 @@ partial def switchToFallback (st : State) (c : Conn) (code? : Option UInt32) (ta
   st.relaunch.set (some (c.gen, ← fb.onSwitch tail))
   return true
 
-/-- After worker `c`'s end was reported and its requests failed: the fallback's worker with the
-current document, when `c`'s end switched to it (`switchToFallback`), and the message as the
-one-shot note. Started only now, so that no request to the new worker is failed with `c`'s. -/
+/-- After the end of worker `c` was reported and its requests failed, this starts the worker of the
+fallback with the current document, when the end of `c` caused the change to it
+(`switchToFallback`). The message becomes the one-time note. The worker starts only now, so that no
+request to the new worker fails with those of `c`. -/
 partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
   let some (g, note?) ← st.relaunch.get | return
   unless g == c.gen do return
@@ -437,12 +456,14 @@ partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
       if let some n := note? then st.note.set (some n)
   finally st.switching.set false
 
-/-- The worker's stdout, one message per line, until it ends; then the exit report (Lean's
-stack overflow report is followed by a backtrace that would fill the tail, so it is reported by
-name). Lines that are not messages are stray output of the worker and go to the tail; a message cut
-at the line cap replaces the diagnostics with `lostMessagesDiag` and ends the busy state: the status
-it may have carried (the worker's last, when the check had ended) is lost with it, and a worker
-still checking sends its next status anyway. -/
+/-- The stdout of the worker, one message on each line, until it ends. Then comes the exit report.
+(A backtrace that fills the tail follows the stack overflow report of Lean, so the report names the
+stack overflow.)
+
+* Lines that are not messages are stray output of the worker, and they go to the tail.
+* A message cut at the line limit replaces the diagnostics with `lostMessagesDiag`, and ends the
+  busy state. The status that it possibly carried (the last status of the worker, when the check
+  ended) is lost with it. A worker that still checks sends its next status in any case. -/
 partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
   Client.readLoop rd.next (s := ()) (fun () line => do
       if ← isCurrent st c then
@@ -485,27 +506,31 @@ def shutdown (st : State) : IO Unit := do
     (st.conn.set (some { c with gen := 0 }))
     (kill st "worker shut down")
 
-/-- The environment variable `name` as a number; `default` when unset or not a number. -/
+/-- The environment variable `name` as a number. The result is `default` when the variable is unset
+or is not a number. -/
 def envNat (name : String) (default : Nat) : IO Nat := do
   return ((← IO.getEnv name).bind String.toNat?).getD default
 
 /-! ### Watchdog policy
 
-Pure, so `ideil-engine-test` checks it on made-up samples. A worker's memory is judged against
-its own `baseline`: the RSS when its first elaboration after an import went idle (a Mathlib
-import alone is 2–6 GB). An idle worker with no request in flight is replaced when it grew by
-more than `growthMb` over the baseline, or when it is above the hard cap `hardMb` (60 % of the
-physical memory by default); a cap that the baseline already exceeds only applies as growth.
-Never within `graceMs` of a spawn, and at most one RSS respawn per `minGapMs`. -/
+The policy is pure, so `ideil-engine-test` checks it on made-up samples. The memory of a worker is
+judged against its own `baseline`. That is the RSS when its first elaboration after an import went
+idle (a Mathlib import alone is 2–6 GB).
+
+An idle worker with no request in progress is replaced in two cases. One case is when it grew by
+more than `growthMb` over the baseline. The other case is when it is above the hard cap `hardMb` (60
+% of the physical memory by default). A cap that is already below the baseline applies only as
+growth. There is no replacement in `graceMs` of a spawn, and at most one RSS replacement in each
+`minGapMs`. -/
 
 /-- The watchdog's thresholds (`create` reads them from `IDEIL_WORKER_*`). -/
 structure WatchCfg where
-  /-- Growth (MB) over the reference an idle worker may have (`IDEIL_WORKER_GROWTH_MB`). -/
+  /-- The growth (MB) over the reference that an idle worker can have (`IDEIL_WORKER_GROWTH_MB`). -/
   growthMb : Nat := 2048
-  /-- The hard cap (MB) on an idle worker's RSS (`IDEIL_WORKER_MAX_RSS_MB`; `create` defaults it
-  to `defaultHardMb`). -/
+  /-- The hard cap (MB) on the RSS of an idle worker (`IDEIL_WORKER_MAX_RSS_MB`). `create` sets it
+  to `defaultHardMb` by default. -/
   hardMb : Nat := 14000
-  /-- No RSS respawn this soon (ms) after a spawn (`IDEIL_WORKER_GRACE_MS`). -/
+  /-- No RSS replacement this soon (ms) after a spawn (`IDEIL_WORKER_GRACE_MS`). -/
   graceMs : Nat := 5000
   /-- At least this long (ms) between two RSS respawns (`IDEIL_WORKER_RESPAWN_GAP_MS`). -/
   minGapMs : Nat := 60000
@@ -513,8 +538,8 @@ structure WatchCfg where
   stuckMs : Nat := 5000
   /-- CPU time (ms) an idle worker must burn, over consecutive busy polls, to count as stuck. -/
   stuckCpuMs : Nat := 2000
-  /-- A poll in which an idle worker used less than this share (percent) of the poll's wall time
-  ends its run of busy polls: an idle worker uses next to nothing. -/
+  /-- A poll in which an idle worker used less than this share (percent) of the wall time of the
+  poll ends its run of busy polls. An idle worker uses almost nothing. -/
   stuckFloorPct : Nat := 5
   deriving Repr, Inhabited
 
@@ -532,11 +557,11 @@ structure WatchSample where
   spawnedMs : Nat := 0
   /-- When the watchdog last replaced a worker for its RSS. -/
   lastKillMs? : Option Nat := none
-  /-- The worker's baseline (`Conn.baseline`); `none` until it is measured. -/
+  /-- The baseline of the worker (`Conn.baseline`). It is `none` until it is measured. -/
   baseline? : Option Nat := none
   /-- The RSS at the last idle point after work (`none`: the baseline). -/
   ref? : Option Nat := none
-  /-- An update or a request went out since the previous idle poll of this worker. -/
+  /-- An update or a request went out after the previous idle poll of this worker. -/
   worked : Bool := false
   deriving Repr, Inhabited
 
@@ -552,18 +577,19 @@ inductive WatchAct where
   | kill (mb baseline : Nat)
   deriving Repr, BEq, Inhabited
 
-/-- The RSS above which an idle worker with this baseline is replaced, growth measured from `ref`
-(the RSS at the last idle point after work; default the baseline). Never below `ref`: a hard cap
-the fresh worker's baseline already exceeds only allows `growthMb` more. -/
+/-- The RSS above which an idle worker with this baseline is replaced, with the growth measured from
+`ref`. (`ref` is the RSS at the last idle point after work, and the baseline by default.) The value
+is never below `ref`. A hard cap that is already below the baseline of the new worker permits only
+`growthMb` more. -/
 def watchLimit (cfg : WatchCfg) (baseline : Nat) (ref : Nat := baseline) : Nat :=
   let growth := ref + cfg.growthMb
   if baseline ≥ cfg.hardMb then growth else min growth cfg.hardMb
 
-/-- The watchdog's decision on one sample. What an elaboration or a request grew while it ran is
-never held against the worker (an `exact?` builds the library-search cache, +2 GB on Mathlib):
-the first idle poll after work re-measures the reference (`rebase`), and the growth limit
-applies from there. The hard cap still applies to that poll, against the post-import
-baseline. -/
+/-- The decision of the watchdog on one sample. The watchdog never holds against the worker what an
+elaboration or a request added during its run. (An `exact?` builds the library-search cache, +2 GB
+on Mathlib.) The first idle poll after work measures the reference again (`rebase`), and the growth
+limit applies from there. The hard cap still applies to that poll, against the baseline after the
+import. -/
 def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
   if !s.idle || s.inFlight then .none
   else match s.baseline? with
@@ -579,8 +605,8 @@ def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
         if s.rssMb > watchLimit cfg b (s.ref?.getD b) then .kill s.rssMb b
         else .none
 
-/-- The run of consecutive polls in which an idle worker with nothing in flight kept using CPU:
-how many polls and how much CPU time (ms) they used. -/
+/-- The run of consecutive polls in which an idle worker with nothing in progress continued to use
+CPU: the number of polls, and the CPU time (ms) that they used. -/
 structure StuckRun where
   /-- Polls in the run. -/
   polls : Nat := 0
@@ -588,21 +614,26 @@ structure StuckRun where
   cpuMs : Nat := 0
   deriving Repr, BEq, Inhabited
 
-/-- Folds one poll into the run: `wallMs` and `cpuMs` are the wall and CPU time since the previous
-poll of the same worker. A poll that is not idle, has a request in flight, or used less than
-`stuckFloorPct` of its wall time ends the run. CPU time, not a share of a core: on a saturated
-machine a runaway loop gets a fraction of a core but still adds up, while an idle worker adds
-nothing however busy the machine is. -/
+/-- Puts one poll into the run. `wallMs` and `cpuMs` are the wall time and the CPU time after the
+previous poll of the same worker. A poll that is not idle, has a request in progress, or used less
+than `stuckFloorPct` of its wall time ends the run. The function counts CPU time, not a share of a
+core. On a saturated machine, a runaway loop gets a fraction of a core but still adds up. An idle
+worker adds nothing, for all loads of the machine. -/
 def stuckStep (cfg : WatchCfg) (run : StuckRun) (idle inFlight : Bool) (wallMs cpuMs : Nat) :
     StuckRun :=
   if idle && !inFlight && wallMs > 0 && cpuMs * 100 ≥ wallMs * cfg.stuckFloorPct then
     { polls := run.polls + 1, cpuMs := run.cpuMs + cpuMs }
   else {}
 
-/-- Whether the worker is stuck: it reports the current version idle, nothing is in flight, it
-used at least `stuckCpuMs` of CPU over two or more consecutive polls (`stuckStep`), and the last
-update went out `stuckMs` or more ago: the previous elaboration (an interpreted loop never checks
-for cancellation) did not stop. -/
+/-- The worker is stuck. These conditions are all true:
+
+* it reports the current version idle;
+* nothing is in progress;
+* it used at least `stuckCpuMs` of CPU over two or more consecutive polls (`stuckStep`);
+* the last update went out `stuckMs` or more ago.
+
+That is, the previous elaboration did not stop (an interpreted loop never checks for cancellation).
+-/
 def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat)
     (idle inFlight : Bool) (run : StuckRun) : Bool :=
   idle && !inFlight && run.polls ≥ 2 && run.cpuMs ≥ cfg.stuckCpuMs &&
@@ -620,8 +651,8 @@ def defaultHardMb : IO Nat := do
   | some b => return b / 1048576 * 6 / 10
   | none => return 14000
 
-/-- RSS (MB) and CPU time (ms) of `pid`; `fake?` (the test build's `workerRssFake` hook: a file)
-replaces the RSS by the number in that file. -/
+/-- The RSS (MB) and the CPU time (ms) of `pid`. `fake?` (the `workerRssFake` hook of the test
+build, a file) replaces the RSS with the number in that file. -/
 def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
   let some (kb, cpu?) ← Ideil.Rt.Proc.sample pid | return none
   let mb ← match fake? with
@@ -631,8 +662,8 @@ def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
     | none => pure (kb / 1024)
   return some (mb, cpu?.getD 0)
 
-/-- Every `pollMs`: the worker's RSS and CPU time (`Ideil.Rt.Proc.sample`); `watchDecide` and
-`stuckDecide`. -/
+/-- Every `pollMs`: the RSS and the CPU time of the worker (`Ideil.Rt.Proc.sample`), then
+`watchDecide` and `stuckDecide`. -/
 partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := do
   let fake? := (← Ideil.Rt.TestHooks.get .workerRssFake).filter (!·.isEmpty)
   let mut waited := 0
@@ -691,9 +722,9 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
         return false
       if killed then lastKill? := some now
 
-/-- The worker executable: the test build's `workerExe` hook (`IDEIL_WORKER_EXE`,
-`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program; in the
-test build only, else the one on `PATH`. Throws when none exists. -/
+/-- The worker executable. It is the `workerExe` hook of the test build (`IDEIL_WORKER_EXE`,
+`Ideil.Rt.TestHooks`, which the product does not read), or else `ideil-engine` next to this program,
+or else (in the test build only) the one on `PATH`. The function throws when none exists. -/
 def findWorker : IO String := do
   if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return e
@@ -709,20 +740,22 @@ def findWorker : IO String := do
       if ← fileExists p then return p.toString
   throw <| .userError "ideil-engine (the engine worker) not found beside this program"
 
-/-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
-(default 8192); `off` or `0` disables it. -/
+/-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB (default 8192). `off` or
+`0` turns it off. -/
 def scratchRssCapFromEnv : IO (Option Nat) := do
   match (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").map (·.trimAscii.toString) with
   | some "off" | some "0" => return none
   | some v => return some (v.toNat?.getD 8192)
   | none => return some 8192
 
-/-- The supervised engine running worker `exe`. `args`: the worker's command line after the
-executable (`Worker.Args.toList`, starting with `--serve`, after a launcher's own arguments).
-`fallback?`: the worker to run instead when this one cannot be launched (`Fallback`). `note?`: a
-message the engine's first status carries (`EngineStatus.note?`). `gate`: asked before every
-worker start (`State.gate`). Spawns the worker now; throws
-when it cannot be started. -/
+/-- The supervised engine that runs worker `exe`. The function starts the worker now, and throws
+when the worker cannot start.
+
+* `args`: the command line of the worker after the executable (`Worker.Args.toList`, which starts
+  with `--serve`), after the own arguments of a launcher.
+* `fallback?`: the worker to run instead when this one cannot start (`Fallback`).
+* `note?`: a message that the first status of the engine carries (`EngineStatus.note?`).
+* `gate`: asked before each worker start (`State.gate`). -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
     (scratchRssCapMb? : Option (Option Nat) := none) (fallback? : Option Fallback := none)

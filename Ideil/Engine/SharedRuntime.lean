@@ -11,58 +11,60 @@ import Ideil.Engine.Embedded.Plugins
 /-!
 # The shared-runtime worker: which worker a supervised engine runs
 
-Lake lists the shared libraries of a file's precompiled imports (a Verso document's, a
-blueprint's) under `plugins`, and Lean's server loads them, so that those packages' elaborators
-run natively. A process can host them only when it runs on the toolchain's shared runtime
-(`libleanshared.dylib` and its companions), which the statically linked `ideil-engine` does not
-(`docs/design/engine-worker.md`, section 3). The default worker is therefore IDEiL's
-engine library on the installed toolchain's shared runtime:
+Lake lists the shared libraries of the precompiled imports of a file (those of a Verso document or a
+blueprint) under `plugins`. The server of Lean loads them, so that the elaborators of those packages
+run natively. A process can host them only when it runs on the shared runtime of the toolchain
+(`libleanshared.dylib` and the libraries that go with it). The statically linked `ideil-engine` does
+not (`docs/design/engine-worker.md`, section 3). Thus, the default worker is the engine library of
+IDEiL on the shared runtime of the installed toolchain:
 
     ideil-engine-rt <toolchain>/lib/lean <dir>/libideil_engine.dylib --serve …
 
-`ideil-engine-rt` (`c/ideil_engine_rt.c`) loads the toolchain's runtime libraries by the
-absolute paths given here, then the engine library, and runs the engine; its plugins later bind
-to the same copies. The launcher is started without any of the dynamic loader's `DYLD_` variables
-(`loaderEnv`), which would make it load a library of the same name from another folder, and it
-refuses to run when one is set: it loads exactly the files the check below saw.
-`workerCommand` chooses:
+`ideil-engine-rt` (`c/ideil_engine_rt.c`) loads the runtime libraries of the toolchain by the
+absolute paths given here, then the engine library, and runs the engine. Its plugins later bind to
+the same copies. The launcher starts without the `DYLD_` variables of the dynamic loader
+(`loaderEnv`), because these can make it load a library of the same name from a different folder. It
+refuses to run when one is set. Thus, it loads exactly the files that the check below saw.
+`workerCommand` selects the worker:
 
-1. The test build's `workerExe` hook set (`IDEIL_WORKER_EXE`, `Ideil.Rt.TestHooks`; the product
-   reads none): that program (tests, wrappers); it hosts plugins when it links the shared runtime
-   itself (`Embedded.linksSharedLean`).
-2. `IDEIL_WORKER_RUNTIME=builtin`: the built-in engine, `ideil-engine` (no message: the user
-   chose it).
+1. The `workerExe` hook of the test build is set (`IDEIL_WORKER_EXE`, `Ideil.Rt.TestHooks`, which
+   the product does not read): that program (tests, wrappers). It hosts plugins when it links the
+   shared runtime itself (`Embedded.linksSharedLean`).
+2. `IDEIL_WORKER_RUNTIME=builtin`: the built-in engine, `ideil-engine` (with no message, because the
+   user selected it).
 3. Not macOS, or the build recorded no runtime pins: the built-in engine.
-4. The launcher and the engine library next to this program (`findShared`) and the installed
-   toolchain's runtime libraries the ones IDEiL was built with (`check`): the shared-runtime
-   worker, with the built-in engine kept as its fallback for a launch that fails.
-5. Otherwise the built-in engine, with a message once per app run (`fallbackMessage`): which
-   toolchain, what was wrong, and what the user loses.
+4. The launcher and the engine library are next to this program (`findShared`), and the runtime
+   libraries of the installed toolchain are the libraries that IDEiL was built with (`check`): the
+   shared-runtime worker. The built-in engine stays as its fallback for a launch that fails.
+5. In all other cases: the built-in engine, with a message one time for each run of the app
+   (`fallbackMessage`). The message tells which toolchain, what was wrong, and what the user loses.
 
 ## The check
 
-Each of `libNames` in the toolchain's `lib/lean` must exist and have the size and sha256 that
-IDEiL's build recorded (`buildPins`, a constant compiled into the program). Sizes are compared
-first; the hashes (about 0.1 s for all five, `Ideil.Rt.sha256File`) only when every size
-matches. The verdict is kept for the process together with each file's path, size and
-modification time (`FileState`): a later engine stats the five files and reuses it while they
-are unchanged, so the check runs once per app run and library state.
+Each of `libNames` in the `lib/lean` of the toolchain must exist and have the size and the sha256
+that the IDEiL build recorded (`buildPins`, a constant compiled into the program). The check
+compares the sizes first. It calculates the hashes (about 0.1 s for all five, `Ideil.Rt.sha256File`)
+only when all the sizes match. The process keeps the verdict, with the path, size and modification
+time of each file (`FileState`). A later engine does a stat of the five files and uses the verdict
+again when they did not change. Thus, the check runs one time for each run of the app and each state
+of the libraries.
 
-A worker that the launcher could not start (exit status `launchFailedCode` before the worker said
-`hello`: a library that passed the check but does not load) is replaced by the built-in engine
-for that file and for the rest of the run (`noteLaunchFailure`), with the same kind of message.
+A worker that the launcher could not start is replaced by the built-in engine for that file and for
+the rest of the run (`noteLaunchFailure`), with the same kind of message. (Such a worker gives exit
+status `launchFailedCode` before it said `hello`. The cause is a library that passed the check but
+does not load.)
 
 ## Main definitions
 
-* `Verdict`, `verify`, `check`: the comparison of the installed libraries with the build's.
+* `Verdict`, `verify`, `check`: the comparison of the installed libraries with those of the build.
 * `findShared`: where the launcher and the engine library are.
-* `WorkerCmd`, `workerCommand`, `loaderEnv`: the worker a supervised engine starts, and the
-  environment it starts with.
+* `WorkerCmd`, `workerCommand`, `loaderEnv`: the worker that a supervised engine starts, and the
+  environment that it starts with.
 
 ## References
 
-* `docs/design/engine-worker.md`: the design, the alternatives, the
-  entitlements a notarized build would need, the measurements.
+* `docs/design/engine-worker.md`: the design, the alternatives, the entitlements that a notarized
+  build needs, and the measurements.
 -/
 
 namespace Ideil.Engine.SharedRuntime
@@ -84,11 +86,12 @@ structure FileState where
   path : String
   /-- Its size in bytes. -/
   bytes : Nat
-  /-- Its modification time (seconds since the epoch, nanoseconds). -/
+  /-- Its modification time (seconds after the epoch, nanoseconds). -/
   mtime : Int × Nat
   deriving BEq, Repr, Inhabited
 
-/-- The state of the file at `p`; `none` when it is missing or cannot be read. -/
+/-- The state of the file at `p`. The result is `none` when the file is not there or cannot be read.
+-/
 def fileState? (p : System.FilePath) : IO (Option FileState) := do
   try
     let m ← p.metadata
@@ -96,8 +99,9 @@ def fileState? (p : System.FilePath) : IO (Option FileState) := do
                   mtime := (m.modified.sec, m.modified.nsec.toNat) }
   catch _ => return none
 
-/-- The verdict on libraries with sizes `sizes` (`none`: missing), in the order of `pins`, before
-any hash: the first missing library, else the first whose size differs, else `none` (hash them). -/
+/-- The verdict on libraries with the sizes `sizes` (`none` means not there), in the order of
+`pins`, before a hash. The result is the first library that is not there, or else the first whose
+size is different, or else `none` (hash them). -/
 def judgeSizes (pins : Array Pin) (sizes : Array (Option Nat)) : Option Verdict := Id.run do
   for (p, s?) in pins.zip sizes do
     if s?.isNone then return some (.missing p.name)
@@ -126,9 +130,10 @@ builtin_initialize lastCheck : IO.Ref (Option (Array (Option FileState) × Verdi
 /-- How many times `check` hashed the libraries in this process (tests and the measurement). -/
 builtin_initialize hashRuns : IO.Ref Nat ← IO.mkRef 0
 
-/-- The verdict on the runtime libraries in `dir` against `pins` (default the build's), and
-whether this call computed it: the last verdict while every file keeps its path, size and
-modification time, else `verify` (kept as the new last verdict). -/
+/-- The verdict on the runtime libraries in `dir` against `pins` (by default those of the build),
+and a flag that is true if this call calculated it. The verdict is the last verdict when each file
+keeps its path, size and modification time. If not, it is `verify` (which is kept as the new last
+verdict). -/
 def check (dir : System.FilePath) (pins : Array Pin := buildPins) : IO (Verdict × Bool) := do
   let states ← pins.mapM fun p => fileState? (dir / p.name)
   if let some (s, v) ← lastCheck.get then
@@ -138,8 +143,8 @@ def check (dir : System.FilePath) (pins : Array Pin := buildPins) : IO (Verdict 
   lastCheck.set (some (states, v))
   return (v, true)
 
-/-- The one-line message for falling back to the built-in engine because of `why`, about the
-toolchain `toolchain` at `dir`: what was wrong and what the user loses. -/
+/-- The one-line message when IDEiL uses the built-in engine because of `why`, about the toolchain
+`toolchain` at `dir`. It tells what was wrong and what the user loses. -/
 def fallbackMessage (toolchain : String) (dir : System.FilePath) (why : String) : String :=
   s!"{toolchain} ({dir}): {why}; using IDEiL's built-in engine: Lake's plugins are not \
   loaded, so files that import precompiled packages (Verso documents, blueprints) check slower"
@@ -154,9 +159,10 @@ def Verdict.why? : Verdict → Option String
 /-- The exit status of `ideil-engine-rt` when a library or the engine cannot be loaded. -/
 def launchFailedCode : UInt32 := 70
 
-/-- The launcher and the engine library for a program in `dir`: `dir/ideil-engine-rt` with
-`libideil_engine.dylib` in `dir/../Frameworks` (the app bundle), `dir/../lib` (Lake's build
-folder) or `dir`; `none` when either is missing. -/
+/-- The launcher and the engine library for a program in `dir`. The launcher is
+`dir/ideil-engine-rt`, and `libideil_engine.dylib` is in `dir/../Frameworks` (the app bundle),
+`dir/../lib` (the build folder of Lake) or `dir`. The result is `none` when one of them is not
+there. -/
 def findShared (dir : System.FilePath) : IO (Option (System.FilePath × System.FilePath)) := do
   let launcher := dir / "ideil-engine-rt"
   unless ← Ideil.Rt.IO.fileExists launcher do return none
@@ -183,9 +189,9 @@ structure WorkerCmd where
   env : Array (String × Option String) := #[]
   deriving Inhabited
 
-/-- The overrides that unset every `DYLD_` variable of this process's environment: the dynamic
-loader would otherwise look a library loaded by path up by its name in `DYLD_LIBRARY_PATH` (and
-the like) first, and the shared-runtime worker would run on a library the check never saw. -/
+/-- The overrides that unset each `DYLD_` variable of the environment of this process. If not, the
+dynamic loader first looks for a library loaded by path by its name in `DYLD_LIBRARY_PATH` (and
+similar variables). The shared-runtime worker then runs on a library that the check never saw. -/
 def loaderEnv : IO (Array (String × Option String)) := do
   return (← Ideil.Rt.IO.environ).filterMap fun (k, _) =>
     if k.startsWith "DYLD_" then some (k, none) else none
@@ -193,7 +199,7 @@ def loaderEnv : IO (Array (String × Option String)) := do
 /-- The reason the shared-runtime worker was given up on in this process (`noteLaunchFailure`). -/
 builtin_initialize broken : IO.Ref (Option String) ← IO.mkRef none
 
-/-- Whether this process has shown the fallback message. -/
+/-- This process showed the fallback message. -/
 builtin_initialize noted : IO.Ref Bool ← IO.mkRef false
 
 /-- `msg` the first time this process falls back with a message, `none` after. -/
@@ -201,10 +207,10 @@ def noteOnce (msg : String) : IO (Option String) := do
   if ← noted.swap true then return none
   return some msg
 
-/-- The reason in the launcher's stderr tail `tail`, short enough for a message: from the dynamic
-loader's `cannot load dlopen(<path>, …): tried: '<path>' (<reason>)` the library's file name and
-the reason in the last parentheses (the paths would push the reason past any cut); otherwise the
-last non-empty line, at most 240 characters. -/
+/-- The reason in the stderr tail `tail` of the launcher, short enough for a message. From the
+`cannot load dlopen(<path>, …): tried: '<path>' (<reason>)` of the dynamic loader, it is the file
+name of the library and the reason in the last parentheses. (The paths can push the reason past any
+cut.) If not, it is the last line that is not empty, at most 240 characters. -/
 def launchReason (tail : String) : String :=
   let lines := (tail.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty)
   let line := ((lines.reverse.find? (fun l => (l.splitOn "cannot load").length > 1)).orElse
@@ -218,8 +224,9 @@ def launchReason (tail : String) : String :=
   if !reason.isEmpty && !lib.isEmpty then s!"{lib}: {reason}"
   else if line.length ≤ 240 then line else (line.take 239).toString ++ "…"
 
-/-- The shared-runtime worker failed to start (the launcher's stderr tail `tail`): no engine of
-this process uses it again; the message for the engine that switches to the built-in one. -/
+/-- The shared-runtime worker did not start (the stderr tail of the launcher is `tail`). No engine
+of this process uses it again. The result is the message for the engine that changes to the built-in
+engine. -/
 def noteLaunchFailure (tail : String) : IO String := do
   let dir := (← Ideil.Rt.sysroot) / "lib" / "lean"
   let why := s!"the shared runtime did not load ({launchReason tail})"
@@ -227,9 +234,10 @@ def noteLaunchFailure (tail : String) : IO String := do
   noted.set true
   return fallbackMessage Ideil.Rt.ownToolchain dir why
 
-/-- The worker for the next supervised engine (the rules of the module docstring). `static`
-finds the built-in engine (default `Supervised.findWorker`); `libDir?` is the folder of the
-toolchain's runtime libraries (default: IDEiL's toolchain's `lib/lean`, `Ideil.Rt.sysroot`). -/
+/-- The worker for the next supervised engine (by the rules of the module docstring). `static` finds
+the built-in engine (by default `Supervised.findWorker`). `libDir?` is the folder of the runtime
+libraries of the toolchain (by default the `lib/lean` of the toolchain of IDEiL,
+`Ideil.Rt.sysroot`). -/
 def workerCommand (static : IO String := Supervised.findWorker)
     (libDir? : Option System.FilePath := none) : IO WorkerCmd := do
   if let some e ← Ideil.Rt.TestHooks.get .workerExe then

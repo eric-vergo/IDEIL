@@ -9,54 +9,56 @@ import Ideil.Kernel.Types
 /-!
 # Engine interface
 
-An `Engine` elaborates one Lean document and answers questions about it: diagnostics, goals,
-hovers, definitions, completions, semantic tokens, the outline, references and renames,
-declaration status, code actions, kernel checks and the scratchpad. Three implementations exist:
+An `Engine` elaborates one Lean document and answers questions about it: diagnostics, goals, hovers,
+definitions, completions, semantic tokens, the outline, references and renames, declaration status,
+code actions, kernel checks and the scratchpad. There are three implementations:
 
 * `Ideil.Engine.Embedded`: elaborates in this process through `Lean.Language.Lean.process`.
 * `Ideil.Engine.Supervised`: runs the embedded engine in a child process (`ideil-engine --serve`,
-  `Ideil.Engine.Worker`) and replaces that process when it would import again; it answers every
-  field the embedded engine answers.
-* `Ideil.Engine.External`: drives Lean's own language server (`lean --server`, with lean-beam's
-  plugin on 4.36 and newer) over LSP; it answers every field the server has a request for
-  (`Ideil.Engine.External.Nav`, `Ideil.Engine.Beam`), and the features only IDEiL's own engine has
-  say so (`Ideil.Engine.External.Limits`).
+  `Ideil.Engine.Worker`), and replaces that process when it must import again. It answers each field
+  that the embedded engine answers.
+* `Ideil.Engine.External`: drives the own language server of Lean (`lean --server`, with the plugin
+  of lean-beam on 4.36 and newer) over LSP. It answers each field for which the server has a request
+  (`Ideil.Engine.External.Nav`, `Ideil.Engine.Beam`). The features that only the own engine of IDEiL
+  has tell this (`Ideil.Engine.External.Limits`).
 
-Every field after the first eight has a default that answers "unsupported" (`none`, `#[]`), so an
-engine implements what it can and the editor degrades gracefully.
+Each field after the first eight has a default that answers "unsupported" (`none`, `#[]`). Thus, an
+engine does what it can, and the editor shows less without a failure.
 
 ## Main definitions
 
-* `Engine`: the interface, a structure of `IO` functions (closures over the engine's state).
-* `Pos`, `Range`: positions in codepoints, and their conversions to UTF-8 offsets and LSP
-  positions (`Pos.toUtf8`, `Pos.ofLsp`, …).
+* `Engine`: the interface, a structure of `IO` functions (closures over the state of the engine).
+* `Pos`, `Range`: positions in codepoints, and their conversions to UTF-8 offsets and LSP positions
+  (`Pos.toUtf8`, `Pos.ofLsp`, …).
 * The answer types: `Diagnostic`, `Goals`, `StructuredGoals`, `HoverInfo`, `Location`,
   `Completions`, `Tokens`, `Symbol`, `DeclStatuses`, `AuditDecl`, `GoalTermHover`, `CodeAction`.
-  They are plain data with JSON instances, so the supervised engine sends them over its pipe
-  unchanged.
-* The scratchpad's fixed answers (`scratchNotReadyMsg`, `scratchTimeoutMsg`, …) and
-  `guardEmbeddedScratch`, which refuses code-running commands in the editor's own process.
+  They are plain data with JSON instances. Thus, the supervised engine sends them over its pipe
+  without change.
+* The fixed answers of the scratchpad (`scratchNotReadyMsg`, `scratchTimeoutMsg`, …) and
+  `guardEmbeddedScratch`, which refuses commands that run code in the own process of the editor.
 
-## Threading contract
+## Thread contract
 
-Every field of `Engine` is safe to call from a single UI thread. Calls never hand out internal
-mutable state; elaboration happens in background tasks. `openDoc`, `update`, `status` and
-`diagnostics` never block on elaboration. `goalsAt` and `waitIdle` block at most for their
-timeout. `restart` and `shutdown` may block briefly (process teardown, at most a few seconds).
+It is safe to call each field of `Engine` from a single UI thread. Calls never give out internal
+mutable state, and elaboration occurs in background tasks.
 
-*Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`, `semanticTokens`,
-`symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`, `declStatus`, `auditDecls`,
-`hoverGoalTerm`, `codeActionsAt`) may be called concurrently from several background tasks.
-*Mutations* (`openDoc`, `update`, `restart`, `shutdown`) are single-threaded: call them from one
-thread only. For the embedded engine this holds because the snapshot tree is immutable, every
-request gets a fresh `EditableDocument` and fresh Meta state, and the only shared writes are
-`IO.Ref` sets. An `update` cancels the embedded engine's in-flight requests (they then answer
-`none`).
+* `openDoc`, `update`, `status` and `diagnostics` never block on elaboration.
+* `goalsAt` and `waitIdle` block at most for their timeout.
+* `restart` and `shutdown` can block for a short time (the process teardown, at most a few seconds).
+
+*Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`, `semanticTokens`, `symbols`,
+`referencesAt`, `renameAt`, `goalsStructuredAt`, `declStatus`, `auditDecls`, `hoverGoalTerm`,
+`codeActionsAt`) can be called at the same time from more than one background task. *Mutations*
+(`openDoc`, `update`, `restart`, `shutdown`) are single-threaded: call them from one thread only.
+
+For the embedded engine, this is true because the snapshot tree is immutable, each request gets a
+new `EditableDocument` and new Meta state, and the only shared writes are sets of an `IO.Ref`. An
+`update` cancels the requests in progress of the embedded engine (they then answer `none`).
 
 ## Positions
 
-`Pos` is a 0-based line and a 0-based *codepoint* column (not UTF-8 bytes, not UTF-16 units).
-Lines are split on `\n`; the engines normalise `\r\n` to `\n` before elaborating, which keeps
+`Pos` is a 0-based line and a 0-based *codepoint* column (not UTF-8 bytes, not UTF-16 units). Lines
+are split on `\n`. The engines normalize `\r\n` to `\n` before the elaboration, which keeps the
 logical line and column numbers.
 -/
 
@@ -80,7 +82,7 @@ structure Range where
   stop : Pos
   deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
 
-/-- A diagnostic's severity; LSP's `information` and `hint` both map to `info`. -/
+/-- The severity of a diagnostic. The `information` and `hint` of LSP both map to `info`. -/
 inductive Severity where
   /-- An error (also a message without a severity). -/
   | error
@@ -117,7 +119,7 @@ structure Diagnostic where
   range : Range
   /-- The message's severity. -/
   severity : Severity
-  /-- Plain-text message; may contain newlines. -/
+  /-- A plain-text message. It can contain newlines. -/
   message : String
   /-- Lean's tag on the message, if it is one IDEiL cares about. -/
   tag? : Option DiagTag := none
@@ -137,56 +139,60 @@ structure Goals where
 
 /-- An engine's state as the status bar shows it (`Engine.status`). -/
 structure EngineStatus where
-  /-- Elaboration of the current version is still running. -/
+  /-- The elaboration of the current version is not finished. -/
   busy : Bool
-  /-- 0-based line where elaboration is currently happening, if known. -/
+  /-- The 0-based line that is in elaboration now, if known. -/
   progressLine : Option Nat
   /-- Last engine-level failure (crashed server, exception in elaboration driver). -/
   lastError : Option String
-  /-- Human-readable engine name, e.g. `embedded` or `lean --server (pid 123)`. -/
+  /-- The engine name for people, for example `embedded` or `lean --server (pid 123)`. -/
   label : String
-  /-- One-shot note for the message line (`worker restarted at N MB`); cleared once read. -/
+  /-- A one-time note for the message line (`worker restarted at N MB`). It is cleared after it is
+  read. -/
   note? : Option String := none
-  /-- The current document's worker stopped and answers nothing until the document is edited
-  (the external engine: imports that do not build, or a crash every time it starts): its
-  diagnostics are final, and it is not checked. -/
+  /-- The worker of the current document stopped, and answers nothing until the document is edited.
+  (In the external engine, the cause is imports that do not build, or a crash each time that the
+  worker starts.) Its diagnostics are final, and the document is not checked. -/
   stopped : Bool := false
-  /-- The document version whose check this engine states as finished: said by the running
-  engine about the version it was last given (for a child process, received from the live child
-  for that version), never inferred from `busy = false`. `none` while it elaborates, before any
-  document, after an engine-level failure, and whenever the engine does not run (its worker
-  ended, was replaced and has not answered yet, or the engine was shut down). A document is
-  shown as checked only on this. -/
+  /-- The document version whose check this engine states as finished.
+
+  * The running engine says this about the version that it was last given (for a child process,
+    received from the live child for that version). It is never inferred from `busy = false`.
+  * It is `none` during the elaboration, before the first document, after a failure at the engine
+    level, and whenever the engine does not run (its worker ended, or was replaced and did not
+    answer yet, or the engine was shut down).
+
+  A document is shown as checked only on this value. -/
   finished : Option Nat := none
-  /-- The number of the engine run this status is of (`Engine.runs`): `finished` is the statement
-  of that run's process and of no other. A reader that kept the number of an earlier status and
-  finds another one knows that everything the engine said before was said by a process that is
-  gone (its imports loaded anew since). -/
+  /-- The number of the engine run that this status is from (`Engine.runs`). `finished` is the
+  statement of the process of that run, and of no other process. A reader that kept the number of an
+  earlier status and finds a different number knows this: all that the engine said before came from
+  a process that is gone (with its imports loaded again after it). -/
   run : Nat := 0
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- Whether the build products an engine's current check was computed against are still the ones
-on disk (`Engine.inputs`): the `.olean` files of every module the document's header imported,
-outside the toolchain's own library, by path, modification time and size as they were when the
-header was imported. -/
+/-- The build products that the current check of an engine was calculated against are still the
+files on disk (`Engine.inputs`). These are the `.olean` files of each module that the header of the
+document imported, outside the own library of the toolchain. They are compared by path, modification
+time and size, as they were when the header was imported. -/
 inductive InputsState where
   /-- The engine does not track its inputs (the external engine), or has no finished header. -/
   | untracked
   /-- All `count` tracked files are as they were when the header was imported. -/
   | unchanged (count : Nat)
-  /-- A tracked file changed, went away, or was written while the header was being imported
-  (`what`: its module's name). The check describes inputs that are no longer the ones on disk. -/
+  /-- A tracked file changed or went away, or was written when the header was imported (`what` is
+  the name of its module). The check describes inputs that are no longer the files on disk. -/
   | changed (what : String)
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ### Editor-feature data -/
 
-/-- Hover at a position: what the language server shows (signature and docstring). -/
+/-- The hover at a position: what the language server shows (the signature and the docstring). -/
 structure HoverInfo where
-  /-- Lean-code part (type signature / term type), plain text, lines already laid
-  out by Lean at 120 columns; may be empty when only a docstring exists. -/
+  /-- The Lean-code part (type signature or term type), as plain text, with lines that Lean already
+  laid out at 120 columns. It can be empty when only a docstring exists. -/
   signature : String
-  /-- Docstring (markdown source as written; UI decides how to render). -/
+  /-- The docstring (the markdown source as written). The UI decides how to render it. -/
   doc : String
   /-- Source range of the hovered syntax. -/
   range : Range
@@ -194,14 +200,14 @@ structure HoverInfo where
 
 /-- A definition target (`Engine.definitionAt`, `GoalTermHover.defOf?`). -/
 structure Location where
-  /-- Source file of the target: the open document's path for this file and
-  binders, else the module's `.lean` file found by `Ideil.Engine.SrcPath`. Empty
-  (`""`) when the module's source was not found; `module?` then still names the
-  module, so the UI can say "definition is in module M (source not found)". -/
+  /-- The source file of the target. For this file and for binders, this is the path of the open
+  document. If not, it is the `.lean` file of the module, found by `Ideil.Engine.SrcPath`. It is
+  empty (`""`) when the source of the module was not found. `module?` then still names the module,
+  so the UI can say "definition is in module M (source not found)". -/
   path : System.FilePath
   /-- Whole declaration. -/
   range : Range
-  /-- The name itself (what the cursor should land on). -/
+  /-- The name itself (where the cursor goes). -/
   selection : Range
   /-- `none` for the current file and for binders. -/
   module? : Option Lean.Name := none
@@ -222,8 +228,8 @@ structure WorkspaceSymbol where
   character : Nat
   deriving BEq, Repr, Inhabited
 
-/-- What a completion item is, as the completion list's icon shows it; mapped from the LSP
-item kind. -/
+/-- What a completion item is, as the icon of the completion list shows it. It is mapped from the
+LSP item kind. -/
 inductive CompletionKind where
   /-- A keyword. -/
   | keyword
@@ -259,7 +265,7 @@ structure CompletionItem where
   label : String
   /-- What the item is. -/
   kind : CompletionKind
-  /-- Type signature; filled only for the first `resolveTop` items. -/
+  /-- The type signature. Only the first `resolveTop` items have it. -/
   detail? : Option String := none
   /-- Text to insert when it differs from `label`. -/
   insertText? : Option String := none
@@ -273,7 +279,7 @@ structure CompletionItem where
 structure Completions where
   /-- The candidates, already sorted (`sortText?`, then `label`) and truncated to `maxItems`. -/
   items : Array CompletionItem
-  /-- Lean's flag: the list is not complete, and typing more may bring other items. -/
+  /-- The flag of Lean: the list is not complete, and more typed text can bring other items. -/
   isIncomplete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -298,7 +304,8 @@ def TokenKind.name : TokenKind → String
   | .keyword => "keyword" | .variable => "variable" | .property => "property"
   | .function => "function" | .sorryLike => "sorryLike" | .other => "other"
 
-/-- One semantic token; `col`/`len` in codepoints, never spanning a newline. -/
+/-- One semantic token. `col` and `len` are in codepoints, and a token never goes across a newline.
+-/
 structure Token where
   /-- The 0-based line. -/
   line : Nat
@@ -312,11 +319,12 @@ structure Token where
 
 /-- The semantic tokens of a document's elaborated prefix (`Engine.semanticTokens`). -/
 structure Tokens where
-  /-- Sorted by (line, col), non-overlapping. -/
+  /-- Sorted by (line, col), with no overlaps. -/
   tokens : Array Token
   /-- Document version the tokens describe. -/
   version : Nat
-  /-- Tokens cover the file up to (excluding) this line; later lines are not elaborated yet. -/
+  /-- The tokens cover the file up to this line (not included). Later lines are not elaborated yet.
+  -/
   coveredThroughLine : Nat
   /-- The whole file is elaborated, so `tokens` covers all of it. -/
   complete : Bool
@@ -336,7 +344,8 @@ inductive SymbolKind where
 def SymbolKind.name : SymbolKind → String
   | .namespace => "namespace" | .section => "section" | .declaration => "declaration"
 
-/-- Outline entry, preorder with nesting depth (flat; the UI draws an indented list). -/
+/-- An outline entry, in preorder with its nesting depth. The list is flat, and the UI draws an
+indented list. -/
 structure Symbol where
   /-- The name as the outline shows it. -/
   name : String
@@ -361,7 +370,7 @@ inductive SpanKind where
   | keyword
   /-- A sort (`Prop`, `Type u`). -/
   | sort
-  /-- A literal, including a numeral `OfNat.ofNat _ n _`. -/
+  /-- A literal, also a numeral `OfNat.ofNat _ n _`. -/
   | literal
   /-- A metavariable. -/
   | mvar
@@ -369,8 +378,8 @@ inductive SpanKind where
   | other
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- `[start, stop)` in codepoints on one printed line; a line's spans are sorted and
-non-overlapping and never cover leading/trailing blanks (uncovered text has no kind). -/
+/-- `[start, stop)` in codepoints on one printed line. The spans of a line are sorted, do not
+overlap, and never cover leading or trailing blanks. Text that no span covers has no kind. -/
 structure Span where
   /-- The first codepoint column of the span. -/
   start : Nat
@@ -380,7 +389,7 @@ structure Span where
   kind : SpanKind
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- One hypothesis bundle of a structured goal (several names sharing one type). -/
+/-- One hypothesis bundle of a structured goal (more than one name with one shared type). -/
 structure Hyp where
   /-- The hypotheses' user names. -/
   names : Array String
@@ -394,8 +403,8 @@ structure Hyp where
   isInserted : Bool := false
   /-- Gone in the tactic state after the tactic (shown when the cursor is before it). -/
   isRemoved : Bool := false
-  /-- Spans of `type`, one array per line of `type.splitOn "\n"`; `#[]` unless asked
-  for (`goalsStructuredAt … (spans := true)`). -/
+  /-- The spans of `type`, one array for each line of `type.splitOn "\n"`. It is `#[]` unless the
+  caller asks for spans (`goalsStructuredAt … (spans := true)`). -/
   typeSpans : Array (Array Span) := #[]
   /-- Spans of `value?`, aligned like `typeSpans`. -/
   valueSpans : Array (Array Span) := #[]
@@ -421,18 +430,18 @@ structure Goal where
 
 /-- The goals at a position, structured for the infoview (`Engine.goalsStructuredAt`). -/
 structure StructuredGoals where
-  /-- The goals; empty when there are none left. -/
+  /-- The goals. The array is empty when no goals are left. -/
   goals : Array Goal
   /-- No tactic goal was found: the one entry is the expected type of the term at the position. -/
   isTermGoal : Bool := false
   /-- For term goals: the term's range (the infoview highlights it). -/
   termRange? : Option Range := none
-  /-- `goals` is empty and the enclosing declaration carries Lean's (silent)
-  `goalsAccomplished` message. -/
+  /-- `goals` is empty, and the declaration around the position carries the (silent)
+  `goalsAccomplished` message of Lean. -/
   accomplished : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- One text replacement; non-overlapping, sorted by range. -/
+/-- One text replacement. The replacements do not overlap and are sorted by range. -/
 structure TextEdit where
   /-- The text replaced. -/
   range : Range
@@ -480,30 +489,30 @@ inductive DeclState where
   | ok
   deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
 
-/-- The kernel's verdict on a declaration. The engines answer `notRun`; the editor fills in the
+/-- The verdict of the kernel on a declaration. The engines answer `notRun`. The editor fills in the
 result of a kernel check. -/
 inductive KernelState where
   /-- No kernel check ran. -/
   | notRun
-  /-- A check is running. -/
+  /-- A check is in progress. -/
   | pending
   /-- The kernel accepted the declaration. -/
   | verified
   /-- The kernel rejected it. -/
   | failed
-  /-- The verified re-check rejected the file without naming a constant of this declaration:
-  whether the declaration depends on what was rejected is not known, so it is not shown as
+  /-- The verified re-check rejected the file without a name of a constant of this declaration. It
+  is not known if the declaration depends on what was rejected, so the declaration is not shown as
   proved. -/
   | fileRejected
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The status of one declaration of the document (an entry of `DeclStatuses`). -/
 structure DeclStatus where
-  /-- As written, never namespace-qualified; mutual members are separate entries;
-  anonymous instances are named `instance : C α`. -/
+  /-- As written, never qualified with a namespace. Mutual members are separate entries. Anonymous
+  instances get the name `instance : C α`. -/
   name : String
-  /-- Constants the declaration added, fully qualified (`#[]` for `example`, while
-  pending, or on error). -/
+  /-- The constants that the declaration added, fully qualified (`#[]` for `example`, when pending,
+  or on error). -/
   constants : Array Lean.Name := #[]
   /-- What kind of command it is. -/
   kind : DeclKind
@@ -517,9 +526,9 @@ structure DeclStatus where
   kernel : KernelState := .notRun
   /-- `collectAxioms` over `constants`, sorted, deduplicated. -/
   axioms : Array Lean.Name := #[]
-  /-- Why the re-check does not judge all of it: an `unsafe` constant or a `partial` body among
-  the constants it introduced, or an `example` (which introduces none). Empty when every
-  constant it introduced goes into the export. -/
+  /-- The reasons why the re-check does not judge all of the declaration: an `unsafe` constant or a
+  `partial` body among the constants that it introduced, or an `example` (which introduces none). It
+  is empty when each constant that it introduced goes into the export. -/
   unjudged : Array Kernel.Verify.UnjudgedKind := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -529,7 +538,7 @@ structure DeclStatuses where
   decls : Array DeclStatus
   /-- The document version described. -/
   version : Nat
-  /-- 0-based; declarations starting at/after this line are `pending`. -/
+  /-- 0-based. Declarations that start at or after this line are `pending`. -/
   coveredThroughLine : Nat
   /-- The whole version is elaborated. -/
   complete : Bool
@@ -551,8 +560,8 @@ structure AuditDecl where
   axioms : Array Lean.Name := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- Which printed part of a goal a position refers to: the target, the type of hypothesis
-`i` (index into `Goal.hyps`, i.e. a bundle), or the `let` value of hypothesis `i`. -/
+/-- The printed part of a goal that a position refers to: the target, the type of hypothesis `i` (an
+index into `Goal.hyps`, that is, a bundle), or the `let` value of hypothesis `i`. -/
 inductive GoalPart where
   /-- The goal's target. -/
   | target
@@ -576,9 +585,9 @@ structure GoalTermHover where
   defOf? : Option Location := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- A code action on the current document (`Engine.codeActionsAt`): Lean's providers
-(`Try this`, `#guard_msgs`, …) normalised to this document's edits, plus IDEiL's own
-unused-variable fix. -/
+/-- A code action on the current document (`Engine.codeActionsAt`). These are the providers of Lean
+(`Try this`, `#guard_msgs`, …) normalized to the edits of this document, and the own unused-variable
+fix of IDEiL. -/
 structure CodeAction where
   /-- The title the menu shows. -/
   title : String
@@ -586,39 +595,39 @@ structure CodeAction where
   kind? : Option String := none
   /-- The provider marked it as the preferred fix. -/
   isPreferred : Bool := false
-  /-- This document only, codepoints, non-overlapping, sorted descending by start. -/
+  /-- This document only, in codepoints, with no overlaps, sorted in decreasing order by start. -/
   edits : Array TextEdit := #[]
-  /-- Why the action cannot be applied (`overlapping edits`, `edits another file`,
-  the provider's own `disabled` reason); `edits` is then `#[]`. -/
+  /-- The reason why the action cannot be applied (`overlapping edits`, `edits another file`, or the
+  own `disabled` reason of the provider). `edits` is then `#[]`. -/
   unavailable? : Option String := none
-  /-- An IDEiL action with no edit of its own (`Try exact? here`): choosing it asks for the
-  code actions at this position, where the engine runs the search. -/
+  /-- An IDEiL action with no edit of its own (`Try exact? here`). When you select it, it asks for
+  the code actions at this position, where the engine runs the search. -/
   runAt? : Option Pos := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- The bound on one `exact?` run of the `Try exact? here` action, in ms. The first search in a
-worker builds the library-search tree (Mathlib: about 10 s), so it is six goal timeouts (30 s by
-default), not one. -/
+/-- The limit on one `exact?` run of the `Try exact? here` action, in ms. The first search in a
+worker builds the library-search tree (about 10 s for Mathlib). Thus, the limit is six goal timeouts
+(30 s by default), not one. -/
 def exactTimeoutMs (goalTimeoutMs : Nat) : Nat := 6 * goalTimeoutMs
 
-/-- One Lean engine for one document; see the module docstring for the threading contract.
-The first eight fields are required; every later one defaults to "unsupported". -/
+/-- One Lean engine for one document. See the module docstring for the thread contract. The first
+eight fields are required, and each later field has "unsupported" as its default. -/
 structure Engine where
-  /-- Open the document and make it the current one (version 0). Most engines hold one document
-  and replace it; the external engine keeps the documents opened before (Lean's server keeps a
-  worker per open file) until `closeDoc`, and makes one it already holds current again without
-  elaborating it. Non-blocking. -/
+  /-- Opens the document and makes it the current one (version 0). Most engines hold one document
+  and replace it. The external engine keeps the documents opened before until `closeDoc` (the server
+  of Lean keeps a worker for each open file). It makes a document that it already holds the current
+  one again, without an elaboration. It does not block. -/
   openDoc : System.FilePath → String → IO Unit
-  /-- Replace the full text; `version` must increase. Non-blocking. -/
+  /-- Replaces the full text. `version` must increase. It does not block. -/
   update : (version : Nat) → (text : String) → IO Unit
-  /-- The current status (busy, progress, last error, label, one-shot note). Non-blocking:
-  reads state only. -/
+  /-- The current status (busy, progress, last error, label, one-time note). It does not block,
+  because it only reads state. -/
   status : IO EngineStatus
-  /-- Latest known diagnostics for the newest version that has any, sorted by
-  range then message. Non-blocking; may be partial while `busy`. -/
+  /-- The latest known diagnostics for the newest version that has diagnostics, sorted by range and
+  then by message. It does not block. When `busy`, the list can be partial. -/
   diagnostics : IO (Array Diagnostic)
-  /-- Goals at `pos` in the current version. Blocks up to the engine's goal
-  timeout (default 5 s); `none` when nothing is there or the timeout hit. -/
+  /-- The goals at `pos` in the current version. It blocks up to the goal timeout of the engine
+  (default 5 s). The result is `none` when nothing is there or the timeout occurred. -/
   goalsAt : Pos → IO (Option Goals)
   /-- Wait until the current version is fully elaborated. True on success. -/
   waitIdle : (timeoutMs : Nat) → IO Bool
@@ -627,23 +636,24 @@ structure Engine where
   /-- End the engine: an orderly shutdown of its child process, if it has one, with bounded
   waits and a kill last. The engine is not used afterwards. -/
   shutdown : IO Unit
-  /-- Environments of the current version once it is fully elaborated; `none`
-  while busy, and always for engines that do not elaborate in this process.
-  Non-blocking. -/
+  /-- The environments of the current version after it is fully elaborated. The result is `none`
+  when the engine is busy, and always for engines that do not elaborate in this process. It does not
+  block. -/
   elabResult : IO (Option Kernel.ElabResult) := pure none
-  /-- Embedded and supervised. Signature/doc under the cursor; `none` for nothing there,
-  timeout, or an engine without the feature. Blocks ≤ the goal timeout. -/
+  /-- Embedded and supervised. The signature and the doc under the cursor. The result is `none` for
+  nothing there, a timeout, or an engine without the feature. It blocks for at most the goal
+  timeout. -/
   hoverAt : Pos → IO (Option HoverInfo) := fun _ => pure none
-  /-- Embedded and supervised. Definition targets; `#[]` when unknown. Toolchain/Mathlib/package
-  targets are resolved to source files via `Ideil.Engine.SrcPath` (not Lean's
-  `documentUriFromModule?`, which cannot see the sysroot from this binary). -/
+  /-- Embedded and supervised. The definition targets, `#[]` when not known. Targets in the
+  toolchain, Mathlib and packages are resolved to source files through `Ideil.Engine.SrcPath`. (The
+  `documentUriFromModule?` of Lean cannot see the sysroot from this binary.) -/
   definitionAt : Pos → IO (Array Location) := fun _ => pure #[]
-  /-- Embedded and supervised. `maxItems` after sorting; the first `resolveTop` get
+  /-- Embedded and supervised. `maxItems` items after the sort. The first `resolveTop` items get
   `detail?`. -/
   completionsAt : Pos → (maxItems : Nat := 200) → (resolveTop : Nat := 20) →
     IO (Option Completions) := fun _ _ _ => pure none
-  /-- Embedded and supervised. Semantic tokens of the finished prefix of the current version;
-  non-blocking apart from the processor hand-off. -/
+  /-- Embedded and supervised. The semantic tokens of the finished prefix of the current version. It
+  does not block, except for the processor hand-off. -/
   semanticTokens : IO (Option Tokens) := pure none
   /-- All three engines. Outline of the finished prefix (the external engine: the server's
   `textDocument/documentSymbol`). -/
@@ -651,75 +661,87 @@ structure Engine where
   /-- Embedded and supervised. Definition + usages of the identifier under the cursor, this
   file only. -/
   referencesAt : Pos → IO (Array Range) := fun _ => pure #[]
-  /-- External. Every use of the identifier under the cursor in every file the language server
-  knows (its index of the built modules and the open documents), the declaration included; `none`
-  for the engines that answer this file only (`referencesAt`; the editor then reads the other
-  files' uses from their `.ilean`). -/
+  /-- External. Each use of the identifier under the cursor in each file that the language server
+  knows (its index of the built modules and the open documents), the declaration included. The
+  result is `none` for the engines that answer for this file only (`referencesAt`). The editor then
+  reads the uses in the other files from their `.ilean`. -/
   projectReferencesAt : Pos → IO (Option (Array Location)) := fun _ => pure none
-  /-- External. The declarations of the whole workspace that match a query, from the language
-  server's own index (`workspace/symbol`), best first; `none` for the engines without such an
-  index (the editor then reads the built modules' `.ilean` files,
-  `Ideil.Project.WorkspaceSymbols`). -/
+  /-- External. The declarations of the whole workspace that match a query, from the own index of
+  the language server (`workspace/symbol`), best first. The result is `none` for the engines without
+  such an index. The editor then reads the `.ilean` files of the built modules
+  (`Ideil.Project.WorkspaceSymbols`). -/
   workspaceSymbols : (query : String) → IO (Option (Array WorkspaceSymbol)) := fun _ => pure none
-  /-- Embedded and supervised. In-file rename edits; `none` when the identifier is not defined
-  in this file (imported constant) or nothing is under the cursor. -/
+  /-- Embedded and supervised. The rename edits in the file. The result is `none` when the
+  identifier is not defined in this file (an imported constant) or nothing is under the cursor. -/
   renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none
-  /-- Embedded and supervised. Structured goals printed at `width`; same lookup as `goalsAt`.
-  With `spans` every type/value also carries its `Span`s. -/
+  /-- Embedded and supervised. The structured goals printed at `width`, with the same lookup as
+  `goalsAt`. With `spans`, each type and value also carries its `Span`s. -/
   goalsStructuredAt : Pos → (width : Nat := 120) → (spans : Bool := false) →
     IO (Option StructuredGoals) := fun _ _ _ => pure none
-  /-- Embedded and supervised. Per-declaration status of the current version; never waits for
-  elaboration (unfinished commands are `pending`). -/
+  /-- Embedded and supervised. The status of each declaration of the current version. It never waits
+  for the elaboration (commands that are not finished are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
-  /-- Embedded and supervised. The file's own constants for the Comparator audit, once the
-  current version is fully elaborated (waits up to the goal timeout; `none` otherwise). -/
+  /-- Embedded and supervised. The own constants of the file for the Comparator audit, after the
+  current version is fully elaborated. It waits up to the goal timeout, and the result is `none` if
+  the elaboration does not finish. -/
   auditDecls : IO (Option (Array AuditDecl)) := pure none
-  /-- Export the file's constants and run `checker` on them (`Ideil.Kernel.Verify.check`);
-  `none` while busy and for the external engine. Long-running, one at a time. -/
+  /-- Exports the constants of the file and runs `checker` on them (`Ideil.Kernel.Verify.check`).
+  The result is `none` when the engine is busy, and for the external engine. It runs for a long
+  time, one at a time. -/
   verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →
     IO (Option Ideil.Kernel.Verify.Verdict) := fun _ _ => pure none
-  /-- Hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
-  `goalsStructuredAt pos width` (same `width`, same goal order); `none` for blank/`other`/keyword
-  text, a stale index, or an engine without the feature (external). Lazy: one request per hover. -/
+  /-- The hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
+  `goalsStructuredAt pos width` (with the same `width` and the same goal order). The result is
+  `none` for blank, `other` or keyword text, an old index, or an engine without the feature
+  (external). It is lazy: one request for each hover. -/
   hoverGoalTerm : Pos → (goalIdx : Nat) → GoalPart → (line col : Nat) → (width : Nat := 120) →
     IO (Option GoalTermHover) := fun _ _ _ _ _ _ => pure none
-  /-- Code actions whose range intersects `range` (embedded and supervised; `#[]` for the
-  external engine). Blocks ≤ the goal timeout (`exact?` may take seconds). -/
+  /-- The code actions whose range intersects `range` (embedded and supervised, and `#[]` for the
+  external engine). It blocks for at most the goal timeout (`exact?` can take seconds). -/
   codeActionsAt : Range → IO (Array CodeAction) := fun _ => pure #[]
-  /-- The scratchpad. Elaborate `text` (commands such as `#eval`, `#check`) in the
-  command state after the current document's last command (the header state when the file has
-  none) and return Lean's messages as diagnostics positioned in `text`. Embedded and supervised;
-  `#[]` for the external engine. Waits up to the goal timeout for the file to finish
-  elaborating, then answers `scratchNotReadyMsg` (an error at 0:0). Blocks while the commands
-  run: `#eval` runs in-process (in the worker when supervised); a runaway one is bounded by two
-  goal timeouts and reported (`scratchTimeoutMsg`); its task keeps running until the engine is
-  restarted (Ctrl-R) or the supervised worker's stuck rule replaces the worker. -/
+  /-- The scratchpad. It elaborates `text` (commands such as `#eval` and `#check`) in the command
+  state after the last command of the current document (the header state when the file has no
+  command). It returns the messages of Lean as diagnostics, with positions in `text`. Embedded and
+  supervised, and `#[]` for the external engine.
+
+  It waits up to the goal timeout for the elaboration of the file to finish, and then answers
+  `scratchNotReadyMsg` (an error at 0:0). It blocks when the commands run. `#eval` runs in the
+  process (in the worker when supervised). Two goal timeouts limit a runaway `#eval`, which is
+  reported (`scratchTimeoutMsg`). Its task continues to run until the engine is restarted (Ctrl-R)
+  or the stuck rule of the supervised worker replaces the worker. -/
   evalScratch : (text : String) → IO (Array Diagnostic) := fun _ => pure #[]
-  /-- Supervised. `true` parks the engine's worker while its document is not the active one (its
-  threads at utility's priority, `Ideil.Rt.Qos`); `false` makes it active again
-  (user-initiated's priority, how a worker starts). Non-blocking; nothing for the other engines. -/
+  /-- Supervised. `true` parks the worker of the engine when its document is not the active one (its
+  threads go to the priority of utility, `Ideil.Rt.Qos`). `false` makes it active again (the
+  priority of user-initiated, which is how a worker starts). It does not block, and does nothing for
+  the other engines. -/
   setParked : Bool → IO Unit := fun _ => pure ()
-  /-- The resident memory (MB) of the process this engine runs its document in, as last sampled
-  (the supervised engine's watchdog samples its worker every few seconds); `none` before the
-  first sample and for the engines without a process of their own. Non-blocking: reads state
-  only. -/
+  /-- The resident memory (MB) of the process in which this engine runs its document, as last
+  sampled. (The watchdog of the supervised engine samples its worker every few seconds.) The result
+  is `none` before the first sample, and for the engines without their own process. It does not
+  block, because it only reads state. -/
   memoryMb : IO (Option Nat) := pure none
-  /-- External. Close a document opened before (`openDoc`) that no tab holds any more: the server
-  ends its worker. Nothing for the engines that hold one document. Non-blocking. -/
+  /-- External. Closes a document opened before (`openDoc`) that no tab holds now. The server ends
+  its worker. It does nothing for the engines that hold one document. It does not block. -/
   closeDoc : System.FilePath → IO Unit := fun _ => pure ()
-  /-- Embedded and supervised. Whether the build products the current check imported are still
-  the ones on disk (`InputsState`): one `stat` per imported module outside the toolchain, in the
-  engine's process (the worker when supervised), never on the caller's frame. `untracked` for the
-  external engine and without a finished header; throws when a supervised worker gives no
-  answer (it ended, is stopped, or hangs). -/
+  /-- Embedded and supervised. The build products that the current check imported are still the
+  files on disk (`InputsState`). It does one `stat` for each imported module outside the toolchain,
+  in the process of the engine (the worker when supervised), never on the frame of the caller. The
+  result is `untracked` for the external engine and without a finished header. It throws when a
+  supervised worker gives no answer (it ended, is stopped, or hangs). -/
   inputs : IO InputsState := pure .untracked
-  /-- How many processes this engine has started for its document so far: the number of its
-  present run (`EngineStatus.run` is this number as of that status). The supervised engine counts
-  its workers: a restart, an open that starts a new worker, an edit of the header, and a worker it
-  replaced by itself (its memory limit, a loop that did not stop) each begin another run, whose
-  process imports the header's modules anew. `0` for the engines that never start a process
-  again without being told to (`restart`, `openDoc`). Non-blocking, reads state only, and takes
-  nothing from the engine (unlike `status`, whose note is given once). -/
+  /-- The number of processes that this engine started for its document up to now. This is the
+  number of its present run (`EngineStatus.run` is this number as of that status). The supervised
+  engine counts its workers. Each of these starts a new run, whose process imports the modules of
+  the header again:
+
+  * a restart;
+  * an open that starts a new worker;
+  * an edit of the header;
+  * a worker that the engine replaced by itself (its memory limit, a loop that did not stop).
+
+  The result is `0` for the engines that never start a process again unless they are told to
+  (`restart`, `openDoc`). It does not block, only reads state, and takes nothing from the engine
+  (different from `status`, which gives its note one time). -/
   runs : IO Nat := pure 0
 
 /-! ### Scratchpad answers -/
@@ -727,11 +749,11 @@ structure Engine where
 /-- The start of both scratch timeout answers (`isScratchTimeout`). -/
 def scratchTimeoutPrefix : String := "scratch evaluation did not finish in"
 
-/-- The scratch answer while the current version is still elaborating. -/
+/-- The scratch answer when the elaboration of the current version is not finished. -/
 def scratchNotReadyMsg : String := "file still elaborating, try again"
 
-/-- The scratch answer when the commands did not finish in `ms` (the embedded engine: the task
-keeps running until Ctrl-R). -/
+/-- The scratch answer when the commands did not finish in `ms`. (In the embedded engine, the task
+continues to run until Ctrl-R.) -/
 def scratchTimeoutMsg (ms : Nat) : String :=
   s!"{scratchTimeoutPrefix} {ms} ms (a runaway #eval? Ctrl-R restarts the engine)"
 
@@ -739,11 +761,11 @@ def scratchTimeoutMsg (ms : Nat) : String :=
 def scratchTimeoutRestartedMsg (ms : Nat) : String :=
   s!"{scratchTimeoutPrefix} {ms} ms (a runaway #eval?); the worker was restarted"
 
-/-- `d` is a scratch timeout answer (either wording). -/
+/-- `d` is a scratch timeout answer (in one of its two texts). -/
 def isScratchTimeout (d : Diagnostic) : Bool := d.message.startsWith scratchTimeoutPrefix
 
-/-- The supervised engine's answer when the worker's memory grew by more than `cap` MB
-(`IDEIL_SCRATCH_RSS_MB`) during a scratch evaluation: it was replaced at `rss` MB. -/
+/-- The answer of the supervised engine when the memory of the worker grew by more than `cap` MB
+(`IDEIL_SCRATCH_RSS_MB`) during a scratch evaluation. The worker was replaced at `rss` MB. -/
 def scratchRssRestartedMsg (rss cap : Nat) : String :=
   s!"scratch evaluation stopped: the worker exceeded {cap} MB of growth (RSS {rss} MB) \
     and was restarted"
@@ -757,10 +779,11 @@ def embeddedEvalRefusedMsg : String :=
   "#eval is not available with the embedded engine (use the default supervised engine); \
    #check/#print/#reduce work"
 
-/-- `text` holds a command that runs compiled or interpreted code in the engine's
-process: a word starting with `#eval` (`#eval`, `#eval!`), or `run_cmd` / `run_elab` / `run_meta` /
-`#guard` (the same evaluation under another name). Words are split at whitespace and brackets;
-`--` comments are skipped; a string literal holding such a word counts too (refused: harmless). -/
+/-- `text` holds a command that runs compiled or interpreted code in the process of the engine. Such
+a command is a word that starts with `#eval` (`#eval`, `#eval!`), or `run_cmd`, `run_elab`,
+`run_meta` or `#guard` (the same evaluation with a different name). Words are split at whitespace
+and brackets, and `--` comments are skipped. A string literal that holds such a word also counts (it
+is refused, which does no harm). -/
 def scratchRunsCode (text : String) : Bool :=
   let code := "\n".intercalate (text.splitOn "\n" |>.map fun l => (l.splitOn "--").headD "")
   let words :=
@@ -773,10 +796,10 @@ def scratchRunsCode (text : String) : Bool :=
 def scratchError (msg : String) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, severity := .error, message := msg }
 
-/-- The embedded engine's scratchpad in the app: a command that runs code is refused up front
-(`embeddedEvalRefusedMsg`), the others go to `eval`. A runaway `#eval` in the app's own process
-cannot be stopped (there is no thread kill, and Ctrl-R does not stop its growth) and grows the
-app by about 5 GB/s. -/
+/-- The scratchpad of the embedded engine in the app. A command that runs code is refused before it
+runs (`embeddedEvalRefusedMsg`), and the other commands go to `eval`. A runaway `#eval` in the own
+process of the app cannot be stopped (there is no thread kill, and Ctrl-R does not stop its growth).
+It makes the app grow by about 5 GB/s. -/
 def guardEmbeddedScratch (eval : String → IO (Array Diagnostic)) (text : String) :
     IO (Array Diagnostic) :=
   if scratchRunsCode text then return #[scratchError embeddedEvalRefusedMsg] else eval text

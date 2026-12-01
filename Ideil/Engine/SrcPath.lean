@@ -8,26 +8,25 @@ import Ideil.Rt.Sysroot
 /-!
 # Module → source file
 
-Go-to-definition needs the `.lean` file of a module. Lean's own
-`documentUriFromModule?` searches `LEAN_SRC_PATH` and `IO.appDir/../src/lean`,
-which for IDEiL is its own `bin` directory, so every toolchain target would be
-lost. `resolve?` searches roots we choose instead:
+Go-to-definition uses the `.lean` file of a module. The own `documentUriFromModule?` of Lean
+searches `LEAN_SRC_PATH` and `IO.appDir/../src/lean`. For IDEiL, that is its own `bin` directory, so
+each toolchain target is lost. Thus, `resolve?` searches roots that IDEiL selects:
 
 1. `LEAN_SRC_PATH` from the environment;
-2. the workspace's `lake env printenv LEAN_SRC_PATH` (`SetupResult.srcPath`);
+2. the `lake env printenv LEAN_SRC_PATH` of the workspace (`SetupResult.srcPath`);
 3. when Lake gave nothing: the workspace root and `.lake/packages/*`;
-4. the sysroot's `src/lean/lake` and `src/lean`.
+4. the `src/lean/lake` and `src/lean` of the sysroot.
 
-`roots` assembles that order; `IO.appDir` is never used.
+`roots` puts the roots in that order. `IO.appDir` is never used.
 -/
 
 namespace Ideil.Engine.SrcPath
 
 open System
 
-/-- First root that contains `mod` as a `.lean` file. Each root is tried on its own
-with `SearchPath.findModuleWithExt`, which alone would stop at the first root that
-merely has a directory named like the package (`findWithExt`). -/
+/-- The first root that contains `mod` as a `.lean` file. The function tries each root alone with
+`SearchPath.findModuleWithExt`. With all the roots at one time, that function stops at the first
+root that only has a directory with the name of the package (`findWithExt`). -/
 def resolve? (roots : Array FilePath) (mod : Lean.Name) : IO (Option FilePath) := do
   for r in roots do
     if let some p ← Lean.SearchPath.findModuleWithExt [r] "lean" mod then return some p
@@ -54,8 +53,8 @@ def projectRoots (root : FilePath) (lakeSrcPath : Array FilePath) : IO (Array Fi
   if lakeSrcPath.isEmpty then workspaceFallback root
   else return lakeSrcPath.map fun p => if p.isAbsolute then p else root / p
 
-/-- The full search order: `LEAN_SRC_PATH` from the environment, then `project`
-(see `projectRoots`; `#[]` outside a workspace), then the sysroot sources. -/
+/-- The full search order: `LEAN_SRC_PATH` from the environment, then `project` (see `projectRoots`,
+and `#[]` outside a workspace), then the sources of the sysroot. -/
 def roots (project : Array FilePath := #[]) : IO (Array FilePath) := do
   let env := match ← IO.getEnv "LEAN_SRC_PATH" with
     | some s => splitPath s

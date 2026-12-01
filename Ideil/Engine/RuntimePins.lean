@@ -6,30 +6,30 @@ import Lean.Elab.Term
 import Ideil.Kernel.BuildHash
 
 /-!
-# The runtime libraries IDEiL was built against, pinned
+# The runtime libraries that IDEiL was built against, pinned
 
-The shared-runtime worker (`Ideil.Engine.SharedRuntime`) runs IDEiL's engine on the Lean
-toolchain's own shared runtime, which it loads from the installed toolchain at run time. It may do
-so only when those libraries are the ones IDEiL's engine library was linked against: a library of
-another build of the same version can differ in its data layout or its symbols, and the worker
-would then fail in ways no message explains. So the build records the size and sha256 of each of
-them, here, as a constant of the program, and the supervisor compares the installed files with it
-before it starts the worker.
+The shared-runtime worker (`Ideil.Engine.SharedRuntime`) runs the engine of IDEiL on the own shared
+runtime of the Lean toolchain, which it loads from the installed toolchain at run time. It can do
+this only when those libraries are the libraries that the engine library of IDEiL was linked
+against. A library of a different build of the same version can have a different data layout or
+different symbols, and the worker then fails in ways that no message explains. Thus, the build
+records the size and the sha256 of each of them here, as a constant of the program. The supervisor
+compares the installed files with it before it starts the worker.
 
-`buildPins` is computed while this module is compiled: the `build_runtime_pins%` term
-(`elabBuildRuntimePins`) reads the
-libraries of the toolchain that compiles it (the `lean` running the elaboration, the same one Lake
-links the engine library with) and hashes them with `/usr/bin/shasum`
-(`Ideil.Kernel.BuildHash.sha256Files`, which the checker pins use too). Lake compiles a module again
-when the toolchain changes, so the constant follows the toolchain. A copy of the hashes beside the
-libraries would prove nothing; a constant inside the signed app does. On a system without those
-libraries (not macOS) the list is empty and the worker is never started.
+`buildPins` is calculated when this module is compiled. The `build_runtime_pins%` term
+(`elabBuildRuntimePins`) reads the libraries of the toolchain that compiles it. That is the `lean`
+that runs the elaboration, the same one that Lake links the engine library with. The term hashes the
+libraries with `/usr/bin/shasum` (`Ideil.Kernel.BuildHash.sha256Files`, which the checker pins also
+use). Lake compiles a module again when the toolchain changes, so the constant follows the
+toolchain. A copy of the hashes next to the libraries proves nothing, but a constant in the signed
+app does. On a system without those libraries (not macOS), the list is empty and the worker never
+starts.
 
 ## Main definitions
 
-* `libNames`: the toolchain's runtime libraries, in the order the launcher loads them.
-* `Pin`: one library's name, size and sha256.
-* `buildPins`: the pins of IDEiL's build.
+* `libNames`: the runtime libraries of the toolchain, in the order that the launcher loads them.
+* `Pin`: the name, size and sha256 of one library.
+* `buildPins`: the pins of the IDEiL build.
 
 ## References
 
@@ -39,8 +39,9 @@ libraries (not macOS) the list is empty and the worker is never started.
 
 namespace Ideil.Engine.SharedRuntime
 
-/-- The Lean toolchain's runtime libraries the shared-runtime worker loads, each after the ones it
-links (`c/ideil_engine_rt.c` holds the same list), all in the toolchain's `lib/lean`. -/
+/-- The runtime libraries of the Lean toolchain that the shared-runtime worker loads, each after the
+libraries that it links (`c/ideil_engine_rt.c` holds the same list). All are in the `lib/lean` of
+the toolchain. -/
 def libNames : Array String :=
   #["libleanshared.dylib", "libleanshared_1.dylib", "libleanshared_2.dylib",
     "libInit_shared.dylib", "libLake_shared.dylib"]
@@ -55,8 +56,8 @@ structure Pin where
   sha256 : String
   deriving Repr, BEq, Inhabited
 
-/-- The pins of the libraries in `dir` (`shasum -a 256` over `libNames`, sizes from the file
-system); empty unless every library is there and hashed. -/
+/-- The pins of the libraries in `dir` (`shasum -a 256` over `libNames`, with sizes from the file
+system). The result is empty unless each library is there and hashed. -/
 def readPins (dir : System.FilePath) : IO (Array Pin) := do
   let paths := libNames.map fun (n : String) => dir / n
   unless ← paths.allM (·.pathExists) do return #[]
@@ -64,14 +65,15 @@ def readPins (dir : System.FilePath) : IO (Array Pin) := do
   (libNames.zip sums).mapM fun (n, h) => do
     return { name := n, bytes := (← (dir / n).metadata).byteSize.toNat, sha256 := h }
 
-/-- The `lib/lean` of the toolchain whose `lean` runs this code: the running executable's
-`../lib/lean` when it holds `libleanshared.dylib` (the compiler, during a build), else none. -/
+/-- The `lib/lean` of the toolchain whose `lean` runs this code. This is the `../lib/lean` of the
+running executable when it holds `libleanshared.dylib` (the compiler, during a build). If not, the
+result is none. -/
 def compilerLibDir? : IO (Option System.FilePath) := do
   let some root := (← IO.appPath).parent.bind (·.parent) | return none
   let dir := root / "lib" / "lean"
   return if ← (dir / "libleanshared.dylib").pathExists then some dir else none
 
-/-- `build_runtime_pins%`: the pins of the toolchain compiling this module, as an
+/-- `build_runtime_pins%`: the pins of the toolchain that compiles this module, as an
 `Array (String × Nat × String)` literal (`elabBuildRuntimePins`). -/
 syntax (name := buildRuntimePinsTerm) "build_runtime_pins%" : term
 
