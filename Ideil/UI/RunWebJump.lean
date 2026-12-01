@@ -35,7 +35,7 @@ Nothing runs until Enter. Enter runs it after the last command of the active Lea
 groups and the web tab focused, this is the file of the other group, as for a jump. The code blocks
 of the bundled books carry these links (`Ideil.Project.BookLinks`).
 
-**The `Lean` of the toolbar** (`webLean`; also the strip button of the detached window): the
+**The `Lean` of the toolbar** (`webLean`, and also the strip button of the detached window): the
 declarations that the page documents. IDEiL reads them from the built page (`AppJob.pageDecls`, the
 `data-lean-decls` anchors, asked for when a site page loads).
 
@@ -49,7 +49,8 @@ The links come from the verso-blueprint fork (`docs/design/blueprint.md`). Each 
 `<html data-lean-links>` from the native side, so that they are shown.
 
 **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
-(`AppJob.serveSite`, `Project.Serve`; one for each process, used again).
+(`AppJob.serveSite`, `Project.Serve`). There is one server for each process, and IDEiL uses it
+again.
 
 * If there is no site yet, IDEiL first builds it. The open waits in `State.site.pending?`.
   `siteKick` (an update hook) sends the serve request after the build ended and the site exists.

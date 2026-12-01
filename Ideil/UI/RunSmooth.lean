@@ -26,8 +26,15 @@ wheel of the classifier. IDEiL never eases the precise deltas of a trackpad.
 off the view, Go to Line and its preview, and a search hit. IDEiL handles the key at the target of
 an ease in progress, and the view eases from where it is drawn to the new position.
 
-These are not eased, also not in VS Code: a press on the track of the scroll bar, a thumb drag, a
-press, a resize and the terminal. When the setting goes off, each ease ends at its target.
+These are not eased, also not in VS Code:
+
+* a press on the track of the scroll bar;
+* a thumb drag;
+* a press;
+* a resize;
+* the terminal.
+
+When the setting goes off, each ease ends at its target.
 
 **An ease belongs to one surface and one document.**
 
@@ -51,8 +58,8 @@ nothing more after it is over. With the setting off, each event goes directly to
 ## Main definitions
 
 * `State.smoothOn`, `State.easedSurface`, `State.scrollMark`, `State.surfaceOwner`.
-* `State.smoothStep`: the entry of the reducer for an event with the eases; `State.easeFrame`: the
-  eases advanced after a batch of events.
+* `State.smoothStep`: the entry of the reducer for an event with the eases;
+* `State.easeFrame`: the eases advanced after a batch of events.
 -/
 
 namespace Ideil.UI
@@ -61,13 +68,13 @@ open Ideil.Core Ideil.Term SmoothScroll
 
 namespace State
 
-/-- Scrolls are eased: the setting is on, and the GUI draws pixel chrome. -/
+/-- True if scrolls are eased: the setting is on, and the GUI draws pixel chrome. -/
 def smoothOn (s : State) : Bool := s.smoothScroll && s.pxGeom.isSome
 
-/-- A wheel notch over surface `sf` is eased. These are the surfaces that scroll by points. They are
-the editors, the infoview, the build output, the lists of the panel, the Explorer and Welcome. Also
-the pickers, the completion list, the hover, the Library page, the OUTLINE section, the key
-reference and the scratchpad. -/
+/-- True if a wheel notch over surface `sf` is eased. These are the surfaces that scroll by points.
+They are the editors, the infoview, the build output, the lists of the panel, the Explorer and
+Welcome. Also the pickers, the completion list, the hover, the Library page, the OUTLINE section,
+the key reference and the scratchpad. -/
 def easedSurface (sf : Wheel.Surface) : Bool :=
   match sf with
   | .editor _ | .infoview | .panelBuild | .panelList | .tree | .welcome | .pick | .completion

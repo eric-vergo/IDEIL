@@ -14,7 +14,7 @@ import Ideil.UI.Search
 /-!
 # Find and Replace in Files: reducer
 
-`findInFiles` (Alt-Shift-F, Ctrl-K Ctrl-F; Ctrl-Shift-F in the GUI) asks for the query in a
+`findInFiles` (Alt-Shift-F or Ctrl-K Ctrl-F, and Ctrl-Shift-F in the GUI) asks for the query in a
 QuickPick input. The input is pre-filled with a one-line selection, or otherwise the last search or
 find query. Then the command emits `AppJob.searchFiles` with a new id, and shows the Search tab of
 the panel (`Searching…` until the first hit).
@@ -27,8 +27,8 @@ the panel (`Searching…` until the first hit).
   (`Search.merge`).
 * The list has at most `Search.cap` hits (20,000, the `search.maxResults` of VS Code).
 
-`replaceInFiles` (the palette; Ctrl-Shift-H in the GUI) asks for the query when there is none, then
-for the replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`.
+`replaceInFiles` (the palette, and Ctrl-Shift-H in the GUI) asks for the query when there is none,
+then for the replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`.
 
 * Open documents change through `State.edit` (one undo step each).
 * The other files go to the shell as `AppJob.replaceInFiles`. Its answer (`replacedOnDisk`) gives

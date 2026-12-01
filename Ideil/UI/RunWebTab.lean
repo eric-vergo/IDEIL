@@ -63,7 +63,7 @@ def pathOf (id : Nat) : System.FilePath := ⟨s!"web:{id}"⟩
 def locationOf (w : WebTab) (site? : Option String := none) : String :=
   WebLocation.shown w.url (w.site :: site?.toList)
 
-/-- The tab name: the page title, or otherwise its location (`locationOf`; an address without its
+/-- The tab name: the page title, or otherwise its location (`locationOf`, an address without its
 scheme), at most 40 characters. -/
 def labelOf (w : WebTab) : String :=
   let loc := locationOf w
@@ -141,8 +141,8 @@ def buttonAt (l : Layout) (col row : Nat) (slim : Bool := false) : Option Action
   ((toolbar a.w slim).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx +
     buttonW label act).map (·.2.2)
 
-/-- The refusal of an address that IDEiL does not open outside a page (`WebScheme.outsideOk`): Open
-in Browser on it, or the link of a page to it. -/
+/-- The refusal of an address that IDEiL does not open outside a page (`WebScheme.outsideOk`). The
+refusal is for Open in Browser on it, or for the link of a page to it. -/
 def notOutsideMsg (url : String) : String :=
   let sch := WebScheme.schemeOf url
   s!"Not opened: {if sch.isEmpty then "this" else "a " ++ sch ++ ":"} address (only http, \

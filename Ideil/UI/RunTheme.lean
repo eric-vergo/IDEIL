@@ -44,8 +44,8 @@ namespace Ideil.UI
 
 namespace State
 
-/-- The built-in default theme of the shell: Dark 2026 in the GUI and on a truecolor terminal, Dark+
-on 256 colors, and otherwise the 16-color dark theme. -/
+/-- The built-in default theme of the shell. It is Dark 2026 in the GUI and on a truecolor terminal,
+and Dark+ on 256 colors. Otherwise it is the 16-color dark theme. -/
 def darkPreset (s : State) : ThemeSpec :=
   if s.isGui then .dark2026 else if s.caps.full then .dark2026Term
   else if s.caps.has256 then .darkPlus else .dark16

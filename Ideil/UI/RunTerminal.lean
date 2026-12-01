@@ -37,15 +37,15 @@ namespace State
 /-- `s` with the terminal state `t`. -/
 def setTerm (s : State) (t : TerminalState) : State := { s with term := t }
 
-/-- The terminal tab is on the screen. -/
+/-- True if the terminal tab is on the screen. -/
 def termVisible (s : State) : Bool :=
   s.build.visible && s.panel.tab == .terminal && (layout s).panel.h > 1
 
-/-- The keys go to the shell. -/
+/-- True if the keys go to the shell. -/
 def termCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.termVisible
 
-/-- The keys that the IDE keeps when the terminal has the focus:
+/-- True if the IDE keeps the key when the terminal has the focus. The IDE keeps these keys:
 
 * each Cmd chord (the own keys of the macOS app, and a key that the menu bar took,
   `IdeilGui.Menu.eventOf`);

@@ -20,8 +20,8 @@ status item `? N sorries` open it.
 * After the first open (`sorries.wanted`), the rows follow each save (`sorriesKick`: the buffers are
   merged again at once, and the disk is scanned again). They also follow F5 when the tab has the
   focus. The command itself, which the `[Refresh]` button runs, also scans again.
-* The status item shows the count after the first scan (`Chrome.sorryItem`; a click opens the
-  tracker).
+* The status item shows the count after the first scan (`Chrome.sorryItem`). A click on it opens the
+  tracker.
 -/
 
 namespace Ideil.UI

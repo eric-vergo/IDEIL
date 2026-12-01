@@ -262,8 +262,8 @@ def reorderTabRaw (s : State) (i j : Nat) : State :=
     else s.active
   { s with docs, active, tabFirst? := none, message := s!"Moved {d.tabName} to position {j + 1}" }
 
-/-- The cell is over the other group. Without a split, this is the right half of the text area,
-where a dropped tab splits the editor. -/
+/-- True if the cell is over the other group. Without a split, this is the right half of the text
+area, where a dropped tab splits the editor. -/
 def overDropTarget (s : State) (col row : Nat) : Bool :=
   let l := layout s
   if s.isSplit then

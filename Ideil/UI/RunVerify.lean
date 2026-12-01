@@ -49,7 +49,7 @@ def verifyResultDialog (s : State) (r : Report) : Dialog :=
   { title := VerifyBuild.title, body := r.lines s.verifyWidth, buttons := #[("Close", .cancel)],
     stops := Report.groupStops }
 
-/-- The open dialog is the dialog of Verify This Build. -/
+/-- True if the open dialog is the dialog of Verify This Build. -/
 def verifyDialogUp (s : State) : Bool := (s.dialog?.map (·.title)) == some VerifyBuild.title
 
 /-- Help: Verify This Build. This starts a check (and cancels a running check), and shows its

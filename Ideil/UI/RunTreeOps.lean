@@ -80,11 +80,11 @@ structure TreeInline where
   op : TreeOp
   /-- The side bar row of the input (0 is the `sidebar.y` of the reducer). -/
   row : Nat
-  /-- The row is added under the folder (the rows below move down one). -/
+  /-- True if the row is added under the folder (the rows below move down one). -/
   inserted : Bool
   /-- The tree depth of the input (its indentation). -/
   depth : Nat
-  /-- The entry is (or will be) a folder. -/
+  /-- True if the entry is (or will be) a folder. -/
   isDir : Bool
 deriving Repr, BEq, Inhabited
 

@@ -21,8 +21,8 @@ import Ideil.UI.PxWelcome
 * A shell without dialogs (the terminal, `IDEIL_GUI_NO_DIALOGS=1`) answers `.unsupported`, and
   `pathPrompt` takes over. This is a quick-pick input whose rows are `[Open this folder]` (folder
   kind), `..` and the entries of the directory (`QuickPickState.pathDir?`).
-* In the path prompt, a press or Enter on a directory row goes into it (a new `.io (.listDir d)`;
-  the answer fills the rows in `workspaceMsg`). On `[Open this folder]` or a file row, it accepts.
+* In the path prompt, a press or Enter on a directory row goes into it (a new `.io (.listDir d)`).
+  The answer fills the rows in `workspaceMsg`. On `[Open this folder]` or a file row, it accepts.
   Tab and Right complete from the keyboard. Typed text filters by the name after the last `/`, and a
   typed directory part is listed.
 * `openRecentPick`: the recent projects (detail `project`), then the recent files (`recent`), each

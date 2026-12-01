@@ -70,8 +70,8 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- The file of the active tab, when it is a Lean file that the engine will elaborate (absolute;
-otherwise `""`). This is the file about which a trust check asks. -/
+/-- The file of the active tab, when it is a Lean file that the engine will elaborate (an absolute
+path, otherwise `""`). This is the file about which a trust check asks. -/
 def trustDocKey (s : State) : String :=
   if s.cur.kind != .text || !s.cur.lang.hasEngine || s.cur.isUntitled ||
     s.doc.path.toString.isEmpty then "" else (s.absPath s.doc.path).toString
