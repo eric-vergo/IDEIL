@@ -27,135 +27,164 @@ tag := "arch-rt"
 htmlSplit := .never
 %%%
 
-`Ideil.Rt` is IDEiL's own runtime library: files and directories, processes and pipes, the clock
-and the environment, pseudo-terminals, loopback sockets, process sampling — and, separately, an
-interpreter for Lean's intermediate representation. It exists because IDEiL aims to be Lean as far
-down as is reasonable. Instead of the toolchain's `IO.FS` and `IO.Process` (which sit on libuv and
-C++), every operating-system call goes through a handful of C files of one-syscall wrappers, each
-under a hundred lines, and every piece of *policy* — buffering, whole-file reads, UTF-8
-validation, `mkdir -p`, recursive removal, environment merging, timeouts, line splitting, the
-pty's write queue and close sequence — is Lean in this directory.
+`Ideil.Rt` is the runtime library of IDEiL. It holds files and directories, processes and pipes,
+the clock and the environment, pseudo-terminals, loopback sockets and process sampling. It also
+holds, separately, an interpreter for the intermediate representation of Lean.
 
-The rule is enforced, not hoped for: {file}`scripts/purity-check.sh` fails when any module under
-{file}`Ideil/Rt/` names `IO.FS`, `IO.Process` or `Std.Internal`, and when any other module does so
-without a row on the allow list of {file}`docs/PURITY.md`; the same gate keeps every C file under a
-hundred lines and documented. See {ref "arch-overview-io"}[Where IO Happens].
+The layer exists because the aim of IDEiL is to be Lean as far down as is reasonable. The toolchain
+has `IO.FS` and `IO.Process`, which use libuv and C++. IDEiL does not use them. Instead, each call
+to the operating system goes through a small number of C files of wrappers. Each wrapper makes one
+system call, and each C file has fewer than a hundred lines. All *policy* is Lean in this
+directory:
+
+* buffering and whole-file reads
+* UTF-8 validation
+* `mkdir -p` and recursive removal
+* the merge of environments
+* timeouts and line splitting
+* the write queue and the close sequence of the pty.
+
+A gate enforces the rule. {file}`scripts/purity-check.sh` fails when a module under
+{file}`Ideil/Rt/` names `IO.FS`, `IO.Process` or `Std.Internal`. It also fails when a different
+module names them without a row on the allow list of {file}`docs/PURITY.md`. The same gate keeps
+each C file under a hundred lines and documented. See {ref "arch-overview-io"}[Where IO Happens].
 
 # What Stays on the Lean Runtime
 %%%
 tag := "arch-rt-runtime"
 %%%
 
-Some things are the Lean runtime's on purpose, and the layer says so rather than pretending
-otherwise:
+Some things stay with the Lean runtime on purpose, and the layer tells this openly:
 
-* *Objects and allocation* — `ByteArray`, `String`, `Array` and their reference counting.
-* *UTF-8 validation* — `String.fromUTF8?`, the runtime's own validator; IDEiL's
-  {name}`Ideil.Rt.IO.firstInvalidUtf8` only finds the offending byte for the error message.
-* *Errors* — the C side turns `errno` into an `IO.Error` with the runtime's own decoder, so
-  messages read exactly like the toolchain's (`no such file or directory (error code: 2)`).
-* *Tasks* — concurrent readers are `IO.asTask` threads with `prio := .dedicated` (a blocking
-  `read` on a thread of its own), and the runtime's thread pool and `IO.sleep` stay.
-* *Paths* — `System.FilePath` is plain Lean data.
+* *Objects and allocation*: `ByteArray`, `String`, `Array` and their reference counting.
+* *UTF-8 validation*: `String.fromUTF8?`, the validator of the runtime. The function
+  {name}`Ideil.Rt.IO.firstInvalidUtf8` of IDEiL only finds the incorrect byte for the error
+  message.
+* *Errors*: the C side changes `errno` into an `IO.Error` with the decoder of the runtime. Thus the
+  messages read exactly like the messages of the toolchain
+  (`no such file or directory (error code: 2)`).
+* *Tasks*: concurrent readers are `IO.asTask` threads with `prio := .dedicated` (a blocking `read`
+  on its own thread). The thread pool of the runtime and `IO.sleep` stay.
+* *Paths*: `System.FilePath` is plain Lean data.
 
 # Files and Directories
 %%%
 tag := "arch-rt-files"
 %%%
 
-{name}`Ideil.Rt.IO.Fd` is an owned file descriptor with `openRead`, `openWrite` (truncating or
-appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `seek`, `stat` and
-`close`; {name}`Ideil.Rt.IO.withFd` closes it whatever happens. On top of it:
+{name}`Ideil.Rt.IO.Fd` is an owned file descriptor. It has `openRead`, `openWrite` (truncate or
+append), `readSome`, `readToEnd`, `writeAll` (a loop over short writes), `seek`, `stat` and
+`close`. {name}`Ideil.Rt.IO.withFd` closes it in all cases. These functions use it:
 
 : Whole files
 
-  {name}`Ideil.Rt.IO.readFile` reads in one `read` of the file's size where it can and decodes
-  UTF-8, failing with the byte offset of the first invalid byte;
-  {name}`Ideil.Rt.IO.readBytes` returns the bytes; {name}`Ideil.Rt.IO.writeFile` and
-  `writeBytes` truncate and write.
+  {name}`Ideil.Rt.IO.readFile` reads the file in one `read` of its size where it can, and decodes
+  UTF-8. It fails with the byte offset of the first byte that is not valid.
+  {name}`Ideil.Rt.IO.readBytes` returns the bytes. {name}`Ideil.Rt.IO.writeFile` and `writeBytes`
+  truncate and write.
 
 : Metadata
 
   {name}`Ideil.Rt.IO.stat` (kind, size, modification time to the nanosecond),
-  {name}`Ideil.Rt.IO.mtime?`, `fileExists`, `isDir` — the last three answer rather than throw, so
-  "does it exist" never needs a `try`.
+  {name}`Ideil.Rt.IO.mtime?`, `fileExists` and `isDir`. The last three answer and do not throw.
+  Thus the question "does it exist" never uses a `try`.
 
 : Directories
 
   {name}`Ideil.Rt.IO.listDir`, `mkdir`, {name}`Ideil.Rt.IO.mkdirAll`, `remove`,
-  {name}`Ideil.Rt.IO.removeAll`, `rename`, and {name}`Ideil.Rt.IO.createTempDir` (a fresh
-  directory under `$TMPDIR`).
+  {name}`Ideil.Rt.IO.removeAll`, `rename`, and {name}`Ideil.Rt.IO.createTempDir` (a new directory
+  under `$TMPDIR`).
 
 : Control files
 
-  A file IDEiL must read before a folder is trusted — a {file}`lean-toolchain`, a lakefile probe,
-  elan's settings, a settings file — is read with {name}`Ideil.Rt.IO.readControl` (bytes, a
-  {name}`Ideil.Rt.IO.ControlRead`: absent, refused with the reason, or the bytes) or
-  {name}`Ideil.Rt.IO.readControlText`: only a regular file is read, decided without following a
-  link and again on the open descriptor, opened without blocking
-  ({name}`Ideil.Rt.IO.Fd.openNoFollow`, `O_NONBLOCK | O_NOFOLLOW`, open kind 4 of
-  {file}`c/ideil_sys.c`), and at most a cap ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB, by default),
-  so
-  a FIFO, a device, a link or a huge file cannot stall the editor.
-  {name Ideil.Rt.IO.Fd.readToEnd}`Fd.readToEnd` keeps a file
-  read whole in one read as it is, without a copy.
+  IDEiL must read some files before a folder is trusted: a {file}`lean-toolchain`, a lakefile
+  probe, the settings of elan, a settings file. It reads them with
+  {name}`Ideil.Rt.IO.readControl` or {name}`Ideil.Rt.IO.readControlText`. `readControl` gives a
+  {name}`Ideil.Rt.IO.ControlRead`: absent, refused with the reason, or the bytes. The rules are
+  these:
 
-Settings files are written whole to a temporary file of their own, flushed to the disk and renamed
-over the target (see {ref "arch-project-config"}[Settings Files]); that policy lives with the
-settings code, built from {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable` (a temporary name of
-its own, created exclusively). Editor documents are written by
-{name}`Ideil.Rt.IO.writeChecked` ({file}`c/ideil_save.c`): created exclusively where nothing is, or
-written beside the recorded file and swapped with it in one step, the swap undone when the file it
-moved aside is another one ({ref "arch-core-document"}[Files on Disk]).
+  * Only a regular file is read. IDEiL decides this without following a link, and again on the
+    open descriptor.
+  * The file is opened without blocking ({name}`Ideil.Rt.IO.Fd.openNoFollow`,
+    `O_NONBLOCK | O_NOFOLLOW`, open kind 4 of {file}`c/ideil_sys.c`).
+  * At most a cap is read ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB by default).
+
+  Thus a FIFO, a device, a link or a very large file cannot stop the editor.
+  {name Ideil.Rt.IO.Fd.readToEnd}`Fd.readToEnd` keeps a file that one read gives completely as it
+  is, without a copy.
+
+IDEiL writes settings files completely to their own temporary file, flushes it to the disk, and
+renames it over the target (see {ref "arch-project-config"}[Settings Files]). That policy is part
+of the settings code. It uses {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`, which makes its
+own temporary name with an exclusive create.
+
+{name}`Ideil.Rt.IO.writeChecked` ({file}`c/ideil_save.c`) writes editor documents:
+
+* Where there is no file, it creates the file exclusively.
+* If not, it writes next to the recorded file and swaps the two in one step.
+* If the file that the swap moved aside is a different file, it undoes the swap
+  ({ref "arch-core-document"}[Files on Disk]).
 
 # Processes
 %%%
 tag := "arch-rt-proc"
 %%%
 
-Both primitives are *ungated*: they ask no workspace trust, and are used directly only for
-IDEiL's own tools and the user's own programs. A program that runs a folder's code starts through
-{name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`, which take the proof that workspace
-trust allowed it ({api}`Ideil.Rt.Permit`; {ref "arch-project-trust"}[Workspace Trust]).
+The two primitives are *ungated*. They ask for no workspace trust. IDEiL uses them directly only
+for its own tools and for the programs of the user. A program that runs the code of a folder
+starts through {name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`. These take the proof
+that workspace trust permitted it ({api}`Ideil.Rt.Permit`;
+{ref "arch-project-trust"}[Workspace Trust]).
 
-{name}`Ideil.Rt.IO.spawnUngated` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`: the command
-(looked up on `PATH` when it has no `/`), arguments, working directory, environment overrides
-(`(k, some v)` sets a variable, `(k, none)` removes it) and, per standard stream, `null`,
-`inherit` or `piped`. The {name}`Ideil.Rt.IO.Child` holds the parent's ends of the pipes and a
-reference that records the exit status once the child is reaped, so
-{name}`Ideil.Rt.IO.Child.kill` can never signal a recycled process id.
-{name}`Ideil.Rt.IO.Child.tryWait` never blocks; `wait` does.
+{name}`Ideil.Rt.IO.spawnUngated` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`. The arguments
+are these:
 
-A child gets exactly the descriptors 0, 1 and 2 that its `SpawnArgs` name: every other descriptor
-is close-on-exec, {name Ideil.Rt.IO.Stdio.inherit}`Stdio.inherit` hands on the parent's stream as
-itself, every signal is at its
-default action and none is blocked, and `spawn` closes every descriptor it opened when any step
-fails. With {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup` (builds and the resident
-blueprint session) the child runs in a
-process group of its own, led by a stopped `/bin/sleep` placeholder
-({name Ideil.Rt.IO.Child.guard?}`Child.guard?`): when the
-editor ends in any way, the group is orphaned with a stopped member, and the system sends it SIGHUP
-and SIGCONT, which ends the child and everything it started; the placeholder is killed when the
-child is reaped.
+* the command, found on `PATH` when it has no `/`
+* the arguments and the working directory
+* environment overrides. `(k, some v)` sets a variable, and `(k, none)` removes it.
+* for each standard stream, `null`, `inherit` or `piped`.
 
-{name}`Ideil.Rt.IO.runUngated` is the common case — run to completion, capture both streams —
-with an optional timeout after which the child is killed and reaped. Its readers are dedicated
-threads, so
-a child that fills one pipe while the parent reads the other cannot deadlock.
-{name}`Ideil.Rt.IO.LineReader` splits a pipe into lines as they arrive (the build panel follows
-`lake build` with it). A child's output is the project's to choose, so the reader is bounded: a
-line longer than its `maxLine` (16 MiB) is returned cut, followed by
-{name}`Ideil.Rt.IO.truncationMarker`, and the rest of it is dropped; each read is appended in
-place and each byte searched for a newline once ({name}`Ideil.Rt.IO.LineCut.find`), so a long line
-costs linear time. {name}`Ideil.Rt.IO.writePrivate` writes a file for this user only (mode 0600,
-never through a symbolic link), as the crash-recovery copies need.
-{name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find and
-signal a process tree, which stopping a build or an engine needs: the grandchildren a worker
-leaves behind (`lake`, `git`) are collected while they are still ours. Where a child may start
-another while it is being ended (the Library's Cancel during a git fetch),
-{name}`Ideil.Rt.IO.killTree` stops each process (SIGSTOP) before it lists that process's children
-({name}`Ideil.Rt.IO.stopTree`), so the list is the whole tree, and then sends every stopped process
-SIGKILL; listing first and signalling after would miss a child started in between.
+The {name}`Ideil.Rt.IO.Child` holds the ends of the pipes of the parent. It also holds a reference
+that records the exit status when the child is reaped. Thus {name}`Ideil.Rt.IO.Child.kill` can
+never send a signal to a process id that the system used again.
+{name}`Ideil.Rt.IO.Child.tryWait` never blocks, and `wait` blocks.
+
+A child gets exactly the descriptors 0, 1 and 2 that its `SpawnArgs` name:
+
+* Each other descriptor is close-on-exec.
+* {name Ideil.Rt.IO.Stdio.inherit}`Stdio.inherit` gives the stream of the parent as itself.
+* Each signal is at its default action, and no signal is blocked.
+* If a step fails, `spawn` closes each descriptor that it opened.
+
+With {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup`, the child runs in its own process
+group. Builds and the resident blueprint session use this. A stopped `/bin/sleep` placeholder leads
+the group ({name Ideil.Rt.IO.Child.guard?}`Child.guard?`). When the editor ends in any way, the
+group becomes an orphan with a stopped member. The system then sends it SIGHUP and SIGCONT, and
+this ends the child and all that it started. IDEiL kills the placeholder when it reaps the child.
+
+{name}`Ideil.Rt.IO.runUngated` is the usual case. It runs a program to completion and captures the
+two streams. An optional timeout kills and reaps the child. Its readers are dedicated threads. Thus
+there is no deadlock when a child fills one pipe while the parent reads the other.
+
+{name}`Ideil.Rt.IO.LineReader` splits a pipe into lines when they arrive. The build panel follows
+`lake build` with it. The project selects the output of a child, so the reader has limits:
+
+* It returns a line longer than its `maxLine` (16 MiB) cut, followed by
+  {name}`Ideil.Rt.IO.truncationMarker`. It drops the remaining part of the line.
+* It appends each read in place, and searches each byte for a newline only one time
+  ({name}`Ideil.Rt.IO.LineCut.find`). Thus a long line costs linear time.
+
+{name}`Ideil.Rt.IO.writePrivate` writes a file for this user only, with mode 0600 and never through
+a symbolic link. The crash-recovery copies use it.
+
+{name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find a process tree and send it a
+signal. IDEiL uses this to stop a build or an engine. It collects the grandchildren that a worker
+leaves (`lake`, `git`) while they are still its processes. A child can start another child while
+IDEiL ends it, for example during Cancel in the Library while git fetches.
+{name}`Ideil.Rt.IO.killTree` handles this case. It stops each process (SIGSTOP) before it lists the
+children of that process ({name}`Ideil.Rt.IO.stopTree`). Thus the list is the full tree. It then
+sends SIGKILL to each stopped process. A list first and a signal after can miss a child that
+started between them.
 
 ```lean
 open Ideil.Rt.IO in
@@ -173,84 +202,96 @@ def ArchRt.gitHead (permit : Ideil.Rt.Permit .git)
     else none
 ```
 
-This is how IDEiL's git integration calls `git` (see {ref "arch-project-git"}[Git]); the example
-is compiled with the manual, but, like every example on this page that touches the system, not run
-while the manual is built.
+This is how the git integration of IDEiL calls `git` (see {ref "arch-project-git"}[Git]). The
+manual compiles the example. But, as with each example on this page that touches the system, the
+build of the manual does not run it.
 
-{api}`Ideil.Rt.Signal`: every child {name}`Ideil.Rt.IO.spawnUngated` starts is registered with
-{name}`Ideil.Rt.Signal.track`
-(and forgotten when reaped): at an exit, and when a quit signal is not handled in time, each one
-still running is ended, so no child outlives the app. {name}`Ideil.Rt.Signal.install` turns
-SIGTERM, SIGHUP and SIGINT into a flag ({name}`Ideil.Rt.Signal.pending`) that the shells' loop
-polls for an orderly quit; the C side is {file}`c/ideil_signal.c`, since a signal handler may run
-only
-async-signal-safe C.
+{api}`Ideil.Rt.Signal` registers each child that {name}`Ideil.Rt.IO.spawnUngated` starts with
+{name}`Ideil.Rt.Signal.track`, and forgets it when it is reaped. At an exit, and when a quit
+signal is not handled in time, it ends each child that still runs. Thus no child continues after
+the app ends. {name}`Ideil.Rt.Signal.install` changes SIGTERM, SIGHUP and SIGINT into a flag
+({name}`Ideil.Rt.Signal.pending`). The loop of the shells polls this flag for an orderly quit. The
+C side is {file}`c/ideil_signal.c`, because a signal handler can run only async-signal-safe C.
 
-{api}`Ideil.Rt.Sysroot`: IDEiL's own Lean toolchain is {name}`Ideil.Rt.sysroot`: `LEAN_SYSROOT`,
-else elan's directory of the toolchain this binary was built with, else one
-`lean --print-prefix` with that toolchain pinned, run in `/` and bounded at two seconds: no
-program runs in the current folder, and a missing toolchain is reported, not fetched.
+{api}`Ideil.Rt.Sysroot` finds the Lean toolchain of IDEiL, {name}`Ideil.Rt.sysroot`. It uses the
+first of these that gives an answer:
 
-The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds),
-and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.
+1. `LEAN_SYSROOT`
+2. the directory of elan for the toolchain with which this binary was built
+3. one `lean --print-prefix` with that toolchain set, run in `/` with a limit of two seconds.
 
-{name}`Ideil.Rt.Proc.sample` reads a process's resident memory and CPU time from the system's task
-information in this process ({file}`c/ideil_procinfo.c`), and {name}`Ideil.Rt.Proc.psSample` from
-one
-`ps -o rss=,time=` run where that answers nothing. The supervised engine's watchdog samples its
-worker every three seconds with the first, so an idle editor starts no process to do it; the
-engine test tool reads the same numbers through `ps` in its memory checks.
+No program runs in the current folder. If the toolchain is missing, IDEiL reports it and does not
+download it.
+
+The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds).
+{name}`Ideil.Rt.IO.environ` and `getEnv` read the environment of the process itself.
+
+{name}`Ideil.Rt.Proc.sample` reads the resident memory and CPU time of a process from the task
+information of the system, in this process ({file}`c/ideil_procinfo.c`).
+{name}`Ideil.Rt.Proc.psSample` reads them from one `ps -o rss=,time=` run, when the first answers
+nothing. The watchdog of the supervised engine samples its worker every three seconds with the
+first function. Thus an idle editor starts no process for this. The engine test tool reads the
+same numbers through `ps` in its memory checks.
 
 # Scheduling Classes and Crash Ports
 %%%
 tag := "arch-rt-qos"
 %%%
 
-macOS schedules by quality-of-service class, and under load the higher classes keep the
-performance cores. {api}`Ideil.Rt.Qos` gives IDEiL's threads and children the class of what they
-do; the system's rules decide how:
+macOS schedules by quality-of-service class. Under load, the higher classes keep the performance
+cores. {api}`Ideil.Rt.Qos` gives the threads and children of IDEiL the class of their work. The
+rules of the system decide how:
 
-: The editor's loop
+: The loop of the editor
 
-  The Lean thread that runs the terminal's or the GUI's loop asks for user-interactive
-  ({name}`Ideil.Rt.Qos.setSelf`) at start-up. (AppKit already gives the GUI's main thread that
-  class.)
+  The Lean thread that runs the loop of the terminal or of the GUI asks for user-interactive
+  ({name}`Ideil.Rt.Qos.setSelf`) at start-up. AppKit already gives that class to the main thread of
+  the GUI.
 
 : Builds
 
-  A build the user starts (F7, Build, Blueprint: Build, Rebuild (force), Build and Serve) runs at
-  the normal priority, as a build typed in a terminal does. The builds IDEiL starts by itself (a
-  blueprint rebuild on save or on opening a stale site, the Library's and the code site's builds)
-  are spawned with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`, {name}`Ideil.Project.buildQos`),
-  which
-  every process they start inherits. A clamp is the only class a spawn can set: it can lower a
-  child, never raise it. So the resident blueprint session keeps the class it was started at: a
-  build the user starts replaces a session an automatic build started.
+  A build that the user starts runs at the normal priority, as a build typed in a terminal does.
+  The user starts a build with F7, Build, Blueprint: Build, Rebuild (force), or Build and Serve.
+  IDEiL also starts builds itself. These are a blueprint rebuild on save or when you open a stale
+  site, and the builds of the Library and of the code site. IDEiL starts these with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`,
+  {name}`Ideil.Project.buildQos`), and each process that they start inherits the clamp.
+
+  A clamp is the only class that a spawn can set. It can lower a child, but never raise it. Thus
+  the resident blueprint session keeps the class at which it started. A build that the user starts
+  replaces a session that an automatic build started.
 
 : The engine worker
 
-  A thread's class can be set only by the thread itself, the threads the Lean runtime starts for
-  tasks (where elaboration runs) begin without one, and a process that is not an application in
-  front is capped at the default class. So the worker cannot ask for user-initiated; instead it
-  sets every one of its threads to a priority relative to the default class
-  ({name}`Ideil.Rt.Qos.threads`, Mach's precedence policy): user-initiated's priority while its
-  file is active, utility's while it is parked, re-applied every
-  {name}`Ideil.Rt.Qos.periodMs` milliseconds so that the runtime's later threads follow
-  ({name}`Ideil.Rt.Qos.keepWorkerClass`). The parent parks and unparks it with SIGUSR1 and SIGUSR2
-  ({name}`Ideil.Rt.Qos.parkSignal`; {name Ideil.Engine.Engine.setParked}`Engine.setParked`), which
-  reach it at once even while its
-  reader thread is busy. The process's main thread, which in a Lean program only waits for the
-  thread that runs `main`, is left alone: a waiting thread lends its priority to the one it waits
-  for, so the reader thread of a parked worker stays at the default class's priority.
+  Three facts limit the worker:
 
-Every child is also started clear of a terminal's crash reporter. A process inside VS Code's
-terminal has a task-level `EXC_CRASH` handler (Crashpad), which children inherit across fork and
-exec, so a child that aborts — a worker on a runaway recursion — would leave a memory dump of up
-to 2 GiB. When {name}`Ideil.Rt.IO.spawnUngated` finds such a handler on its own task
-({file}`c/ideil_spawn.c`),
-it resets the child's crash, resource and guard exception ports, and the crash falls through to
-the system's small report; started from Finder or the Dock there is no such handler and nothing
-changes. The test suites do the same for their whole process tree with
+  * Only a thread itself can set its class.
+  * The threads that the Lean runtime starts for tasks, where elaboration runs, start without a
+    class.
+  * The system caps a process that is not an application in front at the default class.
+
+  Thus the worker cannot ask for user-initiated. Instead, it sets each of its threads to a priority
+  relative to the default class ({name}`Ideil.Rt.Qos.threads`, the precedence policy of Mach).
+  This is the priority of user-initiated while its file is active, and the priority of utility
+  while the worker is parked. The worker applies it again every {name}`Ideil.Rt.Qos.periodMs`
+  milliseconds, so that the later threads of the runtime follow
+  ({name}`Ideil.Rt.Qos.keepWorkerClass`).
+
+  The parent parks and unparks the worker with SIGUSR1 and SIGUSR2
+  ({name}`Ideil.Rt.Qos.parkSignal`; {name Ideil.Engine.Engine.setParked}`Engine.setParked`). The
+  signals get to it immediately, also while its reader thread is busy. The main thread of the
+  process is not changed. In a Lean program, this thread only waits for the thread that runs
+  `main`. A waiting thread lends its priority to the thread for which it waits. Thus the reader
+  thread of a parked worker stays at the priority of the default class.
+
+IDEiL also starts each child clear of the crash reporter of a terminal. A process in the terminal of
+VS Code has a task-level `EXC_CRASH` handler (Crashpad). Children inherit it across fork and exec.
+Thus a child that aborts, for example a worker on a runaway recursion, can leave a memory dump of
+up to 2 GiB.
+
+When {name}`Ideil.Rt.IO.spawnUngated` finds such a handler on its own task ({file}`c/ideil_spawn.c`),
+it resets the crash, resource and guard exception ports of the child. The crash then goes to the
+small report of the system. When you start IDEiL from Finder or the Dock, there is no such handler
+and nothing changes. The test suites do the same for their full process tree with
 {file}`scripts/crashpad_off.py`.
 
 # Pseudo-Terminals
@@ -259,65 +300,70 @@ tag := "arch-rt-pty"
 %%%
 
 {name}`Ideil.Rt.Pty` runs a program on a pseudo-terminal for the terminal panel. The C side
-({file}`c/ideil_pty.c`) opens the pair, forks a child that becomes a session leader with the slave
-as its
-controlling terminal — so Ctrl-C in the line discipline is a `SIGINT` to the foreground job, as in
-any terminal — and wraps the window-size call and `poll(2)`. Everything else is Lean:
+({file}`c/ideil_pty.c`) opens the pair. It forks a child that becomes a session leader with the
+slave as its controlling terminal. Thus Ctrl-C in the line discipline is a `SIGINT` to the
+foreground job, as in any terminal. The C side also wraps the window-size call and `poll(2)`. All
+other parts are Lean:
 
-* {name}`Ideil.Rt.Pty.resolveProgram` looks a program up on `PATH`; the child's environment is
-  passed whole.
-* Writes are queued. The master accepts only about a kilobyte of input at a time, so
-  {name}`Ideil.Rt.Pty.write` queues the bytes and writes what the master accepts now, and the shell
-  calls {name}`Ideil.Rt.Pty.flush` each tick while bytes are pending. Nothing ever blocks the UI
-  thread: the master is non-blocking only so that a write larger than the free space returns short,
-  and reads are issued only after `poll` reports the master readable.
-* {name}`Ideil.Rt.Pty.readAvailable` answers the bytes ready now, nothing, or end of stream (an
-  empty read, or the `EIO` a master reports once the last slave descriptor closes).
-* {name}`Ideil.Rt.Pty.busy` says whether a program other than the shell holds the terminal (the
-  foreground process group is not the shell's); the editor then asks before quitting.
-* {name}`Ideil.Rt.Pty.close` closes the master (a `SIGHUP` to the session), waits a grace period,
-  then sends `SIGKILL` and reaps the child.
+* {name}`Ideil.Rt.Pty.resolveProgram` finds a program on `PATH`. The child gets the full
+  environment.
+* Writes go into a queue. The master accepts only about a kilobyte of input at a time. Thus
+  {name}`Ideil.Rt.Pty.write` puts the bytes in a queue and writes what the master accepts now. The
+  shell calls {name}`Ideil.Rt.Pty.flush` each tick while bytes wait.
+* Nothing ever blocks the UI thread. The master is non-blocking only so that a write larger than
+  the free space returns short. A read occurs only after `poll` reports that the master is
+  readable.
+* {name}`Ideil.Rt.Pty.readAvailable` answers the bytes ready now, nothing, or end of stream. End of
+  stream is an empty read, or the `EIO` that a master reports after the last slave descriptor
+  closes.
+* {name}`Ideil.Rt.Pty.busy` tells if a program other than the shell holds the terminal. This is
+  true if the foreground process group is not the group of the shell. If so, the editor asks before it
+  quits.
+* {name}`Ideil.Rt.Pty.close` closes the master (a `SIGHUP` to the session) and waits for a grace
+  period. Then it sends `SIGKILL` and reaps the child.
 
-{name}`Ideil.Rt.poll` itself is general: up to 64 descriptors, each waited on for input or output,
-with hang-ups and errors reported as ready so a reader sees the end of the stream.
+{name}`Ideil.Rt.poll` itself is general. It waits on up to 64 descriptors, each for input or
+output. It reports hang-ups and errors as ready, so that a reader sees the end of the stream.
 
 # Loopback Sockets
 %%%
 tag := "arch-rt-net"
 %%%
 
-{name}`Ideil.Rt.Net.listen` opens a TCP socket on `127.0.0.1` — loopback only, by construction —
-at a given port or a free one, and {name}`Ideil.Rt.Net.accept` returns a pending connection or
-`none`. A connection is an ordinary {name}`Ideil.Rt.IO.Fd`, read and written with the same calls
-as a file; the C side gives it ten-second read and write timeouts, so a stalled client frees its
-thread. The in-process web server ({ref "arch-project-serve"}[Serving Sites]) is built on these two
-calls.
+{name}`Ideil.Rt.Net.listen` opens a TCP socket on `127.0.0.1`, only on loopback by construction,
+at a given port or a free port. {name}`Ideil.Rt.Net.accept` returns a pending connection or
+`none`. A connection is an ordinary {name}`Ideil.Rt.IO.Fd`, and IDEiL reads and writes it with the
+same calls as a file. The C side gives it read and write timeouts of ten seconds, so that a client
+that stops frees its thread. The in-process web server ({ref "arch-project-serve"}[Serving Sites])
+uses these two calls.
 
 # The IR Interpreter
 %%%
 tag := "arch-rt-interp"
 %%%
 
-{api}`Ideil.Rt.Interp` is an interpreter for `Lean.IR`, the compiler's intermediate representation,
-written in Lean. Given an environment and the name of a declaration, it looks up the IR lazily
-({name}`Ideil.Rt.Interp.findDecl?`: the file's own IR and that of the imported modules) and runs
-it:
+{api}`Ideil.Rt.Interp` is an interpreter for `Lean.IR`, the intermediate representation of the
+compiler, written in Lean. It gets an environment and the name of a declaration. It then finds the
+IR lazily ({name}`Ideil.Rt.Interp.findDecl?`: the IR of the file and of the imported modules) and
+runs it:
 
-* Values ({name}`Ideil.Rt.Interp.Value`) are immutable: every unsigned scalar, `Bool`, `Char`,
-  enumeration tag and `Nat` is a number; constructor objects carry their fields and a scalar area
-  laid out with the same offset arithmetic as `lean.h`; closures are partial applications.
-  Reference-counting instructions are no-ops, and a destructive update just rebinds the variable,
-  which the IR guarantees is unshared.
-* A call in tail position does not grow the native stack: the evaluator returns the call and a
-  loop performs it. Other calls count against a depth limit, and every step against a *fuel*
-  limit ({name}`Ideil.Rt.Interp.Config`), so an interpreted loop always ends.
-* Zero-parameter declarations — constants and closed terms — are evaluated once and cached.
-* `@[extern]` declarations are implemented by a table of pure functions keyed by the Lean name of
-  the declaration ({api}`Ideil.Rt.Interp.Prim`: numbers, strings, arrays, byte arrays and the like);
-  anything not in it is reported as unsupported rather than guessed.
+* Values ({name}`Ideil.Rt.Interp.Value`) are immutable. Each unsigned scalar, `Bool`, `Char`,
+  enumeration tag and `Nat` is a number. Constructor objects hold their fields and a scalar area.
+  The area uses the same offset arithmetic as `lean.h`. Closures are partial applications.
+* Reference-counting instructions do nothing. A destructive update only binds the variable again,
+  because the IR guarantees that the value is not shared.
+* A call in tail position does not make the native stack larger. The evaluator returns the call,
+  and a loop does it. Other calls count against a depth limit. Each step counts against a *fuel*
+  limit ({name}`Ideil.Rt.Interp.Config`). Thus an interpreted loop always ends.
+* Declarations with zero parameters (constants and closed terms) are evaluated one time and kept
+  in a cache.
+* A table of pure functions implements the `@[extern]` declarations. The key is the Lean name of
+  the declaration ({api}`Ideil.Rt.Interp.Prim`: numbers, strings, arrays, byte arrays and similar
+  types). The interpreter reports each declaration that is not in the table as unsupported. It
+  does not guess.
 
-{name}`Ideil.Rt.Interp.evalConst` and {name}`Ideil.Rt.Interp.evalString` run a zero-parameter
-declaration. Here the interpreter evaluates a definition of this page:
+{name}`Ideil.Rt.Interp.evalConst` and {name}`Ideil.Rt.Interp.evalString` run a declaration with
+zero parameters. Here the interpreter evaluates a definition of this page:
 
 ```lean (name := rtInterpEx)
 def ArchRt.demo : String :=
@@ -336,31 +382,40 @@ open Lean Elab Command in
 interp: 285 from 10 squares
 ```
 
-The embedded engine uses it to show `#eval` results: once a file is fully checked, each `#eval t`
-is re-elaborated as a `String`-valued definition and run here, and a result that agrees with Lean's
-own output is marked `interp:`. Anything the interpreter does not support — IO, an unknown
-primitive, running out of fuel — is skipped silently, so Lean's own answer always stands. The
-display is on in the editor (`IDEIL_INTERP=off` turns it off) and off in the command-line engine
-tool. The interpreter is the first piece of a longer plan, a Lean-written backend; today its value
-is that IDEiL can execute Lean code without the native compiler.
+The embedded engine uses the interpreter to show `#eval` results. When a file is fully checked,
+the engine elaborates each `#eval t` again as a definition with a `String` value, and runs it here.
+If a result agrees with the output of Lean, the engine marks it `interp:`. The engine skips without
+a message all that the interpreter does not support: IO, an unknown primitive, no more fuel. Thus
+the answer of Lean always stays.
+
+The display is on in the editor (`IDEIL_INTERP=off` sets it to off), and off in the command-line
+engine tool. The interpreter is the first part of a longer plan, a backend written in Lean. Now,
+its value is that IDEiL can execute Lean code without the native compiler.
 
 # Testing
 %%%
 tag := "arch-rt-tests"
 %%%
 
-`ideil-rt-test` ({file}`LeanTests/Rt.lean`) exercises the file and process calls against the real
-system: `mkdirAll`, reads and writes of small and large files, `stat`, the UTF-8 error with its
-offset, `rename`, `listDir`, `removeAll`, the error for a missing file, `run` with a working
-directory, an environment, a timeout and a missing program, and line-by-line reading of a child's
-output. The unit suite runs real programs on pseudo-terminals (and closes and reaps every one),
-and the engine suite tests the `ps` time parser. `ideil-interp-test` ({file}`LeanTests/Interp.lean`)
-elaborates the fifty programs of {file}`tests/interp/corpus.lean`, evaluates each with Lean's own
-evaluator and with the interpreter, and fails when fewer than 45 agree.
-{file}`LeanTests/SpawnClass.lean`
-(in the engine suite) reads the priorities of a build, a parked and an active worker and of
-clamped children with `ps`; {file}`tests/pty/test_spawn_attrs.py` installs a stand-in crash reporter
-and checks that an aborting worker reaches it no more.
+`ideil-rt-test` ({file}`LeanTests/Rt.lean`) tests the file and process calls against the real
+system:
+
+* `mkdirAll`, reads and writes of small and large files, `stat`
+* the UTF-8 error with its offset
+* `rename`, `listDir`, `removeAll`, and the error for a missing file
+* `run` with a working directory, an environment, a timeout and a missing program
+* the line-by-line read of the output of a child.
+
+The unit suite runs real programs on pseudo-terminals, and closes and reaps each one. The engine
+suite tests the `ps` time parser.
+
+`ideil-interp-test` ({file}`LeanTests/Interp.lean`) elaborates the fifty programs of
+{file}`tests/interp/corpus.lean`. It evaluates each program with the evaluator of Lean and with the
+interpreter, and fails when fewer than 45 agree.
+
+{file}`LeanTests/SpawnClass.lean` (in the engine suite) reads with `ps` the priorities of a build,
+of a parked and an active worker, and of clamped children. {file}`tests/pty/test_spawn_attrs.py`
+installs a substitute crash reporter. It then checks that an aborting worker does not get to it.
 
 # Modules
 %%%
@@ -374,8 +429,8 @@ tag := "arch-rt-modules"
 
 : {api}`Ideil.Rt.CheckedWrite`
 
-  The one writer of a user's file: what is at the path ({name}`Ideil.Rt.IO.observe`), and the
-  create, the swap and the write in place that follow the save decision
+  The one writer of a file of the user. It finds what is at the path ({name}`Ideil.Rt.IO.observe`).
+  It does the create, the swap and the write in place that follow the save decision
   ({name}`Ideil.Rt.IO.writeChecked`, {file}`c/ideil_save.c`).
 
 : {api}`Ideil.Rt.Pty`
@@ -384,23 +439,23 @@ tag := "arch-rt-modules"
 
 : {api}`Ideil.Rt.Qos`
 
-  The threads' scheduling classes and the worker's park signals.
+  The scheduling classes of the threads and the park signals of the worker.
 
 : {api}`Ideil.Rt.Net`, {api}`Ideil.Rt.Proc`
 
-  Loopback listen and accept; a process's memory and CPU time.
+  Loopback listen and accept. The memory and CPU time of a process.
 
 : {api}`Ideil.Rt.SharedRuntime`
 
-  The sha256 of a file and the image that holds the Lean runtime, for the shared-runtime worker's
-  check ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
+  The sha256 of a file and of the image that holds the Lean runtime, for the check of the
+  shared-runtime worker ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
 
 : {api}`Ideil.Rt.TestHooks`, {api}`Ideil.Rt.TestBuild`
 
-  The test hooks (step scripts, injected input, the URL program, the terminal panel's shell, shots,
-  background instances, trust switched off), read through a table that only the test build's roots
-  fill; the one module that names their variables, which the product does not link
-  ({ref "arch-gui-launch"}[Launch and the Bundle]).
+  The test hooks: step scripts, injected input, the URL program, the shell of the terminal panel,
+  shots, background instances, trust set to off. IDEiL reads them through a table that only the
+  roots of the test build fill. `TestBuild` is the one module that names their variables, and the
+  product does not link it ({ref "arch-gui-launch"}[Launch and the Bundle]).
 
 : {api}`Ideil.Rt.Interp`, {api}`Ideil.Rt.Interp.Env`, {api}`Ideil.Rt.Interp.Eval`,
 {api}`Ideil.Rt.Interp.Prim`,
