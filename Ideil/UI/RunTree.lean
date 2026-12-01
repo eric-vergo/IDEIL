@@ -10,10 +10,14 @@ import Ideil.UI.FileTree
 /-!
 # Sidebar file tree and quick open: the reducer side
 
-Keys and mouse in the focused sidebar, the `.app` answers of the shell's jobs
-(`dirLoaded`, `treeScanned`), quick open's file candidates, and the sidebar commands
-(`revealInSidebar`, `refreshTree`, F6 reveal, width). `RunTree.handle` goes before
-`RunCore.handle` in `Command.handlers`.
+This module has these parts:
+
+* the keys and the mouse in the focused sidebar;
+* the `.app` answers of the jobs of the shell (`dirLoaded`, `treeScanned`);
+* the file candidates of quick open;
+* the sidebar commands (`revealInSidebar`, `refreshTree`, F6 reveal, width).
+
+`RunTree.handle` goes before `RunCore.handle` in `Command.handlers`.
 -/
 
 namespace Ideil.UI
@@ -22,23 +26,23 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- A document path as the tree sees it (absolute, normalised). -/
+/-- A document path as the tree sees it (absolute, normalized). -/
 def absPath (s : State) (p : System.FilePath) : System.FilePath := Path.absOf p s.tree.cwd
 
-/-- Rows the sidebar shows (a large window while it is hidden). -/
+/-- The rows that the sidebar shows (a large window when the sidebar is hidden). -/
 def treeHeight (s : State) : Nat :=
   let h := (layout s).sidebar.h
   if h == 0 then 1000 else h
 
-/-- The listing jobs for the directories `ps`. -/
+/-- The jobs that list the directories `ps`. -/
 def listCmds (ps : Array System.FilePath) : Array Cmd := ps.map fun p => .io (.listDir p)
 
-/-- `s` with the tree of `r` and the listing jobs for the directories it still needs. -/
+/-- `s` with the tree of `r`, and the jobs that list the directories that it still must have. -/
 def withTree (s : State) (r : FileTree × Array System.FilePath) : State × Array Cmd :=
   ({ s with tree := r.1 }, listCmds r.2)
 
-/-- A visible sidebar whose root was never listed asks for it (run after every event), and
-reveals the active file once the listings arrive. -/
+/-- A visible sidebar whose root was never listed asks for it (this runs after each event). It
+reveals the active file after the listings arrive. -/
 def treeKick (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty || s.tree.rootNode.children.isSome ||
     s.tree.pending.contains s.tree.root || (layout s).sidebar.w == 0 then (s, #[])
@@ -46,7 +50,7 @@ def treeKick (s : State) : State × Array Cmd :=
     let (t, ls) := s.tree.request s.tree.root
     s.withTree ({ t with revealing := some (s.absPath s.doc.path) }, ls)
 
-/-- Open `p` in a tab, or focus the tab that already shows it; the focus goes to the editor. -/
+/-- Opens `p` in a tab, or focuses the tab that already shows it. The focus goes to the editor. -/
 def openPath (s : State) (p : System.FilePath) : State × Array Cmd :=
   let p := s.absPath p
   -- a file open in the other group focuses that group
@@ -57,7 +61,7 @@ def openPath (s : State) (p : System.FilePath) : State × Array Cmd :=
       ({ s with focus := .editor }, c0) else let (a, b) := s.switchTab i; (a, c0 ++ b)
   | none => (s, #[.openFile p])
 
-/-- Select the active document's row, expanding (and listing) its ancestors. -/
+/-- Selects the row of the active document, and expands (and lists) its ancestors. -/
 def revealActive (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then (s, #[]) else
   let (s, c0) := s.treeKick
@@ -68,8 +72,8 @@ def revealActive (s : State) : State × Array Cmd :=
 def setTreeSel (s : State) (i : Nat) : State :=
   { s with tree := { s.tree with sel := i }.fixScroll s.treeHeight }
 
-/-- Enter (`right = false`) / Right on the selected row: a directory expands (Enter toggles),
-a file opens. -/
+/-- Enter (`right = false`) or Right on the selected row. A directory expands (Enter toggles), and a
+file opens. -/
 def treeActivate (s : State) (right : Bool := false) : State × Array Cmd :=
   match s.tree.rows[s.tree.sel]? with
   | none => (s, #[])
@@ -82,7 +86,7 @@ def treeActivate (s : State) (right : Bool := false) : State × Array Cmd :=
       else s.withTree (s.tree.toggle s.tree.sel)
     else s.openPath r.path
 
-/-- Left: collapse an expanded directory, else go to the parent row. -/
+/-- Left: collapses an expanded directory, or otherwise goes to the parent row. -/
 def treeLeft (s : State) : State × Array Cmd :=
   match s.tree.rows[s.tree.sel]? with
   | none => (s, #[])
@@ -93,8 +97,8 @@ def treeLeft (s : State) : State × Array Cmd :=
       | some j => (s.setTreeSel j, #[])
       | none => (s, #[])
 
-/-- Keys while the sidebar has the focus; `none`: the key goes on to `paneKey` (Esc returns
-to the editor, Ctrl-* and F-keys keep their meaning). -/
+/-- The keys when the sidebar has the focus. `none` means that the key goes on to `paneKey` (Esc
+goes back to the editor, and Ctrl-* and F-keys keep their meaning). -/
 def treeKey (s : State) (k : Key) : Option (State × Array Cmd) :=
   if s.focus != .sidebar then none else
   let n := s.tree.rows.size
@@ -117,8 +121,9 @@ def treeKey (s : State) (k : Key) : Option (State × Array Cmd) :=
     | none => some (s, #[])
   | _ => none
 
-/-- The tree's view in points with pixel chrome, `(top, bottom)`: from under the side bar's title
-to the side bar card's bottom less the OUTLINE section; `none` without pixel geometry. -/
+/-- The view of the tree in points with pixel chrome, `(top, bottom)`. It goes from under the title
+of the side bar to the bottom of the side bar card, less the OUTLINE section. The value is `none`
+without pixel geometry. -/
 def treeView (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let p ← l.px
   let orc := Chrome.outlineRect s l
@@ -129,16 +134,17 @@ def treeView (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   if let some t := s.outlineTopPt? l then return (top, max top t)
   return (top, max top (bottom - min bottom outl))
 
-/-- The tree's deepest position with pixel chrome, as `(row, points into it)`: the last row at the
-bottom of the tree's view (`treeView`), as VS Code's tree ends; `none` without pixel geometry. -/
+/-- The deepest position of the tree with pixel chrome, as `(row, points into it)`. At that
+position, the last row is at the bottom of the view of the tree (`treeView`), as the tree of VS Code
+ends. The value is `none` without pixel geometry. -/
 def treeDeepest (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let (top, bottom) ← s.treeView l
   let rs := s.tree.rows
   return RowScroll.maxOf (FileTree.rowPt rs) rs.size (bottom - top)
 
-/-- Mouse over the sidebar: a left press on a row selects it and acts like Enter (directories
-toggle, files open); the wheel scrolls the rows. `none`: not ours (the border drag and the
-other panes stay with `mouseEvent`). -/
+/-- The mouse over the sidebar. A left press on a row selects it and acts as Enter does (directories
+toggle, files open). The wheel scrolls the rows. `none` means that the event is not for the tree
+(the border drag and the other panes stay with `mouseEvent`). -/
 def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -189,10 +195,10 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-! ### Quick open -/
 
-/-- Label of a file in quick open: relative to the tree root when inside it. -/
+/-- The label of a file in quick open: relative to the tree root when it is inside it. -/
 def quickLabel (s : State) (p : System.FilePath) : String := Path.relToOr p s.tree.root
 
-/-- Quick open candidates: the open tabs, then the workspace scan without them. -/
+/-- The quick open candidates: the open tabs, then the workspace scan without them. -/
 def fileItems (s : State) : Array PickItem := Id.run do
   let tabs := s.docs.zipIdx.map fun (d, i) =>
     let a := s.absPath d.doc.path
@@ -206,11 +212,11 @@ def fileItems (s : State) : Array PickItem := Id.run do
     out := out.push { label := "(workspace scan truncated at 20000 files)" }
   return out
 
-/-- Recent files, newest first (the empty-query list of quick open). -/
+/-- The recent files, newest first (the list of quick open for the empty query). -/
 def recentItems (s : State) : Array PickItem :=
   s.recent.map fun p => { label := s.quickLabel p, detail := "recent", action := .openPath p }
 
-/-- Refresh an open quick open's file lists (scan answer, F5). -/
+/-- Refreshes the file lists of an open quick open (scan answer, F5). -/
 def updateQuickFiles (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -220,7 +226,7 @@ def updateQuickFiles (s : State) : State :=
     { s with overlay := some (.quickPick q') }
   | _ => s
 
-/-- Start a workspace scan (`force`: even when one finished already). -/
+/-- Starts a workspace scan (with `force`, also when a scan finished already). -/
 def requestScan (s : State) (force : Bool := false) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty || s.scanPending || (s.scan.isSome && !force) then (s, #[])
   else ({ s with scanPending := true }, #[.io (.scanWorkspace s.tree.root)])
@@ -230,7 +236,7 @@ def openQuickOpen (s : State) (query : String := "") : State × Array Cmd :=
   let (s, cs) := s.requestScan
   ((s.openQuickPick .files true query).updateQuickFiles, cs)
 
-/-- F5 in quick open (files mode): scan the workspace again. -/
+/-- F5 in quick open (files mode): scans the workspace again. -/
 def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
   if q.effMode != .files then (s, #[]) else
   let (s, cs) := s.requestScan (force := true)
@@ -238,10 +244,10 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-! ### Shell answers -/
 
-/-- "File: Restore from Recovery Copy" got its answer: the buffer of `p`'s tab (when it
-is the active one) becomes the recovery copy's text (its line breaks of any kind end lines), as
-one undoable edit (dirty). Never into a tab that failed to load its file: that tab cannot be
-saved, so the copy stays where it is. -/
+/-- "File: Restore from Recovery Copy" got its answer. The buffer of the tab of `p` (when it is the
+active tab) becomes the text of the recovery copy. Line breaks of any kind end lines. This is one
+edit that can be undone, and the tab is dirty. IDEiL never restores into a tab that did not load its
+file, because that tab cannot be saved. Then the copy stays where it is. -/
 def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
@@ -263,7 +269,7 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
         ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
         cs)
 
-/-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/
+/-- `Event.app`: a directory listing for the tree, or the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
   match m with
   | .dirLoaded p es => s.withTree (s.tree.setChildren p es s.treeHeight)
@@ -273,7 +279,7 @@ def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
   | .recoveryLoaded p t => s.restoreRecovery p t
   | _ => (s, #[])
 
-/-- F5 in the sidebar: list every expanded directory again. -/
+/-- F5 in the sidebar: lists each expanded directory again. -/
 def refreshTree (s : State) : State × Array Cmd := Id.run do
   if s.tree.root.toString.isEmpty then return (s, #[])
   let mut t := s.tree
@@ -288,7 +294,8 @@ def refreshTree (s : State) : State × Array Cmd := Id.run do
   let (s, c3) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
   return (s, c ++ c2 ++ c3)
 
-/-- Ctrl-Shift-Left/Right with the sidebar shown: 2 columns, clamped to `[16, cols / 2]`. -/
+/-- Ctrl-Shift-Left or Ctrl-Shift-Right with the sidebar shown: 2 columns, clamped to
+`[16, cols / 2]`. -/
 def treeWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Array Cmd :=
   if (layout s).sidebar.w == 0 then s.sidebarWidthBy d word else
   let cur := Layout.sidebarWidthFor s.prefs s.cols
@@ -299,7 +306,7 @@ end State
 
 namespace RunTree
 
-/-- The sidebar and quick-open commands; `none`: not ours. -/
+/-- The sidebar and quick-open commands, or `none` if the command is not of this family. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .quickOpen => some s.openQuickOpen
