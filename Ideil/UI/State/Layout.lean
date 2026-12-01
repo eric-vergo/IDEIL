@@ -12,38 +12,49 @@ import Ideil.UI.WebPolicy
 /-!
 # State layout and scrolling
 
-The state's geometry: `layout` (every pane's rectangle for the window size and the tab's kind),
-the pixel panes' sizes (`syncPanePts`, `savedPanes`), hit-testing a cell (`hitAt`, `tabAt`), the
-editor's rows and columns, `ensureVisible`, and `resize` with its clamp (`clampScroll`).
+The geometry of the state:
+
+* `layout`: the rectangle of each pane for the window size and the kind of the tab;
+* the sizes of the pixel panes (`syncPanePts`, `savedPanes`);
+* hit tests of a cell (`hitAt`, `tabAt`);
+* the rows and columns of the editor;
+* `ensureVisible`;
+* `resize`, with its clamp (`clampScroll`).
 
 ## Implementation notes
 
-In the terminal the layout is computed in cells (`Layout.compute`). With pixel chrome it is
-computed in points (`Layout.Points`, VS Code's split views) from each pane's size in points
-(`LayoutPrefs.sidebarPt`, `infoPt`, `panelPt`, `splitProp`), and the cells are derived: a zoom
-changes the cell size, and the points keep the panes the same size on screen. `syncPanePts` keeps
-the cell preferences in step with the points and keeps the sizes each layout gave.
+In the terminal, the layout is computed in cells (`Layout.compute`). With pixel chrome, it is
+computed in points (`Layout.Points`, the split views of VS Code) from the size of each pane in
+points (`LayoutPrefs.sidebarPt`, `infoPt`, `panelPt`, `splitProp`), and the cells are derived. A
+zoom changes the cell size, and the points keep the panes the same size on screen. `syncPanePts`
+keeps the cell preferences in step with the points, and keeps the sizes that each layout gave.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- Whether web tab `w` shows the slim row (Back, Forward, Reload; Lean at the right; no address,
-no breadcrumbs): its page is on one of IDEiL's own sites (the documentation server with the manual
-and the bundled books, the blueprint's or a generated site's server: `WebSource.of`, or the site the
-tab was opened on) and loaded. An external page, and a page that failed to load, keep the full row
-with the address, so the user always sees where an outside page is. -/
+/-- Web tab `w` shows the slim row (Back, Forward, Reload, and Lean at the right, with no address
+and no breadcrumbs). This is true when its page is loaded and is on one of the sites of IDEiL
+itself:
+
+* the documentation server with the manual and the bundled books;
+* the server of the blueprint or of a generated site (`WebSource.of`);
+* the site that the tab was opened on.
+
+An external page, and a page that failed to load, keep the full row with the address. Thus the user
+always sees where an outside page is. -/
 def State.webSlim (s : State) (w : WebTab) : Bool :=
   !w.failed &&
     (WebSource.of w.url s.site.docsUrl? s.site.docsBooks s.site.url?.toList != .elsewhere ||
       (WebSource.under? w.url w.site).isSome)
 
-/-- The frame line of web tab `w` (on its slim row, `webSlim`): when its page is on a blueprint
-site IDEiL served whose own record does not say that its marks rest on the two-checker replay
-(`SiteState.marks`, `SiteMarks.note?`), the words that the site's marks are its generator's and
-that IDEiL has not checked them; `none` on every other page. VS Code's Simple Browser has no
-such line: it serves no sites of its own. -/
+/-- The frame line of web tab `w` (on its slim row, `webSlim`). It applies when the page is on a
+blueprint site that IDEiL served, and the record of that site does not say that its marks rest on
+the two-checker replay (`SiteState.marks`, `SiteMarks.note?`). The line then gives the words that
+the marks of the site are those of its generator, and that IDEiL has not checked them. The value is
+`none` on each other page. The Simple Browser of VS Code has no such line, because it serves no
+sites of its own. -/
 def State.siteNote? (s : State) (w : WebTab) : Option String := do
   if w.failed then none
   let (_, m) ← s.site.marks.find? fun (base, _) => (WebSource.under? w.url base).isSome
@@ -52,11 +63,14 @@ def State.siteNote? (s : State) (w : WebTab) : Option String := do
 /-- The short frame line where the whole one does not fit (`State.siteNote?`). -/
 def siteNoteShort : String := "IDEiL has not checked this site's marks"
 
-/-- The layout preferences in force for the shown tab: tabs without an engine get no infoview, so
-their room goes to the content (the Color Theme tab, a diff, the Welcome tab, a Markdown preview,
-a web tab; the preference is kept, other tabs show the infoview again); with pixel chrome the tab
-strip is always shown and the Welcome page, the Color Theme editor and a web tab of IDEiL's own
-sites (`webSlim`) have no breadcrumbs. -/
+/-- The layout preferences in force for the shown tab:
+
+* Tabs without an engine get no infoview, so their room goes to the content. These are the Color
+  Theme tab, a diff, the Welcome tab, a Markdown preview and a web tab. The preference is kept, and
+  other tabs show the infoview again.
+* With pixel chrome, the tab strip is always shown.
+* With pixel chrome, the Welcome page, the Color Theme editor and a web tab of the sites of IDEiL
+  itself (`webSlim`) have no breadcrumbs. -/
 def State.layoutPrefs (s : State) : LayoutPrefs :=
   -- The inactive group's drawing takes the rule from the focused group's tab.
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
@@ -74,15 +88,19 @@ def State.layoutPrefs (s : State) : LayoutPrefs :=
   if s.pxGeom.isSome && (k == .welcome || k == .themeEditor || k == .library || slimWeb) then
     { p with chrome := { p.chrome with breadcrumbs := false } } else p
 
-/-- Whether the GUI's command bar row is shown in the window `g`. -/
+/-- The command bar row of the GUI is shown in the window `g`. -/
 def State.barShownPx (p : LayoutPrefs) (g : PxGeom) : Bool :=
   Layout.barShown p (g.winW * 100 / max g.cellW 1) 8
 
-/-- What the point layout lays the window `g` out from (`Layout.Points.Input`): the pane sizes in
-points of the preferences `p` (from the cells while the points are not known yet), the panel's
-automatic height (`State.panelAutoPt`: a third of the window's height when the layout was first
-made, kept afterwards, as VS Code's first panel size; a third of this window before that; a height
-the user set, `panelRows` and `panelPt`, is kept), the editor groups' proportions. -/
+/-- What the point layout lays out the window `g` from (`Layout.Points.Input`):
+
+* the pane sizes in points of the preferences `p` (from the cells, when the points are not known
+  yet);
+* the automatic height of the panel (`State.panelAutoPt`). This is a third of the height of the
+  window when the layout was first made, and it is kept after that, as the first panel size of VS
+  Code. Before that, it is a third of this window. A height that the user set (`panelRows` and
+  `panelPt`) is kept;
+* the proportions of the editor groups. -/
 def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.Input :=
   let cw := max g.cellW 1
   let ch := max g.cellH 1
@@ -102,9 +120,9 @@ def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.
     info := if p.infoPt > 0 then p.infoPt else (p.infoWidth * cw + 99) / 100,
     infoShown := p.infoview, split, panel, panelShown := s.build.visible }
 
-/-- `l` with its editor tiles' cells drawn moved up by the part of a row their tabs are scrolled
-by (`PxTile.dy`): `sub1` for the focused group's tile (`editor`), `sub2` for the other group's
-(`editor2`). -/
+/-- `l` with the cells of its editor tiles drawn moved up by the part of a row that their tabs are
+scrolled by (`PxTile.dy`). `sub1` is for the tile of the focused group (`editor`), and `sub2` for
+the tile of the other group (`editor2`). -/
 def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) (fixed1 fixed2 : Nat := 0) : Layout :=
   if sub1 == 0 && sub2 == 0 then l else
   { l with px := l.px.map fun p =>
@@ -112,9 +130,9 @@ def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) (fixed1 fixed2 : Nat := 0) 
           if t.name == "editor" then { t with dy := sub1, fixed := fixed1 }
           else if t.name == "editor2" then { t with dy := sub2, fixed := fixed2 } else t } }
 
-/-- `l` with the `tail` under its editor tiles' whole rows (`PxTile.tail`) kept only for a group
-whose tab scrolls by points (`ed1` the focused group's, `ed2` the other's): the other tab kinds
-draw their own page and show no row in part. -/
+/-- `l` with the `tail` under the whole rows of its editor tiles (`PxTile.tail`) kept only for a
+group whose tab scrolls by points (`ed1` for the focused group, `ed2` for the other group). The
+other tab kinds draw their own page and show no row in part. -/
 def Layout.tailsFor (l : Layout) (ed1 ed2 : Bool) : Layout :=
   if ed1 && ed2 then l else
   { l with px := l.px.map fun p =>
@@ -122,17 +140,17 @@ def Layout.tailsFor (l : Layout) (ed1 ed2 : Bool) : Layout :=
           if (t.name == "editor" && !ed1) || (t.name == "editor2" && !ed2) then { t with tail := 0 }
           else t } }
 
-/-- `l` with its infoview tile's cells drawn moved up by `sub` hundredths of a point (the part of a
-row the infoview's body is scrolled by, `InfoviewState.subShown`). -/
+/-- `l` with the cells of its infoview tile drawn moved up by `sub` hundredths of a point. This is
+the part of a row that the body of the infoview is scrolled by (`InfoviewState.subShown`). -/
 def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
   if sub == 0 then l else
   { l with px := l.px.map fun p =>
       { p with tiles := p.tiles.map fun t =>
           if t.name == "infoview" then { t with dy := sub } else t } }
 
-/-- `l` with its panel tile's cells drawn moved up by `sub` hundredths of a point (the part of a
-line the build output is scrolled by, `BuildPanel.subShown`), its first `fixed` rows (the button
-row over the output) kept in place. -/
+/-- `l` with the cells of its panel tile drawn moved up by `sub` hundredths of a point. This is the
+part of a line that the build output is scrolled by (`BuildPanel.subShown`). Its first `fixed` rows
+(the button row over the output) are kept in place. -/
 def Layout.panelScrolledBy (l : Layout) (sub fixed : Nat) : Layout :=
   if sub == 0 then l else
   { l with px := l.px.map fun p =>
@@ -143,9 +161,10 @@ def Layout.panelScrolledBy (l : Layout) (sub fixed : Nat) : Layout :=
 def State.buildBodyRows (s : State) (h : Nat) : Nat :=
   h - min h (1 + Panel.buttonRows s.panel.tab s.build.data.running)
 
-/-- Whether a tab of this kind scrolls by points with pixel chrome (VS Code's editor, diff editor
-and Markdown preview do): a text, diff or Markdown preview tab. The other kinds scroll by rows or
-not at all (Welcome scrolls by its own points, an image zooms, a web page scrolls itself). -/
+/-- A tab of this kind scrolls by points with pixel chrome (as the editor, diff editor and Markdown
+preview of VS Code do). These are text, diff and Markdown preview tabs. The other kinds scroll by
+rows, or they do not scroll (Welcome scrolls by its own points, an image zooms, a web page scrolls
+itself). -/
 def EditorDoc.scrollsByPt (d : EditorDoc) : Bool :=
   d.kind == .text || d.kind.isDiff || d.kind.isMarkdown
 
@@ -156,8 +175,9 @@ def EditorDoc.subShown (d : EditorDoc) : Nat := if d.scrollsByPt then d.scrollSu
 /-- The rows at the top of a tab's text area that do not scroll: a Markdown preview's toolbar. -/
 def EditorDoc.fixedRows (d : EditorDoc) : Nat := if d.kind.isMarkdown then 1 else 0
 
-/-- The side bar's rows in points with pixel chrome and the OUTLINE section on: `(top, bottom)`,
-from under the side bar's title to the card's bottom edge less its border; `none` otherwise. -/
+/-- The rows of the side bar in points, with pixel chrome and the OUTLINE section on:
+`(top, bottom)`, from under the title of the side bar to the bottom edge of the card less its
+border. Else the value is `none`. -/
 def State.sideRowsPt? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let p ← l.px
   if l.sidebar.isEmpty || !s.prefs.chrome.outlineSection then none
@@ -172,23 +192,25 @@ def State.outlineMinPt : Nat := FileTree.headerPt + VsM.rowH
 row. -/
 def State.treeMinPt : Nat := FileTree.headerPt + VsM.rowH
 
-/-- The OUTLINE section's height `pt` (header included) clamped to what the side bar's rows
-`(top, bottom)` hold: at least `outlineMinPt`, leaving the tree `treeMinPt`. -/
+/-- The height `pt` of the OUTLINE section (with its header), clamped to what the rows
+`(top, bottom)` of the side bar hold. It is at least `outlineMinPt`, and it leaves `treeMinPt` to
+the tree. -/
 def State.outlineClamp (top bottom pt : Nat) : Nat :=
   let room := bottom - min bottom top
   max outlineMinPt (min pt (room - min room treeMinPt))
 
-/-- The OUTLINE section's automatic height in points (its sash set none), its header included: a
-row per symbol (at least one), at most half the side bar's rows `room` points. It follows the
-window by points, so the section's header moves with the window's bottom without jumping back a
-row. -/
+/-- The automatic height of the OUTLINE section in points (when its sash set none), with its header.
+It is a row for each symbol (at least one), and at most half of the rows of the side bar, `room`
+points. It follows the window by points. Thus the header of the section moves with the bottom of the
+window, and does not jump back a row. -/
 def State.outlineAutoPt (s : State) (room : Nat) : Nat :=
   min (FileTree.headerPt + max 1 s.cur.symbols.size * VsM.rowH) (room / 2)
 
-/-- The y of the OUTLINE section's header with pixel chrome (the section expanded and the side bar
-tall enough for both minimums): the card's bottom less the section's height in points, the one its
-sash set (`LayoutPrefs.outlinePt`) or else the automatic one (`outlineAutoPt`), clamped; `none`
-otherwise (the section in rows, as in the terminal). -/
+/-- The y of the header of the OUTLINE section with pixel chrome, when the section is expanded and
+the side bar is tall enough for the two minimums. It is the bottom of the card less the height of
+the section in points, clamped. The height is the one that its sash set (`LayoutPrefs.outlinePt`),
+else the automatic height (`outlineAutoPt`). Else the value is `none`, and the section is in rows,
+as in the terminal. -/
 def State.outlineTopPt? (s : State) (l : Layout) : Option Nat := do
   if !s.outlineOpen then none
   let (top, bottom) ← s.sideRowsPt? l
@@ -196,9 +218,10 @@ def State.outlineTopPt? (s : State) (l : Layout) : Option Nat := do
   let pt := if s.prefs.outlinePt == 0 then s.outlineAutoPt (bottom - top) else s.prefs.outlinePt
   return bottom - outlineClamp top bottom pt
 
-/-- With the OUTLINE section's height in points (`outlineTopPt?`): the tree's whole rows above
-the section (from its first row shown, its folder headers 28 points) and the section's whole
-symbol rows under its header; `none` without pixel chrome. -/
+/-- With the height of the OUTLINE section in points (`outlineTopPt?`): the whole rows of the tree
+above the section, and the whole symbol rows of the section under its header. The rows of the tree
+start from its first row shown, and its folder headers are 28 points. The value is `none` without
+pixel chrome. -/
 def State.outlineFit? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let t ← s.outlineTopPt? l
   let (top, bottom) ← s.sideRowsPt? l
@@ -209,17 +232,17 @@ def State.outlineFit? (s : State) (l : Layout) : Option (Nat × Nat) := do
     if y + h ≤ t then (n + 1, y + h, false) else (n, y, true)) |> fun (n, y, _) => (n, y)
   return (n, (bottom - min bottom (t + FileTree.headerPt)) / VsM.rowH)
 
-/-- `l` with its side bar's rows the OUTLINE section's points give (`outlineFit?`: the tree's
-whole rows, the header, the section's whole rows), when its height is set in points. -/
+/-- `l` with the side bar rows that the points of the OUTLINE section give (`outlineFit?`: the whole
+rows of the tree, the header, the whole rows of the section), when its height is set in points. -/
 def Layout.withOutlineFit (l : Layout) (s : State) : Layout :=
   match s.outlineFit? l with
   | some (tr, br) => { l with sidebar := { l.sidebar with h := tr + 1 + br } }
   | none => l
 
-/-- Where every pane goes for the state's window size. In the terminal: `Layout.compute` over the
-cells. With pixel chrome: the point layout (`Layout.Points`) over the window's points, and the
-cells derived from it (`Layout.Points.cells`), so the layout is a function of the state and the
-window size in points alone; then every pane in points (`Layout.withPx`). -/
+/-- Where each pane goes for the window size of the state. In the terminal, this is `Layout.compute`
+over the cells. With pixel chrome, it is the point layout (`Layout.Points`) over the points of the
+window, and the cells derived from it (`Layout.Points.cells`). Thus the layout is a function of only
+the state and the window size in points. Then each pane is put in points (`Layout.withPx`). -/
 def layout (s : State) : Layout :=
   let p := s.layoutPrefs
   let findRows := (s.find?.map (·.rows)).getD 0
@@ -259,13 +282,16 @@ def layout (s : State) : Layout :=
     if l'.splitBorder.isEmpty then l else l'
   else l
 
-/-- The pane sizes made the points' (GUI with pixel chrome). After a zoom (the cell size changed
-since the last sync) the cells follow the points; otherwise a change of the cells (a key, a
-double click, the config, the session) sets the points (`n` cells: `n × cell`), and points not
-known yet (an old config) come from the cells. Then the sizes the point layout gives the panes
-are kept as theirs, as VS Code's split views keep their views' sizes from one layout to the next:
-a side bar that gave way to a narrow window stays at that width when the window grows again (the
-editor takes the room), and a split read from a session gets its proportions. -/
+/-- The pane sizes made those of the points (GUI with pixel chrome):
+
+* After a zoom (the cell size changed after the last sync), the cells follow the points.
+* Else a change of the cells (a key, a double click, the config, the session) sets the points (`n`
+  cells: `n × cell`). Points that are not known yet (an old config) come from the cells.
+
+Then the panes keep the sizes that the point layout gives them, as the split views of VS Code keep
+the sizes of their views from one layout to the next. Thus a side bar that gave way to a narrow
+window stays at that width when the window grows again (the editor takes the room). A split read
+from a session gets its proportions. -/
 def State.syncPanePts (s : State) : State := Id.run do
   let some g := s.pxGeom | return s
   let cw := max g.cellW 1
@@ -313,9 +339,10 @@ def State.syncPanePts (s : State) : State := Id.run do
   if p == s.prefs && s.paneCell == (g.cellW, g.cellH) && auto == s.panelAutoPt then return s
   return { s with prefs := p, paneCell := (g.cellW, g.cellH), panelAutoPt := auto }
 
-/-- The split view a sash of kind `k` belongs to in the point layout of `i`, the sash's index in
-it, and the offset that turns the end of the view before the sash into the point the pointer
-holds (points along the split view's axis); `none`: not a sash, or no split. -/
+/-- The split view that a sash of kind `k` belongs to in the point layout of `i`, the index of the
+sash in it, and an offset. The offset changes the end of the view before the sash into the point
+that the pointer holds (points along the axis of the split view). The value `none` means that it is
+not a sash, or that there is no split. -/
 def pointSashOf (i : Layout.Points.Input) (k : Drag) : Option (SplitView × Nat × Nat) :=
   match k with
   | .sidebarBorder => some (Layout.Points.row i, Layout.Points.sideSash, 0)
@@ -331,14 +358,19 @@ def pointSashOf (i : Layout.Points.Input) (k : Drag) : Option (SplitView × Nat 
         Layout.Points.actPt + pn.side + VsM.gap + 1)
   | _ => none
 
-/-- A sash of the pixel chrome dragged to `pos` (points along its axis: x for the side bar's, the
-infoview's and the split's border, y for the panel's top edge), as VS Code's split views drag a
-sash (`SplitView.dragStart`, `dragTo`, `dragEnd`): the first motion starts the drag from the
-point where the pointer was pressed (`State.pressPt?`; the sash's position when no press point is
-known), every motion resizes by the pointer's travel from there, the views on either side
-clamped to their limits (the side bar snaps shut more than half its minimum below it, and opens
-again when dragged back), and the new sizes become the panes' (the split's as its proportions).
-Other drags, and `s` without pixel geometry, are unchanged. -/
+/-- A sash of the pixel chrome dragged to `pos`, as the split views of VS Code drag a sash
+(`SplitView.dragStart`, `dragTo`, `dragEnd`). `pos` is in points along its axis: x for the border of
+the side bar, of the infoview and of the split, and y for the top edge of the panel. The drag works
+in these steps:
+
+1. The first motion starts the drag from the point where the pointer was pressed (`State.pressPt?`).
+   When no press point is known, it is the position of the sash.
+2. Each motion resizes by the travel of the pointer from there. The views on the two sides are
+   clamped to their limits. The side bar snaps shut more than half its minimum below it, and opens
+   again when dragged back.
+3. The new sizes become the sizes of the panes (for the split, its proportions).
+
+Other drags, and `s` without pixel geometry, do not change. -/
 def State.sashDragTo (s : State) (k : Drag) (pos : Nat) : State := Id.run do
   let some g := s.pxGeom | return s
   let cw := max g.cellW 1
@@ -371,9 +403,8 @@ def State.sashDragTo (s : State) (k : Drag) (pos : Nat) : State := Id.run do
     p := { p with splitProp := some (l, r), splitPt := r, splitWidth := Layout.splitCellsOf r cw }
   return { s with prefs := p, sash? := some (d, start) }
 
-/-- The pane sizes to save: the points, and the cells at the default editor font
-(Menlo 12: what a terminal or an older build reads), so the cells written do not depend on the zoom
-in force. -/
+/-- The pane sizes to save: the points, and the cells at the default editor font (Menlo 12, which a
+terminal or an older build reads). Thus the cells written do not depend on the zoom in force. -/
 def State.savedPanes (s : State) : LayoutPrefs × PanePts :=
   let p := s.prefs
   match s.pxGeom with
@@ -399,8 +430,8 @@ def State.savedPanes (s : State) : LayoutPrefs × PanePts :=
           panel := (some p.panelPt).filter (· > 0),
           split := (some p.splitPt).filter (· > 0) })
 
-/-- The message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
-under the command bar, so with the bar shown the window needs 13. -/
+/-- The message of a panel that cannot show. `Layout.panelHeight` must have 12 rows under the
+command bar, so with the bar shown the window must have 13. -/
 def State.panelTooSmallMsg (s : State) : String :=
   let need := if (layout s).commandBar.isEmpty then 12 else 13
   s!"The panel needs at least {need} rows (now {s.rows})"
@@ -410,8 +441,8 @@ def State.hitAt (s : State) (col row : Nat) : Option Region := (layout s).hit co
 
 namespace State
 
-/-- The tab whose label covers screen column `col` of the tab bar (starting at `x0`), as
-`tabBarItems` lays the bar out; the `Bool` says the column is on the tab's close button. -/
+/-- The tab whose label covers screen column `col` of the tab bar (which starts at `x0`), as
+`tabBarItems` lays out the bar. The `Bool` tells if the column is on the close button of the tab. -/
 def tabAt (s : State) (x0 col : Nat) : Option (Nat × Bool) :=
   let (_, _, items) := s.tabBarItems (layout s).tabBar.w
   (items.find? fun (_, x, l) => x0 + x ≤ col && col < x0 + x + Ideil.Term.listWidth l.toList).map
@@ -429,10 +460,10 @@ Markdown preview's toolbar row). -/
 def editorRows (s : State) : Nat :=
   (layout s).text.h - (if s.cur.kind.isMarkdown then 1 else 0)
 
-/-- Columns of the editor area, including gutter. -/
+/-- The columns of the editor area, with the gutter. -/
 def editorCols (s : State) : Nat := let l := layout s; l.gutter.w + l.text.w
 
-/-- Whether the goals pane is actually drawn (needs enough width). -/
+/-- The goals pane is really drawn (it must have enough width). -/
 def goalsVisible (s : State) : Bool := (layout s).infoview.w > 0
 
 /-- Columns of the text area (without the gutter). -/
@@ -441,7 +472,7 @@ def textCols (s : State) : Nat := (layout s).text.w
 /-- The active document has unsaved changes. -/
 def dirty (s : State) : Bool := s.doc.dirty
 
-/-- Scroll so the cursor is visible. -/
+/-- Scrolls so that the cursor is visible. -/
 def ensureVisible (s : State) : State :=
   let p := s.buf.cur
   let h := max s.editorRows 1
@@ -503,12 +534,12 @@ def ensureVisible (s : State) : State :=
   let s := s.setScroll sl sc
   if p.line == sl && s.scrollSub > 0 then s.setScrollPos sl 0 else s
 
-/-- Whether the active tab scrolls by points: the GUI with pixel chrome and a text, diff or
-Markdown preview tab (`EditorDoc.scrollsByPt`). The terminal UI and the other tab kinds scroll by
-whole rows. -/
+/-- The active tab scrolls by points: the GUI with pixel chrome, and a text, diff or Markdown
+preview tab (`EditorDoc.scrollsByPt`). The terminal UI and the other tab kinds scroll by whole rows.
+-/
 def pixelScroll (s : State) : Bool := s.pxGeom.isSome && s.cur.scrollsByPt
 
-/-- The editor's row height in hundredths of a point (the cell height; 100 without pixel
+/-- The row height of the editor in hundredths of a point (the cell height, and 100 without pixel
 geometry). -/
 def rowHund (s : State) : Nat := max ((s.pxGeom.map (·.cellH)).getD 100) 1
 
@@ -516,10 +547,10 @@ def rowHund (s : State) : Nat := max ((s.pxGeom.map (·.cellH)).getD 100) 1
 `scrollSub` below them. -/
 def scrollPos (s : State) : Nat := s.scrollLine * s.rowHund + s.scrollSub
 
-/-- Scroll the active text tab by `d` whole points (+ down), as VS Code's editor scrolls by
-pixels: the position is kept between the top and the last line's top, the first row shown is the
-position over the row height (`scrollLine`), the rest is `scrollSub`. Without `pixelScroll`, by
-the rows of `d` points (rounded toward zero). -/
+/-- Scrolls the active text tab by `d` whole points (+ down), as the editor of VS Code scrolls by
+pixels. The position is kept between the top and the top of the last line. The first row shown is
+the position over the row height (`scrollLine`), and the rest is `scrollSub`. Without `pixelScroll`,
+it scrolls by the rows of `d` points (rounded toward zero). -/
 def scrollByPt (s : State) (d : Int) : State :=
   let rh := s.rowHund
   let mx := (s.buf.lineCount - min s.buf.lineCount 1) * rh
@@ -527,25 +558,29 @@ def scrollByPt (s : State) (d : Int) : State :=
   if s.pixelScroll then s.setScrollPos (pos / rh) (pos % rh)
   else s.setScrollLine (pos / rh)
 
-/-- The rows after the focused group's text area that its tile shows in part (`PxTile.rowsAfter`:
-moved up by part of a row, or the pane's points under its whole rows): 0 in the terminal. -/
+/-- The rows after the text area of the focused group that its tile shows in part
+(`PxTile.rowsAfter`). Its rows are moved up by part of a row, or the pane has points under its whole
+rows. The value is 0 in the terminal. -/
 def textRowsAfter (s : State) (l : Layout := layout s) : Nat :=
   match l.px with
   | some p => ((p.tiles.find? (·.name == "editor")).map (·.rowsAfter p.geom.cellH)).getD 0
   | none => 0
 
-/-- The editor's view height in hundredths of a point: its text area's whole rows and the points
-under them (`PxTile.tail`); the rows times `rowHund` without pixel geometry. -/
+/-- The view height of the editor in hundredths of a point: the whole rows of its text area and the
+points under them (`PxTile.tail`). Without pixel geometry, it is the rows times `rowHund`. -/
 def textViewHund (s : State) (l : Layout := layout s) : Nat :=
   let tail := match l.px with
     | some p => ((p.tiles.find? (·.name == "editor")).map (·.tail)).getD 0
     | none => 0
   l.text.h * s.rowHund + tail
 
-/-- `s` with the row drawn at text area row `k` (from 0) made whole, as VS Code reveals the line a
-press puts the caret on: a first row moved up under the top is shown from its top, a row cut by
-the bottom (the rows after the whole ones) scrolled up to end at the bottom. Other rows, and the
-terminal, unchanged. -/
+/-- `s` with the row drawn at text area row `k` (from 0) made whole, as VS Code reveals the line
+that a press puts the caret on:
+
+* a first row moved up under the top is shown from its top;
+* a row cut by the bottom (the rows after the whole rows) is scrolled up to end at the bottom.
+
+Other rows, and the terminal, do not change. -/
 def revealTextRow (s : State) (k : Nat) : State :=
   if !s.pixelScroll then s else
   if k == 0 && s.scrollSub > 0 then s.setScrollPos s.scrollLine 0 else
@@ -553,11 +588,11 @@ def revealTextRow (s : State) (k : Nat) : State :=
   let view := s.textViewHund + s.scrollSub
   if bottom ≤ view then s else s.scrollByPt (Int.ofNat ((bottom - view + 99) / 100))
 
-/-- The screen row a GUI mouse event over the focused group's text area stands for: the row drawn
-under its point. In an editor scrolled by part of a row (`PxTile.dy`) the bottom of the text area
-shows part of the row after it, `text.y + text.h` (the hit map gives its last row there, which
-keeps the region right); everywhere else the event's own row (the hit map's cell, a scripted
-cell, the terminal's). -/
+/-- The screen row that a GUI mouse event over the text area of the focused group stands for: the
+row drawn under its point. In an editor scrolled by part of a row (`PxTile.dy`), the bottom of the
+text area shows part of the row after it, `text.y + text.h`. There the hit map gives its last row,
+which keeps the region correct. In all other places, it is the row of the event itself (the cell of
+the hit map, a scripted cell, or the cell of the terminal). -/
 def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
   match m.pt, (layout s).px with
   | some (x, y), some p =>
@@ -569,8 +604,8 @@ def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
     | none => m.row
   | _, _ => m.row
 
-/-- Whether screen cell (`col`, `row`) is on the row after the text area that an editor scrolled
-by part of a row shows at its bottom (`textRowOf`), in the text's columns. -/
+/-- Screen cell (`col`, `row`) is on the row after the text area that an editor scrolled by part of
+a row shows at its bottom (`textRowOf`), in the columns of the text. -/
 def onRowAfterText (s : State) (col row : Nat) : Bool :=
   let l := layout s
   let t := l.text
@@ -580,15 +615,15 @@ def onRowAfterText (s : State) (col row : Nat) : Bool :=
 /-- Narrowest terminal that shows the goals pane. -/
 def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 
-/-- The cells the text may scroll past the end of the widest line: VS Code's
-`editor.scrollBeyondLastColumn` (4 columns), and with pixel chrome the editor's overlay scrollbar
-(14 points, as VS Code adds `verticalScrollbarWidth` to the content width). -/
+/-- The cells that the text can scroll past the end of the widest line. These are the
+`editor.scrollBeyondLastColumn` of VS Code (4 columns) and, with pixel chrome, the overlay scrollbar
+of the editor (14 points, as VS Code adds `verticalScrollbarWidth` to the content width). -/
 def scrollBeyondCols (s : State) : Nat :=
   4 + match s.pxGeom with
     | some g => (1400 + g.cellW - 1) / max g.cellW 1
     | none => 0
 
-/-- The cells a line on screen may fill: the text area's width less `scrollBeyondCols` (at
+/-- The cells that a line on screen can fill: the width of the text area less `scrollBeyondCols` (at
 least 1). -/
 def scrollRoom (s : State) : Nat :=
   let w := max s.textCols 1
@@ -599,8 +634,8 @@ def linesOnScreen (s : State) : List String :=
   let last := min (s.scrollLine + max s.editorRows 1) s.buf.lineCount
   (List.range (last - min last s.scrollLine)).map fun i => s.buf.getLine (s.scrollLine + i)
 
-/-- How many codepoints from the head of `cs` fit in `budget` cells (`Ideil.Term.charWidth`), and
-whether one more would not fit (`true`) rather than `cs` running out (`false`). -/
+/-- How many codepoints from the head of `cs` fit in `budget` cells (`Ideil.Term.charWidth`). It
+also tells if one more does not fit (`true`), or if `cs` comes to its end (`false`). -/
 def fitCount (cs : List Char) (budget : Nat) : Nat × Bool := Id.run do
   let mut used := 0
   let mut n := 0
@@ -611,13 +646,15 @@ def fitCount (cs : List Char) (budget : Nat) : Nat × Bool := Id.run do
     n := n + 1
   return (n, false)
 
-/-- The first codepoint column from which line `l` as the editor draws it (its drawn part,
-`Text.shownPart`, and a cut line's marker, `overflowCells`) fits in `room` cells: 0 when it fits
-whole. Read from the end of the drawn part backwards: the last `room + 1` codepoints, which are
-enough unless zero-width marks among them leave cells over (then the whole drawn part). The cost
-is the cells shown, at most `Text.renderLimit` codepoints, whatever the line's length. With `all`
-(the render limit off for the editor) the whole line is drawn, without a marker, and read from its
-end back over at most `room + 1 + Text.renderLimit` codepoints. -/
+/-- The first codepoint column from which line `l`, as the editor draws it, fits in `room` cells.
+This is the drawn part (`Text.shownPart`) and the marker of a cut line (`overflowCells`). The value
+is 0 when the full line fits.
+
+The line is read backwards from the end of the drawn part. The last `room + 1` codepoints are
+enough, unless zero-width marks among them leave cells over (then the full drawn part is read). The
+cost is the cells shown, at most `Text.renderLimit` codepoints, whatever the length of the line.
+With `all` (the render limit off for the editor), the full line is drawn, without a marker. It is
+then read back from its end over at most `room + 1 + Text.renderLimit` codepoints. -/
 def fitFrom (l : String) (room : Nat) (all : Bool := false) : Nat :=
   let t := if all then l else Text.shownPart l
   let n := t.length
@@ -629,26 +666,27 @@ def fitFrom (l : String) (room : Nat) (all : Bool := false) : Nat :=
   let k2 := min n (k + Text.renderLimit)
   n - (fitCount (tail k2) budget).1
 
-/-- The largest horizontal scroll (a codepoint index, as `scrollCol`) the lines on screen allow:
-the first column from which the widest of them, with `scrollBeyondCols` after its end, still
-fills the text area's width (`fitFrom`). 0 when every line on screen fits. As VS Code's maximum
-`scrollLeft` after a layout (its widest line is re-measured from the lines it renders, which stop
-at `editor.stopRenderingLineAfter` with their marker). Each line is read from its drawn end back
-over the room's cells only. -/
+/-- The largest horizontal scroll (a codepoint index, as `scrollCol`) that the lines on screen
+permit. This is the first column from which the widest of these lines, with `scrollBeyondCols` after
+its end, still fills the width of the text area (`fitFrom`). It is 0 when each line on screen fits.
+
+This is as the maximum `scrollLeft` of VS Code after a layout. VS Code measures its widest line
+again from the lines that it renders, which stop at `editor.stopRenderingLineAfter` with their
+marker. Each line is read back from its drawn end over only the cells of the room. -/
 def maxScrollCol (s : State) : Nat :=
   let room := s.scrollRoom
   s.linesOnScreen.foldl (fun m l => max m (fitFrom l room s.cur.renderAll)) 0
 
 /-- `sc ≤ maxScrollCol`: some line on screen, shown from codepoint `sc - 1`, is wider than
-`scrollRoom` (`fitFrom`, which reads each line from its drawn end back over the room's cells
-only, so a very long line costs no more than a short one). -/
+`scrollRoom`. `fitFrom` reads each line back from its drawn end over only the cells of the room, so
+a very long line costs no more than a short one. -/
 def scrollColAllowed (s : State) (sc : Nat) : Bool :=
   let room := s.scrollRoom
   sc == 0 || s.linesOnScreen.any fun l => fitFrom l room s.cur.renderAll ≥ sc
 
-/-- The scroll of the shown text kept and only clamped to the new maximum, in both axes: the
-vertical one to the last line (the wheel's maximum), the horizontal one to `maxScrollCol`.
-Other tab kinds (a diff, a preview, an image) keep theirs unchanged. -/
+/-- The scroll of the shown text, kept and only clamped to the new maximum, in the two axes. The
+vertical scroll is clamped to the last line (the maximum of the wheel), and the horizontal scroll to
+`maxScrollCol`. Other tab kinds (a diff, a preview, an image) keep their scroll unchanged. -/
 def clampScroll (s : State) : State :=
   if s.cur.kind != .text then s else
   let sl := min s.scrollLine (s.buf.lineCount - min s.buf.lineCount 1)
@@ -658,18 +696,23 @@ def clampScroll (s : State) : State :=
   if s.scrollColAllowed s.scrollCol then s else
   s.setScroll s.scrollLine (min s.scrollCol s.maxScrollCol)
 
-/-- `(top, sub)` over rows of `h`: `sub` brought below `h` by moving `top` on by the whole rows in
-it (the normal form of a position whose row height shrank under it). -/
+/-- `(top, sub)` over rows of `h`: `sub` brought below `h` when `top` moves on by the whole rows in
+it. This is the normal form of a position whose row height shrank under it. -/
 def resplit (top sub h : Nat) : Nat × Nat := (top + sub / max h 1, sub % max h 1)
 
 /-- The positions kept as a row and the part of it scrolled out, in their normal form (the part
-below the row's height) after the row height changed (a zoom changes the cell): every surface
-whose rows are the editor's cell high, each tab's editor position in both groups (a text tab's
-kept at or above its last line's top) and its infoview's, the build output's, the completion
-list's and the scratch output's; the other lists' rows keep their point heights through a zoom.
-`s` itself when every one is in its normal form already (the check reads a few numbers per tab).
-The one normalisation of a row height change: the reducer's `resize`, the shell's geometry update
-and `prepareFrame` before every frame all call it. -/
+below the height of the row), after the row height changed (a zoom changes the cell). These are the
+positions of each surface whose rows are the height of the editor cell:
+
+* the editor position of each tab in the two groups (that of a text tab is kept at or above the top
+  of its last line);
+* the position of its infoview;
+* the positions of the build output, of the completion list and of the scratch output.
+
+The rows of the other lists keep their heights in points through a zoom. The result is `s` itself
+when each position is already in its normal form (the check reads a few numbers for each tab). This
+is the one normalization of a change of row height. The `resize` of the reducer, the geometry update
+of the shell and `prepareFrame` before each frame all call it. -/
 def normRowSubs (s : State) : State :=
   if s.pxGeom.isNone then s else
   let rh := s.rowHund
@@ -708,11 +751,11 @@ def normRowSubs (s : State) : State :=
   let (t, sub) := resplit sc.scroll sc.scrollSub rh
   { s with scratch := { sc with scroll := t, scrollSub := sub } }
 
-/-- A resize keeps both scroll positions of both editor groups, clamped to the new maximum
-(`clampScroll`), as VS Code's editor does on a layout: the caret may leave the view and is not
-brought back, and text that fits after the window grew is shown from its start (the clamp). Every
-part-row position is first brought below the row height (`normRowSubs`: a zoom's resize comes with
-a new cell). -/
+/-- A resize keeps the two scroll positions of the two editor groups, clamped to the new maximum
+(`clampScroll`), as the editor of VS Code does on a layout. The caret can leave the view, and it is
+not brought back. Text that fits after the window grew is shown from its start (the clamp). Each
+position of a part of a row is first brought below the row height (`normRowSubs`, because the resize
+of a zoom comes with a new cell). -/
 def resize (s : State) (cols rows : Nat) : State :=
   let s1 := { s with cols, rows }.normRowSubs
   let s1 := if s1.isSplit then s1.swapped.clampScroll.swapped else s1
