@@ -9,37 +9,45 @@ import Ideil.UI.Layout.Cells
 /-!
 # The split view
 
-Properties of `Ideil.UI.SplitView`, VS Code's layout of a row or a column of panes, which lays out
-the GUI's window and editor groups in points and the terminal's in cells: after a layout every view
-is within its limits; the views fill the container exactly whenever the container is between the
-sum of the minimums and the sum of the maximums; and a proportional split view (the editor groups)
-laid out to one size and then another is laid out as if it had gone to the second size at once.
+These are properties of `Ideil.UI.SplitView`, the layout of VS Code for a row or a column of panes.
+It lays out the window and the editor groups of the GUI in points, and those of the terminal in
+cells:
 
-The app lays out every split view with `laidOut`, from a start whose sizes may be outside the
-views' limits: the rows and columns (`Points.rowOf`, `Points.columnOf`, the terminal's
-`Cells.cellRow` and `cellColumn`) save no proportions, so the layout clamps every view; the editor
-groups (`Points.groupsOf`, the terminal's `Cells.cellGroups`) are built by `proportionalOf`, which
-saves a proportion for every group and not all 0 (`proportionalOf_proportioned`), so the layout
-clamps every group too. The hypotheses (`Starts`) are those starts, and no view's minimum above
-its maximum (`Sane`); a start within the limits (`InLimits`) is covered as well.
+* After a layout, each view is in its limits.
+* The views fill the container exactly when the container is between the sum of the minimums and
+  the sum of the maximums.
+* Take a proportional split view (the editor groups). A layout to one size and then to a second
+  size gives the same result as one layout to the second size.
 
-Sash drags, and the rule that a
-window resize changes only the High view while it stays within its limits, are checked by the
-property tests (`LeanTests/SplitView.lean`) and not proved here.
+The app lays out each split view with `laidOut`. The sizes of the start can be outside the limits
+of the views:
+
+* The rows and columns (`Points.rowOf`, `Points.columnOf`, and `Cells.cellRow` and `cellColumn` of
+  the terminal) save no proportions. Thus the layout clamps each view.
+* `proportionalOf` builds the editor groups (`Points.groupsOf`, and `Cells.cellGroups` of the
+  terminal). It saves a proportion for each group, and not all of them are 0
+  (`proportionalOf_proportioned`). Thus the layout also clamps each group.
+
+The hypotheses (`Starts`) are those starts, and no view has its minimum above its maximum
+(`Sane`). The theorems also cover a start in the limits (`InLimits`).
+
+The property tests (`LeanTests/SplitView.lean`) check two more properties, which are not proved
+here. These are the sash drags, and the rule that a window resize changes only the High view while
+that view stays in its limits.
 
 ## Main statements
 
-* `IdeilProofs.UI.Layout.SplitView.clampSize_mem`: a clamped size is within the limits.
-* `IdeilProofs.UI.Layout.SplitView.layout_inLimits`, `laidOut_inLimits`: after a layout every
-  view is within its limits.
+* `IdeilProofs.UI.Layout.SplitView.clampSize_mem`: a clamped size is in the limits.
+* `IdeilProofs.UI.Layout.SplitView.layout_inLimits`, `laidOut_inLimits`: after a layout, each view
+  is in its limits.
 * `IdeilProofs.UI.Layout.SplitView.layout_contentSize`, `laidOut_contentSize`: the views fill the
-  container whenever the limits allow it.
-* `IdeilProofs.UI.Layout.SplitView.proportionalOf_proportioned`: the editor groups' start saves a
-  proportion for every group.
-* `IdeilProofs.UI.Layout.SplitView.groups_inLimits`: the GUI's editor groups are within their
-  limits after every layout.
-* `IdeilProofs.UI.Layout.SplitView.layout_layout_proportional`: a proportional layout depends only
-  on the saved proportions and the size.
+  container when the limits permit it.
+* `IdeilProofs.UI.Layout.SplitView.proportionalOf_proportioned`: the start of the editor groups
+  saves a proportion for each group.
+* `IdeilProofs.UI.Layout.SplitView.groups_inLimits`: after each layout, the editor groups of the GUI
+  are in their limits.
+* `IdeilProofs.UI.Layout.SplitView.layout_layout_proportional`: two proportional layouts in
+  sequence give the sizes of one layout to the second size.
 -/
 
 namespace IdeilProofs.UI.Layout.SplitView
@@ -68,8 +76,8 @@ def Starts (sv : SplitView) : Prop :=
   (∀ it ∈ sv.items, Sane it) ∧
     ((∀ it ∈ sv.items, InLimits it) ∨ sv.proportions = none ∨ Proportioned sv)
 
-/-- A size clamped to `lo` and `hi` (`clampSize`) is within them when they are consistent, and at
-least `lo` when there is no maximum. -/
+/-- If `lo` is at most `hi`, a size clamped to `lo` and `hi` (`clampSize`) is between them. If
+there is no maximum, the clamped size is at least `lo`. -/
 theorem clampSize_mem (v : Int) (lo : Nat) (hi : Option Nat) (h : ∀ m, hi = some m → lo ≤ m) :
     lo ≤ clampSize v lo hi ∧ ∀ m, hi = some m → clampSize v lo hi ≤ m := by
   cases hi with
@@ -674,19 +682,23 @@ private theorem layout_pre (sv : SplitView) (size : Nat) (h : Starts sv) :
         · rfl
       · rw [← List.map_map, List.map_snd_zip (by simp)]
 
-/-- After a layout to any size every view is within its limits, from any start of `Starts`: the
-views within their limits, a row or a column without saved proportions, or a split view with a
-proportion for every view (sizes outside the limits included). -/
+/-- After a layout to any size, each view is in its limits. This is true from each start of
+`Starts`:
+
+* the views are in their limits;
+* a row or a column without saved proportions;
+* a split view with a proportion for each view (sizes outside the limits included).
+-/
 theorem layout_inLimits (sv : SplitView) (size : Nat) (h : Starts sv) :
     ∀ it ∈ (sv.layout size).items, InLimits it := by
   obtain ⟨sv', he, -, hok', -⟩ := layout_pre sv size h
   rw [he]
   exact fun it hit => (distribute_ok sv' none hok' it hit).2
 
-/-- The views fill the container exactly: after a layout to `size`, from any start of `Starts`, the
-views' sizes add up to it whenever it is at least the sum of the views' minimums and at most the
-sum of their maximums (the limits allow it). Below the minimums the views overflow the container;
-that case is not covered. -/
+/-- The views fill the container exactly. Take a layout to `size` from any start of `Starts`. The
+sizes of the views add up to `size` when `size` is at least the sum of their minimums and at most
+the sum of their maximums. Below the minimums, the views overflow the container. That case is not
+covered. -/
 theorem layout_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
     (hmin : sv.minimumSize ≤ size) (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) :
     (sv.layout size).contentSize = size := by
@@ -731,10 +743,10 @@ private theorem layout_fields (sv : SplitView) (s : Nat) :
         · rfl
       · rw [← List.map_map, List.map_snd_zip (by simp)]
 
-/-- A proportional split view in which every view has a saved proportion and one of them is not 0
-(the editor groups), laid out to one size and then to another, has the sizes it gets when laid out
-to the second size at once: the ratio survives any sequence of window sizes. With every saved
-proportion 0 the layout keeps the sizes it has, and this is not claimed. -/
+/-- Take a proportional split view in which each view has a saved proportion, and one proportion
+is not 0 (the editor groups). Lay it out to one size and then to a second size. The sizes are the
+same as from one layout to the second size. If all saved proportions are 0, the layout keeps its
+sizes, and this statement does not apply. -/
 theorem layout_layout_proportional (sv : SplitView) (ps : List (Option Nat)) (s1 s2 : Nat)
     (hp : sv.proportions = some ps) (hs : ∀ i < sv.items.length, (ps.getD i none).isSome)
     (hw : ∃ i w, i < sv.items.length ∧ ps.getD i none = some w ∧ 0 < w) :
@@ -798,9 +810,10 @@ private theorem laidOut_cases (sv : SplitView) (size : Nat) :
        simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hc
        exact Or.inr ⟨rfl, hc.1.1.2, hc.2⟩)
 
-/-- `laidOut`, the layout every split view of the app goes through, leaves every view within its
-limits, from any start of `Starts` in which a hidden view has size 0 (as `SplitView.item` and
-`fixedItem` hide one): it either keeps a split view that is laid out already, or lays it out. -/
+/-- Each split view of the app goes through the layout `laidOut`. This layout puts each view in
+its limits, from each start of `Starts` in which a hidden view has size 0. `SplitView.item` and
+`fixedItem` hide a view in this way. `laidOut` keeps a split view that is already laid out, or it
+lays out the split view. -/
 theorem laidOut_inLimits (sv : SplitView) (size : Nat) (h : Starts sv)
     (hhid : ∀ it ∈ sv.items, it.visible = false → it.size = 0) :
     ∀ it ∈ (sv.laidOut size).items, InLimits it := by
@@ -817,8 +830,8 @@ theorem laidOut_inLimits (sv : SplitView) (size : Nat) (h : Starts sv)
       simp only [Item.maximum, hv, ↓reduceIte] at hm
       simpa [hm] using hwi.2
 
-/-- After `laidOut`, from any start of `Starts`, the views fill the container whenever the limits
-allow it. -/
+/-- After `laidOut` from any start of `Starts`, the views fill the container when the limits
+permit it. -/
 theorem laidOut_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
     (hmin : sv.minimumSize ≤ size) (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) :
     (sv.laidOut size).contentSize = size := by
@@ -826,8 +839,9 @@ theorem laidOut_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
   · rw [he]; exact layout_contentSize sv size h hmin hmax
   · rw [he]; exact hc
 
-/-- A split view built by `proportionalOf` from at least one view saves a proportion for every
-view, and not all of them are 0: the sizes when one is not 0, else 1 for each. -/
+/-- A split view built by `proportionalOf` from at least one view saves a proportion for each view.
+Not all of these proportions are 0. They are the sizes when one size is not 0, and 1 for each view
+if not. -/
 theorem proportionalOf_proportioned (views : List (View × Nat)) (h : views ≠ []) :
     Proportioned (proportionalOf views) := by
   unfold proportionalOf
@@ -847,9 +861,9 @@ theorem proportionalOf_proportioned (views : List (View × Nat)) (h : views ≠ 
       simp only [List.length_map] at hi
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
 
-/-- The GUI's two editor groups (`Points.groups`, each at least 220 points) are within their
-limits after every layout, whatever the saved proportions `l`, `r` and the room (`Points.groupsOf`
-builds the start with `proportionalOf`). -/
+/-- After each layout, the two editor groups of the GUI (`Points.groups`, each at least 220 points)
+are in their limits. This is true for all saved proportions `l`, `r` and for all room.
+`Points.groupsOf` builds the start with `proportionalOf`. -/
 theorem groups_inLimits (l r room : Nat) :
     ∀ it ∈ (Layout.Points.groups l r room).items, InLimits it := by
   apply laidOut_inLimits
