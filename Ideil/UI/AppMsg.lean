@@ -186,7 +186,7 @@ inductive AppMsg where
   /-- `AppJob.findOwnSource`: the file of the source of IDEiL under `root` (empty: no source tree)
   and the 0-based line. It is `none` when the link names no such file. -/
   | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
-  /-- The shell got the quit signal `sig` (SIGTERM, SIGHUP, SIGINT; `Ideil.Rt.Signal`). IDEiL quits
+  /-- The shell got the quit signal `sig` (SIGTERM, SIGHUP or SIGINT, see `Ideil.Rt.Signal`). IDEiL quits
   immediately, without the prompt for unsaved changes. First it writes the recovery copies of the
   dirty tabs. The quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
@@ -235,8 +235,8 @@ inductive AppMsg where
   * `refused`: workspace trust refused the job;
   * the text of the message line;
   * the pages of the site when the job generated it;
-  * the short form of the message (empty: none; `Project.SiteGenerator.replayShort?`,
-    `State.withMessageShort`). -/
+  * the short form of the message (empty if there is none, see
+    `Project.SiteGenerator.replayShort?` and `State.withMessageShort`). -/
   | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
       (dir? : Option System.FilePath) (short : String := "")
   /-- `AppJob.codeSiteCheck root`. It gives these values:
@@ -254,8 +254,8 @@ inductive AppMsg where
   | codeSiteBusy (root : System.FilePath) (who : String)
   /-- `AppJob.codeSite root`: a line about its kernel replay that the generator printed while it
   runs (`Project.SiteGenerator.replayPrefix`: its start, a module, its end). It also gives the
-  short form of its clause when there is one (empty: none; `Project.SiteGenerator.replayShort?`).
-  -/
+  short form of its clause when there is one (empty if there is none, see
+  `Project.SiteGenerator.replayShort?`). -/
   | codeSiteProgress (root : System.FilePath) (line : String) (short : String := "")
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for the owner key

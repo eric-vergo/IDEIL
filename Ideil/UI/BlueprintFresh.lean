@@ -48,8 +48,9 @@ inductive CheckWhy where
   | auto
 deriving Repr, BEq, Inhabited
 
-/-- If the blueprint site that IDEiL shows is up to date (`BlueprintState.freshness`; the status
-item, the banner on the blueprint tabs). -/
+/-- The state of the blueprint site that IDEiL shows: up to date, out of date, in a rebuild, or
+not known (`BlueprintState.freshness`). The status item and the banner on the blueprint tabs show
+it. -/
 inductive Freshness where
   /-- No verdict: there is none yet, the check failed, or no site is built. IDEiL shows it as
   "freshness unknown" (the status item, a `?` badge, the banner), and never as it shows `fresh`.
@@ -69,45 +70,47 @@ structure BlueprintFinished where
   seq : Nat
   /-- The exit code of the build (0: success). -/
   exit : UInt32
-  /-- Site pages (relative to the site directory, `Ch/index.html`) whose bytes changed, or that
-  were added or removed, between the start and the end of the build. -/
+  /-- Site pages (relative to the site directory, `Ch/index.html`) that changed between the start
+  and the end of the build. A page changed if its bytes changed, or if it was added or removed. -/
   pages : Array String := #[]
-  /-- The fingerprint taken at the start of the build was recorded as the fingerprint of the site
-  (exit 0). -/
+  /-- True if the fingerprint taken at the start of the build was recorded as the fingerprint of
+  the site (exit 0). -/
   committed : Bool := false
-  /-- No `vbp` ran: Blueprint: Build found that the site is up to date (the fingerprint agreed). -/
+  /-- True if no `vbp` ran, because Blueprint: Build found that the site is up to date (the
+  fingerprint agreed). -/
   skipped : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- The records for the rebuild on save and for the build queue (pure). -/
 structure BpAuto where
-  /-- The `blueprintAutoRebuild` setting (UI config; the default is on). -/
+  /-- True if the `blueprintAutoRebuild` setting is on (UI config, on by default). -/
   enabled : Bool := true
   /-- A save occurred: check (and rebuild when stale) at this `nowMs` (2 s after the last save). -/
   due? : Option Nat := none
-  /-- A check was wanted while a build ran. Check again when the build ends (one check in the queue,
-  never two). -/
+  /-- True if a check was wanted while a build ran. Then IDEiL checks again when the build ends
+  (one check in the queue, never two). -/
   queued : Bool := false
-  /-- Rebuild (force) was asked for while a build ran. Build again when the build ends. -/
+  /-- True if Rebuild (force) was asked for while a build ran. Then IDEiL builds again when the
+  build ends. -/
   queuedForce : Bool := false
-  /-- A check is out, and its verdict is not back yet. -/
+  /-- True if a check is out and its verdict is not back yet. -/
   checking : Bool := false
   /-- The last `BlueprintFinished.seq` that the rules acted on. -/
   seenSeq : Nat := 0
   /-- The chapters of the last stale verdict (shown during the rebuild). -/
   stale : Array String := #[]
-  /-- The last stale verdict affected each chapter. -/
+  /-- True if the last stale verdict affected each chapter. -/
   allStale : Bool := false
   /-- The last rebuild failed with this exit code (the site that IDEiL shows is older than the
   sources). -/
   failedExit? : Option UInt32 := none
-  /-- The freshness rules started the current build in the background (the Build panel does not
-  open). -/
+  /-- True if the freshness rules started the current build in the background (the Build panel
+  does not open). -/
   background : Bool := false
   /-- Web tabs reloaded after a build. IDEiL restores their scroll position on their next load. -/
   restore : Array Nat := #[]
-  /-- The last `.lean` document for which IDEiL sent a `prepare` hint to the blueprint session (one
-  for each change of the active document; a finished build clears it). -/
+  /-- The last `.lean` document for which IDEiL sent a `prepare` hint to the blueprint session.
+  IDEiL sends one hint for each change of the active document. A finished build clears it. -/
   preparedPath : String := ""
 deriving Repr, BEq, Inhabited
 
@@ -200,10 +203,11 @@ def SiteStale.text : SiteStale → String
   | .generatorChanged => "the site generator changed"
   | .checkFailed why => why
 
-/-- A site that is out of date for this reason is shown only after it is generated again. This is
-a site without a record, or a site that a different generator wrote. The words, marks and colors
-of such a site come from a generator whose rules for "proved" can be different from the rules of
-the current generator (the kernel replay of an earlier generator). Thus IDEiL does not serve it
+/-- True if a site that is out of date for this reason is shown only after it is generated again.
+This is true for a site without a record, and for a site that a different generator wrote. The
+words, marks and colors of such a site come from that other generator. Its rules for "proved" can
+be different from the rules of the current generator (the kernel replay of an earlier generator).
+Thus IDEiL does not serve it
 while the new generation runs. IDEiL serves each other stale site. -/
 def SiteStale.unserved : SiteStale → Bool
   | .noRecord | .generatorChanged => true
@@ -212,8 +216,8 @@ def SiteStale.unserved : SiteStale → Bool
 /-- Whose rules the marks of a served blueprint site follow, as the record of the site itself says
 (`ofStatsPage`). There are two cases:
 
-* the rules of the generator that IDEiL supplies, whose "proved" rests on the two-checker replay
-  and whose Project Stats page has one headline for each Comparator challenge;
+* the rules of the generator that IDEiL supplies. Its "proved" rests on the two-checker replay,
+  and its Project Stats page has one headline for each Comparator challenge;
 * not known.
 
 IDEiL reads this when it serves the site, from the Project Stats page of the generator (the
@@ -221,8 +225,8 @@ IDEiL reads this when it serves the site, from the Project Stats page of the gen
 Only exactly the schema of that generator (`twoCheckerSchema`) counts. Thus these sites are not
 known:
 
-* a site of an earlier generator (schema 8, without the record of which sources the build
-  compiled; schema 7, one headline for one challenge);
+* a site of an earlier generator: schema 8 (without the record of which sources the build
+  compiled) or schema 7 (one headline for one challenge);
 * a site of a later generator that IDEiL did not read.
 
 IDEiL does not detect a generator that writes a false record: the record is the own word of the
@@ -258,11 +262,11 @@ structure Attr where
   name : String
   /-- The value as written, without its quotes and with no reference decoded. -/
   value : String
-  /-- The value was written in double quotes. -/
+  /-- True if the value was written in double quotes. -/
   quoted : Bool
 deriving Repr, BEq, Inhabited
 
-/-- `c` ends an attribute name or an unquoted value. -/
+/-- True if `c` ends an attribute name or an unquoted value. -/
 private def isTagSpace (c : UInt8) : Bool :=
   c == ' '.toUInt8 || c == '\t'.toUInt8 || c == '\n'.toUInt8 || c == '\r'.toUInt8 ||
     c == 0x0C
@@ -361,8 +365,8 @@ private partial def countFrom (b pat : ByteArray) (i n : Nat) : Nat :=
   let k := findFrom b pat i
   if k ≥ b.size then n else countFrom b pat (k + 1) (n + 1)
 
-/-- `s` is a number in the form that the generator writes: decimal digits, no sign, no space, no
-leading zero. -/
+/-- True if `s` is a number in the form that the generator writes: decimal digits, no sign, no
+space, no leading zero. -/
 def isCanonicalNat (s : String) : Bool :=
   !s.isEmpty && s.all Char.isDigit && (s == "0" || !s.startsWith "0")
 
@@ -417,8 +421,8 @@ def ofStatsPage (html? : Option String) : SiteMarks :=
       if n == twoCheckerSchema then .twoChecker
       else .unknown s!"its Project Stats page has schema {n}, not {twoCheckerSchema}"
 
-/-- The Project Stats page `html` says that sources are different from the build that its kernel
-replay checked. One of these is true:
+/-- True if the Project Stats page `html` says that sources are different from the build that its
+kernel replay checked. This is true when one of these is true:
 
 * its replay band lists modules whose source changed after the build, or is not known to agree
   with the build (an element of class `bp_stats_replay_source_changed`);

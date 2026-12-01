@@ -33,7 +33,7 @@ def labelW : Nat := 10
 def buttonsW (bs : Array ButtonVM) : Nat :=
   bs.foldl (fun n b => n + listWidth b.label.toList) 0 + (bs.size - min bs.size 1)
 
-/-- A bar `w` cells wide has space for a row of buttons `bw` cells wide. -/
+/-- True if a bar `w` cells wide has space for a row of buttons `bw` cells wide. -/
 private def fits (bw w : Nat) : Bool := labelW + 8 + bw + 2 ≤ w
 
 /-- The hit rectangles of the bar in `rc`. They are the box, the find row, the replace row (when
@@ -56,8 +56,8 @@ def cellHits (vm : FindVM) (rc : Rect) : CellHits Target := Id.run do
       x := x + w + 1
   return out
 
-/-- A bar `w` cells wide shows the match count `count`. The reducer then does not put the count on
-the message line. -/
+/-- True if a bar `w` cells wide shows the match count `count`. Then the reducer does not put the
+count on the message line. -/
 def showsCount (count : String) (w : Nat) : Bool :=
   let bw := buttonsW (VM.Find.buttonTable.filter (!·.replaceRow))
   let bw := if fits bw w then bw + 1 else 0

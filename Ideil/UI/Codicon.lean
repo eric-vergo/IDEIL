@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Codicons name → code point (generated; do not edit)
+# Codicons name → code point (generated, do not edit)
 
 The code point of each icon of the Codicons font (`vendor/codicons/codicon.ttf`), by its CSS
 name, for the icons of the pixel chrome (`Ideil.UI.PxChrome`, `Ideil.UI.PxCrumbs`).

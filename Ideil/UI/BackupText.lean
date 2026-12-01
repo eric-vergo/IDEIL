@@ -31,8 +31,8 @@ bytes = 1234
   * `untitled`: a File ▸ New File tab that was never saved, and `path` is its tab name
     (`untitled-2.lean`);
   * `scratch`: the input line of the scratchpad, with no `path`.
-* `root`: the workspace root that the buffer was open in (absolute; empty: no folder). A start, or
-  an Open Folder, restores the copies of its root.
+* `root`: the workspace root that the buffer was open in (an absolute path, or empty if there was
+  no folder). A start, or an Open Folder, restores the copies of its root.
 * `time`: when the copy was written, in seconds since 1970 (the "from when" of the notice).
 * `mtime`: the modification time of the file when its tab last loaded or saved it (`none`: there
   was no file). Thus IDEiL sees a file that changed on disk after that time.
@@ -122,13 +122,13 @@ def kindOf? : String → Option BackupKind
   | "file" => some .file | "untitled" => some .untitled | "scratch" => some .scratch
   | _ => none
 
-/-- A character that a header value must not hold: C0, DEL, C1, the line and paragraph separators.
--/
+/-- True if `c` is a character that a header value must not hold: C0, DEL, C1, the line and
+paragraph separators. -/
 def badChar (c : Char) : Bool :=
   c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0) || c.toNat == 0x2028 || c.toNat == 0x2029
 
-/-- An absolute, normalized path of at most `maxPathBytes` bytes, with no `badChar`s and no blanks
-at its ends. -/
+/-- True if `p` is an absolute, normalized path of at most `maxPathBytes` bytes, with no
+`badChar`s and no blanks at its ends. -/
 def goodAbsPath (p : String) : Bool :=
   p.startsWith "/" && p.trimAscii.toString == p && p.utf8ByteSize ≤ maxPathBytes &&
     !p.any badChar &&
@@ -143,14 +143,14 @@ def pathTrouble (p : String) : String :=
   else if (Ideil.Core.Path.normPath p).toString != p then "its path is not normalised"
   else ""
 
-/-- The name of an untitled tab. It is one path component of at most 255 bytes, with no `badChar`s
-and no blanks at its ends. It is not `.` or `..`. -/
+/-- True if `n` can be the name of an untitled tab. Such a name is one path component of at most
+255 bytes, with no `badChar`s and no blanks at its ends. It is not `.` or `..`. -/
 def goodTabName (n : String) : Bool :=
   !n.isEmpty && n.trimAscii.toString == n && n.utf8ByteSize ≤ 255 && !n.any badChar &&
     !n.any (· == '/') && n != "." &&
     n != ".."
 
-/-- `b` can be written and read back. These conditions are true:
+/-- True if `b` can be written and read back, that is, if all these conditions are true:
 
 * its path agrees with its kind;
 * its root is empty or a good absolute path;
@@ -164,8 +164,8 @@ def valid (b : Backup) : Bool :=
   pathOk && (b.root.isEmpty || goodAbsPath b.root) && b.group ≤ 1 &&
     b.text.utf8ByteSize ≤ maxTextBytes
 
-/-- Each number of `b` (the time, the modification time, the tab and the cursor) has at most
-`maxDigits` digits. This is the longest number that `num?` reads in a header. -/
+/-- True if each number of `b` (the time, the modification time, the tab and the cursor) has at
+most `maxDigits` digits. This is the longest number that `num?` reads in a header. -/
 def fits (b : Backup) : Bool :=
   let ok (n : Nat) := n < 10 ^ maxDigits
   ok b.time && ok b.index && ok b.line && ok b.col &&
@@ -306,7 +306,8 @@ structure RestoreItem where
   diskMtime : Option (Nat × Nat) := none
   /-- When the copy was written, as the notice tells it (`14:32`, `12 Nov 14:32`). -/
   stamp : String := ""
-  /-- The copy is in the temporary folder of the user (a restart of the machine empties it). -/
+  /-- True if the copy is in the temporary folder of the user (a restart of the machine empties
+  it). -/
   temp : Bool := false
 deriving Repr, BEq, Inhabited
 

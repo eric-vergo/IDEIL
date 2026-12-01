@@ -25,7 +25,7 @@ The box is `boxW × boxH` cells, and `Hover.place` puts it in the slot list. Its
   also in the compact box).
 * 1: a 24-cell hue strip (15° for each cell) and the new and old swatches.
 * 2: the `▲` hue cursor.
-* 3-10: a 16 × 8 saturation and lightness grid (2 cells for each step; `◆` is the selected cell).
+* 3-10: a 16 × 8 saturation and lightness grid (2 cells for each step). `◆` is the selected cell.
   From left to right, `s = i·100/15`. From top (white) to bottom (black), `l` = 100 85 70 50 35 20
   10 0 %. The 50 % row gives the pure, fully saturated hue at its right end.
 * 11: the fields `◂R 86 ▸ ◂G 156▸ ◂B 214▸ #569CD6`. The focused field is reversed. The `◂ ▸`
@@ -36,8 +36,11 @@ The box is `boxW × boxH` cells, and `Hover.place` puts it in the slot list. Its
 The keys (`Picker.key`) are these:
 
 * Tab: the next field.
-* Left and Right: adjust the focused field (hue: one cell, Shift 1°; grid: one column, Shift 1 %;
-  R/G/B: ±1, Shift ±16; flags: move).
+* Left and Right: adjust the focused field by these steps:
+  * hue: one cell, Shift 1°;
+  * grid: one column, Shift 1 %;
+  * R/G/B: ±1, Shift ±16;
+  * flags: move.
 * Up and Down: move in the grid (off its top or bottom to the next field), or change fields.
 * Hex digits: type a color, applied at 6 digits. A pasted `#RRGGBB` applies. The picker refuses
   each other character, and a seventh digit, with `invalid hex` on the hint row and the field in
@@ -150,7 +153,7 @@ def hexOf (rgb : Nat × Nat × Nat) : String :=
   let (r, g, b) := rgb
   Ideil.Core.Hex.rgbHexUpper r g b
 
-/-- `c` is a hex digit (either case). -/
+/-- True if `c` is a hex digit (either case). -/
 def isHexDigit (c : Char) : Bool := Ideil.Core.Hex.isHexDigit c
 
 /-- `RRGGBB` or `#RRGGBB` (either case). -/
@@ -247,7 +250,7 @@ def nudgeAt (rx : Nat) : Option (PickFocus × Int) :=
 def flagCells : Array (Nat × Nat × Nat × String) :=
   #[(0, 1, 6, "[B]old"), (1, 8, 8, "[I]talic"), (2, 17, 11, "[U]nderline"), (3, 29, 9, "[R]everse")]
 
-/-- Flag `i` of `st` (0 bold, 1 italic, 2 underline, 3 reverse). -/
+/-- True if flag `i` of `st` is set (0 bold, 1 italic, 2 underline, 3 reverse). -/
 def flagOf (st : Style) : Nat → Bool
   | 0 => st.bold | 1 => st.italic | 2 => st.underline | _ => st.reverse
 
@@ -286,7 +289,7 @@ structure Picker where
   style : Style := {}
   /-- The picker refused the last hex input (shown on the hint row). -/
   hexErr : String := ""
-  /-- Six digits were applied at the last step. The picker refuses a seventh. -/
+  /-- True if six digits were applied at the last step. Then the picker refuses a seventh. -/
   hexDone : Bool := false
   /-- The subject of the title when it is not the slot (a seed: `Keyword seed`). -/
   label : String := ""
@@ -314,14 +317,15 @@ structure ThemeEditorState where
   picker : Option Picker := none
   /-- The focused flag of the flags row (an index of `ColorPicker.flagCells`). -/
   flagsCol : Nat := 0
-  /-- A grid drag is in progress (the mouse drag of the GUI). -/
+  /-- True if a grid drag (the mouse drag of the GUI) is in progress. -/
   dragging : Bool := false
   /-- The first list row that the wheel set (`ThemeEditor.listTop` obeys it). A key that moves the
   selection clears it, and so does the open of the picker. A press on a drawn row keeps it
   (`State.holdListView`). -/
   wheelTop? : Option Nat := none
   /-- With pixel chrome, the points of the first list row of the wheel that are scrolled out above
-  the list (below the height of a row). It is read only while `wheelTop?` holds a row. -/
+  the list. The value is less than the height of a row. It is read only while `wheelTop?` holds a
+  row. -/
   wheelSub : Nat := 0
   /-- The theme when the picker opened. If the picker closes with the styles unchanged (Cancel, Esc,
   OK on the same color), the theme gets its name back (no `(edited)`). -/
@@ -329,24 +333,27 @@ structure ThemeEditorState where
   /-- The page shown (`ThemeSlot.Tab`). -/
   page : ThemeSlot.Tab := .palette
   /-- The filter of the header (`/`). Each page lists only the rows that contain it, with case
-  ignored, in the slot name, the group or the VS Code key (for a seed, its name or group; for a
-  failure, its ink, surface or place). When it is empty, each row shows. -/
+  ignored, in the slot name, the group or the VS Code key. For a seed, the filter looks in the
+  name or the group. For a failure, it looks in the ink, the surface or the place. When the filter
+  is empty, each row shows. -/
   filter : String := ""
-  /-- The filter takes the typed text (`/` or a press on it). Enter, an arrow or Esc ends it. -/
+  /-- True if the filter takes the typed text (`/` or a press on it). Enter, an arrow or Esc ends
+  it. -/
   filtering : Bool := false
   /-- What is selected. -/
   sel : ThemePreview.Selection := .seed .background
-  /-- The card of the selection is open in the list column. -/
+  /-- True if the card of the selection is open in the list column. -/
   cardOpen : Bool := false
-  /-- `v`: the list column is hidden (wide), or the preview is shown instead of the list (narrow).
-    -/
+  /-- True if the list column is hidden (wide), or if the preview is shown instead of the list
+  (narrow). The key `v` changes it. -/
   swapped : Bool := false
   /-- The step mode of `t`: the index of the current region in the `steps` of the visible map. -/
   step? : Option Nat := none
   /-- The element that the probe line describes (under the pointer, reached by a step, or clicked),
   in scene cells. -/
   probe? : Option (Nat × Nat) := none
-  /-- The probe line describes the background of the element (`b`), else its foreground. -/
+  /-- True if the probe line describes the background of the element (`b`), false if it describes
+  the foreground. -/
   probeBg : Bool := false
   /-- The scene shown (`s`, `S`). -/
   scene : Scene.Id := .workbench
@@ -397,8 +404,8 @@ structure ThemeEditorState where
   /-- The edits made before the recipe arrived, oldest first. IDEiL applies them in order when the
   recipe arrives. -/
   pending : Array ThemeRecipe.Edit := #[]
-  /-- A Save asked for before the recipe arrived. IDEiL does it, with the recipe, when the recipe
-  arrives. -/
+  /-- True if a Save was asked for before the recipe arrived. IDEiL does the Save, with the recipe,
+  when the recipe arrives. -/
   saveWanted : Bool := false
   /-- The edit that the recipe job prepares, and the digest that it was asked with. The edit is
   one of these (`AppJob.themeWork`): a mode switch, the other mode generated, the macOS
@@ -423,11 +430,12 @@ time for each step, and each frame reads them. -/
   /-- The terminal rendition of the visible scene for the depth view, built one time for each scene
 and size. -/
   depthPort? : Option ThemeCheck.DepthPort := none
-  /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
+  /-- True if `F` asked for the recipe to be fitted to the theme again (not read from the theme
+  file). -/
   fitAsked : Bool := false
   /-- The level of the Contrast control when the user pressed `F`. The fitted recipe keeps it. -/
   fitContrast? : Option ThemeRules.Contrast := none
-  /-- `P`: the Pair view, which shows the scene in both modes side by side. -/
+  /-- True if the Pair view (`P`) is on. It shows the scene in both modes side by side. -/
   pairView : Bool := false
   /-- The theme of the other mode for the Pair view. It holds the recipe that it was derived from
   (as `ThemePreview.otherInputs` reduces it), the spec and its derive environment. -/
@@ -642,7 +650,7 @@ def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step 
       live ({ p with focus := f }.bumpComp f (-dir * if shift then 16 else 1))
   else none
 
-/-- A box cell is a click target (the pointing hand of the GUI). -/
+/-- True if the box cell at `rx`, `ry` is a click target (the pointing hand of the GUI). -/
 def clickable (rx ry : Nat) : Bool :=
   ((ry == hueRow || ry == hueRow + 1) && 1 ≤ rx && rx < 1 + hueCells) ||
   (gridRow ≤ ry && ry < gridRow + gridRows && 1 ≤ rx && rx < 1 + 2 * gridCols) ||

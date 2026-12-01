@@ -22,7 +22,7 @@ A bottom pane under the editor (and the goals pane), above the message line:
 
 The engine bridge owns `Data`. It runs `lake build` and parses the output
 (`Ideil.Project.Build`). `visible` and `sel` belong to the reducer. The pane takes a third of the
-rows (at most 10; 8 at 80x24). It is not drawn below 12 rows.
+rows (at most 10, and 8 at 80x24). It is not drawn below 12 rows.
 -/
 
 namespace Ideil.UI
@@ -37,9 +37,9 @@ structure BuildEntry where
   line : Nat
   /-- 0-based column (the message format of Lean). -/
   col : Nat
-  /-- An error (else a warning). -/
+  /-- True if the message is an error, false if it is a warning. -/
   isError : Bool
-  /-- The message is about the file open in the editor. -/
+  /-- True if the message is about the file open in the editor. -/
   inOpenFile : Bool
   /-- Index into `BuildData.lines`. -/
   outLine : Nat
@@ -64,7 +64,7 @@ structure BuildData where
   lines : Array String := #[]
   /-- The located messages parsed from `lines`. -/
   entries : Array BuildEntry := #[]
-  /-- The run did not end. -/
+  /-- True if the run did not end. -/
   running : Bool := false
   /-- The header text, for example `running 1.2 s` or `exit 1 in 0.9 s, 1 error`. -/
   summary : String := ""
@@ -72,8 +72,8 @@ structure BuildData where
   kind : BuildKind := .lake
   deriving Repr, Inhabited, BEq
 
-/-- `l` is a `vbp build --verbose` progress line (`Blueprint: starting …`, `Blueprint: finished …
-in Nms`), which the panel draws dimmed. -/
+/-- True if `l` is a `vbp build --verbose` progress line (`Blueprint: starting …`, `Blueprint:
+finished … in Nms`). The panel draws these lines dimmed. -/
 def BuildData.isProgress (d : BuildData) (l : String) : Bool :=
   d.kind != .lake && l.trimAscii.toString.startsWith "Blueprint: "
 
@@ -81,15 +81,15 @@ def BuildData.isProgress (d : BuildData) (l : String) : Bool :=
 structure BuildPanel where
   /-- The output of the last run. -/
   data : BuildData := {}
-  /-- The pane is shown. -/
+  /-- True if the pane is shown. -/
   visible : Bool := false
   /-- The entry of the last jump (Ctrl-E). -/
   sel : Option Nat := none
   /-- The first output line shown. `none` follows the tail (or the selected entry). -/
   scroll : Option Nat := none
   /-- (GUI) The hundredths of a point of the first line shown that the wheel scrolled out above
-  the body (below the height of the line), while `scroll` is set (`subShown`). The Output view of
-  VS Code scrolls by pixels. -/
+  the body, while `scroll` is set (`subShown`). The value is less than the height of the line. The
+  Output view of VS Code scrolls by pixels. -/
   scrollSub : Nat := 0
   deriving Repr, Inhabited
 

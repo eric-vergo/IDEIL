@@ -19,7 +19,7 @@ The reducer side of the code actions of the engine:
   `EditorDoc.codeActions (line, generation, actions)` for the line and generation of the request.
   `currentCodeActions` shows it only while both are still those of the cursor.
 * The lightbulb (`View`) and the status part `N fixes (Alt-Enter)` (`fixesStatus`).
-* The "Quick Fix…" command (Alt-Enter; GUI Ctrl-. or Cmd-.) and its quick pick. Preferred actions
+* The "Quick Fix…" command (Alt-Enter, or Ctrl-. or Cmd-. in the GUI) and its quick pick. Preferred actions
   come first, and unavailable actions show their reason.
 * `applyCodeAction` (one undo group, with the cursor at the end of the first edit in the document).
 * `Try exact? here` (`CodeActions.tryExactTitle`): an action without edits that asks again at the
@@ -99,7 +99,7 @@ def currentCodeActions (s : State) : Array UICodeAction :=
   | some (l, g, cas) => if l == s.buf.cur.line && g == s.cur.editGen then cas else #[]
   | none => #[]
 
-/-- The cursor line has current code actions. -/
+/-- True if the cursor line has current code actions. -/
 def hasCodeActions (s : State) : Bool := !s.currentCodeActions.isEmpty
 
 /-- The buffer line of the lightbulb (that of the cursor) when the line has code actions. -/

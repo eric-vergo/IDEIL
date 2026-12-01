@@ -49,7 +49,7 @@ def main():
     w("-/")
     w("")
     w("/-!")
-    w("# Codicons name \u2192 code point (generated; do not edit)")
+    w("# Codicons name \u2192 code point (generated, do not edit)")
     w("")
     w("The code point of each icon of the Codicons font (`vendor/codicons/codicon.ttf`), by its CSS")
     w("name, for the icons of the pixel chrome (`Ideil.UI.PxChrome`, `Ideil.UI.PxCrumbs`).")
