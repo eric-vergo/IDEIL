@@ -8,14 +8,18 @@ import Ideil.UI.CodeActions
 /-!
 # Status bar and message line
 
-The cell view's two bottom rows: the status bar's text (`statusText`: the plain bar,
-`statusPlain`, or the chrome bar, `statusChrome`, with the path shortened so the engine and check
-labels fit) and drawing (`drawStatus`), and the message line (`drawMessage`: a
-transient message, else the diagnostic at the cursor, wrapped onto up to `maxMessageRows`). Also
-the two diagnostic helpers the message line shares with the editor rows, `Diag.covers` and
-`severityMarker`.
+The two bottom rows of the cell view:
 
-The pixel status bar (`Ideil.UI.PxChrome`) reads `statusText` too.
+* the text of the status bar (`statusText`) and how it is drawn (`drawStatus`). The text is the
+  plain bar (`statusPlain`) or the chrome bar (`statusChrome`). The path is made shorter so that the
+  engine and check labels fit;
+* the message line (`drawMessage`). It shows a transient message, else the diagnostic at the cursor,
+  wrapped onto up to `maxMessageRows` rows.
+
+This module also has the two diagnostic helpers that the message line shares with the editor rows,
+`Diag.covers` and `severityMarker`.
+
+The pixel status bar (`Ideil.UI.PxChrome`) also reads `statusText`.
 -/
 
 namespace Ideil.UI
@@ -28,14 +32,14 @@ open Ideil.Core.Text (padLeft oneLine prefixOf)
 def severityMarker : Severity → Char
   | .error => 'E' | .warning => 'W' | .info => 'I'
 
-/-- Whether diagnostic `d` covers the cell at (line, col). Empty ranges cover one cell. -/
+/-- Diagnostic `d` covers the cell at (line, col). Empty ranges cover one cell. -/
 def Diag.covers (d : Diag) (line col : Nat) : Bool :=
   let stop := if d.stop == d.start then { d.start with col := d.start.col + 1 } else d.stop
   let p : Pos := ⟨line, col⟩
   decide (d.start ≤ p) && decide (p < stop)
 
-/-- Keep the last `w` codepoints of a path, marking the cut with `…` and
-preferring to cut at a `/` (`…/Analysis/Normed.lean`). -/
+/-- Keeps the last `w` codepoints of a path. It marks the cut with `…`, and it cuts at a `/` if
+possible (`…/Analysis/Normed.lean`). -/
 def shortenPath (p : String) (w : Nat) : String :=
   if p.length ≤ w then p else
   let keep := (p.toList.drop (p.length - (w - 1)))
@@ -59,25 +63,37 @@ def withoutTick (l : String) : String :=
   if (l.splitOn "✓").length ≤ 1 then l
   else s!"{(l.splitOn ":").headD l}: - (no project settings)"
 
-/-- What the check item reads in place of a `✓` label when the tab's text is no longer the text
-the re-check accepted (an edit and its Undo, a reload): the acceptance was of another version. -/
+/-- What the check item reads instead of a `✓` label when the text of the tab is not the text that
+the re-check accepted (an edit and its Undo, a reload). The acceptance was of a different version.
+-/
 def checkTextChanged : String := "check: - (text changed)"
 
-/-- What the check item reads in place of a `✓` label while no running engine's finished check of
-the tab's text is on record (it checks again, stopped, its imports are no longer confirmed). -/
+/-- What the check item reads instead of a `✓` label when no finished check of the text of the tab
+by a running engine is on record. The engine checks again, it stopped, or its imports are not
+confirmed now. -/
 def checkNotConfirmed : String := "check: - (not confirmed)"
 
-/-- The check label as shown. A label with a `✓` is shown only under the rule of the tick
-(`EditorDoc.recheckAccepted`), the one the tab's double tick follows, and the counts of a file the
-re-check judged in part (`CheckRun.acceptedExcept`, a label without a tick: `check: partly judged:
-con-leche accepted N, M not judged`) only under the rule of the judged part
-(`EditorDoc.judgedAccepted`), the one the gutter's tick follows: for a file checked without the
-project's settings (`EngineRun.noProject`) either reads `check: - (no project settings)`, with
-unsaved edits `check: - (unsaved)`, for a text other than the one the re-check accepted
-`checkTextChanged`, without a finished check of this text on record `checkNotConfirmed`; and with
-an error in the file `partial` in place of the tick (the re-check covers the declarations that
-elaborated). Which label is an acceptance is read from the item's data (`State.checkRun`), and the
-tick from the label. -/
+/-- The check label as shown. Two kinds of label state an acceptance:
+
+* A label with a `✓` shows only under the rule of the tick (`EditorDoc.recheckAccepted`). The double
+  tick of the tab follows this rule.
+* The counts of a file that the re-check judged in part (`CheckRun.acceptedExcept`) show only under
+  the rule of the judged part (`EditorDoc.judgedAccepted`). This label has no tick:
+  `check: partly judged: con-leche accepted N, M not judged`. The tick of the gutter follows this
+  rule.
+
+Such a label reads differently in these cases, in this order:
+
+* for a file checked without the settings of the project (`EngineRun.noProject`):
+  `check: - (no project settings)`;
+* with unsaved edits: `check: - (unsaved)`;
+* when its rule does not hold and the accepted text is a different version: `checkTextChanged`;
+* when its rule does not hold for another reason, such as no finished check of this text on record:
+  `checkNotConfirmed`.
+
+With an error in the file, a tick label shows `partial` instead of the tick, because the re-check
+covers only the declarations that elaborated. IDEiL reads from the data of the item
+(`State.checkRun`) which label is an acceptance, and it reads the tick from the label. -/
 def checkShown (s : State) : String :=
   let l := s.checkLabel
   let tick := (l.splitOn "✓").length > 1
@@ -95,18 +111,17 @@ def checkShown (s : State) : String :=
   else if tick && s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
   else l
 
-/-- The plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean
-tab's bar stays as it was; the chrome bar always shows `{} <language>`). -/
+/-- The language part of the plain status bar (` | Markdown`), only for tabs that are not Lean. The
+bar of a Lean tab stays as it was, and the chrome bar always shows `{} <language>`. -/
 def statusLangPart (s : State) : String :=
   if s.cur.lang == .lean || s.cur.kind != .text then "" else " | " ++ s.cur.lang.name
 
-/-- The status bar's hint for F1, which opens the command palette (VS Code's F1 too); a press on it
-opens the palette as well (`RunChrome.StatusHit.help`). -/
+/-- The hint of the status bar for F1, which opens the command palette (as F1 does in VS Code). A
+press on the hint also opens the palette (`RunChrome.StatusHit.help`). -/
 def f1Hint : String := "F1 commands"
 
-/-- Status bar. The path is shortened (from the left) so the cursor position and
-the engine and check labels always fit; `f1Hint` is appended
-when there is room. -/
+/-- The status bar. The path is made shorter (from the left) so that the cursor position and the
+engine and check labels always fit. `f1Hint` is added at the end when there is space. -/
 def statusPlain (s : State) (slot? : Option (Nat × Bool) := none) : String :=
   -- several tabs: `[2/3]` after the name; one document: no counter. The counter is dropped
   -- first when the bar is too narrow (the tab bar shows the tabs anyway)
@@ -189,12 +204,15 @@ where
 longest label seen in practice (`external ◦ L1 [v4.34.1] (updating…)` is 35). -/
 def chromeEngineReserve : Nat := 36
 
-/-- The width of the chrome bar's file label slot (`left`: `Chrome.statusLeft`):
-the name (and whether the tab counter is kept) as `statusPlain` shows them with every right
-item dropped and the engine label (without its ` (pid N) rss=NM` tail) given
-`chromeEngineReserve` cells. It depends on the window width, the left items, the tab counter,
-the cursor item and the check label, not on the engine text, so the label
-(`…/Defs.lean` or `RokickiConstant/Defs.lean`) stays put across engine updates. -/
+/-- The width of the slot for the file label of the chrome bar (`left`: `Chrome.statusLeft`). It is
+the width of the name (and if the tab counter is kept) as `statusPlain` shows them in this case:
+
+* each right item is dropped;
+* the engine label (without its ` (pid N) rss=NM` tail) gets `chromeEngineReserve` cells.
+
+The width depends on the window width, the left items, the tab counter, the cursor item and the
+check label. It does not depend on the engine text. Thus the label (`…/Defs.lean` or
+`RokickiConstant/Defs.lean`) does not move when the engine updates. -/
 def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
   let dn := s.doc.displayName
   let eng := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
@@ -209,9 +227,9 @@ def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
     (t.splitOn ("IDEiL  " ++ shortenPath dn w)).length > 1).getD dn.length
   (w, s.docs.size ≤ 1 || (t.splitOn s!"  [{s.active + 1}/{s.docs.size}]").length > 1)
 
-/-- `IDEiL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
-The branch moves to the left; the right items are dropped (Spaces, UTF-8, LF, `{} lean4`)
-before the file name is shortened. -/
+/-- `IDEiL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`. The branch
+moves to the left. The right items (Spaces, UTF-8, LF, `{} lean4`) are dropped before the file name
+is made shorter. -/
 def statusChrome (s : State) : String := Id.run do
   let left := Chrome.statusLeft s
   let s0 := { s with git := { s.git with branch := "" } }
@@ -273,9 +291,9 @@ def statusText (s : State) : String :=
   let pad := if s.isGui then " " else ""
   fitStatus (pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
 where
-  /-- A bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
-  first, then whole items from the right (cut at the last ` | ` or two-space separator that
-  fits), never a label in the middle. -/
+  /-- A bar that is still wider than `cols` first loses the supervised ` (pid N) rss=NM` tail. Then
+  it loses full items from the right, cut at the last ` | ` or two-space separator that fits. It
+  never loses a label in the middle. -/
   fitStatus (t : String) (cols : Nat) : String := Id.run do
     if Ideil.Term.listWidth t.toList ≤ cols then return t  -- cells (`▤` is wide)
     let t := match t.splitOn " (pid " with
@@ -294,19 +312,20 @@ where
     if cut == 0 then return String.ofList (cs.extract 0 cols).toList
     return String.ofList (cs.extract 0 cut).toList
 
-/-- Rows the message may take (the bottom one is the message line). -/
+/-- The rows that the message can take (the bottom row is the message line). -/
 def maxMessageRows : Nat := 3
 
-/-- Message-line text colour (`Theme.dark`'s; kept for callers). -/
+/-- The text color of the message line (that of `Theme.dark`, kept for callers). -/
 def messageFg : Severity → Color := Theme.messageFgDefault
 
-/-- The rows the message line shows of a message whose text on one line is `full` (`more`: `full`
-is only the start of a longer message) in at most `cap` rows of `cols` cells, and the column they
-start at: right of column `x0` (a side bar on the left) once they take more than one row and
-`cols - x0 ≥ 20`, else 0. A message that fits is shown whole. One that does not is shown in its
-short form `short?` (`State.shortOf?`, which says its qualification first) when it has one; a
-text that still does not fit ends its last row with `…` (Notifications: Show Recent
-Messages shows the whole message). -/
+/-- The rows of the message line for a message whose text on one line is `full`, and the column
+where they start. `more` means that `full` is only the start of a longer message. There are at most
+`cap` rows of `cols` cells. The start column is right of column `x0` (a side bar on the left) when
+the rows take more than one row and `cols - x0 ≥ 20`. Else it is 0.
+
+A message that fits is shown fully. If it does not fit, it is shown in its short form `short?`
+(`State.shortOf?`, which gives its qualification first) when it has one. A text that still does not
+fit ends its last row with `…`. Notifications: Show Recent Messages shows the full message. -/
 def messageRows (full : String) (more : Bool) (short? : Option String) (cols cap x0 : Nat) :
     Nat × Array String :=
   let cap := max 1 cap
@@ -328,10 +347,10 @@ def messageRows (full : String) (more : Bool) (short? : Option String) (cols cap
     else ellipsize tail (w - min w 1)
   (x, (ps.extract 0 (n - 1)).push last)
 
-/-- Message line: a transient message, else the diagnostic at the cursor. A long message
-wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row, nor over
-a side bar on the left (it then wraps right of it); one that does not fit is shown as
-`messageRows` says (its short form, else cut with `…`). -/
+/-- The message line: a transient message, else the diagnostic at the cursor. A long message wraps
+onto up to 3 rows. These rows grow upwards over the editor. They never go over the row of the
+cursor, or over a side bar on the left (the message then wraps right of the side bar). A message
+that does not fit is shown as `messageRows` says: its short form, else cut with `…`. -/
 def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let th := s.theme
   let cols := l.message.w
@@ -390,8 +409,8 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       scr := scr.putStr row x0 (pieces.getD i "") st
   return scr
 
-/-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
-own) and at runs of two or more spaces; single spaces stay inside a piece. -/
+/-- The pieces of the status text: `(first cell column, cell width, text)`. The text is cut at `|`
+(a piece of its own) and at runs of two or more spaces. Single spaces stay in a piece. -/
 def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
   let cs := t.toList.toArray
   let mut out : Array (Nat × Nat × String) := #[]
@@ -415,13 +434,16 @@ def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
   if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
   return out
 
-/-- The slot a status bar item `t` is drawn in when it is not an ordinary one (VS Code's
-`statusBarItem.error*`, `warning*` and `prominent*` items), decided from what the engine reports
-as data (`State.engineRun`, `checkRun`: the same facts the tabs' check state reads), the item told
-by its first word: the engine item of a restricted folder is prominent (VS Code's Restricted Mode
-item), a stopped engine's an error and one that finished without the project's settings a
-warning; a re-check that rejected is an error, one that declined, gave no answer or ended without
-a verdict a warning. -/
+/-- The slot that a status bar item `t` is drawn in when it is not an ordinary item. These are the
+`statusBarItem.error*`, `warning*` and `prominent*` items of VS Code. The first word of the item
+tells which item it is. The slot comes from what the engine reports as data (`State.engineRun`,
+`checkRun`). The check state of the tabs reads the same facts. The slots are these:
+
+* the engine item of a restricted folder: prominent (the Restricted Mode item of VS Code);
+* the engine item of a stopped engine: error;
+* the engine item of an engine that finished without the settings of the project: warning;
+* a re-check that rejected: error;
+* a re-check that declined, gave no answer or ended without a verdict: warning. -/
 def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
   let word := (s.engineLabel.takeWhile (· != ' ')).toString
   if t.startsWith "engine:" || (!word.isEmpty && (t == word || t.startsWith s!"{word} ")) then
@@ -437,8 +459,8 @@ def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
     | _ => none
   else none
 
-/-- Status bar: `statusText` on the status row in the `status` style, the error, warning and
-prominent items (`statusItemSlot?`) in their slots' colours. -/
+/-- The status bar: `statusText` on the status row in the `status` style. The error, warning and
+prominent items (`statusItemSlot?`) are in the colors of their slots. -/
 def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let bar := s.theme.status
   let t := statusText s

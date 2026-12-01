@@ -7,11 +7,14 @@ import Ideil.UI.RunNav
 /-!
 # Overlays
 
-The cell painters of what is drawn over the panes: the find bar (`drawFind`, through the find
-view model), the key reference's box (`helpRect?`), the dialog (`drawDialog`), the popups
-anchored in the text (`drawHover`, `drawCompletion`, `drawNavPopups`) and the
-context menu (`drawContextMenu`, `contextMenuRect`, and `clipDecos`, which cuts the panes' lines
-under its box).
+The cell painters of what is drawn over the panes:
+
+* the find bar (`drawFind`, through the view model of the find bar);
+* the box of the key reference (`helpRect?`);
+* the dialog (`drawDialog`);
+* the popups anchored in the text (`drawHover`, `drawCompletion`, `drawNavPopups`);
+* the context menu (`drawContextMenu`, `contextMenuRect`, and `clipDecos`, which cuts the lines of
+  the panes under its box).
 -/
 
 namespace Ideil.UI
@@ -26,22 +29,24 @@ def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × 
   | some vm => let (scr, c, _) := CellFind.cells scr vm l.find s.theme; (scr, c)
   | none => (scr, none)
 
-/-- The key reference box (status bar kept visible), `none` while it is closed. -/
+/-- The box of the key reference (with the status bar kept visible). It is `none` when the reference
+is closed. -/
 def helpRect? (s : State) : Option Rect :=
   (VM.Help.compute s).map (CellHelp.rect · s.cols s.rows)
 
-/-- The shared dialog (`Overlay.prompt`), centred (`Dialog.rect`); in the GUI the
-frame cells are blank and `decorations` draws the rounded outline. -/
+/-- The shared dialog (`Overlay.prompt`), centered (`Dialog.rect`). In the GUI, the frame cells are
+blank and `decorations` draws the rounded outline. -/
 def drawDialog (scr : Screen) (s : State) (d : Dialog) : Screen :=
   d.draw scr (d.rect s.cols s.rows) s.theme s.isGui
 
 /-! ### Hover box and completion popup (`Ideil/UI/Hover.lean`, `Ideil/UI/Completion.lean`)
 
-`cellOf`, `hoverRect` and `completionRect` live in `Ideil/UI/RunNav.lean` (the mouse needs them).
+`cellOf`, `hoverRect` and `completionRect` are in `Ideil/UI/RunNav.lean`, because the mouse code
+uses them.
 -/
 
-/-- The hover box: the signature rows bold, the docstring rows styled as Markdown, the
-`Go to Definition` link row last; `h.scroll` rows scrolled. -/
+/-- The hover box. The signature rows are bold, and the docstring rows have the Markdown style. The
+`Go to Definition` link row is last. `h.scroll` rows are scrolled. -/
 def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen := Id.run do
   let rc := hoverRect s l h
   if rc.isEmpty then return scr
@@ -77,8 +82,8 @@ def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen 
         { th.accent with bg := th.popup.bg, underline := true } (rc.w - 1)
   return scr
 
-/-- The completion popup: one row per item from `c.scroll`, the selected one in `popupSel`, the
-label in the popup's colour and the rest of the row (the detail) dim. -/
+/-- The completion popup: one row for each item from `c.scroll`, with the selected row in
+`popupSel`. The label is in the color of the popup, and the rest of the row (the detail) is dim. -/
 def drawCompletion (scr : Screen) (s : State) (l : Layout) (c : CompletionState) : Screen :=
   Id.run do
   let rc := completionRect s l c
@@ -106,8 +111,9 @@ def contextMenuRect (s : State) (m : ContextMenu) : Rect :=
   if r.x ≥ s.cols || r.y ≥ s.rows then {} else
   ⟨r.x, r.y, min r.w (s.cols - r.x), min (min r.h m.items.size) (s.rows - r.y)⟩
 
-/-- The context menu, in the completion popup's style: `popup` rows, the selected one in
-`popupSel`, the title on the left, the key dim on the right; a submenu over its parent. -/
+/-- The context menu, in the style of the completion popup. It has `popup` rows, with the selected
+row in `popupSel`, the title on the left and the key dim on the right. A submenu is over its parent.
+-/
 partial def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Screen := Id.run do
   -- a submenu's parent level first (its row selected), then the submenu over it
   let scr := match m.toParent? with
@@ -142,8 +148,8 @@ partial def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Scree
       scr := scr.putStr (rc.y + i) (rc.x + rc.w - 1 - kw) it.keys dst kw
   return scr
 
-/-- GUI: the pane decorations with the parts under the box `r` cut out (a line over a menu,
-dialog or popup would cross its rows); the caller adds the box's rounded outline. -/
+/-- The GUI: the pane decorations with the parts under the box `r` cut out. Else a line over a menu,
+dialog or popup crosses its rows. The caller adds the rounded outline of the box. -/
 def clipDecos (ds : Array Deco) (r : Rect) : Array Deco :=
   ds.foldl (init := #[]) fun out d =>
     match d with

@@ -9,10 +9,15 @@ import Ideil.UI.Panel
 /-!
 # Side panes and the split editor
 
-The cell painters of the panes around the editor: the infoview (`drawInfoview`), the side bar's
-file tree and outline (`drawSidebar`), the bottom panel and its header buttons (`drawPanel`,
-`drawPanelHeaderButtons`), the border being dragged (`drawDragHighlight`) and the split
-editor's other group (`drawSplit`), with `borderGlyph`, the border cell of both front ends.
+The cell painters of the panes around the editor:
+
+* the infoview (`drawInfoview`);
+* the file tree and the outline of the side bar (`drawSidebar`);
+* the bottom panel and its header buttons (`drawPanel`, `drawPanelHeaderButtons`);
+* the border that the user drags (`drawDragHighlight`);
+* the other group of the split editor (`drawSplit`).
+
+`borderGlyph` is the border cell of the two front ends.
 -/
 
 namespace Ideil.UI
@@ -25,8 +30,8 @@ open Ideil.Core.Text (padLeft oneLine)
 `decorations` draws the line in points). -/
 def borderGlyph (s : State) : Char := if s.isGui then ' ' else '│'
 
-/-- Infoview: a `│` border column, then `Infoview.render` at the pane's text width:
-the title row on top, the body rows from the scroll position. -/
+/-- The infoview: a `│` border column, then `Infoview.render` at the text width of the pane. The
+title row is on top, and the body rows start from the scroll position. -/
 def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let rc := l.infoview
   if rc.isEmpty then return scr
@@ -60,9 +65,9 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         (some (left + 1, rc.y + 1, w, rc.h - 1))
   return scr
 
-/-- The sidebar: the file tree (`FileTree.draw`) with a `│` border on its right, git marks
-after the names, and the OUTLINE section below it. Dirty open files get a `●`, the active one is
-bold, the selection shows while the pane is focused. -/
+/-- The sidebar: the file tree (`FileTree.draw`) with a `│` border on its right, git marks after the
+names, and the OUTLINE section below it. Dirty open files get a `●`, and the active file is bold.
+The selection shows when the pane has the focus. -/
 def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
   let abs := fun (p : System.FilePath) => Path.absOf p s.tree.cwd
@@ -175,8 +180,8 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
 
-/-- Terminal: the border being dragged (its column, or the panel header row) in `borderActive`.
-The GUI draws a thick accent line instead (`decorations`). -/
+/-- The terminal: the border that the user drags (its column, or the panel header row) in
+`borderActive`. The GUI draws a thick accent line instead (`decorations`). -/
 def drawDragHighlight (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.isGui then return scr
   let st := s.theme.borderActive
@@ -202,9 +207,9 @@ def drawDragHighlight (scr : Screen) (s : State) (l : Layout) : Screen := Id.run
   | _ => pure ()
   return scr
 
-/-- The split editor's other group, drawn by the real functions on the swapped state
-(`State.inactiveLook`: nothing looks focused), and the `│` border column between the groups
-(blank in the GUI, where `decorations` draws the line). -/
+/-- The other group of the split editor, drawn by the real functions on the swapped state
+(`State.inactiveLook`: nothing looks focused). Also the `│` border column between the groups, which
+is blank in the GUI, where `decorations` draws the line. -/
 def drawSplit (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if l.splitBorder.isEmpty then return scr
   let s2 := s.inactiveLook

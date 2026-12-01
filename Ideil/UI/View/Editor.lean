@@ -13,20 +13,28 @@ import Ideil.UI.Library
 /-!
 # Editor area
 
-The cell painter of the editor area, `drawEditor`, and what it draws per tab kind: text rows
-with every decoration layer (gutter, diagnostics, selection, find matches, highlight, lenses,
-math cells, the markers of bidirectional and invisible characters: `drawEditorLine`),
-display-math block rows, the two halves of a diff tab (`drawDiffRow`), an image tab
-(`drawImage`, with `images` and `splitImages`, the GUI's textures over it) and a Markdown preview
-(`drawMarkdown`). The theme editor, Welcome and web tabs have
-painters of their own (`Ideil.UI.ThemeEditor`, `Ideil.UI.Welcome`, `Ideil.UI.RunWebTab`).
+The cell painter of the editor area is `drawEditor`. For each tab kind it draws these items:
+
+* text rows with each decoration layer (gutter, diagnostics, selection, find matches, highlight,
+  lenses, math cells, the markers of bidirectional and invisible characters: `drawEditorLine`);
+* display-math block rows;
+* the two halves of a diff tab (`drawDiffRow`);
+* an image tab (`drawImage`, with `images` and `splitImages`, the textures of the GUI over it);
+* a Markdown preview (`drawMarkdown`).
+
+The theme editor, Welcome and web tabs have their own painters (`Ideil.UI.ThemeEditor`,
+`Ideil.UI.Welcome`, `Ideil.UI.RunWebTab`).
 
 ## Implementation notes
 
-A text row is drawn in one pass over the line's display map (`State.lineMap`): text segments
-cell by cell with the decoration layers applied in order (a later layer wins), concealed math
-spans as the formula LeAnTeX laid out (a `FormulaDraw` the GUI places over blank cells) or their
-Unicode approximation. Display math takes block rows of its own below its line (`State.viewRows`).
+A text row is drawn in one pass over the display map of the line (`State.lineMap`):
+
+* Text segments are drawn cell by cell, with the decoration layers applied in order. A later layer
+  wins.
+* Concealed math spans are drawn as the formula that LeAnTeX laid out (a `FormulaDraw` that the GUI
+  puts over blank cells), or as their Unicode approximation.
+
+Display math takes its own block rows below its line (`State.viewRows`).
 -/
 
 namespace Ideil.UI
@@ -35,13 +43,13 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine prefixOf)
 
-/-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
+/-- `(line, col)` is in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
   let p : Pos := ⟨line, col⟩
   decide (a ≤ p) && decide (p < b)
 
-/-- Math preview: `cells` cells from (y, x) holding the Unicode approximation of `tex` (cut, or
-padded with blanks), in the editor's colours over `base`'s background. -/
+/-- Math preview: `cells` cells from (y, x) that hold the Unicode approximation of `tex` (cut, or
+padded with blanks). They are in the colors of the editor over the background of `base`. -/
 def drawMathCells (scr : Screen) (y x cells : Nat) (tex : String) (base : Style) : Screen :=
   Id.run do
   let style : Style := { base with italic := false, bold := false, underline := false }
@@ -59,10 +67,14 @@ def drawMathCells (scr : Screen) (y x cells : Nat) (tex : String) (base : Style)
     cx := cx + 1
   return scr
 
-/-- The error lens of buffer line `line` on screen row `y`: the first line of the most
-severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the drawn text), cut to
-the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
-is off, when fewer than 6 cells remain, or on a row cut on the right (`»`). -/
+/-- The error lens of buffer line `line` on screen row `y`. It shows the first line of the most
+severe diagnostic that starts on that line, at `x + 2` (`x`: the cell after the drawn text). It is
+cut to the cells before `right`, in `th.lens sev` over the background `bg` of the row. There is no
+lens in these cases:
+
+* the lens is off;
+* fewer than 6 cells are left;
+* the row is cut on the right (`»`). -/
 def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.Color)
     (cut : Bool) (w : Nat := 0) : Screen := Id.run do
   if !s.errorLens || cut then return scr
@@ -83,9 +95,12 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
   let st := if st.bg == .default then { st with bg } else st
   return scr.putStr y lx (ellipsize msg (right - lx)) st (right - lx)
 
-/-- What the text rows of one frame share, worked out once (`EditorFrame.of`): whether the
-editor has the focus, the selected text whose other occurrences are highlighted, the word a hover
-hangs from, and the active indent guide. -/
+/-- What the text rows of one frame share, calculated one time (`EditorFrame.of`):
+
+* if the editor has the focus;
+* the selected text, whose other occurrences are highlighted;
+* the word that a hover hangs from;
+* the active indent guide. -/
 structure EditorFrame where
   /-- The editor has the focus: the selection in `editor.selection`, else in
   `editor.inactiveSelectionBg`. -/
@@ -99,11 +114,14 @@ structure EditorFrame where
   activeGuide? : Option (Nat × Nat × Nat) := none
 deriving Inhabited
 
-/-- The active indent guide around the cursor line (VS Code's
-`editor.guides.highlightActiveIndentation`): a line followed by deeper lines owns the guide at its
-own indent over those lines; otherwise the guide one level (two columns) left of the cursor line's
-indent, over the lines around it indented past that column. Only the rows from `top` to `bot` are
-looked at (at most 2000 lines from the cursor). -/
+/-- The active indent guide around the cursor line (the `editor.guides.highlightActiveIndentation`
+of VS Code). It is found in this order:
+
+* A line that deeper lines follow owns the guide at its own indent over those lines.
+* Else the guide is one level (two columns) left of the indent of the cursor line. It is over the
+  lines around the cursor line that are indented past that column.
+
+Only the rows from `top` to `bot` are examined (at most 2000 lines from the cursor). -/
 def activeGuide? (b : Buffer) (top bot : Nat) : Option (Nat × Nat × Nat) := Id.run do
   let n := b.lineCount
   let cl := b.cur.line
@@ -146,21 +164,31 @@ def EditorFrame.of (s : State) (top bot : Nat) : EditorFrame :=
     if s.prefs.chrome.indentGuides then Ideil.UI.activeGuide? s.buf top bot else none
   { focused := s.focus == .editor, selText?, hoverWord?, activeGuide? }
 
-/-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
-then the visible slice of the line, styled as a layered pass (later layers win):
+/-- One editor row `r` (0-based in the text area). It has the line number and marker in the gutter,
+then the visible slice of the line. The slice is styled as a layered pass, and later layers win:
 
-1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic overlay
-(already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace bg (not on the
-cursor line), 6. the hovered word and the other occurrences of the selected text, 7. selection bg
-(`editor.inactiveSelectionBg` without the focus), in the GUI with its blanks shown as `·` in
-`editor.whitespace`, 8. find matches (`State.findMatches?`), 9. matching bracket pair (bold + bg,
-outlined in the GUI), 10. pending abbreviation underline (`State.pendingAbbrev?`), 11. diagnostics:
-underline, and error/warning set the fg to the `std` severity colour (info keeps a token fg), 12. a
-bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the warning colour,
-boxed with pixel chrome. Without frame data (no `prepareFrame` since the last edit) layers 3-4 are
-skipped. In the GUI the cursor line is outlined in `editor.currentLineBorder` while nothing is
-selected, by four 1 point edges, the left one on the text's left edge as VS Code's; in the unfocused
-group of a split only for a theme without a line background, as VS Code draws it there. -/
+1. base (`theme.editor`);
+2. the background of the current line;
+3. the lexer kind (`theme.token`);
+4. the semantic overlay (`State.prepareFrame` already merged it into the frame spans);
+5. the background of trailing white space (not on the cursor line);
+6. the hovered word and the other occurrences of the selected text;
+7. the background of the selection (`editor.inactiveSelectionBg` without the focus). In the GUI, its
+   blanks show as `·` in `editor.whitespace`;
+8. find matches (`State.findMatches?`);
+9. the matching bracket pair (bold and background, outlined in the GUI);
+10. the underline of a pending abbreviation (`State.pendingAbbrev?`);
+11. diagnostics: an underline. An error or a warning sets the foreground to the `std` severity
+    color, and information keeps a token foreground;
+12. a bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the warning
+    color, boxed with pixel chrome.
+
+Without frame data (no `prepareFrame` after the last edit), layers 3-4 are skipped.
+
+In the GUI, the cursor line is outlined in `editor.currentLineBorder` when nothing is selected. The
+outline is four 1-point edges, and the left edge is on the left edge of the text, as in VS Code. In
+the unfocused group of a split, the outline is drawn only for a theme without a line background, as
+VS Code draws it there. -/
 private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorFrame)
     (r line : Nat) : Screen :=
   Id.run do
@@ -444,13 +472,14 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
     scr := scr.set y l.text.x { ch := '«', style := mark }
   return scr
 
-/-- One editor row `r` showing buffer line `scrollLine + r` (the theme editor's sample). -/
+/-- One editor row `r` that shows buffer line `scrollLine + r` (the sample of the theme editor). -/
 private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen :=
   drawEditorLine scr s l (EditorFrame.of s s.scrollLine (s.scrollLine + l.text.h)) r
     (s.scrollLine + r)
 
-/-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`: the `k`-th
-display formula ending on the line, indented two cells past the line's leading blanks. -/
+/-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`. It shows the
+`k`-th display formula that ends on the line, indented two cells past the leading blanks of the
+line. -/
 private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k : Nat) : Screen :=
   match s.mathBlockAt? line k with
   | none => scr
@@ -476,9 +505,9 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
       let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
       drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
 
-/-- The changed columns of a changed diff row's two lines: `[a, b)` of the left and `[a, c)` of
-the right, between their common start and their common end, of the lines' drawn parts
-(`Ideil.Core.Text.shownPart`: a diff row stops where the editor's lines stop). -/
+/-- The changed columns of the two lines of a changed diff row: `[a, b)` of the left line and
+`[a, c)` of the right line. They are between the common start and the common end of the drawn parts
+of the lines (`Ideil.Core.Text.shownPart`). A diff row stops where the lines of the editor stop. -/
 def diffChange (l r : String) : (Nat × Nat) × (Nat × Nat) :=
   let a := (Text.shownPart l).toList.toArray
   let b := (Text.shownPart r).toList.toArray
@@ -518,9 +547,13 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
     scr := scr.set y (right - 1) { ch := '»', style := { s.theme.dim with bg := base.bg } }
   return scr
 
-/-- Row `r` of a diff tab: the text area splits at `w / 2` into the left line (on
-`diffRemovedBg` for removed / changed rows), a `│`, and the right line (on `diffAddedBg` for
-added / changed rows); the gutter shows the right-hand line number and a dim `-` / `+` / `~`. -/
+/-- Row `r` of a diff tab. The text area splits at `w / 2` into these parts:
+
+* the left line, on `diffRemovedBg` for removed or changed rows;
+* a `│`;
+* the right line, on `diffAddedBg` for added or changed rows.
+
+The gutter shows the line number of the right side and a dim `-` / `+` / `~`. -/
 def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat) : Screen :=
   Id.run do
   let i := s.scrollLine + r
@@ -559,11 +592,11 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
   scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw rt rbg rhl
   return scr
 
-/-- An image tab. The gutter is blank; the toolbar `[Fit] [1:1] [+] [−]` and the
-`fit`/`150%` indicator on the first row, `a.png 2×3 PNG 75 B` on the last; the rows between are
-the editor background, which the GUI covers with the texture (`images`), and the terminal shows
-a centred `[image 2×3 PNG]` box there. While the file is being read (`ImageInfo.checking`) the
-last row says `a.png checking…` and nothing else is drawn. -/
+/-- An image tab. The gutter is blank. The first row has the toolbar `[Fit] [1:1] [+] [−]` and the
+`fit`/`150%` indicator. The last row has `a.png 2×3 PNG 75 B`. The rows between have the editor
+background. The GUI covers these rows with the texture (`images`), and the terminal shows a centered
+`[image 2×3 PNG]` box there. When IDEiL reads the file (`ImageInfo.checking`), the last row says
+`a.png checking…` and nothing else is drawn. -/
 def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
   let th := s.theme
   let a := RunImage.area l
@@ -608,10 +641,15 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
   scr := scr.putStr (by_ + 2) bx (line "└" "─" "┘") st
   return scr
 
-/-- The GUI's texture over an image tab's picture rows (`RunImage.imageRect`), keyed by the
-bytes the tab's probe read (`ImageInfo.textureKey`); nothing in the terminal, nor while an
-overlay or the key reference covers the editor, nor while the tab's file is being read
-(`ImageInfo.checking`: the file may not be a picture at all) or is unreadable now. -/
+/-- The texture of the GUI over the picture rows of an image tab (`RunImage.imageRect`). It is keyed
+by the bytes that the probe of the tab read (`ImageInfo.textureKey`). There is no texture in these
+cases:
+
+* in the terminal;
+* when an overlay or the key reference covers the editor;
+* when IDEiL reads the file of the tab (`ImageInfo.checking`: it is possible that the file is not a
+  picture);
+* when the file cannot be read now. -/
 def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
   let r := RunImage.imageRect l
@@ -627,10 +665,10 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
 def splitImages (s : State) (l : Layout) : Array ImageDraw :=
   if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; images s2 (layout s2)
 
-/-- A Markdown preview tab. The gutter is blank; the toolbar `Preview: a.md  [Edit
-source] [Open to the side]` on the first row; below it the rendered rows
-(`Infoview.layoutLines md.rows`) from `scrollLine`, the cursor row in the selection colour while
-the editor has the focus. -/
+/-- A Markdown preview tab. The gutter is blank. The first row has the toolbar
+`Preview: a.md  [Edit source] [Open to the side]`. Below it are the rendered rows
+(`Infoview.layoutLines md.rows`) from `scrollLine`. When the editor has the focus, the cursor row is
+in the selection color. -/
 def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath) : Screen :=
   Id.run do
   let th := s.theme
@@ -665,8 +703,8 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
       scr := scr.set (a.y + 1 + r) (x0 + x) { c with style := st }
   return scr
 
-/-- The editor area: the tab kind's painter, or for a text or diff tab the gutter and the text
-rows (with display math's block rows). -/
+/-- The editor area: the painter of the tab kind. For a text or diff tab, it is the gutter and the
+text rows (with the block rows of display math). -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow
   if s.cur.kind == .welcome then return Welcome.draw scr s l
@@ -687,9 +725,9 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         | none => scr
   return scr
 
-/-- A text tab's `n` rows after its text area (one by default), drawn at the screen rows under it
-(from `l.text.y + l.text.h`): what a text area `n` rows taller shows in its last rows. An editor
-that shows rows in part shows them at its bottom (`View.render`, `Screen.extra`). -/
+/-- The `n` rows of a text tab after its text area (one by default), drawn at the screen rows under
+it (from `l.text.y + l.text.h`). They are what a text area `n` rows taller shows in its last rows.
+An editor that shows rows in part shows them at its bottom (`View.render`, `Screen.extra`). -/
 def drawEditorAfter (scr : Screen) (s : State) (l : Layout) (n : Nat := 1) : Screen := Id.run do
   if s.cur.kind != .text then return scr
   let h := l.text.h

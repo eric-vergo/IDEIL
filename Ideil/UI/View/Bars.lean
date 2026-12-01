@@ -8,9 +8,12 @@ import Ideil.UI.Panel
 /-!
 # Tab bar, breadcrumbs and command bar
 
-The cell painters of the bars above the editor: the tab bar (`drawTabBar`), the breadcrumbs row
-(`drawBreadcrumbs`) and the command bar at the top of the window (`drawCommandBar`), with
-`barAnchor` and `quickPickRect`, the quick pick's box hung under the command bar.
+The cell painters of the bars above the editor:
+
+* the tab bar (`drawTabBar`);
+* the breadcrumbs row (`drawBreadcrumbs`);
+* the command bar at the top of the window (`drawCommandBar`), with `barAnchor` and `quickPickRect`,
+  the box of the quick pick that hangs under the command bar.
 -/
 
 namespace Ideil.UI
@@ -19,9 +22,9 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine)
 
-/-- Tab bar (shown from 2 open documents): one label per document (` name* ` when
-dirty, `EditorDoc.tabLabel`; with the status bar hidden a Lean file's check mark after it, in its
-colour), the active one in `tabActive`. -/
+/-- The tab bar, shown from 2 open documents. It has one label for each document, and the active
+label is in `tabActive`. A label is ` name* ` when the document is dirty (`EditorDoc.tabLabel`).
+When the status bar is hidden, the check mark of a Lean file follows the label, in its color. -/
 def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.tabBar
   if r.isEmpty then return scr
@@ -51,8 +54,8 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if more && r.w > 0 then scr := scr.set r.y (r.x + r.w - 1) { ch := '›', style := mark }
   return scr
 
-/-- The breadcrumbs row: `dir › dir › File.lean › Ns › decl` in `breadcrumbFg`, the
-file and the symbols in the editor's colour (the file bold). -/
+/-- The breadcrumbs row: `dir › dir › File.lean › Ns › decl` in `breadcrumbFg`. The file and the
+symbols are in the color of the editor, and the file is bold. -/
 def drawBreadcrumbs (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.breadcrumbs
   if r.isEmpty then return scr
@@ -73,20 +76,22 @@ def drawBreadcrumbs (scr : Screen) (s : State) (l : Layout) : Screen := Id.run d
 
 /-! ### The command bar and the quick pick's box -/
 
-/-- The command bar's centre box as the quick pick's anchor (`none`: the bar is off);
-`Layout.barAnchor?`. -/
+/-- The center box of the command bar as the anchor of the quick pick (`Layout.barAnchor?`). The
+value is `none` when the bar is off. -/
 def barAnchor (l : Layout) : Option (Nat × Nat × Nat) := l.barAnchor?
 
-/-- The quick pick's box: hung under the bar when it is shown, else centred. -/
+/-- The box of the quick pick: under the bar when the bar is shown, else centered. -/
 def quickPickRect (s : State) (l : Layout) (q : QuickPickState) : Rect :=
   let (x, y, w, h) := match barAnchor l with
     | some a => q.anchoredRect a s.rows
     | none => q.rect s.cols s.rows
   ⟨x, y, w, h⟩
 
-/-- The command bar: ` ◀ ▶` (dim when there is nothing to go back / forward to), the centre
-box `file — workspace` in `commandBar`, the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview;
-shown ones in `accent`). -/
+/-- The command bar. It has these parts:
+
+* ` ◀ ▶`, dim when there is nothing to go back or forward to;
+* the center box `file — workspace` in `commandBar`;
+* the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview), with the shown panes in `accent`. -/
 def drawCommandBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.commandBar
   if r.isEmpty then return scr
