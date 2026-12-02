@@ -2404,7 +2404,8 @@ file := "Test-suites-and-harness"
 : `tests/gui/native_keys_check.sh` (code)
 
   Key presses through the GUI's own window, on a hidden instance: `key` lines of `IDEIL_GUI_INJECT`
-  post real key events to the window, and the caret must move as Down, End, Up and Home move it
+  post real key events to the window, and the caret must move as Down, End, Up and Home move it,
+  Return must split a line, Backspace join it, Tab indent it, and Esc close the command palette
   (the native view's key map reaches the editor). A flow of `scripts/gui-smoke.sh`.
 
   Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
