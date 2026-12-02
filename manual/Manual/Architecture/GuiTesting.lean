@@ -293,7 +293,18 @@ these items:
   test images (recorded);
 * the decoder refuses an image that has more than 2^26 pixels in its header;
 * marked text gives the message of the input method, with the selected part in code points, and
-  `unmarkText` commits it; a key while text is marked gives the word that withdraws its key word.
+  `unmarkText` commits it; a key while text is marked gives the word that withdraws its key word;
+* text that the input method commits for a key that comes back as a command (a dead key and then
+  Return) comes before the key word;
+* marked text over text before the caret deletes nothing: Escape keeps the text, and a commit
+  deletes it before the committed text;
+* a replacement range that starts on the second half of a surrogate pair replaces the full
+  character, and the copy of the text before the caret keeps a maximum of 64 code points.
+
+The lines `mark`, `unmark`, `markover`, `commit`, `before` and `script` of the test program
+({file}`c/ideil_native_inject_ime.m`) call the text input of the view as an input method does. The
+`script` line makes the next key commit text and send `insertNewline:` back, because AppKit does not
+commit a dead key for posted events.
 
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
 the key map that need no window ({file}`LeanTests/NativeKeys.lean`), and the checks of the decoder
@@ -301,13 +312,14 @@ of the messages, the frame and the rectangle of the candidate window
 ({file}`LeanTests/InlineCompose.lean`).
 
 {file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
-app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `keych` and `tap` lines of
+app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `keych` and `tap` lines of
 {env}`IDEIL_GUI_INJECT`). It checks that the marked text shows in the line and the document does
 not change, that a commit puts the text in one time, that Escape ends the composition, that an
 Escape which the input method takes does not close the find widget, and that the rectangle which
 the view gives to macOS is the rectangle of Lean, at the caret. It also checks that a click and
 Command-S commit the marked text first, that a replacement range (press-and-hold) replaces the `e`
-before the caret, and that a composition of 5000 code points shows 4096 and commits all of them.
+before the caret, that marked text over the text before the caret shows in its place and Escape
+keeps that text, and that a composition of 5000 code points shows 4096 and commits all of them.
 The program `ideil-native-test` checks the words of these messages, and that a loss of the focus
 commits the marked text. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
 shows the underlines. A real input source and its candidate window need a person:

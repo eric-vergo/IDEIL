@@ -26,7 +26,7 @@ static void scripted(id v, SEL c, NSArray *es) {
   if (!t) { ((void (*)(id, SEL, NSArray *))g_appkit)(v, c, es); return; }
   [v insertText:t replacementRange:NSMakeRange(NSNotFound, 0)]; [v doCommandBySelector:@selector(insertNewline:)];
 }
-static NSView<NSTextInputClient> *view(void) { return (id)((__bridge NSWindow *)ideil_native_window()).contentView; }
+static id view(void) { return ((__bridge NSWindow *)ideil_native_window()).contentView; }  /* the native view */
 /* One line (see the header); 1 when it was one. */
 int ideil_native_inject_ime(const char *line) {
   unsigned a = 0, n = 0; int s = 0, k = 0; char t[256] = "";

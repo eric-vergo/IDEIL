@@ -537,7 +537,8 @@ Code is the reference for what the editor shows. The design note is
 
   Each change of the marked text goes into the queue of the key words as one message, between the
   key words and the character words, in the order of arrival. The first word has bit 31 and the
-  number of code points. Then the code points of the text come, then the first code point of the
+  number of code points. Its bits 16 to 28 give the number of code points before the caret that the
+  composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then the first code point of the
   selected part and the number of its code points. The empty text ends the composition: a commit and
   a cancel send it. Lean gets a maximum of 4096 code points of a composition, thus a message always
   fits in the queue. The commit adds all of the text. No key word and no character word has bit 31.
@@ -555,7 +556,9 @@ Code is the reference for what the editor shows. The design note is
   text is marked ends the composition. `unmarkText` commits the marked text, as `NSTextView` does.
   While the input method has a key, the view holds the words that the input method sends. Then it
   puts the word with bits 31 and 30 immediately after the key word, and the held words after that
-  word.
+  word. When a command comes back for the key, the view puts the held words before the key word.
+  For example, for a dead key and then Return, the accent goes into the line first, and then the
+  line breaks.
 
 : The end of a composition with its text
 
@@ -576,20 +579,28 @@ Code is the reference for what the editor shows. The design note is
   replaces an `e` with `é`. The view does not keep a document. Thus, with the rectangle of the
   candidate window, Lean sends the text of the caret line before the caret, a maximum of 64 code
   points ({name}`Ideil.UI.Composition.before`). The view uses this text to answer the questions of
-  the input method. A replacement range that starts in this text and goes to the caret becomes the
-  word with bits 31 and 29 and the number `k`: the text after it replaces the `k` code points before
-  the caret. Lean gives `k` Backspace keys before the text, thus the text box that has the caret
-  deletes them.
+  the input method. A replacement range that starts in this text and goes to the caret covers code
+  points before the caret. When it starts on the second half of a surrogate pair, the view moves it
+  to the first half. For committed text, the view sends the word with bits 31 and 29 and the number
+  `k`: the text after it replaces the `k` code points before the caret. For marked text, the view
+  does not delete the text: the composition replaces it on the screen, and the document keeps it
+  until the commit. A commit sends the word with bits 31 and 29 before the text. If the composition
+  ends without a commit (Escape), the text stays. The view adds the committed text to its copy of
+  the text before the caret, and keeps a maximum of 64 code points.
 
 : The decoder
 
-  {name}`IdeilGui.Compose.decode` gives the events of the key words and the character words, then
-  the last composition of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps it in
-  {name}`Ideil.UI.State.composition` and changes nothing else. The theorems
+  {name}`IdeilGui.Compose.decode` gives the events of the key words and the character words, with
+  one {name}`Ideil.Term.Event.replace` for each word with bits 31 and 29, then the last composition
+  of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps the composition in
+  {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement, the reducer gives
+  `k` Backspace keys to the text box that has the caret ({name}`Ideil.UI.State.replaceBefore`). In
+  the editor, the deletes and the text after them are one undo step
+  ({name}`Ideil.Core.Undo.replacing`). The theorems
   `IdeilProofs.Gui.Compose.decode_marked`, `IdeilProofs.Gui.Compose.decode_taken` and
   `IdeilProofs.Gui.Compose.decode_replace` are about this function: a composition gives its event,
-  with the selected part cut to the text; a replacement gives its Backspace keys, then the events of
-  the character; and a key word that the input method took gives nothing, but the key word of Alt
+  with the selected part cut to the text and the number of code points that it replaces; a
+  replacement gives its {name}`Ideil.Term.Event.replace`, then the events of the character; and a key word that the input method took gives nothing, but the key word of Alt
   with the grave accent key stays.
 
 : The frame
@@ -597,7 +608,8 @@ Code is the reference for what the editor shows. The design note is
   {name}`Ideil.UI.Composition.apply` writes the text into the row of the caret of the editor, and
   moves the rest of the row to the right, up to the right edge of the text area. A thin underline
   is under the text, and a thick underline is under the selected part. The caret is at the end of
-  the selected part. The document does not change. The text shows only when the editor has the
+  the selected part. A composition that replaces code points before the caret starts at the cell of
+  the first of them, and these cells do not show. The document does not change. The text shows only when the editor has the
   caret: the editor has the focus, no overlay is open, and no input of the pixel chrome has the
   caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
 

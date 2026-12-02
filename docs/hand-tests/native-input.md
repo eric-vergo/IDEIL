@@ -63,6 +63,9 @@ reference: when unsure, try the same keys in VS Code and compare.
 10. **Pressing and holding.** In ABC or U.S., press and hold the E key. Pass: the accent menu of
    macOS opens next to the caret (not at the corner of the window). Then choose `é` (its number, 2).
    Pass: the line shows one `é` in place of the `e`, as in VS Code; `eé` (the `e` kept) is a fail.
+   Then press Command-Z once. Pass: the line shows the `e` again (one undo step takes back the
+   choice); a second Command-Z removes the `e`. A fail: the first Command-Z leaves neither letter.
+   Hold E again until the menu opens, then press Escape. Pass: the menu closes and the `e` stays.
 11. **Command-S while composing.** Switch to Hiragana, type `nihon` (do not press Return), then press
    Command-S. Pass: the composed text is committed (in the line, without the underline) and the file
    is saved with it: the unsaved-changes dot goes away, and the text is in the file when you open it
@@ -74,10 +77,20 @@ reference: when unsure, try the same keys in VS Code and compare.
    text is gone, or it is in the line twice.
 13. **A dead key, then Return.** Switch to ABC or U.S. Press Option-E (the accent `´` shows
    underlined), then Return. Pass: the accent `´` is committed into the line, and then the line breaks
-   (the caret is at the start of a new line), as in VS Code.
+   (the caret is at the start of a new line), as in VS Code. A fail: the line breaks first and the
+   accent is at the start of the new line.
 14. **Other inputs.** With Hiragana on, open the quick pick (Command-P) and type `nihon`; then the
    find widget (Command-F) the same way; then switch to ABC, open the terminal panel (Option-`),
    switch back to Hiragana and type `nihon` in it. Pass: in each, the candidate
    window opens at that input's caret (in the terminal: at the terminal's cursor). The composed text
    is not drawn inline there (only in the editor): it appears in the input when you commit it with
    Return. A fail: the candidate window opens at the editor's caret or at a corner.
+15. **A reconversion, then Escape.** This needs an input source that converts committed text again
+   (Japanese does: with Hiragana on, type `nihon`, press Space and Return to commit 日本; with the
+   caret still right after 日本, press Control-Shift-R, the Japanese input source's Reconvert key
+   (再変換; on a Japanese keyboard the 変換 key does the same); if nothing happens, select 日本 with
+   Shift-Left Arrow twice and press it again). If the input source starts a reconversion, the 日本 shows underlined as composed text and the
+   candidate window opens. Press Escape until the underline is gone. Pass: the line shows 日本 as
+   before, nothing was deleted, and the title has no unsaved-changes dot from this alone. A fail: 日本
+   (or a part of it) is gone. If no reconversion starts (the input source or IDEiL does not offer it
+   on the selection), write "no reconversion" for this check.

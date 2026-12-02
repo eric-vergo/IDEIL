@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.splice}
 
+{apiDecl Ideil.UI.Composition.cutCells}
+
 {apiDecl Ideil.UI.Composition.caret?}
 
 {apiDecl Ideil.UI.Composition.apply}

@@ -41,14 +41,16 @@ tag := "api-IdeilGui.Compose-defs"
 
 {apiDecl IdeilGui.Compose.eraseWord}
 
-{apiDecl IdeilGui.Compose.backspaceWord}
-
 {apiDecl IdeilGui.Compose.ofWords}
+
+{apiDecl IdeilGui.Compose.coverOf}
 
 {apiDecl IdeilGui.Compose.isAltGrave}
 
 {apiDecl IdeilGui.Compose.withdraw}
 
 {apiDecl IdeilGui.Compose.scan}
+
+{apiDecl IdeilGui.Compose.events}
 
 {apiDecl IdeilGui.Compose.decode}

@@ -1120,8 +1120,9 @@ These are properties of `IdeilGui.Compose.decode`. This function changes the wor
 the native view's queue into editor events. Among the key and character words, the view
 (`c/ideil_native_mark.m`) puts three kinds of messages of the input method, each with bit 31:
 
-* a composition: the header `markWord n`, the `n` code points of the text, then the first code point
-  of the selected part and its count of code points;
+* a composition: the header `markWord n k`, the `n` code points of the text, then the first code
+  point of the selected part and its count of code points; `k` counts the code points before the
+  caret that the composition takes the place of;
 * `takenWord`: the input method took the key of the key word before it;
 * `eraseWord k`: the committed text after it replaces the `k` code points before the caret.
 
@@ -1132,11 +1133,11 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
 ## Main statements
 
 * `IdeilProofs.Gui.Compose.decode_marked`: a composition decodes to its event, with the selected
-  part cut to the text.
+  part cut to the text and the count of the code points that it takes the place of.
 * `IdeilProofs.Gui.Compose.decode_taken`: a key word that the input method took decodes to nothing,
   except the key word of Alt-`.
 * `IdeilProofs.Gui.Compose.decode_replace`: an erase word and a character word after it decode to
-  `k` Backspace keys, then the character as `Keys.decodeEvents` decodes it.
+  `Event.replace k`, then the character as `Keys.decodeEvents` decodes it.
 * `IdeilProofs.Gui.Compose.decode_plain`: words without bit 31 decode as `Keys.decodeEvents` decodes
   them. Thus `IdeilProofs.Gui.Keys.decode_keyWord` and `IdeilProofs.Gui.Keys.decode_charWord` are
   also about this function, which the GUI calls.
