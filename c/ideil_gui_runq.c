@@ -29,8 +29,8 @@ static void draw(uint32_t col, uint32_t row, const char *p, uint32_t fg, uint32_
     int cp = GetCodepointNext(p, &sz);
     if (cp == ' ') continue;
     int cells = flags & 8 ? 2 : 1;  /* a lone wide (CJK) character spans two cells */
-    if (!ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, f, cells, flags & 1))
-      ideil_gui_mono_draw('?', (float)(x + i * g_cw), (float)y, f, cells, flags & 1);
+    if (!ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, fg, cells, flags & 1))
+      ideil_gui_mono_draw('?', (float)(x + i * g_cw), (float)y, fg, cells, flags & 1);
   }
   if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f);
 }

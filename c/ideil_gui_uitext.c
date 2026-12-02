@@ -69,7 +69,8 @@ static void metrics(int size, int weight, float *box, float *asc) {
   ideil_ct_metrics((float)size, weight % 1000, weight >= 1000, box, asc);
   int i = n < 8 ? n++ : (size + weight) % 8; ks[i] = size; kw[i] = weight; kb[i] = *box; ka[i] = *asc;
 }
-float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
+float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t rgba, int draw, float kp) {
+  Color c = GetColor(rgba);
   float box, asc; metrics(size, weight, &box, &asc);
   /* weight + 1000 is the editor font (font 1) on a fixed advance (its `M`), the line box centred in a
    * line of round(1.5 em) from y, as in the cells; a glyph no font has advances by that (UI font: 0) */

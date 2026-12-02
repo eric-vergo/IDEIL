@@ -54,7 +54,8 @@ void ideil_gui_blit(float k) {
 }
 /* A rule (kind 10) at (x, y, w, h) points: each edge on the nearest device pixel (`kp` per point), at
  * least one device pixel thick when not empty, as browsers draw borders. */
-void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp) {
+void ideil_gui_rule_sub(float x, float y, float w, float h, uint32_t rgba, float kp) {
+  Color c = GetColor(rgba);
   if (w <= 0 || h <= 0) return;
   float x0 = roundf(x * kp), y0 = roundf(y * kp), x1 = roundf((x + w) * kp), y1 = roundf((y + h) * kp);
   if (x1 <= x0) x1 = x0 + 1;
@@ -64,7 +65,8 @@ void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp) {
 /* Glyph `cp` (kind 11) of `face` at an em of `size` points from the CoreText atlas (c/ideil_gui_uitext.c), the em
  * rounded to whole device pixels (a quarter of one for a font-file face), its baseline origin at (x, y) points on the nearest device pixel; `mirror`: reflected in the
  * vertical through the origin. A face without a font file draws in the UI font (face 0). */
-void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp) {
+void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, uint32_t rgba, float kp) {
+  Color c = GetColor(rgba);
   int fid = face < 3 ? face : face < 32 && g_face[face] ? face : 0, px = (int)(size * kp * (fid >= 3 ? 4 : 1) + 0.5f);
   if (fid < 0 || px <= 0) return;
   IdeilGlyph *e = ideil_gui_glyph(cp, px, fid == 1 ? 1 : kp, 400, fid);  /* font 1's entries: k 1 */
@@ -86,13 +88,13 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor_pt(uint32_t x, uint32_t y, lean_obj_ar
 /* The cursor set this frame in points: 2 points wide (VS Code's 2 CSS px), then forgotten. */
 void ideil_gui_cursor_px(float k) {
   if (g_cpx < 0) return;
-  DrawRectangleV((Vector2){g_cpx, g_cpy}, (Vector2){2, g_ch * k}, g_cursor);
+  DrawRectangleV((Vector2){g_cpx, g_cpy}, (Vector2){2, g_ch * k}, GetColor(g_cursor));
   g_cpx = g_cpy = -1;
 }
 /* Resize the window to w x h points; the canvas is cleared (the caller repaints everything). */
 LEAN_EXPORT lean_obj_res ideil_gui_set_window(uint32_t ww, uint32_t wh, lean_obj_arg w) {
   MAIN(SetWindowSize((int)ww, (int)wh);
-    if (g_w) { BeginTextureMode(g_canvas); ClearBackground(g_clear); EndTextureMode(); });
+    if (g_w) { BeginTextureMode(g_canvas); ClearBackground(GetColor(g_clear)); EndTextureMode(); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

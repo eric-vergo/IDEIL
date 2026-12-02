@@ -39,7 +39,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_mono_base_x100(lean_obj_arg w) {
 }
 /* Draw `cp` in the cell at (x, y) canvas pixels spanning `cells` cells; 0: not drawn (no font has it, or
  * no editor font yet). */
-int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) {
+int ideil_gui_mono_draw(int cp, float x, float y, uint32_t rgba, int cells, int bold) {
+  Color c = GetColor(rgba);
   if (g_em <= 0) return 0;
   int wt = bold ? 700 : 400; float cw = (float)(g_cw * cells);
   IdeilGlyph *e = ideil_gui_glyph(cp, g_em, 1.0f, wt, 1);

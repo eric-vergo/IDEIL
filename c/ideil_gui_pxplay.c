@@ -39,12 +39,12 @@ static void replay(float k, int from, int to) {
     case 0: if (p->e) ideil_gui_shape(r, p->e, 0, col, kp); else DrawRectangleRec(r, col); break;
     case 1: if (p->e) ideil_gui_shape(r, p->e, p->f, col, kp); else DrawRectangleLinesEx(r, p->f, col); break;
     case 2: DrawLineEx((Vector2){r.x, r.y}, (Vector2){p->c + ox, p->d + oy}, p->e ? p->e : 1, col); break;
-    case 3: ideil_gui_uitext(g_pool + p->s, r.x, r.y, p->c, p->d, col, 1, kp); break;
-    case 4: ideil_gui_icon_draw((int)p->s, r.x, r.y, p->c, col, kp); break;
-    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, col, kp); break;
-    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, col, kp); break;
+    case 3: ideil_gui_uitext(g_pool + p->s, r.x, r.y, p->c, p->d, p->color, 1, kp); break;
+    case 4: ideil_gui_icon_draw((int)p->s, r.x, r.y, p->c, p->color, kp); break;
+    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, p->color, kp); break;
+    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, p->color, kp); break;
     case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
-    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, col, kp); break;
+    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, p->color, kp); break;
     case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
             if (depth < 8) stack[depth++] = r;
             scissor(r); break;

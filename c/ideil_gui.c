@@ -34,7 +34,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
       if (g_w) UnloadRenderTexture(g_canvas);
       g_canvas = LoadRenderTexture(sw, sh); g_w = sw; g_h = sh; lost = 1;
     }
-    BeginTextureMode(g_canvas); if (lost) ClearBackground(g_clear););
+    BeginTextureMode(g_canvas); if (lost) ClearBackground(GetColor(g_clear)););
   g_cx = g_cy = -1;
   return lean_io_result_mk_ok(lean_box(lost));
 }
@@ -43,14 +43,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_a
 /* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet); also
  * the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */
 void ideil_gui_compose(void) {
-  EndTextureMode(); BeginDrawing(); ClearBackground(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
+  EndTextureMode(); BeginDrawing(); ClearBackground(GetColor(g_clear)); ideil_gui_target_begin();  /* the 2x target, if any */
   float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
   ideil_gui_replay_px_under(k); ideil_gui_blit(k);  /* cards, then the tiles */
   ideil_gui_replay_decos(k);  /* pane edges, tab boxes over the cells */
   ideil_gui_replay_images(k);  /* image tabs (c/ideil_gui_image.c) */
   ideil_gui_replay_px(k);  /* pixel chrome (c/ideil_gui_px.c) */
   if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
-    (Vector2){k < 1 ? 1 : 2, g_ch * k}, g_cursor);
+    (Vector2){k < 1 ? 1 : 2, g_ch * k}, GetColor(g_cursor));
   else ideil_gui_cursor_px(k);  /* the cursor at a point (c/ideil_gui_tiles.c) */
   ideil_gui_live_mark();  /* the size probe (IDEIL_GUI_LIVE_MARK=1) */
   if (!ideil_gui_target_end() && g_shot[0]) {  /* the whole window as drawn, before the swap */

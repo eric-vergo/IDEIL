@@ -33,7 +33,7 @@ void ideil_gui_target_begin(void) {
     SetTextureFilter(g_big.texture, TEXTURE_FILTER_BILINEAR);
   }
   BeginTextureMode(g_big); rlPushMatrix(); rlScalef(2, 2, 1); g_active = 1;
-  ClearBackground(g_clear);
+  ClearBackground(GetColor(g_clear));
 }
 /* End of the composed frame: a requested shot is saved from the 2x texture (opaque RGB, as
  * LoadImageFromScreen gives), then the texture goes onto the window. 1 = the shot was handled. */

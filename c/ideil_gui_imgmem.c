@@ -78,7 +78,8 @@ static int tex(Ent *e) {  /* the entry's texture uploaded on its first draw; 0 w
   return e->tex.id != 0; }
 /* Chrome op 14: mask `key` tinted `c` at its pixel size, top-left (x, y) points on the nearest device pixel
  * (`kp` device pixels a point); nothing when it is not stored. */
-void ideil_imgmem_draw_sub(const char *key, float x, float y, Color c, float kp) {
+void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t rgba, float kp) {
+  Color c = GetColor(rgba);
   int i = find(key); Ent *e = i < 0 ? NULL : &g_e[i]; float s = 1 / kp;
   if (e && tex(e)) e->used = ++g_tick, DrawTexturePro(e->tex, (Rectangle){0, 0, e->w, e->h},
     (Rectangle){roundf(x * kp) * s, roundf(y * kp) * s, e->w * s, e->h * s}, (Vector2){0, 0}, 0, c); }

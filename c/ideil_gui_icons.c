@@ -17,7 +17,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_icons_load(b_lean_obj_arg path, lean_obj_arg 
   return lean_io_result_mk_ok(lean_box(g_ok));
 }
 /* Draw icon `cp` of `size` points at (x, y) points; `kp` canvas pixels per point. 0: not drawn. */
-int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp) {
+int ideil_gui_icon_draw(int cp, float x, float y, int size, uint32_t rgba, float kp) {
+  Color c = GetColor(rgba);
   if (!g_ok) return 0;
   IdeilGlyph *e = ideil_gui_glyph(cp, (int)(size * kp + 0.5f), kp, 400, 2);
   if (e->adv < 0) return 0;

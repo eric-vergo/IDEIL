@@ -16,8 +16,8 @@ void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the ma
  * g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
 extern int g_cw, g_ch, g_w, g_h;
 extern RenderTexture2D g_canvas;
-/* The theme's clear (editor background) and cursor colours (c/ideil_gui_win.c). */
-extern Color g_clear, g_cursor;
+/* The theme's clear (editor background) and cursor colours, 0xRRGGBBAA (c/ideil_gui_win.c). */
+extern uint32_t g_clear, g_cursor;
 /* A pending full-window PNG path (empty: none), saved by ideil_gui_end (c/ideil_gui_win.c). */
 extern char g_shot[1024];
 /* c/ideil_gui_win.c: draw the stored decorations; called inside ideil_gui_end's MAIN. */
@@ -26,7 +26,7 @@ void ideil_gui_replay_decos(float k);
 void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
 /* c/ideil_gui_imgmem.c: the formulas' path masks, unloaded by the above. */
 void ideil_gui_imgmem_unload(void);
-void ideil_imgmem_draw_sub(const char *key, float x, float y, Color c, float kp);  /* chrome op 14 */
+void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t c, float kp);  /* chrome op 14 */
 /* c/ideil_gui_keys.c: GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
@@ -54,23 +54,23 @@ int ideil_gui_title_unify(void);  /* c/ideil_gui_titlebar.m */
 void ideil_gui_replay_px(float k);
 typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
 IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
-int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
+int ideil_gui_icon_draw(int cp, float x, float y, int size, uint32_t c, float kp);
 void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c, chrome op 9 */
 /* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
 void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, float k);  /* the sub-point ops */
-void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp);
-void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp);
+void ideil_gui_rule_sub(float x, float y, float w, float h, uint32_t c, float kp);
+void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, uint32_t c, float kp);
 /* c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
 void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
 void ideil_gui_shape_end(void);  /* the shapes' shader ended (the replay, before another kind of op) */
 void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */
 /* c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
 float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
-float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
+float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t c, int draw, float kp);
 typedef struct { int cp, key, page, x, y, w, h, ox, oy; float adv; } IdeilGlyph;  /* an atlas entry */
 IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Texture2D ideil_gui_glyph_page(int page);
-int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold);  /* c/ideil_gui_monotext.c */
+int ideil_gui_mono_draw(int cp, float x, float y, uint32_t c, int cells, int bold);  /* c/ideil_gui_monotext.c */
 void ideil_gui_mono_font(const char *path, int em);
 /* c/ideil_gui_scale.c: the 2x offscreen frame of IDEIL_GUI_SCALE=2 on a 1x display (a test hook).
  * ideil_gui_dpi: the backing scale, pixels per point; IDEIL_GUI_SCALE=1 forces 1 (no FLAG_WINDOW_HIGHDPI,
