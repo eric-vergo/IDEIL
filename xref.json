@@ -1790,7 +1790,7 @@
    "math-syntax":
    [{"id": "math-syntax",
      "data":
-     {"title": "Where Math Is Recognised",
+     {"title": "Where Math Is Recognized",
       "shortTitle": null,
       "sectionNum": "1.10.1.",
       "searchPriority": 50,
@@ -1798,7 +1798,7 @@
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "User Guide", "shortTitle": null, "number": "1"},
        {"title": "Math Preview", "shortTitle": null, "number": "10"},
-       {"title": "Where Math Is Recognised",
+       {"title": "Where Math Is Recognized",
         "shortTitle": null,
         "number": "1"}]},
      "address": "/User-Guide/Math-Preview/"}],
@@ -23917,12 +23917,12 @@
   "description": "Documentation for Lean constants",
   "contents":
   {"[anonymous]":
-   [{"id": "Ideil___Engine___Supervised___Conn___mk",
+   [{"id": "Ideil___Engine___External___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"},
-    {"id": "Ideil___Engine___External___Conn___mk",
+     "address": "/API-Reference/Engine/Ideil___Engine___External/"},
+    {"id": "Ideil___Engine___Supervised___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___External/"}],
+     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"}],
    "String.displayWidth":
    [{"id": "String___displayWidth",
      "data": null,

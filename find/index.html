@@ -2052,16 +2052,7 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
     transition: none !important; animation: none !important;
   }
 }
-</style><script>document.addEventListener('DOMContentLoaded', () => {
-  const m = document.querySelector('meta[name="ideil-source-url"]');
-  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
-  for (const s of document.querySelectorAll('.ideil-src-text')) {
-    const a = document.createElement('a');
-    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
-    a.textContent = s.textContent; s.replaceChildren(a);
-  }
-});
-</script><script>window.xref = {"Verso.Genre.Manual.section":
+</style><script>window.xref = {"Verso.Genre.Manual.section":
  {"title": "Sections or chapters of the manual",
   "description": null,
   "contents":
@@ -3853,7 +3844,7 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
    "math-syntax":
    [{"id": "math-syntax",
      "data":
-     {"title": "Where Math Is Recognised",
+     {"title": "Where Math Is Recognized",
       "shortTitle": null,
       "sectionNum": "1.10.1.",
       "searchPriority": 50,
@@ -3861,7 +3852,7 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "User Guide", "shortTitle": null, "number": "1"},
        {"title": "Math Preview", "shortTitle": null, "number": "10"},
-       {"title": "Where Math Is Recognised",
+       {"title": "Where Math Is Recognized",
         "shortTitle": null,
         "number": "1"}]},
      "address": "/User-Guide/Math-Preview/"}],
@@ -25980,12 +25971,12 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
   "description": "Documentation for Lean constants",
   "contents":
   {"[anonymous]":
-   [{"id": "Ideil___Engine___Supervised___Conn___mk",
+   [{"id": "Ideil___Engine___External___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"},
-    {"id": "Ideil___Engine___External___Conn___mk",
+     "address": "/API-Reference/Engine/Ideil___Engine___External/"},
+    {"id": "Ideil___Engine___Supervised___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___External/"}],
+     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"}],
    "String.displayWidth":
    [{"id": "String___displayWidth",
      "data": null,
@@ -81741,6 +81732,15 @@ function main() {
 }
 
 main();
+</script><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
 </script><script>
 window.onload = async () => {
 
@@ -82029,4 +82029,4 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/main"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>Cross-Reference Redirection</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>Cross-Reference Redirection</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/main">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><div></div><div></div></nav><section><h1 id="title"></h1><div id="message"></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->development build, not stamped<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><div></div><div></div></nav></div></main></div></body></html>
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/53c480affd10d4da77e016e21ad360c6817fb0dc"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>Cross-Reference Redirection</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>Cross-Reference Redirection</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/53c480affd10d4da77e016e21ad360c6817fb0dc">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><div></div><div></div></nav><section><h1 id="title"></h1><div id="message"></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit 53c480affd10, source c7b53cdb1e38, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><div></div><div></div></nav></div></main></div></body></html>

@@ -1010,7 +1010,7 @@
  "9522":
  "<code>Ideil.UI.State.diagCounts (ds : Array Ideil.UI.Diag) : Nat × Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>Error and warning counts of diagnostics <code>ds</code>.</p></div>",
  "9521":
- "<code>Ideil.UI.State.tabChecksShown (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Tabs show the check state of their file (<code>TabCheck</code>): this is true when the status bar is\nhidden.</p></div>",
+ "<code>Ideil.UI.State.tabChecksShown (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if tabs show the check state of their file (<code>TabCheck</code>). This is so when the status bar\nis hidden.</p></div>",
  "9520":
  "<code>Ideil.UI.TabCheck.style? (th : Ideil.UI.Theme) : Ideil.UI.TabCheck → Option Ideil.Term.Style</code><span class=\"sep\"></span><div class=\"docstring\"><p>The style of the terminal for the check mark of a tab (<code>TabCheck.mark</code>):</p><ul><li>errors, the rejection of the re-check and a stopped worker: the error color;</li><li>warnings, restricted mode and no verdict of the re-check: the warning color;</li><li>re-checked and accepted: the success color;</li><li>all other states stay dim (<code>none</code>). This includes the dash of a text that no second checker\nchecked, which is never drawn in the success color.</li></ul></div>",
  "952":
@@ -1790,7 +1790,7 @@
  "9163":
  "<code>Ideil.UI.State.mathEm (s : Ideil.UI.State) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The formulas' em in hundredths of a point: the editor font's size × 1.21 (KaTeX's\n<code>font-size: 1.21em</code>).</p></div>",
  "9162":
- "<code>Ideil.UI.State.mathLeanOn (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>LeAnTeX draws formulas: the GUI, with pixel geometry (the terminal shows the\napproximation).</p></div>",
+ "<code>Ideil.UI.State.mathLeanOn (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if LeAnTeX draws formulas: the GUI, with pixel geometry (the terminal shows the\napproximation).</p></div>",
  "9161":
  "<code>Ideil.UI.State.mathErrorText (e : String) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The message of KaTeX as the hover and the block row show it. A message of KaTeX gets <code>KaTeX: </code>\none time (the messages of KaTeX itself start with <code>KaTeX parse error: </code>). A message of IDEiL itself\n(a formula too large to draw, <code>TexMath.tooLarge</code>, which starts with <code>IDEiL: </code>) shows as it is.</p></div>",
  "9160":
@@ -1800,13 +1800,13 @@
  "9159":
  "<code>Ideil.UI.State.mathTouch (s : Ideil.UI.State) : Array (Ideil.Core.Pos × Ideil.Core.Pos)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The ranges that reveal a math span besides the caret and the selection: the diagnostics and the\ncurrent find match.</p></div>",
  "9158":
- "<code>Ideil.UI.State.mathActive (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The math preview applies to the active tab. The setting is on, and the tab is a text tab of a\nlanguage with math (Lean, Markdown).</p></div>",
+ "<code>Ideil.UI.State.mathActive (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the math preview applies to the active tab. The setting is on, and the tab is a text tab\nof a language with math (Lean, Markdown).</p></div>",
  "9157":
  "<code>Ideil.UI.State.resize (s : Ideil.UI.State) (cols rows : Nat) : Ideil.UI.State</code><span class=\"sep\"></span><div class=\"docstring\"><p>A resize keeps the two scroll positions of the two editor groups, clamped to the new maximum\n(<code>clampScroll</code>). The editor of VS Code does the same on a layout. The caret can leave the view, and\nit is not brought back. Text that fits after the window grew is shown from its start (the clamp).\nEach position of a part of a row is first brought below the row height (<code>normRowSubs</code>). The resize\nof a zoom comes with a new cell.</p></div>",
  "9156":
  "<code>Ideil.UI.State.clampScroll (s : Ideil.UI.State) : Ideil.UI.State</code><span class=\"sep\"></span><div class=\"docstring\"><p>The scroll of the shown text, kept and only clamped to the new maximum, in the two axes. The\nvertical scroll is clamped to the last line (the maximum of the wheel), and the horizontal scroll to\n<code>maxScrollCol</code>. Other tab kinds (a diff, a preview, an image) keep their scroll unchanged.</p></div>",
  "9155":
- "<code>Ideil.UI.State.scrollColAllowed (s : Ideil.UI.State) (sc : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>sc ≤ maxScrollCol</code>: some line on screen, shown from codepoint <code>sc - 1</code>, is wider than\n<code>scrollRoom</code>. <code>fitFrom</code> reads each line back from its drawn end over only the cells of the room.\nThus a very long line costs no more than a short one.</p></div>",
+ "<code>Ideil.UI.State.scrollColAllowed (s : Ideil.UI.State) (sc : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>sc ≤ maxScrollCol</code>: some line on screen, shown from codepoint <code>sc - 1</code>, is wider than\n<code>scrollRoom</code>. <code>fitFrom</code> reads each line back from its drawn end over only the cells of the room.\nThus a very long line costs no more than a short one.</p></div>",
  "9154":
  "<code>Ideil.UI.State.maxScrollCol (s : Ideil.UI.State) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The largest horizontal scroll (a codepoint index, as <code>scrollCol</code>) that the lines on screen\npermit. This is the first column from which the widest of these lines still fills the width of the\ntext area (<code>fitFrom</code>). The line has <code>scrollBeyondCols</code> after its end. It is 0 when each line on\nscreen fits.</p><p>This is as the maximum <code>scrollLeft</code> of VS Code after a layout. VS Code measures its widest line\nagain from the lines that it renders, which stop at <code>editor.stopRenderingLineAfter</code> with their\nmarker. Each line is read back from its drawn end over only the cells of the room.</p></div>",
  "9153":
@@ -1905,7 +1905,7 @@
  "9110":
  "<code>Ideil.UI.EditorDoc.isBlank (d : Ideil.UI.EditorDoc) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the document is a blank untitled tab (the placeholder of a new split group). A file\nopened there replaces it.</p></div>",
  "911":
- "<code>Ideil.UI.TrustStore.remembers (entries : Array String) (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A record of a remembered <strong>Stay restricted</strong> (the same lines, read by <code>parse</code>) is exactly the\ncanonical path <code>p</code>. Unlike <code>covers</code>, a record never reaches the paths below it. A folder remembered\nas restricted says nothing about the folders inside it, and nothing about trust (<code>decide</code> never\nreads these records).</p></div>",
+ "<code>Ideil.UI.TrustStore.remembers (entries : Array String) (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if a record of a remembered <strong>Stay restricted</strong> in <code>entries</code> (the same lines, read by\n<code>parse</code>) is exactly the canonical path <code>p</code>. Unlike <code>covers</code>, a record never reaches the paths below\nit. A folder remembered as restricted says nothing about the folders inside it, and nothing about\ntrust (<code>decide</code> never reads these records).</p></div>",
  "9109":
  "<code>Ideil.UI.State.inactiveLook (s : Ideil.UI.State) : Ideil.UI.State</code><span class=\"sep\"></span><div class=\"docstring\"><p>How the inactive group is drawn: through the real draw functions on the swapped state. Nothing\nlooks focused (no current-line background, no popups, no drag).</p></div>",
  "9108":
@@ -1953,7 +1953,7 @@
  "9089":
  "<code>Ideil.UI.State.pendingAbbrev? (s : Ideil.UI.State) : Option (Ideil.Core.Pos × Nat)</code><span class=\"sep\"></span><div class=\"docstring\"><p>A pending unicode abbreviation: start of the <code>\\</code> and its length in codepoints (layer 9), from\n<code>EditorDoc.abbrev?</code>.</p></div>",
  "9088":
- "<code>Ideil.UI.State.abbrevOn (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Unicode abbreviations apply in the active tab (enabled, and its language keeps\nthem: Lean, Markdown). The quick pick's abbreviations stay global.</p></div>",
+ "<code>Ideil.UI.State.abbrevOn (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if Unicode abbreviations apply in the active tab (enabled, and its language keeps\nthem: Lean, Markdown). The quick pick's abbreviations stay global.</p></div>",
  "9087":
  "<code>Ideil.UI.State.findCurrent? (s : Ideil.UI.State) : Option (Ideil.Core.Pos × Ideil.Core.Pos)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The current find match (layer 7, <code>findCurrentBg</code>).</p></div>",
  "9086":
@@ -1988,7 +1988,7 @@
  "9072":
  "<code>Ideil.UI.State.infoWidth (s : Ideil.UI.State) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The text width of the infoview (its rectangle minus the border column). When the infoview is\nhidden, it is the preference.</p></div>",
  "9071":
- "<code>Ideil.UI.EditorDoc.isUntitled (d : Ideil.UI.EditorDoc) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A tab with no file behind it. This is the <code>untitled-N.lean</code> of File &gt; New File (<code>untitled</code>). It\ncan also be the placeholder <code>untitled.lean</code> left when the last tab closes (the default <code>EditorDoc</code>,\nnever loaded from disk). Such a tab has no directory. It is not resolved against the cwd of the\nprocess (breadcrumbs, the pick start), and the workspace rule leaves it writable.</p></div>",
+ "<code>Ideil.UI.EditorDoc.isUntitled (d : Ideil.UI.EditorDoc) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the tab has no file behind it. This is the <code>untitled-N.lean</code> of File &gt; New File\n(<code>untitled</code>). It can also be the placeholder <code>untitled.lean</code> left when the last tab closes (the\ndefault <code>EditorDoc</code>, never loaded from disk). Such a tab has no directory. It is not resolved\nagainst the cwd of the process (breadcrumbs, the pick start), and the workspace rule leaves it\nwritable.</p></div>",
  "9070":
  "<code>Ideil.UI.EditorDoc.declKernel (d : Ideil.UI.EditorDoc) (v : Ideil.UI.DocVerdict) (x : Ideil.UI.UIDeclStatus) :\n  Ideil.UI.UIKernelState</code><span class=\"sep\"></span><div class=\"docstring\"><p>What a second checker says of declaration <code>x</code> of this tab under verdict <code>v</code>, as the gutter and a\npress on its mark show it. A rejection, and a run that is still in flight, are shown as the bridge\nmerged them (<code>UIDeclStatus.kernel</code>). An acceptance is decided here, by the rule of the document\nitself, and never by the merged state alone.</p><p>Under the rule of the judged part (<code>judgedAccepted</code>), for current statuses (<code>declCurrent</code>):</p><ul><li><code>notJudged</code>: a declaration that holds an item that the re-check does not judge\n(<code>UIDeclStatus.unjudged</code>: an <code>unsafe</code> constant, a <code>partial</code> body, an <code>example</code>);</li><li><code>verified</code>: a declaration whose constants all went into the export and were accepted;</li><li>else <code>notRun</code>.</li></ul><p>Thus a tick next to a declaration means that all that it introduced was judged and accepted. The\ngutter never shows an acceptance that the words of the tab do not state.</p></div>",
  "907":
@@ -2503,7 +2503,7 @@
  "8830":
  "<code>Ideil.UI.AppMsg.backupsLoaded (root : System.FilePath) (items : Array RestoreItem) (bad : Array String) : AppMsg</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>AppJob.loadBackups root</code>: the recovery copies of <code>root</code> with their files as they are on disk\nnow. It also gives the refused copies (<code>name: reason</code>), which are moved aside.</p></div>",
  "883":
- "<code>Ideil.UI.TrustStore.recordable (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Path <code>p</code> can be recorded so that its line reads back as exactly its record. These conditions\nmust be true:</p><ul><li>it is absolute;</li><li>it has no control character (C0, DEL or C1), because a line break will make two records of it;</li><li>it has no blank at an edge, because <code>entry?</code> trims those, and that will record a sibling.</li></ul><p>IDEiL never writes a path that is not recordable (<code>add</code>). Thus a record never names a folder to\nwhich the user did not agree.</p></div>",
+ "<code>Ideil.UI.TrustStore.recordable (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the path <code>p</code> can be recorded so that its line reads back as exactly its record. These\nconditions must be true:</p><ul><li>it is absolute;</li><li>it has no control character (C0, DEL or C1), because a line break will make two records of it;</li><li>it has no blank at an edge, because <code>entry?</code> trims those, and that will record a sibling.</li></ul><p>IDEiL never writes a path that is not recordable (<code>add</code>). Thus a record never names a folder to\nwhich the user did not agree.</p></div>",
  "8829":
  "<code>Ideil.UI.AppMsg.sessionIgnored (reason : String) : AppMsg</code><span class=\"sep\"></span><div class=\"docstring\"><p>IDEiL ignored the session file of the new root (<code>reason</code>) and moved it aside.</p></div>",
  "8828":
@@ -2737,7 +2737,7 @@
  "8721":
  "<code>Ideil.UI.State.readOnly (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the active document is read-only.</p></div>",
  "8720":
- "<code>Ideil.UI.State.overwriteArmed (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The next save of the active document overwrites a file changed on disk.</p></div>",
+ "<code>Ideil.UI.State.overwriteArmed (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the next save of the active document overwrites a file changed on disk.</p></div>",
  "872":
  "<code>Ideil.Project.Git.guardedArgv {m : Type → Type} [Monad m] (read : Array String → m (Option (Nat × String)))\n  (args : Array String) (fullSubmodules : Bool := false) : m (Option (Array String))</code><span class=\"sep\"></span><div class=\"docstring\"><p>The arguments of <code>git args</code> as a call that IDEiL makes by itself, with the filter drivers of the\nrepository switched off (<code>guardedArgs</code>). IDEiL first reads the drivers with <code>read</code>. This is a runner\nof git with the given arguments in the repository. It gives its exit code and output, or <code>none</code> when\ngit did not run. The result is <code>none</code> in these cases, and then IDEiL must not make a call:</p><ul><li>the read did not run or failed (<code>filtersOf?</code>);</li><li>a driver cannot be switched off.</li></ul><p>This is the one rule for each caller (<code>git</code>, the downloads of the Library).</p></div>",
  "8719":
@@ -3426,7 +3426,7 @@
  "<code>Ideil.UI.Scene.Scene.regions (sc : Ideil.UI.Scene.Scene) (m : Ideil.UI.UiMetrics) (sz : Ideil.UI.Scene.Size) :\n  Array (Ideil.UI.Paint.Box × String)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The region table of a scene at a size.</p></div>",
  "8400": "<code>Ideil.UI.Scene.Size</code>",
  "840":
- "<code>Ideil.Project.Ignore.globName (p s : List Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>*</code> and <code>?</code> glob of one name (see the docstring of the section): the last position can be\nreached after the full name. A pattern without <code>*</code> (most lines of a <code>.gitignore</code>) is compared place\nby place instead (<code>globFixed</code>). A name whose last character the pattern refuses is refused\nimmediately (<code>globLastOk</code>: <code>*.olean</code> and most names).</p></div>",
+ "<code>Ideil.Project.Ignore.globName (p s : List Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the <code>*</code> and <code>?</code> glob <code>p</code> matches the one name <code>s</code> (see the docstring of the section):\nthe last position can be reached after the full name. A pattern without <code>*</code> (most lines of a\n<code>.gitignore</code>) is compared place by place instead (<code>globFixed</code>). A name whose last character the\npattern refuses is refused immediately (<code>globLastOk</code>: <code>*.olean</code> and most names).</p></div>",
  "84":
  "<code>Ideil.Core.Buffer.insertChar (b : Buffer) (c : Char) : Buffer</code><span class=\"sep\"></span><div class=\"docstring\"><p>Inserts the character <code>c</code> at the cursor. <code>c</code> must not be a newline (use <code>insertNewline</code>).</p></div>",
  "8399":
@@ -3516,7 +3516,7 @@
  "8360":
  "<code>Ideil.UI.State.closeWorkspace (s : Ideil.UI.State) : Ideil.UI.State × Array Ideil.UI.Cmd</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>File: Close Folder</code>: no workspace root. The tabs keep their state, and the Welcome tab opens.</p></div>",
  "836":
- "<code>Ideil.Project.Tree.depthFirstLt (a b : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The order of a depth-first walk that visits each folder's entries by name, files and folders\ninterleaved: <code>a/x</code> before <code>a.html</code> before <code>b</code> (component by component). For callers whose answer\nkept that order before they went through <code>walkWith</code>.</p></div>",
+ "<code>Ideil.Project.Tree.depthFirstLt (a b : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>a</code> comes before <code>b</code> in the order of a depth-first walk that visits each folder's\nentries by name, files and folders interleaved: <code>a/x</code> before <code>a.html</code> before <code>b</code> (component by\ncomponent). For callers whose answer kept that order before they went through <code>walkWith</code>.</p></div>",
  "8359":
  "<code>Ideil.UI.State.gitReset (s : Ideil.UI.State) : Ideil.UI.State</code><span class=\"sep\"></span><div class=\"docstring\"><p>Removes the git marks of the old root, and asks for a status of the new root.</p></div>",
  "8358":
@@ -3786,7 +3786,7 @@
  "8237":
  "<code>Ideil.UI.State.dirtyUnder (s : Ideil.UI.State) (p : System.FilePath) : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The names of the tabs of both editor groups that a delete of <code>p</code> closes, and that hold unsaved\nchanges. These are tabs of files at or below <code>p</code>.</p></div>",
  "8236":
- "<code>Ideil.UI.State.pathUnder (under p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>p</code> is <code>under</code>, or is below it.</p></div>",
+ "<code>Ideil.UI.State.pathUnder (under p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>p</code> is <code>under</code>, or is below it.</p></div>",
  "8235":
  "<code>Ideil.UI.State.treeRenamePrompt (s : Ideil.UI.State) (p : System.FilePath) : Ideil.UI.State</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>Rename…</code> of <code>p</code> (the prompt starts with its name).</p></div>",
  "8234":
@@ -4943,7 +4943,7 @@
  "7701":
  "<code>Ideil.UI.State.quitCommand (s : Ideil.UI.State) : Ideil.UI.State × Array Ideil.UI.Cmd</code><span class=\"sep\"></span><div class=\"docstring\"><p>The quit command (<code>Command.quit</code>, the menu, the key). It asks first when <code>quitAsks</code>. Otherwise\nit quits, and keeps the copies of the unsaved buffers when copies are kept.</p></div>",
  "7700":
- "<code>Ideil.UI.State.quitAsks (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A quit asks first. This occurs in these cases:</p><ul><li>a command runs in the terminal panel;</li><li>there are unsaved buffers, and no copies are kept (<code>backupsOn</code> off) or the setting\n<code>askToSaveOnQuit</code> is on;</li><li>the quit will lose the input of the Scratchpad (<code>scratchUnkept</code>: copies are on, but IDEiL cannot\nwrite them).</li></ul></div>",
+ "<code>Ideil.UI.State.quitAsks (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if a quit asks first. This occurs in these cases:</p><ul><li>a command runs in the terminal panel;</li><li>there are unsaved buffers, and no copies are kept (<code>backupsOn</code> off) or the setting\n<code>askToSaveOnQuit</code> is on;</li><li>the quit will lose the input of the Scratchpad (<code>scratchUnkept</code>: copies are on, but IDEiL cannot\nwrite them).</li></ul></div>",
  "770":
  "<code>Ideil.Kernel.Verify.Verdict : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>The result of an export of the constants of a file and of a checker run on them.</p></div>",
  "77": "<code><span class=\"literal string\">\"\"</span> : String</code>",
@@ -4986,7 +4986,7 @@
  "7681":
  "<code>Ideil.UI.State.codeSiteKick (s : Ideil.UI.State) (e : Ideil.Term.Event) (cmds : Array Ideil.UI.Cmd := #[]) :\n  Ideil.UI.State × Array Ideil.UI.Cmd</code><span class=\"sep\"></span><div class=\"docstring\"><p>The update hook:</p><ul><li>A root with a detected blueprint but no site is asked if it is a Verso blueprint. This occurs one\ntime, on a tick, because the blueprint mirror is applied there.</li><li>The end of a Lake build when the generated site is shown asks if the site is stale.</li><li>A save of a file of the project that is not a Lean file, or is one of its Comparator challenges,\nalso asks. These are the sources of the informal statements and of the headline\n(<code>savesStatementsSource</code>). This uses the same debounce as the rebuild on save of a Verso blueprint\n(<code>BpAuto.debounceMs</code>).</li><li>A generation that waits for another generation is asked again (<code>codeSiteRetryMs</code>).</li></ul></div>",
  "7680":
- "<code>Ideil.UI.State.savesStatementsSource (s : Ideil.UI.State) (cmds : Array Ideil.UI.Cmd) (root : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The commands <code>cmds</code> of the reducer save one of these files of the project at <code>root</code>:</p><ul><li>a file that is not a Lean file (a Lean edit counts after it is built), for example a leanblueprint\nTeX file or a README;</li><li>the Comparator challenges of the project (<code>CodeSiteView.challengeSrcs</code>). No build of the default\ntargets rebuilds them, and the headlines show their statements and verdicts.</li></ul></div>",
+ "<code>Ideil.UI.State.savesStatementsSource (s : Ideil.UI.State) (cmds : Array Ideil.UI.Cmd) (root : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the commands <code>cmds</code> of the reducer save one of these files of the project at <code>root</code>:</p><ul><li>a file that is not a Lean file (a Lean edit counts after it is built), for example a leanblueprint\nTeX file or a README;</li><li>the Comparator challenges of the project (<code>CodeSiteView.challengeSrcs</code>). No build of the default\ntargets rebuilds them, and the headlines show their statements and verdicts.</li></ul></div>",
  "768":
  "<code><span class=\"literal string\">\"con-leche: invalid: type mismatch \"</span> : String</code>",
  "7679":
@@ -5346,9 +5346,9 @@
  "7513":
  "<code>Ideil.UI.State.abbrevFresh (s : Ideil.UI.State) (k : Ideil.Term.Key) : Ideil.UI.State × Array Ideil.UI.Cmd</code><span class=\"sep\"></span><div class=\"docstring\"><p>A key with no pending abbreviation is handled normally. A typed <code>\\</code> then starts an abbreviation.</p></div>",
  "7512":
- "<code>Ideil.UI.State.typingTex (s : Ideil.UI.State) (p : Ideil.Core.Pos) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The backslash typed at <code>p</code> is TeX (<code>texAt</code>).</p></div>",
+ "<code>Ideil.UI.State.typingTex (s : Ideil.UI.State) (p : Ideil.Core.Pos) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the backslash typed at <code>p</code> is TeX (<code>texAt</code>).</p></div>",
  "7511":
- "<code>Ideil.UI.State.texAt (s : Ideil.UI.State) (p : Ideil.Core.Pos) (typed : String := \"\\\\\") : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>With the math preview on, <code>typed</code> inserted at <code>p</code> goes inside a formula. <code>s</code> has the text before\nthe key. A backslash typed there is TeX, not an abbreviation.</p><p>A formula (<code>MathScan.inMathAt</code>) is a span of the line, or an opener of any delimiter that is not yet\nclosed. This includes the inner lines of an open display block. Formulas are found in comments,\ndocstrings, module docs, Markdown and Verso text.</p><p>The scanner states come from the caches, which this function brings up to date. Thus keys faster\nthan frames see the current text.</p></div>",
+ "<code>Ideil.UI.State.texAt (s : Ideil.UI.State) (p : Ideil.Core.Pos) (typed : String := \"\\\\\") : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the math preview is on and <code>typed</code>, inserted at <code>p</code>, goes inside a formula. <code>s</code> has the\ntext before the key. A backslash typed there is TeX, not an abbreviation.</p><p>A formula (<code>MathScan.inMathAt</code>) is a span of the line, or an opener of any delimiter that is not yet\nclosed. This includes the inner lines of an open display block. Formulas are found in comments,\ndocstrings, module docs, Markdown and Verso text.</p><p>The scanner states come from the caches, which this function brings up to date. Thus keys faster\nthan frames see the current text.</p></div>",
  "7510": "<code>Option Ideil.Edit.Abbrev.Pending</code>",
  "751":
  "<code>Ideil.Kernel.Verify.judgedConstants (env : Lean.Environment) : Array Lean.Name</code><span class=\"sep\"></span><div class=\"docstring\"><p>The file's own constants the re-check judges: <code>localConstants</code> without the ones it leaves\nout (<code>notJudged</code>).</p></div>",
@@ -5409,7 +5409,7 @@
  "7484":
  "<code>Ideil.UI.State.binaryMessage (d : Ideil.Core.Document) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The status message for a file that is not UTF-8 text, and thus does not open (<code>isBinaryLoad</code>).</p></div>",
  "7483":
- "<code>Ideil.UI.State.isBinaryLoad (d : Ideil.Core.Document) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>Document.load</code> did not decode the file as UTF-8.</p></div>",
+ "<code>Ideil.UI.State.isBinaryLoad (d : Ideil.Core.Document) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>Document.load</code> did not decode the file as UTF-8.</p></div>",
  "7482":
  "<code>Ideil.UI.State.prevTab (s : Ideil.UI.State) : Ideil.UI.State × Array Ideil.UI.Cmd</code><span class=\"sep\"></span><div class=\"docstring\"><p>The previous tab, before the first tab the last (<code>switchTab</code>).</p></div>",
  "7481":
@@ -6876,7 +6876,7 @@
  "680":
  "<code>Ideil.UI.DocVerdict.confirmsStatuses (v : Ideil.UI.DocVerdict) (run? : Option Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if declaration statuses asked for in engine run <code>run?</code> are the word of an engine that\nconfirmed the current visit of the tab. The run of that confirmation is known, and the statuses are\nof it or of a later run of the same visit. The run is <code>confirmed</code>. Some verdicts have the engine\nitem <code>ready</code> and name no run (one made by hand, as the sample of the Color Theme tab). Such a\nverdict is confirmed in the run of that item. These statuses are not confirmed:</p><ul><li>statuses of an earlier visit;</li><li>statuses of a run before a restart;</li><li>statuses of an engine that confirmed nothing after the tab was shown.</li></ul></div>",
  "68":
- "<code>Ideil.Core.isIdentChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A character that can be part of a Lean identifier (ASCII letters, digits, <code>_ ' ! ?</code>, Greek\nletters other than <code>λ Π Σ</code>, sub/superscripts, letter-like symbols).</p></div>",
+ "<code>Ideil.Core.isIdentChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> can be part of a Lean identifier (ASCII letters, digits, <code>_ ' ! ?</code>, Greek\nletters other than <code>λ Π Σ</code>, sub/superscripts, letter-like symbols).</p></div>",
  "6799":
  "<code>Option Ideil.UI.PxRect</code><span class=\"sep\"></span><div class=\"docstring\"><p>The <code>Go to Definition</code> status row.</p></div>",
  "6798":
@@ -7087,7 +7087,7 @@
  "670":
  "<code>Ideil.Project.settingsScan (root : System.FilePath) : IO (Array Ideil.Project.SettingsFile)</code><span class=\"sep\"></span><div class=\"docstring\"><p><strong>The settings of the workspace at <code>root</code></strong>: the files that decide what Lake gives a file of the\nproject. They are the <code>watchedFiles</code> of the folder of the workspace itself. They are also those of\nthe folder of each package that Lake has on local disk for it. These packages are the following:</p><ul><li>each package of the <code>lake-manifest.json</code> of the root. This is the <code>dir</code> of a path package, or\nthe clone of a Git package under the packages directory, <code>.lake/packages</code>;</li><li>each folder that a lakefile names in a <code>require</code> by path (<code>lakefilePathRequires</code>), followed\nthrough the lakefiles of those packages. Thus a dependency of a dependency counts, with or without\na manifest.</li></ul><p>IDEiL examines each file one time: its stamp, and a hash of its text. The scan is bounded:\n<code>settingsPackageCap</code> folders, <code>settingsTextCap</code> bytes of a file, and <code>settingsBytesCap</code> bytes in\ntotal. Each file is read with the bounded control-file reader (<code>Ideil.Rt.IO.readControlText</code>:\nnever a FIFO or a link). Lake does not run, and nothing is downloaded. A package that is not on\ndisk has four missing files.</p></div>",
  "67":
- "<code>Ideil.Core.Buffer.isWordChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Identifier characters for word motions: Unicode letters, digits, <code>_</code>, <code>'</code>, <code>!</code>, <code>?</code>.</p></div>",
+ "<code>Ideil.Core.Buffer.isWordChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is an identifier character for word motions: an ASCII letter or digit, <code>_</code>, <code>'</code>,\n<code>!</code>, <code>?</code>, or a character above ASCII that is not white space and not one of\n<code>→←↔∀∃λ·×∘≤≥≠⟨⟩⊢∧∨¬</code>.</p></div>",
  "6699":
  "<code>Ideil.UI.PxDialog.margin : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The room that the box keeps from the top and bottom edges of the window, in points.</p></div>",
  "6698":
@@ -7724,7 +7724,7 @@
  "<code>Ideil.UI.Paint.sideChannels : Array (Ideil.UI.ThemeSlot × Ideil.UI.Paint.Channel)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The tested channels, in a fixed order (<code>variant</code>'s first index).</p></div>",
  "6402": "<code>Ideil.UI.Paint.SideSite</code>",
  "6401":
- "<code>Ideil.UI.Paint.SideSite.answer (s : Ideil.UI.Paint.SideSite) (c : Ideil.Term.Color) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>What the test of a site answers for color <code>c</code>.</p></div>",
+ "<code>Ideil.UI.Paint.SideSite.answer (s : Ideil.UI.Paint.SideSite) (c : Ideil.Term.Color) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the test of the site <code>s</code> reads the color <code>c</code> as light.</p></div>",
  "6400": "<code>Ideil.UI.Paint.SideTest</code>",
  "640":
  "<code>Ideil.Engine.Engine.memoryMb (self : Ideil.Engine.Engine) : IO (Option Nat)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The resident memory (MB) of the process in which this engine runs its document, as last\nsampled. (The watchdog of the supervised engine samples its worker every few seconds.) The result\nis <code>none</code> before the first sample. It is also <code>none</code> for the engines without their own process. It\ndoes not block, because it only reads state.</p></div>",
@@ -14008,7 +14008,7 @@
  "3425":
  "<code>Ideil.Edit.Indent.indentAfter (line : String) (left : String.Slice) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The indent of a new line that is split from <code>line</code> after its part <code>left</code>. It is the indent of\nthe line, plus one unit when <code>left</code> opens a block.</p></div>",
  "3424":
- "<code>Ideil.Edit.Indent.opensBlock (l : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>sliceOpensBlock</code> on the whole of <code>l</code>.</p></div>",
+ "<code>Ideil.Edit.Indent.opensBlock (l : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>sliceOpensBlock</code> holds for the whole of <code>l</code>.</p></div>",
  "3423":
  "<code>String.Slice : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>A region or slice of some underlying string.</p><p>A slice consists of a string together with the start and end byte positions of a region of\ninterest. Actually extracting a substring requires copying and memory allocation, while many\nslices of the same underlying string may exist with very little overhead. While this could be\nachieved by tracking the bounds by hand, the slice API is much more convenient.</p><p><code>String.Slice</code> bundles proofs to ensure that the start and end positions always delineate a valid\nstring. For this reason, it should be preferred over <code>Substring.Raw</code>.</p></div>",
  "3422": "<code>String.Slice</code>",
@@ -14019,7 +14019,7 @@
  "342":
  "<code>Ideil.Lang.MarkdownLex.inlines (s : String) : Array Ideil.Lang.MarkdownLex.Inline</code><span class=\"sep\"></span><div class=\"docstring\"><p>The inline Markdown of <code>s</code> as values (shared with the preview renderer).</p></div>",
  "3419":
- "<code>Ideil.Edit.Indent.identChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A character that can continue an identifier (so <code>standby</code> does not end with <code>by</code>).</p></div>",
+ "<code>Ideil.Edit.Indent.identChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> can continue an identifier (so <code>standby</code> does not end with <code>by</code>).</p></div>",
  "3418":
  "<code>Ideil.Edit.Indent.openers : List String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The tokens after which the next line gets one more unit of indent.</p></div>",
  "3417":
@@ -14074,14 +14074,14 @@
  "3394": "<code><span class=\"literal string\">\"--\"</span> : String</code>",
  "3393": "<code>optParam String \"--\"</code>",
  "3392":
- "<code>Ideil.Edit.Comment.isCommented (l : String) (pfx : String := \"--\") : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The line starts with the comment prefix <code>pfx</code> (<code>--</code>, <code>#</code>: <code>Lang.commentPrefix</code>) after its\nindent.</p></div>",
+ "<code>Ideil.Edit.Comment.isCommented (l : String) (pfx : String := \"--\") : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the line <code>l</code> starts with the comment prefix <code>pfx</code> (<code>--</code>, <code>#</code>: <code>Lang.commentPrefix</code>)\nafter its indent.</p></div>",
  "3391": "<code>Nat → Ideil.Lang.Lex.State</code>",
  "3390":
  "<code>Ideil.Edit.Brackets.isCode (sp : Array Ideil.Lang.Lex.Span) (col : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if column <code>col</code> of a line with spans <code>sp</code> is code (not a comment, a string or a char).</p></div>",
  "339":
  "<code><span class=\"literal string\">\"symbol\"</span> : String</code>",
  "3389":
- "<code>Ideil.Edit.Brackets.inert : Ideil.Lang.Lex.Kind → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The lexer kinds whose brackets do not count.</p></div>",
+ "<code>Ideil.Edit.Brackets.inert : Ideil.Lang.Lex.Kind → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the brackets of a token of this lexer kind do not count: comments, doc comments,\nstrings and characters.</p></div>",
  "3388":
  "<code>Ideil.Edit.Brackets.classify (c : Char) : Option (Char × Char × Bool)</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>(open, close, isOpen)</code> when <code>c</code> is a bracket.</p></div>",
  "3387":
@@ -14761,7 +14761,7 @@
  "3066":
  "<code>Ideil.Term.Input.skipString : Bool → List UInt8 → List UInt8 ⊕ Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Skips the body of a string control sequence. <code>bs</code> is what follows the bytes that were already\nskipped (<code>esc</code>: the last of those was an <code>ESC</code>). The result is one of these:</p><ul><li><code>.inl rest</code>: the input after its terminator (BEL, CAN, SUB, or ST, <code>ESC \\</code>, which can be split\nacross reads);</li><li><code>.inr esc'</code>: the input ended first (<code>esc'</code>: it ends with an <code>ESC</code>).</li></ul><p>The function keeps nothing.</p></div>",
  "3065":
- "<code>Ideil.Term.Input.isStringIntro (b : UInt8) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The second byte of a string control sequence's introducer (after <code>ESC</code>): <code>]</code> (OSC), <code>P</code>\n(DCS), <code>X</code> (SOS), <code>^</code> (PM) or <code>_</code> (APC).</p></div>",
+ "<code>Ideil.Term.Input.isStringIntro (b : UInt8) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>b</code> is the second byte of a string control sequence's introducer (after <code>ESC</code>): <code>]</code>\n(OSC), <code>P</code> (DCS), <code>X</code> (SOS), <code>^</code> (PM) or <code>_</code> (APC).</p></div>",
  "3064":
  "<code>Ideil.Term.Input.endsString (b : UInt8) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>b</code> ends a string control sequence by itself: BEL, CAN or SUB.</p></div>",
  "3063":
@@ -14857,7 +14857,7 @@
  "3020":
  "<code>Ideil.Term.MouseKind.wheelRight : Ideil.Term.MouseKind</code><span class=\"sep\"></span><div class=\"docstring\"><p>The horizontal wheel, right (terminal: SGR button 67).</p></div>",
  "302":
- "<code>Ideil.Lang.Lang.isProjectConfig (p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The project files of Lake. When you save one of them, the search path of the engine changes.</p></div>",
+ "<code>Ideil.Lang.Lang.isProjectConfig (p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>p</code> is a project file of Lake (<code>lakefile.lean</code>, <code>lakefile.toml</code>, <code>lake-manifest.json</code>,\n<code>lean-toolchain</code>). When you save one of them, the search path of the engine changes.</p></div>",
  "3019":
  "<code>Ideil.Term.MouseKind.wheelLeft : Ideil.Term.MouseKind</code><span class=\"sep\"></span><div class=\"docstring\"><p>The horizontal wheel, to the left. In the GUI, this is the x-offset of GLFW. In the terminal,\nit is SGR button 66.</p></div>",
  "3018":
@@ -15079,12 +15079,12 @@
  "2911":
  "<code>Ideil.Term.Ansi.Caps.c256 : Ideil.Term.Ansi.Caps</code><span class=\"sep\"></span><div class=\"docstring\"><p>A terminal with the xterm 256 palette but no 24-bit color.</p></div>",
  "2910":
- "<code>Ideil.Term.Ansi.Caps.has256 (c : Ideil.Term.Ansi.Caps) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>At least the xterm 256 palette.</p></div>",
+ "<code>Ideil.Term.Ansi.Caps.has256 (c : Ideil.Term.Ansi.Caps) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the terminal shows at least the xterm 256 palette.</p></div>",
  "291":
  "<code>Ideil.Edit.Diff.diffLines (a b : Array String) (cap : Nat := 4000000) : Array DiffRow</code><span class=\"sep\"></span><div class=\"docstring\"><p>The side-by-side rows of <code>a</code> (left) against <code>b</code> (right). <code>diffWith</code> also tells if the alignment\nchanged to the alignment by position.</p></div>",
  "2909": "<code>Ideil.Term.Ansi.Caps</code>",
  "2908":
- "<code>Ideil.Term.Ansi.Caps.full (c : Ideil.Term.Ansi.Caps) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>24-bit color.</p></div>",
+ "<code>Ideil.Term.Ansi.Caps.full (c : Ideil.Term.Ansi.Caps) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the terminal shows 24-bit color.</p></div>",
  "2907":
  "<code>Ideil.Term.Ansi.osc52 (text : String) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>OSC 52: puts <code>text</code> on the system clipboard (in terminals that permit it).</p></div>",
  "2906":
@@ -15193,7 +15193,7 @@
  "2858":
  "<code>Ideil.Lang.ScanUtil.findSeq (cs : Array Char) (i : Nat) (pat : String) : Option Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>First column <code>≥ i</code> where <code>pat</code> occurs.</p></div>",
  "2857":
- "<code>Ideil.Lang.ScanUtil.isAsciiIdRest (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>ASCII identifier characters (letters, digits, <code>_</code>). This is the rule of the non-Lean scanners.\nThe Lean rule is <code>Lex.isIdRest</code> (see <code>Ideil/Core/Ident.lean</code>).</p></div>",
+ "<code>Ideil.Lang.ScanUtil.isAsciiIdRest (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is an ASCII identifier character (letter, digit, <code>_</code>). This is the rule of the\nnon-Lean scanners. The Lean rule is <code>Lex.isIdRest</code> (see <code>Ideil/Core/Ident.lean</code>).</p></div>",
  "2856":
  "<code>Ideil.Lang.ScanUtil.isIdStart (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> can start an identifier in the non-Lean scanners: it is an ASCII letter or <code>_</code>.</p></div>",
  "2855":
@@ -15291,7 +15291,7 @@
  "2806": "<code>Ideil.Lang.Scan.LineState</code>",
  "2805": "<code>Ideil.Lang.MathScan.DocLang</code>",
  "2804":
- "<code>Ideil.Lang.MathScan.isDocLine (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The <code>#doc (…) \"…\" =&gt;</code> line that starts Verso text.</p></div>",
+ "<code>Ideil.Lang.MathScan.isDocLine (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>line</code> is the <code>#doc (…) \"…\" =&gt;</code> line that starts Verso text.</p></div>",
  "2803":
  "<code>Ideil.Lang.MathScan.scanRegion (cs : Array Char) (ln a b : Nat) (r : Ideil.Lang.MathScan.Rules)\n  (open? : Option Ideil.Lang.MathScan.OpenBlock) :\n  Array Ideil.Lang.MathScan.MathSpan × Option Ideil.Lang.MathScan.OpenBlock</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>scanRegionT</code> without the flag for typed text.</p></div>",
  "2802": "<code>Option Ideil.Lang.MathScan.OpenBlock</code>",
@@ -15435,7 +15435,7 @@
  "2736":
  "<code>Ideil.Lang.MarkdownLex.linkAt? (cl : Ideil.Lang.MarkdownLex.Closers) (i : Nat) : Option (Nat × Nat)</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>[ … ]( … )</code> that starts at <code>i</code> (the <code>[</code>). The result is the <code>]</code> column and the <code>)</code> column.</p></div>",
  "2735":
- "<code>Ideil.Lang.MarkdownLex.isAutolink (t : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>CommonMark autolink text: <code>scheme:rest</code> (a scheme of 2+ letters, digits, <code>+.-</code>,\nno spaces or <code>&lt;</code>) or an e-mail address <code>a@b.c</code>.</p></div>",
+ "<code>Ideil.Lang.MarkdownLex.isAutolink (t : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>t</code> is CommonMark autolink text: <code>scheme:rest</code> (a scheme of 2+ letters, digits, <code>+.-</code>,\nno spaces or <code>&lt;</code>) or an e-mail address <code>a@b.c</code>.</p></div>",
  "2734":
  "<div class=\"docstring\"><p><code>(tacs)</code> executes a list of tactics in sequence, without requiring that\nthe goal be closed at the end like <code>· tacs</code>. Like <code>by</code> itself, the tactics\ncan be either separated by newlines or <code>;</code>.</p></div>",
  "2733":
@@ -15511,11 +15511,11 @@
  "2699":
  "<code>Ideil.Lang.Lex.sorryWords : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The words highlighted as <code>Kind.sorry</code>.</p></div>",
  "2698":
- "<code>Ideil.Lang.Lex.isSubScriptAlnum (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A subscript digit or one of the subscript letters Lean accepts in identifiers.</p></div>",
+ "<code>Ideil.Lang.Lex.isSubScriptAlnum (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is a subscript digit or one of the subscript letters Lean accepts in identifiers.</p></div>",
  "2697":
- "<code>Ideil.Lang.Lex.isNumericSubscript (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A subscript digit <code>₀</code>–<code>₉</code>.</p></div>",
+ "<code>Ideil.Lang.Lex.isNumericSubscript (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is a subscript digit <code>₀</code>–<code>₉</code>.</p></div>",
  "2696":
- "<code>Ideil.Lang.Lex.isLetterLike (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The <code>isLetterLike</code> of Lean. It is true for Greek (but not <code>λ</code>, <code>Π</code>, <code>Σ</code>), Coptic, polytonic\nGreek and letter-like symbols. It is also true for script and double-struck letters, and the Latin-1\nand Latin Extended-A letters.</p></div>",
+ "<code>Ideil.Lang.Lex.isLetterLike (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is letter-like, as the <code>isLetterLike</code> of Lean says. It is true for Greek (but not\n<code>λ</code>, <code>Π</code>, <code>Σ</code>), Coptic, polytonic Greek and letter-like symbols. It is also true for script and\ndouble-struck letters, and the Latin-1 and Latin Extended-A letters.</p></div>",
  "2695":
  "<code>Ideil.Lang.Lex.SemKind</code><span class=\"sep\"></span><div class=\"docstring\"><p>The token's kind.</p></div>",
  "2694":
@@ -15680,7 +15680,7 @@
  "2617":
  "<code>Ideil.Lang.Chars.insertAfter {α : Type} (starts : Array α) (ln k : Nat) (fill : α) : Array α</code><span class=\"sep\"></span><div class=\"docstring\"><p>A cache with one entry for each line, after <code>k</code> lines were inserted after line <code>ln</code>. <code>starts[i]</code>\nis the state that line <code>i</code> starts in. The new entries are <code>fill</code>.</p></div>",
  "2616":
- "<code>Ideil.Lang.Chars.matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>pat</code> occurs at column <code>i</code>.</p></div>",
+ "<code>Ideil.Lang.Chars.matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>pat</code> occurs at column <code>i</code> of <code>cs</code>.</p></div>",
  "2615":
  "<code>Ideil.Lang.Chars.skipWs (cs : Array Char) (i : Nat) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>First non-blank column at or after <code>i</code>.</p></div>",
  "2614":
@@ -15688,7 +15688,7 @@
  "2613":
  "<code>Ideil.Lang.Chars.chars (s : String) : Array Char</code><span class=\"sep\"></span><div class=\"docstring\"><p>The characters of <code>s</code>.</p></div>",
  "2612":
- "<code>Ideil.Lang.Chars.isWs (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Blank inside a line: space, tab, carriage return.</p></div>",
+ "<code>Ideil.Lang.Chars.isWs (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is blank inside a line: space, tab, carriage return.</p></div>",
  "2611":
  "<code>Ideil.Lang.Chars.at? (cs : Array Char) (j : Nat) : Char</code><span class=\"sep\"></span><div class=\"docstring\"><p>The character at <code>j</code>, <code>'\\x00'</code> past the end.</p></div>",
  "2610":
@@ -15879,7 +15879,7 @@
  "2520":
  "<code>IdeilManual.isBlank : SubVerso.Highlighting.Highlighted → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if a leaf is text that contains only white space.</p></div>",
  "252":
- "<code>Ideil.Edit.Abbrev.Pending.valid (b : Ideil.Core.Buffer) (p : Ideil.Edit.Abbrev.Pending) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The pending state still agrees with the buffer. That is, there is a <code>\\</code> at <code>start</code>, and the\ncursor is at the end of the pending range. The caller drops the pending state when this check fails\n(for example, after an edit that the engine made).</p></div>",
+ "<code>Ideil.Edit.Abbrev.Pending.valid (b : Ideil.Core.Buffer) (p : Ideil.Edit.Abbrev.Pending) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the pending state <code>p</code> still agrees with the buffer <code>b</code>. That is, there is a <code>\\</code> at\n<code>start</code>, and the cursor is at the end of the pending range. The caller drops the pending state when\nthis check fails (for example, after an edit that the engine made).</p></div>",
  "2519":
  "<code>Ideil.Core.SaveStep.writes : Ideil.Core.SaveStep → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the step writes something.</p></div>",
  "2518":
@@ -15943,9 +15943,9 @@
  "<code>Ideil.Core.Regex.classHas (items : Array Ideil.Core.Regex.ClassItem) (neg cs : Bool) (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the class <code>items</code> (negated when <code>neg</code>) contains <code>c</code>. The test is case-insensitive unless\n<code>cs</code> is true.</p></div>",
  "2488": "<code>Array Char</code>",
  "2487":
- "<code>Ideil.Core.Regex.isSpace (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>\\s</code>: JavaScript's white space.</p></div>",
+ "<code>Ideil.Core.Regex.isSpace (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> matches <code>\\s</code>: JavaScript's white space.</p></div>",
  "2486":
- "<code>Ideil.Core.Regex.isWord (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>\\w</code>.</p></div>",
+ "<code>Ideil.Core.Regex.isWord (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> matches <code>\\w</code>.</p></div>",
  "2485":
  "<code>Array (Option String)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The text of each group. Index 0 is the whole match.</p></div>",
  "2484":
@@ -16025,7 +16025,7 @@
  "2446":
  "<code>Ideil.Core.Regex.Assert.edgeR : Ideil.Core.Regex.Assert</code><span class=\"sep\"></span><div class=\"docstring\"><p>Whole word, the match's end (<code>wordEdgeR</code>).</p></div>",
  "2445":
- "<code>Ideil.Core.Regex.wordEdgeL (cs : Array Char) (i : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Whole word, left edge at column <code>i</code> of <code>cs</code>. This is the start of the line, a character before\nit that is not an identifier character, or a match that starts with one.</p></div>",
+ "<code>Ideil.Core.Regex.wordEdgeL (cs : Array Char) (i : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if column <code>i</code> of <code>cs</code> is the left edge of a whole word. That is the start of the line, a\ncharacter before it that is not an identifier character, or a match that starts with one.</p></div>",
  "2444":
  "<code>Ideil.Core.Regex.Assert.edgeL : Ideil.Core.Regex.Assert</code><span class=\"sep\"></span><div class=\"docstring\"><p>Whole word, the match's start (<code>wordEdgeL</code>).</p></div>",
  "2443":
@@ -16165,7 +16165,7 @@
  "<code>Ideil.Core.KeyValue.render (ls : Array String) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The file's text: the lines joined by <code>\\n</code>, newline-terminated.</p></div>",
  "2377": "<code>optParam Bool true</code>",
  "2376":
- "<code>Ideil.Core.KeyValue.isSkipped (l : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A line that carries no setting: blank, or a <code>#</code> comment (<code>l</code> already trimmed).</p></div>",
+ "<code>Ideil.Core.KeyValue.isSkipped (l : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the line <code>l</code> carries no setting: it is blank, or a <code>#</code> comment (<code>l</code> already trimmed).</p></div>",
  "2375":
  "<code>Ideil.Core.KeyValue.dropBom (ls : Array String) : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The lines with a UTF-8 byte-order mark dropped from the first one.</p></div>",
  "2374":
@@ -16174,7 +16174,7 @@
  "2372":
  "<code>Ideil.Core.JsonDepth.refusal : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The one message for a JSON text refused by <code>depthWithin</code>.</p></div>",
  "2371":
- "<code>Ideil.Core.JsonDepth.textWithin (s : String) (limit : Nat := Ideil.Core.JsonDepth.maxDepth) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>depthWithin</code> of the text <code>s</code>.</p></div>",
+ "<code>Ideil.Core.JsonDepth.textWithin (s : String) (limit : Nat := Ideil.Core.JsonDepth.maxDepth) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>depthWithin</code> accepts the text <code>s</code>.</p></div>",
  "2370": "<code>optParam Nat Ideil.Core.JsonDepth.maxDepth</code>",
  "237":
  "<code><span class=\"literal string\">\"replace by α\"</span> : String</code>",
@@ -16667,7 +16667,7 @@
  "2133":
  "<code>Ideil.UI.WebSource.of (url : String) (docs? : Option String) (books sites : List String) : Ideil.UI.WebSource</code><span class=\"sep\"></span><div class=\"docstring\"><p>Where page <code>url</code> comes from:</p><ul><li>on the base <code>docs?</code> of the documentation server, a book of <code>books</code>, or another own page of IDEiL.\n<code>books</code> are the bundled books that it serves, by their path below the base.</li><li>on one of the bases <code>sites</code> of the other servers, an own page of IDEiL;</li><li>anything else, elsewhere.</li></ul></div>",
  "2132":
- "<code>Ideil.UI.State.webSlim (s : Ideil.UI.State) (w : Ideil.UI.WebTab) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Web tab <code>w</code> shows the slim row (Back, Forward, Reload, and Lean at the right, with no address\nand no breadcrumbs). This is true when its page is loaded and is on one of the sites of IDEiL\nitself:</p><ul><li>the documentation server with the manual and the bundled books;</li><li>the server of the blueprint or of a generated site (<code>WebSource.of</code>);</li><li>the site that the tab was opened on.</li></ul><p>An external page, and a page that failed to load, keep the full row with the address. Thus the user\nalways sees where an outside page is.</p></div>",
+ "<code>Ideil.UI.State.webSlim (s : Ideil.UI.State) (w : Ideil.UI.WebTab) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the web tab <code>w</code> shows the slim row (Back, Forward, Reload, and Lean at the right, with\nno address and no breadcrumbs). This is true when its page is loaded and is on one of the sites of\nIDEiL itself:</p><ul><li>the documentation server with the manual and the bundled books;</li><li>the server of the blueprint or of a generated site (<code>WebSource.of</code>);</li><li>the site that the tab was opened on.</li></ul><p>An external page, and a page that failed to load, keep the full row with the address. Thus the user\nalways sees where an outside page is.</p></div>",
  "2131":
  "<code>Ideil.UI.WebSync : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>What the GUI shell last told the native web views (<code>IdeilGui.WebSync</code>).</p></div>",
  "2130":
@@ -16990,7 +16990,7 @@
  "1981":
  "<code>Ideil.UI.TexMath.maskClipPx : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>A mask of more device pixels than this, which is not fully inside what is shown of it, is cut to\nwhat is shown (<code>fitShown</code>). Smaller masks stay whole, so that a scroll does not fill them again.</p></div>",
  "1980":
- "<code>Ideil.UI.State.mathTooTall (s : Ideil.UI.State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>An inline formula <code>h</code> points high that must shrink below 70 % to fit its row on a 1× screen. It\nis fitted into the row and a quarter row above and below (<code>texEmFor</code>). On a 1× screen, such a\nformula is too small to read (a fraction is 6 pixels high), so the span keeps the Unicode\napproximation. At 2×, the shrunk formula stays readable and is drawn.</p></div>",
+ "<code>Ideil.UI.State.mathTooTall (s : Ideil.UI.State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if an inline formula <code>h</code> points high must shrink below 70 % to fit its row on a 1× screen.\nIt is fitted into the row and a quarter row above and below (<code>texEmFor</code>). On a 1× screen, such a\nformula is too small to read (a fraction is 6 pixels high), so the span keeps the Unicode\napproximation. At 2×, the shrunk formula stays readable and is drawn.</p></div>",
  "198":
  "<code>Ideil.Core.Regex.Inst : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>A VM instruction.</p></div>",
  "1979":
@@ -17442,7 +17442,7 @@
  "1774":
  "<code>Ideil.Project.ThemeFile.saveHome (sp : Ideil.UI.ThemeSpec) (r? : Option Ideil.UI.ThemeRecipe := none) :\n  IO (Bool × String)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The Save of the theme designer: <code>sp</code> with the recipe of the designer (<code>saveRecipe</code>), or, without\none, exactly <code>save</code> (the file of <code>path</code>). With <code>IDEIL_THEME=off</code>, or when <code>disabled</code> is set, nothing\nis written. The answer is then <code>(false, \"\")</code>, which the hint row reports as \"Theme not saved (no\ntheme file …)\".</p></div>",
  "1773":
- "<code>Ideil.Project.ThemeFile.hostileChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A character that a <code>#@</code> line must not hold. This is a control character (C0, DEL, C1). It is\nalso a character that each name shows with a mark (<code>Ideil.Core.Invisible.isFlagged</code>). These are the\nbidirectional controls and the characters that show as nothing or a blank, which include the line\nand paragraph separators.</p></div>",
+ "<code>Ideil.Project.ThemeFile.hostileChar (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is a character that a <code>#@</code> line must not hold. This is a control character\n(C0, DEL, C1). It is also a character that each name shows with a mark\n(<code>Ideil.Core.Invisible.isFlagged</code>). These are the bidirectional controls and the characters that\nshow as nothing or a blank, which include the line and paragraph separators.</p></div>",
  "1772":
  "<code>Ideil.Project.ThemeFile.Contents.bothEdited (self : Ideil.Project.ThemeFile.Contents) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if both the slot lines and the recipe lines were edited by hand: the slot lines won.</p></div>",
  "1771":
@@ -19592,7 +19592,7 @@
  "1630":
  "<code>Ideil.UI.State.surfaceOwner (s : Ideil.UI.State) (sf : Ideil.UI.Wheel.Surface) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>What surface <code>sf</code> shows, for an ease over it: the document of an editor group or of the\ninfoview, or the tab of the panel. The value is <code>\"\"</code> for the other surfaces. A run over one of them\nends when the reducer no longer sends its point to it.</p></div>",
  "163":
- "<code>Ideil.Core.CaseFold.foldsLowercase (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The fold changes <code>c</code> although <code>c</code> is a lowercase letter. These letters have the <code>Lowercase</code>\nproperty of Unicode. Examples are <code>ς</code>, <code>ſ</code>, <code>ϐ</code>, <code>ϑ</code>, <code>ϕ</code>, <code>ϖ</code>, <code>ϰ</code>, <code>ϱ</code>, <code>ϵ</code>, <code>µ</code> and the small\nCherokee letters. The function does a linear scan of some ranges, without allocation. ASCII takes a\nfast path.</p></div>",
+ "<code>Ideil.Core.CaseFold.foldsLowercase (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the fold changes <code>c</code> although <code>c</code> is a lowercase letter. These letters have the\n<code>Lowercase</code> property of Unicode. Examples are <code>ς</code>, <code>ſ</code>, <code>ϐ</code>, <code>ϑ</code>, <code>ϕ</code>, <code>ϖ</code>, <code>ϰ</code>, <code>ϱ</code>, <code>ϵ</code>, <code>µ</code> and\nthe small Cherokee letters. The function does a linear scan of some ranges, without allocation.\nASCII takes a fast path.</p></div>",
  "16299":
  "<code>IdeilProofs.Core.LineDiff.of_valid (old new : Array String) :\n  IdeilProofs.Core.LineDiff.Valid (Ideil.Core.LineDiff.of old new) old new</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>LineDiff.of old new</code> describes the change from <code>old</code> to <code>new</code>.</p></div>",
  "16298":
@@ -19804,7 +19804,7 @@
  "1620":
  "<code>IdeilGui.pxEvents (st : Ideil.UI.State) (ms : Array Ideil.Term.Mouse) : Ideil.UI.State × Array Ideil.Term.Mouse</code><span class=\"sep\"></span><div class=\"docstring\"><p>The pointer events that the GUI shell handles in points, taken from the events, and their effect\non the state. These are the scrollbar thumb of the tab strip, and the sliders over a popup, a page\nor a section. They are also the twisties of the search tree, the scroll range of the hover, and the\nclose buttons of the toasts.</p></div>",
  "162":
- "<code>Ideil.Core.isCapital (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A capital as smart case counts it. That is a character that <code>foldCase</code> changes and that is not a\nlowercase letter. <code>CaseFold.foldsLowercase</code> holds the lowercase letters that the fold changes.\nExamples are final sigma <code>ς</code>, long s <code>ſ</code>, the Greek symbol variants <code>ϐ</code>, <code>ϑ</code>, <code>ϕ</code>, … and the small\nCherokee letters. They fold to a different lowercase letter or to a capital.</p><p>Thus, a query of lowercase letters is always case-insensitive, as the smart case of ripgrep does\n(Find in Files of VS Code). A character without a fold (the mathematical alphabets <code>𝔸</code>, <code>ℝ</code>, <code>İ</code>,\n<code>ı</code>, <code>ß</code>) has no case here. It never makes a query case-sensitive, and it is always matched exactly.</p></div>",
+ "<code>Ideil.Core.isCapital (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is a capital as smart case counts it. That is a character that <code>foldCase</code> changes\nand that is not a lowercase letter. <code>CaseFold.foldsLowercase</code> holds the lowercase letters that the\nfold changes. Examples are final sigma <code>ς</code>, long s <code>ſ</code>, the Greek symbol variants <code>ϐ</code>, <code>ϑ</code>, <code>ϕ</code>, …\nand the small Cherokee letters. They fold to a different lowercase letter or to a capital.</p><p>Thus, a query of lowercase letters is always case-insensitive, as the smart case of ripgrep does\n(Find in Files of VS Code). A character without a fold (the mathematical alphabets <code>𝔸</code>, <code>ℝ</code>, <code>İ</code>,\n<code>ı</code>, <code>ß</code>) has no case here. It never makes a query case-sensitive, and it is always matched exactly.</p></div>",
  "16199":
  "<code>IO.Ref Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The status band's height in points (<code>setStatusBand</code> sets it and logs <code>ui band &lt;pt&gt;</code>).</p></div>",
  "16198":
@@ -20240,7 +20240,7 @@
  "1600":
  "<code>Ideil.UI.PanelState.dropView (p : Ideil.UI.PanelState) (t : Ideil.UI.PanelTab) : Ideil.UI.PanelState</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>p</code> without the view of the wheel on list tab <code>t</code> (<code>listView</code>). A list that a new list replaces\nis shown from its top, as VS Code shows new results.</p></div>",
  "160":
- "<code>Ideil.Core.CaseFold.anyCaseVariant (p : Char → Bool) (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>p</code> holds for <code>c</code>, or for a character with the same fold as <code>c</code> (the fold itself included).\nThe function does not allocate. It is for a case-insensitive character class: <code>c</code> is in the class\nwhen one of its case variants is in it.</p></div>",
+ "<code>Ideil.Core.CaseFold.anyCaseVariant (p : Char → Bool) (c : Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>p</code> holds for <code>c</code>, or for a character with the same fold as <code>c</code> (the fold itself\nincluded). The function does not allocate. It is for a case-insensitive character class: <code>c</code> is in\nthe class when one of its case variants is in it.</p></div>",
  "16":
  "<code>Ideil.UI.State.ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State</code><span class=\"sep\"></span><div class=\"docstring\"><p>A state that shows one document (tests and the shells).</p></div>",
  "15999":
@@ -21337,7 +21337,7 @@
  "15492":
  "<code>Ideil.UI.EngineBridge.uiLocation (docPath : System.FilePath) (l : Ideil.Engine.Location) : IO Ideil.UI.UILocation</code><span class=\"sep\"></span><div class=\"docstring\"><p>A definition target for the UI. For this file, it is the path of the document itself, so that\nthe reducer compares tab paths directly. It is read-only when it is outside the workspace root\n(<code>Project.find?</code>, else the directory of the document), or in one of its <code>.lake</code> directories\n(<code>readOnlyTarget</code>).</p></div>",
  "15491":
- "<code>Ideil.UI.EngineBridge.readOnlyTarget (root p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A definition target opens read-only (no engine, no recovery copy, no edits) in these cases:</p><ul><li>it is outside the workspace root <code>root</code>;</li><li>it is below a <code>.lake</code> directory in the root (Lake dependencies such as Mathlib in\n<code>.lake/packages</code>, build outputs).</li></ul><p>Library sources are not the code of the user. This is a plain path test. <code>uiLocation</code> also tries the\n<code>realPath</code> spellings.</p></div>",
+ "<code>Ideil.UI.EngineBridge.readOnlyTarget (root p : System.FilePath) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the definition target <code>p</code> opens read-only (no engine, no recovery copy, no edits). This\noccurs in these cases:</p><ul><li>it is outside the workspace root <code>root</code>;</li><li>it is below a <code>.lake</code> directory in the root (Lake dependencies such as Mathlib in\n<code>.lake/packages</code>, build outputs).</li></ul><p>Library sources are not the code of the user. This is a plain path test. <code>uiLocation</code> also tries the\n<code>realPath</code> spellings.</p></div>",
  "15490":
  "<code>Ideil.UI.EngineBridge.isUnder (root p : System.FilePath) : IO Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>p</code> is <code>root</code> or below it (both spellings: as given and after <code>realPath</code>).</p></div>",
  "1549":
@@ -21451,7 +21451,7 @@
  "1544":
  "<code>Ideil.UI.EngineRun : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>What the engine of the active document does.</p></div>",
  "15439":
- "<code>Ideil.UI.EngineBridge.needsRestartAfterBuild (l : Ideil.UI.EngineBridge.Local) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The worker of a document must start again after a build of its workspace finished. This is true\nwhen its last check failed at the imports (an error on the first line), or its project warned (an\nimport not built).</p></div>",
+ "<code>Ideil.UI.EngineBridge.needsRestartAfterBuild (l : Ideil.UI.EngineBridge.Local) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the worker of a document must start again after a build of its workspace finished. This\nis true when its last check failed at the imports (an error on the first line), or its project\nwarned (an import not built).</p></div>",
  "15438":
  "<code>Ideil.UI.EngineBridge.restoreDoc (cur snap : Ideil.UI.EngineBridge.Local) : Ideil.UI.EngineBridge.Local</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>cur</code> (the state that <code>onDocSwitched</code> reset for the document that the user switched to) with the\nview state for each document of <code>snap</code>. <code>snap</code> is the <code>Local</code> of the same document when its tab was\nleft. It has the versions and the text that its kept engine holds, its diagnostics, its labels, and\nthe records of its project and check. The engine is read again on the next poll (<code>wasBusy</code>), as\nafter any switch.</p></div>",
  "15437":
@@ -21497,9 +21497,9 @@
  "15419":
  "<code>Ideil.UI.EngineBridge.effKind (br : Ideil.UI.EngineBridge.Bridge) (k : Ideil.UI.EngineKind) : IO Ideil.UI.EngineKind</code><span class=\"sep\"></span><div class=\"docstring\"><p>After the supervised engine failed to start, tabs that ask for it use the embedded engine.</p></div>",
  "15418":
- "<code>Ideil.UI.EngineBridge.anyEngineTab (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Some open tab (in either group) uses an engine.</p></div>",
+ "<code>Ideil.UI.EngineBridge.anyEngineTab (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if some open tab (in either group) uses an engine.</p></div>",
  "15417":
- "<code>Ideil.UI.EngineBridge.noEngineFor (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A tab without an engine:</p><ul><li>read-only (go-to-definition targets);</li><li>unreadable;</li><li>a language without an engine (Markdown, TOML, …: the tab stays editable);</li><li>untitled (it gets an engine after it is saved).</li></ul></div>",
+ "<code>Ideil.UI.EngineBridge.noEngineFor (s : Ideil.UI.State) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the active tab has no engine:</p><ul><li>read-only (go-to-definition targets);</li><li>unreadable;</li><li>a language without an engine (Markdown, TOML, …: the tab stays editable);</li><li>untitled (it gets an engine after it is saved).</li></ul></div>",
  "15416":
  "<code>Ideil.UI.EngineBridge.new (cfg : Ideil.UI.EngineBridge.Config) (path : System.FilePath) :\n  IO Ideil.UI.EngineBridge.Bridge</code><span class=\"sep\"></span><div class=\"docstring\"><p>A bridge for <code>cfg</code> whose first document is <code>path</code>: no engine yet (<code>onOpen</code> creates it), every\nflag clear.</p></div>",
  "15415":
@@ -21809,7 +21809,7 @@
  "15269":
  "<code>Ideil.UI.dirKey (d : String) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The spelling of a directory with empty and <code>.</code> components dropped (<code>/x//a/./b/</code> is <code>/x/a/b</code>).\nThus two spellings of one directory compare equal. <code>..</code> is kept as written.</p></div>",
  "15268":
- "<code>Ideil.UI.termEnvDropped (k : String) (hooks : Array String := #[]) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Variables that the child must not inherit: the identity of the host terminal, and <code>hooks</code>. These\nare the hook variables of the test build (<code>Ideil.Rt.TestHooks.names</code>), none in the product.</p></div>",
+ "<code>Ideil.UI.termEnvDropped (k : String) (hooks : Array String := #[]) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the child must not inherit the variable <code>k</code>: the identity of the host terminal, and\n<code>hooks</code>. These\nare the hook variables of the test build (<code>Ideil.Rt.TestHooks.names</code>), none in the product.</p></div>",
  "15267":
  "<code>Ideil.UI.pushStreamedShown (e : Ideil.Term.Event) (maxMs : Nat := 100) : IO Unit</code><span class=\"sep\"></span><div class=\"docstring\"><p>Gives on <code>e</code> (<code>pushStreamed</code>) and waits until the loop collected it and drew the frame after it.\nThis is two more <code>drainJobs</code>, at most <code>maxMs</code>. The second starts the iteration after the one whose\nframe shows <code>e</code>. The first hit of a search uses this function, so that the hit is on screen before\nthe search continues.</p></div>",
  "15266":
@@ -22243,7 +22243,7 @@
  "<code>Ideil.Project.WorkspaceSymbols.queryIndex (ix : Ideil.Project.WorkspaceSymbols.Index) (q : String)\n  (skip : Std.HashSet String) (limit : Nat) (tasks : Nat := 8) : Array Ideil.Project.WorkspaceSymbols.Hit</code><span class=\"sep\"></span><div class=\"docstring\"><p>The best <code>limit</code> hits of query <code>q</code> among the declarations of the index, in <code>tasks</code> parallel\nparts. The files whose source, as spelled or canonical (<code>FileEntry.canon</code>), is in <code>skip</code> are not\nincluded.</p></div>",
  "15066": "<code>Ideil.Project.WorkspaceSymbols.Hit</code>",
  "15065":
- "<code>Ideil.Project.WorkspaceSymbols.better (a b : Ideil.Project.WorkspaceSymbols.Hit) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Lean's server's order: the higher score first, then the shorter name.</p></div>",
+ "<code>Ideil.Project.WorkspaceSymbols.better (a b : Ideil.Project.WorkspaceSymbols.Hit) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>a</code> comes before <code>b</code> in the order of Lean's server: the higher score first, then the\nshorter name.</p></div>",
  "15064":
  "<code>Ideil.Project.WorkspaceSymbols.current : IO.Ref (Option Ideil.Project.WorkspaceSymbols.Index)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The index read last, per process.</p></div>",
  "15063":
@@ -22491,7 +22491,7 @@
  "14950":
  "<code>Ideil.Project.Trust.forGit (root : System.FilePath) : IO Ideil.UI.Trust</code><span class=\"sep\"></span><div class=\"docstring\"><p>The trust for git in <code>root</code> (<code>gitSubject</code>).</p></div>",
  "1495":
- "<code>Ideil.UI.State.onLongLineMark (s : Ideil.UI.State) (col row : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Screen cell (<code>col</code>, <code>row</code>) of the text area is on the <code>Show more</code> marker of a line that the\neditor cuts (<code>LineMap.onMark</code>).</p></div>",
+ "<code>Ideil.UI.State.onLongLineMark (s : Ideil.UI.State) (col row : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the screen cell (<code>col</code>, <code>row</code>) of the text area is on the <code>Show more</code> marker of a line\nthat the editor cuts (<code>LineMap.onMark</code>).</p></div>",
  "14949":
  "<code>Ideil.Project.Trust.levelOf (p : System.FilePath) : IO Ideil.UI.Trust</code><span class=\"sep\"></span><div class=\"docstring\"><p>The trust of path <code>p</code> (a folder or a file), from the store.</p></div>",
  "14948":
@@ -22989,7 +22989,7 @@
  "14719":
  "<code>Ideil.Project.TexMacros.defOf? (d : String) : Option Ideil.Project.TexMacros.Def</code><span class=\"sep\"></span><div class=\"docstring\"><p>One definition of <code>CodeSiteTex.prelude</code> (<code>\\def\\X#1…#n{body}</code> or <code>\\let\\A\\B</code>). The result is\n<code>none</code> for anything else, for a name that is not <code>nameOk</code>, and for a body longer than <code>maxBody</code>.</p></div>",
  "14718":
- "<code>Ideil.Project.TexMacros.nameOk (n : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A macro name that LeAnTeX can get: a backslash and a run of TeX letters, or a backslash and one\nother character. It has at most <code>maxName</code> characters.</p></div>",
+ "<code>Ideil.Project.TexMacros.nameOk (n : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>n</code> is a macro name that LeAnTeX can get: a backslash and a run of TeX letters, or a\nbackslash and one other character. It has at most <code>maxName</code> characters.</p></div>",
  "14717":
  "<code>Ideil.Project.TexMacros.rawStringAt (cs : Array Char) (i : Nat) : Option (Nat × String)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The index after a raw string literal <code>r#…#\"…\"#…#</code> whose <code>r</code> is at <code>i</code>, and its text. The result\nis <code>none</code> when there is none at <code>i</code>.</p></div>",
  "14716":
@@ -23382,9 +23382,9 @@
  "14534": "<code>Ideil.Project.Serve.Request</code>",
  "14533": "<code>Ideil.Project.Serve.Site</code>",
  "14532":
- "<code>Ideil.Project.Serve.originOk (port : Nat) (o : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>An <code>Origin</code> header of the pages of this server (<code>http://127.0.0.1:&lt;port&gt;</code>,\n<code>http://localhost:&lt;port&gt;</code>). <code>null</code> and each other origin are foreign.</p></div>",
+ "<code>Ideil.Project.Serve.originOk (port : Nat) (o : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>o</code> is an <code>Origin</code> header of the pages of this server (<code>http://127.0.0.1:&lt;port&gt;</code>,\n<code>http://localhost:&lt;port&gt;</code>). <code>null</code> and each other origin are foreign.</p></div>",
  "14531":
- "<code>Ideil.Project.Serve.hostOk (port : Nat) (h : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A <code>Host</code> header that names this server: <code>127.0.0.1:&lt;port&gt;</code> or <code>localhost:&lt;port&gt;</code> (the name in\nany case). Any other name is a page that got to the port under a name of its own (DNS rebinding).</p></div>",
+ "<code>Ideil.Project.Serve.hostOk (port : Nat) (h : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>h</code> is a <code>Host</code> header that names this server: <code>127.0.0.1:&lt;port&gt;</code> or <code>localhost:&lt;port&gt;</code>\n(the name in any case). Any other name is a page that got to the port under a name of its own (DNS\nrebinding).</p></div>",
  "14530":
  "<code>Ideil.Project.Serve.parseRequest (head : String) : Option Ideil.Project.Serve.Request</code><span class=\"sep\"></span><div class=\"docstring\"><p>The request line and the headers the server reads (<code>Range</code>, <code>Host</code>, <code>Origin</code>,\n<code>Sec-Fetch-Site</code>) of a request head (<code>none</code>: not HTTP).</p></div>",
  "1453":
@@ -23976,7 +23976,7 @@
  "14255":
  "<code>Ideil.Project.Ignore.globLastOk (p s : List Char) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the name can match, as far as the last character of the pattern tells. A last character\nother than <code>*</code> and <code>?</code> must be the last character of the name. This is a quick refusal only, and\n<code>globName</code> decides the rest.</p></div>",
  "14254":
- "<code>Ideil.Project.Ignore.globFixed : List Char → List Char → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A pattern without <code>*</code> against a name: the same length, and each pattern character consumes\nthe name's character at its place (at most <code>p.length</code> steps).</p></div>",
+ "<code>Ideil.Project.Ignore.globFixed : List Char → List Char → Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if a pattern without <code>*</code> matches a name: the same length, and each pattern character\nconsumes the name's character at its place (at most <code>p.length</code> steps).</p></div>",
  "14253":
  "<code>Ideil.Project.Ignore.globStep : List Char → List Bool → Char → Bool → Bool → List Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>One character <code>c</code> of the name. It goes from the positions <code>ss</code> that can be reached to the next\nones, closed over stars. <code>ss</code> has one entry for each pattern position, <code>p.length + 1</code> in total.</p><ul><li><code>adv</code>: the previous position can be reached, and its pattern character consumed <code>c</code>.</li><li><code>star</code>: the previous position can be reached after <code>c</code>, and holds a <code>*</code>, which can match\nnothing.</li></ul></div>",
  "14252":
@@ -24014,7 +24014,7 @@
  "14237":
  "<code>Ideil.Project.Git.filterOffArgs (n : String) : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The options that switch filter driver <code>n</code> off for one call.</p></div>",
  "14236":
- "<code>Ideil.Project.Git.filterNameOk (n : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A driver name that a <code>-c &lt;key&gt;=&lt;value&gt;</code> option carries without change. It has no <code>=</code>, because\ngit splits the option at the first one. It has no control character. It has no U+FFFD, which is\nthe mark of bytes in the output of git that were not UTF-8. With such bytes, the name read is not\nthe name that git knows.</p></div>",
+ "<code>Ideil.Project.Git.filterNameOk (n : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>n</code> is a driver name that a <code>-c &lt;key&gt;=&lt;value&gt;</code> option carries without change. It has no\n<code>=</code>, because git splits the option at the first one. It has no control character. It has no U+FFFD,\nwhich is the mark of bytes in the output of git that were not UTF-8. With such bytes, the name read\nis not the name that git knows.</p></div>",
  "14235":
  "<code>Ideil.Project.Git.baseArgs : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The options every call starts with: no file system monitor.</p></div>",
  "14234":
@@ -24434,7 +24434,7 @@
  "14038":
  "<code>Ideil.Project.CodeSiteTex.specials : List Char</code><span class=\"sep\"></span><div class=\"docstring\"><p>The ASCII punctuation to which a Markdown reader can give a meaning. It is escaped in prose.</p></div>",
  "14037":
- "<code>Ideil.Project.CodeSiteTex.paramsOk (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A <code>\\def</code> parameter text: <code>#1#2…</code> only.</p></div>",
+ "<code>Ideil.Project.CodeSiteTex.paramsOk (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>p</code> is a <code>\\def</code> parameter text: <code>#1#2…</code> only.</p></div>",
  "14036":
  "<code>Ideil.Project.CodeSiteTex.nodes (text : String) (extra : Array String := #[]) : Array Ideil.Project.CodeSiteTex.Node</code><span class=\"sep\"></span><div class=\"docstring\"><p>The statement environments of <code>text</code> (see the module docstring): those of <code>theoremEnvs</code>, of\n<code>extra</code> and of <code>declaredEnvs text</code>.</p></div>",
  "14035":
@@ -25092,7 +25092,7 @@
  "1373":
  "<code>Ideil.UI.AppJob.listDir (path : System.FilePath) : Ideil.UI.AppJob</code><span class=\"sep\"></span><div class=\"docstring\"><p>Lists the directory <code>path</code> for the file tree (answer: <code>AppMsg.dirLoaded</code>).</p></div>",
  "13729":
- "<code>Ideil.Project.isResidentRestart (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>vbp resident: restart (…)</code>: the session ended because the workspace configuration changed.</p></div>",
+ "<code>Ideil.Project.isResidentRestart (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>line</code> is <code>vbp resident: restart (…)</code>: the session ended because the workspace\nconfiguration changed.</p></div>",
  "13728":
  "<code>Ideil.Project.parseResidentDone? (line : String) : Option Ideil.Project.ResidentDone</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>vbp resident: done exit=0 mode=chapters ms=2230 chapters=A.B,C</code> → its fields.</p></div>",
  "13727":
@@ -25117,7 +25117,7 @@
  "13717":
  "<code>Ideil.Project.parseOutputFor (kind : Ideil.Project.BuildKind) (lines : Array String) : Array Ideil.Project.BuildError</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>parseOutput</code> for a run of <code>kind</code>: a blueprint run's progress lines\n(<code>isBlueprintProgress</code>) are never diagnostics, whatever they mention.</p></div>",
  "13716":
- "<code>Ideil.Project.isBlueprintProgress (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A <code>vbp build --verbose</code> progress line: <code>Blueprint: starting …</code> / <code>Blueprint: finished … in Nms</code>\n(shown dimmed in the Build panel).</p></div>",
+ "<code>Ideil.Project.isBlueprintProgress (line : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>line</code> is a <code>vbp build --verbose</code> progress line: <code>Blueprint: starting …</code> / <code>Blueprint: finished … in Nms</code> (shown dimmed in the Build panel).</p></div>",
  "13715":
  "<code>Ideil.Project.previewPort? (url : String) : Option Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The port of a preview URL (<code>http://127.0.0.1:8123/</code> → <code>8123</code>).</p></div>",
  "13714":
@@ -25237,9 +25237,9 @@
  "13663":
  "<code>Ideil.Project.BookLinks.skipBetween (b : ByteArray) (i depth : Nat) (enter : Bool) : Nat × Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>Starts at <code>i</code>, immediately after a code block of an example with <code>depth</code> hidden divisions open.\nIt skips white space, output blocks (<code>outputOpen</code>) and closing tags of the open hidden divisions.\nWhen <code>enter</code> is true, it also skips the starts of new hidden divisions. The result is the index\nthat the skip reached, and the hidden divisions that are still open.</p></div>",
  "13662":
- "<code>Ideil.Project.BookLinks.inHidden (b : ByteArray) (i : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The code block that starts at <code>i</code> is the first thing in a hidden division (<code>hiddenOpen</code> and\nwhite space immediately before it).</p></div>",
+ "<code>Ideil.Project.BookLinks.inHidden (b : ByteArray) (i : Nat) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the code block that starts at <code>i</code> is the first thing in a hidden division (<code>hiddenOpen</code>\nand white space immediately before it).</p></div>",
  "13661":
- "<code>Ideil.Project.BookLinks.isSpace (c : UInt8) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Is ASCII white space.</p></div>",
+ "<code>Ideil.Project.BookLinks.isSpace (c : UInt8) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>c</code> is ASCII white space.</p></div>",
  "13660":
  "<code>Ideil.Project.BookLinks.hiddenOpen : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The start of a division that a book hides (the setup lines of an example, such as <code>namespace</code>).</p></div>",
  "1366":
@@ -25259,7 +25259,7 @@
  "13653":
  "<code>Ideil.Project.BookLinks.closeOf (b : ByteArray) (i : Nat) (name : String) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The index immediately after the end tag <code>&lt;/name&gt;</code> that closes the element whose opening tag ends\nat <code>i</code>. It counts nested elements of the same name. The result is the end of <code>b</code> if the element is\nnot closed.</p></div>",
  "13652":
- "<code>Ideil.Project.BookLinks.opens (b : ByteArray) (i : Nat) (name : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The tag that starts at <code>i</code> is an opening tag of element <code>name</code> (<code>&lt;name</code> followed by a space, <code>&gt;</code>\nor <code>/</code>).</p></div>",
+ "<code>Ideil.Project.BookLinks.opens (b : ByteArray) (i : Nat) (name : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the tag that starts at <code>i</code> is an opening tag of element <code>name</code> (<code>&lt;name</code> followed by a\nspace, <code>&gt;</code> or <code>/</code>).</p></div>",
  "13651":
  "<code>Ideil.Project.BookLinks.tagEnd (b : ByteArray) (i : Nat) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The index immediately after the <code>&gt;</code> that ends the tag that starts at <code>i</code> (the end of <code>b</code> if\nthere is none). An attribute value in quotes can hold <code>&gt;</code>.</p></div>",
  "13650":
@@ -27680,7 +27680,7 @@
  "12503":
  "<code>Ideil.Engine.Embedded.sortNames (ns : Array Lean.Name) : Array Lean.Name</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>ns</code> sorted by their string form, duplicates removed.</p></div>",
  "12502":
- "<code>Ideil.Engine.Embedded.isUserConst (env : Lean.Environment) (n : Lean.Name) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Not an implementation detail. Implementation details are internal names, auxiliary recursors,\n<code>noConfusion</code> and recursors. Internal names are <code>_proof_</code>, <code>match_</code>, <code>eq_</code>, …, with private names\njudged by their user name.</p></div>",
+ "<code>Ideil.Engine.Embedded.isUserConst (env : Lean.Environment) (n : Lean.Name) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the constant <code>n</code> is not an implementation detail. Implementation details are internal\nnames, auxiliary recursors, <code>noConfusion</code> and recursors. Internal names are <code>_proof_</code>, <code>match_</code>,\n<code>eq_</code>, …, with private names judged by their user name.</p></div>",
  "12501":
  "<code>Ideil.Engine.Embedded.newConstNames (prev env : Lean.Environment) : Array Lean.Name</code><span class=\"sep\"></span><div class=\"docstring\"><p>Constants in <code>env</code> that are not in <code>prev</code> (the previous command's environment).</p></div>",
  "12500":
@@ -27839,7 +27839,7 @@
  "12424": "<code>Lean.Server.RequestError : Type</code>",
  "12423": "<code>Lean.Server.RequestError</code>",
  "12422":
- "<code>Ideil.Engine.Embedded.isCancellation (e : Lean.Server.RequestError) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Errors that are expected outcomes of cancellation, not engine failures.</p></div>",
+ "<code>Ideil.Engine.Embedded.isCancellation (e : Lean.Server.RequestError) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the error <code>e</code> is an expected outcome of cancellation, not an engine failure.</p></div>",
  "12421":
  "<code>Ideil.Engine.Embedded.cancelInflight (st : Ideil.Engine.Embedded.State) : IO Unit</code><span class=\"sep\"></span><div class=\"docstring\"><p>Cancel every in-flight request (called by <code>startRun</code> on each new version).</p></div>",
  "12420": "<code>Lean.Server.RequestContext : Type</code>",
@@ -27855,7 +27855,7 @@
  "12415":
  "<code>Ideil.Engine.Embedded.toEditableDocument (d : Ideil.Engine.Embedded.DocState) :\n  BaseIO Lean.Server.FileWorker.EditableDocument</code><span class=\"sep\"></span><div class=\"docstring\"><p>The current document as a server <code>EditableDocument</code>, so that IDEiL can use the request helpers\nof the toolchain without change.</p></div>",
  "12414":
- "<code>Ideil.Engine.Range.containsPos (r : Ideil.Engine.Range) (p : Ideil.Engine.Pos) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Inclusive containment of a position in a range (messages and declarations).</p></div>",
+ "<code>Ideil.Engine.Range.containsPos (r : Ideil.Engine.Range) (p : Ideil.Engine.Pos) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the range <code>r</code> contains the position <code>p</code>, ends included (messages and declarations).</p></div>",
  "12413":
  "<code>IO.Ref (Option Ideil.Engine.Embedded.InputsBase)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The build products the last import read, listed at the first <code>Embedded.inputs</code> after it.</p></div>",
  "12412":
@@ -28093,7 +28093,7 @@
  "12302":
  "<code>Ideil.Engine.Embedded.rangeText (text : Lean.FileMap) (r : Ideil.Engine.Range) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The source text of a one-line range.</p></div>",
  "12301":
- "<code>Ideil.Engine.Embedded.isIdentComponent (s : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A single identifier component (<code>foo</code>, <code>h₁</code>, <code>x'</code>), not a dotted name.</p></div>",
+ "<code>Ideil.Engine.Embedded.isIdentComponent (s : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if <code>s</code> is a single identifier component (<code>foo</code>, <code>h₁</code>, <code>x'</code>), not a dotted name.</p></div>",
  "12300":
  "<code>Ideil.Engine.Embedded.referencesAt (st : Ideil.Engine.Embedded.State) (pos : Ideil.Engine.Pos) :\n  IO (Array Ideil.Engine.Range)</code><span class=\"sep\"></span><div class=\"docstring\"><p>Definition + usages of the identifier at <code>pos</code> in this file, sorted.</p></div>",
  "1230":
@@ -28265,7 +28265,7 @@
  "12211":
  "<code>Ideil.Engine.Embedded.sortEditsDesc (edits : Array Ideil.Engine.TextEdit) : Array Ideil.Engine.TextEdit × Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p><code>edits</code> sorted in decreasing order by start (then by stop), and <code>true</code> when two of them overlap.</p></div>",
  "12210":
- "<code>Ideil.Engine.Embedded.rangesMeet (a b : Ideil.Engine.Range) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The inclusive intersection of two ranges (a cursor range <code>p-p</code> hits a range that contains <code>p</code>).</p></div>",
+ "<code>Ideil.Engine.Embedded.rangesMeet (a b : Ideil.Engine.Range) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the ranges <code>a</code> and <code>b</code> meet, ends included (a cursor range <code>p-p</code> meets a range that\ncontains <code>p</code>).</p></div>",
  "1221":
  "<code>String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The message. It can have more than one line.</p></div>",
  "12209":
@@ -30314,7 +30314,7 @@
  "11223":
  "<code>Ideil.UI.VerifyBuild.Report.unchecked (r : Ideil.UI.VerifyBuild.Report) : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The names of the groups that IDEiL cannot check here (<code>Verdict.notChecked</code>).</p></div>",
  "11222":
- "<code>Ideil.UI.VerifyBuild.Report.ok (r : Ideil.UI.VerifyBuild.Report) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>The check ran to its end, and found nothing wrong.</p></div>",
+ "<code>Ideil.UI.VerifyBuild.Report.ok (r : Ideil.UI.VerifyBuild.Report) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the check ran to its end, and found nothing wrong.</p></div>",
  "11221":
  "<code>Ideil.UI.VerifyBuild.Report.problemCount (r : Ideil.UI.VerifyBuild.Report) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>Every problem of every group.</p></div>",
  "11220":
@@ -30950,9 +30950,9 @@
  "<code>Ideil.UI.TrustStore.add (text p : String) : String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The text of the file with record <code>p</code> added. The text does not change when a record is already\nexactly <code>p</code>, and when <code>p</code> is not <code>recordable</code>.</p></div>",
  "10928": "<code>Ideil.UI.TrustMode</code>",
  "10927":
- "<code>Ideil.UI.TrustStore.covers (entries : Array String) (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Some record covers the canonical path <code>p</code>.</p></div>",
+ "<code>Ideil.UI.TrustStore.covers (entries : Array String) (p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if some record of <code>entries</code> covers the canonical path <code>p</code>.</p></div>",
  "10926":
- "<code>Ideil.UI.TrustStore.coversOne (e p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>Record <code>e</code> covers the canonical path <code>p</code>: <code>p</code> is <code>e</code>, or is below it.</p></div>",
+ "<code>Ideil.UI.TrustStore.coversOne (e p : String) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the record <code>e</code> covers the canonical path <code>p</code>: <code>p</code> is <code>e</code>, or is below it.</p></div>",
  "10925":
  "<code>Ideil.UI.TrustStore.parse (text : String) : Array String</code><span class=\"sep\"></span><div class=\"docstring\"><p>The records of the text of a trust file.</p></div>",
  "10924":
@@ -32422,7 +32422,7 @@
  "10247":
  "<code>Ideil.UI.ThemePreview.paintSlot? (p : Ideil.UI.Paint.Paint) : Option (Ideil.UI.ThemeSlot × Ideil.UI.Paint.Channel)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The slot channel that a paint belongs to for the counts and for Fix: its owner, else the slot\nwhose value is drawn.</p></div>",
  "10246":
- "<code>Ideil.UI.ThemePreview.failing (p : Ideil.UI.Paint.Pair) (r : Option Float) (high : Bool := false) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>A scored pair fails its target. This is true when the pair is measurable and has ink (it is not\na surface). Its ratio must also be below the target of its role (<code>high</code>: the high targets).</p></div>",
+ "<code>Ideil.UI.ThemePreview.failing (p : Ideil.UI.Paint.Pair) (r : Option Float) (high : Bool := false) : Bool</code><span class=\"sep\"></span><div class=\"docstring\"><p>True if the scored pair <code>p</code> fails its target. This is so when the pair is measurable and has ink\n(it is not a surface). Its ratio must also be below the target of its role (<code>high</code>: the high\ntargets).</p></div>",
  "10245":
  "<code>Ideil.UI.ThemePreview.Cache.scoredPairs (c : Ideil.UI.ThemePreview.Cache) : Array (Ideil.UI.Paint.Pair × Option Float)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The scored pairs: each measured pair with its ratio under the edited spec.</p></div>",
  "10244":
