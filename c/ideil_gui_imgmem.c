@@ -4,14 +4,14 @@
  * Ideil.Core.PathFill: the paths of the formulas LeAnTeX lays out), uploaded as textures on first draw,
  * the least recently used evicted past 64 MiB or 2048 entries, a mask over 16 MiB refused, found through
  * a hash index, and drawn tinted in chrome op order (`ChromeOp.bitmap`, op 14). Main thread only.
- * IdeilGui.MaskStore is the Lean model of the store, its sizes checked against these defines.
- * C: raylib's Texture2D, Image and Rectangle pass by value. */
+ * IdeilGui.MaskStore is the Lean model of the store, its sizes checked against these defines. The textures
+ * and the draw are c/ideil_r.h's. C: the store is C memory, filled from Lean's byte arrays. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-typedef struct { char key[64]; unsigned char *px; Texture2D tex; int w, h; size_t bytes; unsigned used, hk; } Ent;
+typedef struct { char key[64]; unsigned char *px; IdeilRTex *tex; int w, h; size_t bytes; unsigned used, hk; } Ent;
 #define NENT 2048
 #define CAP 67108864
 #define MASKMAX 16777216
@@ -33,7 +33,7 @@ static void unindex(int i) {  /* entry i's index slot emptied, the probe runs af
     if (j <= k ? (j < h && h <= k) : (j < h || h <= k)) continue;  /* home in (j, k]: it stays */
     g_ix[j] = g_ix[k]; g_ix[k] = 0; j = k; } }
 static void drop(int i) {  /* used entry i freed: texture, pixels, bytes, index slot */
-  if (g_e[i].tex.id) UnloadTexture(g_e[i].tex);
+  ideil_r_texture_free(g_e[i].tex);
   unindex(i); free(g_e[i].px); g_bytes -= g_e[i].bytes; memset(&g_e[i], 0, sizeof g_e[i]); }
 static int lru(void) {  /* the least recently used entry in use, -1 if none */
   int m = -1; for (int i = 0; i < NENT; i++) if (g_e[i].used && (m < 0 || g_e[i].used < g_e[m].used)) m = i;
@@ -70,18 +70,16 @@ LEAN_EXPORT lean_obj_res ideil_gui_image_mem_stats(lean_obj_arg w) {
   a = lean_array_push(lean_array_push(a, lean_box_uint32(b)), lean_box_uint32(e));
   return lean_io_result_mk_ok(lean_array_push(a, lean_box_uint32(r))); }
 static int tex(Ent *e) {  /* the entry's texture uploaded on its first draw; 0 without one (its bytes then go) */
-  if (!e->tex.id && e->px) {
-    Image im = {e->px, e->w, e->h, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
-    e->tex = LoadTextureFromImage(im); free(e->px); e->px = NULL;
-    if (!e->tex.id) { g_bytes -= e->bytes; e->bytes = 0; return 0; }
-    SetTextureFilter(e->tex, TEXTURE_FILTER_BILINEAR); SetTextureWrap(e->tex, TEXTURE_WRAP_CLAMP); }
-  return e->tex.id != 0; }
+  if (!e->tex && e->px) {
+    e->tex = ideil_r_texture_new(e->w, e->h, IDEIL_R_RGBA8, e->px); free(e->px); e->px = NULL;
+    if (!e->tex) { g_bytes -= e->bytes; e->bytes = 0; return 0; }
+    ideil_r_texture_filter(e->tex, IDEIL_R_BILINEAR); ideil_r_texture_clamp(e->tex); }
+  return e->tex != NULL; }
 /* Chrome op 14: mask `key` tinted `c` at its pixel size, top-left (x, y) points on the nearest device pixel
  * (`kp` device pixels a point); nothing when it is not stored. */
-void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t rgba, float kp) {
-  Color c = GetColor(rgba);
+void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t c, float kp) {
   int i = find(key); Ent *e = i < 0 ? NULL : &g_e[i]; float s = 1 / kp;
-  if (e && tex(e)) e->used = ++g_tick, DrawTexturePro(e->tex, (Rectangle){0, 0, e->w, e->h},
-    (Rectangle){roundf(x * kp) * s, roundf(y * kp) * s, e->w * s, e->h * s}, (Vector2){0, 0}, 0, c); }
+  if (e && tex(e)) e->used = ++g_tick, ideil_r_quad(e->tex, (IdeilRRect){0, 0, e->w, e->h},
+    (IdeilRRect){roundf(x * kp) * s, roundf(y * kp) * s, e->w * s, e->h * s}, c); }
 void ideil_gui_imgmem_unload(void) { for (int i = 0; i < NENT; i++) if (g_e[i].used) drop(i); }  /* every entry dropped */
 #endif
