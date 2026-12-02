@@ -201,7 +201,7 @@ def generate():
 def mappingCount : Nat := %d
 
 /-- The fold changes `c` although `c` is a lowercase letter. These letters have the `Lowercase`
-property of Unicode, for example `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ` and the small
+property of Unicode. Examples are `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ` and the small
 Cherokee letters. The function does a linear scan of some ranges, without allocation. ASCII takes a
 fast path. -/
 def foldsLowercase (c : Char) : Bool := Id.run do
