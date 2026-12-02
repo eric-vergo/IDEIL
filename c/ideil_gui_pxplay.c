@@ -22,7 +22,7 @@ static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as
 /* The outline of `r`, `t` thick inside it, as four rectangles (top, bottom, left, right), `t` at most half
  * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are raylib's
  * DrawRectangleLinesEx's, which drew this op. */
-static void outline(IdeilRRect r, float t, uint32_t c) {
+void ideil_gui_outline(IdeilRRect r, float t, uint32_t c) {
   if (t > r.w / 2 || t > r.h / 2) t = r.w >= r.h ? r.h / 2 : r.w / 2;
   if (t <= 0) return;
   ideil_r_rect((IdeilRRect){r.x, r.y, r.w, t}, c);
@@ -39,7 +39,7 @@ static void replay(float k, int from, int to) {
     IdeilRRect box = {p->a + ox, p->b + oy, p->c, p->d};
     switch (p->kind) {
     case 0: if (p->e) ideil_r_sdf(box, p->e, 0, p->color, kp); else ideil_r_rect(box, p->color); break;
-    case 1: if (p->e) ideil_r_sdf(box, p->e, p->f, p->color, kp); else outline(box, p->f, p->color); break;
+    case 1: if (p->e) ideil_r_sdf(box, p->e, p->f, p->color, kp); else ideil_gui_outline(box, p->f, p->color); break;
     case 2: ideil_r_line(box.x, box.y, p->c + ox, p->d + oy, p->e ? p->e : 1, p->color); break;
     case 3: ideil_gui_uitext(g_pool + p->s, box.x, box.y, p->c, p->d, p->color, 1, kp); break;
     case 4: ideil_gui_icon_draw((int)p->s, box.x, box.y, p->c, p->color, kp); break;

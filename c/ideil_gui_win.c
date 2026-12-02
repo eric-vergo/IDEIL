@@ -1,8 +1,9 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI window's state: the shared globals of c/ideil_gui.h, cell size, render size, shots, and the cell
- * decorations (pane edges, tab boxes). Every raylib call runs on the main thread via MAIN; the decorations
- * are replayed inside ideil_gui_end's MAIN. C: raylib's RenderTexture2D, Vector2 and Color pass by value. */
+ * decorations (pane edges, tab boxes), drawn through c/ideil_r.h. Every drawing call runs on the main thread
+ * via MAIN; the decorations are replayed inside ideil_gui_end's MAIN. C: the stores are C memory the frame
+ * reads. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
@@ -47,11 +48,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, uint8_t canvas, lea
  * where a page has a hole: the window shows there). CPU images only, any thread. 1 = done. */
 LEAN_EXPORT lean_obj_res ideil_gui_shot_overlay(b_lean_obj_arg base, b_lean_obj_arg over, uint8_t same,
     uint32_t x, uint32_t y, uint32_t w, uint32_t h, lean_obj_arg wo) {
-  Image b = LoadImage(lean_string_cstr(base)), o = LoadImage(lean_string_cstr(over)); int ok = b.data && o.data;
-  Rectangle d = {x, y, w, h};
-  if (ok) { ImageDrawImagePro(&b, o, same ? d : (Rectangle){0, 0, o.width, o.height}, d, (Vector2){0, 0}, 0, WHITE);
-    ok = ExportImage(b, lean_string_cstr(base)); }
-  if (b.data) UnloadImage(b); if (o.data) UnloadImage(o);
+  int ok = ideil_r_png_overlay(lean_string_cstr(base), lean_string_cstr(over), same, (int)x, (int)y, (int)w, (int)h);
   return lean_io_result_mk_ok(lean_box(ok));
 }
 /* Decorations (IdeilGui.Raylib packs `Deco`), in cells: kind 0 hline (a row, b col, c len, d edge),
@@ -70,27 +67,29 @@ LEAN_EXPORT lean_obj_res ideil_gui_deco(uint32_t kind, uint32_t a, uint32_t b, u
       kind < 2 ? 0 : d, e, color};);
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Draw the stored decorations in window points (k = points per canvas pixel), over the blit. */
+/* Draw the stored decorations in window points (k = points per canvas pixel), over the blit: lines, and
+ * boxes filled or outlined t inside (top corners only: the box made taller and clipped); a box of radius
+ * e > 0 points is the interface's rounded box, as the pixel chrome draws the same decorations
+ * (Ideil.UI.PxFrame.decoOps). */
 void ideil_gui_replay_decos(float k) {
-  float cw = g_cw * k, ch = g_ch * k;
+  float cw = g_cw * k, ch = g_ch * k, kp = k > 0 ? 1 / k : 1;
   for (int i = 0; i < g_ndecos; i++) {
-    Deco *p = &g_decos[i]; Color col = GetColor(p->color); float t = (p->flags & 1) ? 2 : 1;
+    Deco *p = &g_decos[i]; float t = (p->flags & 1) ? 2 : 1;
     if (p->kind == 0) {
       float y = p->d == 0 ? p->a * ch + t / 2 : (p->a + 1) * ch - t / 2;
-      DrawLineEx((Vector2){p->b * cw, y}, (Vector2){(p->b + p->c) * cw, y}, t, col);
+      ideil_r_line(p->b * cw, y, (p->b + p->c) * cw, y, t, p->color);
     } else if (p->kind == 1) {
       float x = p->d == 2 ? p->a * cw + t / 2 : (p->a + 1) * cw - t / 2;
-      DrawLineEx((Vector2){x, p->b * ch}, (Vector2){x, (p->b + p->c) * ch}, t, col);
+      ideil_r_line(x, p->b * ch, x, (p->b + p->c) * ch, t, p->color);
     } else {
-      Rectangle r = {p->a * cw, p->b * ch, p->c * cw, p->h * ch}, big = r;
-      float m = r.width < r.height ? r.width : r.height, rd = m > 0 ? 2.0f * p->e / m : 0;
-      if (rd > 1) rd = 1;
-      if (p->kind == 3) { DrawRectangleRounded(r, rd, 6, col); continue; }
+      IdeilRRect r = {p->a * cw, p->b * ch, p->c * cw, p->h * ch}, big = r;
+      if (p->kind == 3) { if (p->e) ideil_r_sdf(r, p->e, 0, p->color, kp); else ideil_r_rect(r, p->color); continue; }
       int top = p->flags & 2;
-      if (top) { big.height += 2 * p->e + 2; ideil_r_clip_push((IdeilRRect){r.x, r.y, r.width + 1, r.height}); }
-      DrawRectangleRoundedLinesEx(big, rd, 6, t, col);
+      if (top) { big.h += 2 * p->e + 2; ideil_r_clip_push((IdeilRRect){r.x, r.y, r.w + 1, r.h}); }
+      if (p->e) ideil_r_sdf(big, p->e, t, p->color, kp); else ideil_gui_outline(big, t, p->color);
       if (top) ideil_r_clip_pop();
     }
   }
+  ideil_r_sdf_end();
 }
 #endif

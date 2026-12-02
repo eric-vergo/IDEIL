@@ -54,6 +54,7 @@ void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* c/ideil_gui_titlebar.m */
 /* Pixel chrome: c/ideil_gui_px.c, _pxplay.c, _icons.c */
 void ideil_gui_replay_px(float k);
+void ideil_gui_outline(IdeilRRect r, float t, uint32_t c);  /* a square outline as four rectangles */
 typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
 IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
 int ideil_gui_icon_draw(int cp, float x, float y, int size, uint32_t c, float kp);
