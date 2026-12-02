@@ -212,8 +212,10 @@ states of the chrome at a fixed size and theme:
 * the rendered math.
 
 It compares them with `tests/gui/golden/*.png`, to a small tolerance for each channel. The blinking
-cursor and the status card, which depends on timing, are masked. A run with a different text
-renderer (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) must fail. This shows that the comparison is sharp enough.
+cursor and the status card, which depends on timing, are masked. A run with a different editor
+font on the same cell grid must fail
+(`GOLDEN_ENV=IDEIL_GUI_FONT=/System/Library/Fonts/SFNSMono.ttf`). This shows that the comparison
+is sharp enough.
 An update of the goldens needs an explicit flag, and the new images are reviewed before they are
 committed.
 
