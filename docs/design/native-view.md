@@ -148,7 +148,8 @@ goes. VS Code is the reference for what is shown.
   - a key with Command while text is marked commits the marked text in `keyDown:` before its key word
     goes into the queue; then the key acts (Command-S saves the committed text). The editor's menus
     claim no key equivalent (`c/ideil_gui_menu.m`), so such a key reaches `keyDown:`; the keys of the
-    App and Window menus (Command-Q, Command-H, Command-W) do not, and a close commits anyway. Text that
+    App and Window menus (Command-H, Command-Option-H, Command-M) do not, but hiding the app or
+    minimizing the window takes the focus away, which commits. Text that
     `insertText:` commits while text is marked never carries the Command bit, so an input method that
     commits on such a key keeps its text (the queue drops the code points of text typed with Command).
   - the focus going (the window resigns key, as at Command-Tab) and the window closing commit the

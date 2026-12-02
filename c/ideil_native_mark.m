@@ -12,8 +12,9 @@
  * (cancelOperation:) that comes back while text is marked ends the composition without text; unmarkText
  * commits the marked text, as NSTextView does. A click, the focus going and a key with Command
  * (c/ideil_native_view.m, c/ideil_native_keys.m) commit the marked text first (ideil_native_mark_commit),
- * as VS Code does: the text goes in at the caret, then the click or the command acts. Text committed while text was marked never carries Command, so a command key
- * that ends a composition keeps its text. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * as VS Code does: the text goes in at the caret, then the click or the command acts. Text committed while
+ * text was marked never carries Command, so a command key that ends a composition keeps its text. Main
+ * thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
