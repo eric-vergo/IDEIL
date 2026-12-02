@@ -226,8 +226,6 @@ tag LeanTests/AutoBlueprint.lean ^[LFJCSK][1-7]$
 tag LeanTests/BlueprintFreshness.lean ^[LFJCSK][1-7]$
 tag tests/gui/app-flows.sh ^C3$
 tag docs/design/site-kernel-replay.md ^C3$
-# The GIF header's magic bytes, read by the raylib decoder's pixel cap.
-tag c/ideil_r_raylib_tex.c ^GIF8$
 # A colour value (hex RGB) in the Metal colour measurement's table.
 tag docs/measurements/metal-colour.md ^b24b43$
 # The parity metrics of docs/measurements/vscode-parity.md, measured on both GUI executables.

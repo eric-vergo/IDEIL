@@ -5,9 +5,9 @@
 #
 #   bash scripts/mac-smoke.sh
 #
-# Steps, each timed: environment check (elan, Lean 4.36.0, node, python deps, raylib),
+# Steps, each timed: environment check (elan, Lean 4.36.0, node, python deps, the Metal framework),
 # `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
-# scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
+# scripts/gui-smoke.sh (the GUI window), scripts/bundle-app.sh --test
 # (the test bundle dist/test/IDEiL.app opened on a file twice; it must also ship the supervised engine's worker
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
@@ -82,8 +82,8 @@ if have python3; then
 else envbad+=("python3 missing"); fi
 [ -d tests/harness/node_modules/node-pty ] || envbad+=("harness deps: (cd tests/harness && npm install), or scripts/bootstrap.sh")
 NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null || envwarn+=("playwright not resolvable (harness screenshots only; text dumps still work)")
-RAYLIB_PREFIX="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
-[ -e "$RAYLIB_PREFIX/lib/libraylib.a" ] && echo "   raylib: $RAYLIB_PREFIX" || envbad+=("raylib missing at $RAYLIB_PREFIX (brew install raylib)")
+sdk="$(xcrun --show-sdk-path 2>/dev/null)"
+[ -d "$sdk/System/Library/Frameworks/Metal.framework" ] && echo "   SDK: $sdk (Metal, AppKit)" || envbad+=("no macOS SDK with Metal (xcode-select --install)")
 have timeout || have gtimeout || envwarn+=("no timeout/gtimeout (brew install coreutils); qa.sh runs unbounded")
 for w in "${envwarn[@]+"${envwarn[@]}"}"; do echo "   WARN $w"; done
 for b in "${envbad[@]+"${envbad[@]}"}"; do echo "   MISSING $b"; done
@@ -178,8 +178,8 @@ mac_selftest() {
 [ "$PART" = selftest ] && { mac_selftest; exit $?; }
 lock=(bash scripts/gui-lock.sh run --why "mac-smoke ($ROOT)")
 if locked; then
-reuse gui-smoke "gui-smoke (raylib window)" ||
-  TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
+reuse gui-smoke "gui-smoke (the GUI window)" ||
+  TAIL=1 KEY='^gui-smoke' step "gui-smoke (the GUI window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
 # a given or reused bundle test counts as tested only when it passed
 reuse_bundle; rb=$?
 if [ "$rb" != 2 ]; then bundled=0; [ "$rb" = 0 ] && bundled=1; else

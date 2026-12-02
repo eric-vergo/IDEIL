@@ -24,8 +24,7 @@
 # Shell, not Lean: it drives git, Lake and the bundle step's normalisation from outside the build.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
-# The binaries the bundle ships (scripts/bundle-app.sh, the product flavour; raylib is linked in
-# statically), relative to a checkout, and the targets that build those of the main package.
+# The binaries the bundle ships (scripts/bundle-app.sh, the product flavour), relative to a checkout, and the targets that build those of the main package.
 GENLIB=generator/.lake/build/lib/libideil_vbp.dylib
 PROGRAMS=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .lake/build/bin/ideil-engine
   .lake/build/bin/ideil-engine-rt .lake/build/lib/libideil_engine.dylib "$GENLIB")

@@ -17,9 +17,9 @@ frame, the launch's, is left out):
   interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
   one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
   rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
-  input to swap   ftc v=1 (the poll at the frame's end): a main frame N with drained GLFW input (ftc.in > 0)
-                  got it from the poll at the end of the frame before, N-1 (GLFW calls back only inside that
-                  poll). The event arrived after N-1's step began (before it, the idle wait would have woken
+  input to swap   ftc v=1 (the poll at the frame's end): a main frame N with drained window input (ftc.in > 0)
+                  got it from the poll at the end of the frame before, N-1 (the window takes events only inside
+                  that poll). The event arrived after N-1's step began (before it, the idle wait would have woken
                   on it: a wake, ft.tw, is then that arrival) and before N-1's poll began (ftc.q). So: upper =
                   ftc.s(N) - ft.t0(N-1), exact when N-1 was woken; woken = ftc.s(N) - ft.tw(N-1) for those;
                   lower = ftc.s(N) - ftc.q(N-1); and the callback to the swap alone.
@@ -40,12 +40,12 @@ frame, the launch's, is left out):
                   reducer got; distance in points = lines x the cell height; frames per second while
                   scrolling = rate over the bursts of frames whose position changed; monotone = every change in a
                   gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
-                  of a frame with wheel events count; fwh: the raw GLFW events. Travel: the change of the position
+                  of a frame with wheel events count; fwh: the window's raw scroll events. Travel: the change of the position
                   from the frame before the first wheel event to the last frame, in points, plus the change
-                  of the carried remainder (ft.wrem); posted = GLFW scroll events (fwh), delivered = wheel
+                  of the carried remainder (ft.wrem); posted = the window's scroll events (fwh), delivered = wheel
                   events the reducer got (wv); steps = the reducer's sizes summed (a size of 0, a scripted
-                  step, is 1); travel per step = travel / the GLFW offsets' sum (or / steps without fwh):
-                  50 for notches, 10 for precise deltas (GLFW's 0.1 a point).
+                  step, is 1); travel per step = travel / the scroll offsets' sum (or / steps without fwh):
+                  50 for notches, 10 for precise deltas (0.1 a point, as the native view scales them).
   resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
                   infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
@@ -250,12 +250,12 @@ def wheel(fs, refresh):
     dy_sum = sum(abs(x) for x in raw)
     per_step = round(travel / dy_sum, 2) if travel is not None and dy_sum else (
         round(travel / steps, 2) if travel is not None and steps else None)
-    return {"posted": len(raw), "delivered": delivered, "steps": round(steps, 2), "glfw_dy_sum": round(dy_sum, 4),
+    return {"posted": len(raw), "delivered": delivered, "steps": round(steps, 2), "scroll_dy_sum": round(dy_sum, 4),
             "travel_pt": travel, "travel_per_step": per_step,"lines_per_event": sorted(set(round(x, 2) for x in per_event)), "events": len(per_event),
             "line_height_pt": lh, "points_per_event": sorted(set(round(x * lh, 1) for x in per_event)) if lh else None,
             "moving": pacing(moving, refresh), "gestures": len(gestures),
-            "monotone": all(len(set(g)) == 1 for g in gestures), "glfw_events": len(raw), "pane": pane,
-            "glfw_dy": sorted(set(raw))[:20]}
+            "monotone": all(len(set(g)) == 1 for g in gestures), "scroll_events": len(raw), "pane": pane,
+            "scroll_dy": sorted(set(raw))[:20]}
 
 
 def resize(fs, refresh):

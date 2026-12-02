@@ -1,4 +1,4 @@
-# Infoview clicks in the real raylib app. Run by scripts/gui-regress.sh on
+# Infoview clicks in the real app window. Run by scripts/gui-regress.sh on
 # tests/fixtures/ok.lean with IDEIL_INFOVIEW_AUTO=off, at 100x30 cells. The presses go to the infoview's named
 # section targets (`infoview.section:<label>`); each is checked by an `expect`. gui-regress checks the goal
 # rows' ink in the shots before and after the first press.

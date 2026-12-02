@@ -12,8 +12,8 @@ docs/design/build-manifests.md):
     loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
     packages the bundled blueprint site generator is built from (`generator`: the revisions of
     generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
-    and that file's hash; scripts/generator-build.sh), the vendored dependencies, raylib (version and hashes, as
-    pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
+    and that file's hash; scripts/generator-build.sh), the vendored dependencies, the C compiler, the
+    linkers and the SDK (the GUI links no library outside it), the build
     settings, and the host (for information). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
   * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
@@ -227,15 +227,6 @@ def file_entry(path):
     return {"sha256": sha256_bytes(data), "bytes": len(data), "macho": macho}
 
 
-def raylib_pin():
-    """(version, {file: sha256}) of lakefile.lean's `raylibPin`."""
-    text = open(os.path.join(ROOT, "lakefile.lean"), encoding="utf-8").read()
-    m = re.search(r'def raylibPin[^\n]*\n\s*\("([^"]+)", #\[(.*?)\]\)', text, re.S)
-    if not m:
-        raise ValueError("lakefile.lean has no raylibPin")
-    return m.group(1), dict(re.findall(r'\("([^"]+)", "([0-9a-f]{64})"\)', m.group(2)))
-
-
 def toolchain_dir():
     """The Lean toolchain folder the build uses (`lean --print-prefix`, as scripts/env.sh puts it on
     PATH)."""
@@ -283,9 +274,6 @@ def inputs(args):
     for name in ("katex", "codicons", "vscode-theme", "licenses"):
         n, h = tree_hash(os.path.join(ROOT, "vendor", name))
         vendored[name] = {"files": n, "tree_sha256": h}
-    version, pin = raylib_pin()
-    prefix = os.environ.get("RAYLIB_PREFIX", "/opt/homebrew/opt/raylib")
-    found = {f: sha256_file(os.path.join(prefix, f)) for f in pin if os.path.exists(os.path.join(prefix, f))}
     sdk = sdk_of(args.rsp) if args.rsp else ""
     sdk_settings = os.path.join(sdk, "SDKSettings.json")
     sdk_version = ""
@@ -310,7 +298,6 @@ def inputs(args):
         "lake_packages": lake_packages(),
         "generator": generator_packages(),
         "vendored": vendored,
-        "raylib": {"prefix": mapped(prefix), "version": version, "pinned": found == pin, "files": found},
         "compiler": {"cc": run(["cc", "--version"]),
                      "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
                      "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
@@ -321,8 +308,7 @@ def inputs(args):
         "settings": {"SOURCE_DATE_EPOCH": os.environ.get("SOURCE_DATE_EPOCH", ""),
                      "signing": "ad-hoc" if sign == "-" else "named identity",
                      "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
-                     "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else "",
-                     "RAYLIB_PREFIX": mapped(os.environ["RAYLIB_PREFIX"]) if os.environ.get("RAYLIB_PREFIX") else ""},
+                     "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else ""},
         "host": {"macos": run(["sw_vers", "-productVersion"]), "macos_build": run(["sw_vers", "-buildVersion"]),
                  "cpu": run(["sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["uname", "-m"])},
     }
@@ -420,13 +406,11 @@ def check(args):
     if problems:
         return report(problems)
     inp, outp = docs[INPUTS_NAME], docs[OUTPUTS_NAME]
-    for key in ("flavour", "source", "toolchain", "vendored", "raylib", "compiler", "sdk", "settings"):
+    for key in ("flavour", "source", "toolchain", "vendored", "compiler", "sdk", "settings"):
         if key not in inp:
             problems.append(f"{INPUTS_NAME}: no {key}")
     if inp.get("flavour") not in ("product", "test"):
         problems.append(f"{INPUTS_NAME}: flavour {inp.get('flavour')!r}")
-    if not inp.get("raylib", {}).get("pinned"):
-        problems.append(f"{INPUTS_NAME}: raylib is not the pinned build")
     h = sha256_file(os.path.join(app, INPUTS_NAME))
     if outp.get("inputs_sha256") != h:
         problems.append(f"{OUTPUTS_NAME}: inputs_sha256 is not the hash of {INPUTS_NAME}")

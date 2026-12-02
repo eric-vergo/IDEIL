@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# GUI regressions for fixes that need the real raylib app (scripted input via
+# GUI regressions for fixes that need the real app window (scripted input via
 # scripts/gui-drive.sh, docs/QA-GUI.md), with pixel checks on the window shots.
 #   tests/gui/ctrl_b_one_tab.txt  on nav.lean   Ctrl-B leaves no sidebar edge line
 #   tests/gui/glyphs_cjk.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (the

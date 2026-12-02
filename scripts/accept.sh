@@ -374,7 +374,7 @@ fi
 # BUILD-OUTPUTS.json valid and matching the signed bundle and the build's own binaries, no /Users/ path of this
 # build in a shipped binary, the bundled manual's Source links at the build commit (main for a dirty tree) while
 # manual/_out links main; then the checks' own tests (tests/build/provenance.sh: the manifests' self-test, the
-# raylib pin on fake prefixes, the identity and the links in a scratch clone)
+# GUI's system libraries, the identity and the links in a scratch clone)
 if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want provenance && ! reused provenance; then
   ta=$(now)
   if { bash scripts/bundle-app.sh --provenance-only && bash scripts/bundle-app.sh --provenance-only --out dist/test \

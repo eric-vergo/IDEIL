@@ -481,8 +481,8 @@ CHAPTER_INTRO = """IDEiL is written in Lean wherever Lean can do the job. The re
 small on purpose. It has these parts:
 
 * C and Objective-C files, where Lean has no binding to an interface of the operating system.
-  These interfaces are raw terminal mode, a few system calls, AppKit menus and windows, WebKit
-  views, and the raylib graphics library.
+  These interfaces are raw terminal mode, a few system calls, AppKit menus, windows and input,
+  WebKit views, and Metal for drawing.
 * shell and Python scripts that build, bundle and test the program
 * the JavaScript of the terminal test harness
 * data: third-party fonts, scripts and colors, images, and test fixtures.

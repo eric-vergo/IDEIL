@@ -7,7 +7,7 @@
 #   type     40 scripted characters 60 ms apart at the end of tests/fixtures/big5k.lean
 #   wheel    40 scripted wheel steps 30 ms apart, then 5 steps in one frame down and up (big5k)
 #   taps     12 taps posted into the app's own queue (IDEIL_GUI_INJECT, c/ideil_gui_inject.m) 600 ms apart
-#            on text rows while the loop idles: the GLFW input path, input to swap with the idle wake
+#            on text rows while the loop idles: the window's input path, input to swap with the idle wake
 #   resize-c5, resize-c200, resize-info
 #            the window at 1500 x 900 points shrunk by its right edge towards 600 (AppKit stops at the 640
 #            minimum) in 90 steps 8 ms apart (`anim`, inside the event dispatch like AppKit's own resize);
@@ -16,13 +16,13 @@
 #   resize-bottom      the caret on the last visible row, the window at 1500 x 900 shrunk by its bottom edge
 #            to 500 and grown back (the vertical scroll and the caret's row)
 #   resize-split       two editor groups, the caret at column 200 in both, shrunk by the right edge
-#   wheel-notch, wheel-burst, wheel-precise, wheel-trackpad   scroll events through GLFW's own input
+#   wheel-notch, wheel-burst, wheel-precise, wheel-trackpad   scroll events through the window's own input
 #            (`wheel` lines of the inject file, c/ideil_gui_wheelinj.c, the pointer over the editor's text
 #            of big5k): 40 notches 30 ms apart; four bursts of 5 notches in one frame 500 ms apart; 100
-#            precise 1-point deltas 8 ms apart (GLFW: 0.1 step each); a trackpad swipe with its momentum
+#            precise 1-point deltas 8 ms apart (0.1 step each); a trackpad swipe with its momentum
 #            tail (72 precise deltas, 8 ms apart, 180.7 points in all)
 #   wheel-trackpad-60   the same swipe replayed at 60 Hz (16.667 ms apart): the same distance (M2)
-#   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through GLFW's input: the frames
+#   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through the window's input: the frames
 #            per second while the view moves (M2)
 #   pane-tree, pane-pick, pane-problems, pane-search, pane-infoview, pane-markdown   the wheel-stream (240
 #            notches at 120 Hz) over a pane or list that scrolls by points, the window at 1500 x 900 points: the
@@ -47,7 +47,7 @@
 #   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
 #   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
 #            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
-#   drag     a pointer stream through GLFW's input: a press on the text of big5k, 100 drags 8 ms apart (125 a
+#   drag     a pointer stream through the window's input: a press on the text of big5k, 100 drags 8 ms apart (125 a
 #            second, a 120 Hz mouse's rate) selecting down and right, a release: frames while the view moves
 #            with input, and input to swap under a stream
 #   idle, idle-web   the idle loop's CPU: ok.lean opened, the engine settles, then the GUI process's own CPU
@@ -143,7 +143,7 @@ cs = lambda t: sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.strip().s
 ms = round((cs(sys.argv[2]) - cs(sys.argv[1])) * 1000)
 print("cpu_ms_in_%ss=%d percent=%.2f pid=%s" % (sys.argv[4], ms, ms / 10 / float(sys.argv[4]), sys.argv[3]))' "$c0" "$c1" "$p" "$w" > "$1.cpu"
 }
-# The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
+# The wheel scenarios' inject lines (dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
 # notch_lines <file>: 40 single notches down, 30 ms apart.
 notch_lines() { sleep "${FEEL_SETTLE:-4}"; for i in $(seq 1 40); do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.03; done; }
 # burst_lines <file>: four bursts of five notches, each burst in one frame, 500 ms apart.
@@ -165,7 +165,7 @@ pane_panel_lines() { stream_at 700 780 "$1"; }
 pane_info_lines() { stream_at 1350 400 "$1"; }
 # pane_md_lines <file>: the stream over a Markdown preview's rows.
 pane_md_lines() { stream_at 700 400 "$1"; }
-# notches_at <x> <y> <dy> <file>: 4 notches (GLFW dy: -1 down, 1 up) 150 ms apart over (x, y), after PANE_SETTLE s.
+# notches_at <x> <y> <dy> <file>: 4 notches (dy: -1 down, 1 up) 150 ms apart over (x, y), after PANE_SETTLE s.
 notches_at() { sleep "${PANE_SETTLE:-6}"; for i in 1 2 3 4; do echo "wheel $1 $2 l 0 0,$3" >> "$4"; sleep 0.15; done; }
 # cursor_at <file>: CX, CY: a point in the completion list, under the caret the script's `probe cursorpt` printed
 # into the run's log (waited for up to 40 s; the editor's middle when it never came).

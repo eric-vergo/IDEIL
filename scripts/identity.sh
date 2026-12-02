@@ -27,7 +27,7 @@
 #              shipped source, file by file (so a dirty tree's identity names its actual content)
 #   inputs     with --inputs: the first 12 digits of the sha256 of the input manifest FILE
 #              (BUILD-INPUTS.json, written by scripts/build-manifest.py inputs: the flavour F, the
-#              source, the toolchain, raylib, the compilers and SDK, the settings), so the line
+#              source, the toolchain, the compilers and SDK, the settings), so the line
 #              names every input of the build and not only its source
 #   Lean       the version in lean-toolchain (`leanprover/lean4:v4.36.0` → `4.36.0`)
 #   date       the build date, UTC, from SOURCE_DATE_EPOCH when set, else today (date only)

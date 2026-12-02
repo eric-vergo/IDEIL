@@ -212,7 +212,7 @@ if [ $FAILED -eq 0 ]; then
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
   tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
-  # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
+  # the GUI's system libraries, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
   tstage provenance 300 bash tests/build/provenance.sh
   # the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
