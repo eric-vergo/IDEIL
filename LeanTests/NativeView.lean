@@ -104,7 +104,8 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- the dead key composes in AppKit's text input from the layout: on a US or ABC layout the E
   -- after Option-` brings `è`; on another layout the composed text is posted as it would come
   let us := ["com.apple.keylayout.US", "com.apple.keylayout.ABC"].contains (← NativeView.layout)
-  unless us do IO.println s!"native view: layout {← NativeView.layout}: the grave dead key's è posted"
+  unless us do
+    IO.println s!"native view: layout {← NativeView.layout}: the grave dead key's è posted"
   let (w, _) ← drive ["key 50 4 0", if us then "key 14 0 0" else "key 14 0 0 è"]
   let (_, evs) := Keys.undoDeadGrave none 0 (Keys.decodeEvents w)
   ck "text: Option-` then E gives the toggle and a plain e"
@@ -145,7 +146,8 @@ def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := d
   ck "mouse: both axes make a pair"
     (same m #[wheel 3 100, px 60, px 70, wheel 6 200 ||| Mouse.pairBit, px 60, px 70]) s!"{m}"
   ck "mouse: a pair decodes to its larger axis"
-    ((Mouse.decode 1 1 m).map (fun e => (e.kind, e.amount, e.cross)) == #[(.wheelLeft, 200, 100)]) ""
+    ((Mouse.decode 1 1 m).map (fun e => (e.kind, e.amount, e.cross)) ==
+      #[(.wheelLeft, 200, 100)]) ""
   let _ ← drive ["host 0 0 100 100"]
   let (_, m) ← drive ["down 50 50 0 0", "up 50 50 0 0"]
   let (_, m2) ← drive ["down 150 150 0 0", "up 150 150 0 0"]
@@ -174,7 +176,8 @@ def window (ck : String → Bool → String → IO Unit) : IO Unit := do
   let _ ← drive ["close"]
   let c1 := (← NativeView.state).closeAsked
   let c2 := (← NativeView.state).closeAsked
-  ck "window: the close button asks once and the window stays" (c1 && !c2 && (← NativeView.state).width > 0)
+  let open' := (← NativeView.state).width > 0
+  ck "window: the close button asks once and the window stays" (c1 && !c2 && open')
     s!"{c1} {c2}"
 
 /-- The arrival stamps of `n` key presses, each posted, polled and drained alone: each arrival lies
@@ -191,9 +194,11 @@ def stamps (ck : String → Bool → String → IO Unit) (n : Nat) : IO (Array N
     let st ← NativeView.stamps
     let t1 ← IO.monoNanosNow
     let a := (st[0]?.getD 0).toNat
-    if w.size != 2 || a < t0 || a > t1 || st[1]? != some 2 then bad := bad.push s!"{t0} {a} {t1} {st}"
+    if w.size != 2 || a < t0 || a > t1 || st[1]? != some 2 then
+      bad := bad.push s!"{t0} {a} {t1} {st}"
     lat := lat.push (t1 - a)
-  ck s!"stamps: {n} arrivals each between their post and their drain" bad.isEmpty s!"{bad.toList.take 3}"
+  ck s!"stamps: {n} arrivals each between their post and their drain" bad.isEmpty
+    s!"{bad.toList.take 3}"
   return lat
 
 /-- The test images of the repository decoded by ImageIO and by raylib: the same size and bytes. -/
@@ -213,14 +218,16 @@ def images (ck : String → Bool → String → IO Unit) : IO Unit := do
     | some (w, h, p), some (w', h', p') =>
       let diff := (List.range p.size).foldl (fun n i =>
         if i < p'.size && p[i]! != p'[i]! then n + 1 else n) 0
-      ck s!"image: {f} decodes to raylib's bytes" (w == w' && h == h' && p.size == p'.size && diff == 0)
+      ck s!"image: {f} decodes to raylib's bytes"
+        (w == w' && h == h' && p.size == p'.size && diff == 0)
         s!"{w}x{h} vs {w'}x{h'}, {diff} bytes differ"
     | some (w, h, p), none =>
       -- raylib's build decodes no JPEG: the fixture is one DC-only block of level 0, mid-grey
       let grey := (List.range 6).all fun i => p[4 * i]! == 128 && p[4 * i + 1]! == 128 &&
         p[4 * i + 2]! == 128 && p[4 * i + 3]! == 255
       ck s!"image: {f} (no raylib decoder) is its mid-grey 2 x 3"
-        (ext == ".jpg" && w == 2 && h == 2 + 1 && p.size == 24 && grey) s!"{w}x{h} {p.toList.take 8}"
+        (ext == ".jpg" && w == 2 && h == 3 && p.size == 24 && grey)
+        s!"{w}x{h} {p.toList.take 8}"
     | _, _ => ck s!"image: {f} decodes with both" false s!"{a.isSome} {b.isSome}"
 
 end NativeViewTest
@@ -238,7 +245,8 @@ def main : IO UInt32 := do
   let st ← IdeilGui.NativeView.state
   ck "window: the hidden window is on no screen" (!st.onScreen) s!"{repr st}"
   ck "window: open at 800 x 600 points in device pixels"
-    (st.scalePct ≥ 100 && st.width == 800 * st.scalePct / 100 && st.height == 600 * st.scalePct / 100)
+    (st.scalePct ≥ 100 && st.width == 800 * st.scalePct / 100 &&
+      st.height == 600 * st.scalePct / 100)
     s!"{repr st}"
   keys ck
   mouse ck st.scalePct
@@ -246,7 +254,8 @@ def main : IO UInt32 := do
   let lat ← stamps ck 200
   let sorted := lat.qsort (· < ·)
   let pct (q : Nat) : Nat := sorted[(sorted.size - 1) * q / 100]!
-  IO.println s!"arrival to poll (ns, {sorted.size} key presses): median {pct 50} p95 {pct 95} max {pct 100}"
+  IO.println s!"arrival to poll (ns, {sorted.size} key presses): median {pct 50} p95 {pct 95} \
+    max {pct 100}"
   images ck
   IdeilGui.NativeView.close
   let res ← r.get

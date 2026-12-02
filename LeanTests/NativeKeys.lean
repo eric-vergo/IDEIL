@@ -74,7 +74,8 @@ def checks (check : Check) (fixture : String) : IO Unit := do
   for (m, g) in fx do
     check s!"native keys: GLFW's row {m} → {g} is in the table" (t.contains (m, g)) ""
   let codes := t.map (·.2)
-  check "native keys: no two macOS codes give one GLFW code" (codes.eraseDups.length == codes.length)
+  check "native keys: no two macOS codes give one GLFW code"
+    (codes.eraseDups.length == codes.length)
     s!"{codes.length} rows, {codes.eraseDups.length} codes"
   check "native keys: macOS codes are distinct and below 128"
     ((t.map (·.1)).eraseDups.length == t.length && t.all (·.1 < 128)) ""
@@ -110,7 +111,8 @@ def checks (check : Check) (fixture : String) : IO Unit := do
     (since.isNone && evs == #[.key (.char '`') { alt := true }, .key (.char 'e') {}]) s!"{repr evs}"
   let twice : Array UInt32 := #[grave.toUInt32 ||| mods false false true false, 0x60 ||| 0x40000000]
   check "native keys: a second Option-` drops the backtick it composes"
-    (Keys.decodeEvents twice == #[.key (.char '`') { alt := true }]) s!"{repr (Keys.decodeEvents twice)}"
+    (Keys.decodeEvents twice == #[.key (.char '`') { alt := true }])
+    s!"{repr (Keys.decodeEvents twice)}"
 
 /-- Runs the checks on the recorded map of the checkout. -/
 def run (check : Check) : IO Unit := do
