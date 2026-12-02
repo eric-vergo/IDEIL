@@ -437,6 +437,11 @@ here.
   raylib 6.2's `src/external/` (downloaded 2026-11-12 from the `6.2` tag), are in
   `vendor/licenses/` (`GLFW-zlib.txt`, `stb-MIT-or-public-domain.txt`, `QOI-MIT.txt`,
   `sdefl-sinfl-MIT-or-public-domain.txt`, `rprand-zlib.txt`).
+- IDEiL's text is drawn with CoreText alone and calls none of raylib's font or text functions (the
+  reach gate refuses them, `LeanTests/Reach/CObjects.lean`). stb_truetype still ships inside
+  `IDEiL`: raylib's text module, which holds it, is linked, since raylib's window start loads its
+  built-in default font from it and IDEiL's C files decode UTF-8 with its `GetCodepointNext`. Its
+  notice stays with the others.
 - Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
 
 ## The manual's web assets (Verso)

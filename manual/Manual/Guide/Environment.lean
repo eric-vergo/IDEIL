@@ -184,8 +184,6 @@ tag := "env-look"
   * App: the logo of the Welcome tab (a PNG). `off` shows the title alone.
 * * {env}`IDEIL_FILE_ICONS`
   * App: the file of drawn file icons (by default, the bundled one). `off` shows the glyphs.
-* * {env}`IDEIL_UI_TEXT`
-  * App: `stb` draws the interface text with the older font renderer, for comparison.
 * * {env}`IDEIL_GUI_LIVE`
   * App: `off` stops the redraw while you resize the window. IDEiL stretches the old frame until
     you release the mouse button.

@@ -141,7 +141,6 @@ tag Ideil/Core/Invisible.lean ^[A-F]\d$
 tag Ideil/Core/Hex.lean ^A0$
 tag Ideil/UI/Image.lean ^(C4|C8|GIF8)$
 tag Ideil/Project/Recovery.lean ^c2$
-tag c/ideil_gui_icons.c ^CP0$
 tag c/ideil_term.c ^CS8$
 tag c/ideil_gui_webfind.m ^M\d$
 tag tests/gui/png_probe.py ^I4s$

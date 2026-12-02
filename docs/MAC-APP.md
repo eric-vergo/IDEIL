@@ -207,8 +207,8 @@ manual's User Guide describes every part; what is specific to the app:
   the display's refresh rate (120 Hz on a ProMotion display), and an idle window uses no CPU.
 - **Pointer.** An I-beam over text and the find bar, resize arrows over the dividers, a hand over
   buttons and links.
-- **Glyphs.** Characters Menlo lacks come from the system's fallback fonts (Apple Symbols, Arial
-  Unicode, SF, AppleGothic, STIX Two Math, Courier New), loaded on demand.
+- **Glyphs.** All text is drawn with CoreText. Characters Menlo lacks come from the font CoreText's
+  cascade picks for them, as in other Mac apps; a character no font has shows as `?`.
 - **Title.** `name — IDEiL`, with ` •` after the name while the active tab has unsaved changes; names
   IDEiL did not write show markers for invisible, bidirectional and control characters.
 - **Closing.** The window's close button quits as Cmd-Q does: the unsaved tabs are kept as recovery

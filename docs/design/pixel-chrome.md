@@ -118,9 +118,19 @@ accumulate. Advances are one-character `CTLine` widths, which include the size's
 kerning, so `UiMetrics` stays exact. Glyphs are cached per code point, size, weight and font (8,192
 entries in four 1024 × 1024 pages, all dropped and refilled when full). The editor's cell glyphs come
 from the same atlas as font 1 (`c/ideil_gui_monotext.c`): a glyph wider than its cells is rasterised at
-the size that fits, a narrower one centred, the line box centred in the cell; the cell metrics (the
-advance of `M`, line height 18) fix the grid. `IDEIL_UI_TEXT=stb` keeps a stb_truetype path for
-comparison and as a fallback.
+the size that fits, a narrower one centred, the line box centred in the cell. CoreText is the only text
+renderer: a code point no font of the cascade has is drawn as `?`, and the reach gate refuses an object
+that imports raylib's font or text functions (`LeanTests/Reach/CObjects.lean`, `fontSymbols`).
+
+The grid is fixed by the line height (`round(1.5 em)`, 18 at 12 points) and the cell width,
+`IdeilGui.cellAdvance` of the editor font's design numbers from CoreText (units per em, the `hhea`
+ascent minus descent, the advance of `M`): the em becomes a pixel height `h = round(em × (ascent −
+descent) / upm)`, the advance is truncated to whole pixels at a raster height of `h` (`2h` below 24) and
+scaled back to `h`, all in 32-bit floats. For Menlo that is 7 pixels at 12 points at 1× and 14 at 2×.
+The alternative, CoreText's advance rounded up (`ceil(em × advance / upm)`), gives 8 and 15 pixels: a
+wider grid that would move every cell of every golden and every recorded frame, for no gain in the
+glyphs, which are centred in their cells either way. The quantised width is the grid the goldens and
+the frame digests record; `LeanTests/GuiFeatures.lean` pins it for Menlo and SF Mono at seven ems.
 
 ### The sub-point primitive
 
@@ -231,8 +241,9 @@ contrast ratios are computed once per frame, not per pill or row.
 - **Kerning**: the drawn width would differ from the measured width.
 - **stb_truetype for the UI and editor text**: IDEiL's text must match macOS's own rendering of the
   system font (its smoothing, its optical sizes, its bold and semibold instances) and draw the editor's
-  bold face rather than a doubled glyph, which CoreText provides. Kept as `IDEIL_UI_TEXT=stb` for
-  comparison.
+  bold face rather than a doubled glyph, which CoreText provides. A second renderer also cost a set of
+  font atlases at every start and every zoom (about 13 ms and 7 to 9 MB at the default size), which
+  the CoreText path never read. There is no fallback renderer.
 - **Subpixel glyph positioning**: glyphs from the atlas would blur; whole device pixels with exact pen
   advances keep the error under a quarter point at 2× without accumulating.
 - **1/64 point units, signed twins of the whole-point ops, sub-point fields in `Screen.tiles`** (see the

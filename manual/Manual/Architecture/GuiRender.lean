@@ -85,8 +85,9 @@ Objective-C file:
 
 * *Cell glyphs* come from a CoreText atlas of the editor font, with the own font cascade of
   CoreText. Thus IDEiL draws a character that Menlo does not have (`∀`, `⟨`, CJK) from a fallback
-  font, centered in its cell. IDEiL remembers a code point that no loaded font has, and loads it on
-  request at the next frame.
+  font, centered in its cell. IDEiL draws a code point that no font has as `?`. CoreText is the
+  only text renderer of the app. The width of a cell comes from the design numbers of the editor
+  font ({name}`IdeilGui.cellAdvance`).
 
   IDEiL rasterizes a glyph the first time that it draws it. Immediately after the first frame, the
   loop makes the backend rasterize printable ASCII and the symbols that Lean source uses most. This
@@ -122,9 +123,10 @@ Objective-C file:
   turn ({env}`IDEIL_GUI_BATCH`), with the normals attached. rlgl attaches them only to its own
   batch.
 
-  UI text comes from a second CoreText atlas. IDEiL draws it glyph by glyph on whole device pixels,
+  UI text comes from the same CoreText atlas. IDEiL draws it glyph by glyph on whole device pixels,
   with exactly the advances that it measured for the layout
-  ({ref "arch-ui-chrome-ops"}[The Chrome as Operations]). Icons are glyphs of the Codicons font.
+  ({ref "arch-ui-chrome-ops"}[The Chrome as Operations]). Icons are glyphs of the Codicons font,
+  also from this atlas.
 * *Images* are of two kinds:
 
   * files (an image tab), kept as textures in a small cache
