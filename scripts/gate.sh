@@ -203,9 +203,10 @@ step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
 # (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the full run's, and a
-# change that broke every command-line lookup once landed between two of its runs)
+# change that broke every command-line lookup once landed between two of its runs). Its output folder
+# is removed first, so the lane runs as in a fresh worktree and must make that folder itself.
 step engine-lookup bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
-  ENGINE_LANE=lookup bash tests/engine/run.sh'
+  rm -rf .lake/engine-test-out && ENGINE_LANE=lookup bash tests/engine/run.sh'
 n=0
 for t in "${tests[@]+"${tests[@]}"}"; do
   n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"

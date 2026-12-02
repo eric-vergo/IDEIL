@@ -84,7 +84,8 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # the 
   echo "engine tests: $P passed, $F failed"
   [ $F -eq 0 ]; exit $?
 fi
-[ -z "${ENGINE_LANE:-}" ] && { rm -rf "$out"; mkdir -p "$out"; }  # a lane shares the parent's directory
+# a lane shares the parent's directory; a lane run alone (a fresh worktree) makes it
+[ -z "${ENGINE_LANE:-}" ] && rm -rf "$out"; mkdir -p "$out"
 
 pass=0; fail=0
 # norm <file>: print the file with runs of whitespace squeezed to one space, the edges trimmed and
