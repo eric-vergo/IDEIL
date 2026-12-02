@@ -242,8 +242,10 @@ contrast ratios are computed once per frame, not per pill or row.
 - **stb_truetype for the UI and editor text**: IDEiL's text must match macOS's own rendering of the
   system font (its smoothing, its optical sizes, its bold and semibold instances) and draw the editor's
   bold face rather than a doubled glyph, which CoreText provides. A second renderer also cost a set of
-  font atlases at every start and every zoom (about 13 ms and 7 to 9 MB at the default size), which
-  the CoreText path never read. There is no fallback renderer.
+  font atlases at every start and every zoom, which the CoreText path never read; without them a
+  hidden launch is about 25 ms shorter and the GUI's resident set 21 to 25 MB smaller
+  ([`docs/measurements/text-renderer.md`](../measurements/text-renderer.md)). There is no fallback
+  renderer.
 - **Subpixel glyph positioning**: glyphs from the atlas would blur; whole device pixels with exact pen
   advances keep the error under a quarter point at 2× without accumulating.
 - **1/64 point units, signed twins of the whole-point ops, sub-point fields in `Screen.tiles`** (see the
