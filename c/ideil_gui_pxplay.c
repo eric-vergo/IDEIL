@@ -12,6 +12,7 @@
 /* The frame's bytes (`IdeilGui.encode`), held from the last ideil_gui_frame_set: set on the Lean thread
  * only between that thread's main-thread jobs, and read only inside them (compose), so the two never meet. */
 static lean_object *g_frame;
+/* The frame's bytes from Lean (owned), the bytes held before released. */
 LEAN_EXPORT lean_obj_res ideil_gui_frame_set(lean_obj_arg b, lean_obj_arg w) {
   if (g_frame) lean_dec(g_frame);
   g_frame = b; return lean_io_result_mk_ok(lean_box(0));

@@ -8,10 +8,10 @@
 #include <stdio.h>
 IdeilRTex *g_canvas;
 int g_cw = 10, g_ch = 20, g_w = 0, g_h = 0;
-/* The clear colour (the theme's editor background) and the text cursor's colour, 0xRRGGBBAA. */
-uint32_t g_clear, g_cursor;  /* set by Lean (IdeilGui.Palette) before the first frame */
-LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, uint32_t cursor, lean_obj_arg w) {  /* both, 0xRRGGBBAA */
-  MAIN(g_clear = clear; g_cursor = cursor;); return lean_io_result_mk_ok(lean_box(0));
+/* The clear colour (the theme's editor background), 0xRRGGBBAA; the cursor's is Lean's (IdeilGui.Lower). */
+uint32_t g_clear;  /* set by Lean (IdeilGui.Palette) before the first frame */
+LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, lean_obj_arg w) {  /* the clear colour */
+  MAIN(g_clear = clear;); return lean_io_result_mk_ok(lean_box(0));
 }
 /* Set the cell size (canvas pixels). With cols > 0 the window is resized to cols x rows cells
  * (converted to window points) plus `band` points (the pixel status bar under the cells);

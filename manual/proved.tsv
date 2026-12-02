@@ -218,6 +218,16 @@ Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	take_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	wheelRun_total
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_charWord
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_keyWord
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	lowerChrome_balanced
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	parts_balanced
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snapH_mono
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snap_mono
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snap_mul
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_header
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_pair
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	takeLeft_left
+IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	lowerChrome_balanced
+IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	parts_balanced
+IdeilGui.Prim	IdeilProofs.Gui.Prim	The encoding of the frame's primitives	balanced_append
+IdeilGui.Prim	IdeilProofs.Gui.Prim	The encoding of the frame's primitives	decode_encode
+IdeilGui.Prim	IdeilProofs.Gui.Prim	The encoding of the frame's primitives	encode_data

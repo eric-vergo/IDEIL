@@ -27,7 +27,8 @@ namespace IdeilProofs.Gui.Prim
 
 open IdeilGui
 
-/-- `readWord` reads back the word whose bytes `wordBytes` gives, and leaves the bytes after them. -/
+/-- `readWord` reads back the word whose bytes `wordBytes` gives, and leaves the bytes after
+them. -/
 private theorem readWord_wordBytes (w : UInt32) (r : List UInt8) :
     readWord (wordBytes w ++ r) = some (w, r) := by
   have hn : w.toNat < 2 ^ 32 := w.toNat_lt

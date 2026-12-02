@@ -17,8 +17,8 @@ void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the ma
  * g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
 extern int g_cw, g_ch, g_w, g_h;
 extern IdeilRTex *g_canvas;  /* the cell canvas, a target of c/ideil_r.h */
-/* The theme's clear (editor background) and cursor colours, 0xRRGGBBAA (c/ideil_gui_win.c). */
-extern uint32_t g_clear, g_cursor;
+/* The theme's clear colour (editor background), 0xRRGGBBAA (c/ideil_gui_win.c). */
+extern uint32_t g_clear;
 /* A pending full-window PNG path (empty: none), saved by ideil_gui_end (c/ideil_gui_win.c). */
 extern char g_shot[1024];
 /* c/ideil_gui_image.c: draw the stored images (inside ideil_gui_end's MAIN); unload. */

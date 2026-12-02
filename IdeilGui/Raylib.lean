@@ -390,9 +390,9 @@ def removeProcessFiles : IO Unit := do
 /-- The palette of the theme (`IdeilGui.Palette.ofTheme`, or `Palette.legacy` until the loop sets
 it). -/
 initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
-/-- The clear color (the editor background of the theme) and the color of the text cursor, both
-`0xRRGGBBAA` (`c/ideil_gui_win.c`). Main thread. -/
-@[extern "ideil_gui_set_colors"] opaque rlSetColors (clear cursor : UInt32) : IO Unit
+/-- The clear color (the editor background of the theme), `0xRRGGBBAA` (`c/ideil_gui_win.c`). The
+cursor's color is kept in the frame's store (`Lower.Store.cursorColor`). Main thread. -/
+@[extern "ideil_gui_set_colors"] opaque rlSetColors (clear : UInt32) : IO Unit
 /-- The left inset of the unified title bar for the traffic lights, in points. It is 0 with the
 native title bar or in full screen (`c/ideil_gui_titlebar.m`). Main thread. -/
 @[extern "ideil_gui_title_inset"] opaque rlTitleInset : IO UInt32
@@ -790,7 +790,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     paletteRef.set p
     let cursor := p.getD 2 (Palette.legacy.getD 2 0)
     store ({ · with cursorColor := cursor })
-    rlSetColors (defaultBg p) cursor }
+    rlSetColors (defaultBg p) }
 
 /-! ### Scripted runs -/
 
