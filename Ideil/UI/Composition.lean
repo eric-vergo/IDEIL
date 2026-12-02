@@ -9,7 +9,7 @@ import Ideil.UI.PxChrome
 
 An input method (Japanese, Chinese, a dead key) composes text before the user commits it. macOS
 calls this text the marked text. The GUI gets it as `Event.compose`, and the state keeps it
-(`State.composition`). This module shows it the way VS Code shows it:
+(`State.composition`). This module shows it as VS Code shows it:
 
 * in the line at the editor's caret, in the editor's foreground color, with the rest of the line
   moved to the right (the cells past the right edge of the text area are not shown);
