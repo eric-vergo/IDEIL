@@ -23,8 +23,8 @@ shortTitle := "IdeilGui.Keys"
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
 *Proved properties:* {ref "proved-IdeilProofs.Gui.Compose"}[The input method's messages]:
-`decode_plain`; {ref "proved-IdeilProofs.Gui.Keys"}[The packed key words]: `decode_charWord`,
-`decode_keyWord`
+`decode_plain`, `decode_replace`; {ref "proved-IdeilProofs.Gui.Keys"}[The packed key words]:
+`decode_charWord`, `decode_keyWord`
 
 {apiModule IdeilGui.Keys}
 

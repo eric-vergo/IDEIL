@@ -22,7 +22,7 @@ shortTitle := "IdeilGui.Compose"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
 
 *Proved properties:* {ref "proved-IdeilProofs.Gui.Compose"}[The input method's messages]:
-`decode_marked`, `decode_plain`, `decode_taken`
+`decode_marked`, `decode_plain`, `decode_replace`, `decode_taken`
 
 {apiModule IdeilGui.Compose}
 
@@ -36,6 +36,12 @@ tag := "api-IdeilGui.Compose-defs"
 {apiDecl IdeilGui.Compose.markWord}
 
 {apiDecl IdeilGui.Compose.takenWord}
+
+{apiDecl IdeilGui.Compose.eraseBit}
+
+{apiDecl IdeilGui.Compose.eraseWord}
+
+{apiDecl IdeilGui.Compose.backspaceWord}
 
 {apiDecl IdeilGui.Compose.ofWords}
 

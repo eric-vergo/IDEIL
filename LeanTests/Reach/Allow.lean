@@ -582,9 +582,6 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
-  ("IdeilProofs.Gui.Keys.keyWord_toNat",
-    "a key word as a number: a lemma about keyWord, the C packing as a formula, that \
-    decode_keyWord and decode_taken rest on; the decoder they are about runs"),
   ("IdeilProofs.UI.Wheel.wheelRun_total",
     "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
     wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \

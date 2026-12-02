@@ -39,3 +39,7 @@ tag := "api-Ideil.UI.Composition-defs"
 {apiDecl Ideil.UI.Composition.apply}
 
 {apiDecl Ideil.UI.Composition.rect?}
+
+{apiDecl Ideil.UI.Composition.beforeMax}
+
+{apiDecl Ideil.UI.Composition.before}

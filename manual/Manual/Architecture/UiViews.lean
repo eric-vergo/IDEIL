@@ -581,8 +581,9 @@ tag := "arch-ui-views-modules"
 
 : {api}`Ideil.UI.Composition`
 
-  The text that an input method composes, written at the caret of the editor, and the rectangle of
-  the candidate window ({ref "arch-gui-marked-text"}[Marked Text]).
+  The text that an input method composes, written at the caret of the editor, the rectangle of the
+  candidate window, and the text before the caret for the input method
+  ({ref "arch-gui-marked-text"}[Marked Text]).
 
 : {api}`Ideil.UI.EngineWorkers`
 
