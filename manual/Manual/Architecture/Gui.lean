@@ -58,8 +58,9 @@ touches a window:
 : The stored layers
 
   The decorations, the images, the operations of the pixel chrome, the tiles and the point of the
-  cursor. IDEiL replaces each completely: a clear, then the items of the frame. The backend replays
-  them over each frame that it composes.
+  cursor. IDEiL replaces each completely: a clear, then the items of the frame. The raylib backend
+  keeps them in Lean, and lowers them to the primitives of each frame that it composes
+  ({ref "arch-gui-render-lower"}[The Frame as Primitives]).
 
 : Input and the window
 
@@ -131,8 +132,9 @@ those two are not jobs:
 
 * IDEiL copies a run into a queue. The main thread draws the queue before the next job that it runs
   for the Lean thread, in the order sent, before any later call.
-* A chrome operation goes into the store that only the composition of the frame reads. The
-  composition is itself a job.
+* A chrome operation goes into a store in Lean. At the end of the frame, the Lean thread gives the
+  bytes of the frame's primitives to the C side, and the composition reads them. The composition is
+  itself a job, and the Lean thread waits for it.
 
 Some other calls touch only C state, and run on the calling thread. They poll the menu choices,
 documents and web events in the queues, and the pointer.

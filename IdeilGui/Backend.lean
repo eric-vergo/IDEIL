@@ -188,9 +188,9 @@ structure Backend where
   pixelChrome : Bool := false
   /-- Forget the stored chrome ops. -/
   chromeClear : IO Unit := pure ()
-  /--  The op store as the chrome sent after the last `chromeClear` left it (`c/ideil_gui_px.c`). It
-  has its entries, its pool bytes and the ops that it dropped because it had no room. The default is
-  none. -/
+  /--  The op store as the chrome sent after the last `chromeClear` left it (the raylib backend's
+  `IdeilGui.Lower.Store`). It has its entries, its pool bytes and the ops that it dropped because it
+  had no room. The default is none. -/
   chromeStats : IO (Nat × Nat × Nat) := pure (0, 0, 0)
   /-- `text` in the UI font (SF Pro), em `size` points, with the line box top-left at (x, y). A
   `weight` ≥ 600 is bold. -/

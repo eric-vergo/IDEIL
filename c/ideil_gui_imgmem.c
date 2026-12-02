@@ -3,7 +3,7 @@
  * The textures that Lean's caches name (IdeilGui.Caches): the table from a Lean texture id to its texture of
  * c/ideil_r.h and its name (a mask's key, a picture's key or path) through a hash index; the executor of Lean's
  * texture commands (IdeilGui.TexCmd); the draws of masks and pictures numbered for Lean's LRU; the masks drawn
- * tinted (chrome op 14). Lean decides what is made, kept and freed; nothing here does. Main thread, but
+ * tinted (primitive 11). Lean decides what is made, kept and freed; nothing here does. Main thread, but
  * `ideil_gui_tex_drawn` (any thread). C: the tables are C memory that the drawing code reads. */
 #ifdef __APPLE__
 #include "ideil_gui.h"

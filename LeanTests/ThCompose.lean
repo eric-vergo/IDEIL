@@ -261,15 +261,9 @@ def cDefine (path name : String) : IO (Option Nat) := do
   return l.bind fun l => ((l.drop (9 + name.length)).trimAscii.toString).toNat?
 
 /-- Check 5: every scene's designer frame (the selection's reach outlined, the pointer over the
-preview) at 1440 × 900 stays below 3,000 ops, 48 KiB of pool text and 48 tiles; the constants are
-the C stores'. -/
+preview) at 1440 × 900 stays below 3,000 ops, 48 KiB of pool text and 48 tiles, and within the
+store's first size (`Draw.opStore`). -/
 def runCaps (ck : Check) : IO Unit := do
-  let nops ← cDefine "c/ideil_gui_px.c" "NOPS"
-  let npool ← cDefine "c/ideil_gui_px.c" "NPOOL"
-  let ntiles ← cDefine "c/ideil_gui_tiles.c" "NTILES"
-  ck "the Lean store sizes mirror the C ones (NOPS, NPOOL, NTILES)"
-    (nops == some Draw.opStore && npool == some Draw.textPool && ntiles == some Draw.tileStore)
-    s!"{nops} {npool} {ntiles}"
   let mut worst := (0, 0, 0)
   let mut bad : Array String := #[]
   for id in Scene.Id.all do

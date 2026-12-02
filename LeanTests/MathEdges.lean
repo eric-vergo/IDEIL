@@ -79,13 +79,6 @@ private def chromeKept (scr : Screen) (labels : Array String) : Bool :=
     scr.formulasCut == 0
 
 private def storeChecks (check : Check) : IO Unit := do
-  -- the store's sizes as C has them
-  let px := "c/ideil_gui_px.c"
-  let sizes := (← ThCompose.cDefine px "NOPS", ← ThCompose.cDefine px "NPOOL",
-    ← ThCompose.cDefine px "MAXOPS", ← ThCompose.cDefine px "MAXPOOL")
-  check "store: the Lean sizes mirror the C store's (NOPS, NPOOL, MAXOPS, MAXPOOL)"
-    (sizes == (some Draw.opStore, some Draw.textPool, some PxFrame.opMax, some PxFrame.poolMax))
-    s!"{sizes}"
   -- Dense.lean at 2560 × 1440 points zoomed out three times, the command palette open: more
   -- formula ops than the store's first size, and every chrome and overlay op after them
   let dense ← fixture "Dense.lean"

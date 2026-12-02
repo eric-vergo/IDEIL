@@ -7,7 +7,6 @@
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <raylib.h>
-static int g_cx = -1, g_cy = -1;
 void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
 /* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale.
  * Lean then reads the font's numbers and sets the real cell size (c/ideil_gui_monotext.c, c/ideil_gui_win.c). */
@@ -26,33 +25,31 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     ideil_gui_mono_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Returns true when the canvas was (re)created: the caller repaints everything. */
+/* The frame's start: the canvas made at the render size when that changed. The result is the words
+ * lost (1: the canvas was (re)created, the caller repaints everything), the window's width in points, the
+ * canvas's width and height and the cell's width and height in canvas pixels: the geometry Lean lowers the
+ * frame for (IdeilGui.Lower.Geom). */
 LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
-  __block int lost = 0;
+  uint32_t v[6] = {0}; uint32_t *pv = v;  /* written through pv: a block cannot capture an array */
   MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
-    if (ideil_gui_live_taken()) lost = 1;  /* a live frame drew */
+    if (ideil_gui_live_taken()) pv[0] = 1;  /* a live frame drew */
     if (sw != g_w || sh != g_h) {
       if (g_w) ideil_r_texture_free(g_canvas);
-      g_canvas = ideil_r_target_new(sw, sh); g_w = sw; g_h = sh; lost = 1;
+      g_canvas = ideil_r_target_new(sw, sh); g_w = sw; g_h = sh; pv[0] = 1;
     }
-    ideil_r_target(g_canvas, 1); if (lost) ideil_r_clear(g_clear););
-  g_cx = g_cy = -1;
-  return lean_io_result_mk_ok(lean_box(lost));
+    ideil_r_target(g_canvas, 1); if (pv[0]) ideil_r_clear(g_clear);
+    int pw, ph; ideil_r_window_points(&pw, &ph); pv[1] = (uint32_t)pw; pv[2] = (uint32_t)g_w; pv[3] = (uint32_t)g_h;
+    pv[4] = (uint32_t)g_cw; pv[5] = (uint32_t)g_ch;);
+  lean_object *a = lean_mk_empty_array();
+  for (int i = 0; i < 6; i++) a = lean_array_push(a, lean_box_uint32(v[i]));
+  return lean_io_result_mk_ok(a);
 }
 /* The cell runs (ideil_gui_run): c/ideil_gui_runq.c. */
-LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_arg w) { g_cx = col; g_cy = row; return lean_io_result_mk_ok(lean_box(0)); }  /* the cell cursor, drawn by compose */
-/* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet); also
- * the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */
+/* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet): the frame's
+ * primitives (c/ideil_gui_pxplay.c); also the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */
 void ideil_gui_compose(void) {
   ideil_r_frame_begin(); ideil_r_clear(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
-  int sw, sh; ideil_r_window_points(&sw, &sh);
-  float k = g_w ? (float)sw / g_w : 1;  /* canvas pixels -> window points */
-  ideil_gui_replay_px_under(k); ideil_gui_blit(k);  /* cards, then the tiles */
-  ideil_gui_replay_decos(k);  /* pane edges, tab boxes over the cells */
-  ideil_gui_replay_images(k);  /* image tabs (c/ideil_gui_image.c) */
-  ideil_gui_replay_px(k);  /* pixel chrome (c/ideil_gui_px.c) */
-  if (g_cx >= 0) ideil_r_rect((IdeilRRect){g_cx * g_cw * k, g_cy * g_ch * k, k < 1 ? 1 : 2, g_ch * k}, g_cursor);
-  else ideil_gui_cursor_px(k);  /* the cursor at a point (c/ideil_gui_tiles.c) */
+  ideil_gui_replay_frame();  /* the chrome, the tiles, the decorations, the images, the cursor */
   ideil_gui_live_mark();  /* the size probe (IDEIL_GUI_LIVE_MARK=1) */
   if (!ideil_gui_target_end() && g_shot[0]) {  /* the whole window as drawn, before the swap */
     ideil_r_flush(); IdeilRImage im;

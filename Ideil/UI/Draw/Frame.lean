@@ -17,11 +17,13 @@ import Ideil.UI.PxTargets
 
 The GUI shell draws exactly this frame (`IdeilGui.screenOf`), in its loop and in a live resize.
 
-The GUI replays a frame into its stores (`c/ideil_gui_px.c`, `c/ideil_gui_tiles.c`):
+The GUI keeps a frame in its store (`IdeilGui.Lower.Store`) and lowers it to the primitives that
+the C side draws:
 
-* The op store starts at `opStore` ops and `textPool` bytes. It grows to `PxFrame.opMax` ops, and a
-  composed frame stays in this limit (`PxFrame.screen`). `storeUse` counts the entries of a frame.
-* The tile store holds `tileStore` tiles.
+* The op store starts at room for `opStore` ops. It holds up to `PxFrame.opMax` ops, and a composed
+  frame stays in this limit (`PxFrame.screen`). `storeUse` counts the entries of a frame. A usual
+  frame's text takes less than `textPool` bytes.
+* The GUI draws at most `tileStore` tiles.
 
 ## References
 
@@ -32,16 +34,16 @@ namespace Ideil.UI.Draw
 
 open Ideil.Term
 
-/-- The ops that the op store of the GUI holds before it grows for the first time (`NOPS` in
-`c/ideil_gui_px.c`). The store doubles when a frame must have more, up to `PxFrame.opMax`. -/
+/-- The ops that the op store of the GUI (`IdeilGui.Lower.Store`) has room for before its array
+grows. The store holds more when a frame must have more, up to `PxFrame.opMax`. -/
 def opStore : Nat := 4096
 
-/-- The bytes of text and image paths that the pool of the op store holds before it grows for the
-first time. This includes the zero at the end of each string (`NPOOL` in `c/ideil_gui_px.c`). The
-pool doubles when a frame must have more, up to `PxFrame.poolMax`. -/
+/-- The bytes of text, image paths and mask keys of a usual frame's ops, with the zero at the end
+of each string (`IdeilGui.Lower.PxOp.poolBytes`): the tests keep the frames that they measure
+under it. The store takes up to `PxFrame.poolMax`. -/
 def textPool : Nat := 65536
 
-/-- The canvas tiles the GUI draws per frame (`NTILES` in `c/ideil_gui_tiles.c`). -/
+/-- The canvas tiles the GUI draws per frame (`IdeilGui.Lower.lowerTiles`). -/
 def tileStore : Nat := 64
 
 /-- The frame of the window for `s`, as the GUI shell draws it. It has the cells and, with pixel

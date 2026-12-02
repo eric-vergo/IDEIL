@@ -373,13 +373,14 @@ file := "GUI-shims-C-raylib"
 
   The frame of the GUI: the window, the cell canvas, the composition onto the window and the
   keyboard poll. The window and the keys are raylib calls; the canvas and the frame are drawn
-  through the drawing interface (`c/ideil_r.h`). The text runs are in `c/ideil_gui_runq.c`.
+  through the drawing interface (`c/ideil_r.h`), the layers over the canvas as the frame's
+  primitives (`c/ideil_gui_pxplay.c`). The start of a frame gives Lean the geometry that it lowers
+  the frame for. The text runs are in `c/ideil_gui_runq.c`.
 
   Why not Lean: C: raylib's window and input functions are a C API.
 
-  License: Apache-2.0. The file defines `ideil_gui_init`, `ideil_gui_begin`, `ideil_gui_cursor`,
-  `ideil_gui_compose`, `ideil_gui_end`, `ideil_gui_poll`, `ideil_gui_should_close`,
-  `ideil_gui_close`.
+  License: Apache-2.0. The file defines `ideil_gui_init`, `ideil_gui_begin`, `ideil_gui_compose`,
+  `ideil_gui_end`, `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`.
 
 : `c/ideil_gui_input.c` (code)
 
@@ -567,6 +568,23 @@ file := "GUI-shims-C"
   `take_live`, `ideil_gui_live_register`, `ideil_gui_on_main`, `after`, `ideil_gui_live_serve`,
   `ideil_gui_ask`, `ideil_gui_entry`.
 
+: `c/ideil_gui_pxplay.c` (code)
+
+  The bridge that draws a frame's primitives. Lean lowers the stored layers of a frame (the pixel
+  chrome, the canvas tiles, the cell decorations, the cursor) to one byte array of primitives, with
+  each snapped coordinate already on its device pixel (`IdeilGui.Lower`, the encoding in
+  `IdeilGui.Prim`). The file reads the array and makes one call for each primitive, through
+  `c/ideil_r.h` or a native helper that holds a texture cache (UI text, Codicons, a glyph of the
+  atlas, image files, masks, the image tabs). It does no arithmetic other than the decoding, except
+  for a glyph: the offsets of the atlas entry are added to its snapped origin. The file also gives
+  the glyph faces and the advance of the character of a glyph op in the font that draws it.
+
+  Why not Lean: C: the callees are C (the drawing interface and the texture caches); Lean holds the
+  policy.
+
+  License: Apache-2.0. The file defines `ideil_gui_frame_set`, `F`, `R`, `tex`, `glyph`,
+  `ideil_gui_replay_frame`, `ideil_gui_glyph_advance`, `ideil_gui_glyph_face`.
+
 : `c/ideil_gui_monotext.c` (code)
 
   The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
@@ -581,30 +599,6 @@ file := "GUI-shims-C"
   License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
   `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
   `ideil_gui_mono_warm`.
-
-: `c/ideil_gui_px.c` (code)
-
-  Pixel chrome: the store of draw ops in window points (`ChromeOp` of Lean) and its text pool. The
-  store grows for a frame that has more ops, up to a fixed maximum. If an op finds no room, the
-  file drops it and counts it (the `store` of the probe).
-
-  Why not Lean: C: Lean fills the store through the FFI, and the C replay reads it.
-
-  License: Apache-2.0. The file defines `ideil_gui_px_clear`, `room`, `ideil_gui_px_store`,
-  `ideil_gui_px_stats`, `ideil_gui_px_op`, `named`, `ideil_gui_px_text`, `ideil_gui_px_image`.
-
-: `c/ideil_gui_pxplay.c` (code)
-
-  The op store of the pixel chrome, replayed in each frame. It has rectangles, lines, UI text,
-  icons, images and clip rectangles. It also has the sub-point ops in signed hundredths of a point
-  (rules, glyphs, canvas blocks, the next op moved, masks). The file also gives the advance of the
-  character of a glyph op in the font that draws it.
-
-  Why not Lean: C: the store is C memory (`c/ideil_gui_px.c`); the ops are drawn through
-  `c/ideil_r.h`.
-
-  License: Apache-2.0. The file defines `ideil_gui_outline`, `marker`, `replay`,
-  `ideil_gui_glyph_advance`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
 
 : `c/ideil_gui_scale.c` (code)
 
@@ -640,21 +634,6 @@ file := "GUI-shims-C"
   License: Apache-2.0. The file defines `bulk`, `utf8`, `ideil_webview_push`,
   `ideil_gui_webview_poll`.
 
-: `c/ideil_gui_tiles.c` (code)
-
-  The composed window. The canvas holds a uniform cell grid. The window shows the canvas tile by
-  tile, and each tile is a block of cells (canvas pixels) drawn at a window point (Lean's
-  `PxLayout.tiles`). The file puts the sub-point chrome ops on device pixels: rules, glyphs of the
-  CoreText atlas and its font-file faces, and canvas blocks. The test hook `IDEIL_GUI_TILE_SHIFT`
-  moves each tile (set from Lean, test build only).
-
-  Why not Lean: C: the tiles are C memory that the frame reads; the canvas and the sub-point ops
-  are drawn through `c/ideil_r.h`.
-
-  License: Apache-2.0. The file defines `ideil_gui_tiles`, `ideil_gui_blit_at`,
-  `ideil_gui_tile_shift`, `ideil_gui_blit`, `ideil_gui_rule_sub`, `ideil_gui_glyph_sub`,
-  `ideil_gui_glyph_face`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`, `ideil_gui_set_window`.
-
 : `c/ideil_gui_ui.c` (code)
 
   The measurements of the UI text for Lean: the width of a string and the advance of each character
@@ -664,6 +643,17 @@ file := "GUI-shims-C"
   Why not Lean: C: the measurement uses the state of the atlas.
 
   License: Apache-2.0. The file defines `kpt`, `ideil_gui_ui_measure`, `ideil_gui_ui_advances`.
+
+: `c/ideil_gui_win.c` (code)
+
+  The state of the GUI window. It has the shared globals of `c/ideil_gui.h`, the cell size, the
+  render size, the window size and shots.
+
+  Why not Lean: C: the globals are C memory that the frame reads; the canvas and the shots go
+  through `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `ideil_gui_set_colors`, `ideil_gui_set_cell`,
+  `ideil_gui_size`, `ideil_gui_shot`, `ideil_gui_shot_overlay`, `ideil_gui_set_window`.
 
 : `c/ideil_gui_uitext.c` (code)
 

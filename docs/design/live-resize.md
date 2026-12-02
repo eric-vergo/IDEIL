@@ -127,9 +127,9 @@ Three parts of the frame's cost are designed for this:
   screen, before each write, so a row filled cell by cell is written in place in linear time rather than
   copied on every write.
 - **Queued cell runs** (`c/ideil_gui_runq.c`): text runs are copied into a queue on the Lean thread and
-  drawn by the main thread before the next job it runs, and the chrome-op store is written without a
-  hand-off (only the composition reads it, inside the job the Lean thread waits for), so a live frame
-  makes about ten main-thread hand-offs.
+  drawn by the main thread before the next job it runs, and the chrome ops are kept in Lean and handed
+  over as the frame's primitive bytes without a hand-off (only the composition reads them, inside the
+  job the Lean thread waits for), so a live frame makes about ten main-thread hand-offs.
 
 ### The flicker instrument
 

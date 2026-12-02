@@ -114,7 +114,7 @@ def windowFor (g : PxGeom) (cols rows : Nat) : Nat × Nat :=
 end PxGeom
 
 /-- A block of cells of the canvas (the grid of the reducer) drawn at a point of the window. The GUI
-blits the canvas tile by tile (`c/ideil_gui_tiles.c`). -/
+blits the canvas tile by tile (`IdeilGui.Lower.lowerTiles`). -/
 structure PxTile where
   /-- The cells of the canvas. -/
   src : Rect
