@@ -1,7 +1,7 @@
 # One text renderer: launch and memory
 
-The GUI draws and measures all of its text with CoreText (`c/ideil_gui_ct.m`, the atlas of
-`c/ideil_gui_uitext.c`). A second renderer through raylib's stb_truetype loader built three font
+The GUI draws and measures all of its text with CoreText (`c/ideil_gui_ct.m`, rasterised for the
+atlas in Lean by `c/ideil_gui_raster.c`). A second renderer through raylib's stb_truetype loader built three font
 atlases of 3,248 code points each at every start and every zoom, and the CoreText path never read
 them. This record compares the build that had that renderer (commit `f7f08cdcd`) with the build that
 has CoreText alone (commit `0dac6b514`): the same test executable `ideil-gui`, the same machine and

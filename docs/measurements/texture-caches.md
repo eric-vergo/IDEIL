@@ -51,7 +51,9 @@ threads share, whose value the runtime copies on each change: the asks then grew
 ## What the figures do not show
 
 - The launch figure is one run of three launches for each build at a load average of 6; the ask's
-  20 ms is the part of the difference that the change itself adds.
+  20 ms is the part of the difference that the asks added. The asks are gone: the lowering reads the
+  caches in Lean and rasterises the missing glyphs in batches
+  ([`lowering-caches.md`](lowering-caches.md): launch 279.5 ms).
 - The memory figure is the GUI alone on one document; the change adds about 2 MB of peak resident set
   there (the Lean glyph table and the transient buffers of the asks). Memory with the engine and a
   checked project (the parity runner's M8) was not measured: its project copy was not on this machine.

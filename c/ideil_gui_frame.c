@@ -63,6 +63,6 @@ LEAN_EXPORT lean_obj_res ideil_gui_dpi_scale(lean_obj_arg w) {
  * 2x target freed. */
 void ideil_gui_unload(void) {
   if (g_w) ideil_r_texture_free(g_canvas);
-  ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_r_shutdown(); ideil_gui_target_unload();
+  ideil_gui_images_unload(); ideil_r_shutdown(); ideil_gui_target_unload();
 }
 #endif

@@ -24,7 +24,10 @@ shortTitle := "IdeilGui.Lower"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
-`lowerChrome_balanced`, `parts_balanced`, `snapH_mono`, `snap_mono`, `snap_mul`
+`chromeClear_valid`, `decoClear_valid`, `deco_valid`, `drawn_valid`, `frame_balanced`,
+`frame_bytes`, `frame_valid`, `lowerChrome_balanced`, `parts_balanced`, `push_valid`,
+`setImages_valid`, `snapH_mono`, `snap_add`, `snap_mono`, `snap_mul`, `valid_of_gen_lt`,
+`valid_of_layers`
 
 {apiModule IdeilGui.Lower}
 
@@ -42,6 +45,10 @@ tag := "api-IdeilGui.Lower-types"
 {apiDecl IdeilGui.Lower.Seg}
 
 {apiDecl IdeilGui.Lower.ChromeAcc}
+
+{apiDecl IdeilGui.Lower.ImgOp}
+
+{apiDecl IdeilGui.Lower.Needs}
 
 {apiDecl IdeilGui.Lower.Parts}
 
@@ -61,10 +68,6 @@ tag := "api-IdeilGui.Lower-defs"
 {apiDecl IdeilGui.Lower.clamp32}
 
 {apiDecl IdeilGui.Lower.word}
-
-{apiDecl IdeilGui.Lower.fi}
-
-{apiDecl IdeilGui.Lower.fn}
 
 {apiDecl IdeilGui.Lower.cstr}
 
@@ -88,6 +91,10 @@ tag := "api-IdeilGui.Lower-defs"
 
 {apiDecl IdeilGui.Lower.blitAt}
 
+{apiDecl IdeilGui.Lower.glyphFid}
+
+{apiDecl IdeilGui.Lower.glyphReq}
+
 {apiDecl IdeilGui.Lower.drawOp}
 
 {apiDecl IdeilGui.Lower.Seg.add}
@@ -106,6 +113,18 @@ tag := "api-IdeilGui.Lower-defs"
 
 {apiDecl IdeilGui.Lower.lowerCursor}
 
+{apiDecl IdeilGui.Lower.gridPrims}
+
+{apiDecl IdeilGui.Lower.imagePrims}
+
+{apiDecl IdeilGui.Lower.lowerImages}
+
+{apiDecl IdeilGui.Lower.Needs.isEmpty}
+
+{apiDecl IdeilGui.Lower.chromeNeeds}
+
+{apiDecl IdeilGui.Lower.uses}
+
 {apiDecl IdeilGui.Lower.Parts.prims}
 
 {apiDecl IdeilGui.Lower.parts}
@@ -119,6 +138,14 @@ tag := "api-IdeilGui.Lower-defs"
 {apiDecl IdeilGui.Lower.Store.decoClear}
 
 {apiDecl IdeilGui.Lower.Store.deco}
+
+{apiDecl IdeilGui.Lower.Store.parts}
+
+{apiDecl IdeilGui.Lower.Store.setImages}
+
+{apiDecl IdeilGui.Lower.Store.needs}
+
+{apiDecl IdeilGui.Lower.Store.drawn}
 
 {apiDecl IdeilGui.Lower.Store.begin}
 

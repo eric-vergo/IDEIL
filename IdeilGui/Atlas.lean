@@ -11,8 +11,9 @@ import IdeilGui.TexCmd
 Pure. The GUI draws text glyph by glyph from atlas pages: textures of `pageSide × pageSide` gray
 and alpha texels, at most `maxPages`. CoreText rasterizes a glyph to a coverage mask
 (`c/ideil_gui_ct.m`). This module decides where the mask goes, keeps the table from a glyph to its
-rectangle, and writes the texture commands (`IdeilGui.TexCmd`) that make the pages, fill them and
-give the drawing code its table.
+rectangle, and writes the texture commands (`IdeilGui.TexCmd`) that make the pages and fill them.
+The lowering of a frame (`IdeilGui.Lower`) reads the table and draws each glyph as a quad of its
+page.
 
 The packer is a shelf packer. A page fills shelf by shelf from its top. Each shelf fills from its
 left. A glyph that does not fit on the shelf starts a new shelf below the tallest glyph of the
@@ -30,9 +31,10 @@ One texel stays clear to the right of and below each glyph.
 
 ## Implementation notes
 
-The key of a glyph is the code point with the font, size and weight packed as the C side packs
-them (`ideil_gui_glyph`). The advance stays the bits of a 32-bit float, so Lean passes the value
-of CoreText to the drawing code unchanged.
+The key of a glyph is the code point with the font, size and weight packed in one word
+(`IdeilGui.CacheState.Req.key`).
+The advance stays the bits of a 32-bit float, so Lean passes the value
+of CoreText to the lowering unchanged.
 -/
 
 namespace IdeilGui.Atlas
@@ -113,6 +115,9 @@ structure Glyph where
   adv : UInt32 := noFont
 deriving Inhabited
 
+/-- The advance of a glyph as a float (-1 when no font has it). -/
+def Glyph.advF (e : Glyph) : Float32 := Float32.ofBits e.adv
+
 /-- The key of the glyph table for code point `cp` under `key`. -/
 def keyOf (cp key : UInt32) : UInt64 := cp.toUInt64 <<< 32 ||| key.toUInt64
 
@@ -144,18 +149,13 @@ def grayAlphaOf (mask : ByteArray) : ByteArray := Id.run do
 
 namespace Cache
 
-/-- The command that gives the drawing code the glyph `g` of code point `cp` under `key`. -/
-def glyphCmd (cmds : Cmds) (cp key : UInt32) (g : Glyph) : Cmds :=
-  cmds.glyph cp key g.tex g.rect.x.toUInt32 g.rect.y.toUInt32 g.rect.w.toUInt32 g.rect.h.toUInt32
-    g.ox g.oy g.adv
-
 /-- The atlas with every page and glyph dropped, the ids of the pages given back, and the commands
 that do the same on the native side: the queued draws sent first (they use the pages), then the
-pages freed and the glyph table emptied. -/
+pages freed. -/
 def reset (c : Cache) (ids : Ids) (cmds : Cmds) : Cache × Ids × Cmds :=
   let cmds := c.pages.foldl (fun cmds id => cmds.free id) cmds.flush
   ({ c with table := {}, pages := #[], shelf := {}, resets := c.resets + 1 },
-    c.pages.foldl Ids.give ids, cmds.glyphsClear)
+    c.pages.foldl Ids.give ids, cmds)
 
 /-- The atlas with a new empty page (all texels zero, sampled by the nearest texel), or `none` when
 no texture id is free. -/
@@ -197,22 +197,20 @@ def place (c : Cache) (r : Raster) (ids : Ids) (cmds : Cmds) : Cache × Ids × G
     | none => (c, ids, blank, cmds)
 
 /-- The atlas after a request for the glyph `cp` under `key`, which CoreText rasterized as `r`,
-the texture ids after it, and the commands to carry out. A glyph that the table holds is a hit: the
-drawing code gets its entry again. Else it is a miss: when the table is full, every page and glyph
+the texture ids after it, and the commands to carry out. A glyph that the table holds is a hit, with
+no commands. Else it is a miss: when the table is full, every page and glyph
 is dropped first; then the glyph is placed (`place`) and put in the table. A code point that no font
 has is kept as such, with no place. -/
 def add (c : Cache) (cp key : UInt32) (r : Raster) (ids : Ids) : Cache × Ids × Cmds :=
   match c.table[keyOf cp key]? with
-  | some g => ({ c with hits := c.hits + 1 }, ids, glyphCmd {} cp key g)
+  | some _ => ({ c with hits := c.hits + 1 }, ids, {})
   | none =>
     let (c, ids, cmds) := if c.table.size ≥ maxGlyphs then c.reset ids {} else (c, ids, {})
     let (c, ids, g, cmds) :=
       if r.ok then c.place r ids cmds else (c, ids, ({} : Glyph), cmds)
-    ({ c with table := c.table.insert (keyOf cp key) g, misses := c.misses + 1 }, ids,
-      glyphCmd cmds cp key g)
+    ({ c with table := c.table.insert (keyOf cp key) g, misses := c.misses + 1 }, ids, cmds)
 
-/-- The atlas emptied on a request of the drawing code (a glyph face changed, or the window
-closes), with the commands. -/
+/-- The atlas emptied (a glyph face changed), with the commands. -/
 def clear (c : Cache) (ids : Ids) : Cache × Ids × Cmds := c.reset ids {}
 
 end Cache

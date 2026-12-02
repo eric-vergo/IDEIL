@@ -22,12 +22,22 @@ shortTitle := "IdeilGui.CacheState"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
+`valid_of_gen_lt`, `valid_of_layers`
+
 {apiModule IdeilGui.CacheState}
 
 # Types
 %%%
 tag := "api-IdeilGui.CacheState-types"
 %%%
+
+{apiDecl IdeilGui.CacheState.Req}
+
+{apiDecl IdeilGui.CacheState.Mono}
+
+{apiDecl IdeilGui.CacheState.View}
 
 {apiDecl IdeilGui.CacheState.State}
 
@@ -36,9 +46,23 @@ tag := "api-IdeilGui.CacheState-types"
 tag := "api-IdeilGui.CacheState-defs"
 %%%
 
+{apiDecl IdeilGui.CacheState.weightClass}
+
+{apiDecl IdeilGui.CacheState.Req.key}
+
+{apiDecl IdeilGui.CacheState.Req.pt}
+
+{apiDecl IdeilGui.CacheState.Req.tableKey}
+
+{apiDecl IdeilGui.CacheState.View.glyph}
+
+{apiDecl IdeilGui.CacheState.metricKey}
+
 {apiDecl IdeilGui.CacheState.wordAt}
 
 {apiDecl IdeilGui.CacheState.signed}
+
+{apiDecl IdeilGui.CacheState.View.bump}
 
 {apiDecl IdeilGui.CacheState.State.freeDropped}
 
@@ -46,6 +70,10 @@ tag := "api-IdeilGui.CacheState-defs"
 
 {apiDecl IdeilGui.CacheState.State.maskPut}
 
-{apiDecl IdeilGui.CacheState.State.glyph}
+{apiDecl IdeilGui.CacheState.rasterReq}
 
-{apiDecl IdeilGui.CacheState.State.noteDraws}
+{apiDecl IdeilGui.CacheState.State.glyphs}
+
+{apiDecl IdeilGui.CacheState.State.clearAtlas}
+
+{apiDecl IdeilGui.CacheState.State.touch}

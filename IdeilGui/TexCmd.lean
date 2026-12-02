@@ -16,14 +16,14 @@ that has bytes (`new`, `update`, `key`) has the count of the bytes, then the byt
 the next whole word.
 
 Lean names each texture with an id (`Ids`). The native side keeps the table from an id to its
-texture. The drawing code reads that table and two lookup tables that the commands fill: the glyphs
-of the atlas by code point and key (`glyph`), and the pictures and masks by name (`key`).
+texture, and the frame's primitives name a texture by its id (`IdeilGui.Prim.quad`). The id
+`canvasId` names the cell canvas, which the native side makes itself; `Ids` never gives it out.
 
 ## Main definitions
 
-* `Cmds` and its commands: `new`, `update`, `free`, `filter`, `clamp`, `flush`, `glyph`,
-  `glyphsClear`, `key`.
+* `Cmds` and its commands: `new`, `update`, `free`, `filter`, `clamp`, `flush`.
 * `Ids`: the free texture ids.
+* `canvasId`: the id of the cell canvas.
 -/
 
 namespace IdeilGui.TexCmd
@@ -40,14 +40,15 @@ def point : UInt32 := 0
 /-- Bilinear sampling (`IDEIL_R_BILINEAR`). -/
 def bilinear : UInt32 := 1
 
-/-- The lookup table kind of a mask of a formula (`key`). -/
-def maskKind : UInt32 := 0
-
-/-- The lookup table kind of a picture: an image tab or a file the chrome draws (`key`). -/
-def pictureKind : UInt32 := 1
+/-- Trilinear sampling, with mipmaps that the native side makes once (`IDEIL_R_TRILINEAR`). -/
+def trilinear : UInt32 := 2
 
 /-- The largest texture id. The native table has the ids 1 to `maxId`; 0 names no texture. -/
 def maxId : UInt32 := 4095
+
+/-- The id of the cell canvas (`g_canvas` of `c/ideil_gui.h`). The native side makes this texture
+itself, and the texture table does not hold it. -/
+def canvasId : UInt32 := 1
 
 /-- A list of commands, as the bytes that the native side reads. -/
 structure Cmds where
@@ -91,29 +92,13 @@ def clamp (c : Cmds) (id : UInt32) : Cmds := (c.word 5).word id
 /-- The queued draws sent to the GPU. A texture that a queued draw uses can be freed after it. -/
 def flush (c : Cmds) : Cmds := c.word 6
 
-/-- The glyph table's entry for code point `cp` under `key`: the rectangle (`x`, `y`, `w`, `h`) of
-texture `id` (0: nothing to draw), the offsets `ox` and `oy` of its bitmap in device pixels, and
-its advance `adv` (the bits of a 32-bit float; -1 when no font has the code point). -/
-def glyph (c : Cmds) (cp key id x y w h : UInt32) (ox oy : Int) (adv : UInt32) : Cmds :=
-  let i (v : Int) : UInt32 := (if v < 0 then 2 ^ 32 + v else v).toNat.toUInt32
-  ((((((((((c.word 7).word cp).word key).word id).word x).word y).word w).word h).word (i ox)).word
-    (i oy)).word adv
-
-/-- Every entry of the glyph table dropped. -/
-def glyphsClear (c : Cmds) : Cmds := c.word 8
-
-/-- Texture `id` named `k` in the table of `kind` (`maskKind`, `pictureKind`). The name stays
-when the texture could not be made: the drawing code then draws nothing for it. -/
-def key (c : Cmds) (id kind : UInt32) (k : String) : Cmds :=
-  (((c.word 9).word id).word kind).blob k.toUTF8
-
 end Cmds
 
 /-- The texture ids that are free: those below `next` that were given back, and every id from
-`next` to `maxId`. -/
+`next` to `maxId`. The ids start after `canvasId`. -/
 structure Ids where
   /-- The lowest id never taken. -/
-  next : UInt32 := 1
+  next : UInt32 := canvasId + 1
   /-- The ids given back. -/
   free : List UInt32 := []
 deriving Inhabited
@@ -127,8 +112,9 @@ def take (s : Ids) : Option UInt32 × Ids :=
   | i :: rest => (some i, { s with free := rest })
   | [] => if s.next ≤ maxId then (some s.next, { s with next := s.next + 1 }) else (none, s)
 
-/-- The ids with `i` given back. -/
-def give (s : Ids) (i : UInt32) : Ids := if i == 0 then s else { s with free := i :: s.free }
+/-- The ids with `i` given back. The ids 0 and `canvasId` are not given back. -/
+def give (s : Ids) (i : UInt32) : Ids :=
+  if i == 0 || i == canvasId then s else { s with free := i :: s.free }
 
 end Ids
 

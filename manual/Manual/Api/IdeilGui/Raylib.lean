@@ -32,7 +32,7 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlBegin}
 
-{apiDecl IdeilGui.Raylib.rlRun}
+{apiDecl IdeilGui.Raylib.rlRunPrims}
 
 {apiDecl IdeilGui.Raylib.rlFrameSet}
 
@@ -51,8 +51,6 @@ tag := "api-IdeilGui.Raylib-defs"
 {apiDecl IdeilGui.Raylib.rlSetAppearance}
 
 {apiDecl IdeilGui.Raylib.rlSystemLight}
-
-{apiDecl IdeilGui.Raylib.rlMonoWarm}
 
 {apiDecl IdeilGui.Raylib.rlPoll}
 
@@ -84,13 +82,7 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlGlyphFace}
 
-{apiDecl IdeilGui.Raylib.rlGlyphAdvance}
-
 {apiDecl IdeilGui.Raylib.rlMonoBase}
-
-{apiDecl IdeilGui.Raylib.rlUiMeasure}
-
-{apiDecl IdeilGui.Raylib.rlUiAdvances}
 
 {apiDecl IdeilGui.Raylib.rlIconsLoad}
 
@@ -133,10 +125,6 @@ tag := "api-IdeilGui.Raylib-defs"
 {apiDecl IdeilGui.Raylib.rlWvPump}
 
 {apiDecl IdeilGui.Raylib.rlShotOverlay}
-
-{apiDecl IdeilGui.Raylib.rlImageClear}
-
-{apiDecl IdeilGui.Raylib.rlImage}
 
 {apiDecl IdeilGui.Raylib.lowerStore}
 

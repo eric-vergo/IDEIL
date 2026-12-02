@@ -46,11 +46,11 @@ tag := "api-IdeilGui.TexCmd-defs"
 
 {apiDecl IdeilGui.TexCmd.bilinear}
 
-{apiDecl IdeilGui.TexCmd.maskKind}
-
-{apiDecl IdeilGui.TexCmd.pictureKind}
+{apiDecl IdeilGui.TexCmd.trilinear}
 
 {apiDecl IdeilGui.TexCmd.maxId}
+
+{apiDecl IdeilGui.TexCmd.canvasId}
 
 {apiDecl IdeilGui.TexCmd.Cmds.word}
 
@@ -67,12 +67,6 @@ tag := "api-IdeilGui.TexCmd-defs"
 {apiDecl IdeilGui.TexCmd.Cmds.clamp}
 
 {apiDecl IdeilGui.TexCmd.Cmds.flush}
-
-{apiDecl IdeilGui.TexCmd.Cmds.glyph}
-
-{apiDecl IdeilGui.TexCmd.Cmds.glyphsClear}
-
-{apiDecl IdeilGui.TexCmd.Cmds.key}
 
 {apiDecl IdeilGui.TexCmd.Ids.take}
 

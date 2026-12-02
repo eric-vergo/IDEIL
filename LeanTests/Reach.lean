@@ -363,7 +363,7 @@ def selftest : IO UInt32 := do
         [("plant_pty.c", pty ++ Plants.c, "ideil_pty.o", false, Plants.cExpected),
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
          ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
-         ("plant_font.c", Plants.font, "ideil_gui_uitext.o", false, Plants.fontExpected),
+         ("plant_font.c", Plants.font, "ideil_gui_raster.o", false, Plants.fontExpected),
          ("plant_draw.c", Plants.draw, "ideil_gui_pxplay.o", false, Plants.drawExpected)] do
       match ← compilePlant sysroot dir name src as objc with
       | .error e =>

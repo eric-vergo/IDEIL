@@ -31,7 +31,8 @@ namespace Ideil.UI.PxHover
 open Ideil.Term Ideil.Lang
 
 /-- The weight of `ChromeOp.text` plus this value is the editor font on its fixed advance. In
-`c/ideil_gui_uitext.c`, it is font 1, with the line box centered in a line of `round(1.5 em)`. -/
+`IdeilGui.LowerText.textFold`, it is font 1, with the line box centered in a line of
+`round(1.5 em)`. -/
 def mono : Nat := 1000
 
 /-- The em of the editor font (points). -/

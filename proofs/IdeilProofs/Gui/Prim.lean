@@ -12,8 +12,7 @@ the C side, of `IdeilGui.decode`, which reads them back in Lean, and of `IdeilGu
 rule that a list of primitives pops every clip that it pushes.
 
 The encoder writes the bytes that the spec `Prim.bytes` gives, one primitive after the other. The
-decoder gives back the primitives of those bytes, when every primitive has fewer than 2³² bytes of
-its own (a count of them must fit in a word). It is not proved that the C side
+decoder gives back the primitives of those bytes. It is not proved that the C side
 (`c/ideil_gui_pxplay.c`) reads the bytes as `decode` does. This agreement is read from the source.
 
 ## Main statements
@@ -46,28 +45,21 @@ private theorem readWords_flatMap (ws : List UInt32) (r : List UInt8) :
   | nil => rfl
   | cons w ws ih => simp [readWords, readWord_wordBytes, ih]
 
-/-- `Prim.ofArgs` makes a primitive again from its code, its field words and its bytes. -/
-private theorem ofArgs_spec (p : Prim) :
-    Prim.ofArgs p.code p.args (if hasBytes p.code then p.str else #[]) = some p := by
+/-- `Prim.ofArgs` makes a primitive again from its code and its field words. -/
+private theorem ofArgs_spec (p : Prim) : Prim.ofArgs p.code p.args = some p := by
   cases p <;> rfl
 
 /-- A primitive has as many field words as its code's arity. -/
 private theorem args_length (p : Prim) : p.args.length = arity p.code := by
   cases p <;> rfl
 
-/-- `decodeOne` reads back one primitive whose bytes have fewer than 2³² bytes of its own. -/
-private theorem decodeOne_bytes (p : Prim) (r : List UInt8) (h : p.str.size < 2 ^ 32) :
+/-- `decodeOne` reads back one primitive. -/
+private theorem decodeOne_bytes (p : Prim) (r : List UInt8) :
     decodeOne (p.bytes ++ r) = some (p, r) := by
-  have hs : p.str.size.toUInt32.toNat = p.str.size := by
-    simp only [Nat.toUInt32, UInt32.toNat_ofNat']; omega
   have key := ofArgs_spec p
   have rw' := readWords_flatMap p.args
   rw [args_length p] at rw'
-  by_cases hb : hasBytes p.code
-  · simp only [hb, ite_true] at key
-    simp [decodeOne, Prim.bytes, hb, readWord_wordBytes, rw', readBytes, hs, key]
-  · simp only [hb, ite_false, Bool.false_eq_true] at key
-    simp [decodeOne, Prim.bytes, hb, readWord_wordBytes, rw', key]
+  simp [decodeOne, Prim.bytes, readWord_wordBytes, rw', key]
 
 /-- `putWord` appends the bytes of `wordBytes`. -/
 private theorem putWord_data (b : ByteArray) (w : UInt32) :
@@ -77,8 +69,7 @@ private theorem putWord_data (b : ByteArray) (w : UInt32) :
 /-- `Prim.put` appends the bytes of `Prim.bytes`. -/
 private theorem put_data (b : ByteArray) (p : Prim) :
     (p.put b).data.toList = b.data.toList ++ p.bytes := by
-  cases p <;> simp [Prim.put, put4, putStr, Prim.bytes, Prim.args, Prim.code, Prim.str, hasBytes,
-    putWord_data]
+  cases p <;> simp [Prim.put, put4, Prim.bytes, Prim.args, Prim.code, putWord_data]
 
 /-- `Prim.put` over a list of primitives appends their bytes in order. -/
 private theorem foldl_put (l : List Prim) (b : ByteArray) :
@@ -101,23 +92,21 @@ private theorem bytes_ne_nil (p : Prim) : ∃ x xs, p.bytes = x :: xs := by
   exact ⟨_, _, rfl⟩
 
 /-- `decodeList` reads back the primitives of their bytes with enough fuel. -/
-private theorem decodeList_flatMap (ps : List Prim) (fuel : Nat) (hf : ps.length ≤ fuel)
-    (h : ∀ p ∈ ps, p.str.size < 2 ^ 32) :
+private theorem decodeList_flatMap (ps : List Prim) (fuel : Nat) (hf : ps.length ≤ fuel) :
     decodeList fuel (ps.flatMap Prim.bytes) = some ps := by
   induction ps generalizing fuel with
   | nil => cases fuel <;> rfl
   | cons p ps ih =>
     obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by simp at hf; omega⟩
     obtain ⟨x, xs, hx⟩ := bytes_ne_nil p
-    have hp : p.str.size < 2 ^ 32 := h p (by simp)
     have e : decodeList (f + 1) ((p :: ps).flatMap Prim.bytes) =
         (do
           let (q, r) ← decodeOne (p.bytes ++ ps.flatMap Prim.bytes)
           let qs ← decodeList f r
           return q :: qs) := by
       rw [List.flatMap_cons, hx]; rfl
-    rw [e, decodeOne_bytes p _ hp]
-    simp [ih f (by simp at hf; omega) (fun q hq => h q (by simp [hq]))]
+    rw [e, decodeOne_bytes p _]
+    simp [ih f (by simp at hf; omega)]
 
 /-- The bytes of a list of primitives are at least as many as the primitives. -/
 private theorem length_le_flatMap (ps : List Prim) :
@@ -129,21 +118,13 @@ private theorem length_le_flatMap (ps : List Prim) :
     rw [List.flatMap_cons, List.length_append, hx, List.length_cons, List.length_cons]
     omega
 
-/-- When each primitive of `ps` has fewer than 2³² bytes of its own (`p.str.size < 2 ^ 32`),
-`decode (encode ps) = some ps`. -/
-theorem decode_encode (ps : Array Prim) (h : ∀ p ∈ ps, p.str.size < 2 ^ 32) :
-    decode (encode ps) = some ps := by
+/-- For every array of primitives `ps`, `decode (encode ps) = some ps`. -/
+theorem decode_encode (ps : Array Prim) : decode (encode ps) = some ps := by
   have hs : (encode ps).size = (encode ps).data.toList.length := by
     rw [Array.length_toList]; rfl
   unfold decode
-  rw [hs, encode_data, decodeList_flatMap ps.toList _ (length_le_flatMap _)
-    (fun p hp => h p (by simpa using hp))]
+  rw [hs, encode_data, decodeList_flatMap ps.toList _ (length_le_flatMap _)]
   simp
-
-/-- A list with text, a clip and a pop meets the hypothesis of `decode_encode`. -/
-example : decode (encode #[.clipPush ⟨0, 0, 1, 1⟩, .text 0 0 13 400 0 0 #[65, 0], .clipPop]) =
-    some #[.clipPush ⟨0, 0, 1, 1⟩, .text 0 0 13 400 0 0 #[65, 0], .clipPop] :=
-  decode_encode _ (by decide)
 
 /-- If `a` and `b` are balanced (`balanced a`, `balanced b`), then `balanced (a ++ b)`. -/
 theorem balanced_append {a b : List Prim} (ha : balanced a) (hb : balanced b) :
