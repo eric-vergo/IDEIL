@@ -381,6 +381,10 @@ Where a figure below names no machine or no date, it was not recorded.
 - **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
   with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of
   their pixels, all of them glyph pixels (text rasterised at one pixel a point).
+- **The caches in Lean** ([`docs/measurements/texture-caches.md`](../measurements/texture-caches.md)): the
+  typing and scrolling frames as before within the spread of runs; an ask of the Lean thread for a glyph
+  7.7 µs, about 20 ms over the 2,600 glyphs of a launch; about 2 MB more peak resident set on a math
+  document.
 - **The theme designer's pixel ops**: 0.20 ms per pointer move (median, load average 12) with the counts
   and ratios computed once a frame (0.52 ms when they are recomputed for every pill and row).
 
