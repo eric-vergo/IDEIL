@@ -104,7 +104,22 @@ theorem decode_marked (cps : List UInt32) (hn : cps.length < 2 ^ 16) (k : Nat) (
       #[.compose { text := String.ofList (cps.map fun c => Char.ofNat c.toNat),
                    start := min a.toNat cps.length,
                    len := min l.toNat (cps.length - min a.toNat cps.length), replaces := k }] := by
-  sorry
+  obtain ⟨h1, h2, h4, h3, h5⟩ := header_fields cps.length k hn hk
+  have hl : (markMsg cps k a l).toList = markWord cps.length k :: (cps ++ [a, l]) := by
+    simp [markMsg]
+  simp only [IdeilGui.Compose.decode, hl]
+  rw [scan]
+  simp only [h1, h2, h3, h4, Bool.false_eq_true, ite_false, List.take_left]
+  split
+  · rename_i a' l' more hd
+    rw [h3, List.drop_left] at hd
+    simp only [List.cons.injEq] at hd
+    obtain ⟨rfl, rfl, rfl⟩ := hd
+    rw [scan, h5]
+    rfl
+  · rename_i hne
+    rw [h3, List.drop_left] at hne
+    exact absurd rfl (hne a l [])
 
 /-- Take a packed key with a code below 2¹⁶ (as in `IdeilProofs.Gui.Keys.decode_keyWord`), followed
 by `takenWord`. The two words decode to nothing: the key does not reach the key map. The exception
@@ -112,7 +127,44 @@ is the grave key (96) with Alt, the terminal toggle, which `decode_keyWord` then
 theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bool)
     (h : ¬(code = 96 ∧ alt = true)) :
     IdeilGui.Compose.decode #[keyWord code shift ctrl alt super, takenWord] = #[] := by
-  sorry
+  have hN : (keyWord code shift ctrl alt super).toNat = _ :=
+    IdeilProofs.Support.key_toNat code hc shift ctrl alt super
+  have h1 := Bool.toNat_le (ctrl || super)
+  have h2 := Bool.toNat_le shift
+  have h3 := Bool.toNat_le alt
+  have h4 := Bool.toNat_le super
+  generalize keyWord code shift ctrl alt super = w at hN ⊢
+  have bit (i : Nat) (m : UInt32) (hm : m.toNat = 2 ^ i) (v : Bool)
+      (hv : w.toNat / 2 ^ i % 2 = v.toNat) : (w &&& m == 0) = !v := by
+    have := IdeilProofs.Support.bit_eq w m i hm v hv
+    cases v <;> simpa using this
+  have hm : (w &&& msgBit == 0) = true := bit 31 msgBit rfl false (by simp; omega)
+  have hc' : (w &&& IdeilGui.Keys.charBit == 0) = true := bit 30 _ rfl false (by simp; omega)
+  have ha : (w &&& IdeilGui.Keys.altBit == 0) = !alt := bit 26 _ rfl alt (by
+    rw [hN]; omega)
+  have hcode : (w &&& 0xFFFF).toNat = code := by
+    rw [UInt32.toNat_and, hN, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have hg : isAltGrave w = false := by
+    simp only [isAltGrave, Bool.and_eq_false_iff]
+    by_cases h96 : code = 96
+    · right
+      cases alt
+      · simpa using ha
+      · exact absurd ⟨h96, rfl⟩ h
+    · left
+      rw [beq_eq_false_iff_ne]
+      intro he
+      have := congrArg UInt32.toNat he
+      rw [hcode] at this
+      exact h96 this
+  simp only [IdeilGui.Compose.decode]
+  rw [scan, scan]
+  simp only [hm, ite_true, show (takenWord &&& msgBit == 0) = false by decide,
+    show (takenWord == takenWord) = true by decide, Bool.false_eq_true, ite_false]
+  rw [scan]
+  simp [withdraw, hc', hm, hg, events, IdeilGui.Keys.decodeEvents]
 
 /-- The scan of words without bit 31 keeps all of them, after the words `ks`, and keeps the
 composition `c`. -/
@@ -144,7 +196,9 @@ private theorem events_plain (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit
 as `IdeilGui.Keys.decodeEvents`. -/
 theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
     IdeilGui.Compose.decode ws = IdeilGui.Keys.decodeEvents ws := by
-  sorry
+  simp only [IdeilGui.Compose.decode]
+  rw [scan_plain ws.toList (by simpa using hw), events_plain _ (by simpa using hw)]
+  simp
 
 /-- Take an erase word for `k` < 2¹⁶ code points, and after it a character word without Ctrl, Alt
 or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes it). The two words decode to the event
@@ -153,7 +207,47 @@ alone. -/
 theorem decode_replace (k : Nat) (hk : k < 2 ^ 16) (cp : Nat) (hc : cp < 2 ^ 21) (shift : Bool) :
     IdeilGui.Compose.decode #[eraseWord k, charWord cp shift false false false] =
       #[Event.replace k] ++ IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
-  sorry
+  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
+    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
+      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
+      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
+    omega
+  have hC : (charWord cp shift false false false).toNat = cp + 2 ^ 30 + 2 ^ 25 * shift.toNat := by
+    refine (IdeilProofs.Support.char_toNat cp hc shift false false false).trans ?_
+    simp
+  have hs := Bool.toNat_le shift
+  have e1 : (eraseWord k &&& msgBit == 0) = false := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
+    simpa using this
+  have e2 : (eraseWord k == takenWord) = false := by
+    rw [beq_eq_false_iff_ne]
+    intro h
+    have := congrArg UInt32.toNat h
+    rw [hE] at this
+    simp [takenWord] at this
+    omega
+  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
+    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
+  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
+    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have c1 : (charWord cp shift false false false &&& msgBit == 0) = true := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl false (by rw [hC, Bool.toNat_false]; omega)
+    simpa using this
+  have hD : IdeilGui.Keys.decodeEvents #[] = #[] := by simp [IdeilGui.Keys.decodeEvents]
+  simp only [IdeilGui.Compose.decode]
+  rw [scan]
+  simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
+  rw [scan, scan]
+  simp only [c1, ite_true, Option.map_none, Option.toArray_none, Array.append_empty]
+  rw [show (((#[] : Array UInt32).push (eraseWord k)).push (charWord cp shift false false false)).toList
+      = [eraseWord k, charWord cp shift false false false] from rfl, events, events, events]
+  have c1' : (charWord cp shift false false false &&& msgBit != 0) = false := by simpa using c1
+  have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
+  simp only [e1', c1', ite_true, Bool.false_eq_true, ite_false, hD, e4, Array.empty_append,
+    Array.append_empty]
+  rfl
 
 -- The statements are not vacuous: a composition of two code points with its second selected in the
 -- place of one code point, Return taken by the input method, and an `e` replaced by `é`
