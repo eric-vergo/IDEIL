@@ -15,6 +15,8 @@ import Manual.Api.IdeilGui.Loop
 import Manual.Api.IdeilGui.MaskStore
 import Manual.Api.IdeilGui.Menu
 import Manual.Api.IdeilGui.Mouse
+import Manual.Api.IdeilGui.NativeKeys
+import Manual.Api.IdeilGui.NativeView
 import Manual.Api.IdeilGui.Palette
 import Manual.Api.IdeilGui.Probe
 import Manual.Api.IdeilGui.Raylib
@@ -51,6 +53,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The texture stores
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
+* {ref "api-IdeilGui.NativeKeys"}[`IdeilGui.NativeKeys`] — The key codes of the native view
+* {ref "api-IdeilGui.NativeView"}[`IdeilGui.NativeView`] — The native view
 * {ref "api-IdeilGui.Palette"}[`IdeilGui.Palette`] — The GUI's palette from the theme
 * {ref "api-IdeilGui.Probe"}[`IdeilGui.Probe`] — Scripted GUI assertions: what `expect` and `probe`
   read
@@ -83,6 +87,10 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.Menu}
 
 {include 1 Manual.Api.IdeilGui.Mouse}
+
+{include 1 Manual.Api.IdeilGui.NativeKeys}
+
+{include 1 Manual.Api.IdeilGui.NativeView}
 
 {include 1 Manual.Api.IdeilGui.Palette}
 
