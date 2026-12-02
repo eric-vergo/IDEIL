@@ -101,13 +101,7 @@ def ensureMetrics (ks : Array (Nat × Nat)) : IO Unit := do
   let req := ks.foldl (init := ByteArray.empty) fun b (sz, wt) =>
     ByteArray.mk (b.data ++ (wordList [sz.toUInt32, wt.toUInt32]))
   let out ← rlTextMetrics req
-  state.modify fun s => Id.run do
-    let mut m := s.view.metrics
-    for i in [0:ks.size] do
-      let (sz, wt) := ks[i]!
-      m := m.insert (metricKey sz wt)
-        (Float32.ofBits (wordAt out (8 * i)), Float32.ofBits (wordAt out (8 * i + 4)))
-    return { s with view := s.view.bump fun v => { v with metrics := m } }
+  state.modify (·.metricsPut ks out)
 where
   /-- The bytes of the words `ws`, the lowest byte first. -/
   wordList (ws : List UInt32) : Array UInt8 :=
@@ -136,11 +130,11 @@ def refreshMono : IO Unit := do
   let mono : Mono :=
     { em := (a.getD 0 0).toNat, box := Float32.ofBits (a.getD 1 0),
       asc := Float32.ofBits (a.getD 2 0) }
-  state.modify fun s => { s with view := s.view.bump fun v => { v with mono } }
+  state.modify (·.setMono mono)
 
 /-- Whether the Codicons font is loaded. -/
 def setIcons (ok : Bool) : IO Unit :=
-  state.modify fun s => { s with view := s.view.bump fun v => { v with icons := ok } }
+  state.modify (·.setIcons ok)
 
 /-- The atlas emptied (a glyph face changed), its pages freed. -/
 def clearAtlas : IO Unit := do
@@ -211,11 +205,11 @@ def memPut (key : String) (px : ByteArray) (w h : Nat) : IO Unit := do
     ((cmds, id), s)
   let failed ← rlTexRun cmds.bytes
   if id != 0 && failed.contains id then
-    state.modify fun s => { s with masks := s.masks.noBytes key }
+    state.modify (·.maskNoBytes key)
 
 /-- True if the mask store holds `key`; the use is noted (`Backend.memHas`). -/
 def memHas (key : String) : IO Bool :=
-  state.modifyGet fun s => let (b, m) := s.masks.has key; (b, { s with masks := m })
+  state.modifyGet (·.maskHas key)
 
 /-- The masks held, their bytes, and the masks evicted and refused after the start
 (`Backend.memStats`). -/
@@ -223,7 +217,7 @@ def memStats : IO (Nat × Nat × Nat × Nat) := return (← state.get).masks.sta
 
 /-- True if the picture store holds `key`; the use is noted. -/
 def pictureHas (key : String) : IO Bool :=
-  state.modifyGet fun s => let (b, p) := s.pictures.has key; (b, { s with pictures := p })
+  state.modifyGet (·.pictureHas key)
 
 /-- Decodes `bytes` (an image file that the shell read and hashed) as the format of extension `ext`,
 and stores the picture as `key`. Bytes that are empty or over 64 MiB store nothing; bytes that do
