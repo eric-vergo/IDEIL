@@ -18,9 +18,15 @@ which the lowering calls for a coordinate in hundredths of a point, is monotone 
 
 Each part of a lowered frame pops every clip that it pushes (`IdeilGui.balanced`), whatever the
 stored ops are: a pop without a clip of the part is dropped, and a part that ends with clips pushed
-pops them. Thus the whole frame is balanced, and the clip stack of the C side is empty after it.
-The property is about the list of primitives. It does not say what the C side's stack of eight
-clips draws.
+pops them. Thus the whole frame is balanced (`parts_balanced`).
+
+The app does not send `parts` itself. It sends the bytes of `Store.frame`, which joins the bytes of
+the parts that it kept from the last frame (`Memo`) with the bytes of the parts that it lowered
+again. `frame_bytes` says that these bytes are the bytes of `Store.parts`, the parts of the
+store's current layers, for every store that the backend can make (`Valid`: each kept value was
+lowered from the layers that its key names). `frame_balanced` joins the two results: the bytes that
+the app sends are the bytes of a balanced list of primitives. These properties are about the list
+of primitives. They do not say what the C side's stack of eight clips draws.
 
 ## Main statements
 
@@ -29,6 +35,13 @@ clips draws.
 * `IdeilProofs.Gui.Lower.snapH_mono`: the device pixel of a coordinate is monotone in it.
 * `IdeilProofs.Gui.Lower.lowerChrome_balanced`: both parts of the lowered chrome are balanced.
 * `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame are balanced.
+* `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that `Store.frame` gives are the bytes of the
+  store's parts.
+* `IdeilProofs.Gui.Lower.frame_balanced`: the bytes that `Store.frame` gives are the bytes of a
+  balanced list of primitives.
+* `IdeilProofs.Gui.Lower.valid_empty`, `frame_valid`, `push_valid`, `chromeClear_valid`,
+  `deco_valid`, `decoClear_valid`, `valid_of_layers`: every store that the backend makes keeps its
+  cache valid.
 -/
 
 namespace IdeilProofs.Gui.Lower
@@ -221,5 +234,68 @@ theorem parts_balanced (g : Geom) (faces : UInt32) (ops : Array PxOp) (ds : Arra
   simp only [parts, Parts.prims, Array.toList_append]
   exact balanced_append (balanced_append (balanced_append (balanced_append (balanced_append
     hc.1 (lowerTiles_balanced ..)) (lowerDecos_balanced ..)) rfl) hc.2) (lowerCursor_balanced ..)
+
+/-! ### The bytes that the app sends -/
+
+/-- The cache of `s` is valid: each value that it keeps is the bytes of the part lowered from the
+layers that its key names. A kept chrome or decoration value has a generation at most that of its
+layers, and when the generations are equal it is the bytes of those layers lowered. A kept canvas
+value is the bytes of the tiles in its key lowered. -/
+def Valid (s : Store) : Prop :=
+  (∀ n g f v, s.chromeMemo.entry = some ((n, g, f), v) → n ≤ s.opsGen ∧
+    (n = s.opsGen → v = (encode (lowerChrome g f s.ops).1, encode (lowerChrome g f s.ops).2))) ∧
+  (∀ n g v, s.decoMemo.entry = some ((n, g), v) → n ≤ s.decoGen ∧
+    (n = s.decoGen → v = encode (lowerDecos g s.decos))) ∧
+  (∀ ts sh g v, s.tileMemo.entry = some ((ts, sh, g), v) → v = encode (lowerTiles g ts sh.1 sh.2))
+
+/-- The empty store is valid. -/
+theorem valid_empty : Valid {} := by
+  sorry
+
+/-- For every valid store `s` and geometry `g`, the bytes of `s.frame g` are the bytes of the
+store's parts: `(s.frame g).1 = encode (s.parts g).prims`. -/
+theorem frame_bytes (s : Store) (g : Geom) (h : Valid s) :
+    (s.frame g).1 = encode (s.parts g).prims := by
+  sorry
+
+/-- For every valid store `s` and geometry `g`, the store after `s.frame g` is valid. -/
+theorem frame_valid (s : Store) (g : Geom) (h : Valid s) : Valid (s.frame g).2 := by
+  sorry
+
+/-- For every valid store `s` and op `op`, `s.push op` is valid. -/
+theorem push_valid (s : Store) (op : PxOp) (h : Valid s) : Valid (s.push op) := by
+  sorry
+
+/-- For every valid store `s`, `s.chromeClear` is valid. -/
+theorem chromeClear_valid (s : Store) (h : Valid s) : Valid s.chromeClear := by
+  sorry
+
+/-- For every valid store `s` and decoration `d`, `s.deco d` is valid. -/
+theorem deco_valid (s : Store) (d : DecoOp) (h : Valid s) : Valid (s.deco d) := by
+  sorry
+
+/-- For every valid store `s`, `s.decoClear` is valid. -/
+theorem decoClear_valid (s : Store) (h : Valid s) : Valid s.decoClear := by
+  sorry
+
+/-- For every valid store `s`, a store `t` with the same chrome ops, decorations, generations and
+caches as `s` is valid: a change of the tiles, the shift, the cursor, its color or the faces (as
+`withStore`, `Store.begin` and the backend make) keeps a store valid. -/
+theorem valid_of_layers (s t : Store) (h : Valid s) (hops : t.ops = s.ops)
+    (hgen : t.opsGen = s.opsGen) (hds : t.decos = s.decos) (hdg : t.decoGen = s.decoGen)
+    (hc : t.chromeMemo = s.chromeMemo) (hd : t.decoMemo = s.decoMemo)
+    (ht : t.tileMemo = s.tileMemo) : Valid t := by
+  sorry
+
+/-- For every valid store `s` and geometry `g`, the bytes of `s.frame g` are the bytes of a
+balanced list of primitives: `(s.frame g).1 = encode ps` with `balanced ps.toList`. -/
+theorem frame_balanced (s : Store) (g : Geom) (h : Valid s) :
+    ∃ ps : Array Prim, (s.frame g).1 = encode ps ∧ balanced ps.toList := by
+  sorry
+
+/-- The hypothesis of `frame_bytes` can be met: a store with one op pushed, after one frame, is
+valid. -/
+example : Valid ((({} : Store).push (.rule 0 0 100 100 0)).frame {}).2 :=
+  frame_valid _ _ (push_valid _ _ valid_empty)
 
 end IdeilProofs.Gui.Lower

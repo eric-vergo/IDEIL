@@ -95,7 +95,7 @@ structure Geom where
   cw : Nat := 1
   /-- The cell height in canvas pixels. -/
   ch : Nat := 1
-deriving Repr, BEq, Inhabited
+deriving Repr, DecidableEq, Inhabited
 
 /-- Points per canvas pixel: the window width over the canvas width (1 without a canvas). -/
 def Geom.k (g : Geom) : Float32 := if g.gw = 0 then 1 else fn g.sw / fn g.gw
@@ -494,6 +494,11 @@ def decoClear (s : Store) : Store := { s with decos := #[], decoGen := s.decoGen
 /-- One decoration stored (at most 4096). -/
 def deco (s : Store) (d : DecoOp) : Store :=
   if s.decos.size ≥ 4096 then s else { s with decos := s.decos.push d, decoGen := s.decoGen + 1 }
+
+/-- The parts of the frame that the store's layers lower to for geometry `g` (`parts`). The bytes
+of `frame` are the bytes of these parts (`IdeilProofs.Gui.Lower.frame_bytes`). -/
+def parts (s : Store) (g : Geom) : Parts :=
+  Lower.parts g s.faces s.ops s.decos s.tiles s.shift.1 s.shift.2 s.cell s.point s.cursorColor
 
 /-- The frame's start: no cursor yet. -/
 def begin (s : Store) : Store := { s with cell := none, point := none }
