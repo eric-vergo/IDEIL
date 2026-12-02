@@ -541,7 +541,7 @@ structure TickIn where
   due : Bool := false
   /-- True if a frame was drawn before (`Shell.prev`). The first frame is always drawn. -/
   drawn : Bool := true
-  /-- The backend wants a frame (`Backend.frameWanted`: fallback glyphs pending, a script). -/
+  /-- The backend wants a frame (`Backend.frameWanted`: a running script). -/
   wanted : Bool := false
   /-- A scrollbar slider or the scrollbar of the tab strip fades out, or a smooth scroll eases. -/
   fading : Bool := false
