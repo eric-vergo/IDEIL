@@ -335,11 +335,11 @@ The full tables are in `docs/measurements/smooth-scrolling.md`, `docs/measuremen
 and, for the display link against the timer, `docs/measurements/display-link.md`.
 
 - **The display link** (2 December 2026, Apple M2 Ultra, one 60 Hz display, hidden instances, load 5
-  to 8): typing 59.4 to 59.6 frames a second with 99.6 % of the frame pairs on refresh; a notch
-  stream 60.0 to 60.3 frames a second with 99.2 to 100 % on refresh; keystroke to swap 3.03 ms
-  median, 3.65 ms p95 (the timer in the same build: 3.34 and 4.03 ms); idle CPU inside an idle step
-  0.9 % (timer 0.7 %), 0.5 % for a visible idle window; after the last frame 3 ticks, then none. The
-  link at 120 Hz was not measured: no 120 Hz display was connected.
+  to 8): typing 60.0 frames a second with every key frame on refresh; a notch stream 59.9 to 60.3
+  frames a second with 100 % of the frame pairs on refresh in three runs (98.2 % at load 13 to 24);
+  keystroke to swap 2.93 ms median, 3.42 ms p95 (the timer in the same build: 3.34 and 4.03 ms); idle
+  CPU inside an idle step 0.4 % (timer 0.7 %), 0.5 % for a visible idle window; after the last frame
+  3 ticks, then none. The link at 120 Hz was not measured: no 120 Hz display was connected.
 
 The figures below are of the timer pace (on the GL build where named).
 All IDEiL figures are from hidden background instances (never frontmost, off screen, so the window
