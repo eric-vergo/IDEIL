@@ -21,8 +21,9 @@ kept. It holds the bytes and the last use of each texture by key, and the id of 
 The store of the masks has the sizes `entries`, `capBytes`, `maskMaxBytes` and `keyMax`. The store
 of the pictures (`pictures`) holds at most `pictureEntries` pictures and does not count their
 bytes. A put, a test (`has`) and a draw (`touch`) are uses. The ids of the textures of the dropped
-entries collect in `freed`, and the code that keeps the store frees them (`IdeilGui.Caches`). The stub
-backend keeps its masks in a store of this module too, so the suites see eviction as the app does.
+entries collect in `freed`, and the code that keeps the store frees them (`IdeilGui.Caches`). The
+stub backend keeps its masks in a store of this module too, so the suites see eviction as the app
+does.
 
 ## Main definitions
 

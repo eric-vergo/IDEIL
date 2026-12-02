@@ -15,8 +15,8 @@ The caches that decide the window's textures (`IdeilGui.Atlas`, `IdeilGui.MaskSt
 * the packer on a scripted run of glyph sizes: no two rectangles overlap, each lies inside its page,
   a glyph past the shelf's end starts a new shelf, one past the page's end starts a new page, and
   one past the last page drops every page;
-* the glyph table: a request for a glyph it holds is a hit and makes no texture; a code point that no
-  font has is kept without a place; a full table drops every page;
+* the glyph table: a request for a glyph it holds is a hit and makes no texture; a code point that
+  no font has is kept without a place; a full table drops every page;
 * the order of eviction: the least recently used texture goes first, and a test or a draw is a use;
 * the picture store: the texture of an evicted picture is freed and its id taken again; a picture
   that did not decode keeps a name without a texture.

@@ -12,8 +12,8 @@ command. The native side (`ideil_gui_tex_exec` in `c/ideil_gui_imgmem.c`) carrie
 in order. It does not decide anything itself.
 
 A command is a run of 32-bit words, least significant byte first, with its opcode first. A command
-that has bytes (`new`, `update`, `key`) has the count of the bytes, then the bytes, with zeros to the
-next whole word.
+that has bytes (`new`, `update`, `key`) has the count of the bytes, then the bytes, with zeros to
+the next whole word.
 
 Lean names each texture with an id (`Ids`). The native side keeps the table from an id to its
 texture. The drawing code reads that table and two lookup tables that the commands fill: the glyphs
