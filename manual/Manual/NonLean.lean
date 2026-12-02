@@ -127,7 +127,7 @@ file := "Terminal-and-system-shims-C"
   Why not Lean: C: `pthread_set_qos_class_self_np`, `qos_class_self`, `task_threads` with
   `thread_policy_set`, and sigaction are Darwin and POSIX C APIs that the toolchain does not reach.
 
-  License: Apache-2.0. The file defines `on_park`, `note_main`, `ideil_qos_self`,
+  License: Apache-2.0. The file defines `note_main`, `on_park`, `ideil_qos_self`,
   `ideil_qos_current`, `ideil_qos_threads`, `ideil_qos_install_park`, `ideil_qos_parked`.
 
 : `c/ideil_procinfo.c` (code)
@@ -296,11 +296,11 @@ file := "GUI-drawing-interface-C-raylib"
   The drawing interface of the GUI: the only way that a C or Objective-C file of the GUI draws. It
   has quads from textures, filled rectangles, lines, anti-aliased rounded boxes, a stack of clip
   rectangles, targets (the window, a texture), textures, readbacks, and images in memory (decode,
-  PNG). It states the invariants: threads, coordinates, straight alpha, order, texture ownership
-  and clip nesting. The raylib backend implements it (`c/ideil_r_raylib*.c`); a second backend
-  replaces those files only.
+  PNG). It states the invariants: threads, coordinates, straight alpha blended on the encoded
+  values, rasterisation, order, texture ownership, clip nesting and the pixel cap of the decoders.
+  Two backends implement it: raylib (`c/ideil_r_raylib*.c`) and Metal (`c/ideil_r_metal*`).
 
-  Why not Lean: C: the GUI's C and Objective-C files include it; it names no raylib type.
+  Why not Lean: C: the GUI's C and Objective-C files include it; it names no backend's type.
 
   License: Apache-2.0.
 
@@ -327,16 +327,17 @@ file := "GUI-drawing-interface-C-raylib"
 
 : `c/ideil_r_raylib_tex.c` (code)
 
-  The textures, targets and readbacks of the drawing interface over raylib, and the images in
-  memory through raylib's image functions (decode, PNG, the overlay of two shots). A decoded
-  picture becomes RGBA8 by a copy of its bytes.
+  The textures, targets and readbacks of the drawing interface over raylib, and the decoder of
+  images in memory (`stb_image`), which refuses an image whose header names more than 2\^26 pixels.
+  Decoded pictures become RGBA8 by a copy of the bytes. The PNG files are
+  `c/ideil_r_raylib_png.c`'s.
 
   Why not Lean: C: raylib's Texture2D and Image pass by value.
 
   License: Apache-2.0. The file defines `ideil_r_texture_new`, `ideil_r_target_new`,
   `ideil_r_texture_update`, `ideil_r_texture_filter`, `ideil_r_texture_clamp`,
-  `ideil_r_texture_size`, `ideil_r_texture_free`, `take`, `ideil_r_readback`, `ideil_r_decode`,
-  `ideil_r_png_save`, `ideil_r_png_overlay`, `ideil_r_image_free`.
+  `ideil_r_texture_size`, `ideil_r_texture_free`, `take`, `ideil_r_readback`, `dims`,
+  `ideil_r_decode`.
 
 : `c/ideil_r_raylib_sdf.c` (code)
 
@@ -362,6 +363,126 @@ file := "GUI-drawing-interface-C-raylib"
 
   License: Apache-2.0. The file defines `ideil_r_readback_surface`.
 
+: `c/ideil_r_raylib_png.c` (code)
+
+  The PNG files of the drawing interface (the shots, and a page snapshot drawn over a shot) and the
+  freeing of an image's pixels, through raylib's image functions on the CPU (`stb_image` reads,
+  `stb_image_write` writes). Both backends link it, so a shot is the same file whichever backend
+  draws.
+
+  Why not Lean: C: raylib's Image and Rectangle pass by value.
+
+  License: Apache-2.0. The file defines `ideil_r_png_save`, `ideil_r_png_overlay`,
+  `ideil_r_image_free`.
+
+
+# GUI drawing interface (C, Metal)
+%%%
+tag := "non-lean-gui-drawing-interface-c-metal"
+file := "GUI-drawing-interface-C-Metal"
+%%%
+
+: `c/ideil_r_metal.h` (code)
+
+  The declarations of the Metal backend, shared by its files and the native GUI's window: the
+  texture handle, the 32-byte vertex, the draw and the pass of the record, the record's arrays, the
+  window's texture, the device, the queue and the layer maker.
+
+  Why not Lean: C: a header of C and Objective-C files; the Metal objects are held as retained
+  pointers.
+
+  License: Apache-2.0.
+
+: `c/ideil_r_metal_rec.c` (code)
+
+  The record of the Metal backend: each primitive becomes vertices in one array, grouped into draws
+  (one texture, sampler and scissor) and passes (one target). The clip stack, its meet, its cut to
+  whole units and its depth of eight are those of the raylib backend; the scissor is in device
+  pixels.
+
+  Why not Lean: C: plain arrays, no Metal object is touched here.
+
+  License: Apache-2.0. The file defines `room`, `pass`, `ideil_m_record_reset`, `ideil_r_target`,
+  `ideil_r_clear`, `ideil_m_emit`, `meet`, `ideil_r_clip_push`, `ideil_r_clip_pop`,
+  `ideil_r_clip_reset`.
+
+: `c/ideil_r_metal_prim.c` (code)
+
+  The primitives of the drawing interface as vertices for the Metal backend: the texture
+  coordinates and the mirroring of raylib's DrawTexturePro, the quad of DrawRectangleRec, the
+  quadrilateral of DrawLineEx, and the four vertices of a rounded box with its shape packed as the
+  raylib backend packs it. No snapping, no layout, no caching.
+
+  Why not Lean: C: plain arithmetic.
+
+  License: Apache-2.0. The file defines `quad4`, `ideil_r_quad`, `ideil_r_rect`, `ideil_r_line`,
+  `qd`, `ideil_r_sdf`, `ideil_r_sdf_end`.
+
+: `c/ideil_r_metal_msl.c` (code)
+
+  The shaders of the Metal backend in the Metal Shading Language, compiled when the backend starts:
+  the vertex shader, the fragment shader of every primitive (the GLSL of `c/ideil_r_raylib_sdf.c`,
+  so the rounded boxes have the same signed distance and coverage), and an opaque copy.
+
+  Why not Lean: C: a string constant. The Command Line Tools have no Metal compiler, so a .metal
+  file cannot be compiled when IDEiL is built.
+
+  License: Apache-2.0.
+
+
+# GUI drawing interface (Objective-C, Metal)
+%%%
+tag := "non-lean-gui-drawing-interface-objective-c-metal"
+file := "GUI-drawing-interface-Objective-C-Metal"
+%%%
+
+: `c/ideil_r_metal.m` (code)
+
+  The Metal backend: the device, the CAMetalLayer of the native view (BGRA8, tagged sRGB, opaque),
+  the window's size in points and pixels, the texture the window's frame is drawn into, and the
+  present, which copies that texture into the layer's next drawable (none for a window that is not
+  visible).
+
+  Why not Lean: Objective-C (ARC): Metal, Core Animation and AppKit have no C interface.
+
+  License: Apache-2.0. The file defines `start`, `ideil_m_device`, `ideil_m_queue`,
+  `ideil_r_metal_layer`, `ideil_r_metal_view`, `ideil_r_window_points`, `ideil_r_window_pixels`,
+  `ideil_r_dpi`, `ideil_m_window_texture`, `ideil_r_frame_begin`, `ideil_r_present`.
+
+: `c/ideil_r_metal_enc.m` (code)
+
+  The start, the end and the flush of the Metal backend: the pipelines (a target's, the window's,
+  an opaque copy), the six samplers, and the flush, which copies the recorded vertices into one
+  vertex buffer and encodes every recorded pass into one command buffer. A texture freed before the
+  flush is kept until the commit.
+
+  Why not Lean: Objective-C (ARC): Metal has no C interface.
+
+  License: Apache-2.0. The file defines `ideil_m_bury`, `ideil_r_init`, `ideil_r_shutdown`,
+  `ideil_m_wait`, `ideil_m_opaque`, `ideil_m_sampler`, `ideil_r_flush`.
+
+: `c/ideil_r_metal_read.m` (code)
+
+  The readbacks of the Metal backend: a target's pixels as stored, the window's texture as RGBA
+  with alpha 1, and the window's texture drawn into an IOSurface with alpha 1 for the live layer.
+  Each waits for the last committed command buffer.
+
+  Why not Lean: Objective-C (ARC): Metal and IOSurface have no C interface.
+
+  License: Apache-2.0. The file defines `ideil_r_readback`, `ideil_r_readback_surface`.
+
+: `c/ideil_r_metal_tex.m` (code)
+
+  The textures and targets of the Metal backend (RGBA8, and grey and alpha through a swizzle),
+  their updates, sampling, clamping and mipmaps, the white texture of the shapes, and the image
+  decoder (ImageIO, `c/ideil_native_image.m`).
+
+  Why not Lean: Objective-C (ARC): Metal has no C interface.
+
+  License: Apache-2.0. The file defines `handle`, `bpp`, `ideil_r_texture_update`,
+  `ideil_r_texture_new`, `ideil_r_target_new`, `ideil_m_white`, `ideil_r_texture_filter`,
+  `ideil_r_texture_clamp`, `ideil_r_texture_size`, `ideil_r_texture_free`, `ideil_r_decode`.
+
 
 # GUI shims (C, raylib)
 %%%
@@ -371,32 +492,31 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui.c` (code)
 
-  The frame of the GUI: the window, the cell canvas, the composition onto the window and the
-  keyboard poll. The window and the keys are raylib calls; the canvas and the frame are drawn
-  through the drawing interface (`c/ideil_r.h`), the layers over the canvas as the frame's
-  primitives (`c/ideil_gui_pxplay.c`). The start of a frame gives Lean the geometry that it lowers
-  the frame for. The text runs are in `c/ideil_gui_runq.c`.
+  The window of the GUI on raylib and GLFW: its opening, the keyboard poll, the close request, its
+  closing, the event poll, the refresh rate of the display, the live-resize hook on GLFW's size
+  callbacks and the window as an NSWindow. The frame itself is `c/ideil_gui_frame.c`'s.
 
   Why not Lean: C: raylib's window and input functions are a C API.
 
-  License: Apache-2.0. The file defines `ideil_gui_init`, `ideil_gui_begin`, `ideil_gui_compose`,
-  `ideil_gui_end`, `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`.
+  License: Apache-2.0. The file defines `ideil_gui_init`, `ideil_gui_poll`,
+  `ideil_gui_should_close`, `ideil_gui_close`, `ideil_gui_display_hz`, `ideil_gui_poll_events`,
+  `ideil_gui_nswindow`, `on_size`, `on_scale`, `ideil_gui_live_attach`.
 
 : `c/ideil_gui_input.c` (code)
 
-  The GUI's mouse events, pointer shape, clipboard, window title, window size and DPI scale.
+  The GUI's mouse events, pointer shape, clipboard, window title and window size on raylib.
 
   Why not Lean: C: raylib returns Vector2 by value, and only the main thread can call raylib.
 
-  License: Apache-2.0. The file defines `ideil_gui_push3`, `ideil_gui_mouse`,
-  `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_window_resize`,
-  `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
+  License: Apache-2.0. The file defines `ideil_gui_mouse`, `ideil_gui_clipboard_get`,
+  `ideil_gui_clipboard_set`, `ideil_gui_window_resize`, `ideil_gui_set_title`,
+  `ideil_gui_set_cursor`.
 
 : `c/ideil_gui_pointer.c` (code)
 
   The current pointer and the changes of the frame of the window, through GLFW. The hover uses them
-  when a window moves or changes size under a pointer that does not move. The file is in both
-  builds.
+  when a window moves or changes size under a pointer that does not move. Both raylib builds link
+  it (`c/ideil_gui_ninput.m` on the native view).
 
   Why not Lean: C: GLFW's window and cursor functions are C.
 
@@ -406,68 +526,69 @@ file := "GUI-shims-C-raylib"
 
   Keyboard hooks on GLFW. The hooks can reach GLFW because ideil-gui links raylib statically. The
   char queue of raylib holds 16 code points for each frame. Thus a GLFW char callback keeps each
-  code point of a longer burst in a 64 Ki ring.
+  code point of a longer burst in a 64 Ki ring. The frame trace's stamps are chained in front of
+  the hooks.
 
   Why not Lean: C: GLFW callbacks are C function pointers.
 
   License: Apache-2.0. The file defines `push`, `on_char`, `repeats`, `on_key`,
-  `ideil_gui_hook_keys`, `ideil_gui_drain_keys`.
+  `ideil_gui_hook_keys`, `ideil_gui_drain_keys`, `t_char`, `t_key`, `ideil_gui_trace_hook`.
 
 : `c/ideil_gui_mbtn.c` (code)
 
   Mouse hooks on GLFW. raylib keeps one state for each button in each frame. Thus a press and its
   release in one frame (a trackpad tap, an 8 ms click) leave no edge. raylib also keeps only the
-  last scroll event of a frame.
+  last scroll event of a frame. The words of a scroll event are `c/ideil_gui_words.c`'s. The wheel
+  injection's delivery goes through GLFW's `_glfwInputScroll`.
 
   Why not Lean: C: GLFW callbacks are C function pointers.
 
   License: Apache-2.0. The file defines `mods_of`, `on_btn`, `on_scroll`, `ideil_gui_hook_mouse`,
-  `ideil_gui_mouse_hooked`, `ideil_gui_glfw_window`, `ideil_gui_drain_edges`, `hund`,
-  `ideil_gui_drain_wheel`.
+  `ideil_gui_glfw_window`, `ideil_gui_mouse_hooked`, `ideil_gui_drain_edges`,
+  `ideil_gui_drain_wheel`, `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
 
 : `c/ideil_gui_trace.c` (code)
 
   The end of the frame and the C side of the frame trace. The end of the frame is raylib's
   EndDrawing without the event poll. Its steps are the flush and the present of `c/ideil_r.h`, and
   the wait for the pace of the display. The trace records the stamps of the end of the work, the
-  swap and the poll of the step. It also records the GLFW callback of the first input. It writes
-  the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1).
+  swap and the poll of the step. It also records the first input (a GLFW callback, or the native
+  view's arrival stamps). It writes the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1).
 
-  Why not Lean: C: GLFW's callbacks are C function pointers.
+  Why not Lean: C: plain counters and stderr.
 
   License: Apache-2.0. The file defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
   `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
-  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `on_char`, `on_key`, `ideil_gui_trace_hook`,
+  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `ideil_gui_trace_clock`, `ideil_gui_stamp_add`,
   `ideil_gui_end_frame`.
 
 : `c/ideil_gui_wheelinj.c` (code)
 
-  Test hook. The `wheel` lines of `IDEIL_GUI_INJECT` move the pointer of GLFW and give each delta
-  to `_glfwInputScroll`. This is the call where GLFW's `scrollWheel:` ends, with precise deltas ×
-  0.1 as GLFW does. Thus the scroll callback and all of the wheel path run as for an OS event. With
-  `ms` 0, the deltas of a line arrive in one frame.
+  Test hook. The `wheel` lines of `IDEIL_GUI_INJECT` move the window's pointer and give each delta
+  to the call where the window's `scrollWheel:` ends (GLFW's `_glfwInputScroll`,
+  `c/ideil_gui_mbtn.c`; the native view's queue, `c/ideil_gui_ninput.m`), with precise deltas ×
+  0.1. Thus the scroll handling runs as for an OS event. With `ms` 0, the deltas of a line arrive
+  in one frame.
 
-  Why not Lean: C: GLFW's input functions are C, and IDEiL adds no new Objective-C.
+  Why not Lean: C: a file follower.
 
   License: Apache-2.0. The file defines `parse`, `deliver`, `follow`,
   `ideil_gui_wheel_inject_start`.
 
 : `c/ideil_gui_pace.c` (code)
 
-  The pace of the frame and the event poll of the loop. Consecutive frames end on a grid, one
-  refresh interval of the display of the window apart. The rate comes from GLFW, and the file asks
-  for it again after each half second in which it draws. `IDEIL_GUI_REFRESH` sets the rate to a
-  fixed value.
+  The pace of the frame. Consecutive frames end on a grid, one refresh interval of the display of
+  the window apart. The rate comes from the window (GLFW's, or NSScreen's on the native view), and
+  the file asks for it again after each half second in which it draws. `IDEIL_GUI_REFRESH` sets the
+  rate to a fixed value.
 
-  The wait uses a critical kqueue timer. `ideil_gui_poll_events` is raylib's PollInputEvents at the
-  start of each loop step. `ideil_gui_wake_loop` lets Lean stop the idle wait of the loop from any
-  thread (for an engine answer).
+  The wait uses a critical kqueue timer. `ideil_gui_wake_loop` lets Lean stop the idle wait of the
+  loop from any thread (for an engine answer).
 
-  Why not Lean: C: the calls of raylib and GLFW are C API, and the timer is the kernel's. IDEiL
-  adds no new Objective-C.
+  Why not Lean: C: the wait is the kernel's and Mach's.
 
   License: Apache-2.0. The file defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`,
-  `wait_until`, `ideil_gui_pace_wait`, `ideil_gui_poll_events`, `ideil_gui_wake_loop`.
+  `wait_until`, `ideil_gui_pace_wait`, `ideil_gui_wake_loop`.
 
 
 # GUI shims (C)
@@ -475,6 +596,27 @@ file := "GUI-shims-C-raylib"
 tag := "non-lean-gui-shims-c"
 file := "GUI-shims-C"
 %%%
+
+: `c/ideil_gui_frame.c` (code)
+
+  The frame of the GUI on either window: the cell sizes and the editor font at the start, the cell
+  canvas at the start of a frame (the geometry that Lean lowers the frame for), the composition
+  onto the window, the end of the frame, the DPI scale, and every texture freed at the close.
+
+  Why not Lean: C: the drawing interface `c/ideil_r.h` is C.
+
+  License: Apache-2.0. The file defines `ideil_gui_cells_init`, `ideil_gui_begin`,
+  `ideil_gui_compose`, `ideil_gui_end`, `ideil_gui_dpi_scale`, `ideil_gui_unload`.
+
+: `c/ideil_gui_words.c` (code)
+
+  The mouse words of IdeilGui.Mouse that both input paths pack, in one copy: the three words of one
+  event, and the words of one scroll event (its size in hundredths of a step, the vertical axis
+  first, the pair bit).
+
+  Why not Lean: C: plain Lean arrays, called from the C files of both input paths.
+
+  License: Apache-2.0. The file defines `ideil_gui_push3`, `hund`, `ideil_gui_wheel_words`.
 
 : `c/ideil_gui.h` (code)
 
@@ -675,15 +817,17 @@ file := "GUI-shims-C"
 : `c/ideil_native_queue.c` (code)
 
   The event queue of the native view. It packs each event of the view into the key and mouse words
-  that the GLFW hooks pack (IdeilGui.Keys, IdeilGui.Mouse), with the key map from Lean, and stamps
-  the arrival of each event on the clock of the frame trace.
+  that the GLFW hooks pack (IdeilGui.Keys, IdeilGui.Mouse), with the key map from Lean and the
+  words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
+  trace. A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
   License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`, `keymods`,
   `kpush`, `ideil_native_key`, `ideil_native_text`, `mousemods`, `ideil_native_button`,
-  `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `push3`, `px`, `hund`,
-  `ideil_native_drain_mouse`, `ideil_native_drain_stamps`.
+  `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `px`,
+  `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
+  `ideil_native_stamps_take`, `ideil_native_drain_stamps`.
 
 
 # Build, bundle and gate scripts
@@ -772,8 +916,8 @@ file := "Build-bundle-and-gate-scripts"
   Python tools in the bundle step, before any IDEiL binary is used.
 
   License: Apache-2.0. The file defines `cleanup`, `die`, `usage`, `scratch`, `attach`, `detach`,
-  `hidden`, `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`, `check_image`,
-  `build_image`, `attached`, `detach_rw`.
+  `attached`, `detach_rw`, `hidden`, `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`,
+  `check_image`, `build_image`.
 
 : `scripts/accept.sh` (code)
 
@@ -783,9 +927,9 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
 
-  License: Apache-2.0. The file defines `now`, `row`, `want`, `skip`, `verdict`, `accept_selftest`,
-  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`, `handover`, `only_needs_bundles`,
-  `check_only_bundles`.
+  License: Apache-2.0. The file defines `row`, `want`, `skip`, `only_needs_bundles`,
+  `check_only_bundles`, `verdict`, `handover`, `accept_selftest`, `now`, `reused`, `summary`,
+  `watchnote`, `job`, `add_rows`, `tjob`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -939,7 +1083,8 @@ file := "Build-bundle-and-gate-scripts"
   lean-toolchain of this checkout names. The script finds it by name in the folder of elan, and
   puts it first on PATH without a question to elan. Thus no suite depends on `elan default`.
   home-isolate.sh sources this file. `ideil_toolchain_dir` finds another installed toolchain by
-  name.
+  name. `IDEIL_GUI_EXE` chooses the GUI that the GUI drivers build and run (`IDEIL_GUI_TARGET`:
+  ideil-gui, or ideil-gui-metal).
 
   Why not Lean: Shell, not Lean: it sets the environment variables of the calling shell, and only a
   sourced file can do that. This must occur before a Lean program can be found.
@@ -953,10 +1098,10 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python because it does text processing over Markdown tables, Lean test sources and
   shell scripts with the standard library. The gate must run without a build.
 
-  License: Apache-2.0. The file defines `read`, `join_string_gaps`, `load_registry`, `strip_code`,
-  `split_row`, `load_matrix`, `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`,
-  `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`, `name_words`,
-  `unit_name_error`, `selftest`.
+  License: Apache-2.0. The file defines `join_string_gaps`, `read`, `load_registry`, `strip_code`,
+  `split_row`, `load_matrix`, `name_words`, `unit_name_error`, `selftest`, `split_refs`, `Tests`,
+  `asserting`, `check_cells`, `check_matrix`, `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`,
+  `suggest`, `missing`, `main`.
 
 : `scripts/feature-coverage.sh` (code)
 
@@ -1030,8 +1175,8 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it is the suite runner around the built app, which it controls
   from outside through gui-drive.sh. It also calls the other scripted GUI checks.
 
-  License: Apache-2.0. The file defines `flow`, `wk_workers`, `fakebp_track`, `fakebp_alive`,
-  `fakebp_stop_pids`, `fakebp_stop`, `gui_smoke_cleanup`.
+  License: Apache-2.0. The file defines `fakebp_track`, `fakebp_alive`, `fakebp_stop_pids`,
+  `fakebp_stop`, `gui_smoke_cleanup`, `flow`, `wk_workers`.
 
 : `scripts/home-leak-check.sh` (code)
 
@@ -1106,11 +1251,11 @@ file := "Build-bundle-and-gate-scripts"
   a binary of the build can run. It reads git, the compilers and the bytes of the binaries.
 
   License: Apache-2.0. The file defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
-  `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `file_entry`, `raylib_pin`,
-  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
-  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
-  `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
-  `quiet`, `raises`, `main`, `stamped_slot`, `editor_problems`, `codesign_problem`.
+  `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `stamped_slot`,
+  `editor_problems`, `codesign_problem`, `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`,
+  `lake_packages`, `generator_packages`, `inputs`, `write_json`, `value_problems`, `extras`,
+  `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `user_strings`,
+  `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1148,8 +1293,8 @@ file := "Build-bundle-and-gate-scripts"
   bridge. The system Python has no Quartz module, and AppleScript cannot right-click or drag.
 
   License: Apache-2.0. The file defines `env`, `sleepMs`, `refuse`, `allWindows`, `frames`,
-  `guardFront`, `guardPt`, `emit`, `post`, `displaySig`, `postDrag`, `passive`, `guardTop`,
-  `release`, `speedFn`, `edgeDrag`, `scroll`, `keyEv`, `chordOk`, `run`, `main`, `screenRects`.
+  `guardFront`, `guardPt`, `emit`, `post`, `displaySig`, `screenRects`, `postDrag`, `passive`,
+  `guardTop`, `release`, `speedFn`, `edgeDrag`, `scroll`, `keyEv`, `chordOk`, `run`, `main`.
 
 : `scripts/mac-drive.sh` (code)
 
@@ -1158,10 +1303,10 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it controls osascript, screencapture and ps to watch and control
   the app from outside. It must work with any build of the app, installed or not.
 
-  License: Apache-2.0. The file defines `die`, `build_path`, `jxa`, `ev`, `ideil_pid`, `need_pid`,
-  `window`, `geometry_file`, `targets_file`, `content_origin`, `target`, `cell_tiles`, `cell`,
-  `keycode`, `lettercode`, `shiftcode`, `key`, `under_lock`, `zone_point`, `edgedrag`,
-  `edge_target`, `screens`, `on_a_screen`, `checkout_of`, `path_rule`, `rule_selftest`.
+  License: Apache-2.0. The file defines `die`, `jxa`, `ev`, `ideil_pid`, `checkout_of`,
+  `path_rule`, `build_path`, `rule_selftest`, `edge_target`, `need_pid`, `window`, `geometry_file`,
+  `targets_file`, `content_origin`, `target`, `cell_tiles`, `cell`, `keycode`, `lettercode`,
+  `shiftcode`, `key`, `under_lock`, `zone_point`, `screens`, `on_a_screen`, `edgedrag`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -1261,8 +1406,8 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and
   the other gates.
 
-  License: Apache-2.0. The file defines `run_bounded`, `stage`, `tstage`, `first_failures`,
-  `preflight_tools`, `tools_selftest`.
+  License: Apache-2.0. The file defines `preflight_tools`, `tools_selftest`, `run_bounded`,
+  `stage`, `first_failures`, `tstage`.
 
 : `scripts/tree-stamp.sh` (code)
 
@@ -1396,8 +1541,8 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python, not Lean: a check over plain files that must run on an exported tree
   without a build.
 
-  License: Apache-2.0. The file defines `rot`, `files`, `text_of`, `line_hits`, `ref_exists`,
-  `scan`, `allow_rows`, `check`, `selftest`, `main`, `lean_prose`, `tag_hits`.
+  License: Apache-2.0. The file defines `rot`, `files`, `text_of`, `lean_prose`, `tag_hits`,
+  `line_hits`, `ref_exists`, `scan`, `allow_rows`, `check`, `selftest`, `main`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -1419,9 +1564,9 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Python, not Lean: a gate over plain text that must run without a build.
 
-  License: Apache-2.0. The file defines `flow_errors`, `embed_errors`, `docs_shots_errors`,
-  `check`, `selftest`, `main`, `runs_inline`, `body_script_errors`, `web_fixture_errors`,
-  `source_line_errors`, `pinned_source_errors`.
+  License: Apache-2.0. The file defines `flow_errors`, `embed_errors`, `runs_inline`,
+  `body_script_errors`, `source_line_errors`, `pinned_source_errors`, `web_fixture_errors`,
+  `docs_shots_errors`, `check`, `selftest`, `main`.
 
 : `scripts/product-check.sh` (code)
 
@@ -1439,9 +1584,9 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it examines built binaries with strings and nm, and starts the
   bundle as a black box.
 
-  License: Apache-2.0. The file defines `hook_names`, `hook_sources`, `hook_symbols`,
-  `check_binary`, `binaries_of`, `static_check`, `static_selftest`, `launch_probe`,
-  `documented_names`, `source_names`, `names_check`, `names_selftest`.
+  License: Apache-2.0. The file defines `hook_names`, `documented_names`, `source_names`,
+  `names_check`, `names_selftest`, `hook_sources`, `hook_symbols`, `check_binary`, `binaries_of`,
+  `static_check`, `static_selftest`, `launch_probe`.
 
 : `scripts/c-symbols.txt` (data)
 
@@ -1517,10 +1662,10 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `words`, `leading_comment`, `header_problems`,
   `trailing_comment`, `is_comment_end`, `comment_above`, `run_comment`, `names_for`, `documented`,
-  `c_definitions`, `sh_definitions`, `js_definitions`, `py_problems`, `file_problems`,
-  `count_functions`, `top_level_names`, `listed_names`, `ledger_rows`, `matches`,
-  `tracked_non_lean`, `code_files`, `ledger_problems`, `esc`, `wrap`, `chapter_text`, `chapter`,
-  `totals`, `selftest`, `main`, `header_text`, `cut_short`, `swift_definitions`.
+  `c_definitions`, `sh_definitions`, `js_definitions`, `swift_definitions`, `py_problems`,
+  `file_problems`, `count_functions`, `top_level_names`, `listed_names`, `ledger_rows`, `matches`,
+  `tracked_non_lean`, `code_files`, `header_text`, `cut_short`, `ledger_problems`, `esc`, `wrap`,
+  `chapter_text`, `chapter`, `totals`, `selftest`, `main`.
 
 : `scripts/style-check.py` (code)
 
@@ -1533,10 +1678,10 @@ file := "Build-bundle-and-gate-scripts"
   scanner that tells the comments of Lean from its string literals, and this is text processing
   with the standard library.
 
-  License: Apache-2.0. The file defines `scan`, `Violation`, `line_starts`, `header_attempt`,
-  `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`, `under`, `group_of`,
-  `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`, `report`,
-  `parse_sels`, `main`, `code_tokens`, `selftest`, `rot`.
+  License: Apache-2.0. The file defines `rot`, `scan`, `Violation`, `line_starts`,
+  `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`,
+  `under`, `group_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
+  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`.
 
 : `scripts/style-check.sh` (code)
 
@@ -1737,15 +1882,15 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_live.m` (code)
 
-  Live resize. AppKit's live-resize loop runs inside the poll of raylib. In that loop, the size
-  callbacks of GLFW ask the Lean thread, which waits, for a frame at the new size. The frame is
-  drawn without a poll, and is shown in step with the new frame of the window
-  (`c/ideil_gui_livelayer.m`).
+  Live resize. AppKit's live-resize loop runs inside the window's event poll. In that loop, the
+  window's size hook (GLFW's callbacks, or the native view's) asks the Lean thread, which waits,
+  for a frame at the new size. The frame is drawn without a poll, and is shown in step with the new
+  frame of the window (`c/ideil_gui_livelayer.m`).
 
-  Why not Lean: Objective-C (ARC): GLFW's C callbacks, the present of `c/ideil_r.h` and NSWindow.
+  Why not Lean: Objective-C (ARC): the present of `c/ideil_r.h` and NSWindow.
 
-  License: Apache-2.0. The file defines `call_lean`, `ideil_gui_live_frame`, `on_size`, `on_scale`,
-  `ideil_gui_live_hook`, `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
+  License: Apache-2.0. The file defines `call_lean`, `ideil_gui_live_frame`, `ideil_gui_live_hook`,
+  `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
 
 : `c/ideil_gui_livelayer.m` (code)
 
@@ -1763,11 +1908,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_mac.h` (code)
 
-  Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`).
+  Declarations shared by the Objective-C files of ideil-gui and ideil-gui-metal
+  (`c/ideil_gui_*.m`): the editor window (`IDEIL_NSWINDOW`) and the test of the editor window's
+  view.
 
   Why not Lean: Objective-C because the declarations use AppKit and WebKit types.
 
-  License: Apache-2.0.
+  License: Apache-2.0. The file defines `ideil_gui_editor_view`.
 
 : `c/ideil_native.h` (code)
 
@@ -1781,14 +1928,43 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_native_window.m` (code)
 
   The native window: an NSWindow with the native view as its content, a minimum size and a title;
-  its delegate (the close request, the focus, a live resize); a hidden window for the test program;
-  the event poll.
+  its delegate (the close request, the focus, which also forgets the modifier keys held, a live
+  resize); a hidden window only in a background instance (`c/ideil_gui_bg.m` parks it); the event
+  poll; a resize that keeps the top-left corner; a close that forgets the window's state and the
+  queued input.
 
   Why not Lean: Objective-C (ARC): NSWindow and NSApplication are AppKit API.
 
-  License: Apache-2.0. The file defines `IdeilWindow`, `IdeilWindowWatch`,
-  `ideil_native_window_open`, `ideil_native_window`, `ideil_native_hidden`, `ideil_native_pump`,
-  `ideil_native_state`, `ideil_native_close`.
+  License: Apache-2.0. The file defines `ideil_native_window_open`, `ideil_native_window`,
+  `ideil_native_hidden`, `ideil_native_pump`, `ideil_native_state`, `ideil_native_resize`,
+  `ideil_native_close`, `IdeilWindowWatch`.
+
+: `c/ideil_gui_nwin.m` (code)
+
+  The GUI's window on the native view and Metal (ideil-gui-metal), in place of the raylib window:
+  the window opened with the Metal layer, the keys from the view's queue, the close request, the
+  close, the event poll, the refresh rate of the display (NSScreen), the live-resize hook, the
+  window's size and title.
+
+  Why not Lean: Objective-C (ARC): NSWindow and NSScreen are AppKit API.
+
+  License: Apache-2.0. The file defines `win`, `ideil_gui_nswindow`, `ideil_gui_init`,
+  `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`, `ideil_gui_display_hz`,
+  `ideil_gui_poll_events`, `ideil_gui_live_attach`, `ideil_gui_window_resize`,
+  `ideil_gui_set_title`.
+
+: `c/ideil_gui_ninput.m` (code)
+
+  The GUI's mouse, clipboard and pointer on the native view (ideil-gui-metal): the mouse words from
+  the view's queue in canvas pixels, the arrival stamps to the frame trace, the pointer after the
+  window moved, the general pasteboard, the pointer shape (NSCursor), and the delivery of the wheel
+  injection into the queue.
+
+  Why not Lean: Objective-C (ARC): NSPasteboard, NSCursor and NSWindow are AppKit API.
+
+  License: Apache-2.0. The file defines `win`, `ideil_gui_frame_changed`, `ideil_gui_pointer_now`,
+  `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_set_cursor`,
+  `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
 
 : `c/ideil_native_view.m` (code)
 
@@ -1799,16 +1975,17 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Why not Lean: Objective-C (ARC): NSView, NSEvent and CALayer are AppKit and Core Animation API.
 
   License: Apache-2.0. The file defines `ideil_native_set_layer_maker`, `ideil_native_set_resized`,
-  `ideil_native_resized`, `ideil_native_mods`, `IdeilView`, `ideil_native_view_new`.
+  `ideil_native_resized`, `ideil_native_mods`, `ideil_native_view_new`, `IdeilView`.
 
 : `c/ideil_native_keys.m` (code)
 
-  The keys and text of the native view: key presses and modifier keys to the queue, then to
-  AppKit's text input; NSTextInputClient for committed text (marked text kept, not drawn).
+  The keys and text of the native view: key presses and modifier keys to the queue (a modifier by
+  GLFW's rule: its flag on and that key not held; the keys held forgotten when the focus goes),
+  then to AppKit's text input; NSTextInputClient for committed text (marked text kept, not drawn).
 
   Why not Lean: Objective-C (ARC): NSTextInputClient is an AppKit protocol.
 
-  License: Apache-2.0. The file defines `IdeilView`.
+  License: Apache-2.0. The file defines `ideil_native_keys_reset`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 
@@ -1826,7 +2003,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_native_image.m` (code)
 
   Images decoded by ImageIO (PNG, JPEG, GIF, BMP) to RGBA8 with straight alpha, with the bytes of
-  raylib's decoder: the samples as the file holds them, no colour matching.
+  raylib's decoder: the samples as the file holds them, no colour matching. An image whose header
+  names more than 2\^26 pixels is not decoded.
 
   Why not Lean: Objective-C (ARC) for the files' common build; ImageIO and Core Graphics are C API.
 
@@ -1947,7 +2125,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Why not Lean: Objective-C (ARC): WebKit's delegate protocols.
 
   License: Apache-2.0. The file defines `originOf`, `ideil_webview_set_home`, `external`,
-  `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
+  `userNav`, `superseded`, `ideil_webview_delegate`, `IdeilTabDelegate`.
 
 
 # Test-only native code (Objective-C)
@@ -2053,7 +2231,7 @@ file := "Generators"
   the standard library does that without a build step. The Lean toolchain supplies no Unicode case
   data.
 
-  License: Apache-2.0. The file defines `simple_fold`, `lower_ranges`, `mappings`, `runs`,
+  License: Apache-2.0. The file defines `simple_fold`, `mappings`, `lower_ranges`, `runs`,
   `self_check`, `numbers`, `hexes`, `generate`, `main`.
 
 : `scripts/gen-codicons.py` (code)
@@ -2068,12 +2246,13 @@ file := "Generators"
 
 : `scripts/gen-img-fixtures.py` (code)
 
-  Writer of the image test fixtures `tests/fixtures/img`/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg\}.
+  Writer of the image test fixtures
+  `tests/fixtures/img`/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg,over-pixel-cap.png\}.
 
   Why not Lean: Python because the encoders are a few lines of struct and zlib byte packing in the
   standard library, with no build step.
 
-  License: Apache-2.0. The file defines `png`, `gif`, `bmp`, `jpeg`, `main`.
+  License: Apache-2.0. The file defines `png`, `png_over_cap`, `gif`, `bmp`, `jpeg`, `main`.
 
 : `scripts/gen-theme-vscode.py` (code)
 
@@ -3417,7 +3596,7 @@ file := "QA-and-review-tools"
   around the locks.
 
   License: Apache-2.0. The file defines `stop_burners`, `start_burners`, `drop_lock`, `take_lock`,
-  `loadavg`, `meta`, `want`, `drive`, `gui_pid`, `m7steps`, `part`, `refuse`.
+  `refuse`, `loadavg`, `meta`, `part`, `want`, `drive`, `gui_pid`, `m7steps`.
 
 : `tests/parity/ideil/feel.sh` (code)
 

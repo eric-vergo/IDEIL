@@ -88,10 +88,10 @@ void ideil_native_queue_reset(void) {  /* nothing queued, no button down, the po
   g_kh = g_kt = g_ne = g_nw = g_n = g_nwh = 0; g_down = g_m = 0; g_px = g_py = g_lx = g_ly = 0; g_moved = 0; }
 int ideil_native_moved(void) { return g_moved; }  /* whether the pointer moved before the last mouse drain */
 /* The arrival stamps of the events since the last call: the first's time (0: none), the count, the scroll
- * events' count; then reset. As C values, and appended to a Lean array. */
+ * events' count; then reset. */
 void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw) {
   *first = g_n ? g_first : 0; *n = g_n; *nw = g_nwh; g_n = g_nwh = 0; }
-lean_object *ideil_native_drain_stamps(lean_object *a) {
+lean_object *ideil_native_drain_stamps(lean_object *a) {  /* the same, appended to a Lean array */
   uint64_t f; unsigned n, nw; ideil_native_stamps_take(&f, &n, &nw);
   return lean_array_push(lean_array_push(lean_array_push(a, lean_box_uint64(f)), lean_box_uint64(n)), lean_box_uint64(nw));
 }

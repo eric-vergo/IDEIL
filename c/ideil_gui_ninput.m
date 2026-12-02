@@ -16,7 +16,7 @@
 #include "ideil_native.h"
 void ideil_gui_stamp_add(uint64_t first, unsigned n, unsigned nw); void ideil_gui_stamp_take(void);  /* c/ideil_gui_trace.c */
 static NSCursor *g_cursor;
-static NSWindow *win(void) { return (__bridge NSWindow *)ideil_native_window(); }
+static NSWindow *win(void) { return (__bridge NSWindow *)ideil_native_window(); }  /* the editor window, nil before */
 /* Whether the window's position or size changed since the last call (never on the first). */
 int ideil_gui_frame_changed(void) {
   static NSRect last; static int seen; NSRect f = win() ? win().frame : NSZeroRect;
@@ -61,5 +61,5 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
 /* The wheel injection (test build, main thread): the pointer to content point (x, y); one scroll event's
  * offsets (lines, or 0.1 x points), as the view's scrollWheel: hands them to the queue. */
 void ideil_gui_wheel_at(double x, double y) { ideil_native_motion(x, y, 0, NSProcessInfo.processInfo.systemUptime); }
-void ideil_gui_wheel_one(double dx, double dy) { ideil_native_scroll(dx, dy, 0, 0, NSProcessInfo.processInfo.systemUptime); }
+void ideil_gui_wheel_one(double dx, double dy) { ideil_native_scroll(dx, dy, 0, 0, NSProcessInfo.processInfo.systemUptime); }  /* one scroll event, see above */
 #endif

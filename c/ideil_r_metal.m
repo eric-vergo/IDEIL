@@ -21,8 +21,8 @@ void ideil_m_bury(id o);  /* c/ideil_r_metal_enc.m: kept until the next flush is
 static void start(void) {  /* the device and its queue, once */
   if (!g_dev) { g_dev = MTLCreateSystemDefaultDevice(); g_q = [g_dev newCommandQueue]; }
 }
-void *ideil_m_device(void) { start(); return (__bridge void *)g_dev; }
-void *ideil_m_queue(void) { start(); return (__bridge void *)g_q; }
+void *ideil_m_device(void) { start(); return (__bridge void *)g_dev; }  /* the MTLDevice, made once */
+void *ideil_m_queue(void) { start(); return (__bridge void *)g_q; }  /* its command queue, made once */
 /* The layer maker of c/ideil_native.h (set before the window opens): the view's CAMetalLayer, retained. */
 void *ideil_r_metal_layer(void) {
   start(); g_layer = [CAMetalLayer layer]; g_layer.device = g_dev;
@@ -38,7 +38,7 @@ void ideil_r_window_pixels(int *w, int *h) {  /* its backing pixels (its points 
   NSRect b = g_view ? (g_hidpi ? [g_view convertRectToBacking:g_view.bounds] : g_view.bounds) : NSZeroRect;
   *w = (int)b.size.width; *h = (int)b.size.height;
 }
-float ideil_r_dpi(void) { float k = g_view.window ? (float)g_view.window.backingScaleFactor : 0; return k > 0 ? k : 1.0f; }
+float ideil_r_dpi(void) { float k = g_view.window ? (float)g_view.window.backingScaleFactor : 0; return k > 0 ? k : 1.0f; }  /* backing pixels per point */
 /* The window's texture at the window's pixel size now (made again when that changed; the old one is kept
  * until the next flush, as queued passes may name it); NULL before the window has a size. */
 void *ideil_m_window_texture(int *w, int *h) {

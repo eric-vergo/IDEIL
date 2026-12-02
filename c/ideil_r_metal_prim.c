@@ -39,7 +39,7 @@ void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t 
   IdeilMVert a = V(x0 - rx, y0 - ry, 0, 0), b = V(x0 + rx, y0 + ry, 0, 0), e = V(x1 + rx, y1 + ry, 0, 0), f = V(x1 - rx, y1 - ry, 0, 0);
   quad4(NULL, &a, &b, &e, &f);
 }
-static int qd(float v, int hi) { int n = (int)(v * 4 + 0.5f); return n < 0 ? 0 : n > hi ? hi : n; }  /* quarter pixels */
+static int qd(float v, int hi) { int n = (int)(v * 4 + 0.5f); return n < 0 ? 0 : n > hi ? hi : n; }  /* quarter pixels, clamped to [0, hi] */
 /* The rounded box of c/ideil_r_raylib_sdf.c, the same four vertices (the shape packed in z). */
 void ideil_r_sdf(IdeilRRect r, float rad, float thick, uint32_t rgba, float kp) {
   uint32_t c = __builtin_bswap32(rgba); float m = (r.w < r.h ? r.w : r.h) / 2;

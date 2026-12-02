@@ -40,7 +40,7 @@ void ideil_r_init(void) {
     g_smp[i] = [dev newSamplerStateWithDescriptor:s];
   }
 }
-void ideil_r_shutdown(void) { ideil_m_wait(); g_rgba = g_bgra = g_opaque = nil; g_dead = nil; ideil_m_record_reset(); }
+void ideil_r_shutdown(void) { ideil_m_wait(); g_rgba = g_bgra = g_opaque = nil; g_dead = nil; ideil_m_record_reset(); }  /* the GPU done, the state freed */
 void ideil_m_wait(void) { [g_last waitUntilCompleted]; }  /* the last commit's work done */
 void *ideil_m_opaque(void) { return (__bridge void *)g_opaque; }  /* the opaque copy (c/ideil_r_metal_read.m) */
 void *ideil_m_sampler(int i) { return (__bridge void *)g_smp[i]; }

@@ -75,9 +75,9 @@ void ideil_r_clip_push(IdeilRRect r) {
   if (g_depth < 8) g_clip[g_depth++] = r;
   g_cur = r; g_on = 1;
 }
-void ideil_r_clip_pop(void) {
+void ideil_r_clip_pop(void) {  /* the top dropped, see above */
   if (g_depth > 0) g_depth--;
   g_on = g_depth > 0; if (g_on) g_cur = g_clip[g_depth - 1];
 }
-void ideil_r_clip_reset(void) { g_depth = 0; g_on = 0; }
+void ideil_r_clip_reset(void) { g_depth = 0; g_on = 0; }  /* every clip dropped */
 #endif

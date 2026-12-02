@@ -32,8 +32,8 @@ static IdeilRTex *handle(id<MTLTexture> x, int w, int h, int format, int target)
   if (t) *t = (IdeilRTex){(__bridge_retained void *)x, w, h, format, target, IDEIL_R_POINT, 0, 1};
   return t;
 }
-static int bpp(const IdeilRTex *t) { return t->format == IDEIL_R_GRAY_ALPHA ? 2 : 4; }
-void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px) {  /* level 0's texels */
+static int bpp(const IdeilRTex *t) { return t->format == IDEIL_R_GRAY_ALPHA ? 2 : 4; }  /* bytes per texel */
+void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px) {  /* level 0's texels replaced, see above */
   if (!t || !px || w <= 0 || h <= 0) return;
   ideil_m_wait();
   [(__bridge id<MTLTexture>)t->mtl replaceRegion:MTLRegionMake2D(x, y, w, h) mipmapLevel:0 withBytes:px

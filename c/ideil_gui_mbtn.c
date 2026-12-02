@@ -85,5 +85,5 @@ void _glfwInputCursorPos(GLFWwindow *w, double x, double y);
 /* The wheel injection's delivery (c/ideil_gui_wheelinj.c, test build, main thread): GLFW's pointer to content
  * point (x, y); one scroll event through _glfwInputScroll, where -[GLFWContentView scrollWheel:] ends. */
 void ideil_gui_wheel_at(double x, double y) { if (g_win) _glfwInputCursorPos(g_win, x, y); }
-void ideil_gui_wheel_one(double dx, double dy) { if (g_win) _glfwInputScroll(g_win, dx, dy); }
+void ideil_gui_wheel_one(double dx, double dy) { if (g_win) _glfwInputScroll(g_win, dx, dy); }  /* one scroll event, see above */
 #endif
