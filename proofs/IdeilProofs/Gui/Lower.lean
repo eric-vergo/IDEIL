@@ -232,7 +232,10 @@ theorem lowerChrome_balanced (g : Geom) (faces : UInt32) (v : CacheState.View)
     (ops : Array PxOp) :
     balanced (lowerChrome g faces v ops).1.toList ∧
       balanced (lowerChrome g faces v ops).2.toList := by
-  sorry
+  have h : ChromeInv (ops.foldl (chromeStep g faces v) {}) := by
+    rw [← Array.foldl_toList]
+    exact foldl_inv ChromeInv _ _ _ ⟨rfl, rfl⟩ (fun b x hb => step_inv g faces v b x hb)
+  exact ⟨h.2, close_balanced _ h.1⟩
 
 /-- A cell decoration keeps a balanced list balanced. -/
 private theorem decoPrims_depth (g : Geom) (out : Array Prim) (d : DecoOp)
@@ -319,7 +322,11 @@ theorem parts_balanced (g : Geom) (faces : UInt32) (v : CacheState.View) (ops : 
     (ds : Array DecoOp) (ts : Array Nat) (dx dy : Int) (imgs : Array ImgOp) (clear : UInt32)
     (cell pt : Option (Nat × Nat)) (cursor : UInt32) :
     balanced (parts g faces v ops ds ts dx dy imgs clear cell pt cursor).prims.toList := by
-  sorry
+  have hc := lowerChrome_balanced g faces v ops
+  simp only [parts, Parts.prims, Array.toList_append]
+  exact balanced_append (balanced_append (balanced_append (balanced_append (balanced_append
+    hc.1 (lowerTiles_balanced ..)) (lowerDecos_balanced ..)) (lowerImages_balanced ..)) hc.2)
+    (lowerCursor_balanced ..)
 
 /-! ### The bytes that the app sends -/
 
@@ -359,7 +366,7 @@ private theorem get_spec {κ α : Type} [BEq κ] [LawfulBEq κ] (m : Memo κ α)
 
 /-- For every view `v`, the empty store is valid. -/
 theorem valid_empty (v : CacheState.View) : Valid {} v := by
-  sorry
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all
 
 /-- In a valid store, the parts that `Store.frame` takes from its cache or lowers are the bytes of
 the store's layers lowered. -/
@@ -393,44 +400,96 @@ private theorem frame_parts (s : Store) (g : Geom) (v : CacheState.View) (h : Va
 `s.frame g v` are the bytes of the store's parts: `(s.frame g v).1 = encode (s.parts g v).prims`. -/
 theorem frame_bytes (s : Store) (g : Geom) (v : CacheState.View) (h : Valid s v) :
     (s.frame g v).1 = encode (s.parts g v).prims := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := frame_parts s g v h
+  simp only [Store.frame, Store.parts, parts, Parts.prims, hc, hd, ht, hi, encode_append]
 
 /-- For every store `s`, geometry `g` and view `v` with `Valid s v`, the store after
 `s.frame g v` is valid for `v`. -/
 theorem frame_valid (s : Store) (g : Geom) (v : CacheState.View) (h : Valid s v) :
     Valid (s.frame g v).2 v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := frame_parts s g v h
+  have ec := (get_spec s.chromeMemo (s.opsGen, g, s.faces, v.gen) fun _ =>
+    (encode (lowerChrome g s.faces v s.ops).1, encode (lowerChrome g s.faces v s.ops).2)).1
+  have ed := (get_spec s.decoMemo (s.decoGen, g) fun _ => encode (lowerDecos g s.decos)).1
+  have et := (get_spec s.tileMemo (s.tiles, s.shift, g) fun _ =>
+    encode (lowerTiles g s.tiles s.shift.1 s.shift.2)).1
+  have ei := (get_spec s.imageMemo (s.imgGen, g, v.gen, s.clear) fun _ =>
+    encode (lowerImages g v s.clear s.images)).1
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro n g' f cg x e
+    simp only [Store.frame, ec, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := e
+    exact ⟨Nat.le_refl _, Nat.le_refl _, fun _ _ => hc⟩
+  · intro n g' x e
+    simp only [Store.frame, ed, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := e
+    exact ⟨Nat.le_refl _, fun _ => hd⟩
+  · intro ts sh g' x e
+    simp only [Store.frame, et, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl, rfl⟩, rfl⟩ := e
+    exact ht
+  · intro n g' cg cl x e
+    simp only [Store.frame, ei, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ := e
+    exact ⟨Nat.le_refl _, Nat.le_refl _, fun _ _ => hi⟩
 
 /-- For every store `s` valid for `v` and every view `v'` of a larger generation, `s` is valid
 for `v'`: a change of the caches' view in a new generation keeps a store valid. -/
 theorem valid_of_gen_lt (s : Store) (v v' : CacheState.View) (h : Valid s v)
     (hg : v.gen < v'.gen) : Valid s v' := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  refine ⟨fun n g f cg x e => ?_, hd, ht, fun n g cg cl x e => ?_⟩
+  · obtain ⟨h1, h2, -⟩ := hc n g f cg x e
+    exact ⟨h1, by omega, fun _ h3 => absurd h3 (by omega)⟩
+  · obtain ⟨h1, h2, -⟩ := hi n g cg cl x e
+    exact ⟨h1, by omega, fun _ h3 => absurd h3 (by omega)⟩
 
 /-- For every store `s` valid for `v` and op `op`, `s.push op` is valid for `v`. -/
 theorem push_valid (s : Store) (v : CacheState.View) (op : PxOp) (h : Valid s v) :
     Valid (s.push op) v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  unfold Store.push
+  dsimp only
+  split
+  · exact ⟨hc, hd, ht, hi⟩
+  · refine ⟨fun n g f cg x e => ?_, hd, ht, hi⟩
+    obtain ⟨h1, h2, -⟩ := hc n g f cg x e
+    exact ⟨Nat.le_succ_of_le h1, h2, fun hn => absurd hn (by simp; omega)⟩
 
 /-- For every store `s` valid for `v`, `s.chromeClear` is valid for `v`. -/
 theorem chromeClear_valid (s : Store) (v : CacheState.View) (h : Valid s v) :
     Valid s.chromeClear v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  refine ⟨fun n g f cg x e => ?_, hd, ht, hi⟩
+  obtain ⟨h1, h2, -⟩ := hc n g f cg x e
+  exact ⟨Nat.le_succ_of_le h1, h2, fun hn => absurd hn (by simp [Store.chromeClear]; omega)⟩
 
 /-- For every store `s` valid for `v` and decoration `d`, `s.deco d` is valid for `v`. -/
 theorem deco_valid (s : Store) (v : CacheState.View) (d : DecoOp) (h : Valid s v) :
     Valid (s.deco d) v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  unfold Store.deco
+  split
+  · exact ⟨hc, hd, ht, hi⟩
+  · refine ⟨hc, fun n g x e => ?_, ht, hi⟩
+    have := (hd n g x e).1
+    exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp; omega)⟩
 
 /-- For every store `s` valid for `v`, `s.decoClear` is valid for `v`. -/
 theorem decoClear_valid (s : Store) (v : CacheState.View) (h : Valid s v) :
     Valid s.decoClear v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  refine ⟨hc, fun n g x e => ?_, ht, hi⟩
+  have := (hd n g x e).1
+  exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp [Store.decoClear]; omega)⟩
 
 /-- For every store `s` valid for `v` and pictures `ds`, `s.setImages ds` is valid for `v`. -/
 theorem setImages_valid (s : Store) (v : CacheState.View) (ds : Array ImgOp) (h : Valid s v) :
     Valid (s.setImages ds) v := by
-  sorry
+  obtain ⟨hc, hd, ht, hi⟩ := h
+  refine ⟨hc, hd, ht, fun n g cg cl x e => ?_⟩
+  obtain ⟨h1, h2, -⟩ := hi n g cg cl x e
+  exact ⟨Nat.le_succ_of_le h1, h2, fun hn => absurd hn (by simp [Store.setImages]; omega)⟩
 
 /-- For every store `s` valid for `v`, a store `t` with the same chrome ops, decorations, image
 tabs, generations and caches of bytes as `s` is valid for `v`: a change of the tiles, the shift,
@@ -441,18 +500,20 @@ theorem valid_of_layers (s t : Store) (v : CacheState.View) (h : Valid s v) (hop
     (him : t.images = s.images) (hig : t.imgGen = s.imgGen)
     (hc : t.chromeMemo = s.chromeMemo) (hd : t.decoMemo = s.decoMemo)
     (ht : t.tileMemo = s.tileMemo) (hi : t.imageMemo = s.imageMemo) : Valid t v := by
-  sorry
+  unfold Valid
+  rw [hops, hgen, hds, hdg, him, hig, hc, hd, ht, hi]
+  exact h
 
 /-- For every store `s` valid for `v`, the store after `s.drawn` is valid for `v`. -/
-theorem drawn_valid (s : Store) (v : CacheState.View) (h : Valid s v) : Valid s.drawn.2 v := by
-  sorry
+theorem drawn_valid (s : Store) (v : CacheState.View) (h : Valid s v) : Valid s.drawn.2 v :=
+  valid_of_layers s _ v h rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- For every store `s`, geometry `g` and view `v` with `Valid s v`, the bytes of `s.frame g v`
 are the bytes of a balanced list of primitives: `(s.frame g v).1 = encode ps` with
 `balanced ps.toList`. -/
 theorem frame_balanced (s : Store) (g : Geom) (v : CacheState.View) (h : Valid s v) :
-    ∃ ps : Array Prim, (s.frame g v).1 = encode ps ∧ balanced ps.toList := by
-  sorry
+    ∃ ps : Array Prim, (s.frame g v).1 = encode ps ∧ balanced ps.toList :=
+  ⟨_, frame_bytes s g v h, parts_balanced ..⟩
 
 /-- The hypothesis of `frame_bytes` can be met: a store with one op pushed, after one frame, is
 valid, also for a view of a later generation. -/
