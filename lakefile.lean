@@ -465,14 +465,11 @@ c_objects leanRaylib
   | ideil_gui_image_o "ideil_gui_image.c"  -- image tabs: texture cache and replay
   -- keyed in-memory bitmaps, filled by the math renderer
   | ideil_gui_imgmem_o "ideil_gui_imgmem.c"
-  -- the pixel chrome: the UI text's measurements, the chrome op store, the Codicons
+  -- the pixel chrome: the UI text's measurements, the Codicons
   | ideil_gui_ui_o "ideil_gui_ui.c"
-  | ideil_gui_px_o "ideil_gui_px.c"
-  -- the chrome op store replayed into the frame
+  -- the frame's primitives (lowered by Lean) replayed into the frame
   | ideil_gui_pxplay_o "ideil_gui_pxplay.c"
   | ideil_gui_icons_o "ideil_gui_icons.c"
-  -- the canvas drawn tile by tile, the text cursor at a point
-  | ideil_gui_tiles_o "ideil_gui_tiles.c"
   -- a test hook: `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display
   | ideil_gui_scale_o "ideil_gui_scale.c"
   -- the canvas's cell runs, queued for the main thread
@@ -587,7 +584,7 @@ c_objects objcDeprToolchain
 * the web navigation delegate, and the event queue of the web tabs;
 * the live resize, and the cell run queue;
 * the end of the frame with the frame trace, and the pace and event poll of the frame;
-* the pointer, the appearance of the system, and the replay of the chrome op store.
+* the pointer, the appearance of the system, and the replay of the frame's primitives.
 
 `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaboration after 32 entries. The
 literals of the executables hold 32, so more objects go in here. -/
@@ -676,8 +673,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,
     ideil_gui_webeval_o,
     ideil_gui_webview4_o,
-    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
-    ideil_gui_tiles_o,
+    ideil_gui_ui_o, ideil_gui_icons_o,
     ideil_gui_scale_o,
     ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
@@ -700,8 +696,7 @@ lean_exe «ideil-gui-product» where
     ideil_gui_webfind_o,
     ideil_gui_webeval_o,
     ideil_gui_webview4_o,
-    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
-    ideil_gui_tiles_o,
+    ideil_gui_ui_o, ideil_gui_icons_o,
     ideil_gui_scale_o,
     ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,

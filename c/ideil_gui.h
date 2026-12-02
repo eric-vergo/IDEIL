@@ -21,13 +21,11 @@ extern IdeilRTex *g_canvas;  /* the cell canvas, a target of c/ideil_r.h */
 extern uint32_t g_clear, g_cursor;
 /* A pending full-window PNG path (empty: none), saved by ideil_gui_end (c/ideil_gui_win.c). */
 extern char g_shot[1024];
-/* c/ideil_gui_win.c: draw the stored decorations; called inside ideil_gui_end's MAIN. */
-void ideil_gui_replay_decos(float k);
 /* c/ideil_gui_image.c: draw the stored images (inside ideil_gui_end's MAIN); unload. */
 void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
 /* c/ideil_gui_imgmem.c: the formulas' path masks, unloaded by the above. */
 void ideil_gui_imgmem_unload(void);
-void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t c, float kp);  /* chrome op 14 */
+void ideil_imgmem_draw_sub(const char *key, float x, float y, uint32_t c, float kp);  /* primitive 11 */
 /* c/ideil_gui_keys.c: GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
@@ -52,18 +50,10 @@ int ideil_gui_live_taken(void); void ideil_gui_live_mark(void);
 /* c/ideil_gui_menu.m: regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* c/ideil_gui_titlebar.m */
-/* Pixel chrome: c/ideil_gui_px.c, _pxplay.c, _icons.c */
-void ideil_gui_replay_px(float k);
-void ideil_gui_outline(IdeilRRect r, float t, uint32_t c);  /* a square outline as four rectangles */
-typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
-IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
+/* The frame's primitives (c/ideil_gui_pxplay.c), inside ideil_gui_end's MAIN; c/ideil_gui_icons.c */
+void ideil_gui_replay_frame(void);
 int ideil_gui_icon_draw(int cp, float x, float y, int size, uint32_t c, float kp);
-void ideil_gui_image_px(const char *path, IdeilRRect r);  /* c/ideil_gui_image.c, chrome op 9 */
-/* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
-void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
-void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, float k);  /* the sub-point ops */
-void ideil_gui_rule_sub(float x, float y, float w, float h, uint32_t c, float kp);
-void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, uint32_t c, float kp);
+void ideil_gui_image_px(const char *path, IdeilRRect r);  /* c/ideil_gui_image.c, primitive 10 */
 /* c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
 float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t c, int draw, float kp);
