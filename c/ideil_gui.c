@@ -17,7 +17,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
     SetExitKey(KEY_NULL);  /* no SetTargetFPS: the pace is c/ideil_gui_pace.c's */
     ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* points */
-    ideil_gui_batch_init();  /* c/ideil_gui_shape.c */
+    ideil_r_init();  /* the drawing backend (c/ideil_r.h) */
     ideil_gui_cocoa_activate();  /* Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
     float k = ideil_gui_dpi();
@@ -78,7 +78,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the window
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
   MAIN(if (g_w) UnloadRenderTexture(g_canvas);
-    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_gui_shape_unload(); ideil_gui_target_unload(); CloseWindow(););
+    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_r_shutdown(); ideil_gui_target_unload(); CloseWindow(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

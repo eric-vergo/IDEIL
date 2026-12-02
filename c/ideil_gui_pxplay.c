@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame, in window points: filled / stroked /
- * anti-aliased rounded rectangles (c/ideil_gui_shape.c, whose shader then draws the rest of the replay), lines, UI text, Codicons, images, clip rectangles (a
+ * anti-aliased rounded rectangles (c/ideil_r.h's boxes, whose shader then draws the rest of the replay), lines, UI text, Codicons, images, clip rectangles (a
  * stack, each intersected with the one below), the sub-point ops; and the advance of a glyph op's character.
  * Main thread, inside ideil_gui_end's MAIN.
  * C: raylib's Rectangle, Vector2 and Color pass by value. */
@@ -34,10 +34,10 @@ static void replay(float k, int from, int to) {
   for (int i = from; i < to; i++, ox = oy = 0) {
     Op *p = &g_ops[i]; Color col = GetColor(p->color);
     if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; col = GetColor(p->color); }
-    Rectangle r = {p->a + ox, p->b + oy, p->c, p->d};
+    Rectangle r = {p->a + ox, p->b + oy, p->c, p->d}; IdeilRRect box = {r.x, r.y, r.width, r.height};
     switch (p->kind) {
-    case 0: if (p->e) ideil_gui_shape(r, p->e, 0, col, kp); else DrawRectangleRec(r, col); break;
-    case 1: if (p->e) ideil_gui_shape(r, p->e, p->f, col, kp); else DrawRectangleLinesEx(r, p->f, col); break;
+    case 0: if (p->e) ideil_r_sdf(box, p->e, 0, p->color, kp); else DrawRectangleRec(r, col); break;
+    case 1: if (p->e) ideil_r_sdf(box, p->e, p->f, p->color, kp); else DrawRectangleLinesEx(r, p->f, col); break;
     case 2: DrawLineEx((Vector2){r.x, r.y}, (Vector2){p->c + ox, p->d + oy}, p->e ? p->e : 1, col); break;
     case 3: ideil_gui_uitext(g_pool + p->s, r.x, r.y, p->c, p->d, p->color, 1, kp); break;
     case 4: ideil_gui_icon_draw((int)p->s, r.x, r.y, p->c, p->color, kp); break;
@@ -48,13 +48,13 @@ static void replay(float k, int from, int to) {
     case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
             if (depth < 8) stack[depth++] = r;
             scissor(r); break;
-    case 8: ideil_gui_shape(r, p->e, -(float)p->f, col, kp); break;  /* a shadow, blur f */
+    case 8: ideil_r_sdf(box, p->e, -(float)p->f, p->color, kp); break;  /* a shadow, blur f */
     case 9: ideil_gui_image_px(g_pool + p->s, r); break;
     case 6: if (depth > 0) depth--;
             if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
     }
   }
-  ideil_gui_shape_end();
+  ideil_r_sdf_end();
   if (depth > 0) EndScissorMode();
 }
 /* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's

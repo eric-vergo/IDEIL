@@ -475,8 +475,6 @@ c_objects leanRaylib
   | ideil_gui_tiles_o "ideil_gui_tiles.c"
   -- a test hook: `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display
   | ideil_gui_scale_o "ideil_gui_scale.c"
-  -- anti-aliased rounded rectangles
-  | ideil_gui_shape_o "ideil_gui_shape.c"
   -- the canvas's cell runs, queued for the main thread
   | ideil_gui_runq_o "ideil_gui_runq.c"
   -- UI text from CoreText glyphs (the atlas in C, the raster in `c/ideil_gui_ct.m`)
@@ -681,7 +679,7 @@ lean_exe «ideil-gui» where
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
     ideil_gui_tiles_o,
     ideil_gui_scale_o,
-    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_hooks_a, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
@@ -705,7 +703,7 @@ lean_exe «ideil-gui-product» where
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
     ideil_gui_tiles_o,
     ideil_gui_scale_o,
-    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_nohooks_o, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
