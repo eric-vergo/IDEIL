@@ -11,7 +11,7 @@
 #define RGBA PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
 /* LoadTextureFromImage of `px` (zeros for NULL), point-sampled and repeated (raylib's defaults). */
 IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px) {
-  int bpp = format == IDEIL_R_GA8 ? 2 : 4; void *z = px ? NULL : calloc((size_t)w * h, bpp);
+  int bpp = format == IDEIL_R_GRAY_ALPHA ? 2 : 4; void *z = px ? NULL : calloc((size_t)w * h, bpp);
   Image im = {px ? (void *)px : z, w, h, 1, bpp == 2 ? PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA : RGBA};
   Texture2D tx = im.data ? LoadTextureFromImage(im) : (Texture2D){0}; free(z);
   IdeilRTex *t = tx.id ? calloc(1, sizeof *t) : NULL;
@@ -23,7 +23,7 @@ IdeilRTex *ideil_r_target_new(int w, int h) {  /* LoadRenderTexture (a failed on
   if (t) { t->rt = LoadRenderTexture(w, h); t->target = 1; }
   return t;
 }
-void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px) {  /* UpdateTextureRec */
+void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px) {  /* the texels replaced: UpdateTextureRec */
   if (t) UpdateTextureRec(t->rt.texture, (Rectangle){x, y, w, h}, px);
 }
 void ideil_r_texture_filter(IdeilRTex *t, int filter) {  /* SetTextureFilter; trilinear: the mipmaps first */
@@ -32,7 +32,7 @@ void ideil_r_texture_filter(IdeilRTex *t, int filter) {  /* SetTextureFilter; tr
   SetTextureFilter(t->rt.texture, filter == IDEIL_R_POINT ? TEXTURE_FILTER_POINT :
     filter == IDEIL_R_BILINEAR ? TEXTURE_FILTER_BILINEAR : TEXTURE_FILTER_TRILINEAR);
 }
-void ideil_r_texture_clamp(IdeilRTex *t) { if (t) SetTextureWrap(t->rt.texture, TEXTURE_WRAP_CLAMP); }  /* edges clamped */
+void ideil_r_texture_clamp(IdeilRTex *t) { if (t) SetTextureWrap(t->rt.texture, TEXTURE_WRAP_CLAMP); }  /* the edges clamped, SetTextureWrap */
 void ideil_r_texture_size(const IdeilRTex *t, int *w, int *h) {  /* its texels (0 x 0 for NULL) */
   *w = t ? t->rt.texture.width : 0; *h = t ? t->rt.texture.height : 0;
 }
@@ -64,7 +64,7 @@ int ideil_r_readback(IdeilRTex *t, IdeilRImage *out) {
   if (t && t->target && im.data) ImageFlipVertical(&im);
   return take(im, out);
 }
-int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out) {  /* LoadImageFromMemory */
+int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out) {  /* decoded by LoadImageFromMemory */
   return take(LoadImageFromMemory(ext, bytes, n), out);
 }
 int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb) {  /* ExportImage (RGB: a converted copy) */
@@ -73,7 +73,7 @@ int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb) {  /* Exp
   Image c = ImageCopy(a); ImageFormat(&c, PIXELFORMAT_UNCOMPRESSED_R8G8B8);
   int ok = ExportImage(c, path); UnloadImage(c); return ok;
 }
-int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h) {  /* see c/ideil_r.h */
+int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h) {  /* LoadImage, ImageDrawImagePro, ExportImage */
   Image b = LoadImage(base), o = LoadImage(over); int ok = b.data && o.data;
   Rectangle d = {x, y, w, h};
   if (ok) { ImageDrawImagePro(&b, o, same ? d : (Rectangle){0, 0, o.width, o.height}, d, (Vector2){0, 0}, 0, WHITE);

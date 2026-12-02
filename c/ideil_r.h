@@ -27,7 +27,7 @@ typedef struct { float x, y, w, h; } IdeilRRect;  /* a rectangle in the current 
 typedef struct IdeilRTex IdeilRTex;              /* a texture or a target, the backend's */
 /* An image in memory: w x h RGBA8 pixels, rows from the top, straight alpha; `px` from malloc. */
 typedef struct { unsigned char *px; int w, h; } IdeilRImage;
-enum { IDEIL_R_RGBA8, IDEIL_R_GA8 };                    /* texel formats: GA8 is grey and alpha */
+enum { IDEIL_R_RGBA8, IDEIL_R_GRAY_ALPHA };  /* texel formats: 8-bit RGBA; 8-bit grey and alpha */
 enum { IDEIL_R_POINT, IDEIL_R_BILINEAR, IDEIL_R_TRILINEAR };  /* sampling (trilinear: mipmapped) */
 
 /* After the window opened: the backend's state (raylib: the shader, the batch); before it closes:

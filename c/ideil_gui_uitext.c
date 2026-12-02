@@ -26,7 +26,7 @@ static void reset(void) {  /* every page and entry dropped */
 }
 static int newpage(void) {  /* a new empty page; 0 when all four are in use */
   if (g_npage == NPAGE) return 0;
-  g_page[g_npage] = ideil_r_texture_new(PW, PW, IDEIL_R_GA8, NULL);  /* all clear */
+  g_page[g_npage] = ideil_r_texture_new(PW, PW, IDEIL_R_GRAY_ALPHA, NULL);  /* all clear */
   ideil_r_texture_filter(g_page[g_npage], IDEIL_R_POINT);
   g_npage++; g_sx = g_sy = g_sh = 0; return 1;
 }

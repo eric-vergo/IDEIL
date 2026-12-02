@@ -34,7 +34,7 @@ void ideil_r_quad(IdeilRTex *t, IdeilRRect s, IdeilRRect d, uint32_t rgba) {
   if (t->target) { src.y = (float)t->rt.texture.height - s.y - s.h; src.height = -s.h; }
   DrawTexturePro(t->rt.texture, src, (Rectangle){d.x, d.y, d.w, d.h}, (Vector2){0, 0}, 0, GetColor(rgba));
 }
-void ideil_r_rect(IdeilRRect r, uint32_t rgba) { DrawRectangleRec((Rectangle){r.x, r.y, r.w, r.h}, GetColor(rgba)); }  /* filled */
+void ideil_r_rect(IdeilRRect r, uint32_t rgba) { DrawRectangleRec((Rectangle){r.x, r.y, r.w, r.h}, GetColor(rgba)); }  /* the rectangle filled */
 /* raylib's DrawLineEx: the quadrilateral of the segment widened by thick / 2 on each side. */
 void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t rgba) {
   DrawLineEx((Vector2){x0, y0}, (Vector2){x1, y1}, thick, GetColor(rgba));

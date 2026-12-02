@@ -16,9 +16,6 @@
  * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
 typedef IdeilPxOp Op;
 static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
-/* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
- * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
- * pixel. */
 /* The outline of `r`, `t` thick inside it, as four rectangles (top, bottom, left, right), `t` at most half
  * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are raylib's
  * DrawRectangleLinesEx's, which drew this op. */
@@ -30,6 +27,9 @@ void ideil_gui_outline(IdeilRRect r, float t, uint32_t c) {
   ideil_r_rect((IdeilRRect){r.x, r.y + t, t, r.h - t * 2}, c);
   ideil_r_rect((IdeilRRect){r.x - t + r.w, r.y + t, t, r.h - t * 2}, c);
 }
+/* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
+ * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
+ * pixel. */
 static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
 static void replay(float k, int from, int to) {
   float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
