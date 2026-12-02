@@ -1,0 +1,84 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * The GUI's drawing interface: the only way a C or Objective-C file of the GUI draws. It is implemented
+ * once, over raylib and rlgl, in c/ideil_r_raylib*.c (their own archive); no other file may import a
+ * raylib, rlgl or GL drawing function (the reach gate's `drawSymbols`). Windowing, input and timing are
+ * not here. Invariants:
+ * - Threads: the main thread only, except the images in memory at the end (any thread).
+ * - Coordinates: x right, y down, from the top-left of the current target, in its units: the window's
+ *   points (raylib scales them to its pixels), a target's pixels, or a scaled target's pixels / scale.
+ * - Colours: 0xRRGGBBAA, straight (not premultiplied) alpha. Every primitive blends src * a +
+ *   dst * (1 - a) on all four channels, so a target's alpha falls below 1 under a translucent draw.
+ * - Order: primitives draw in call order into a queue; `ideil_r_flush` sends it to the GPU; a readback
+ *   sees only what was flushed; `ideil_r_present` shows the window's frame.
+ * - Textures: the backend owns each texture and its handle, valid from `_new` to `_free`. A free does
+ *   not wait for queued draws that use it: flush first when it was drawn since the last flush.
+ * - Clips: a stack. A push clips to its rectangle met with the one below; a pop returns to the one
+ *   below, or to none. Eight are kept: a push on eight clips but is not kept. Clip rectangles are cut
+ *   to whole units toward zero. `ideil_r_clip_reset` drops them all.
+ * C: raylib is a C API taking structs by value; the Objective-C files include this header too (it
+ * names no raylib type). */
+#ifndef IDEIL_R_H
+#define IDEIL_R_H
+#ifdef __APPLE__
+#include <stddef.h>
+#include <stdint.h>
+typedef struct { float x, y, w, h; } IdeilRRect;  /* a rectangle in the current target's units */
+typedef struct IdeilRTex IdeilRTex;              /* a texture or a target, the backend's */
+/* An image in memory: w x h RGBA8 pixels, rows from the top, straight alpha; `px` from malloc. */
+typedef struct { unsigned char *px; int w, h; } IdeilRImage;
+enum { IDEIL_R_RGBA8, IDEIL_R_GA8 };                    /* texel formats: GA8 is grey and alpha */
+enum { IDEIL_R_POINT, IDEIL_R_BILINEAR, IDEIL_R_TRILINEAR };  /* sampling (trilinear: mipmapped) */
+
+/* After the window opened: the backend's state (raylib: the shader, the batch); before it closes:
+ * that state freed. */
+void ideil_r_init(void); void ideil_r_shutdown(void);
+/* The frame's start: the window is the target. Then the target `t` from now, drawn at `scale` units
+ * per pixel (1 or 2); NULL: the window again (a scaled target's queue is flushed first). */
+void ideil_r_frame_begin(void); void ideil_r_target(IdeilRTex *t, float scale);
+void ideil_r_clear(uint32_t rgba);                   /* the whole target set to `rgba` */
+void ideil_r_flush(void);                            /* the queued draws sent to the GPU */
+void ideil_r_present(void);                          /* the window's frame shown (the swap) */
+/* The window's size in points and in pixels; its pixels per point (1 when unknown). */
+void ideil_r_window_points(int *w, int *h); void ideil_r_window_pixels(int *w, int *h);
+float ideil_r_dpi(void);
+
+/* The rectangle `src` of `t` (texels; from the top-left for every texture, a target's too; a negative
+ * width or height mirrors) drawn into `dst`, its texels times `rgba`. */
+void ideil_r_quad(IdeilRTex *t, IdeilRRect src, IdeilRRect dst, uint32_t rgba);
+void ideil_r_rect(IdeilRRect r, uint32_t rgba);  /* the rectangle filled */
+/* The segment from (x0, y0) to (x1, y1) as a quadrilateral `thick` wide, centred on it. */
+void ideil_r_line(float x0, float y0, float x1, float y1, float thick, uint32_t rgba);
+/* An anti-aliased rounded box `r`, corner radius `rad` (at most half the shorter side): filled when
+ * `thick` is 0, outlined `thick` inside when positive, a soft shadow of blur -`thick` outside it when
+ * negative; `kp` device pixels per unit. `ideil_r_sdf_end` closes a run of ops holding boxes (raylib:
+ * the shader that draws them, which also draws the other primitives, stays bound until then). */
+void ideil_r_sdf(IdeilRRect r, float rad, float thick, uint32_t rgba, float kp); void ideil_r_sdf_end(void);
+void ideil_r_clip_push(IdeilRRect r); void ideil_r_clip_pop(void); void ideil_r_clip_reset(void);
+
+/* A w x h texture of `format` from `px` (rows from the top; NULL: all zero), sampled by points, its
+ * edges repeated; NULL on a failure. A w x h RGBA8 target, cleared by its first `ideil_r_clear`. */
+IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px);
+IdeilRTex *ideil_r_target_new(int w, int h);
+/* The texels (x, y, w, h) of `t` replaced by `px` (its format, rows from the top). */
+void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px);
+/* Sampling: one of the enum above (trilinear makes the mipmaps once); edges clamped, not repeated. */
+void ideil_r_texture_filter(IdeilRTex *t, int filter); void ideil_r_texture_clamp(IdeilRTex *t);
+void ideil_r_texture_size(const IdeilRTex *t, int *w, int *h);
+void ideil_r_texture_free(IdeilRTex *t);  /* NULL: nothing */
+/* The pixels of target `t` (NULL: the window's framebuffer, its pixel size) as an image; 0 on a
+ * failure. The window's framebuffer into the IOSurface `surface` (an IOSurfaceRef, w x h BGRA pixels):
+ * rows flipped to the top first, alpha set to 1, the GPU finished; 0 on a failure. */
+int ideil_r_readback(IdeilRTex *t, IdeilRImage *out);
+int ideil_r_readback_surface(void *surface, int w, int h);
+
+/* Images in memory (any thread): `bytes` (`n`, a PNG, JPEG, GIF or BMP named by `ext`, ".png")
+ * decoded; `im` written as a PNG at `path` (`rgb`: without its alpha); the PNG `over` drawn scaled
+ * into the PNG `base` at the pixel rect (x, y, w, h), from the same rect of `over` when `same`, else
+ * all of it, saved in place; an image's pixels freed. 1 = done. */
+int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out);
+int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb);
+int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h);
+void ideil_r_image_free(IdeilRImage *im);
+#endif
+#endif

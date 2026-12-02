@@ -500,6 +500,25 @@ c_objects leanRaylib
   -- the product's inert stand-ins for the test objects of `ideil_gui_hooks_a`
   | ideil_gui_nohooks_o "ideil_gui_nohooks.c"
 
+-- The drawing interface `c/ideil_r.h` over raylib and rlgl: the only objects that draw.
+c_objects raylib
+  -- the frame, the targets, quads, rectangles, lines, the clip stack
+  | ideil_r_raylib_o "ideil_r_raylib.c"
+  -- textures, targets, readbacks, and the images in memory
+  | ideil_r_raylib_tex_o "ideil_r_raylib_tex.c"
+  -- anti-aliased rounded boxes (a shader), and the batch
+  | ideil_r_raylib_sdf_o "ideil_r_raylib_sdf.c"
+  -- the window's framebuffer read back into an IOSurface (the live layer)
+  | ideil_r_raylib_surf_o "ideil_r_raylib_surf.c"
+
+/-- The drawing backend in one static archive, linked into both GUI builds: `c/ideil_r.h` over
+raylib and rlgl. Every other C and Objective-C file of the GUI draws through that header only (the
+reach gate's `drawSymbols`), so this archive is what a second backend replaces. -/
+target ideil_r_raylib_a pkg : System.FilePath := do
+  let os := #[← ideil_r_raylib_o.fetch, ← ideil_r_raylib_tex_o.fetch,
+    ← ideil_r_raylib_sdf_o.fetch, ← ideil_r_raylib_surf_o.fetch]
+  buildStaticLib (pkg.buildDir / "c" / "libideil_r_raylib.a") os
+
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
 c_objects raylib
@@ -664,7 +683,7 @@ lean_exe «ideil-gui» where
     ideil_gui_scale_o,
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
-    ideil_gui_extra_a, ideil_gui_hooks_a]
+    ideil_gui_extra_a, ideil_gui_hooks_a, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
 
 /-- The macOS GUI, the product (the executable of `IDEiL.app` in `bundle-app.sh`). It has no test
@@ -688,7 +707,7 @@ lean_exe «ideil-gui-product» where
     ideil_gui_scale_o,
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
-    ideil_gui_extra_a, ideil_gui_nohooks_o]
+    ideil_gui_extra_a, ideil_gui_nohooks_o, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
 
 /-- The GUI's renderer, key map, loop and features over the stub backend (no raylib). -/
