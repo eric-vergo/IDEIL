@@ -281,8 +281,8 @@ region is not diluted by the rest of the window. Masks are rectangles in points 
 the status card and the text cursor are masked. On failure a diff image shows differing pixels in
 magenta and masks in blue. Rejected: full-resolution images (four times the size, sensitive to glyph
 placement), perceptual metrics (more code for a deterministic renderer), masking the folder name
-(a mask hides regressions in its region). Switching the text renderer (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`)
-must make the comparison fail.
+(a mask hides regressions in its region). Switching the editor font on the same cell grid
+(`GOLDEN_ENV=IDEIL_GUI_FONT=/System/Library/Fonts/SFNSMono.ttf`) must make the comparison fail.
 
 ### Fuzzing
 

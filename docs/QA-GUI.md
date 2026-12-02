@@ -733,8 +733,8 @@ not 2880 wide).
   in one commit that says why they changed.
 - A mask for another region: append `x,y,w,h` (points) or `@target` / `@prefix*` to the `golden_cmp.py`
   call in `golden.sh`.
-- `GOLDEN_ENV="K=V …"` passes settings to the app (`GOLDEN_ENV=IDEIL_UI_TEXT=stb` must fail: the
-  mutation check).
+- `GOLDEN_ENV="K=V …"` passes settings to the app (`GOLDEN_ENV=IDEIL_GUI_FONT=/System/Library/Fonts/SFNSMono.ttf` must fail:
+  the mutation check, another editor font on the same cell grid).
 
 The other recorded digests are re-recorded by whoever changes what a frame draws, each file in its own
 commit with the reason: `tests/digests/hit-digests.txt` (the hit map's digests, `IDEIL_HIT_DIGESTS_UPDATE=1`),

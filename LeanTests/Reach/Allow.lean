@@ -473,7 +473,6 @@ def cSites : Array CEntry := #[
   ⟨"ideil_rtcheck.o", "_open", "the app bundle's and the shared runtime's own files, hashed"⟩,
   ⟨"ideil_gui_image.o", "_open",
     "an image tab's picture: opened without blocking, a regular file, at most 64 MiB"⟩,
-  ⟨"ideil_gui_ui.o", "_LoadFileData", "the UI and editor font files (the system's, the bundle's)"⟩,
   ⟨"ideil_gui_ct.o", "_CTFontManagerCreateFontDescriptorsFromURL",
     "the editor and icon font files IDEiL chose (the system's, the bundle's)"⟩,
   ⟨"ideil_gui_win.o", "_LoadImage", "two window shots the test build wrote, compared (test hook)"⟩,

@@ -7,7 +7,7 @@
 #include "ideil_gui.h"
 #include <stdio.h>
 RenderTexture2D g_canvas;
-int g_cw = 10, g_ch = 20, g_fs = 16, g_w = 0, g_h = 0;
+int g_cw = 10, g_ch = 20, g_w = 0, g_h = 0;
 /* The clear colour (the theme's editor background) and the text cursor's colour. */
 Color g_clear, g_cursor;  /* set by Lean (IdeilGui.Palette) before the first frame */
 LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, uint32_t cursor, lean_obj_arg w) {  /* both, 0xRRGGBBAA */

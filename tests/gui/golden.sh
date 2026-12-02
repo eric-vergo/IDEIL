@@ -20,7 +20,8 @@
 # 1x display); a shot of another size is a FAIL, not a skip.
 #   bash tests/gui/golden.sh [out-dir]                    compare (exit 1 on a difference; diff PNGs in out-dir)
 #   bash tests/gui/golden.sh [out-dir] --update-goldens   rewrite tests/gui/golden/*.png from this run
-#   GOLDEN_ENV: extra "K=V …" settings for the app (a mutation check: GOLDEN_ENV=IDEIL_UI_TEXT=stb must fail).
+#   GOLDEN_ENV: extra "K=V …" settings for the app (a mutation check:
+#     GOLDEN_ENV=IDEIL_GUI_FONT=/System/Library/Fonts/SFNSMono.ttf, another editor font on the same grid, must fail).
 # Background instances (IDEIL_GUI_BACKGROUND=1, never active, off-screen): no GUI lock needed;
 # GUI_FOREGROUND=1 gives the visible window (hold scripts/gui-lock.sh then). Exit status: 0 on PASS, SKIP (not macOS) or after an update, 1 on a difference,
 # a failed run or a shot of the wrong size.

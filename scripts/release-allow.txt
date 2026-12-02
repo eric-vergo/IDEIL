@@ -110,6 +110,8 @@ tag tests/gui/proved-shots/* ^[Mm]\d{1,2}$
 # The parity metrics M1..M12 of docs/measurements/vscode-parity.md, their scenario names (a
 # 5-column resize, a 60 Hz trackpad swipe) and the files they read.
 tag docs/measurements/vscode-parity.md ^([Mm]\d{1,2}|c5)$
+# The text-renderer record names the parity metrics it re-measured (M4) and the one it could not run (M8).
+tag docs/measurements/text-renderer.md ^M[48]$
 tag docs/measurements/elaboration-parity.md ^M11$
 tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$
@@ -141,7 +143,6 @@ tag Ideil/Core/Invisible.lean ^[A-F]\d$
 tag Ideil/Core/Hex.lean ^A0$
 tag Ideil/UI/Image.lean ^(C4|C8|GIF8)$
 tag Ideil/Project/Recovery.lean ^c2$
-tag c/ideil_gui_icons.c ^CP0$
 tag c/ideil_term.c ^CS8$
 tag c/ideil_gui_webfind.m ^M\d$
 tag tests/gui/png_probe.py ^I4s$

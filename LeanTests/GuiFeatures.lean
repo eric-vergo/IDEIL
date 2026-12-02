@@ -139,6 +139,15 @@ def run (check : Check) : IO Unit := do
     zr.dpiRef.set 200
     check "gui: a HiDPI display reports doubled cell pixels"
         (cellOf (← zb.fontMetrics) == (24, 50)) s!"{cellOf (← zb.fontMetrics)}"
+    -- the raylib backend's cell width from CoreText's numbers of the editor font (Menlo, SF Mono):
+    -- the grid of the goldens and of every zoom step; a zero number gives 0.6 em
+    let menlo := [(12, 700), (13, 750), (17, 1000), (24, 1400), (26, 1500), (52, 3100), (80, 4800)]
+    let sfMono := [(12, 700), (13, 750), (17, 1000), (24, 1400), (26, 1600), (52, 3200), (80, 4900)]
+    check "gui: the cell width from the editor font's numbers, at every em"
+      (menlo.all (fun (em, w) => cellAdvance em 2048 2384 1233 == w) &&
+        sfMono.all (fun (em, w) => cellAdvance em 2048 2412 1266 == w) &&
+        cellAdvance 24 0 2384 1233 == 1440 && cellAdvance 0 2048 2384 1233 == 0)
+      s!"{menlo.map fun (em, _) => cellAdvance em 2048 2384 1233}"
     -- 7. pointer shape: I-beam over text, resize over the infoview border
     let pr ← Stub.new 100 20
     let pb := Stub.backend pr

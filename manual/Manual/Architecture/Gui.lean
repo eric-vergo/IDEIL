@@ -131,7 +131,7 @@ those two are not jobs:
   composition is itself a job.
 
 Some other calls touch only C state, and run on the calling thread. They poll the menu choices,
-documents and web events in the queues, the pointer, and the pending fallback fonts.
+documents and web events in the queues, and the pointer.
 
 ```
   main thread (Cocoa, raylib)       Lean thread (the editor)
@@ -169,8 +169,8 @@ parts:
    ({ref "arch-ui-chrome-hit"}[The Hit Map]). Then it reads the keys, scripted steps, and the
    pointer for the hover states of the chrome. It also reads the choices in the menu bar, documents
    sent to the app, web events and the close button.
-4. {name}`IdeilGui.zoomEvents`. The zoom keys and menu items are part of the GUI itself. They load
-   the font again and become a resize. In an image tab, the zoom is part of the reducer.
+4. {name}`IdeilGui.zoomEvents`. The zoom keys and menu items are part of the GUI itself. They set a
+   new em for the editor font and become a resize. In an image tab, the zoom is part of the reducer.
 5. The shared `tickOnce`, with the engine polled every 100 ms, the tick of the terminal editor, and
    the goals at the caret on each tick.
 6. {name}`IdeilGui.present`.

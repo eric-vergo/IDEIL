@@ -93,11 +93,11 @@ glyphs_cjk)  # CJK / subscripts / Hangul drawn (shot for the eye)
 run glyphs_cjk.txt wide.lean
 ;;
 glyphs_script_capitals)  # math alphanumerics (shot for the eye)
-# 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
+# 𝓝 and the other math alphanumerics from CoreText's cascade (shot for the eye)
 run glyphs_script_capitals.txt wide.lean
 ;;
 glyphs_modifier_letters)  # modifier letters (shot for the eye)
-# final fix round: the modifier letters from Courier New (shot for the eye)
+# the modifier letters from CoreText's cascade (shot for the eye)
 run glyphs_modifier_letters.txt wide.lean
 ;;
 infoview_click)  # a click on Tactic state collapses the goals

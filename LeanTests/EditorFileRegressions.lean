@@ -270,11 +270,6 @@ def run (check : Check) : IO Unit := do
   let th := rows (frame { gh with isGui := false })
   check "TUI Key Reference keeps its frame"
     (th.any fun r => (r.splitOn "+---").length > 1) ""
-  -- `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
-  if ← System.FilePath.pathExists "c/ideil_gui_font.c" then
-    let src ← IO.FS.readFile "c/ideil_gui_font.c"
-    check "GUI font ranges include U+0192 ƒ" ((src.splitOn "{0x192, 0x192}").length == 2)
-      ""
   -- the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path

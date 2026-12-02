@@ -2,8 +2,9 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * UI text from CoreText glyphs (c/ideil_gui_ct.m: one coverage mask per code point, size and weight), packed
  * into 1024² white-with-alpha atlas pages (shelf packing; all dropped and refilled when full), drawn glyph by
- * glyph on whole device pixels with the same advances measurement uses (Lean's `UiMetrics` is exact).
- * `IDEIL_UI_TEXT=stb` keeps c/ideil_gui_ui.c's path. Main thread only. C: raylib textures pass by value. */
+ * glyph on whole device pixels with the same advances measurement uses (Lean's `UiMetrics` is exact). The
+ * editor's cells (c/ideil_gui_monotext.c) and the icons (c/ideil_gui_icons.c) share the pages. Main thread
+ * only. C: raylib textures pass by value. */
 #ifdef __APPLE__
 #include <stdlib.h>
 #include <string.h>
@@ -17,11 +18,7 @@ typedef IdeilGlyph Ent;
 #define NPAGE 4
 #define PW 1024
 static Ent g_ent[NENT]; static int g_used[NENT];
-static Texture2D g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0, g_mode = -1;
-int ideil_gui_uitext_on(void) {  /* 1 unless IDEIL_UI_TEXT=stb */
-  if (g_mode < 0) { const char *e = getenv("IDEIL_UI_TEXT"); g_mode = !(e && strcmp(e, "stb") == 0); }
-  return g_mode;
-}
+static Texture2D g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0;
 static void reset(void) {  /* every page and entry dropped */
   rlDrawRenderBatchActive();  /* glyphs already queued use the pages */
   for (int i = 0; i < g_npage; i++) UnloadTexture(g_page[i]);
@@ -64,7 +61,7 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
   g_ent[hsh] = e; g_used[hsh] = 1; return &g_ent[hsh];
 }
 /* metrics: the line box and ascent at `size` and `weight` (8 cached; weight >= 1000: font 1, the editor's).
- * _uitext, as ideil_gui_ui_text (c/ideil_gui_ui.c): draw (`draw`) or measure UTF-8 `s`, its line box's
+ * _uitext: draw (`draw`) or measure UTF-8 `s`, its line box's
  * top-left at (x, y) points, em `size` points, `kp` device pixels per point; the width in points. */
 static void metrics(int size, int weight, float *box, float *asc) {
   static int ks[8], kw[8], n = 0; static float kb[8], ka[8];

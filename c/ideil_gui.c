@@ -8,8 +8,8 @@
 #include <rlgl.h>
 static int g_cx = -1, g_cy = -1;
 void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
-/* Window of cols x rows cells of cw x ch points; the font at fs points x the DPI scale.
- * Lean then reads the metrics and sets the real cell size (c/ideil_gui_win.c). */
+/* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale.
+ * Lean then reads the font's numbers and sets the real cell size (c/ideil_gui_monotext.c, c/ideil_gui_win.c). */
 LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t cw, uint32_t ch,
     uint32_t fs, b_lean_obj_arg title, b_lean_obj_arg font, lean_obj_arg w) {
   const char *sc = getenv("IDEIL_GUI_SCALE"); int hi = !(sc && sc[0] == '1' && !sc[1]);  /* =1: a 1x backing store */
@@ -22,14 +22,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
     float k = ideil_gui_dpi();
     g_cw = (int)(cw * k); g_ch = (int)(ch * k);
-    ideil_gui_load_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
+    ideil_gui_mono_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Returns true when the canvas was (re)created: the caller repaints everything. */
 LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   __block int lost = 0;
   MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
-    if (ideil_gui_dyn_reload() | ideil_gui_live_taken()) lost = 1;  /* new glyph fonts; a live frame drew */
+    if (ideil_gui_live_taken()) lost = 1;  /* a live frame drew */
     if (sw != g_w || sh != g_h) {
       if (g_w) UnloadRenderTexture(g_canvas);
       g_canvas = LoadRenderTexture(sw, sh); g_w = sw; g_h = sh; lost = 1;
@@ -76,9 +76,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_poll(lean_obj_arg w) {
 LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the window's close button was pressed */
   __block int c = 0; MAIN(c = WindowShouldClose();); return lean_io_result_mk_ok(lean_box(c ? 1 : 0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture and font unloaded, the window closed */
-  MAIN(if (g_w) UnloadRenderTexture(g_canvas); ideil_gui_unload_fonts();
-    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); ideil_gui_shape_unload(); ideil_gui_target_unload(); CloseWindow(););
+LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
+  MAIN(if (g_w) UnloadRenderTexture(g_canvas);
+    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_gui_shape_unload(); ideil_gui_target_unload(); CloseWindow(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

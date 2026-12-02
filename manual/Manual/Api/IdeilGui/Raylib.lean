@@ -52,8 +52,6 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlSystemLight}
 
-{apiDecl IdeilGui.Raylib.rlDynPending}
-
 {apiDecl IdeilGui.Raylib.rlMonoWarm}
 
 {apiDecl IdeilGui.Raylib.rlPoll}
@@ -78,7 +76,7 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlSetCursor}
 
-{apiDecl IdeilGui.Raylib.rlFontMetrics}
+{apiDecl IdeilGui.Raylib.rlFontUnits}
 
 {apiDecl IdeilGui.Raylib.rlSetFontSize}
 

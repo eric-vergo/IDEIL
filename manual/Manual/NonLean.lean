@@ -302,42 +302,16 @@ file := "GUI-shims-C-raylib"
 
   License: Apache-2.0. The file defines `ideil_gui_dpi`.
 
-: `c/ideil_gui_font.c` (code)
-
-  The raylib fonts of the editor: the monospace primary font, then fallbacks for the glyphs that it
-  does not have (∧ ⊢ ∀ ℕ ⟨⟩ ✓ ...). The metrics come from MeasureTextEx. A zoom loads the atlases
-  again.
-
-  Why not Lean: C: raylib's Font and Vector2 pass by value.
-
-  License: Apache-2.0. The file defines `ideil_gui_load_cps`, `ideil_gui_load_font`,
-  `ideil_gui_font_for`, `ideil_gui_draw_cp`, `ideil_gui_unload_fonts`, `metrics`,
-  `ideil_gui_font_metrics`, `ideil_gui_set_font_size`.
-
-: `c/ideil_gui_glyphs.c` (code)
-
-  Fallback glyphs, loaded on demand. The file records each code point that no fixed font of
-  `c/ideil_gui_font.c` has (CJK, Hangul, ₖ, ...). The next frame (`ideil_gui_begin`) loads small
-  fonts that hold exactly those code points. Then it asks Lean for a full repaint. Thus the atlases
-  stay small.
-
-  Color emoji (an sbix .ttc) stay `?`. The functions run only on the main thread.
-
-  Why not Lean: C: raylib's Font passes by value, and the lookup runs inside the C draw loop.
-
-  License: Apache-2.0. The file defines `has`, `ideil_gui_dyn_for`, `ideil_gui_math_for`,
-  `math_load`, `ideil_gui_dyn_unload`, `ideil_gui_dyn_reload`, `ideil_gui_dyn_pending`.
-
 : `c/ideil_gui_icons.c` (code)
 
-  Icons U+EA60-ECFF from the bundled Codicons font (`vendor/codicons`, CC BY 4.0). Lean finds the
-  file (`IdeilGui.Raylib.codiconPath`). The file draws each icon with the top-left corner of its em
-  box at (x, y) points. Codicons are 1 em wide and ascend 1 em.
+  Icons U+EA60-ECFF from the bundled Codicons font (`vendor/codicons`, CC BY 4.0), drawn with
+  CoreText from the text atlas (`c/ideil_gui_uitext.c`, font 2). Lean finds the file
+  (`IdeilGui.Raylib.codiconPath`). The file draws each icon with the top-left corner of its em box
+  at (x, y) points. Codicons are 1 em wide and ascend 1 em.
 
-  Why not Lean: C: raylib's Font and Vector2 pass by value.
+  Why not Lean: C: raylib's DrawTexturePro takes structs by value.
 
-  License: Apache-2.0. The file defines `ideil_gui_icons_load`, `icon_font`, `ideil_gui_icon_draw`,
-  `ideil_gui_icons_unload`.
+  License: Apache-2.0. The file defines `ideil_gui_icons_load`, `ideil_gui_icon_draw`.
 
 : `c/ideil_gui_image.c` (code)
 
@@ -453,12 +427,15 @@ file := "GUI-shims-C-raylib"
 
   The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
   of CoreText). Each glyph is centered in its cell. The file rasterizes wide fallback glyphs at the
-  size that fits. It also rasterizes a set of code points before their first draw.
+  size that fits. It also rasterizes a set of code points before their first draw. It keeps the em
+  of the editor font (start and zoom) and gives Lean the design numbers of the font, from which
+  Lean calculates the cell width (`IdeilGui.cellAdvance`).
 
   Why not Lean: C: raylib's DrawTexturePro takes structs by value.
 
-  License: Apache-2.0. The file defines `ideil_gui_mono_font`, `ideil_gui_mono_base`,
-  `ideil_gui_mono_draw`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_warm`.
+  License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
+  `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
+  `ideil_gui_mono_warm`.
 
 : `c/ideil_gui_px.c` (code)
 
@@ -511,7 +488,8 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_runq.c` (code)
 
   The cell runs of the canvas. The Lean thread puts them in a queue, and the main thread draws them
-  before its next job. Thus there is one hand-off for each frame, not one for each run.
+  before its next job. Thus there is one hand-off for each frame, not one for each run. A code
+  point that no font has is drawn as `?`.
 
   Why not Lean: C: raylib draws the glyphs. The queue is plain memory with a lock.
 
@@ -588,26 +566,24 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_ui.c` (code)
 
-  UI text without CoreText (`IDEIL_UI_TEXT`=stb, else `c/ideil_gui_uitext.c`). The fonts are SF
-  Pro, Helvetica Neue Bold for bold, and the chain of the editor for the glyphs that they do not
-  have. The file draws and measures with the same advances, thus Lean's `UiMetrics` is exact.
+  The measurements of the UI text for Lean: the width of a string and the advance of each character
+  in the UI font. They come from the same CoreText glyphs that `c/ideil_gui_uitext.c` draws with,
+  thus Lean's `UiMetrics` is exact.
 
-  Why not Lean: C: raylib's Font and Vector2 pass by value.
+  Why not Lean: C: the measurement uses the state of the atlas.
 
-  License: Apache-2.0. The file defines `rd16`, `rd32`, `ideil_gui_ttf_prep`,
-  `ideil_gui_ttf_ratio`, `ideil_gui_load_face`, `ui_font`, `ideil_gui_ui_text`, `kpt`,
-  `ideil_gui_ui_measure`, `ideil_gui_ui_advances`, `ideil_gui_ui_unload`.
+  License: Apache-2.0. The file defines `kpt`, `ideil_gui_ui_measure`, `ideil_gui_ui_advances`.
 
 : `c/ideil_gui_uitext.c` (code)
 
   UI text from CoreText glyphs, packed into 1024² atlas pages. The file draws glyph by glyph on
-  whole device pixels, with the same advances that the measurement uses.
+  whole device pixels, with the same advances that the measurement uses. The cells of the editor
+  and the icons use the same pages. CoreText is the only text renderer of the app.
 
   Why not Lean: C: raylib textures pass by value.
 
-  License: Apache-2.0. The file defines `ideil_gui_uitext_on`, `reset`, `newpage`,
-  `ideil_gui_glyph`, `metrics`, `ideil_gui_uitext`, `ideil_gui_uitext_box`,
-  `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
+  License: Apache-2.0. The file defines `reset`, `newpage`, `ideil_gui_glyph`, `metrics`,
+  `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
 
 : `c/ideil_gui_win.c` (code)
 
@@ -1596,12 +1572,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   One glyph at a time through CoreText. The file serves the text atlas of the UI and the editor
   (`c/ideil_gui_uitext.c`). It also serves the glyph faces of the sub-point glyph op (font files 3
-  to 31).
+  to 31), and the design numbers of the editor font for the cell width (units per em, the `hhea`
+  ascent minus descent, the advance of `M`).
 
   Why not Lean: Objective-C: CoreText and NSFont have no Lean binding.
 
   License: Apache-2.0. The file defines `ideil_ct_set_font`, `base`, `ideil_ct_glyph`,
-  `ideil_ct_metrics`.
+  `ideil_ct_units`, `ideil_ct_metrics`.
 
 : `c/ideil_gui_idle.m` (code)
 

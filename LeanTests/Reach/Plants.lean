@@ -9,10 +9,11 @@ import LeanTests.Reach.Rules
 
 Ways around a permit, around the bounded readers and around the one tree walk, as text:
 `ideil-reach selftest` compiles them against the built tree and requires every one to be
-reported (`expected`, `cExpected`, `objcExpected`) and every control to stay unreported
-(`controls`). The Lean plants are a module of their own (`ReachPlants`), which the gate treats
-as part of the product; the C plants are appended to a copy of `c/ideil_pty.c`, the Objective-C
-plants are files of their own read under the name of an existing object. `compile` holds
+reported (`expected`, `cExpected`, `objcExpected`, `imageExpected`, `fontExpected`) and every
+control to stay unreported (`controls`). The Lean plants are a module of their own
+(`ReachPlants`), which the gate treats as part of the product; the C plants are appended to a copy
+of `c/ideil_pty.c`, the Objective-C, image and font plants are files of their own read under the
+name of an existing object. `compile` holds
 the plants of another kind: a trust check removed from a start site, which the compiler must
 refuse.
 
@@ -286,5 +287,26 @@ int planted_image(const char *p) { return LoadImage(p).width; }
 
 /-- What the report on the image plant must hold. -/
 def imageExpected : List String := ["ideil_gui_image.o imports _LoadImage (read)"]
+
+/-- A second text renderer in the text atlas's object: raylib's TrueType loader, its glyph drawing
+and its text drawn into an image, chosen by variables. -/
+def font : String := r#"
+#include <stdlib.h>
+void *LoadFontData(const unsigned char *d, int sz, int px, int *cps, int n, int type, int *count);
+void DrawTextCodepoint(void);
+void ImageDrawTextEx(void);
+int planted_font(const unsigned char *d, int sz) {
+  int n = 0; void *g = LoadFontData(d, sz, 16, 0, 0, 0, &n);
+  if (getenv("IDEIL_TEXT_RENDERER")) DrawTextCodepoint();
+  if (getenv("IDEIL_TEXT_IMAGE")) ImageDrawTextEx();
+  return g != 0;
+}
+"#
+
+/-- What the report on the font plant must hold. -/
+def fontExpected : List String := [
+  "ideil_gui_uitext.o imports _LoadFontData, one of raylib's font",
+  "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font",
+  "ideil_gui_uitext.o imports _ImageDrawTextEx, one of raylib's font"]
 
 end LeanTests.Reach.Plants

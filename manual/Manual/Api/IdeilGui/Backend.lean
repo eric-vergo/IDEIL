@@ -50,4 +50,6 @@ tag := "api-IdeilGui.Backend-defs"
 
 {apiDecl IdeilGui.subWord}
 
+{apiDecl IdeilGui.cellAdvance}
+
 {apiDecl IdeilGui.cellOf}

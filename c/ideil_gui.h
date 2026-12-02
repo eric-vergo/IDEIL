@@ -12,9 +12,9 @@
 #include <stdlib.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the main thread, wait for it */
 #define MAIN(...) ideil_gui_on_main(^{ __VA_ARGS__ })
-/* Cell width/height and font size in canvas pixels (HiDPI: physical pixels), defined in
- * c/ideil_gui_win.c. g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
-extern int g_cw, g_ch, g_fs, g_w, g_h;
+/* Cell width/height in canvas pixels (HiDPI: physical pixels), defined in c/ideil_gui_win.c.
+ * g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
+extern int g_cw, g_ch, g_w, g_h;
 extern RenderTexture2D g_canvas;
 /* The theme's clear (editor background) and cursor colours (c/ideil_gui_win.c). */
 extern Color g_clear, g_cursor;
@@ -27,17 +27,6 @@ void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
 /* c/ideil_gui_imgmem.c: the formulas' path masks, unloaded by the above. */
 void ideil_gui_imgmem_unload(void);
 void ideil_imgmem_draw_sub(const char *key, float x, float y, Color c, float kp);  /* chrome op 14 */
-/* c/ideil_gui_font.c */
-void ideil_gui_load_font(const char *path, int size);
-Font *ideil_gui_font_for(int cp);
-void ideil_gui_unload_fonts(void);
-void ideil_gui_draw_cp(int cp, float x, float y, Color c, int cells);
-Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n);
-/* c/ideil_gui_glyphs.c: fonts loaded on demand for code points no font has */
-Font *ideil_gui_dyn_for(int cp);
-Font *ideil_gui_math_for(int cp);
-int ideil_gui_dyn_reload(void);
-void ideil_gui_dyn_unload(void);
 /* c/ideil_gui_keys.c: GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
@@ -61,11 +50,8 @@ int ideil_gui_live_taken(void); void ideil_gui_live_mark(void);
 /* c/ideil_gui_menu.m: regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* c/ideil_gui_titlebar.m */
-/* Pixel chrome: c/ideil_gui_ui.c (UI font, TrueType helpers), _px.c, _pxplay.c, _icons.c */
-float ideil_gui_ttf_prep(unsigned char *d, int sz, int face); float ideil_gui_ttf_ratio(const char *path);
-Font ideil_gui_load_face(const char *path, int face, float size, int em, const int *cps, int n);
-float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
-void ideil_gui_replay_px(float k); void ideil_gui_ui_unload(void); void ideil_gui_icons_unload(void);
+/* Pixel chrome: c/ideil_gui_px.c, _pxplay.c, _icons.c */
+void ideil_gui_replay_px(float k);
 typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
 IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
 int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
@@ -80,7 +66,7 @@ void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); vo
 void ideil_gui_shape_end(void);  /* the shapes' shader ended (the replay, before another kind of op) */
 void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */
 /* c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
-int ideil_gui_uitext_on(void); float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
+float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
 typedef struct { int cp, key, page, x, y, w, h, ox, oy; float adv; } IdeilGlyph;  /* an atlas entry */
 IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Texture2D ideil_gui_glyph_page(int page);
