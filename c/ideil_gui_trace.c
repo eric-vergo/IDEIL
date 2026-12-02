@@ -1,18 +1,17 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The frame's end and its timestamps. ideil_gui_end_frame is raylib's EndDrawing taken apart: the batch
- * flush, the swap and the wait to the display's pace (c/ideil_gui_pace.c); the event poll is not here but at
+ * The frame's end and its timestamps. ideil_gui_end_frame is raylib's EndDrawing taken apart: the flush
+ * and the present of c/ideil_r.h and the wait to the display's pace (c/ideil_gui_pace.c); the event poll is not here but at
  * the start of the loop's next step (ideil_gui_poll_events). The steps are stamped: with IDEIL_GUI_TRACE=1
  * it prints `ftc` per frame, the GLFW callbacks stamp the frame's first input, each scroll callback prints
  * `fwh` (format: IdeilGui/FrameTrace.lean, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
- * Main thread only (callbacks run inside the poll). C: raylib's frame calls and GLFW's callbacks are C API. */
+ * Main thread only (callbacks run inside the poll). C: GLFW's callbacks are C API. */
 #ifdef __APPLE__
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <stdint.h>
 #include "ideil_gui.h"
-#include <rlgl.h>
 typedef struct GLFWwindow GLFWwindow;
 typedef void (*CharFn)(GLFWwindow *, unsigned int);
 typedef void (*KeyFn)(GLFWwindow *, int, int, int, int);
@@ -65,8 +64,8 @@ void ideil_gui_trace_hook(void) {
 /* After ideil_gui_compose (main thread): flush, swap, the pace's wait, stamped; `ftc` when tracing (v=2:
  * `q` is the poll at the start of this frame's step, `qp` the poll before it, `r` the pace in ns). */
 void ideil_gui_end_frame(void) {
-  rlDrawRenderBatchActive(); uint64_t w = ideil_gui_now_ns();
-  SwapScreenBuffer(); uint64_t s = ideil_gui_now_ns();
+  ideil_r_flush(); uint64_t w = ideil_gui_now_ns();
+  ideil_r_present(); uint64_t s = ideil_gui_now_ns();
   ideil_gui_livelayer_swapped();
   ideil_gui_pace_wait();
   if (!ideil_gui_trace_on()) return;

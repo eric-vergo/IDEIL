@@ -10,14 +10,14 @@
  * IDEIL_GUI_LIVE=off: no hook; =swap: live frames swapped (the flicker's control); IDEIL_GUI_LIVE_LOG=1
  * logs `live <w> <h> <drawn> <ms of the Lean side> <ms> <in-live-resize> t=<s> c=<ms to compose and flush>
  * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): GLFW's C callbacks,
- * raylib's SwapScreenBuffer and NSWindow. */
+ * c/ideil_r.h's flush and present, and NSWindow. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
 #include <stdio.h>
 #include <string.h>
+#include "ideil_r.h"
 int ideil_gui_live_serve(int ms); void ideil_gui_live_register(void (*fn)(void));
-void rlDrawRenderBatchActive(void); void SwapScreenBuffer(void);  /* raylib */
 void ideil_gui_compose(void);             /* c/ideil_gui.c */
 typedef struct GLFWwindow GLFWwindow;     /* GLFW (bundled in libraylib.a; no glfw3.h installed) */
 typedef void (*SizeFn)(GLFWwindow *, int, int);
@@ -64,9 +64,9 @@ void ideil_gui_live_hook(void) {
  * (c/ideil_gui_livelayer.m; swapped when that cannot be), without the pace's wait; the next frame
  * repaints the whole canvas (ideil_gui_live_taken, in ideil_gui_begin). */
 LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
-  ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); rlDrawRenderBatchActive(); g_t2 = CACurrentMediaTime();
+  ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); ideil_r_flush(); g_t2 = CACurrentMediaTime();
     g_layered = !g_swap && ideil_gui_livelayer_present();
-    if (!g_layered) SwapScreenBuffer();
+    if (!g_layered) ideil_r_present();
     g_t3 = CACurrentMediaTime(); g_taken = 1; });
   return lean_io_result_mk_ok(lean_box(0));
 }

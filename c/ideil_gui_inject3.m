@@ -16,9 +16,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include "ideil_r.h"
 void ideil_gui_inject_blur(int on);       /* c/ideil_gui_inject2.m */
-typedef struct { unsigned char r, g, b, a; } RlColor;
-void DrawRectangle(int x, int y, int w, int h, RlColor c); int GetScreenHeight(void);
 extern int g_w, g_h;                      /* the canvas (c/ideil_gui_win.c) */
 extern int ideil_gui_in_poll;             /* c/ideil_gui_live.m */
 #define SUB 0x4134
@@ -84,10 +83,10 @@ void ideil_gui_live_mark(void) {
   static int on = -1;
   if (on < 0) { const char *e = getenv("IDEIL_GUI_LIVE_MARK"); on = e && e[0] == '1'; }
   if (!on) return;
-  RlColor wh = {255, 255, 255, 255}, bk = {0, 0, 0, 255};
-  int y = GetScreenHeight() - 8, bits[31];
+  uint32_t wh = 0xFFFFFFFFu, bk = 0x000000FFu; int pw, ph; ideil_r_window_points(&pw, &ph);
+  int y = ph - 8, bits[31];
   bits[0] = 1; bits[1] = 0; bits[30] = 1;
   for (int i = 0; i < 14; i++) { bits[2 + i] = (g_w >> (13 - i)) & 1; bits[16 + i] = (g_h >> (13 - i)) & 1; }
-  for (int i = 0; i < 31; i++) DrawRectangle(16 + 2 * i, y, 2, 4, bits[i] ? wh : bk);
+  for (int i = 0; i < 31; i++) ideil_r_rect((IdeilRRect){16 + 2 * i, y, 2, 4}, bits[i] ? wh : bk);
 }
 #endif
