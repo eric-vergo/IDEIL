@@ -236,6 +236,7 @@ def main : IO UInt32 := do
     return 1
   IdeilGui.NativeView.poll
   let st ← IdeilGui.NativeView.state
+  ck "window: the hidden window is on no screen" (!st.onScreen) s!"{repr st}"
   ck "window: open at 800 x 600 points in device pixels"
     (st.scalePct ≥ 100 && st.width == 800 * st.scalePct / 100 && st.height == 600 * st.scalePct / 100)
     s!"{repr st}"

@@ -72,8 +72,8 @@ structure State where
   liveResize : Bool
   /-- The number of size changes of the window. -/
   resizes : Nat
-  /-- The window number of AppKit. -/
-  number : Nat
+  /-- True when some part of the window is on a screen. -/
+  onScreen : Bool
   deriving Repr
 
 /-- The state of the window, as `rawState` gives it. -/
@@ -81,7 +81,7 @@ def state : IO State := do
   let a ← rawState
   let v (i : Nat) : Nat := (a[i]?.getD 0).toNat
   return { width := v 0, height := v 1, scalePct := v 2, focused := v 3 != 0,
-           closeAsked := v 4 != 0, liveResize := v 5 != 0, resizes := v 6, number := v 7 }
+           closeAsked := v 4 != 0, liveResize := v 5 != 0, resizes := v 6, onScreen := v 7 != 0 }
 
 /-- Sets the title of the window. -/
 @[extern "ideil_native_set_title"] opaque setTitle (title : @& String) : IO Unit
