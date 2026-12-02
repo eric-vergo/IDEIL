@@ -275,6 +275,15 @@ file := "Test-only-native-code-C"
 
   License: Apache-2.0. The file defines `my_send`.
 
+: `c/ideil_native_alone.c` (code)
+
+  What ideil-native-test links in place of the GUI's parts that draw (the cell-run queue, the live
+  frame's poll flag), and raylib's image decoder for Lean, to compare with ImageIO's.
+
+  Why not Lean: C: the stand-ins replace C entry points at the link.
+
+  License: Apache-2.0. The file defines `ideil_gui_runq_drain`, `ideil_native_decode_raylib`.
+
 
 # GUI drawing interface (C, raylib)
 %%%
@@ -662,6 +671,19 @@ file := "GUI-shims-C"
   License: Apache-2.0. The file defines `ideil_gui_cache_serve`, `ideil_gui_cache_ask`, `slot`,
   `ideil_gui_glyph_put`, `ideil_gui_glyphs_clear`, `ideil_gui_glyph`, `metrics`,
   `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
+
+: `c/ideil_native_queue.c` (code)
+
+  The event queue of the native view. It packs each event of the view into the key and mouse words
+  that the GLFW hooks pack (IdeilGui.Keys, IdeilGui.Mouse), with the key map from Lean, and stamps
+  the arrival of each event on the clock of the frame trace.
+
+  Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
+
+  License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`, `keymods`,
+  `kpush`, `ideil_native_key`, `ideil_native_text`, `mousemods`, `ideil_native_button`,
+  `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `push3`, `px`, `hund`,
+  `ideil_native_drain_mouse`, `ideil_native_drain_stamps`.
 
 
 # Build, bundle and gate scripts
@@ -1747,6 +1769,69 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   License: Apache-2.0.
 
+: `c/ideil_native.h` (code)
+
+  Declarations shared by the files of the native view (`c/ideil_native_*`): the queue, the window,
+  the view, the decoder, and the view's class.
+
+  Why not Lean: Objective-C because the view's class is an AppKit class; the C part is plain C.
+
+  License: Apache-2.0.
+
+: `c/ideil_native_window.m` (code)
+
+  The native window: an NSWindow with the native view as its content, a minimum size and a title;
+  its delegate (the close request, the focus, a live resize); a hidden window for the test program;
+  the event poll.
+
+  Why not Lean: Objective-C (ARC): NSWindow and NSApplication are AppKit API.
+
+  License: Apache-2.0. The file defines `IdeilWindow`, `IdeilWindowWatch`,
+  `ideil_native_window_open`, `ideil_native_window`, `ideil_native_hidden`, `ideil_native_pump`,
+  `ideil_native_state`, `ideil_native_close`.
+
+: `c/ideil_native_view.m` (code)
+
+  The native view: layer-backed, flipped, Retina aware (its size in device pixels, a hook on a size
+  or scale change), a layer that a drawing backend can give; mouse buttons, drags, motion and the
+  wheel to the queue with GLFW's numbering and scaling.
+
+  Why not Lean: Objective-C (ARC): NSView, NSEvent and CALayer are AppKit and Core Animation API.
+
+  License: Apache-2.0. The file defines `ideil_native_set_layer_maker`, `ideil_native_set_resized`,
+  `ideil_native_resized`, `ideil_native_mods`, `IdeilView`, `ideil_native_view_new`.
+
+: `c/ideil_native_keys.m` (code)
+
+  The keys and text of the native view: key presses and modifier keys to the queue, then to
+  AppKit's text input; NSTextInputClient for committed text (marked text kept, not drawn).
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient is an AppKit protocol.
+
+  License: Apache-2.0. The file defines `IdeilView`.
+
+: `c/ideil_native_lean.m` (code)
+
+  The calls of the native view from Lean (IdeilGui.NativeView): open, poll, the drains, the state,
+  the title and size, close, the keyboard layout's name, the image decoder. Each runs on the main
+  thread.
+
+  Why not Lean: Objective-C (ARC): the calls reach AppKit objects and the Text Input Sources API.
+
+  License: Apache-2.0. The file defines `ideil_native_open_window`, `ideil_native_poll`,
+  `ideil_native_keys`, `ideil_native_mouse`, `ideil_native_stamps`, `ideil_native_window_state`,
+  `ideil_native_set_title`, `ideil_native_set_size`, `ideil_native_close_window`,
+  `ideil_native_layout`, `ideil_native_decode_image`.
+
+: `c/ideil_native_image.m` (code)
+
+  Images decoded by ImageIO (PNG, JPEG, GIF, BMP) to RGBA8 with straight alpha, with the bytes of
+  raylib's decoder: the samples as the file holds them, no colour matching.
+
+  Why not Lean: Objective-C (ARC) for the files' common build; ImageIO and Core Graphics are C API.
+
+  License: Apache-2.0. The file defines `sample`, `raw`, `drawn`, `ideil_native_decode`.
+
 : `c/ideil_gui_menu.m` (code)
 
   The macOS menu bar and activation.
@@ -1863,6 +1948,45 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   License: Apache-2.0. The file defines `originOf`, `ideil_webview_set_home`, `external`,
   `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
+
+
+# Test-only native code (Objective-C)
+%%%
+tag := "non-lean-test-only-native-code-objective-c"
+file := "Test-only-native-code-Objective-C"
+%%%
+
+: `c/ideil_native_inject.m` (code)
+
+  Test input for the native view, linked into ideil-native-test only: one line posts real NSEvents
+  (keys, flags, buttons, motion, the wheel), a focus change, a close request or a host subview into
+  the process's own queue. Refused unless the window is the hidden one.
+
+  Why not Lean: Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API.
+
+  License: Apache-2.0. The file defines `flags`, `now`, `key`, `mouse`, `wheel`,
+  `ideil_native_inject_line`, `ideil_native_inject`.
+
+: `tests/tools/layerdump/layerdump.m` (code)
+
+  A test-only probe of the windows of IDEiL, linked into no product. It gives the tree of the views
+  and layers of each window, with the properties that decide how a window resizes.
+  `DYLD_INSERT_LIBRARIES` loads it into a test run.
+
+  Why not Lean: Objective-C (ARC): AppKit and Core Animation have no C interface.
+
+  License: Apache-2.0. The file defines `emit`, `contentsKind`, `dumpLayer`, `dumpView`, `dump`,
+  `start`.
+
+: `tests/tools/layerdump/build.sh` (code)
+
+  The script builds the test-only window and layer probe `tests/tools/layerdump/layerdump.m` into a
+  dylib. This occurs outside `lake build`, and the probe is never linked into IDEiL.
+
+  Why not Lean: Shell, not Lean: it runs the clang of the system, which Lake does not control for
+  test-only tools.
+
+  License: Apache-2.0.
 
 
 # macOS app shell
@@ -2323,6 +2447,15 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it measures another process from outside with ps and sleep.
 
   License: Apache-2.0. The file defines `cpu`, `measure`.
+
+: `tests/gui/native_view.sh` (code)
+
+  The native view's suite: runs ideil-native-test under a scratch home with crash dumps off.
+
+  Why not Lean: Shell, not Lean: it sets the scratch home and the crash-dump guard before the
+  program starts.
+
+  License: Apache-2.0.
 
 : `tests/gui/mac_lights_check.sh` (code)
 
@@ -3369,34 +3502,6 @@ file := "Test-only-native-code-Swift"
   installed swiftc. This occurs outside `lake build`, and the recorder is never linked into IDEiL.
 
   Why not Lean: Shell, not Lean: it runs the Swift compiler, which Lake does not control.
-
-  License: Apache-2.0.
-
-
-# Test-only native code (Objective-C)
-%%%
-tag := "non-lean-test-only-native-code-objective-c"
-file := "Test-only-native-code-Objective-C"
-%%%
-
-: `tests/tools/layerdump/layerdump.m` (code)
-
-  A test-only probe of the windows of IDEiL, linked into no product. It gives the tree of the views
-  and layers of each window, with the properties that decide how a window resizes.
-  `DYLD_INSERT_LIBRARIES` loads it into a test run.
-
-  Why not Lean: Objective-C (ARC): AppKit and Core Animation have no C interface.
-
-  License: Apache-2.0. The file defines `emit`, `contentsKind`, `dumpLayer`, `dumpView`, `dump`,
-  `start`.
-
-: `tests/tools/layerdump/build.sh` (code)
-
-  The script builds the test-only window and layer probe `tests/tools/layerdump/layerdump.m` into a
-  dylib. This occurs outside `lake build`, and the probe is never linked into IDEiL.
-
-  Why not Lean: Shell, not Lean: it runs the clang of the system, which Lake does not control for
-  test-only tools.
 
   License: Apache-2.0.
 

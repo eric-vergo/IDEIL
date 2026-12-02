@@ -23,7 +23,8 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
 
 * `ftc` for each frame: the end of the work, the swap and the start of the poll. It also has the
   end of the frame call, and the arrival of the first input of the frame at its GLFW callback.
-* `fwh` for each GLFW scroll event;
+* `fwh` for each GLFW scroll event. The native view (`c/ideil_native_queue.c`) prints the same
+  line, with the phase of the scroll event (`ph`) at the end;
 * `ft-clock` one time.
 
 `scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,

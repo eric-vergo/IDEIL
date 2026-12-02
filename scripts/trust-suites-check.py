@@ -55,6 +55,7 @@ EXEMPT_MAINS = {
     "LeanTests.FeatureDump": "prints the command and menu registry",
     "LeanTests.DocCheck": "reads the built environment's docstrings",
     "LeanTests.Reach": "reads the built environment and the built C objects; starts no IDEiL",
+    "LeanTests.NativeView": "the native window and its events alone; no job, no engine, no project",
 }
 SCAN = ("tests", "scripts")
 SKIP_DIRS = {"node_modules", "shots", ".lake", "__pycache__"}
