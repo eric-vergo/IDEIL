@@ -362,7 +362,8 @@ def selftest : IO UInt32 := do
     for (name, src, as, objc, wants) in
         [("plant_pty.c", pty ++ Plants.c, "ideil_pty.o", false, Plants.cExpected),
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
-         ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected)] do
+         ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
+         ("plant_font.c", Plants.font, "ideil_gui_uitext.o", false, Plants.fontExpected)] do
       match ← compilePlant sysroot dir name src as objc with
       | .error e =>
         IO.println s!"  selftest: {name} does not compile: {e}"
@@ -377,7 +378,8 @@ def selftest : IO UInt32 := do
     IO.FS.removeDirAll dir
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
-    {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length} C plants)"
+    {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
+      Plants.fontExpected.length} C plants)"
   return if ok then 0 else 1
 
 /-- `try FILE`: compiles the Lean file as a module of its own against the built tree, treats it as

@@ -1,11 +1,11 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * One glyph at a time through CoreText, for the UI and editor text atlas (c/ideil_gui_uitext.c): the
- * system font at `pt` points and `weight` (400 regular, 600 semibold, 700 bold), a font file (1 the editor
- * font, 2 the Codicons), or the font CoreText's cascade picks for a character the font lacks; drawn black on
- * white with font smoothing in an RGB bitmap at `k` device pixels per point, coverage = 255 - green (Skia's
- * way of keeping CoreText's smoothing on any background); the advance from a one-character line. CoreText
- * is thread-safe; called from the main thread. Objective-C: CoreText and NSFont have no Lean binding. */
+ * One glyph at a time through CoreText, the app's only text renderer, for the text atlas (c/ideil_gui_uitext.c):
+ * the system font at `pt` points and `weight` (400 regular, 600 semibold, 700 bold), a font file (1 the editor
+ * font, 2 the Codicons), or the font CoreText's cascade picks for a character the font lacks; drawn black on white
+ * with font smoothing in an RGB bitmap at `k` device pixels per point, coverage = 255 - green (Skia's way of
+ * keeping CoreText's smoothing on any background); the advance from a one-character line; the editor font's
+ * design numbers. CoreText is thread-safe; called from the main thread. Objective-C: no Lean binding. */
 #import <Cocoa/Cocoa.h>
 #import <CoreText/CoreText.h>
 #include <stdlib.h>
@@ -79,6 +79,16 @@ int ideil_ct_glyph(int cp, float pt, float k, int weight, int fid, IdeilCtGlyph 
     return ok;
   }
 }
+/* Font `fid`'s design numbers for the editor cell (Lean's `IdeilGui.cellAdvance`): units per em, the `hhea`
+ * ascent minus descent, and the advance of `M` in font units. 0 when a number is missing. */
+int ideil_ct_units(int fid, int *upm, int *height, int *adv) { @autoreleasepool {
+    CTFontRef f = (__bridge CTFontRef)base(12, 400, fid); if (!f) return 0; *upm = (int)CTFontGetUnitsPerEm(f);
+    CTFontRef u = CTFontCreateCopyWithAttributes(f, (CGFloat)*upm, NULL, NULL); CFDataRef hh = CTFontCopyTable(u, kCTFontTableHhea, 0);
+    const UInt8 *h = hh && CFDataGetLength(hh) >= 8 ? CFDataGetBytePtr(hh) : NULL; UniChar c = 'M'; CGGlyph g = 0; CGSize a = {0, 0};
+    *height = h ? (short)(h[4] << 8 | h[5]) - (short)(h[6] << 8 | h[7]) : 0;
+    if (CTFontGetGlyphsForCharacters(u, &c, &g, 1)) CTFontGetAdvancesForGlyphs(u, kCTFontOrientationHorizontal, &g, &a, 1);
+    *adv = (int)lround(a.width); if (hh) CFRelease(hh); CFRelease(u); return *upm > 0 && *height > 0 && *adv > 0;
+} }
 /* The line box of font `fid` at `pt` (ascent + descent, points) and its ascent. */
 void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc) {
   @autoreleasepool {

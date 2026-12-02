@@ -42,15 +42,15 @@ that Lean thread. A C function that touches raylib or AppKit runs that part as a
 thread, and waits for it. Thus the calls stay in program order.
 
 A few calls touch only C state, and run on the calling thread. These are `rlCursor`,
-`rlDynPending`, `rlTiles`, `rlMenuPoll`, `rlWvPoll`, `rlShotOverlay`, and `rlOpenPoll` after its
+`rlTiles`, `rlMenuPoll`, `rlWvPoll`, `rlShotOverlay`, and `rlOpenPoll` after its
 first call. The first call installs the open-documents handler on the main thread. During a live
 window resize, the main thread asks the waiting Lean thread for a frame (`rlLiveSet`). Thus Lean
 objects never leave the Lean thread.
 
 **Units.** The canvas, the cells and the raw positions of the mouse are in device pixels (render
 pixels: points × the DPI scale, `rlDpiScale`). The window, the pixel chrome, the web views and the
-title bar are in points. The font is loaded at points × the scale, and the cell size comes from its
-metrics.
+title bar are in points. The editor font's em is points × the scale, and the cell width comes from
+the font's design numbers (`cellFor`).
 
 **Drawing.** The C side draws the cells into a persistent offscreen canvas (the texture that the
 diff of the renderer assumes). In `rlEnd`, it composes the canvas onto the window with the stored
@@ -122,9 +122,6 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 /-- True if the appearance of the system is light (`c/ideil_gui_appear.c`: the `AppleInterfaceStyle`
 of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
-/-- True if the last frame met code points that no loaded font has (`c/ideil_gui_glyphs.c`). The
-next frame loads fallback fonts for them, so the loop draws one more frame. Reads C state only. -/
-@[extern "ideil_gui_dyn_pending"] opaque rlDynPending : IO Bool
 /-- Rasterizes the code points of `cps` at the size of the editor into the glyph atlas, before their
 first draw (`c/ideil_gui_monotext.c`). -/
 @[extern "ideil_gui_mono_warm"] opaque rlMonoWarm (cps : @& String) : IO Unit
@@ -162,14 +159,16 @@ thread. -/
 /-- The pointer shape, `CursorShape.code` (an unknown code is the default arrow). Main thread. -/
 @[extern "ideil_gui_set_cursor"] opaque rlSetCursor (kind : UInt32) : IO Unit
 
-/-! ### Fonts and cells (`c/ideil_gui_font.c`, `c/ideil_gui_win.c`) -/
+/-! ### Fonts and cells (`c/ideil_gui_monotext.c`, `c/ideil_gui_win.c`) -/
 
-/-- The editor font's metrics: (cell width, line height) × 100, in device pixels (the advance of
-`M` and 1.25 × the glyph height). Measured on the main thread. -/
-@[extern "ideil_gui_font_metrics"] opaque rlFontMetrics : IO (UInt32 × UInt32)
-/-- Reloads the fonts at `px` device pixels and returns the new metrics, as `rlFontMetrics`. Main
-thread. -/
-@[extern "ideil_gui_set_font_size"] opaque rlSetFontSize (px : UInt32) : IO (UInt32 × UInt32)
+/-- The editor font's numbers for the cell: four words, the em in device pixels, then the font's
+units per em, its `hhea` ascent minus descent and the advance of `M`, in font units (from CoreText,
+`c/ideil_gui_ct.m`). The last three are 0 when CoreText has no such numbers. `cellAdvance` makes the
+cell width from them. Main thread. -/
+@[extern "ideil_gui_font_units"] opaque rlFontUnits : IO (Array UInt32)
+/-- Sets the editor font's em to `px` device pixels (zoom). Then `rlFontUnits` gives the numbers at
+that em. Main thread. -/
+@[extern "ideil_gui_set_font_size"] opaque rlSetFontSize (px : UInt32) : IO Unit
 /-- Sets the cell size (`cw × ch` device pixels). With `cols > 0`, it also resizes the window to
 `cols × rows` cells plus `band` points under them (the pixel status bar). The canvas is cleared,
 and the caller paints everything again. Main thread. -/
@@ -507,8 +506,6 @@ def mathFontsDir : IO String := do
 def webTrace (l : String) : IO Unit := do
   if (← IO.getEnv "IDEIL_WEB_TRACE") == some "1" then IO.eprintln s!"web {← IO.monoMsNow} {l}"
 
-private def natPair (p : UInt32 × UInt32) : Nat × Nat := (p.1.toNat, p.2.toNat)
-
 /-! ### Colors and decorations -/
 
 /-- The default text color of palette `p` (`IdeilGui.Palette` layout). -/
@@ -564,11 +561,13 @@ def packDeco (p : Array UInt32) :
 
 /-! ### Cells and the window size -/
 
-/-- The cell in device pixels for the editor font at `pt` points. It is the advance from the metrics
-`m` of the font, and the line height `lineHeightPt pt` × the DPI scale. -/
-def cellFor (pt : Nat) (m : UInt32 × UInt32) : IO (Nat × Nat) := do
+/-- The cell in device pixels for the editor font at `pt` points. The width is `cellAdvance` of the
+font's numbers `u` (`rlFontUnits`), rounded up to whole pixels. The height is the line height
+`lineHeightPt pt` × the DPI scale. -/
+def cellFor (pt : Nat) (u : Array UInt32) : IO (Nat × Nat) := do
   let k := (← rlDpiScale).toNat
-  let (w, _) := cellOf (natPair m)
+  let n (i : Nat) := (u.getD i 0).toNat
+  let (w, _) := cellOf (cellAdvance (n 0) (n 1) (n 2) (n 3), 0)
   return (w, max 1 (lineHeightPt pt * k / 100))
 
 /-- The window's cell rows for the reducer's `rows`: one fewer when the status bar is the pixel
@@ -602,7 +601,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
-    let (w, h) ← cellFor editorFontPt (← rlFontMetrics)
+    let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt
     discard <| rlIconsLoad (← codiconPath)
@@ -649,7 +648,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       if anyHole then try IO.FS.removeFile gl catch _ => pure ()
   drawOnly := rlPresentOnly
   setLiveHook := rlLiveSet
-  frameWanted := rlDynPending
+  frameWanted := pure false
   warmGlyphs := rlMonoWarm
   idle ms := rlIdle ms.toUInt32
   gatherInput := rlPollEvents
@@ -701,7 +700,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   setFontSize px := do
     let k := (← rlDpiScale).toNat
     -- `px` is the em in points; the font is loaded at device pixels.
-    let (w, h) ← cellFor px (← rlSetFontSize (px * k / 100).toUInt32)
+    rlSetFontSize (px * k / 100).toUInt32
+    let (w, h) ← cellFor px (← rlFontUnits)
     cellSize.set (w, h)
     rlSetCell w.toUInt32 h.toUInt32 0 0 0
     return (w * 100, h * 100)

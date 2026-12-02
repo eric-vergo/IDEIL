@@ -19,7 +19,7 @@ static char g_text[NTEXT]; static int g_used = 0;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 /* A run of cells at (col, row) on the canvas, drawn now (main thread): background bg, text fg
  * (0xRRGGBBAA); flags 1 bold, 2 underline, 8 one wide character over two cells. Glyphs from the
- * CoreText atlas, else the raylib fonts. */
+ * CoreText atlas; a code point no font has is drawn as `?`. */
 static void draw(uint32_t col, uint32_t row, const char *p, uint32_t fg, uint32_t bg, uint32_t flags) {
   int x = col * g_cw, y = row * g_ch, n = 0, sz;
   for (const char *q = p; *q; q += sz) { GetCodepointNext(q, &sz); n++; }
@@ -29,9 +29,8 @@ static void draw(uint32_t col, uint32_t row, const char *p, uint32_t fg, uint32_
     int cp = GetCodepointNext(p, &sz);
     if (cp == ' ') continue;
     int cells = flags & 8 ? 2 : 1;  /* a lone wide (CJK) character spans two cells */
-    if (ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, f, cells, flags & 1)) continue;
-    ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f, cells);
-    if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f, cells);
+    if (!ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, f, cells, flags & 1))
+      ideil_gui_mono_draw('?', (float)(x + i * g_cw), (float)y, f, cells, flags & 1);
   }
   if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f);
 }

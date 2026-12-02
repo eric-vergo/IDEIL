@@ -456,19 +456,16 @@ lean_lib IdeilGui where
 c_objects leanRaylib
   | ideil_gui_o "ideil_gui.c"  -- the window, the cell canvas, the frame
   | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title and DPI scale
-  | ideil_gui_font_o "ideil_gui_font.c"  -- fonts with fallbacks, metrics, zoom
   -- cell size, grid size, canvas PNG; owns the globals declared in `c/ideil_gui.h`
   | ideil_gui_win_o "ideil_gui_win.c"
   -- GLFW char / key hooks: every typed character, F12 kept from raylib's screenshot key
   | ideil_gui_keys_o "ideil_gui_keys.c"
   -- GLFW mouse button / scroll hooks: every edge in order, the wheel summed per frame
   | ideil_gui_mbtn_o "ideil_gui_mbtn.c"
-  -- on-demand fallback glyphs: CJK, Hangul, subscripts
-  | ideil_gui_glyphs_o "ideil_gui_glyphs.c"
   | ideil_gui_image_o "ideil_gui_image.c"  -- image tabs: texture cache and replay
   -- keyed in-memory bitmaps, filled by the math renderer
   | ideil_gui_imgmem_o "ideil_gui_imgmem.c"
-  -- the pixel chrome: the UI font, the chrome op store, the Codicons
+  -- the pixel chrome: the UI text's measurements, the chrome op store, the Codicons
   | ideil_gui_ui_o "ideil_gui_ui.c"
   | ideil_gui_px_o "ideil_gui_px.c"
   -- the chrome op store replayed into the frame
@@ -484,7 +481,7 @@ c_objects leanRaylib
   | ideil_gui_runq_o "ideil_gui_runq.c"
   -- UI text from CoreText glyphs (the atlas in C, the raster in `c/ideil_gui_ct.m`)
   | ideil_gui_uitext_o "ideil_gui_uitext.c"
-  -- the editor's cell glyphs from the same CoreText atlas
+  -- the editor's cell glyphs from the same CoreText atlas, the editor font's em and design numbers
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
   -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
   | ideil_gui_trace_o "ideil_gui_trace.c"
@@ -653,8 +650,8 @@ lean_exe «ideil-gui» where
   -- options would make each target rebuild the module the other left behind
   leanOptions := #[⟨`linter.missingDocs, true⟩]
   -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
-    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
+    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
     ideil_gui_mbtn_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,
@@ -677,8 +674,8 @@ lean_exe «ideil-gui-product» where
   supportInterpreter := true
   leanOptions := #[⟨`linter.missingDocs, true⟩]
   -- `ideil-gui`'s objects, with `ideil_gui_nohooks_o` for `ideil_gui_hooks_a`
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
-    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
+    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
     ideil_gui_mbtn_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,

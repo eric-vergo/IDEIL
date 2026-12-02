@@ -94,6 +94,16 @@ def listSymbols : Array String := #[
   "opendir", "fdopendir", "readdir", "readdir_r", "scandir", "nftw", "ftw", "fts_open",
   "fts_read", "getdirentries", "getattrlistbulk", "glob", "lean_io_read_dir"]
 
+/-- raylib's font and text functions. No object may import one: the app's text has one renderer,
+CoreText (`c/ideil_gui_ct.m`, drawn from the atlas of `c/ideil_gui_uitext.c`), so the UI, the cells
+and the icons measure and draw with the same glyphs. -/
+def fontSymbols : Array String := #[
+  "LoadFont", "LoadFontEx", "LoadFontFromImage", "LoadFontFromMemory", "LoadFontData",
+  "GenImageFontAtlas", "UnloadFont", "UnloadFontData", "GetFontDefault", "IsFontValid",
+  "ExportFontAsCode", "DrawFPS", "DrawText", "DrawTextEx", "DrawTextPro", "DrawTextCodepoint",
+  "DrawTextCodepoints", "SetTextLineSpacing", "MeasureText", "MeasureTextEx", "GetGlyphIndex",
+  "GetGlyphInfo", "GetGlyphAtlasRec"]
+
 /-- The class of an imported symbol that needs a reason (`start`, `lookup`, `read`, `list`), by
 its name without the leading underscore; a message's class by its selector. -/
 def sensitive (sym : String) : Option String :=
@@ -246,7 +256,8 @@ def recordHeader : String :=
 
 /-- The problems of the built objects against the record's `lines` and the lists: a symbol the
 record lacks, a recorded symbol that is gone, a sensitive import or flagged string without a
-reason, a reason that names nothing any more, a supervisor call. -/
+reason, a reason that names nothing any more, a supervisor call, an import of raylib's font and
+text functions (`fontSymbols`). -/
 def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CEntry) :
     Array String := Id.run do
   let mut out := o.unread
@@ -268,6 +279,9 @@ def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CE
         no longer has (remove the line)"
   for x in o.objs do
     for sym in x.imports do
+      if fontSymbols.contains (if sym.startsWith "_" then (sym.drop 1).toString else sym) then
+        out := out.push s!"c: {x.name} imports {sym}, one of raylib's font and text functions: the \
+          app's text comes from CoreText alone (c/ideil_gui_ct.m)"
       if let some cls := sensitive sym then
         unless sites.any fun e => e.object == x.name && e.what == sym do
           out := out.push s!"c: {x.name} imports {sym} ({cls}) and LeanTests/Reach/Allow.lean \

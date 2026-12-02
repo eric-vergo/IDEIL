@@ -97,21 +97,6 @@ private def part1 (check : Check) : IO Unit := do
   | none => check "the text context menu opened" false s!"{rows}"
 
 private def part2 (check : Check) : IO Unit := do
-  -- the fallback list (the C file is the table; read it as the script pins are)
-  let src ← IO.FS.readFile "c/ideil_gui_glyphs.c"
-  check "the on-demand fonts include Courier New (U+1D00-1DBF)"
-    (has src "\"/System/Library/Fonts/Supplemental/Courier New.ttf\"") ""
-  let nFiles := ((src.splitOn "static const char *FILES[] = {")[1]!.splitOn "};")[0]!.splitOn
-    ".tt" |>.length
-  let nFiles := nFiles - 1 +
-    (((src.splitOn "static const char *FILES[] = {")[1]!.splitOn "};")[0]!.splitOn
-    ".otf" |>.length) - 1
-  check "room for every file but the second Arial Unicode (g_dyn[5], loop bound 5)"
-    (has src "static Font g_dyn[5];" && has src "g_ndyn < 5" && nFiles == 6) s!"{nFiles} files"
-  let font ← IO.FS.readFile "c/ideil_gui_font.c"
-  check "the fixed ranges keep U+2070-209F and the math alphanumerics"
-    (has font "{0x2070, 0x209f}" && has font "{0x1d400, 0x1d7ff}") ""
-
   -- relative and `~` paths typed in the path prompt
   check
     "resolveTypedDir: `../sB/` under the listed folder, `~/x/` under HOME, absolute kept"

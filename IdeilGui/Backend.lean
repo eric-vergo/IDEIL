@@ -117,8 +117,8 @@ structure Backend where
   buildMenu : Array String → IO Unit := fun _ => pure ()
   /-- The ids (`IdeilGui.Menu.flat` indices) of the menu items chosen after the last call. -/
   pollMenu : IO (Array Nat) := pure #[]
-  /-- `false` lets the loop skip a frame in which nothing changed (raylib, when no fallback glyphs
-  are pending). The stub and a running script say `true`, so each tick is a frame. -/
+  /-- `false` lets the loop skip a frame in which nothing changed (raylib). The stub and a running
+  script say `true`, so each tick is a frame. -/
   frameWanted : IO Bool := pure true
   /-- Rasterizes the glyphs of the editor for these code points before their first draw (raylib).
   The stub has no glyphs. -/
@@ -365,6 +365,19 @@ range of the word is held at its nearest end. It is never wrapped back into the 
 def subWord (v : Int) : UInt32 :=
   let v := max (-2147483648) (min 2147483647 v)
   UInt32.ofNat (v % 4294967296).toNat
+
+/-- The editor cell's width × 100 in device pixels for an em of `em` device pixels. The font's
+numbers are `upm` (units per em), `height` (the `hhea` ascent minus descent) and `adv` (the advance
+of `M`), in font units. The em becomes a pixel height `h = round(em × height / upm)`. The advance
+is taken in whole pixels (truncated) at a raster height of `h` (`2h` when `h < 24`) and then scaled
+back to `h`. Every step is in 32-bit floats, with C's conversions. For Menlo (2048, 2384, 1233)
+this gives 7 pixels at an em of 12 and 14 pixels at 24. When a number is 0, the width is 0.6 em. -/
+def cellAdvance (em upm height adv : Nat) : Nat :=
+  if em == 0 || upm == 0 || height == 0 || adv == 0 then em * 60 else
+  let fs := (em.toFloat32 * (height.toFloat32 / upm.toFloat32) + 0.5).toUInt32.toNat
+  let raster := if fs < 24 then 2 * fs else fs
+  let px := (adv.toFloat32 * (raster.toFloat32 / height.toFloat32)).toUInt32.toNat
+  (px.toFloat32 * (fs.toFloat32 / raster.toFloat32) * 100 + 0.5).toUInt32.toNat
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))
