@@ -713,8 +713,9 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let later ← if same then pure false else frame b sh.prev scr
   -- the input method's candidate window at the caret (or at the composition)
   -- and the text before the caret, which the input method reads
-  let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) =>
-    (x, y, w, hh, Composition.before sh.st h.l)
+  let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
+  sh := { sh with imeBefore }
+  let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) => (x, y, w, hh, before)
   if let some (x, y, w, hh, t) := ime then
     if ime != sh.shownIme then b.setImeRect x y w hh t
   sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme }

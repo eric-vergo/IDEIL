@@ -199,6 +199,9 @@ structure Shell where
   /-- GUI: the place of the input method's candidate window and the text before the caret last
   given to the backend (`Ideil.UI.Composition.rect?`, `Ideil.UI.Composition.before`). -/
   shownIme : Option (Nat × Nat × Nat × Nat × String) := none
+  /-- GUI: the memo of `Ideil.UI.Composition.beforeMemo` (the caret's line and column, that line,
+  the text before the caret). -/
+  imeBefore : Option (Nat × Nat × String × String) := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)

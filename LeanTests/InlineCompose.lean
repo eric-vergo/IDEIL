@@ -194,6 +194,11 @@ def replace (check : Check) : IO Unit := do
   let s3 := (long.toList.map fun c => Event.key (.char c) {}).foldl (fun s e => (s.update e).1) s0
   check "compose: at most 64 code points before the caret"
     (Composition.before s3 l == String.ofList (long.toList.drop 136)) s!"{Composition.before s3 l}"
+  let (b1, m1) := Composition.beforeMemo s2 l none
+  let (b2, m2) := Composition.beforeMemo s2 l m1
+  let (b3, _) := Composition.beforeMemo s1 l m2
+  check "compose: the memo of the text before the caret gives what before gives"
+    (b1 == "édef a := 1" && b2 == b1 && m2.isSome && b3 == "é") s!"{b1} {b2} {b3}"
   check "compose: no text before the caret where the editor does not have it"
     (Composition.before { s2 with focus := .sidebar } l == "") ""
   -- the terminal panel: the candidate window at its cursor, on the panel's rows

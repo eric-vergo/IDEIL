@@ -136,16 +136,39 @@ def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat ×
 /-- The most code points before the caret that `before` gives. -/
 def beforeMax : Nat := 64
 
-/-- The text of the editor's caret line before the caret, at most `beforeMax` code points, when the
-editor has the focus and shows its caret, no overlay is open and no input of the pixel chrome has
-the caret; else the empty text. The input method reads it (macOS press-and-hold replaces the
-character before the caret). The work is linear in `beforeMax`, and on a line that is not ASCII
-also in the walk from the buffer's last cut (`Text.window`). -/
+/-- True when the editor has the focus and shows its caret, no overlay is open and no input of
+the pixel chrome has the caret: then `before` gives the text before the caret. -/
+def beforeShown (s : State) (l : Layout) : Bool :=
+  s.focus == .editor && s.overlay.isNone && (PxChrome.cursor? s l).isNone &&
+    (editorCaret? s l).isSome
+
+/-- The text of the editor's caret line before the caret, at most `beforeMax` code points, where
+`beforeShown` holds; else the empty text. The input method reads it (macOS press-and-hold replaces
+the character before the caret). The work is linear in `beforeMax`, and on a line that is not
+ASCII also in the walk from the buffer's last cut (`Text.window`); `beforeMemo` spares that walk
+from frame to frame. -/
 def before (s : State) (l : Layout) : String :=
-  if s.focus != .editor || s.overlay.isSome || (PxChrome.cursor? s l).isSome ||
-    (editorCaret? s l).isNone then "" else
+  if !beforeShown s l then "" else
   let p := s.buf.cur
   let n := min p.col beforeMax
   Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint
+
+/-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of
+that line, and the text before the caret. Where `beforeShown` holds, the caret is at the memo's
+place and its line is the memo's object (`Ideil.Core.samePtr`), the result is the memo's text; else
+it is `before`. The result is the same as `before` in each case, and the memo for the next call
+comes with it. Thus the frames after the first cost no walk along a long line while the caret and
+its line do not change. -/
+def beforeMemo (s : State) (l : Layout) (memo : Option (Nat × Nat × String × String)) :
+    String × Option (Nat × Nat × String × String) :=
+  if !beforeShown s l then ("", memo) else
+  let p := s.buf.cur
+  let line := s.buf.getLine p.line
+  let fresh := fun (_ : Unit) => let b := before s l; (b, some (p.line, p.col, line, b))
+  match memo with
+  | some (r, c, t, b) =>
+    if r == p.line && c == p.col && Ideil.Core.samePtr t line then (b, memo)
+    else fresh ()
+  | none => fresh ()
 
 end Ideil.UI.Composition

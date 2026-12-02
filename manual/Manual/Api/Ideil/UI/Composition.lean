@@ -42,4 +42,8 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.beforeMax}
 
+{apiDecl Ideil.UI.Composition.beforeShown}
+
 {apiDecl Ideil.UI.Composition.before}
+
+{apiDecl Ideil.UI.Composition.beforeMemo}

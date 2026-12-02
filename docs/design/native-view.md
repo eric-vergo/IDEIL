@@ -168,7 +168,8 @@ goes. VS Code is the reference for what is shown.
   replacementRange:` can name text that the new text replaces: macOS press-and-hold does (type `e`,
   hold it, choose `é`: the `é` replaces the `e`). The view holds no document, so Lean sends one with
   the candidate window's rectangle: the caret line's text before the caret, at most 64 code points
-  (`Composition.before`; empty where the editor does not have the caret). The view answers the input
+  (`Composition.before`; empty where the editor does not have the caret; the loop keeps it while the
+  caret and its line, the same object, do not change, so a frame walks no long line). The view answers the input
   method's questions from it (`c/ideil_native_doc.m`): the document is that text, then the marked
   text; `selectedRange` is the caret at its end (or the selected part of the marked text);
   `attributedSubstringForProposedRange:` reads it; `characterIndexForPoint:` gives the caret's index
