@@ -244,13 +244,27 @@ window. It follows the window to a different display, and it ticks at the rate o
 a ProMotion display, the rate is the top rate. A window that is on no screen (a background
 instance) uses the link of the main display. The link runs on a thread of its own, because the main
 thread runs no run loop between the jobs of the Lean thread. Each tick gives the time of a refresh
-to the pace, and goes into the kqueue of the pace. After the present, the wait stops at the first
-refresh after it. Thus each frame is presented one time in a refresh at most. When a tick came in
-the last four refreshes, the wait is a critical kqueue timer at the time of the next refresh, from
-the time of that tick. This wakes the main thread directly. Else the wait stops at the next tick.
-If neither comes in one and a half refresh intervals, the wait stops. A tick for which no frame
-waited in the last two refreshes stops the link. The next wait starts it again. Thus an idle
-window gets no ticks.
+to {file}`c/ideil_gui_refresh.c`, and goes into the kqueue of the pace. After the present, the wait
+stops at the first refresh after it. Thus each frame is presented one time in a refresh at most.
+When a tick came in the last four refreshes, the wait is a critical kqueue timer at the time of the
+next refresh, from the time of that tick. This wakes the main thread directly. Else the wait stops
+at the next tick. If neither comes in one and a half refresh intervals, the wait stops. A tick for
+which no frame waited in the last two refreshes stops the link. The next wait starts it again. Thus
+an idle window gets no ticks.
+
+The tick and the wait are on two threads. The tick sets its stop flag before it reads the count of
+the waits again. The wait sets that count before it reads the stop flag. Thus, when a wait comes
+while a tick stops the link, one of the two sees the other. The tick lets the link continue, or the
+wait starts it again.
+
+The numbers of these rules are Lean data ({name}`IdeilGui.Pace.Rules`): the two refreshes
+(`pause`), the four refreshes (`window`) and the one and a half refreshes (`capPermille`, 1500
+thousandths). {name IdeilGui.Native.rlPaceLink}`rlPaceLink` gives them to the C before the link
+starts. The C only applies them.
+
+The link and its thread stay until the process stops, because the process stops with its window.
+When the window closes, the next tick stops the link and writes no trace line. No wait starts the
+link again.
 
 One switch selects the clock. {api}`IdeilGui.Native` starts the link one time, after the window
 opens ({name IdeilGui.Native.rlPaceLink}`rlPaceLink`). With `IDEIL_GUI_PACE=timer`, or when there

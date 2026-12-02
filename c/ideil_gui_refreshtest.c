@@ -16,6 +16,7 @@ uint64_t ideil_gui_link_wait(uint64_t t, uint64_t iv); void ideil_gui_pace_closi
 static int g_armed, g_between;  /* the hook runs a wait at the next stop; what that wait said (0: none) */
 /* The hook (the tick's thread): when armed, a frame's wait, once; 1 + its answer is kept. */
 void ideil_gui_pace_between(void) { if (g_armed) { g_armed = 0; g_between = 1 + ideil_gui_link_want(); } }
+/* The rules (ideil_gui_link_rules). */
 LEAN_EXPORT lean_obj_res ideil_linktest_rules(uint32_t pause, uint32_t window, uint32_t cap, lean_obj_arg w) {
   ideil_gui_link_rules(pause, window, cap); return lean_io_result_mk_ok(lean_box(0));
 }

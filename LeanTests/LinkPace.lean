@@ -132,8 +132,9 @@ def cap (ck : String → Bool → String → IO Unit) (capPermille : Nat) : IO U
   let r ← wait period
   let r1 ← resumes
   let capNs := period * capPermille.toUInt64 / 1000
-  ck s!"cap {capPermille}: a wait for a tick that does not come starts the stopped link once, times \
-    out, and not before the cap" (got.back? == some 1 && r1 == r0 + 1 && r[0]! == 0 && r[1]! ≥ capNs)
+  let ok := got.back? == some 1 && r1 == r0 + 1 && r[0]! == 0 && r[1]! ≥ capNs
+  ck s!"cap {capPermille}: a wait for a tick that does not come starts the stopped link once, \
+    times out, and not before the cap" ok
     s!"ticks {got}, starts {r0} to {r1}, ended at {r[0]!} after {r[1]!} ns, cap {capNs}"
   loadBoundCheck ck s!"cap {capPermille}: that wait ends within half a refresh after the cap"
     (r[1]! ≤ capNs + period / 2) s!"{r[1]!} ns, cap {capNs}"

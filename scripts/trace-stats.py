@@ -51,7 +51,7 @@ frame, the launch's, is left out):
                   the pairs of main frames in a burst whose second frame drew input (ft.ev > 0), the share where the second frame's swap lies in the
                   refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
                   wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
-                  did not end (k = 0) is a miss; none without ticks (the timer). wait after refresh: for each wait the
+                  did not end (k = 0) is a miss; misses: the pairs not on refresh; none without ticks (the timer). wait after refresh: for each wait the
                   link ended, the time from that refresh (ftc.k) to the wait's end (ftc.p): the wait ends at the
                   refresh, not later in it. quiet: the ticks after the last frame's swap, and the time from
                   the last tick to the trace's last stamp (an idle wait's return, fi.t): the link stopped.
@@ -169,7 +169,7 @@ def link(recs, main):
     late = [num(c, "p") - num(c, "k") for c in cs if num(c, "k")]
     last = num(cs[-1], "s") if cs else 0
     end = max([num(d, "t") for tag, d in recs if tag in ("fi", "ftk")] + [last])
-    return {"source": src, "ticks": len(ticks), "pairs": n,
+    return {"source": src, "ticks": len(ticks), "pairs": n, "misses": n - on if n and ticks else None,
             "on_refresh": round(100 * on / n, 1) if n and ticks else None, "wait_after_refresh": summary(late),
             "ticks_after_last_frame": sum(1 for t in ticks if t > last),
             "quiet_ms": round((end - max(ticks + [last])) / 1e6, 1) if ticks else None}
@@ -430,7 +430,7 @@ def selftest():
                     f"wv=- wh=- wrem=-")
     log5.append(f"fi v=1 t={t + 9 * per + 1500 * ms} ms=200 woke=0")
     r5 = stats(parse(log5))["link"]
-    want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["on_refresh"], 60.0),
+    want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["misses"], 2), (r5["on_refresh"], 60.0),
              (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0),
              (r5["wait_after_refresh"], {"n": 5, "median": 0.05, "p95": 2.0, "max": 2.0})]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]

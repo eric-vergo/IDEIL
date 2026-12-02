@@ -278,11 +278,13 @@ file := "Test-only-native-code-C"
 : `c/ideil_native_alone.c` (code)
 
   What ideil-native-test links in place of the GUI's parts that draw (the cell-run queue, the live
-  frame's poll flag).
+  frame's poll flag) and of the start of a stopped display link, which it counts for
+  `LeanTests/LinkPace.lean`.
 
   Why not Lean: C: the stand-ins replace C entry points at the link.
 
-  License: Apache-2.0. The file defines `ideil_gui_runq_drain`.
+  License: Apache-2.0. The file defines `ideil_gui_runq_drain`, `ideil_gui_link_resume`,
+  `ideil_linktest_resumes`.
 
 
 # GUI drawing interface (C, Metal)
@@ -491,18 +493,32 @@ file := "GUI-shims-C"
 
   License: Apache-2.0. The file defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.
 
+: `c/ideil_gui_refreshtest.c` (code)
+
+  A test object: the display link's refreshes (`c/ideil_gui_refresh.c`) driven by ideil-native-test
+  (`LeanTests/LinkPace.lean`) without a link: the rules, ticks, the waits of frames, a whole wait,
+  the close. Its hook runs a frame's wait inside a tick, between the tick's first look at the waits
+  and its stop flag, so the order of the two threads that a stop must survive is made in one
+  thread. The GUI's test build links it for the hook, which does nothing unless armed.
+
+  Why not Lean: C: the refreshes are C.
+
+  License: Apache-2.0. The file defines `ideil_gui_pace_between`, `ideil_linktest_rules`,
+  `ideil_linktest_now`, `ideil_linktest_tick`, `ideil_linktest_want`, `ideil_linktest_arm`,
+  `ideil_linktest_between`, `ideil_linktest_wait`, `ideil_linktest_close`.
+
 : `c/ideil_gui_nohooks.c` (code)
 
   The inert stand-ins of the product for the C test objects of the GUI. These objects are the
-  injected input, background instances, page queries, the queue flood, the size probe and the
-  step-script flag. Thus IDEiL.app links none of the test objects and reads none of their
-  variables.
+  injected input, background instances, page queries, the queue flood, the size probe, the
+  step-script flag and the armed wait inside a tick of the display link. Thus IDEiL.app links none
+  of the test objects and reads none of their variables.
 
   Why not Lean: C: the stand-ins replace C and Objective-C entry points at the link.
 
   License: Apache-2.0. The file defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
-  `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`, `ideil_gui_webview_query`,
-  `ideil_gui_webview_flood`.
+  `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_pace_between`, `ideil_gui_scripted`,
+  `ideil_gui_webview_query`, `ideil_gui_webview_flood`.
 
 : `c/ideil_gui_main.c` (code)
 
@@ -596,21 +612,35 @@ file := "GUI-shims-C"
 : `c/ideil_gui_pace.c` (code)
 
   The pace of the frame. One switch, set from Lean, picks the clock. With the display link
-  (`c/ideil_gui_link.m`), the wait after the present ends at the next refresh: a critical kqueue
-  timer at the phase of a recent tick of the link, else the next tick, and a link that no frame
-  waited for in two refreshes stops until the next wait. Without it, consecutive frames end on a
-  grid, one refresh interval of the display of the window apart: the rate comes from the window's
-  screen (NSScreen), and the file asks for it again after each half second in which it draws.
-  `IDEIL_GUI_REFRESH` sets the rate to a fixed value.
+  (`c/ideil_gui_link.m`), the wait after the present is `c/ideil_gui_refresh.c`'s. Without it,
+  consecutive frames end on a grid, one refresh interval of the display of the window apart: the
+  rate comes from the window's screen (NSScreen), and the file asks for it again after each half
+  second in which it draws. `IDEIL_GUI_REFRESH` sets the rate to a fixed value.
 
-  The ticks and the timer come into one kqueue; the timer is marked critical. `ideil_gui_wake_loop`
-  lets Lean stop the idle wait of the loop from any thread (for an engine answer).
+  `ideil_gui_wake_loop` lets Lean stop the idle wait of the loop from any thread (for an engine
+  answer).
 
-  Why not Lean: C: the wait is the kernel's and Mach's.
+  Why not Lean: C: the wait is the kernel's.
 
-  License: Apache-2.0. The file defines `now_ns`, `pace_kq`, `ideil_gui_refresh_fixed`,
-  `refresh_hz`, `ideil_gui_pace_interval`, `wait_until`, `ideil_gui_pace_tick`,
-  `ideil_gui_pace_use_link`, `ideil_gui_pace_seen`, `ideil_gui_pace_wait`, `ideil_gui_wake_loop`.
+  License: Apache-2.0. The file defines `now_ns`, `ideil_gui_refresh_fixed`, `refresh_hz`,
+  `ideil_gui_pace_interval`, `ideil_gui_pace_use_link`, `ideil_gui_pace_wait`,
+  `ideil_gui_wake_loop`.
+
+: `c/ideil_gui_refresh.c` (code)
+
+  The refreshes of the display link for the frame's pace: the pace's kqueue and its critical timer,
+  the ticks (the phase of the refreshes, a count, a user event on the kqueue), whether the link
+  goes on, and the wait after a present for the next refresh (a timer at the phase of a recent
+  tick, else the next tick, at most a cap). The numbers are Lean's (IdeilGui.Pace.Rules). The tick
+  sets its stop flag before it reads the waits again, and a wait sets its count before it reads the
+  flag, so a wait during a stop always keeps or starts the link. After the window's close the link
+  stops and is not started again.
+
+  Why not Lean: C: the wait is the kernel's and Mach's, the flags stdatomic.h's atomics.
+
+  License: Apache-2.0. The file defines `now_ns`, `pace_kq`, `ideil_gui_link_rules`,
+  `ideil_gui_wait_until`, `ideil_gui_pace_tick`, `ideil_gui_link_want`, `ideil_gui_pace_closing`,
+  `ideil_gui_pace_period`, `ideil_gui_pace_seen`, `ideil_gui_link_wait`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -1674,8 +1704,11 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The display link, the refresh clock of the frame's pace (`c/ideil_gui_pace.c`); it decides
   nothing. It is the link of the window's view, so it follows the window from one display to
   another at that display's rate; a window on no screen takes the main display's. It runs on a
-  thread of its own with a run loop, because the main thread serves the jobs of the Lean thread. A
-  tick that no frame waited for in two refreshes stops it, and the next wait starts it again.
+  thread of its own with a run loop, because the main thread serves the jobs of the Lean thread.
+  Each tick goes to `c/ideil_gui_refresh.c`, which says whether the link goes on; a frame's wait
+  starts a stopped link again. It gives Lean's rules of the pace to `c/ideil_gui_refresh.c`. The
+  thread and the link last as long as the process; after the window's close the link stops and
+  prints no trace.
 
   Why not Lean: Objective-C (ARC): CADisplayLink and NSScreen are AppKit and Core Animation API.
 

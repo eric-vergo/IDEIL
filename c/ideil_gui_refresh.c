@@ -9,7 +9,7 @@
  * publishes its flag before it reads the other's, so one of the two always sees the other. The tick
  * calls ideil_gui_pace_between between its first look and its stop flag (a test hook: c/ideil_gui_refreshtest.c;
  * c/ideil_gui_nohooks.c in the product). The link's thread: ideil_gui_pace_tick; else the main thread.
- * C: the wait is the kernel's and Mach's, the flags C11 atomics. */
+ * C: the wait is the kernel's and Mach's, the flags stdatomic.h's atomics. */
 #ifdef __APPLE__
 #include <mach/mach_time.h>
 #include <sys/event.h>
