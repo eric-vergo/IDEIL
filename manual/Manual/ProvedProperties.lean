@@ -988,7 +988,7 @@ over another glyph.
 
 *About:* {ref "api-IdeilGui.Atlas"}[`IdeilGui.Atlas`]
 
-{apiSource "proofs/IdeilProofs/Gui/Atlas.lean" 85}
+{apiSource "proofs/IdeilProofs/Gui/Atlas.lean" 84}
 
 {docstring IdeilProofs.Gui.Atlas.place_pairwise}
 
