@@ -364,6 +364,10 @@ def selftest : IO UInt32 := do
          ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
          ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected),
          ("plant_font.c", Plants.font, "ideil_gui_raster.o", false, Plants.fontExpected),
+         ("plant_foreign.c", Plants.foreign, "ideil_gui_pxplay.o", false,
+           Plants.foreignExpected "ideil_gui_pxplay.o"),
+         ("plant_foreign_backend.c", Plants.foreign, "ideil_r_metal.o", false,
+           Plants.foreignExpected "ideil_r_metal.o"),
          ("plant_draw.c", Plants.draw, "ideil_gui_pxplay.o", false, Plants.drawExpected)] do
       match ← compilePlant sysroot dir name src as objc with
       | .error e =>
@@ -375,14 +379,14 @@ def selftest : IO UInt32 := do
           unless ps.any fun p => (p.splitOn want).length > 1 do
             IO.println s!"  selftest: the C plant `{want}` passed"
             ok := false
-    -- the control: the drawing plant read as the backend's own object is not a drawing report
-    match ← compilePlant sysroot dir "control_draw.c" Plants.draw "ideil_r_raylib.o" false with
+    -- the control: the Metal plant read as the backend's own object is not a drawing report
+    match ← compilePlant sysroot dir "control_draw.c" Plants.draw "ideil_r_metal.o" false with
     | .error e =>
       IO.println s!"  selftest: control_draw.c does not compile: {e}"
       ok := false
     | .ok o =>
       let ps := Objects.problems { objs := #[o], unread := #[] } recorded cSites cStrings
-      if ps.any fun p => (p.splitOn "a drawing function").length > 1 then
+      if ps.any fun p => (p.splitOn "a Metal symbol").length > 1 then
         IO.println s!"  selftest: the backend's own drawing was reported: {ps}"
         ok := false
   finally
@@ -390,7 +394,8 @@ def selftest : IO UInt32 := do
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length +
-      Plants.fontExpected.length + Plants.drawExpected.length} C plants)"
+      Plants.fontExpected.length + 2 * (Plants.foreignExpected "").length +
+      Plants.drawExpected.length} C plants)"
   return if ok then 0 else 1
 
 /-- `try FILE`: compiles the Lean file as a module of its own against the built tree, treats it as
