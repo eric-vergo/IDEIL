@@ -1,9 +1,9 @@
 # The display-link pace measured against the timer
 
 What the display link (`c/ideil_gui_link.m`, `docs/design/frame-pacing.md` "The pace") does to the
-frame pace, the scroll rate, typing latency, live resize and idle CPU, against the timer it replaces
-(the same build with `IDEIL_GUI_PACE=timer`) and against the figures recorded for the GL build in
-`docs/design/frame-pacing.md` and `docs/measurements/smooth-scrolling.md`.
+frame pace, the scroll rate, typing latency, live resize and idle CPU, against the timer behind the
+same switch (the same build with `IDEIL_GUI_PACE=timer`) and against the figures recorded for the GL
+build in `docs/design/frame-pacing.md` and `docs/measurements/smooth-scrolling.md`.
 
 ## Set-up
 
