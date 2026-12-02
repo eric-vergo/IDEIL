@@ -62,13 +62,17 @@ theorem snap_mono {a b : Int} (d : Nat) (h : a ≤ b) : snap a d ≤ snap b d :=
   · simp
   · exact Int.ediv_le_ediv (by omega) (by omega)
 
-/-- For `0 < d`, `snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped
-coordinate by the same number of pixels, at every position. -/
+/-- For all integers `v`, `n` and every natural number `d` with `0 < d`,
+`snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped coordinate by the
+same number of pixels, at every position. -/
 theorem snap_add (v n : Int) {d : Nat} (hd : 0 < d) : snap (v + n * d) d = snap v d + n := by
   unfold snap
   have c : (2 * (d : Int)) ≠ 0 := by omega
   rw [show 2 * (v + n * d) + (d : Int) = 2 * v + d + n * (2 * d) by grind,
     Int.add_mul_ediv_right _ _ c]
+
+/-- The hypothesis of `snap_add` can be met: `snap (1 + 2 * 4) 4 = snap 1 4 + 2`. -/
+example : snap (1 + 2 * 4) 4 = snap 1 4 + 2 := snap_add 1 2 (by decide)
 
 /-- For `0 < d`, `snap (n * d) d = n`: a value on the grid of `d` stays where it is. -/
 theorem snap_mul (n : Int) {d : Nat} (hd : 0 < d) : snap (n * d) d = n := by
