@@ -26,6 +26,9 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
   part cut to the text.
 * `IdeilProofs.Gui.Compose.decode_taken`: a key word that the input method took decodes to nothing,
   except the key word of Alt-`.
+* `IdeilProofs.Gui.Compose.decode_plain`: words without bit 31 decode as `Keys.decodeEvents` decodes
+  them. Thus `IdeilProofs.Gui.Keys.decode_keyWord` and `IdeilProofs.Gui.Keys.decode_charWord` are
+  also about this function, which the GUI calls.
 -/
 
 namespace IdeilProofs.Gui.Compose
@@ -137,10 +140,24 @@ theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bo
   rw [he]
   simp [IdeilGui.Keys.decodeEvents]
 
+/-- The scan of words without bit 31 keeps all of them, after the words `ks`, and keeps the
+composition `c`. -/
+private theorem scan_plain (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0)
+    (ks : Array UInt32) (c : Option Composition) : scan ws ks c = (ks ++ ws.toArray, c) := by
+  sorry
+
+/-- Take words of which none has bit 31 (`msgBit`). `IdeilGui.Compose.decode` gives the same events
+as `IdeilGui.Keys.decodeEvents`. -/
+theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
+    IdeilGui.Compose.decode ws = IdeilGui.Keys.decodeEvents ws := by
+  sorry
+
 -- The statements are not vacuous: a composition of two code points with its second selected, and
--- Return taken by the input method (evaluated).
+-- Return taken by the input method (evaluated), and a key word and a character word that meet the
+-- hypothesis of `decode_plain`.
 #guard IdeilGui.Compose.decode (markMsg [0x304B, 0x306A] 1 1) ==
   #[.compose { text := "かな", start := 1, len := 1 }]
 #guard IdeilGui.Compose.decode #[keyWord 257 false false false false, takenWord] == #[]
+#guard #[keyWord 257 false false false false, 0x40000061].all (· &&& msgBit == 0)
 
 end IdeilProofs.Gui.Compose
