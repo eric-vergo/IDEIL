@@ -280,7 +280,8 @@ the test program, {file}`c/ideil_native_inject.m`). AppKit sends them to the vie
 events of the window server. The program then reads the words that the view packed. It checks
 these items:
 
-* a press of each key of the map gives the key number of that key, and the modifiers give their bits;
+* a press of each key of the map gives the key number of that key, and the modifiers give their
+  bits;
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
 * a right Shift gives a press while the left Shift is held, and Command gives a press again after
   the focus went and came back;

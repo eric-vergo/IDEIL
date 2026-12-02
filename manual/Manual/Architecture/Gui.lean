@@ -118,8 +118,8 @@ same loop as the app.
 tag := "arch-gui-threads"
 %%%
 
-Cocoa, and thus the window and its drawing, must run on the main thread of the process. The runtime of Lean
-runs the Lean `main` on its own thread. The app is linked with a C entry point
+Cocoa, and thus the window and its drawing, must run on the main thread of the process. The runtime
+of Lean runs the Lean `main` on its own thread. The app is linked with a C entry point
 ({file}`c/ideil_gui_main.c`). It starts the `main` of Lean on a second thread, and keeps the main
 thread to serve *jobs*:
 
@@ -164,7 +164,7 @@ repeats {name}`IdeilGui.step`, one iteration of the shared loop for each frame. 
 parts:
 
 1. The event poll of the window system ({name IdeilGui.Backend.gatherInput}`Backend.gatherInput`,
-   `ideil_native_pump` through {file}`c/ideil_gui_nwin.m`). The native view fills the input
+   {cfun}`ideil_native_pump` through {file}`c/ideil_gui_nwin.m`). The native view fills the input
    queues. AppKit dispatches each event in the queue: the scroll of a web page goes to its
    view here. A window resize draws live frames ({ref "arch-gui-resize"}[Live Resize]). The poll
    comes first, so that the step reads and draws the input that woke the idle wait. After an idle
@@ -233,8 +233,8 @@ Before a frame, `present` does these steps:
 
 The frame ends in {file}`c/ideil_gui_trace.c`. This file does the end of the frame in its steps,
 without the event poll, which is the first call of the next step. It flushes and presents
-the frame through the drawing interface ({file}`c/ideil_r.h`: `ideil_r_flush`, `ideil_r_present`),
-and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
+the frame through the drawing interface ({file}`c/ideil_r.h`: {cfun}`ideil_r_flush`,
+{cfun}`ideil_r_present`), and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
 
 Frames that follow each other end on a grid with one refresh interval between them. The interval is
 the refresh rate of the display on which the window is, from `NSScreen`. It is 120 Hz on a 120 Hz or
@@ -270,8 +270,8 @@ out. Thus a trace counts the wakes of the loop while it draws nothing.
 
 The C side writes an `ftc` line. It holds the end of the work, the present, the poll of the step and
 the poll before it. It also holds the arrival of the first input of the frame at the native view
-(the time of the event itself), and the pace. It also writes an `fwh` line for each scroll event. C and Lean read the same monotonic
-clock.
+(the time of the event itself), and the pace. It also writes an `fwh` line for each scroll event. C
+and Lean read the same monotonic clock.
 
 {file}`scripts/trace-stats.py` changes such a log into the figures that the Feel gates read. These
 are frame rates, input to swap, scroll distances and the movement of the layout during a resize.
@@ -318,8 +318,8 @@ Instead, IDEiL does these steps:
 3. The drawing calls of that closure come back to the main thread through a second job slot. The
    main thread serves this slot from inside the hook.
 
-Thus Lean objects stay on the Lean thread, and drawing calls stay on the main thread, as in all other
-places.
+Thus Lean objects stay on the Lean thread, and drawing calls stay on the main thread, as in all
+other places.
 
 A live frame lays out the state last drawn at the new size, exactly as the resize event does. It
 uses the composed grid, the pure resize of the reducer and `prepareFrame`.
@@ -344,7 +344,7 @@ three refreshes later. The layer of the view scales all that does not fit. This 
 flicker: text that jumps, stretches and sharpens, and pane edges that move.
 
 Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface (the readback
-`ideil_r_readback_surface` of the drawing interface, {file}`c/ideil_r.h`). It makes the
+{cfun}`ideil_r_readback_surface` of the drawing interface, {file}`c/ideil_r.h`). It makes the
 surface the contents of a layer over the own contents of the view and under the web views. It
 does this in the transaction that holds the new size of the window. Thus the frame and the size get
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never
@@ -370,8 +370,8 @@ of the resize.
 To follow the pointer at the refresh of the display, a live frame must fit in that time. The refresh
 is 16.7 ms at 60 Hz, and 8.3 ms at 120 Hz. Take a window of about 2200 × 1100 points with two editor
 groups, a web tab and the panel. A live frame takes about 1.5 ms of layout, 1.5 ms of composition
-and a present. `IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the refresh
-of the display in nine intervals of ten.
+and a present. `IDEIL_GUI_LIVE_LOG=1` prints each part. The window follows the pointer at the
+refresh of the display in nine intervals of ten.
 
 Three costs were removed for that:
 

@@ -244,13 +244,13 @@ object that draws the frame's primitives must be refused. The same plant in the 
 backend must not be refused. A plant of raylib, GLFW and OpenGL must be refused in both objects.
 
 The Metal backend records each call as vertices in one array. It groups them in draws (one texture,
-one sampler, one scissor) and in passes (one target). The flush copies the array into one vertex buffer and encodes all passes in one
-command buffer. One fragment shader draws all primitives. It is written in the Metal Shading
-Language, and IDEiL compiles it when the backend starts. The window's frame goes into a texture, and
-the present copies that texture into the drawable of the layer. The layer has no color space, thus
-macOS shows the theme's values as they are, without a color match. The golden images are the bytes
-of this backend, except the time that the check card of the status bar shows (the comparison masks
-it). The design note {file}`docs/design/native-view.md` and the
+one sampler, one scissor) and in passes (one target). The flush copies the array into one vertex
+buffer and encodes all passes in one command buffer. One fragment shader draws all primitives. It is
+written in the Metal Shading Language, and IDEiL compiles it when the backend starts. The window's
+frame goes into a texture, and the present copies that texture into the drawable of the layer. The
+layer has no color space, thus macOS shows the theme's values as they are, without a color match.
+The golden images are the bytes of this backend, except the time that the check card of the status
+bar shows (the comparison masks it). The design note {file}`docs/design/native-view.md` and the
 records {file}`docs/measurements/metal-goldens.md` and {file}`docs/measurements/metal-colour.md`
 have the details.
 
@@ -379,11 +379,11 @@ slow frame, sends many characters in one frame. A press and its release in one f
 tap, are two edges.
 
 Thus the native view ({file}`c/ideil_native_queue.c`) keeps each key press and character in one ring
-buffer, in the order in which they came, and each mouse edge in a queue. Thus IDEiL never changes the order of a key and
-the characters around it. The Lean side reads the ring one time each frame as words
-({name}`IdeilGui.Keys.decodeEvents`). A character event holds its code point. A key event holds the
-key number (the numbering of GLFW, {api}`IdeilGui.NativeKeys`), and bits for Ctrl, Shift, Alt and
-Cmd.
+buffer, in the order in which they came, and each mouse edge in a queue. Thus IDEiL never changes
+the order of a key and the characters around it. The Lean side reads the ring one time each frame as
+words ({name}`IdeilGui.Keys.decodeEvents`). A character event holds its code point. A key event
+holds the key number (the numbering of GLFW, {api}`IdeilGui.NativeKeys`), and bits for Ctrl, Shift,
+Alt and Cmd.
 
 Cmd also sets the Ctrl bit, so that the bindings written for Ctrl match Cmd. The Cmd bit lets the
 key map tell them apart where the macOS app is different

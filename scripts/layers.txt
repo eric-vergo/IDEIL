@@ -50,7 +50,6 @@ module IdeilGui         App
 module IdeilGui.Main    App
 module IdeilGui.Entry   App
 module IdeilGui.ProductMain App
-module IdeilGui.MetalMain App
 module Ideil.Cli        App
 module Main             App
 module ProductMain      App

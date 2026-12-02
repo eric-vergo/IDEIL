@@ -651,7 +651,8 @@ lean_exe «ideil-gui-product» where
 lean_exe «ideil-gui-test» where
   root := `LeanTests.Gui
 
-/-- The link arguments of `ideil-native-test`: the GUI's, and Carbon (the keyboard layout's name). -/
+/-- The link arguments of `ideil-native-test`: the GUI's, and Carbon (the keyboard layout's
+name). -/
 def nativeLinkArgs : IO (Array String) :=
   return (← guiLinkArgs) ++ #["-framework", "Carbon"]
 

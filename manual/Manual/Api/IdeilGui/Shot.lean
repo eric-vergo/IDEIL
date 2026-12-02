@@ -19,7 +19,8 @@ tag := "api-IdeilGui.Shot"
 shortTitle := "IdeilGui.Shot"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell],
+{ref "arch-gui-render"}[GUI Rendering and Input]
 
 {apiModule IdeilGui.Shot}
 
