@@ -216,8 +216,12 @@ Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	advance_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	distance_notch
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	take_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	wheelRun_total
+IdeilGui.Atlas	IdeilProofs.Gui.Atlas	The glyph atlas's packer	place_inside
+IdeilGui.Atlas	IdeilProofs.Gui.Atlas	The glyph atlas's packer	place_pairwise
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_charWord
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_keyWord
+IdeilGui.MaskStore	IdeilProofs.Gui.MaskStore	The texture stores' caps	put_bytes_le
+IdeilGui.MaskStore	IdeilProofs.Gui.MaskStore	The texture stores' caps	put_size_le
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_header
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_pair
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	takeLeft_left

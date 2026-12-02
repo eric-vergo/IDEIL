@@ -538,6 +538,13 @@ def specificationDefs : Array (String × String) := #[
     stated with it"),
   ("IdeilProofs.Core.Undo.Bounded",
     "the undo history's size bound: the history's theorems say each step keeps it"),
+  ("IdeilProofs.Gui.Atlas.Overlaps",
+    "two rectangles that share a texel: the packer's theorem says the page's rectangles never do"),
+  ("IdeilProofs.Gui.Atlas.Inside",
+    "a rectangle inside an atlas page: the packer's theorem says each one it places is"),
+  ("IdeilProofs.Gui.Atlas.Holds",
+    "the packer's invariant (each rectangle above the current shelf or left of its free column): \
+    the packer's theorem says each placement keeps it"),
   ("IdeilProofs.Gui.Keys.keyWord",
     "a key event's word as the C layer's on_key packs it, as a formula: the decoder, which runs, \
     is proved to read it back"),
