@@ -6,6 +6,7 @@ import IdeilGui.Keys
 import IdeilGui.Mouse
 import IdeilGui.NativeView
 import LeanTests.Support.Check
+import LeanTests.LinkPace
 
 /-!
 # The native view, driven through AppKit (`ideil-native-test`)
@@ -33,7 +34,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 6. images: ImageIO's decoder gives, for each test image of the repository, the size and the
    fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
    gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
-   pixels than its cap (`IDEIL_R_MAX_PIXELS`).
+   pixels than its cap (`IDEIL_R_MAX_PIXELS`);
+7. the display link's refreshes, driven without a link (`LeanTests/LinkPace.lean`): the pause,
+   a frame's wait between a tick's decision to stop and its stop flag, the phase, the cap of a wait,
+   the close.
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -303,7 +307,8 @@ def main : IO UInt32 := do
   IO.println s!"arrival to poll (ns, {sorted.size} key presses): median {pct 50} p95 {pct 95} \
     max {pct 100}"
   images ck
+  LinkPaceTest.run ck
   IdeilGui.NativeView.close
   let res ← r.get
-  IO.println s!"native view: {res.passed} passed, {res.failed} failed"
+  IO.println s!"native view: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

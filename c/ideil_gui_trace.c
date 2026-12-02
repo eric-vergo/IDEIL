@@ -14,7 +14,8 @@
 #include <time.h>
 #include <stdint.h>
 #include "ideil_gui.h"
-uint64_t ideil_gui_pace_interval(void); void ideil_gui_pace_wait(void); uint64_t ideil_gui_pace_seen(void);  /* pace.c */
+uint64_t ideil_gui_pace_interval(void); void ideil_gui_pace_wait(void);  /* c/ideil_gui_pace.c */
+uint64_t ideil_gui_pace_seen(void);  /* c/ideil_gui_refresh.c */
 void ideil_gui_livelayer_swapped(void);  /* c/ideil_gui_livelayer.m: the live layer goes after a swap */
 static int g_on = -1;  /* IDEIL_GUI_TRACE=1 */
 static uint64_t g_b, g_first, g_take_first; static unsigned g_n, g_nw, g_take_n, g_take_nw, g_frame;
