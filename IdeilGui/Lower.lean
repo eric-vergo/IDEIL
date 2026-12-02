@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Prim
+import IdeilGui.LowerText
 import IdeilGui.Backend
 import Ideil.UI.Draw.Frame
 
@@ -70,11 +71,8 @@ def clamp32 (v : Int) : Int := max (-2147483648) (min 2147483647 v)
 /-- The word of a signed number (two's complement). -/
 def word (v : Int) : UInt32 := (v % 4294967296).toNat.toUInt32
 
-/-- An integer as a 32-bit float. -/
-def fi (v : Int) : Float32 := Float32.ofInt v
-
-/-- A natural number as a 32-bit float. -/
-def fn (n : Nat) : Float32 := n.toFloat32
+open IdeilGui.LowerText (fi fn trunc)
+open IdeilGui.CacheState (View Req)
 
 /-- The UTF-8 bytes of `s` up to its first zero byte, then a zero (a C string). -/
 def cstr (s : String) : Array UInt8 :=
@@ -215,10 +213,26 @@ def blitAt (g : Geom) (out : Array Prim) (col row cols rows : Int) (x y : Int) :
     out.push (.quad texCanvas (bx sx sy sw sh)
       (bx (fi (g.snapH x) * k) (fi (g.snapH y) * k) (sw * k) (sh * k)) 0xFFFFFFFF)
 
+/-- The font of a glyph op of face `face`: the face when it is below 3, or from 3 to 31 with a font
+file (bit `face` of `faces`); else 0, the UI font. -/
+def glyphFid (faces : UInt32) (face : Nat) : Int :=
+  let f := i32 face
+  if f < 3 then f else if f < 32 ∧ (faces >>> f.toNat.toUInt32) &&& 1 = 1 then f else 0
+
+/-- The glyph of a glyph op of font `fid` (`glyphFid`) at an em of `size` hundredths of a point:
+its raster size in device pixels (quarter pixels for a glyph face) and its scale. -/
+def glyphReq (g : Geom) (cp : Nat) (fid : Int) (size : Nat) : Req :=
+  let kp := g.kp
+  let px := (fi (i32 size) / 100 * kp * (if fid ≥ 3 then 4 else 1) + 0.5).toInt32.toInt
+  { cp := cp.toUInt32, size := px.toNat, k := if fid = 1 then 1 else kp, weight := 400,
+    fid := fid.toNat }
+
 /-- The primitives of one stored op other than a clip, an unclip or a shift, moved by
 (`ox`, `oy`) points (a `shift` before it), after `out`. `faces` has bit `f` set for each glyph
-face from 3 to 31 that has a font file. These primitives push and pop no clip. -/
-def drawOp (g : Geom) (faces : UInt32) (ox oy : Float32) (out : Array Prim) :
+face from 3 to 31 that has a font file. A glyph, the glyphs of UI text, a Codicon, a mask and a
+picture file are quads of their textures from the caches' view `v`; one that the view does not
+hold draws nothing. These primitives push and pop no clip. -/
+def drawOp (g : Geom) (faces : UInt32) (v : View) (ox oy : Float32) (out : Array Prim) :
     PxOp → Array Prim
   | .fill x y w h r c =>
     let b := bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w)) (fi (i32 h))
@@ -235,16 +249,18 @@ def drawOp (g : Geom) (faces : UInt32) (ox oy : Float32) (out : Array Prim) :
     out.push (.line (fi (i32 x0) + ox).toBits (fi (i32 y0) + oy).toBits (fi (i32 x1) + ox).toBits
       (fi (i32 y1) + oy).toBits th.toBits c)
   | .text x y s size wt c =>
-    out.push (.text (fi (i32 x) + ox).toBits (fi (i32 y) + oy).toBits size.toUInt32 wt.toUInt32 c
-      g.kp.toBits (cstr s))
+    (LowerText.textFold v true out (fi (i32 x) + ox) (fi (i32 y) + oy) s size wt c g.kp).1
   | .icon cp x y size c =>
-    out.push (.icon cp.toUInt32 (fi (i32 x) + ox).toBits (fi (i32 y) + oy).toBits size.toUInt32 c
-      g.kp.toBits)
+    LowerText.iconPrims v out cp.toUInt32 (fi (i32 x) + ox) (fi (i32 y) + oy) size c g.kp
   | .shadow x y w h r blur c =>
     let b := bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w)) (fi (i32 h))
     out.push (.sdf b (fi (i32 r)).toBits (-(fi (i32 blur))).toBits c g.kp.toBits)
   | .image p x y w h =>
-    out.push (.image (bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w)) (fi (i32 h))) (cstr p))
+    match v.pictures[p]? with
+    | some (id, iw, ih) =>
+      out.push (.quad id (bx 0 0 (fn iw) (fn ih))
+        (bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w)) (fi (i32 h))) 0xFFFFFFFF)
+    | none => out
   | .rule x y w h c =>
     let (x, y, w, h) := (clamp32 x, clamp32 y, i32 w, i32 h)
     if w ≤ 0 ∨ h ≤ 0 then out
@@ -255,21 +271,25 @@ def drawOp (g : Geom) (faces : UInt32) (ox oy : Float32) (out : Array Prim) :
       let kp := g.kp
       out.push (.rect (bx (fi x0 / kp) (fi y0 / kp) (fi (x1 - x0) / kp) (fi (y1 - y0) / kp)) c)
   | .glyph x y cp face size m c =>
-    let f := i32 face
-    let fid : Int :=
-      if f < 3 then f else if f < 32 ∧ (faces >>> f.toNat.toUInt32) &&& 1 = 1 then f else 0
-    let kp := g.kp
-    let px := (fi (i32 size) / 100 * kp * (if fid ≥ 3 then 4 else 1) + 0.5).toInt32.toInt
-    if fid < 0 ∨ px ≤ 0 then out
+    let fid := glyphFid faces face
+    let r := glyphReq g cp fid size
+    let e := v.glyph r
+    if fid < 0 ∨ r.size = 0 ∨ e.advF < 0 ∨ e.tex = 0 then out
     else
-      let lk : Float32 := if fid = 1 then 1 else kp
-      out.push (.glyph cp.toUInt32 (word fid) (word px) lk.toBits (word (g.snapH (clamp32 x)))
-        (word (g.snapH (clamp32 y))) (if m then 1 else 0) kp.toBits c)
+      let o := fi (i32 (word (g.snapH (clamp32 x))).toNat)
+      let gx := if m then o - fi e.ox - fn e.rect.w else o + fi e.ox
+      let gy := fi (i32 (word (g.snapH (clamp32 y))).toNat) - fi e.oy
+      out.push (LowerText.glyphQuad e m gx gy g.kp c)
   | .tile col row cols rows x y =>
     blitAt g out (i32 col) (i32 row) (i32 cols) (i32 rows) (clamp32 x) (clamp32 y)
   | .mask key x y c =>
-    out.push (.mask (fi (clamp32 x) / 100).toBits (fi (clamp32 y) / 100).toBits c g.kp.toBits
-      (cstr key))
+    match v.masks[key]? with
+    | some (id, w, h) =>
+      let (kp, fx, fy) := (g.kp, fi (clamp32 x) / 100, fi (clamp32 y) / 100)
+      let s := 1 / kp
+      out.push (.quad id (bx 0 0 (fn w) (fn h))
+        (bx ((fx * kp).round * s) ((fy * kp).round * s) (fn w * s) (fn h * s)) c)
+    | none => out
   | .clip .. | .unclip | .tiles | .shift .. => out
 
 /-- A segment being lowered: its primitives and the depth of its clips. -/
@@ -282,12 +302,12 @@ deriving Inhabited
 
 /-- The segment with the stored op `op` lowered after it, moved by (`ox`, `oy`): a clip pushes,
 an unclip pops (nothing when the segment has no clip), any other op draws (`drawOp`). -/
-def Seg.add (g : Geom) (faces : UInt32) (ox oy : Float32) (s : Seg) : PxOp → Seg
+def Seg.add (g : Geom) (faces : UInt32) (v : View) (ox oy : Float32) (s : Seg) : PxOp → Seg
   | .clip x y w h =>
     { out := s.out.push (.clipPush (bx (fi (i32 x) + ox) (fi (i32 y) + oy) (fi (i32 w))
         (fi (i32 h)))), depth := s.depth + 1 }
   | .unclip => if s.depth = 0 then s else { out := s.out.push .clipPop, depth := s.depth - 1 }
-  | op => { s with out := drawOp g faces ox oy s.out op }
+  | op => { s with out := drawOp g faces v ox oy s.out op }
 
 /-- The segment's primitives closed: the end of its run of boxes, then a pop for each clip that
 it did not pop. -/
@@ -310,7 +330,7 @@ deriving Inhabited
 /-- One stored op added to the state of `lowerChrome`. The first `tiles` marker closes the part
 under the tiles (only when an op came before it). A `shift` moves the op after it, whatever that
 op is; a shift that is moved draws nothing. -/
-def chromeStep (g : Geom) (faces : UInt32) (a : ChromeAcc) (op : PxOp) : ChromeAcc :=
+def chromeStep (g : Geom) (faces : UInt32) (v : View) (a : ChromeAcc) (op : PxOp) : ChromeAcc :=
   if !a.marked && op.isTiles then
     let under := if a.before > 0 then a.cur.close else #[]
     { a with under, cur := {}, pending := none, marked := true }
@@ -318,15 +338,17 @@ def chromeStep (g : Geom) (faces : UInt32) (a : ChromeAcc) (op : PxOp) : ChromeA
     let before := if a.marked then a.before else a.before + 1
     match a.pending, op with
     | some _, .shift .. => { a with pending := none, before }
-    | some (ox, oy), op => { a with cur := a.cur.add g faces ox oy op, pending := none, before }
+    | some (ox, oy), op => { a with cur := a.cur.add g faces v ox oy op, pending := none, before }
     | none, .shift dx dy =>
       { a with pending := some (fi (clamp32 dx) / 100, fi (clamp32 dy) / 100), before }
-    | none, op => { a with cur := a.cur.add g faces 0 0 op, before }
+    | none, op => { a with cur := a.cur.add g faces v 0 0 op, before }
 
 /-- The stored chrome ops as two parts of primitives: those under the tiles (the ops before the
-first `tiles` marker; empty without one) and those over them. -/
-def lowerChrome (g : Geom) (faces : UInt32) (ops : Array PxOp) : Array Prim × Array Prim :=
-  let a := ops.foldl (chromeStep g faces) {}
+first `tiles` marker; empty without one) and those over them, with the glyphs, masks and pictures
+of the caches' view `v`. -/
+def lowerChrome (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) :
+    Array Prim × Array Prim :=
+  let a := ops.foldl (chromeStep g faces v) {}
   (a.under, a.cur.close)
 
 /-- The primitives of one cell decoration (`DecoOp`), after `out`. A box with top corners only is
@@ -393,6 +415,126 @@ def lowerCursor (g : Geom) (cell pt : Option (Nat × Nat)) (color : UInt32) : Ar
     #[.rect (bx (fn (x % 4294967296)) (fn (y % 4294967296)) 2 (fi g.ch * k)) color]
   | none, none => #[]
 
+/-! ### The image tabs -/
+
+/-- One picture of the image tabs (`Backend.drawImage`): the picture `key` in the rectangle
+(`x`, `y`, `w`, `h`), in cells, or in points with `scale` bit 15; at `scale` percent (bits 0 to 14;
+0: fit the rectangle). -/
+structure ImgOp where
+  /-- The picture's key in the picture store. -/
+  key : String
+  /-- The left edge. -/
+  x : Nat
+  /-- The top edge. -/
+  y : Nat
+  /-- The width. -/
+  w : Nat
+  /-- The height. -/
+  h : Nat
+  /-- The scale in percent, and bit 15 for a rectangle in points. -/
+  scale : Nat
+deriving BEq, Inhabited
+
+/-- The squares of VS Code's transparency grid behind a picture at `d` (8 points a square, on the
+squares whose column and row add to an odd number), in the visible part from (`x0`, `y0`) to
+(`x1`, `y1`) points from the picture's top-left, color `q`, after `out`. -/
+def gridPrims (out : Array Prim) (d : Float32 × Float32 × Float32 × Float32)
+    (x0 y0 x1 y1 : Float32) (q : UInt32) : Array Prim :=
+  let (dx, dy, dw, dh) := d
+  let n (a b : Float32) : Nat := LowerText.toNat ((b - a) / 8) + 2
+  (List.range (n y0 y1)).foldl (init := out) fun out j =>
+    let gy := y0 + fn (8 * j)
+    if gy ≥ y1 then out else
+    (List.range (n x0 x1)).foldl (init := out) fun out i =>
+      let gx := x0 + fn (8 * i)
+      if gx ≥ x1 || ((gx / 8).toInt32.toInt + (gy / 8).toInt32.toInt) % 2 != 1 then out
+      else
+        out.push (.rect (bx (dx + gx) (dy + gy) (if gx + 8 > dw then dw - gx else 8)
+          (if gy + 8 > dh then dh - gy else 8)) q)
+
+/-- The picture of `d` from the view `v` as primitives, after `out`: clipped to its rectangle,
+centered in it, fit to it with its aspect kept or at its scale, over the transparency grid (light
+squares when the clear color `clear` is light). Nothing when the view holds no pixels for it. -/
+def imagePrims (g : Geom) (v : View) (clear : UInt32) (out : Array Prim) (d : ImgOp) :
+    Array Prim :=
+  let k := g.k
+  let (cw, ch) := (fn g.cw * k, fn g.ch * k)
+  let (x, y, w, h, scale) := (d.x % 65536, d.y % 65536, d.w % 65536, d.h % 65536, d.scale % 65536)
+  let sc := scale % 32768
+  let (ax, ay, aw, ah) := if scale ≥ 32768 then (fn x, fn y, fn w, fn h)
+    else (fn x * cw, fn y * ch, fn w * cw, fn h * ch)
+  match v.pictures[d.key]? with
+  | some (id, iw, ih) =>
+    if iw = 0 ∨ ih = 0 then out else
+    let (tw, th) := (fn iw, fn ih)
+    let s := if sc ≠ 0 then fn sc / 100 * k else if aw / tw < ah / th then aw / tw else ah / th
+    let (dx, dy, dw, dh) := (ax + (aw - tw * s) / 2, ay + (ah - th * s) / 2, tw * s, th * s)
+    let light := (clear >>> 24) % 256 + (clear >>> 16) % 256 + (clear >>> 8) % 256 > 384
+    let q : UInt32 := if light then 0xE6E6E6FF else 0x141414FF
+    let x0 : Float32 := if ax > dx then fi (8 * ((ax - dx) / 8).toInt32.toInt) else 0
+    let y0 : Float32 := if ay > dy then fi (8 * ((ay - dy) / 8).toInt32.toInt) else 0
+    let x1 := min dw (ax + aw - dx)
+    let y1 := min dh (ay + ah - dy)
+    let out := out.push (.clipPush (bx ax ay aw ah))
+    let out := gridPrims out (dx, dy, dw, dh) x0 y0 x1 y1 q
+    (out.push (.quad id (bx 0 0 tw th) (bx dx dy dw dh) 0xFFFFFFFF)).push .clipPop
+  | none => out
+
+/-- The image tabs' pictures as primitives. -/
+def lowerImages (g : Geom) (v : View) (clear : UInt32) (ds : Array ImgOp) : Array Prim :=
+  ds.foldl (imagePrims g v clear) #[]
+
+/-! ### What a frame needs of the caches -/
+
+/-- What the lowering of the chrome needs of the caches and the view `v` does not hold: glyphs,
+text metrics (em and weight) and picture files. -/
+structure Needs where
+  /-- The glyphs. -/
+  glyphs : Array Req := #[]
+  /-- The text metrics, as (em, weight). -/
+  metrics : Array (Nat × Nat) := #[]
+  /-- The picture files, by path. -/
+  pictures : Array String := #[]
+deriving Inhabited
+
+/-- True if the needs are empty. -/
+def Needs.isEmpty (n : Needs) : Bool :=
+  n.glyphs.isEmpty && n.metrics.isEmpty && n.pictures.isEmpty
+
+/-- The needs of the stored ops `ops` that the view `v` does not hold (`drawOp`). -/
+def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Needs :=
+  let miss (rs : Array Req) := rs.filter fun r => !v.glyphs.contains r.tableKey
+  ops.foldl (init := {}) fun n op =>
+    match op with
+    | .text _ _ s size wt _ =>
+      let n := { n with glyphs := n.glyphs ++ miss (LowerText.textNeeds s size wt g.kp) }
+      if v.metrics.contains (CacheState.metricKey size wt) then n
+      else { n with metrics := n.metrics.push (size, wt) }
+    | .icon cp _ _ size _ =>
+      if v.icons then
+        { n with glyphs := n.glyphs ++ miss #[LowerText.iconReq cp.toUInt32 size g.kp] }
+      else n
+    | .glyph _ _ cp face size _ _ =>
+      let fid := glyphFid faces face
+      let r := glyphReq g cp fid size
+      if fid < 0 ∨ r.size = 0 then n else { n with glyphs := n.glyphs ++ miss #[r] }
+    | .image p .. => if v.pictures.contains p then n else { n with pictures := n.pictures.push p }
+    | _ => n
+
+/-- The masks (`false`) and pictures (`true`) that the stored ops `ops` and the image tabs `imgs`
+draw, by key, in their order of draw: the chrome under the tiles, the image tabs, then the chrome
+over the tiles. -/
+def uses (ops : Array PxOp) (imgs : Array ImgOp) : Array (Bool × String) :=
+  let marked := ops.findIdx? PxOp.isTiles
+  let key : PxOp → Option (Bool × String)
+    | .mask k .. => some (false, k)
+    | .image p .. => some (true, p)
+    | _ => none
+  let (under, over) := match marked with
+    | some i => ((ops.extract 0 i).filterMap key, (ops.extract (i + 1) ops.size).filterMap key)
+    | none => (#[], ops.filterMap key)
+  under ++ imgs.map (fun d => (true, d.key)) ++ over
+
 /-! ### The frame -/
 
 /-- The lowered parts of a frame. -/
@@ -403,8 +545,8 @@ structure Parts where
   tiles : Array Prim := #[]
   /-- The cell decorations. -/
   decos : Array Prim := #[]
-  /-- Points per canvas pixel, for the image tabs' layer (the bits of a 32-bit float). -/
-  k : UInt32 := 0
+  /-- The image tabs. -/
+  images : Array Prim := #[]
   /-- The chrome over the tiles. -/
   over : Array Prim := #[]
   /-- The cursor. -/
@@ -413,15 +555,16 @@ deriving Inhabited
 
 /-- The primitives of a frame, in their order of draw. -/
 def Parts.prims (p : Parts) : Array Prim :=
-  p.under ++ p.tiles ++ p.decos ++ #[.images p.k] ++ p.over ++ p.cursor
+  p.under ++ p.tiles ++ p.decos ++ p.images ++ p.over ++ p.cursor
 
-/-- The parts of a frame from its stored layers. This is what `Store.frame` gives the bytes of
-(with the parts that did not change from its cache). -/
-def parts (g : Geom) (faces : UInt32) (ops : Array PxOp) (ds : Array DecoOp) (ts : Array Nat)
-    (dx dy : Int) (cell pt : Option (Nat × Nat)) (cursor : UInt32) : Parts :=
-  let (under, over) := lowerChrome g faces ops
-  { under, over, tiles := lowerTiles g ts dx dy, decos := lowerDecos g ds, k := g.k.toBits,
-    cursor := lowerCursor g cell pt cursor }
+/-- The parts of a frame from its stored layers and the caches' view `v`. This is what
+`Store.frame` gives the bytes of (with the parts that did not change from its cache). -/
+def parts (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) (ds : Array DecoOp)
+    (ts : Array Nat) (dx dy : Int) (imgs : Array ImgOp) (clear : UInt32)
+    (cell pt : Option (Nat × Nat)) (cursor : UInt32) : Parts :=
+  let (under, over) := lowerChrome g faces v ops
+  { under, over, tiles := lowerTiles g ts dx dy, decos := lowerDecos g ds,
+    images := lowerImages g v clear imgs, cursor := lowerCursor g cell pt cursor }
 
 /-- A value kept with the key it was made from. -/
 structure Memo (κ α : Type) where
@@ -456,6 +599,13 @@ structure Store where
   tiles : Array Nat := #[]
   /-- The move of every tile, hundredths of a point (the test hook `guiTileShift`). -/
   shift : Int × Int := (0, 0)
+  /-- The pictures of the image tabs (at most 64). -/
+  images : Array ImgOp := #[]
+  /-- Changes at each change of `images`. -/
+  imgGen : Nat := 0
+  /-- The clear color of the window (the theme's editor background), for the transparency
+  grid. -/
+  clear : UInt32 := 0
   /-- The cursor at a cell in this frame. -/
   cell : Option (Nat × Nat) := none
   /-- The cursor at a window point in this frame. -/
@@ -464,12 +614,19 @@ structure Store where
   cursorColor : UInt32 := 0
   /-- Bit `f` for each glyph face from 3 to 31 with a font file. -/
   faces : UInt32 := 0
-  /-- The chrome's parts and the inputs they were lowered from. -/
-  chromeMemo : Memo (Nat × Geom × UInt32) (ByteArray × ByteArray) := {}
+  /-- The chrome's parts and the inputs they were lowered from (the generation of the ops, the
+  geometry, the faces and the generation of the caches' view). -/
+  chromeMemo : Memo (Nat × Geom × UInt32 × Nat) (ByteArray × ByteArray) := {}
   /-- The decorations' bytes and their inputs. -/
   decoMemo : Memo (Nat × Geom) ByteArray := {}
   /-- The canvas's bytes and their inputs. -/
   tileMemo : Memo (Array Nat × (Int × Int) × Geom) ByteArray := {}
+  /-- The image tabs' bytes and their inputs (the generation of the images, the geometry, the
+  generation of the caches' view and the clear color). -/
+  imageMemo : Memo (Nat × Geom × Nat × UInt32) ByteArray := {}
+  /-- The masks and pictures that the frame draws (`uses`), and the generations of the ops and the
+  images. -/
+  usesMemo : Memo (Nat × Nat) (Array (Bool × String)) := {}
   /-- The frames whose chrome was lowered (not taken from the cache). -/
   lowered : Nat := 0
 deriving Inhabited
@@ -495,28 +652,50 @@ def decoClear (s : Store) : Store := { s with decos := #[], decoGen := s.decoGen
 def deco (s : Store) (d : DecoOp) : Store :=
   if s.decos.size ≥ 4096 then s else { s with decos := s.decos.push d, decoGen := s.decoGen + 1 }
 
-/-- The parts of the frame that the store's layers lower to for geometry `g` (`parts`). The bytes
-of `frame` are the bytes of these parts (`IdeilProofs.Gui.Lower.frame_bytes`). -/
-def parts (s : Store) (g : Geom) : Parts :=
-  Lower.parts g s.faces s.ops s.decos s.tiles s.shift.1 s.shift.2 s.cell s.point s.cursorColor
+/-- The parts of the frame that the store's layers lower to for geometry `g` and the caches' view
+`v` (`parts`). The bytes of `frame` are the bytes of these parts
+(`IdeilProofs.Gui.Lower.frame_bytes`). -/
+def parts (s : Store) (g : Geom) (v : View) : Parts :=
+  Lower.parts g s.faces v s.ops s.decos s.tiles s.shift.1 s.shift.2 s.images s.clear s.cell s.point
+    s.cursorColor
+
+/-- The pictures of the image tabs replaced by `ds` (at most 64). -/
+def setImages (s : Store) (ds : Array ImgOp) : Store :=
+  { s with images := ds.extract 0 64, imgGen := s.imgGen + 1 }
+
+/-- The chrome's needs of the caches when the chrome is lowered again in the next frame for `g`
+and `v` (`chromeNeeds`); none when its bytes are kept. -/
+def needs (s : Store) (g : Geom) (v : View) : Needs :=
+  match s.chromeMemo.entry with
+  | some (k, _) => if k == (s.opsGen, g, s.faces, v.gen) then {} else chromeNeeds g s.faces v s.ops
+  | none => chromeNeeds g s.faces v s.ops
+
+/-- The masks and pictures that the frame draws, in their order of draw (`uses`), and the store
+with them kept until the ops or the images change. -/
+def drawn (s : Store) : Array (Bool × String) × Store :=
+  let (u, usesMemo, _) := s.usesMemo.get (s.opsGen, s.imgGen) fun _ => uses s.ops s.images
+  (u, { s with usesMemo })
 
 /-- The frame's start: no cursor yet. -/
 def begin (s : Store) : Store := { s with cell := none, point := none }
 
-/-- The bytes of the frame for geometry `g` (`IdeilGui.encode` of `parts`), and the store with
-the lowered parts kept. The chrome, the decorations and the tiles are lowered again only when
-they or `g` changed. -/
-def frame (s : Store) (g : Geom) : ByteArray × Store :=
-  let (ch, chromeMemo, hit) := s.chromeMemo.get (s.opsGen, g, s.faces) fun _ =>
-    let (u, o) := lowerChrome g s.faces s.ops
+/-- The bytes of the frame for geometry `g` and the caches' view `v` (`IdeilGui.encode` of
+`parts`), and the store with the lowered parts kept. The chrome, the decorations, the tiles and the
+image tabs are lowered again only when they, `g` or (for the chrome and the image tabs) the
+generation of `v` changed. -/
+def frame (s : Store) (g : Geom) (v : View) : ByteArray × Store :=
+  let (ch, chromeMemo, hit) := s.chromeMemo.get (s.opsGen, g, s.faces, v.gen) fun _ =>
+    let (u, o) := lowerChrome g s.faces v s.ops
     (encode u, encode o)
   let (dc, decoMemo, _) := s.decoMemo.get (s.decoGen, g) fun _ => encode (lowerDecos g s.decos)
   let (tl, tileMemo, _) := s.tileMemo.get (s.tiles, s.shift, g) fun _ =>
     encode (lowerTiles g s.tiles s.shift.1 s.shift.2)
-  let b := ch.1 ++ tl ++ dc ++ encode #[.images g.k.toBits] ++ ch.2
+  let (im, imageMemo, _) := s.imageMemo.get (s.imgGen, g, v.gen, s.clear) fun _ =>
+    encode (lowerImages g v s.clear s.images)
+  let b := ch.1 ++ tl ++ dc ++ im ++ ch.2
   let b := b ++ encode (lowerCursor g s.cell s.point s.cursorColor)
   let lowered := if hit then s.lowered else s.lowered + 1
-  (b, { s with chromeMemo, decoMemo, tileMemo, lowered })
+  (b, { s with chromeMemo, decoMemo, tileMemo, imageMemo, lowered })
 
 end Store
 

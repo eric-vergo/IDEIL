@@ -89,11 +89,9 @@ live frame drew in between. The caller then paints each cell again. The others a
 that the frame is lowered for (`Lower.Geom`): the window's width in points, the canvas's width and
 height and the cell's width and height in canvas pixels. Main thread. -/
 @[extern "ideil_gui_begin"] opaque rlBegin : IO (Array UInt32)
-/-- Draws a run of cells at cell (`col`, `row`) of the canvas, with the background `bg` and the text
-`fg` (both `0xRRGGBBAA`). In `flags`, bit 0 is bold, bit 1 is underline, and bit 3 is one
-double-width character over two cells. Main thread. -/
-@[extern "ideil_gui_run"]
-opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO Unit
+/-- The primitives of a run of cells (`Caches.runBytes`), drawn into the canvas on the main thread
+before its next job, in the order sent (`c/ideil_gui_runq.c`). -/
+@[extern "ideil_gui_run_prims"] opaque rlRunPrims (b : @& ByteArray) : IO Unit
 /-- The frame's primitives (`IdeilGui.encode` of `Lower.Store.frame`), drawn by the next `rlEnd` or
 `rlPresentOnly` (`c/ideil_gui_pxplay.c`). The C side holds the bytes until the next call. It is
 called from the Lean thread only, and the bytes are read inside the main-thread jobs for which that
@@ -132,9 +130,6 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 /-- True if the appearance of the system is light (`c/ideil_gui_appear.c`: the `AppleInterfaceStyle`
 of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
-/-- Rasterizes the code points of `cps` at the size of the editor into the glyph atlas, before their
-first draw (`c/ideil_gui_monotext.c`). -/
-@[extern "ideil_gui_mono_warm"] opaque rlMonoWarm (cps : @& String) : IO Unit
 /-- The key and character events after the last call, in arrival order, packed as `IdeilGui.Keys`
 decodes them (with the modifiers held now). Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
@@ -192,22 +187,9 @@ Colors are `0xRRGGBBAA`. -/
 /-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none
 (`c/ideil_gui_pxplay.c`). Main thread. -/
 @[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
-/-- The advance of code point `cp` as op kind 11 draws it in glyph face `face`, in
-hundred-thousandths of an em. The font is that of the face. For a character that the font does not
-have, it is the font that the cascade of CoreText picks. The result is `0xFFFFFFFF` when no font has
-it (`c/ideil_gui_pxplay.c`). Main thread. -/
-@[extern "ideil_gui_glyph_advance"] opaque rlGlyphAdvance (face cp : UInt32) : IO UInt32
 /-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
 (`c/ideil_gui_monotext.c`). Main thread. -/
 @[extern "ideil_gui_mono_base_x100"] opaque rlMonoBase : IO UInt32
-/-- The width of `text` in the UI font at `size` points and `weight`, in hundredths of a point.
-Main thread. -/
-@[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) :
-    IO UInt32
-/-- For `Ideil.UI.UiMetrics`: the line box height, then the advance of each character of `text`,
-in hundredths of a point. Main thread. -/
-@[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) :
-    IO (Array UInt32)
 /-- Loads the Codicons font from `path`. The result is `false` for an empty path or a missing file.
 Then the shell draws text instead of icons. Main thread. -/
 @[extern "ideil_gui_icons_load"] opaque rlIconsLoad (path : @& String) : IO Bool
@@ -299,13 +281,6 @@ only the rectangle `x y w h` of `over` itself. This puts the window shot back wh
 hole. CPU images only. Any thread. The result is `true` when done. -/
 @[extern "ideil_gui_shot_overlay"]
 opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : IO Bool
-/-- Empties the frame's image list (image tabs, replayed after the decorations). Main thread. -/
-@[extern "ideil_gui_image_clear"] opaque rlImageClear : IO Unit
-/-- Adds one image of the frame (at most 64). It is the picture stored as `key`
-(`IdeilGui.Caches.picturePutBytes`) in the rectangle `x y w h`, at `scale` percent (bits 0–14). The
-rectangle is in cells, or in points with `scale` bit 15. Nothing is drawn for a key that is not
-stored. Main thread. -/
-@[extern "ideil_gui_image"] opaque rlImage (key : @& String) (x y w h scale : UInt32) : IO Unit
 
 /-! ### The backend's state -/
 
@@ -320,10 +295,18 @@ initialize frameGeom : IO.Ref Lower.Geom ← IO.mkRef {}
 def store (f : Lower.Store → Lower.Store) : IO Unit := lowerStore.modify f
 
 /-- The frame's primitives handed to the C side (`rlFrameSet`), lowered from the store for the
-geometry of the frame. -/
+geometry of the frame and the caches' view, after the caches got what the chrome needs; the masks
+and pictures that the frame draws are noted as uses. -/
 def sendFrame : IO Unit := do
   let g ← frameGeom.get
-  rlFrameSet (← lowerStore.modifyGet fun s => s.frame g)
+  Caches.ensure ((← lowerStore.get).needs g (← Caches.state.get).view)
+  let v := (← Caches.state.get).view
+  let (b, u) ← lowerStore.modifyGet fun s =>
+    let (b, s) := s.frame g v
+    let (u, s) := s.drawn
+    ((b, u), s)
+  Caches.touchDrawn u
+  rlFrameSet b
 
 /-- A full-window shot requested in this frame, by path. The shown web pages are drawn into it after
 `endFrame`. -/
@@ -553,13 +536,12 @@ Menlo), with the built-in fallback fonts after it. `chrome` turns on the pixel c
 def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.withStore lowerStore {
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
-    -- the drawing code asks this thread for the glyphs and pictures it does not hold
-    Caches.serve
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
     let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt
-    discard <| rlIconsLoad (← codiconPath)
+    Caches.setIcons (← rlIconsLoad (← codiconPath))
+    Caches.refreshMono
     -- the test hook `guiTileShift`: `dx,dy` in hundredths of a point
     if let some v ← Ideil.Rt.TestHooks.get .guiTileShift then
       if let [a, b] := (v.splitOn ",").map (·.trimAscii.toString.toInt?) then
@@ -577,7 +559,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     -- Flags bit 3: a lone double-width character (CJK; `Render.splitRun` sends each as its own
     -- run), drawn across two cells.
     let wide := match t.toList with | [ch] => Ideil.Term.charWidth ch == 2 | _ => false
-    rlRun c.toUInt32 r.toUInt32 t fg bg (fl ||| if wide then 8 else 0)
+    let g ← frameGeom.get
+    rlRunPrims (← Caches.runBytes g.cw g.ch c r t fg bg (fl ||| if wide then 8 else 0))
   drawCursor _ _ := pure ()  -- `Lower.withStore` keeps the cursor
   endFrame := do
     sendFrame
@@ -610,7 +593,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   drawOnly := do sendFrame; rlPresentOnly
   setLiveHook := rlLiveSet
   frameWanted := pure false
-  warmGlyphs := rlMonoWarm
+  warmGlyphs := Caches.warm
   idle ms := rlIdle ms.toUInt32
   gatherInput := rlPollEvents
   setAppearance := rlSetAppearance
@@ -662,6 +645,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     let k := (← rlDpiScale).toNat
     -- `px` is the em in points; the font is loaded at device pixels.
     rlSetFontSize (px * k / 100).toUInt32
+    Caches.refreshMono
     let (w, h) ← cellFor px (← rlFontUnits)
     cellSize.set (w, h)
     rlSetCell w.toUInt32 h.toUInt32 0 0 0
@@ -676,16 +660,20 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     return if p.isEmpty then none else some p
   hasDialogs := return !(← Ideil.Rt.TestHooks.flag .guiNoDialogs)
   pollOpen := rlOpenPoll
-  imageClear := rlImageClear
+  imageClear := store (·.setImages #[])
   drawImage d := do
     let stored ← Caches.pictureHas d.key
-    rlImage d.key d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
-      (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
     -- the picture is decoded from the bytes the probe hashed (`ImageStore`), never read again
     unless stored do
       if let some b ← Ideil.UI.ImageStore.find? d.key then
         let ext := "." ++ ((d.key.splitOn ".").getLast?.getD "png")
         Caches.picturePutBytes d.key ext b
+    -- VS Code pixelates a picture from 300 %
+    Caches.pictureFilter d.key
+      (if d.scalePct % 32768 ≥ 300 then TexCmd.point else TexCmd.bilinear)
+    store fun s => s.setImages (s.images.push
+      { key := d.key, x := d.x, y := d.y, w := d.w, h := d.h,
+        scale := d.scalePct % 32768 ||| if d.pt then 0x8000 else 0 })
   mathFonts := mathFontsDir
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
@@ -714,17 +702,15 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     -- The answers to a script's page queries stay in the shell (`IdeilGui.Probe`).
     return ls.filter (!·.startsWith "evalr\t")
   pixelChrome := chrome
-  measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
-  uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)
+  measureUiText t size wt := Caches.uiMeasure t size wt
+  uiAdvances cs size wt := Caches.uiAdvances cs size wt
   iconsAvailable := return !(← codiconPath).isEmpty
   memPut k px w h _ := Caches.memPut k px w h
   memHas k := Caches.memHas k
   memStats := Caches.memStats
   monoBase := return (← rlMonoBase).toNat
-  glyphFace f p := rlGlyphFace f.toUInt32 p
-  glyphAdvance f ch := do
-    let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
-    return if a == 0xFFFFFFFF then none else some a.toNat
+  glyphFace f p := do rlGlyphFace f.toUInt32 p; Caches.clearAtlas
+  glyphAdvance f ch := Caches.glyphAdvance f ch.toNat
   logoPath := logoPath
   fileIconsPath := fileIconsPath
   windowPt := do
@@ -776,7 +762,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   setPalette p := do
     paletteRef.set p
     let cursor := p.getD 2 (Palette.legacy.getD 2 0)
-    store ({ · with cursorColor := cursor })
+    store ({ · with cursorColor := cursor, clear := defaultBg p })
     rlSetColors (defaultBg p) }
 
 /-! ### Scripted runs -/

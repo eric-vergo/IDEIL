@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.CacheState
+import IdeilGui.Prim
 import LeanTests.Support.Check
 
 /-!
@@ -18,8 +19,11 @@ The caches that decide the window's textures (`IdeilGui.Atlas`, `IdeilGui.MaskSt
 * the glyph table: a request for a glyph it holds is a hit and makes no texture; a code point that
   no font has is kept without a place; a full table drops every page;
 * the order of eviction: the least recently used texture goes first, and a test or a draw is a use;
+  the tree of the order of use names each texture once, at its last use;
 * the picture store: the texture of an evicted picture is freed and its id taken again; a picture
-  that did not decode keeps a name without a texture.
+  that did not decode keeps a name without a texture;
+* the texture ids: the cell canvas's id is never given out;
+* the view: each change of what the lowering reads makes a new generation, a use does not.
 -/
 
 namespace LeanTests.TextureCaches
@@ -113,15 +117,15 @@ def packerChecks (check : Check) : IO Unit := do
   let news := cmds.filter (·.op == 1)
   let fifth := c.table[keyOf 1004 7]?
   check "atlas: a glyph past the page's end goes to a new page"
-    (c.pages == #[1, 2] && news.size == 2 &&
-      (fifth.map fun g => (g.tex, g.rect.x, g.rect.y)) == some (2, 0, 0))
+    (c.pages == #[2, 3] && news.size == 2 &&
+      (fifth.map fun g => (g.tex, g.rect.x, g.rect.y)) == some (3, 0, 0))
     s!"{c.pages} {news.size} {(fifth.map fun g => (g.tex, g.rect.x, g.rect.y))}"
   let (c, ids, _) := addAll {} {} (List.replicate 16 (500, 500))
   let (c, _, cmds) := addAll c ids [(500, 500)]
   let ops := cmds.map (·.op)
   check "atlas: a glyph past the last page drops every page first (flush, frees, table emptied)"
     (c.resets == 1 && c.table.size == 1 && c.pages.size == 1 &&
-      ops.toList.take 6 == [6, 3, 3, 3, 3, 8]) s!"{c.resets} {c.table.size} {ops}"
+      ops.toList.take 5 == [6, 3, 3, 3, 3]) s!"{c.resets} {c.table.size} {ops}"
 
 /-- The glyph table's hits and misses. -/
 def glyphChecks (check : Check) : IO Unit := do
@@ -132,12 +136,13 @@ def glyphChecks (check : Check) : IO Unit := do
   let (c, _, cs3) := c.add 0x10FFFF 100 (raster 0 0 false) ids
   let none := decode cs3
   check "glyphs: a first request is a miss that makes a page and uploads the mask"
-    ((first.map (·.op)) == #[1, 4, 2, 7] && first[2]!.bytes.size == 8 * 10 * 2)
+    ((first.map (·.op)) == #[1, 4, 2] && first[2]!.bytes.size == 8 * 10 * 2)
     s!"{first.map (·.op)}"
   check "glyphs: a request for a held glyph is a hit, with no texture work"
-    ((again.map (·.op)) == #[7] && c.hits == 1 && c.misses == 2) s!"{again.map (·.op)} {c.hits}"
+    (again.isEmpty && c.hits == 1 && c.misses == 2) s!"{again.map (·.op)} {c.hits}"
+  let g := c.table[keyOf 0x10FFFF 100]?
   check "glyphs: a code point no font has is kept without a place, its advance -1"
-    ((none.map (·.op)) == #[7] && none[0]!.words[2]! == 0 && none[0]!.words[9]! == noFont)
+    (none.isEmpty && (g.map (·.tex)) == some 0 && (g.map (·.adv)) == some noFont)
     s!"{none.map (·.words)}"
   -- a full table drops every page before the next glyph
   let (c, ids) := (List.range maxGlyphs).foldl (init := (({} : Cache), ({} : Ids)))
@@ -155,18 +160,32 @@ def lruChecks (check : Check) : IO Unit := do
   let st := st.touch "a"
   let st := st.put "d" 100 (tex := 4)
   check "lru: past the count cap the least recently used goes (a drawn after b, so b)"
-    (st.freed == #[2] && !st.ents.contains "b" && st.evicted == 1) s!"{st.freed}"
+    (st.freed.map (·.1) == #[2] && !st.ents.contains "b" && st.evicted == 1) s!"{st.freed}"
   let (_, st) := st.has "c"
   let st := st.put "e" 900 (tex := 5)
   check "lru: past the byte cap the least recently used go in order until it fits (a, d)"
-    (st.freed == #[2, 1, 4] && st.bytes == 1000 && st.ents.size == 2) s!"{st.freed} {st.bytes}"
+    (st.freed.map (·.1) == #[2, 1, 4] && st.bytes == 1000 && st.ents.size == 2)
+    s!"{st.freed} {st.bytes}"
+  check "lru: the tree of the order of use names each texture once, at its last use"
+    (st.order.toList == (st.ents.toList.map fun (k, e) => (e.tick, k)).mergeSort
+      (fun a b => a.1 ≤ b.1))
+    s!"{st.order.toList}"
   let s : State := {}
-  let (s, _, ida) := s.maskPut "m1" (ByteArray.mk (Array.replicate 16 1)) 2 2
-  let (s, _, idb) := s.maskPut "m2" (ByteArray.mk (Array.replicate 16 1)) 2 2
-  let s := s.noteDraws #[(idb, 9), (ida, 12)]
-  check "lru: draws read back from the drawing code are uses in the order of their numbers"
-    ((s.masks.ents["m1"]?.map (·.tick)) == some 4 && (s.masks.ents["m2"]?.map (·.tick)) == some 3)
+  let (s, _, _) := s.maskPut "m1" (ByteArray.mk (Array.replicate 16 1)) 2 2
+  let (s, _, _) := s.maskPut "m2" (ByteArray.mk (Array.replicate 16 1)) 2 2
+  let gen := s.view.gen
+  let s := (s.touch false "m2").touch false "m1"
+  check "lru: draws noted as uses in their order of draw, the view not changed"
+    ((s.masks.ents["m1"]?.map (·.tick)) == some 4 && (s.masks.ents["m2"]?.map (·.tick)) == some 3 &&
+      s.view.gen == gen && s.view.masks.contains "m1")
     s!"{s.masks.ents.toList.map fun (k, e) => (k, e.tick)}"
+  -- a store of 2048 masks used in a scripted order evicts in that order
+  let big := (List.range 2048).foldl (init := ({} : MaskStore.Store)) fun st i =>
+    st.put s!"k{i}" 4 (tex := (i + 2).toUInt32)
+  let big := (List.range 1024).foldl (init := big) fun st i => st.touch s!"k{2 * i}"
+  let big := big.put "new" 4 (tex := 9000)
+  check "lru: at 2048 masks, the first untouched one is the one evicted"
+    (big.freed.map (·.2) == #["k1"] && big.order.size == big.ents.size) s!"{big.freed}"
 
 /-- An 1 × 1 picture as `rlImageDecode` gives it. -/
 def onePixel : ByteArray := ⟨#[1, 0, 0, 0, 1, 0, 0, 0, 9, 9, 9, 255]⟩
@@ -190,21 +209,34 @@ def pictureChecks (check : Check) : IO Unit := do
     s!"{freed} {ids}"
   let (_, cmds9) := s1.picturePut "p9" onePixel
   let made9 := ((decode cmds9).filter (·.op == 1)).map (·.words[0]!)
-  check "pictures: the freed id is given back, its name forgotten, and the next picture takes it"
-    (made.size == 1 && !made.contains ids[0]! && !s1.names.contains ids[0]! &&
+  check "pictures: the freed id is given back, its key out of the view, and the next picture takes it"
+    (made.size == 1 && !made.contains ids[0]! && !s1.view.pictures.contains "p0" &&
       made9 == #[ids[0]!]) s!"{made} {made9}"
-  -- a picture that does not decode keeps a name and no texture; its eviction frees the name
+  -- a picture that does not decode keeps a key and no texture; its eviction drops the key
   let (s2, cmds) := s1.picturePut "bad" ByteArray.empty
   let cs := decode cmds
-  let badId := ((cs.filter (·.op == 9)).map (·.words[0]!))[0]?.getD 0
-  check "pictures: one that does not decode is named without a texture, and not decoded again"
-    ((cs.filter (·.op == 1)).isEmpty && badId != 0 && s2.pictures.ents.contains "bad")
-    s!"{cs.map (·.op)}"
+  let badId := ((s2.view.pictures["bad"]?).map (·.1)).getD 0
+  check "pictures: one that does not decode is held without a texture, and not decoded again"
+    ((cs.filter (·.op == 1)).isEmpty && badId != 0 && s2.pictures.ents.contains "bad" &&
+      s2.view.pictures["bad"]? == some (badId, 0, 0)) s!"{cs.map (·.op)}"
   let mut s3 := s2
   for i in [0:MaskStore.pictureEntries] do
     s3 := (s3.picturePut s!"q{i}" onePixel).1
   check "pictures: the failed one is evicted like any other, its id given back"
-    (!s3.pictures.ents.contains "bad" && !s3.names.contains badId) s!"{s3.pictures.ents.size}"
+    (!s3.pictures.ents.contains "bad" && !s3.view.pictures.contains "bad" && s3.view.gen > s2.view.gen)
+    s!"{s3.pictures.ents.size}"
+
+/-- The texture ids: the canvas's id is never given out. -/
+def idChecks (check : Check) : IO Unit := do
+  let (first, ids) := ({} : Ids).take
+  let ids := ids.give canvasId
+  let taken := (List.range 5000).foldl (init := (#[], ids)) fun (acc, ids) _ =>
+    match ids.take with
+    | (some i, ids) => (acc.push i, ids)
+    | (none, ids) => (acc, ids)
+  check "ids: the cell canvas's id is never given out, also when given back"
+    (first == some (canvasId + 1) && !taken.1.contains canvasId && taken.1.size == 4093 &&
+      texCanvas == canvasId) s!"{first} {taken.1.size}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
@@ -212,5 +244,6 @@ def run (check : Check) : IO Unit := do
   glyphChecks check
   lruChecks check
   pictureChecks check
+  idChecks check
 
 end LeanTests.TextureCaches

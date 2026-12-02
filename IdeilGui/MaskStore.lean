@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Std.Data.HashMap
+import Std.Data.TreeMap
 
 /-!
 # The texture stores
@@ -37,6 +37,11 @@ Each put returns. A refused texture changes nothing other than the count. The ev
 the least recently used texture in each round, and it has one round more than there are textures.
 A store without textures holds no bytes. Thus, when a texture fits the byte cap of the store, the
 store holds at most `maxBytes` bytes after its put (`IdeilProofs.Gui.MaskStore`).
+
+The textures and their order of use are balanced trees. The stores live in a reference that threads
+share, where every change copies what it changes: a use (a put, a test or a draw) copies one path
+of each tree, and the least recently used texture is the first key of `order`, so no operation
+reads every texture.
 -/
 
 namespace IdeilGui.MaskStore
@@ -66,9 +71,9 @@ structure Ent where
   tex : UInt32 := 0
 deriving Inhabited
 
-/-- A store: its sizes, its textures by key, the bytes in total and the use clock. It also has the
-textures evicted and refused after the start, and the ids of the dropped textures that are not
-freed yet. -/
+/-- A store: its sizes, its textures by key, their keys in the order of their last use, the bytes
+in total and the use clock. It also has the textures evicted and refused after the start, and the
+ids and keys of the dropped textures that are not freed yet. -/
 structure Store where
   /-- The most textures. -/
   maxEntries : Nat := entries
@@ -79,7 +84,9 @@ structure Store where
   /-- The longest key, in bytes. -/
   maxKey : Nat := keyMax
   /-- Key ↦ its texture. -/
-  ents : Std.HashMap String Ent := {}
+  ents : Std.TreeMap String Ent := {}
+  /-- The clock at a texture's last use ↦ its key: the least recently used texture first. -/
+  order : Std.TreeMap Nat String := {}
   /-- The bytes of the textures held. -/
   bytes : Nat := 0
   /-- The use clock. -/
@@ -88,8 +95,8 @@ structure Store where
   evicted : Nat := 0
   /-- Textures refused. -/
   refused : Nat := 0
-  /-- The ids of the dropped textures, which the code that keeps the store frees. -/
-  freed : Array UInt32 := #[]
+  /-- The ids and keys of the dropped textures, which the code that keeps the store frees. -/
+  freed : Array (UInt32 × String) := #[]
 deriving Inhabited
 
 /-- The empty store of pictures: at most `pictureEntries` pictures, their bytes not counted, any
@@ -99,21 +106,23 @@ def pictures : Store :=
 
 namespace Store
 
-/-- The least recently used key of `ents`, if any. -/
-def lruOf (ents : Std.HashMap String Ent) : Option String :=
-  (ents.fold (init := none) fun best k e => match best with
-    | some (_, tb) => if e.tick < tb then some (k, e.tick) else best
-    | none => some (k, e.tick)).map (·.1)
+/-- The least recently used texture, if any: the first key of `order`. When `order` does not name
+a texture that the store holds, the first key of `ents` (the store's operations never make this
+case). -/
+def lru? (st : Store) : Option String :=
+  match st.order.minKey? with
+  | some t =>
+    match st.order[t]? with
+    | some k => if st.ents.contains k then some k else st.ents.minKey?
+    | none => st.ents.minKey?
+  | none => st.ents.minKey?
 
-/-- The least recently used texture, if any. -/
-def lru? (st : Store) : Option String := lruOf st.ents
-
-/-- `st` without texture `k` (its id added to `freed`). -/
+/-- `st` without texture `k` (its id and key added to `freed`). -/
 def drop (st : Store) (k : String) : Store :=
   match st.ents[k]? with
   | some e =>
-    { st with ents := st.ents.erase k, bytes := st.bytes - e.bytes,
-              freed := if e.tex == 0 then st.freed else st.freed.push e.tex }
+    { st with ents := st.ents.erase k, order := st.order.erase e.tick, bytes := st.bytes - e.bytes,
+              freed := if e.tex == 0 then st.freed else st.freed.push (e.tex, k) }
   | none => st
 
 /-- `st` after the least recently used texture is evicted. A store without textures holds no
@@ -140,13 +149,15 @@ def put (st : Store) (key : String) (n : Nat) (px : Bool := true) (tex : UInt32 
     let st := st.drop key
     let st := st.evictFor n (st.ents.size + 1)
     let st := if st.ents.size < st.maxEntries then st else st.evictOne
-    { st with ents := st.ents.insert key ⟨n, st.tick + 1, tex⟩, bytes := st.bytes + n,
+    { st with ents := st.ents.insert key ⟨n, st.tick + 1, tex⟩,
+              order := st.order.insert (st.tick + 1) key, bytes := st.bytes + n,
               tick := st.tick + 1 }
 
 /-- A flag that is true if texture `key` is held, and the store with its use noted when it is. -/
 def has (st : Store) (key : String) : Bool × Store :=
   match st.ents[key]? with
   | some e => (true, { st with ents := st.ents.insert key { e with tick := st.tick + 1 },
+                               order := (st.order.erase e.tick).insert (st.tick + 1) key,
                                tick := st.tick + 1 })
   | none => (false, st)
 
@@ -160,8 +171,8 @@ def noBytes (st : Store) (key : String) : Store :=
     { st with ents := st.ents.insert key { e with bytes := 0 }, bytes := st.bytes - e.bytes }
   | none => st
 
-/-- The store with `freed` emptied, and the ids that were in it. -/
-def takeFreed (st : Store) : Array UInt32 × Store := (st.freed, { st with freed := #[] })
+/-- The store with `freed` emptied, and the ids and keys that were in it. -/
+def takeFreed (st : Store) : Array (UInt32 × String) × Store := (st.freed, { st with freed := #[] })
 
 /-- The textures held, their bytes, and the textures evicted and refused (`Backend.memStats`). -/
 def stats (st : Store) : Nat × Nat × Nat × Nat := (st.ents.size, st.bytes, st.evicted, st.refused)

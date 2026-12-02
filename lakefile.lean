@@ -462,11 +462,9 @@ c_objects leanRaylib
   | ideil_gui_keys_o "ideil_gui_keys.c"
   -- GLFW mouse button / scroll hooks: every edge in order, the wheel summed per frame
   | ideil_gui_mbtn_o "ideil_gui_mbtn.c"
-  | ideil_gui_image_o "ideil_gui_image.c"  -- image tabs: texture cache and replay
-  -- keyed in-memory bitmaps, filled by the math renderer
+  | ideil_gui_image_o "ideil_gui_image.c"  -- pictures decoded for Lean's picture store
+  -- the textures that Lean's caches name, and the executor of their commands
   | ideil_gui_imgmem_o "ideil_gui_imgmem.c"
-  -- the pixel chrome: the UI text's measurements, the Codicons
-  | ideil_gui_ui_o "ideil_gui_ui.c"
   -- the frame's primitives (lowered by Lean) replayed into the frame
   | ideil_gui_pxplay_o "ideil_gui_pxplay.c"
   | ideil_gui_icons_o "ideil_gui_icons.c"
@@ -474,9 +472,9 @@ c_objects leanRaylib
   | ideil_gui_scale_o "ideil_gui_scale.c"
   -- the canvas's cell runs, queued for the main thread
   | ideil_gui_runq_o "ideil_gui_runq.c"
-  -- UI text from CoreText glyphs (the atlas in C, the raster in `c/ideil_gui_ct.m`)
-  | ideil_gui_uitext_o "ideil_gui_uitext.c"
-  -- the editor's cell glyphs from the same CoreText atlas, the editor font's em and design numbers
+  -- glyphs and text metrics from CoreText (`c/ideil_gui_ct.m`) for Lean's atlas
+  | ideil_gui_raster_o "ideil_gui_raster.c"
+  -- the editor font's em, line box and design numbers
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
   -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
   | ideil_gui_trace_o "ideil_gui_trace.c"
@@ -673,9 +671,9 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,
     ideil_gui_webeval_o,
     ideil_gui_webview4_o,
-    ideil_gui_ui_o, ideil_gui_icons_o,
+    ideil_gui_icons_o,
     ideil_gui_scale_o,
-    ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_hooks_a, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
@@ -696,9 +694,9 @@ lean_exe «ideil-gui-product» where
     ideil_gui_webfind_o,
     ideil_gui_webeval_o,
     ideil_gui_webview4_o,
-    ideil_gui_ui_o, ideil_gui_icons_o,
+    ideil_gui_icons_o,
     ideil_gui_scale_o,
-    ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_raster_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_nohooks_o, ideil_r_raylib_a]
   moreLinkArgs := run_io guiLinkArgs
