@@ -10,7 +10,7 @@ import Ideil.Rt.IO
 # The drawn file icons in the mask store
 
 PILean draws the file icons of IDEiL when the app is built (`ideil-art icons`, the Lake target
-`ideil-art-icons`). It writes them into one file, `file-icons.bin` (`IdeilGui.Raylib.fileIconsPath`:
+`ideil-art-icons`). It writes them into one file, `file-icons.bin` (`IdeilGui.Native.fileIconsPath`:
 next to the app, or in the build folder). At start, the shell does these steps:
 
 1. It reads the file (`parse`).

@@ -17,7 +17,7 @@ opens.
 The test program `ideil-native-test` links these calls; it also posts its test events
 (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module of the product
 holds a test hook). The GUI's native build `ideil-gui-metal` uses the same window and view from C,
-behind the calls of `IdeilGui.Raylib`. See `docs/design/native-view.md`.
+behind the calls of `IdeilGui.Native`. See `docs/design/native-view.md`.
 
 ## Main definitions
 

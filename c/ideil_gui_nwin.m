@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's window on the native view and Metal (ideil-gui-metal), in place of c/ideil_gui.c's raylib and
- * GLFW: the same Lean calls (IdeilGui.Raylib), so the loop is the same. The window opens with the Metal
+ * GLFW: the same Lean calls (IdeilGui.Native), so the loop is the same. The window opens with the Metal
  * backend's layer (set before it opens), a minimum of 640 x 420 points, centred; in a background instance
  * (IDEIL_GUI_BACKGROUND=1) it is the hidden window, which c/ideil_gui_bg.m parks. IDEIL_GUI_SCALE=1 gives it
  * a backing store of one pixel a point, as raylib without FLAG_WINDOW_HIGHDPI. The keys come from the view's

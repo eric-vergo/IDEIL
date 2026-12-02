@@ -75,7 +75,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_title_inset(lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box_uint32(r));
 }
 /* Whether the window is the key window (VS Code's inactive title bar colours when it is not; a
- * scripted run's look is decided in Lean: IdeilGui.Raylib.windowFocused). */
+ * scripted run's look is decided in Lean: IdeilGui.Native.windowFocused). */
 LEAN_EXPORT lean_obj_res ideil_gui_window_focused(lean_obj_arg w) {
   __block int r = 1;
   ideil_gui_on_main(^{ NSWindow *x = IDEIL_NSWINDOW(); if (x) r = x.isKeyWindow; });

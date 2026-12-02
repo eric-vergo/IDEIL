@@ -163,7 +163,7 @@ def PxOp.poolBytes : PxOp → Nat
   | .text _ _ s .. | .image s .. | .mask s .. => (cstr s).size
   | _ => 0
 
-/-- One stored cell decoration, as `IdeilGui.Raylib.packDeco` packs a `Deco`: kind 0 a horizontal
+/-- One stored cell decoration, as `IdeilGui.Native.packDeco` packs a `Deco`: kind 0 a horizontal
 line (`a` row, `b` col, `c` length, `d` edge), 1 a vertical line (`a` col, `b` row, `c` length, `d`
 edge), 2 a box, 3 a filled box (`a b c d`: x y w h in cells, `e` the corner radius in points). The
 edges are 0 top, 1 bottom, 2 left, 3 right. In `flags`, bit 0 is thick and bit 1 the top corners

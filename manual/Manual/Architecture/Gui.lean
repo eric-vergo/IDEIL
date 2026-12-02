@@ -7,7 +7,7 @@ import Manual.Meta
 import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
 import IdeilGui.NativeView
-import IdeilGui.Raylib
+import IdeilGui.Native
 import IdeilGui.Stub
 
 open Verso.Genre Manual
@@ -99,7 +99,7 @@ fonts), `beginFrame` tells this, and the renderer paints all cells again. The un
 
 Two backends implement the record:
 
-* {name}`IdeilGui.Raylib.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
+* {name}`IdeilGui.Native.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
   C and Objective-C files under {file}`c/`, each documented with its exports in
   {ref "non-lean-surface"}[Non-Lean Surface]. These files draw through one native interface,
   {file}`c/ideil_r.h`, and only its backend draws
@@ -214,7 +214,7 @@ forgets the shown frame.
 That pacing never holds an engine answer that brings new goals or workspace symbols. The bridge
 wakes the loop when it marks the answer finished
 ({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`, and
-{name IdeilGui.Raylib.rlWake}`Raylib.rlWake` through {cfun}`ideil_gui_wake_loop`). The frame that
+{name IdeilGui.Native.rlWake}`Native.rlWake` through {cfun}`ideil_gui_wake_loop`). The frame that
 shows it is the frame of an answer ({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`,
 {name IdeilGui.TickIn.answer}`TickIn.answer`).
 
@@ -522,7 +522,7 @@ yet. The test program `ideil-native-test` checks the view alone. The design note
   `ideil-gui-metal` has the same Lean code as `ideil-gui` (its root is {api}`IdeilGui.MetalMain`).
   The link selects the C files: {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give
   the window, the keys, the mouse, the clipboard and the pointer on the native view, and the Metal
-  archive is the drawing backend. Thus {api}`IdeilGui.Raylib` and {api}`IdeilGui.Loop` do not
+  archive is the drawing backend. Thus {api}`IdeilGui.Native` and {api}`IdeilGui.Loop` do not
   change. The pace stays the kqueue timer, with the refresh rate from `NSScreen`. The GUI suites
   run on it with `IDEIL_GUI_EXE=metal` ({ref "arch-gui-testing"}[Testing the GUI]).
 
@@ -544,7 +544,7 @@ tag := "arch-gui-modules"
 
   The interface that a window implements, and the defaults of the editor font.
 
-: {api}`IdeilGui.Raylib`
+: {api}`IdeilGui.Native`
 
   The bindings to the native layer, the backend over them, and the driver of the real window for
   the scripted run.

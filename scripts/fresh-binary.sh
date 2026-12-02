@@ -6,7 +6,7 @@
 # A binary of the checkout's build (.lake/build/bin/<target>) is fresh when Lake's own trace says the
 # target needs no rebuild (`lake build --no-build <target>`, by content: a file only touched is not a
 # change); any other binary (a copy in a work folder, a bundle's Contents/MacOS/IDEiL) is fresh when
-# it has the content of one of the build's GUI binaries (ideil-gui, ideil-gui-product, ideil-gui-metal) that is itself
+# it has the content of one of the build's GUI binaries (ideil-gui, ideil-gui-product) that is itself
 # fresh: the same normalised sha256 (scripts/build-manifest.py normal: the bytes before the code
 # signature, the identity slot reset), so a byte-identical copy passes whatever its modification time
 # and a bundle's stamped and signed copy passes, while a copy of an older build is refused however new
@@ -52,14 +52,14 @@ verdict() {
   esac
   h="$(normal "$bin")"
   [ -n "$h" ] || { echo "$bin could not be read"; return 1; }
-  for t in ideil-gui ideil-gui-product ideil-gui-metal; do
+  for t in ideil-gui ideil-gui-product; do
     tb="$root/.lake/build/bin/$t"
     [ -f "$tb" ] && [ "$(normal "$tb")" = "$h" ] || continue
     lake_fresh "$t" && return 0
     echo "$bin is this checkout's $t, which is older than its sources (lake build $t would rebuild it)"
     return 1
   done
-  echo "$bin is not the content of this checkout's GUI build (ideil-gui, ideil-gui-product, ideil-gui-metal)"
+  echo "$bin is not the content of this checkout's GUI build (ideil-gui, ideil-gui-product)"
   return 1
 }
 

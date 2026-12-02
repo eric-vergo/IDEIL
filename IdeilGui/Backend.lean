@@ -17,7 +17,7 @@ keys, mouse events, menu choices and documents. These modules use the interface:
 * `IdeilGui.Render` changes a `Screen` (or the change from the last one) into calls on a
   `Backend`;
 * `IdeilGui.Loop` drives one frame after another;
-* `IdeilGui.Raylib` is the macOS window;
+* `IdeilGui.Native` is the macOS window;
 * `IdeilGui.Stub` records each call as a log line for the tests.
 
 The default of a field is what a backend without that feature does. Examples are no clipboard, no

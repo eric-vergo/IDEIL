@@ -525,7 +525,7 @@ for wv in check goals; do
   for _ in $(seq 1 1200); do
     if grep -q "$wmark" "$wlog" 2>/dev/null; then
       wgui="$(cat "$wW/gui.pid" 2>/dev/null)"  # the app's pid, recorded by gui-drive.sh
-      if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = "$IDEIL_GUI_TARGET" ]; then
+      if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = ideil-gui ]; then
         wkilled="$(wk_workers "$wgui")"; [ -n "$wkilled" ] && { kill -9 $wkilled 2>/dev/null; break; }
       fi
     fi
@@ -579,7 +579,7 @@ if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
 if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
   exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
 fi
-"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$IDEIL_GUI_TARGET" ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
 stamp="$(bash scripts/tree-stamp.sh key)"  # a pass is stamped for this tree state (mac-smoke reuses it)
 export GUI_DRIVE_NOBUILD=1
 [ "$fg" = 1 ] && export GUI_FOREGROUND=1
@@ -620,7 +620,7 @@ for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, lo
 for f in ${rewatched:-}; do echo "gui-smoke: retried hidden: $f (failed while watched, log $logs/$f.log.first; passed hidden)"; done
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
 # the scratch HOME the apps ran under (CFFIXED_USER_HOME: a product leak lands there) and the real one
-leakWeb="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/$IDEIL_GUI_TARGET" "$h/Library/Caches/$IDEIL_GUI_TARGET" -newer "$mkWeb" -type f 2>/dev/null; done | head -5)"
+leakWeb="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/ideil-gui" "$h/Library/Caches/ideil-gui" -newer "$mkWeb" -type f 2>/dev/null; done | head -5)"
 rm -f "$mkWeb"
 [ -z "$leakWeb" ] || { echo "$leakWeb"; echo "gui-smoke: FAIL (an isolated run wrote WebKit data under ~/Library)"; exit 1; }
 echo "gui-smoke: no WebKit data under ~/Library; app-flows: flow:expects/seconds$appflows"

@@ -9,7 +9,7 @@ import IdeilGui.Probe
 import IdeilGui.Stub
 import IdeilGui.WebTest
 import IdeilGui.NativeView
-import IdeilGui.Raylib
+import IdeilGui.Native
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -108,7 +108,7 @@ a message. `@text:` and `@chrome:` targets name the first cell or chrome label t
 While steps remain, the wrapper asks the loop for a frame on each tick. Thus the frames follow each
 other at the rate of the display. An `idle <ms>` step waits without a request. Thus the loop idles
 exactly as it does without a script, and idle CPU is measured in such a step or after the last one.
-The driver of the real window ({name}`IdeilGui.Raylib.driver`) saves the screenshots and does the
+The driver of the real window ({name}`IdeilGui.Native.driver`) saves the screenshots and does the
 resizes. It also writes the geometry and targets files that a test with real input reads.
 
 # Probes and Page Actions

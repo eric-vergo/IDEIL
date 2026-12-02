@@ -2,7 +2,7 @@
 # `holes`, scripts/gui-smoke.sh): the toast comes over the page (its box is a hole in the page's mask), a tab
 # switch hides the page, Esc clears the toast, the page is shown again. The hole must not stay: the
 # window under the page would show through as an empty dark box at the bottom right of the page. The shots
-# composite the page with its holes as the screen shows them (IdeilGui.Raylib `endFrame`); app-flows.sh checks that
+# composite the page with its holes as the screen shows them (IdeilGui.Native `endFrame`); app-flows.sh checks that
 # the toast's box in web_holes_after.png is the page's colour, not the window's. Fake blueprint project with
 # the Viewer fixture site, chrome on, Dark 2026 (the default theme).
 resize 1440 900 pt

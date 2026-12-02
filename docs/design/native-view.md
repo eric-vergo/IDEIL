@@ -138,7 +138,7 @@ under another name: Lake needs one root per executable) and the same C and Objec
 window and input files: `c/ideil_gui_nwin.m` and `c/ideil_gui_ninput.m` define the calls that
 `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c`, `c/ideil_gui_mbtn.c` and
 `c/ideil_gui_pointer.c` define over raylib and GLFW, and the Metal archive takes the raylib archive's
-place. So `IdeilGui.Raylib` and `IdeilGui.Loop` are unchanged and the choice is made at the link, not in
+place. So `IdeilGui.Native` and `IdeilGui.Loop` are unchanged and the choice is made at the link, not in
 Lean (a Lean module cannot be swapped per executable). The window opens with the Metal layer, a minimum
 of 640 × 420 points, centred, a backing store of one pixel a point under `IDEIL_GUI_SCALE=1`; the poll
 is `ideil_native_pump`; the keys are the queue's words (each with its own event's modifiers); the close
@@ -187,7 +187,7 @@ The goldens are the same bytes on both executables (`docs/measurements/metal-gol
 
 - **The switch.** The product links the native files and the Metal archive; raylib, GLFW,
   `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c`, `c/ideil_gui_mbtn.c`,
-  `c/ideil_gui_pointer.c` and the raylib backend go; `IdeilGui/Raylib.lean` is renamed; the PNG files
+  `c/ideil_gui_pointer.c` and the raylib backend go; `IdeilGui/Native.lean` is renamed; the PNG files
   are written by PILean's writer.
 - **Live resize on Metal.** The live frame is copied into the live layer's IOSurface
   (`docs/design/live-resize.md`) as on GL; `presentsWithTransaction` would present the drawable in the

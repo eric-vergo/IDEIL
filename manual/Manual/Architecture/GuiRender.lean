@@ -293,7 +293,7 @@ top-left of a block of the canvas. {name}`IdeilGui.Lower.snap` gives the nearest
 pixel with exact integer arithmetic, and a tie goes to the larger pixel at every position. Thus a
 move by whole pixels moves each edge by the same number of pixels. The device pixels for each
 point are the ratio of the canvas width to the window width. The start of the frame
-({name}`IdeilGui.Raylib.rlBegin`) gives this geometry. The other coordinates are 32-bit floats,
+({name}`IdeilGui.Native.rlBegin`) gives this geometry. The other coordinates are 32-bit floats,
 calculated in the same order as the C side calculated them before. Thus the golden images are the
 same to the pixel.
 

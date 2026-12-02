@@ -12,7 +12,7 @@ Where it lives: `c/ideil_gui_live.m` (the hook and the hand-off to the Lean thre
 `c/ideil_gui_idle.m` (the idle wait, which serves live frames too), `c/ideil_gui_titlebar.m` (the title
 row's press monitor), `c/ideil_r_raylib_sdf.c` (the render batch, `ideil_r_init`), `c/ideil_r_raylib_surf.c`
 (the live frame's copy into a surface; `c/ideil_r_metal_read.m` on Metal), `c/ideil_gui_runq.c` (the queue of cell
-runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Raylib.lean` (the
+runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Native.lean` (the
 backend's live hook), `Ideil/Term/Screen.lean` (`Screen.set`), and the instrument:
 `scripts/mac-drive.sh` (`edgedrag`), `tests/tools/wincap/` (the recorder), `tests/gui/flicker_run.sh`,
 `tests/gui/flicker_measure.py`, `tests/gui/flicker_check.sh`.

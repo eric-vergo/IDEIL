@@ -35,7 +35,7 @@ The root of the GUI's native build (`lake build ideil-gui-metal`). It is `IdeilG
 the test hooks installed first, as `IdeilGui/Main.lean`. The Lean code is the same; the executable
 links the window and input of the native view (`c/ideil_gui_nwin.m`, `c/ideil_gui_ninput.m`) and
 the Metal backend of `c/ideil_r.h` (`c/ideil_r_metal*`) in place of raylib's and GLFW's, behind the
-same calls of `IdeilGui.Raylib` (`docs/design/native-view.md`).
+same calls of `IdeilGui.Native` (`docs/design/native-view.md`).
 ```
 
 # Usage

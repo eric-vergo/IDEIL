@@ -582,7 +582,7 @@ it types 64 characters in one burst and presses F12 / Shift-F12.
 
 The GL framebuffer has no native views, so a scripted `shot` takes each shown web tab's page with
 `takeSnapshotWithConfiguration` after the frame and draws it into the PNG at the tab's rect
-(`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the page's mask was last
+(`IdeilGui.Native` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the page's mask was last
 given (an overlay's box: the window shows there, as on screen). The `mouse` steps do not click inside a
 page (they feed IDEiL's own events, not the page's); toolbar buttons, menus and tabs work, and the `web`
 steps below act in the page. `tests/gui/png_probe.py near` measures how much of a cell rect is near a

@@ -269,7 +269,7 @@ def classes : Array Class := #[
         nothing is read"⟩,
       ⟨`Ideil.Project.CodeSite, `Ideil.Project.CodeSite.withGenerationLock, .write,
         "an append open of IDEiL's own lock file"⟩,
-      ⟨`IdeilGui.Raylib, `IdeilGui.Raylib.backend, .test,
+      ⟨`IdeilGui.Native, `IdeilGui.Native.backend, .test,
         "a window shot the same process just wrote (test hook)"⟩,
       ⟨`IdeilGui.Probe, `IdeilGui.Probe.probe, .test,
         "the test build's probe of a file it names (test hook)"⟩,

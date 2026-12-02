@@ -39,17 +39,17 @@
 #                           generator's leantex package, with the package's License.txt and README
 #                           (Ideil.Project.SiteGenerator.mathFontsDir?); not with --no-generator;
 # Contents/Resources/       IDEiL.icns (ideil-art iconset, packed by iconutil), logo.png (the
-#                           Welcome page's mark, found by IdeilGui.Raylib.logoPath) and
+#                           Welcome page's mark, found by IdeilGui.Native.logoPath) and
 #                           file-icons.bin (the drawn file icons, IdeilGui.FileIconStore); all
 #                           drawn by PILean at build time (IdeilArt, lake targets ideil-art-logo
 #                           and ideil-art-icons);
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
-#                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
+#                           found by IdeilGui.Native.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
 #                           katex/ (vendor/katex: KaTeX 0.19.1's fonts, OFL 1.1, and KaTeX's
 #                           MIT licence, which also covers the KaTeX-derived layout LeAnTeX
 #                           compiles into the app; LeAnTeX draws the formulas in these fonts,
-#                           found by IdeilGui.Raylib.mathFontsDir);
+#                           found by IdeilGui.Native.mathFontsDir);
 #                           licenses/ (vendor/licenses: the licence texts of IDEiL and of every
 #                           third-party component the bundle contains, with its README index);
 #                           docs/html-multi (the IDEiL manual, manual/ built by

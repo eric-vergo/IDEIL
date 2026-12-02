@@ -22,7 +22,7 @@ import Manual.Api.IdeilGui.NativeView
 import Manual.Api.IdeilGui.Palette
 import Manual.Api.IdeilGui.Prim
 import Manual.Api.IdeilGui.Probe
-import Manual.Api.IdeilGui.Raylib
+import Manual.Api.IdeilGui.Native
 import Manual.Api.IdeilGui.Render
 import Manual.Api.IdeilGui.Script
 import Manual.Api.IdeilGui.Stub
@@ -64,7 +64,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Prim"}[`IdeilGui.Prim`] — The drawing primitives of a frame
 * {ref "api-IdeilGui.Probe"}[`IdeilGui.Probe`] — Scripted GUI assertions: what `expect` and `probe`
   read
-* {ref "api-IdeilGui.Raylib"}[`IdeilGui.Raylib`] — The raylib backend
+* {ref "api-IdeilGui.Native"}[`IdeilGui.Native`] — The raylib backend
 * {ref "api-IdeilGui.Render"}[`IdeilGui.Render`] — A screen as backend calls
 * {ref "api-IdeilGui.Script"}[`IdeilGui.Script`] — Scripted GUI runs
 * {ref "api-IdeilGui.Stub"}[`IdeilGui.Stub`] — The recording backend
@@ -108,7 +108,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 
 {include 1 Manual.Api.IdeilGui.Probe}
 
-{include 1 Manual.Api.IdeilGui.Raylib}
+{include 1 Manual.Api.IdeilGui.Native}
 
 {include 1 Manual.Api.IdeilGui.Render}
 

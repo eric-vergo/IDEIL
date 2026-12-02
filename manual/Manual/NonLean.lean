@@ -628,7 +628,7 @@ file := "GUI-shims-C"
 : `c/ideil_gui_icons.c` (code)
 
   The bundled Codicons font (`vendor/codicons`, CC BY 4.0) for the icons U+EA60-ECFF. Lean finds
-  the file (`IdeilGui.Raylib.codiconPath`), and this file gives it to CoreText as font 2. Lean
+  the file (`IdeilGui.Native.codiconPath`), and this file gives it to CoreText as font 2. Lean
   rasterizes and draws the icons as glyphs of its atlas (`IdeilGui.LowerText.iconPrims`).
 
   Why not Lean: C: CoreText is called through the C functions of `c/ideil_gui_ct.m`.

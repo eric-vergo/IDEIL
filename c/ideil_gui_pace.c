@@ -62,7 +62,7 @@ void ideil_gui_pace_wait(void) {
   g_next += iv;
   wait_until(g_next);
 }
-/* The frame loop's wake from Lean (any thread, IdeilGui.Raylib.rlWake): the idle wait (c/ideil_gui_idle.m)
+/* The frame loop's wake from Lean (any thread, IdeilGui.Native.rlWake): the idle wait (c/ideil_gui_idle.m)
  * returns at once, and the loop's next step polls and draws what changed. */
 LEAN_EXPORT lean_obj_res ideil_gui_wake_loop(lean_obj_arg w) {
   ideil_gui_wake();

@@ -73,7 +73,7 @@ the 16 ANSI colors.
 * `docs/design/pixel-chrome.md`: the 2x offscreen frame (`IDEIL_GUI_SCALE=2`).
 -/
 
-namespace IdeilGui.Raylib
+namespace IdeilGui.Native
 
 open Ideil.Term
 
@@ -825,4 +825,4 @@ def driver : IO Script.Driver := do
            flood := fun i n link => rlWvFlood i.toUInt32 n.toUInt32 link,
            stepBegins := Probe.bump }
 
-end IdeilGui.Raylib
+end IdeilGui.Native
