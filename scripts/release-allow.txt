@@ -112,8 +112,8 @@ tag tests/gui/proved-shots/* ^[Mm]\d{1,2}$
 tag docs/measurements/vscode-parity.md ^([Mm]\d{1,2}|c5)$
 # The text-renderer record names the parity metrics it re-measured (M4) and the one it could not run (M8).
 tag docs/measurements/text-renderer.md ^M[48]$
-# The drawing-interface record names the parity metric it re-measured (M4).
-tag docs/measurements/drawing-interface.md ^M4$
+# The drawing-interface record names the parity metrics it re-measured (M3, M4).
+tag docs/measurements/drawing-interface.md ^M[34]$
 tag docs/measurements/elaboration-parity.md ^M11$
 tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$
