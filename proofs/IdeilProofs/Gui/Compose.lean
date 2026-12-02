@@ -37,6 +37,7 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
 namespace IdeilProofs.Gui.Compose
 
 open IdeilGui.Compose Ideil.Term
+open IdeilGui.Keys (charBit altBit ctrlBit shiftBit cmdBit ofKeyCode)
 open IdeilProofs.Gui.Keys (keyWord charWord)
 
 /-- The words of one composition as `c/ideil_native_mark.m` packs them: the header with the count of
@@ -105,7 +106,8 @@ is the grave key (96) with Alt, the terminal toggle, which `decode_keyWord` then
 theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bool)
     (h : ¬(code = 96 ∧ alt = true)) :
     IdeilGui.Compose.decode #[keyWord code shift ctrl alt super, takenWord] = #[] := by
-  have hN := IdeilProofs.Gui.Keys.keyWord_toNat code hc shift ctrl alt super
+  have hN : (keyWord code shift ctrl alt super).toNat = _ :=
+    IdeilProofs.Support.key_toNat code hc shift ctrl alt super
   have h1 := Bool.toNat_le (ctrl || super)
   have h2 := Bool.toNat_le shift
   have h3 := Bool.toNat_le alt
@@ -164,6 +166,49 @@ theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
   rw [scan_plain ws.toList (by simpa using hw)]
   simp
 
+/-- Backspace key words, then a character word: the Backspace keys, then the character's events.
+-/
+private theorem decodeEvents_erased (k : Nat) (c : UInt32)
+    (hc : c &&& charBit ≠ 0) :
+    IdeilGui.Keys.decodeEvents ((Array.replicate k (259 : UInt32)).push c) =
+      Array.replicate k (Event.key .backspace {}) ++ IdeilGui.Keys.decodeEvents #[c] := by
+  have hag : ((Array.replicate k (259 : UInt32)).push c).any
+      (fun e => e &&& charBit == 0 && e &&& 65535 == 96 && e &&& altBit != 0) = false := by
+    simp only [Array.any_push, Array.any_replicate]
+    simp [hc]
+  have hag1 : (#[c]).any
+      (fun e => e &&& charBit == 0 && e &&& 65535 == 96 && e &&& altBit != 0) = false := by
+    simp [hc]
+  unfold IdeilGui.Keys.decodeEvents
+  simp only [hag, hag1, Bool.false_and, Bool.false_eq_true, ite_false, Array.forIn_eq_foldlM,
+    Array.foldlM_push]
+  generalize hF : (fun (b : ForInStep (Array Event)) (a : UInt32) => _) = F
+  have hrep : ∀ (n : Nat) (b : Array Event), Array.foldlM (m := Id) F (ForInStep.yield b)
+      (Array.replicate n 259) =
+        ForInStep.yield (b ++ Array.replicate n (Event.key .backspace {})) := by
+    intro n
+    induction n with
+    | zero => intro b; simp [pure]
+    | succ n ih =>
+      intro b
+      rw [Array.replicate_succ, Array.foldlM_push, ih, ← hF]
+      simp only [bind, pure]
+      have e1 : ((259 : UInt32) &&& charBit != 0) = false := by decide
+      have e2 : ((259 : UInt32) &&& ctrlBit != 0) = false := by decide
+      have e3 : ((259 : UInt32) &&& altBit != 0) = false := by decide
+      have e4 : ((259 : UInt32) &&& shiftBit != 0) = false := by decide
+      have e5 : ((259 : UInt32) &&& cmdBit != 0) = false := by decide
+      simp only [e1, e2, e3, e4, e5, Bool.false_eq_true, ite_false]
+      simp [ofKeyCode, Array.replicate_succ]
+  simp only [hrep]
+  have h1 := hrep 0 #[]
+  simp only [Array.replicate_zero, Array.append_empty] at h1
+  rw [show (#[c] : Array UInt32) = (#[] : Array UInt32).push c from rfl, Array.foldlM_push, h1]
+  subst hF
+  have hc' : (c &&& charBit != 0) = true := by simpa using hc
+  simp only [Array.empty_append, bind, pure, hc', ite_true]
+  split <;> rfl
+
 /-- Take an erase word for `k` < 2¹⁶ code points, and after it a character word without Ctrl, Alt
 or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes it). The two words decode to `k` Backspace
 keys, then the events that `Keys.decodeEvents` gives for the character word alone. -/
@@ -171,7 +216,45 @@ theorem decode_replace (k : Nat) (hk : k < 2 ^ 16) (cp : Nat) (hc : cp < 2 ^ 21)
     IdeilGui.Compose.decode #[eraseWord k, charWord cp shift false false false] =
       Array.replicate k (Event.key .backspace {}) ++
         IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
-  sorry
+  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
+    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
+      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
+      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
+    omega
+  have hC : (charWord cp shift false false false).toNat = cp + 2 ^ 30 + 2 ^ 25 * shift.toNat := by
+    refine (IdeilProofs.Support.char_toNat cp hc shift false false false).trans ?_
+    simp
+  have hs := Bool.toNat_le shift
+  have e1 : (eraseWord k &&& msgBit == 0) = false := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
+    simpa using this
+  have e2 : (eraseWord k == takenWord) = false := by
+    rw [beq_eq_false_iff_ne]
+    intro h
+    have := congrArg UInt32.toNat h
+    rw [hE] at this
+    simp [takenWord] at this
+    omega
+  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
+    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
+  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
+    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have c1 : (charWord cp shift false false false &&& msgBit == 0) = true := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl false (by rw [hC, Bool.toNat_false]; omega)
+    simpa using this
+  have c2 : charWord cp shift false false false &&& IdeilGui.Keys.charBit ≠ 0 := by
+    have := IdeilProofs.Support.bit_eq _ IdeilGui.Keys.charBit 30 rfl true
+      (by rw [hC, Bool.toNat_true]; omega)
+    simpa using this
+  simp only [IdeilGui.Compose.decode]
+  rw [scan]
+  simp only [e1, e2, e3, e4, Bool.false_eq_true, ite_false, ite_true]
+  rw [scan, scan]
+  simp only [c1, ite_true, Array.empty_append, Option.map_none, Option.toArray_none,
+    Array.append_empty]
+  exact decodeEvents_erased k _ c2
 
 -- The statements are not vacuous: a composition of two code points with its second selected,
 -- Return taken by the input method, and an `e` replaced by `é` (evaluated), and a key word and a

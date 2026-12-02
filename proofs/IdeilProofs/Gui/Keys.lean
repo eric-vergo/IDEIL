@@ -54,38 +54,18 @@ bits of its event. -/
 def charWord (cp : Nat) (shift ctrl alt super : Bool) : UInt32 :=
   (cp.toUInt32 ||| (1 : UInt32) <<< 30) ||| modWord shift ctrl alt super
 
-/-- The modifier bits as a number. -/
-private theorem modWord_toNat (s c a u : Bool) :
-    (modWord s c a u).toNat =
-      2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat := by
-  cases s <;> cases c <;> cases a <;> cases u <;> decide
-
-/-- A key word as a number: the code, then the modifier bits. -/
-theorem keyWord_toNat (code : Nat) (hc : code < 65536) (s c a u : Bool) :
+/-- A key word as a number: the code, then the modifier bits (`IdeilProofs.Support.key_toNat`). -/
+private theorem keyWord_toNat (code : Nat) (hc : code < 65536) (s c a u : Bool) :
     (keyWord code s c a u).toNat =
-      code + 2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat := by
-  have h1 := Bool.toNat_le (c || u)
-  have h2 := Bool.toNat_le s
-  have h3 := Bool.toNat_le a
-  have h4 := Bool.toNat_le u
-  rw [keyWord, UInt32.toNat_or, modWord_toNat, Nat.toUInt32, UInt32.toNat_ofNat',
-    Nat.mod_eq_of_lt (by omega), or_eq_add (n := 24) (by omega) (by omega)]
-  omega
+      code + 2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat :=
+  key_toNat code hc s c a u
 
-/-- A character word as a number: the code point, bit 30, then the modifier bits. -/
+/-- A character word as a number: the code point, bit 30, then the modifier bits
+(`IdeilProofs.Support.char_toNat`). -/
 private theorem charWord_toNat (cp : Nat) (hc : cp < 2 ^ 21) (s c a u : Bool) :
     (charWord cp s c a u).toNat = cp + 2 ^ 30 +
-      (2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat) := by
-  have h1 := Bool.toNat_le (c || u)
-  have h2 := Bool.toNat_le s
-  have h3 := Bool.toNat_le a
-  have h4 := Bool.toNat_le u
-  rw [charWord, UInt32.toNat_or, UInt32.toNat_or, modWord_toNat, Nat.toUInt32,
-    UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega), show ((1 : UInt32) <<< 30).toNat = 2 ^ 30
-      from rfl, Nat.or_assoc, Nat.or_comm (2 ^ 30),
-    or_eq_add (y := 2 ^ 30) (n := 30) (by omega) (by omega),
-    or_eq_add (x := cp) (n := 21) (by omega) (by omega)]
-  omega
+      (2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat) :=
+  char_toNat cp hc s c a u
 
 /-- The modifier and kind bits `decodeEvents` reads, of a word whose number has them at their
 places above bit 21. -/
