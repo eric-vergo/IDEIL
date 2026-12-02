@@ -195,10 +195,17 @@ The appearance of the window follows the theme. Thus a light theme gets a light 
 tag := "arch-gui-render-native"
 %%%
 
-The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r.h`. Only its
-backend calls the drawing functions of raylib, rlgl, GL or CGL. The backend is
-{file}`c/ideil_r_raylib.c`, {file}`c/ideil_r_raylib_tex.c`, {file}`c/ideil_r_raylib_sdf.c` and
-{file}`c/ideil_r_raylib_surf.c`, linked as one archive. The interface has these primitives:
+The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r.h`. Only a
+backend calls the drawing functions. There are two backends, each linked as one archive:
+
+* raylib and rlgl: {file}`c/ideil_r_raylib.c`, {file}`c/ideil_r_raylib_tex.c`,
+  {file}`c/ideil_r_raylib_sdf.c` and {file}`c/ideil_r_raylib_surf.c`, in `ideil-gui` and the product.
+* Metal: {file}`c/ideil_r_metal.m`, {file}`c/ideil_r_metal_enc.m`, {file}`c/ideil_r_metal_read.m`,
+  {file}`c/ideil_r_metal_tex.m`, {file}`c/ideil_r_metal_rec.c`, {file}`c/ideil_r_metal_prim.c` and
+  {file}`c/ideil_r_metal_msl.c`, in `ideil-gui-metal`.
+
+Both backends write PNG files with {file}`c/ideil_r_raylib_png.c`. The interface has these
+primitives:
 
 * a quad: a rectangle of a texture drawn into a rectangle, with a tint
 * a filled rectangle, and a line of a given width
@@ -214,9 +221,15 @@ The header states the rules that each backend must keep:
 
 * All calls are on the main thread, except the images in memory.
 * Coordinates are in the units of the current target, from its top-left corner.
-* Colors are `0xRRGGBBAA` with straight alpha. A draw blends all four channels.
+* Colors are `0xRRGGBBAA` with straight alpha. A draw blends all four channels, on the encoded
+  values. The window is opaque.
+* Quads, rectangles and lines have no anti-aliasing. The centers of the pixels and of the texels
+  decide the result.
 * Draws are queued in the order of the calls. A readback sees only what was flushed.
-* The backend owns each texture until it is freed. A free does not wait for queued draws.
+* The backend owns each texture until it is freed. The caller flushes before a free, and the
+  backend keeps the texture until the GPU does not use it.
+* A texture or a target that the backend cannot make is `NULL`. A decoder does not decode an image
+  that has more than 2^26 pixels.
 * A clip is the intersection with the clip below it. The stack keeps eight clips.
 * The clip stack is one for all targets. It is empty at each change of target and at the start of
   a frame.
@@ -234,8 +247,18 @@ chrome does.
 The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a drawing function by an
 object outside the backend. A plant in the object that draws the frame's primitives must be
 refused. The same
-plant in the object of the backend must not be refused. The interface is the seam of a port of the
-GUI: a second backend implements the header, and the other files do not change.
+plant in the object of the backend must not be refused.
+
+The Metal backend records each call as vertices in one array: the same vertices that the raylib
+backend makes for the call. It groups them in draws (one texture, one sampler, one scissor) and in
+passes (one target). The flush copies the array into one vertex buffer and encodes all passes in one
+command buffer. One fragment shader draws all primitives. It is the GLSL of the raylib backend,
+written in the Metal Shading Language, and IDEiL compiles it when the backend starts. The window's
+frame goes into a texture, and the present copies that texture into the drawable of the layer. The
+layer is tagged sRGB, thus macOS matches the theme's colors to the display. For each golden image,
+the two backends give the same bytes. The design note {file}`docs/design/native-view.md` and the
+records {file}`docs/measurements/metal-goldens.md` and {file}`docs/measurements/metal-colour.md`
+have the details.
 
 # The Frame as Primitives
 %%%
@@ -347,7 +370,8 @@ points for each frame. A paste typed by a tool, or a fast typist during a slow f
 The raylib library keeps one state for each mouse button in each frame. A press and its release in
 one frame, a trackpad tap, are two edges.
 
-Thus the native side hooks the callbacks of GLFW directly. It keeps each key press and character in
+Thus the native side hooks the callbacks of GLFW directly (in `ideil-gui-metal`, the native view
+packs the same words from the events of AppKit). It keeps each key press and character in
 one ring buffer, in the order in which they came. Thus IDEiL never changes the order of a key and
 the characters around it. The Lean side reads the ring one time each frame as words
 ({name}`IdeilGui.Keys.decodeEvents`). A character event holds its code point. A key event holds the
