@@ -42,7 +42,8 @@ def classify (c : Char) : Option (Char × Char × Bool) :=
   pairs.findSome? fun (o, cl) =>
     if c == o then some (o, cl, true) else if c == cl then some (o, cl, false) else none
 
-/-- The lexer kinds whose brackets do not count. -/
+/-- True if the brackets of a token of this lexer kind do not count: comments, doc comments,
+strings and characters. -/
 def inert : Lex.Kind → Bool
   | .comment | .docComment | .string | .char => true
   | _ => false

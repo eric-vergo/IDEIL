@@ -129,9 +129,9 @@ def step (p : Pending) (text : String) (k : Key) : Outcome :=
 def textOf (b : Buffer) (p : Pending) : String :=
   String.ofList (((b.getLine p.start.line).toList.drop (p.start.col + 1)).take (p.len - 1))
 
-/-- The pending state still agrees with the buffer. That is, there is a `\` at `start`, and the
-cursor is at the end of the pending range. The caller drops the pending state when this check fails
-(for example, after an edit that the engine made). -/
+/-- True if the pending state `p` still agrees with the buffer `b`. That is, there is a `\` at
+`start`, and the cursor is at the end of the pending range. The caller drops the pending state when
+this check fails (for example, after an edit that the engine made). -/
 def Pending.valid (b : Buffer) (p : Pending) : Bool :=
   let line := b.getLine p.start.line
   p.len ≥ 1 && line.toList[p.start.col]? == some '\\' && p.start.col + p.len ≤ line.length &&

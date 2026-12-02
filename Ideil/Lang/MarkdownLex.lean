@@ -72,7 +72,7 @@ structure Tok where
   inl : Inline
 deriving Inhabited
 
-/-- CommonMark autolink text: `scheme:rest` (a scheme of 2+ letters, digits, `+.-`,
+/-- True if `t` is CommonMark autolink text: `scheme:rest` (a scheme of 2+ letters, digits, `+.-`,
 no spaces or `<`) or an e-mail address `a@b.c`. -/
 def isAutolink (t : String) : Bool :=
   let cs := t.toList

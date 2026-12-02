@@ -90,9 +90,9 @@ These functions are copied from the Lean 4.36.0 toolchain, `src/lean/Init/Meta/D
 (`Lean.isLetterLike`, `Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`,
 `Lean.isIdRest`). Thus, this module does not use the parser definitions of the `Lean` namespace. -/
 
-/-- The `isLetterLike` of Lean. It is true for Greek (but not `λ`, `Π`, `Σ`), Coptic, polytonic
-Greek and letter-like symbols. It is also true for script and double-struck letters, and the Latin-1
-and Latin Extended-A letters. -/
+/-- True if `c` is letter-like, as the `isLetterLike` of Lean says. It is true for Greek (but not
+`λ`, `Π`, `Σ`), Coptic, polytonic Greek and letter-like symbols. It is also true for script and
+double-struck letters, and the Latin-1 and Latin Extended-A letters. -/
 def isLetterLike (c : Char) : Bool :=
   -- Lower greek, but lambda
   (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||
@@ -111,11 +111,12 @@ def isLetterLike (c : Char) : Bool :=
   -- Latin Extended-A
   (0x0100 ≤ c.val && c.val ≤ 0x017f)
 
-/-- A subscript digit `₀`–`₉`. -/
+/-- True if `c` is a subscript digit `₀`–`₉`. -/
 @[inline] def isNumericSubscript (c : Char) : Bool :=
   0x2080 ≤ c.val && c.val ≤ 0x2089
 
-/-- A subscript digit or one of the subscript letters Lean accepts in identifiers. -/
+/-- True if `c` is a subscript digit or one of the subscript letters Lean accepts in identifiers.
+-/
 def isSubScriptAlnum (c : Char) : Bool :=
   isNumericSubscript c ||
   (0x2090 ≤ c.val && c.val ≤ 0x209c) ||

@@ -308,7 +308,7 @@ private def closesFence (cs : Array Char) (from_ : Nat) (f : Char × Nat) : Bool
   let k := runLen cs i f.1
   k ≥ f.2 && skipWs cs (i + k) == cs.size
 
-/-- The `#doc (…) "…" =>` line that starts Verso text. -/
+/-- True if `line` is the `#doc (…) "…" =>` line that starts Verso text. -/
 def isDocLine (line : String) : Bool :=
   let t := line.trimAscii.toString
   t.startsWith "#doc" && t.endsWith "=>"

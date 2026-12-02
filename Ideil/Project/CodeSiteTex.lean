@@ -336,7 +336,7 @@ def nodes (text : String) (extra : Array String := #[]) : Array Node := Id.run d
 
 /-! ### Macros -/
 
-/-- A `\def` parameter text: `#1#2…` only. -/
+/-- True if `p` is a `\def` parameter text: `#1#2…` only. -/
 def paramsOk (p : String) : Bool :=
   let cs := p.toList.toArray
   cs.size % 2 == 0 && (List.range (cs.size / 2)).all fun k =>

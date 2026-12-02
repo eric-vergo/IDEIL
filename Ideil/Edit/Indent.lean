@@ -27,7 +27,7 @@ open Ideil.Core.Text (spaces leadingSpaces)
 /-- The tokens after which the next line gets one more unit of indent. -/
 def openers : List String := ["by", ":=", "where", "do", "=>", "then", "else", "(", "[", "{", "⟨"]
 
-/-- A character that can continue an identifier (so `standby` does not end with `by`). -/
+/-- True if `c` can continue an identifier (so `standby` does not end with `by`). -/
 def identChar (c : Char) : Bool := Buffer.isWordChar c || c == '.'
 
 /-- True if one of these conditions is true:
@@ -51,7 +51,7 @@ def sliceOpensBlock (l : String.Slice) : Bool :=
     let isWord := match o.toList.head? with | some c => c.isAlpha | none => false
     t.endsWith o && (!isWord || !(t.dropEnd o.length).endsWith identChar)
 
-/-- `sliceOpensBlock` on the whole of `l`. -/
+/-- True if `sliceOpensBlock` holds for the whole of `l`. -/
 def opensBlock (l : String) : Bool := sliceOpensBlock l.toSlice
 
 /-- The indent of a new line that is split from `line` after its part `left`. It is the indent of

@@ -86,7 +86,7 @@ def sideSites : Array SideSite := #[
   { slot := .tabActiveBg, ch := .bg, test := .luma,
     site := "IdeilGui.Loop: following the macOS appearance (outside any scene)" }]
 
-/-- What the test of a site answers for color `c`. -/
+/-- True if the test of the site `s` reads the color `c` as light. -/
 def SideSite.answer (s : SideSite) (c : Color) : Bool :=
   match c with
   | .rgb r g b => s.test.light r.toNat g.toNat b.toNat

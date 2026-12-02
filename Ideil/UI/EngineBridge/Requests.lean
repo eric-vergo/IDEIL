@@ -90,7 +90,8 @@ def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)
 
-/-- A definition target opens read-only (no engine, no recovery copy, no edits) in these cases:
+/-- True if the definition target `p` opens read-only (no engine, no recovery copy, no edits). This
+occurs in these cases:
 
 * it is outside the workspace root `root`;
 * it is below a `.lake` directory in the root (Lake dependencies such as Mathlib in

@@ -176,7 +176,7 @@ structure State where
   /-- The build products the last import read, listed at the first `Embedded.inputs` after it. -/
   inputsBase : IO.Ref (Option InputsBase)
 
-/-- Inclusive containment of a position in a range (messages and declarations). -/
+/-- True if the range `r` contains the position `p`, ends included (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=
   compare r.start p != .gt && compare p r.stop != .gt
 
@@ -210,7 +210,7 @@ def mkRequestContext (d : DocState) : IO (RequestContext × RequestCancellationT
 def cancelInflight (st : State) : IO Unit := do
   for (_, tk) in (← st.inflight.get).tokens do tk.cancelByEdit
 
-/-- Errors that are expected outcomes of cancellation, not engine failures. -/
+/-- True if the error `e` is an expected outcome of cancellation, not an engine failure. -/
 def isCancellation (e : RequestError) : Bool :=
   e.code == .requestCancelled || e.code == .contentModified
 

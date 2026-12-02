@@ -331,8 +331,8 @@ private def utf8Len (b : UInt8) : Nat :=
 /-- True if `b` ends a string control sequence by itself: BEL, CAN or SUB. -/
 def endsString (b : UInt8) : Bool := b == 0x07 || b == 0x18 || b == 0x1a
 
-/-- The second byte of a string control sequence's introducer (after `ESC`): `]` (OSC), `P`
-(DCS), `X` (SOS), `^` (PM) or `_` (APC). -/
+/-- True if `b` is the second byte of a string control sequence's introducer (after `ESC`): `]`
+(OSC), `P` (DCS), `X` (SOS), `^` (PM) or `_` (APC). -/
 def isStringIntro (b : UInt8) : Bool :=
   b == 0x5d || b == 0x50 || b == 0x58 || b == 0x5e || b == 0x5f
 

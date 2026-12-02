@@ -251,10 +251,10 @@ def entry? (line : String) : Option String :=
 def parse (text : String) : Array String :=
   ((text.splitOn "\n").filterMap entry?).toArray
 
-/-- Record `e` covers the canonical path `p`: `p` is `e`, or is below it. -/
+/-- True if the record `e` covers the canonical path `p`: `p` is `e`, or is below it. -/
 def coversOne (e p : String) : Bool := p == e || p.startsWith (e ++ "/")
 
-/-- Some record covers the canonical path `p`. -/
+/-- True if some record of `entries` covers the canonical path `p`. -/
 def covers (entries : Array String) (p : String) : Bool := entries.any (coversOne · p)
 
 /-- The trust of canonical path `p` under `mode` with records `entries`. -/
@@ -270,8 +270,8 @@ def lineOf (p : String) : String :=
   let q := dropSlashes p
   if q.isEmpty then "/" else q
 
-/-- Path `p` can be recorded so that its line reads back as exactly its record. These conditions
-must be true:
+/-- True if the path `p` can be recorded so that its line reads back as exactly its record. These
+conditions must be true:
 
 * it is absolute;
 * it has no control character (C0, DEL or C1), because a line break will make two records of it;
@@ -295,10 +295,10 @@ def add (text p : String) : String :=
     let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
     base ++ line ++ "\n"
 
-/-- A record of a remembered **Stay restricted** (the same lines, read by `parse`) is exactly the
-canonical path `p`. Unlike `covers`, a record never reaches the paths below it. A folder remembered
-as restricted says nothing about the folders inside it, and nothing about trust (`decide` never
-reads these records). -/
+/-- True if a record of a remembered **Stay restricted** in `entries` (the same lines, read by
+`parse`) is exactly the canonical path `p`. Unlike `covers`, a record never reaches the paths below
+it. A folder remembered as restricted says nothing about the folders inside it, and nothing about
+trust (`decide` never reads these records). -/
 def remembers (entries : Array String) (p : String) : Bool := entries.contains (dropSlashes p)
 
 /-- The text of the file without the record lines that are exactly `p`. Other lines stay. -/

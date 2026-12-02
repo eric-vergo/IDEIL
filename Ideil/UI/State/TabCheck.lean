@@ -254,8 +254,8 @@ end TabCheck
 
 namespace State
 
-/-- Tabs show the check state of their file (`TabCheck`): this is true when the status bar is
-hidden. -/
+/-- True if tabs show the check state of their file (`TabCheck`). This is so when the status bar
+is hidden. -/
 def tabChecksShown (s : State) : Bool := !s.prefs.statusBar
 
 /-- Error and warning counts of diagnostics `ds`. -/

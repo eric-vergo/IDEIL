@@ -21,8 +21,8 @@ export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 /-- True if `c` can start an identifier in the non-Lean scanners: it is an ASCII letter or `_`. -/
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
-/-- ASCII identifier characters (letters, digits, `_`). This is the rule of the non-Lean scanners.
-The Lean rule is `Lex.isIdRest` (see `Ideil/Core/Ident.lean`). -/
+/-- True if `c` is an ASCII identifier character (letter, digit, `_`). This is the rule of the
+non-Lean scanners. The Lean rule is `Lex.isIdRest` (see `Ideil/Core/Ident.lean`). -/
 @[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 
 /-- First column `≥ i` where `pat` occurs. -/

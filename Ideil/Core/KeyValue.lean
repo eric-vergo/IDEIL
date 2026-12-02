@@ -36,7 +36,8 @@ def parseBool? : String → Option Bool
 def dropBom (ls : Array String) : Array String :=
   ls.modify 0 fun l => if l.startsWith "﻿" then (l.drop 1).toString else l
 
-/-- A line that carries no setting: blank, or a `#` comment (`l` already trimmed). -/
+/-- True if the line `l` carries no setting: it is blank, or a `#` comment (`l` already trimmed).
+-/
 def isSkipped (l : String) : Bool := l.isEmpty || l.startsWith "#"
 
 /-- `key = value`, with both parts trimmed. If `eqInValue` is true (the default), the line is split

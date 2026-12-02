@@ -91,7 +91,8 @@ def commentPrefix : Lang → Option String
   | .toml | .yaml | .shell | .python => some "#"
   | _ => none
 
-/-- The project files of Lake. When you save one of them, the search path of the engine changes. -/
+/-- True if `p` is a project file of Lake (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`,
+`lean-toolchain`). When you save one of them, the search path of the engine changes. -/
 def isProjectConfig (p : System.FilePath) : Bool :=
   #["lakefile.lean", "lakefile.toml", "lake-manifest.json", "lean-toolchain"].contains (baseName p)
 

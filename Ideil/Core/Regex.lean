@@ -56,10 +56,10 @@ namespace Ideil.Core
 does not depend on the locale). A character without a fold is returned unchanged. -/
 def foldCase (c : Char) : Char := CaseFold.simpleFold c
 
-/-- A capital as smart case counts it. That is a character that `foldCase` changes and that is not a
-lowercase letter. `CaseFold.foldsLowercase` holds the lowercase letters that the fold changes.
-Examples are final sigma `ς`, long s `ſ`, the Greek symbol variants `ϐ`, `ϑ`, `ϕ`, … and the small
-Cherokee letters. They fold to a different lowercase letter or to a capital.
+/-- True if `c` is a capital as smart case counts it. That is a character that `foldCase` changes
+and that is not a lowercase letter. `CaseFold.foldsLowercase` holds the lowercase letters that the
+fold changes. Examples are final sigma `ς`, long s `ſ`, the Greek symbol variants `ϐ`, `ϑ`, `ϕ`, …
+and the small Cherokee letters. They fold to a different lowercase letter or to a capital.
 
 Thus, a query of lowercase letters is always case-insensitive, as the smart case of ripgrep does
 (Find in Files of VS Code). A character without a fold (the mathematical alphabets `𝔸`, `ℝ`, `İ`,
@@ -182,17 +182,17 @@ def stepBudget : Nat := 2000000
 
 /-! ## Character tests -/
 
-/-- `\w`. -/
+/-- True if `c` matches `\w`. -/
 def isWord (c : Char) : Bool := c.isAlphanum || c == '_'
 
-/-- `\s`: JavaScript's white space. -/
+/-- True if `c` matches `\s`: JavaScript's white space. -/
 def isSpace (c : Char) : Bool :=
   c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0B' || c == '\x0C' ||
   c.val == 0xA0 || c.val == 0x1680 || (c.val ≥ 0x2000 && c.val ≤ 0x200A) || c.val == 0x2028 ||
   c.val == 0x2029 || c.val == 0x202F || c.val == 0x205F || c.val == 0x3000 || c.val == 0xFEFF
 
-/-- Whole word, left edge at column `i` of `cs`. This is the start of the line, a character before
-it that is not an identifier character, or a match that starts with one. -/
+/-- True if column `i` of `cs` is the left edge of a whole word. That is the start of the line, a
+character before it that is not an identifier character, or a match that starts with one. -/
 def wordEdgeL (cs : Array Char) (i : Nat) : Bool :=
   i == 0 || !isIdentChar (cs[i - 1]!) || !(cs[i]?.any isIdentChar)
 

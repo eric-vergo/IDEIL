@@ -46,7 +46,8 @@ open Ideil.Core Ideil.Term
 
 /-! ## The terminal panel's shell -/
 
-/-- Variables that the child must not inherit: the identity of the host terminal, and `hooks`. These
+/-- True if the child must not inherit the variable `k`: the identity of the host terminal, and
+`hooks`. These
 are the hook variables of the test build (`Ideil.Rt.TestHooks.names`), none in the product. -/
 def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||

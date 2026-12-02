@@ -54,7 +54,7 @@ def depthWithin (b : ByteArray) (limit : Nat := maxDepth) : Bool := Id.run do
     else if c == 93 || c == 125 then depth := depth - 1  -- `]`, `}` (at least 0)
   return true
 
-/-- `depthWithin` of the text `s`. -/
+/-- True if `depthWithin` accepts the text `s`. -/
 def textWithin (s : String) (limit : Nat := maxDepth) : Bool := depthWithin s.toUTF8 limit
 
 /-- The one message for a JSON text refused by `depthWithin`. -/

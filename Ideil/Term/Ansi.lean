@@ -71,9 +71,9 @@ structure Caps where
 deriving Repr, BEq, Inhabited
 
 namespace Caps
-/-- 24-bit color. -/
+/-- True if the terminal shows 24-bit color. -/
 def full (c : Caps) : Bool := c.truecolor || c.colors == 24
-/-- At least the xterm 256 palette. -/
+/-- True if the terminal shows at least the xterm 256 palette. -/
 def has256 (c : Caps) : Bool := c.full || c.colors ≥ 256
 /-- A terminal with the xterm 256 palette but no 24-bit color. -/
 def c256 : Caps := { truecolor := false, colors := 256 }

@@ -320,7 +320,7 @@ def codeSiteAfterTrust (s : State) : State × Array Cmd :=
   | some o => (s.withCode { s.codeSite with afterTrust? := none }).openCodeSite o
   | none => (s, #[])
 
-/-- The commands `cmds` of the reducer save one of these files of the project at `root`:
+/-- True if the commands `cmds` of the reducer save one of these files of the project at `root`:
 
 * a file that is not a Lean file (a Lean edit counts after it is built), for example a leanblueprint
   TeX file or a README;

@@ -291,7 +291,7 @@ def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.
 def prevTab (s : State) : State × Array Cmd :=
   s.switchTab ((s.active + s.docs.size - 1) % s.docs.size)
 
-/-- `Document.load` did not decode the file as UTF-8. -/
+/-- True if `Document.load` did not decode the file as UTF-8. -/
 def isBinaryLoad (d : Document) : Bool := d.loadError == some "not valid UTF-8 text"
 
 /-- The status message for a file that is not UTF-8 text, and thus does not open (`isBinaryLoad`).
@@ -588,8 +588,8 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
 def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
   s.modifyDoc fun d => { d with abbrev? := p }
 
-/-- With the math preview on, `typed` inserted at `p` goes inside a formula. `s` has the text before
-the key. A backslash typed there is TeX, not an abbreviation.
+/-- True if the math preview is on and `typed`, inserted at `p`, goes inside a formula. `s` has the
+text before the key. A backslash typed there is TeX, not an abbreviation.
 
 A formula (`MathScan.inMathAt`) is a span of the line, or an opener of any delimiter that is not yet
 closed. This includes the inner lines of an open display block. Formulas are found in comments,
@@ -611,7 +611,7 @@ def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
   Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col
     typed
 
-/-- The backslash typed at `p` is TeX (`texAt`). -/
+/-- True if the backslash typed at `p` is TeX (`texAt`). -/
 def typingTex (s : State) (p : Pos) : Bool := s.texAt p
 
 /-- A key with no pending abbreviation is handled normally. A typed `\` then starts an abbreviation.
@@ -698,8 +698,8 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
     else s.placeCursorOn line col frac
   | none => s.placeCursorOn (min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)) col frac
 
-/-- Screen cell (`col`, `row`) of the text area is on the `Show more` marker of a line that the
-editor cuts (`LineMap.onMark`). -/
+/-- True if the screen cell (`col`, `row`) of the text area is on the `Show more` marker of a line
+that the editor cuts (`LineMap.onMark`). -/
 def onLongLineMark (s : State) (col row : Nat) : Bool :=
   let t := (layout s).text
   match (s.viewRows (t.h + 2)).rowAt (row - min row t.y) with

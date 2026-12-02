@@ -205,10 +205,10 @@ def generate():
 /-- The number of characters that the folding changes. -/
 def mappingCount : Nat := %d
 
-/-- The fold changes `c` although `c` is a lowercase letter. These letters have the `Lowercase`
-property of Unicode. Examples are `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ` and the small
-Cherokee letters. The function does a linear scan of some ranges, without allocation. ASCII takes a
-fast path. -/
+/-- True if the fold changes `c` although `c` is a lowercase letter. These letters have the
+`Lowercase` property of Unicode. Examples are `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ` and the
+small Cherokee letters. The function does a linear scan of some ranges, without allocation. ASCII
+takes a fast path. -/
 def foldsLowercase (c : Char) : Bool := Id.run do
   let v := c.val.toNat
   if v < 0x80 then return false
@@ -253,8 +253,8 @@ private def invStart (t : Nat) (lo hi : Nat) : Nat → Nat
       let mid := (lo + hi) / 2
       if invTarget[mid]! < t then invStart t (mid + 1) hi fuel else invStart t lo mid fuel
 
-/-- `p` holds for `c`, or for a character with the same fold as `c` (the fold itself included).
-The function does not allocate. It is for a case-insensitive character class: `c` is in the class
+/-- True if `p` holds for `c`, or for a character with the same fold as `c` (the fold itself
+included). The function does not allocate. It is for a case-insensitive character class: `c` is in the class
 when one of its case variants is in it. -/
 def anyCaseVariant (p : Char → Bool) (c : Char) : Bool :=
   let f := simpleFold c

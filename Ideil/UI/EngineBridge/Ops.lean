@@ -393,7 +393,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     trustDue := ← IO.mkRef true, settingsChanged := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
-/-- A tab without an engine:
+/-- True if the active tab has no engine:
 
 * read-only (go-to-definition targets);
 * unreadable;
@@ -402,7 +402,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
 def noEngineFor (s : State) : Bool :=
   s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine || s.cur.isUntitled
 
-/-- Some open tab (in either group) uses an engine. -/
+/-- True if some open tab (in either group) uses an engine. -/
 def anyEngineTab (s : State) : Bool :=
   -- an untitled tab gets its engine once saved
   let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly &&

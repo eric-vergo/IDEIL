@@ -76,8 +76,8 @@ def globStep : List Char → List Bool → Char → Bool → Bool → List Bool
   | _, _ :: _, _, adv, star => [adv || star]
   | _, [], _, _, _ => []
 
-/-- A pattern without `*` against a name: the same length, and each pattern character consumes
-the name's character at its place (at most `p.length` steps). -/
+/-- True if a pattern without `*` matches a name: the same length, and each pattern character
+consumes the name's character at its place (at most `p.length` steps). -/
 def globFixed : List Char → List Char → Bool
   | q :: ps, c :: cs => globOne q c && globFixed ps cs
   | [], [] => true
@@ -91,10 +91,10 @@ def globLastOk (p s : List Char) : Bool :=
   | some q => q == '*' || q == '?' || s.getLast? == some q
   | none => true
 
-/-- `*` and `?` glob of one name (see the docstring of the section): the last position can be
-reached after the full name. A pattern without `*` (most lines of a `.gitignore`) is compared place
-by place instead (`globFixed`). A name whose last character the pattern refuses is refused
-immediately (`globLastOk`: `*.olean` and most names). -/
+/-- True if the `*` and `?` glob `p` matches the one name `s` (see the docstring of the section):
+the last position can be reached after the full name. A pattern without `*` (most lines of a
+`.gitignore`) is compared place by place instead (`globFixed`). A name whose last character the
+pattern refuses is refused immediately (`globLastOk`: `*.olean` and most names). -/
 def globName (p s : List Char) : Bool :=
   if !p.contains '*' then globFixed p s
   else if !globLastOk p s then false

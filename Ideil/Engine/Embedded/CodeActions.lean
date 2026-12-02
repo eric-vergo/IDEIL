@@ -38,8 +38,8 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Server RequestM
 
-/-- The inclusive intersection of two ranges (a cursor range `p-p` hits a range that contains `p`).
--/
+/-- True if the ranges `a` and `b` meet, ends included (a cursor range `p-p` meets a range that
+contains `p`). -/
 def rangesMeet (a b : Range) : Bool :=
   compare a.start b.stop != .gt && compare b.start a.stop != .gt
 

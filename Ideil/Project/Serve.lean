@@ -163,13 +163,14 @@ structure Site where
   index : String := ""
 deriving Repr, BEq, Inhabited
 
-/-- A `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>` (the name in
-any case). Any other name is a page that got to the port under a name of its own (DNS rebinding). -/
+/-- True if `h` is a `Host` header that names this server: `127.0.0.1:<port>` or `localhost:<port>`
+(the name in any case). Any other name is a page that got to the port under a name of its own (DNS
+rebinding). -/
 def hostOk (port : Nat) (h : String) : Bool :=
   let h := h.toLower
   h == s!"127.0.0.1:{port}" || h == s!"localhost:{port}"
 
-/-- An `Origin` header of the pages of this server (`http://127.0.0.1:<port>`,
+/-- True if `o` is an `Origin` header of the pages of this server (`http://127.0.0.1:<port>`,
 `http://localhost:<port>`). `null` and each other origin are foreign. -/
 def originOk (port : Nat) (o : String) : Bool :=
   let o := o.toLower

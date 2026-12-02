@@ -95,8 +95,8 @@ def tagEnd (b : ByteArray) (i : Nat) : Nat := Id.run do
     k := k + 1
   return b.size
 
-/-- The tag that starts at `i` is an opening tag of element `name` (`<name` followed by a space, `>`
-or `/`). -/
+/-- True if the tag that starts at `i` is an opening tag of element `name` (`<name` followed by a
+space, `>` or `/`). -/
 def opens (b : ByteArray) (i : Nat) (name : String) : Bool :=
   bytesAt b i ("<" ++ name) &&
     match b[i + 1 + name.utf8ByteSize]? with
@@ -197,11 +197,11 @@ def outputOpen : String := "<pre class=\"hl lean lean-output"
 -/
 def hiddenOpen : String := "<div class=\"hidden\">"
 
-/-- Is ASCII white space. -/
+/-- True if `c` is ASCII white space. -/
 def isSpace (c : UInt8) : Bool := c == 32 || c == 10 || c == 13 || c == 9
 
-/-- The code block that starts at `i` is the first thing in a hidden division (`hiddenOpen` and
-white space immediately before it). -/
+/-- True if the code block that starts at `i` is the first thing in a hidden division (`hiddenOpen`
+and white space immediately before it). -/
 def inHidden (b : ByteArray) (i : Nat) : Bool := Id.run do
   let mut j := i
   while j > 0 && isSpace b[j - 1]! do j := j - 1

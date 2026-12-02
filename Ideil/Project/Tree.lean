@@ -220,9 +220,9 @@ partial def walkWith (root : System.FilePath) (r : WalkRules := {}) :
   follow 0
   return (← acc.get, ← truncated.get)
 
-/-- The order of a depth-first walk that visits each folder's entries by name, files and folders
-interleaved: `a/x` before `a.html` before `b` (component by component). For callers whose answer
-kept that order before they went through `walkWith`. -/
+/-- True if `a` comes before `b` in the order of a depth-first walk that visits each folder's
+entries by name, files and folders interleaved: `a/x` before `a.html` before `b` (component by
+component). For callers whose answer kept that order before they went through `walkWith`. -/
 def depthFirstLt (a b : String) : Bool :=
   let rec go : List String → List String → Bool
     | [], [] => false

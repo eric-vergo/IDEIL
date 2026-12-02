@@ -282,7 +282,9 @@ def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
   let h := Text.ColHint.at l r
   ({ b with lines := before ++ #[h.line] ++ after, hint := Squash.mk h }).setCursor a
 
-/-- Identifier characters for word motions: Unicode letters, digits, `_`, `'`, `!`, `?`. -/
+/-- True if `c` is an identifier character for word motions: an ASCII letter or digit, `_`, `'`,
+`!`, `?`, or a character above ASCII that is not white space and not one of
+`→←↔∀∃λ·×∘≤≥≠⟨⟩⊢∧∨¬`. -/
 def isWordChar (c : Char) : Bool :=
   c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
     (c.toNat ≥ 0x80 && !c.isWhitespace && !"→←↔∀∃λ·×∘≤≥≠⟨⟩⊢∧∨¬".contains c)

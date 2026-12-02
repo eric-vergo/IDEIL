@@ -35,9 +35,9 @@ namespace Ideil.UI
 
 open Ideil.Core
 
-/-- Web tab `w` shows the slim row (Back, Forward, Reload, and Lean at the right, with no address
-and no breadcrumbs). This is true when its page is loaded and is on one of the sites of IDEiL
-itself:
+/-- True if the web tab `w` shows the slim row (Back, Forward, Reload, and Lean at the right, with
+no address and no breadcrumbs). This is true when its page is loaded and is on one of the sites of
+IDEiL itself:
 
 * the documentation server with the manual and the bundled books;
 * the server of the blueprint or of a generated site (`WebSource.of`);
@@ -681,7 +681,7 @@ def maxScrollCol (s : State) : Nat :=
   let room := s.scrollRoom
   s.linesOnScreen.foldl (fun m l => max m (fitFrom l room s.cur.renderAll)) 0
 
-/-- `sc ≤ maxScrollCol`: some line on screen, shown from codepoint `sc - 1`, is wider than
+/-- True if `sc ≤ maxScrollCol`: some line on screen, shown from codepoint `sc - 1`, is wider than
 `scrollRoom`. `fitFrom` reads each line back from its drawn end over only the cells of the room.
 Thus a very long line costs no more than a short one. -/
 def scrollColAllowed (s : State) (sc : Nat) : Bool :=

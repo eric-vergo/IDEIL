@@ -186,7 +186,7 @@ namespace Report
 /-- Every problem of every group. -/
 def problemCount (r : Report) : Nat := r.groups.foldl (· + ·.count) 0
 
-/-- The check ran to its end, and found nothing wrong. -/
+/-- True if the check ran to its end, and found nothing wrong. -/
 def ok (r : Report) : Bool := r.error?.isNone && !r.cancelled && r.problemCount == 0
 
 /-- The names of the groups that IDEiL cannot check here (`Verdict.notChecked`). -/

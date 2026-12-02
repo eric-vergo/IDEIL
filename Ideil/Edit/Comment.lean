@@ -27,8 +27,8 @@ open Ideil.Core.Text (leadingSpaces)
 
 private def isBlank (l : String) : Bool := l.all (· == ' ')
 
-/-- The line starts with the comment prefix `pfx` (`--`, `#`: `Lang.commentPrefix`) after its
-indent. -/
+/-- True if the line `l` starts with the comment prefix `pfx` (`--`, `#`: `Lang.commentPrefix`)
+after its indent. -/
 def isCommented (l : String) (pfx : String := "--") : Bool :=
   (l.toList.drop (leadingSpaces l)).take pfx.length == pfx.toList
 

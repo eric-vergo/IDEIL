@@ -153,8 +153,8 @@ def previewPort? (url : String) : Option Nat :=
     | _ => none
   | _ => none
 
-/-- A `vbp build --verbose` progress line: `Blueprint: starting …` / `Blueprint: finished … in Nms`
-(shown dimmed in the Build panel). -/
+/-- True if `line` is a `vbp build --verbose` progress line: `Blueprint: starting …` / `Blueprint:
+finished … in Nms` (shown dimmed in the Build panel). -/
 def isBlueprintProgress (line : String) : Bool :=
   let l := line.trimAscii.toString
   l.startsWith "Blueprint: starting" || l.startsWith "Blueprint: finished" ||
@@ -442,7 +442,8 @@ def parseResidentDone? (line : String) : Option ResidentDone := do
            ms := ((get "ms").bind String.toNat?).getD 0,
            chapters := ((get "chapters").getD "").splitOn "," |>.filter (!·.isEmpty) |>.toArray }
 
-/-- `vbp resident: restart (…)`: the session ended because the workspace configuration changed. -/
+/-- True if `line` is `vbp resident: restart (…)`: the session ended because the workspace
+configuration changed. -/
 def isResidentRestart (line : String) : Bool :=
   (cleanLine line).trimAscii.toString.startsWith "vbp resident: restart"
 

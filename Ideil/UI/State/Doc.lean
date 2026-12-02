@@ -374,10 +374,11 @@ def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : U
     else if !x.constants.isEmpty then .verified
     else .notRun
 
-/-- A tab with no file behind it. This is the `untitled-N.lean` of File > New File (`untitled`). It
-can also be the placeholder `untitled.lean` left when the last tab closes (the default `EditorDoc`,
-never loaded from disk). Such a tab has no directory. It is not resolved against the cwd of the
-process (breadcrumbs, the pick start), and the workspace rule leaves it writable. -/
+/-- True if the tab has no file behind it. This is the `untitled-N.lean` of File > New File
+(`untitled`). It can also be the placeholder `untitled.lean` left when the last tab closes (the
+default `EditorDoc`, never loaded from disk). Such a tab has no directory. It is not resolved
+against the cwd of the process (breadcrumbs, the pick start), and the workspace rule leaves it
+writable. -/
 def EditorDoc.isUntitled (d : EditorDoc) : Bool :=
   d.untitled || (d.kind == .text && !d.doc.existed && d.doc.path.toString == "untitled.lean")
 

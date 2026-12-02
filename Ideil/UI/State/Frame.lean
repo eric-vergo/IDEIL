@@ -46,7 +46,7 @@ def findMatches? (s : State) : Option (Array (Pos × Pos)) :=
 def findCurrent? (s : State) : Option (Pos × Pos) :=
   s.find?.bind fun f => if f.forPath != s.doc.path then none else f.currentMatch?
 
-/-- Unicode abbreviations apply in the active tab (enabled, and its language keeps
+/-- True if Unicode abbreviations apply in the active tab (enabled, and its language keeps
 them: Lean, Markdown). The quick pick's abbreviations stay global. -/
 def abbrevOn (s : State) : Bool := s.abbrevEnabled && s.cur.lang.abbrevs
 

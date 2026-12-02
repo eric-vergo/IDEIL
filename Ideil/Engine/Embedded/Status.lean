@@ -192,9 +192,9 @@ def newConstNames (prev env : Environment) : Array Name :=
   env.toKernelEnv.constants.foldStage2 (fun acc n _ =>
     if prevK.constants.contains n then acc else acc.push n) #[]
 
-/-- Not an implementation detail. Implementation details are internal names, auxiliary recursors,
-`noConfusion` and recursors. Internal names are `_proof_`, `match_`, `eq_`, …, with private names
-judged by their user name. -/
+/-- True if the constant `n` is not an implementation detail. Implementation details are internal
+names, auxiliary recursors, `noConfusion` and recursors. Internal names are `_proof_`, `match_`,
+`eq_`, …, with private names judged by their user name. -/
 def isUserConst (env : Environment) (n : Name) : Bool :=
   !(privateToUserName n).isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n &&
     !isRecCore env n

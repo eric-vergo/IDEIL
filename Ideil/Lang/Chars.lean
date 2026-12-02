@@ -21,7 +21,7 @@ namespace Ideil.Lang.Chars
 /-- The character at `j`, `'\x00'` past the end. -/
 @[inline] def at? (cs : Array Char) (j : Nat) : Char := cs.getD j '\x00'
 
-/-- Blank inside a line: space, tab, carriage return. -/
+/-- True if `c` is blank inside a line: space, tab, carriage return. -/
 @[inline] def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r'
 
 /-- The characters of `s`. -/
@@ -37,7 +37,7 @@ def skipWs (cs : Array Char) (i : Nat) : Nat := Id.run do
   while j < cs.size && isWs cs[j]! do j := j + 1
   return j
 
-/-- `pat` occurs at column `i`. -/
+/-- True if `pat` occurs at column `i` of `cs`. -/
 def matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
   let p := chars pat
   if i + p.size > cs.size then return false

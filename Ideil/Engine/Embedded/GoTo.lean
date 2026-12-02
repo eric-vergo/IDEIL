@@ -223,7 +223,7 @@ def referencesAt (st : State) (pos : Pos) : IO (Array Range) := do
     refRanges d.dmeta.text (← finishedSnaps st d) pos
   return (r.map (·.1)).getD #[]
 
-/-- A single identifier component (`foo`, `h₁`, `x'`), not a dotted name. -/
+/-- True if `s` is a single identifier component (`foo`, `h₁`, `x'`), not a dotted name. -/
 def isIdentComponent (s : String) : Bool :=
   match s.toList with
   | c :: cs => isIdFirst c && cs.all isIdRest

@@ -197,9 +197,9 @@ def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   if !sameText then cur else
   { cur with lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v) }
 
-/-- The worker of a document must start again after a build of its workspace finished. This is true
-when its last check failed at the imports (an error on the first line), or its project warned (an
-import not built). -/
+/-- True if the worker of a document must start again after a build of its workspace finished. This
+is true when its last check failed at the imports (an error on the first line), or its project
+warned (an import not built). -/
 def needsRestartAfterBuild (l : Local) : Bool :=
   l.projectWarning || l.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
 

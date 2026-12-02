@@ -127,8 +127,8 @@ def preludeChunks (src : String) : Array String := Id.run do
 
 /-! ### The definitions -/
 
-/-- A macro name that LeAnTeX can get: a backslash and a run of TeX letters, or a backslash and one
-other character. It has at most `maxName` characters. -/
+/-- True if `n` is a macro name that LeAnTeX can get: a backslash and a run of TeX letters, or a
+backslash and one other character. It has at most `maxName` characters. -/
 def nameOk (n : String) : Bool :=
   let cs := n.toList
   match cs with

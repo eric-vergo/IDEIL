@@ -345,7 +345,8 @@ structure LiveDoc where
   key : String := ""
 deriving Inhabited
 
-/-- Lean's server's order: the higher score first, then the shorter name. -/
+/-- True if `a` comes before `b` in the order of Lean's server: the higher score first, then the
+shorter name. -/
 def better (a b : Hit) : Bool :=
   if a.score == b.score then a.name.length < b.name.length else a.score > b.score
 

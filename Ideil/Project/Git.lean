@@ -82,10 +82,10 @@ def localFilters (out : String) : Array String := Id.run do
     if !driver.isEmpty && !acc.contains driver then acc := acc.push driver
   return acc
 
-/-- A driver name that a `-c <key>=<value>` option carries without change. It has no `=`, because
-git splits the option at the first one. It has no control character. It has no U+FFFD, which is
-the mark of bytes in the output of git that were not UTF-8. With such bytes, the name read is not
-the name that git knows. -/
+/-- True if `n` is a driver name that a `-c <key>=<value>` option carries without change. It has no
+`=`, because git splits the option at the first one. It has no control character. It has no U+FFFD,
+which is the mark of bytes in the output of git that were not UTF-8. With such bytes, the name read
+is not the name that git knows. -/
 def filterNameOk (n : String) : Bool :=
   n.all fun c => c != '=' && c.toNat ≥ 0x20 && c.toNat != 0x7f && c != '\uFFFD'
 

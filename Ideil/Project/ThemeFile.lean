@@ -123,10 +123,10 @@ def maxRecipeLines : Nat := 4096
 /-- The longest theme name the recipe keeps, in characters. -/
 def maxName : Nat := 256
 
-/-- A character that a `#@` line must not hold. This is a control character (C0, DEL, C1). It is
-also a character that each name shows with a mark (`Ideil.Core.Invisible.isFlagged`). These are the
-bidirectional controls and the characters that show as nothing or a blank, which include the line
-and paragraph separators. -/
+/-- True if `c` is a character that a `#@` line must not hold. This is a control character (C0, DEL,
+C1). It is also a character that each name shows with a mark (`Ideil.Core.Invisible.isFlagged`).
+These are the bidirectional controls and the characters that show as nothing or a blank, which
+include the line and paragraph separators. -/
 def hostileChar (c : Char) : Bool :=
   let n := c.toNat
   n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || Ideil.Core.Invisible.isFlagged c

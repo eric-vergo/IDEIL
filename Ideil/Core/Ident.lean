@@ -30,7 +30,7 @@ Whole-word find stays on `isIdentChar`.
 
 namespace Ideil.Core
 
-/-- A character that can be part of a Lean identifier (ASCII letters, digits, `_ ' ! ?`, Greek
+/-- True if `c` can be part of a Lean identifier (ASCII letters, digits, `_ ' ! ?`, Greek
 letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
 def isIdentChar (c : Char) : Bool :=
   c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||

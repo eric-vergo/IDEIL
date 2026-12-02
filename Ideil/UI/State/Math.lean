@@ -39,8 +39,8 @@ open Ideil.Core
 
 namespace State
 
-/-- The math preview applies to the active tab. The setting is on, and the tab is a text tab of a
-language with math (Lean, Markdown). -/
+/-- True if the math preview applies to the active tab. The setting is on, and the tab is a text tab
+of a language with math (Lean, Markdown). -/
 def mathActive (s : State) : Bool :=
   s.mathPreview && s.cur.kind == .text && Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang != .none
 
@@ -72,7 +72,7 @@ def mathErrorText (e : String) : String :=
 that this frame must have are kept. -/
 def texKeep : Nat := 4096
 
-/-- LeAnTeX draws formulas: the GUI, with pixel geometry (the terminal shows the
+/-- True if LeAnTeX draws formulas: the GUI, with pixel geometry (the terminal shows the
 approximation). -/
 def mathLeanOn (s : State) : Bool := s.pxGeom.isSome
 
@@ -116,8 +116,8 @@ def texEmFor (s : State) (l : TexMath.Laid) (display : Bool) : Nat :=
     if display || ext ≤ band || ext == 0 then em else max 1 (em * band / ext)
   | none => em
 
-/-- An inline formula `h` points high that must shrink below 70 % to fit its row on a 1× screen. It
-is fitted into the row and a quarter row above and below (`texEmFor`). On a 1× screen, such a
+/-- True if an inline formula `h` points high must shrink below 70 % to fit its row on a 1× screen.
+It is fitted into the row and a quarter row above and below (`texEmFor`). On a 1× screen, such a
 formula is too small to read (a fraction is 6 pixels high), so the span keeps the Unicode
 approximation. At 2×, the shrunk formula stays readable and is drawn. -/
 def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool :=

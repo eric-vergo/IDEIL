@@ -72,7 +72,7 @@ def anchor (s : State) : Option Pos := s.cur.anchor
 def diagnostics (s : State) : Array Diag := s.cur.diagnostics
 /-- The active document's goals pane lines. -/
 def goalsText (s : State) : Array String := s.cur.goalsText
-/-- The next save of the active document overwrites a file changed on disk. -/
+/-- True if the next save of the active document overwrites a file changed on disk. -/
 def overwriteArmed (s : State) : Bool := s.cur.overwriteArmed
 /-- True if the active document is read-only. -/
 def readOnly (s : State) : Bool := s.cur.readOnly

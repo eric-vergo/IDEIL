@@ -226,7 +226,7 @@ def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
 def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
   s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
 
-/-- `p` is `under`, or is below it. -/
+/-- True if `p` is `under`, or is below it. -/
 def pathUnder (under p : System.FilePath) : Bool :=
   p == under || p.toString.startsWith (under.toString ++ "/")
 

@@ -124,7 +124,7 @@ the selection. -/
 def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   s.editDelete fun b => b.deleteRange (f b).cur b.cur
 
-/-- A quit asks first. This occurs in these cases:
+/-- True if a quit asks first. This occurs in these cases:
 
 * a command runs in the terminal panel;
 * there are unsaved buffers, and no copies are kept (`backupsOn` off) or the setting
