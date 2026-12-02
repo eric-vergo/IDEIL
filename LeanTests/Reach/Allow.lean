@@ -587,9 +587,10 @@ def theoremsNotRun : Array (String × String) := #[
     needs to compute; lowerChrome, which the theorem is about, is what Store.frame runs"),
   ("IdeilProofs.Gui.Lower.parts_balanced",
     "parts and Parts.prims state the frame that Store.frame sends: the same lowerChrome, \
-    lowerTiles, lowerDecos and lowerCursor in the same order, which Store.frame encodes part by \
-    part and joins as bytes so that an unchanged part is taken from its cache; balanced is the \
-    stated property"),
+    lowerTiles, lowerDecos, lowerImages and lowerCursor in the same order, which Store.frame \
+    encodes part by part and joins as bytes so that an unchanged part is taken from its cache \
+    (frame_bytes states that the joined bytes are those of parts); balanced is the stated \
+    property"),
   ("IdeilProofs.Gui.Prim.balanced_append",
     "a lemma about the stated property balanced (the depth of the clip stack), which no program \
     needs to compute"),
