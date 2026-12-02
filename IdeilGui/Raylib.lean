@@ -100,7 +100,8 @@ thread waits. -/
 @[extern "ideil_gui_frame_set"] opaque rlFrameSet (b : ByteArray) : IO Unit
 /-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the
 window, and swaps. Then it waits until one refresh interval of the display of the window passed
-after the previous frame (`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its event poll. Main thread. -/
+after the previous frame (`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its
+event poll. Main thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 /-- The event poll of the window (the `PollInputEvents` of raylib, `c/ideil_gui_pace.c`). The GLFW
 callbacks fill the key, button and scroll queues. AppKit dispatches the queued events (also to the
@@ -562,7 +563,7 @@ def resizeCells (cols rows : Nat) : IO Unit := do
 /-- The raylib backend. `font` is the path of the `.ttf` or `.ttc` of the editor font (empty:
 Menlo), with the built-in fallback fonts after it. `chrome` turns on the pixel chrome.
 `IDEIL_PX_CHROME=off` at start turns it off, and then the status bar is a cell row. -/
-def backend (font : String := "") (chrome : Bool := true) : Backend where
+def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.withStore lowerStore {
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
@@ -588,7 +589,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     -- run), drawn across two cells.
     let wide := match t.toList with | [ch] => Ideil.Term.charWidth ch == 2 | _ => false
     rlRun c.toUInt32 r.toUInt32 t fg bg (fl ||| if wide then 8 else 0)
-  drawCursor c r := store ({ · with cell := some (c, r) })
+  drawCursor _ _ := pure ()  -- `Lower.withStore` keeps the cursor
   endFrame := do
     sendFrame
     rlEnd
@@ -723,21 +724,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     -- The answers to a script's page queries stay in the shell (`IdeilGui.Probe`).
     return ls.filter (!·.startsWith "evalr\t")
   pixelChrome := chrome
-  chromeClear := store (·.chromeClear)
-  chromeStats := do let s ← lowerStore.get; return (s.ops.size, s.pool, s.dropped)
-  drawUiText x y t size col wt := store (·.push (.text x y t size wt col))
   measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
   uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)
-  drawRectPx x y w h col := store (·.push (.fill x y w h 0 col))
-  drawRoundRectPx x y w h r col := store (·.push (.fill x y w h r col))
-  strokeRectPx x y w h r t col := store (·.push (.stroke x y w h r t col))
-  drawLinePx x0 y0 x1 y1 t col := store (·.push (.line x0 y0 x1 y1 t col))
-  drawIcon cp x y size col := store (·.push (.icon cp x y size col))
-  clipPx x y w h := store (·.push (.clip x y w h))
-  unclipPx := store (·.push .unclip)
   iconsAvailable := return !(← codiconPath).isEmpty
-  drawImagePx p x y w h := store (·.push (.image p x y w h))
-  drawBitmapSub k x y col := store (·.push (.mask k x y col))
   memPut k px w h dpi := rlImageMemPut k px w.toUInt32 h.toUInt32 dpi.toUInt32
   memHas k := rlImageMemHas k
   memStats := do
@@ -745,15 +734,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let n (i : Nat) : Nat := (v[i]?.getD 0).toNat
     return (n 0, n 1, n 2, n 3)
   monoBase := return (← rlMonoBase).toNat
-  drawRuleSub x y w h col := store (·.push (.rule x y w h col))
-  drawGlyphSub x y ch face size m col := store (·.push (.glyph x y ch.toNat face size m col))
-  drawTileSub c r cs rs x y := store (·.push (.tile c r cs rs x y))
-  shiftPx dx dy := store (·.push (.shift dx dy))
-  glyphFace f p := do
-    rlGlyphFace f.toUInt32 p
-    if 3 ≤ f ∧ f < 32 then
-      let bit : UInt32 := 1 <<< f.toUInt32
-      store fun s => { s with faces := if p.isEmpty then s.faces &&& ~~~bit else s.faces ||| bit }
+  glyphFace f p := rlGlyphFace f.toUInt32 p
   glyphAdvance f ch := do
     let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
     return if a == 0xFFFFFFFF then none else some a.toNat
@@ -771,11 +752,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) |||
       (min a 255).toUInt32
-  chromeTilesMark := store (·.push .tiles)
   titleInset := return (← rlTitleInset).toNat
   windowFocused := windowFocused
   setWindowPt w h := rlSetWindow w.toUInt32 h.toUInt32
-  shadowPx x y w h r bl col := store (·.push (.shadow x y w h r bl col))
   setTitleNoDrag rs := do
     if rs == (← noDragRef.get) then return
     noDragRef.set rs
@@ -807,13 +786,11 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let tmp := p ++ ".tmp"
     try IO.FS.writeFile tmp ("\n".intercalate ls.toList ++ "\n"); IO.FS.rename tmp p catch _ =>
       pure ()
-  setTiles ts := store ({ · with tiles := ts })
-  drawCursorPt x y := store ({ · with point := some (x, y) })
   setPalette p := do
     paletteRef.set p
     let cursor := p.getD 2 (Palette.legacy.getD 2 0)
     store ({ · with cursorColor := cursor })
-    rlSetColors (defaultBg p) cursor
+    rlSetColors (defaultBg p) cursor }
 
 /-! ### Scripted runs -/
 

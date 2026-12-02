@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Prim
+import IdeilGui.Backend
 import Ideil.UI.Draw.Frame
 
 /-!
@@ -46,6 +47,7 @@ lowered each frame.
 * `PxOp`, `DecoOp`: the stored ops, as the backend gets them.
 * `lowerChrome`, `lowerDecos`, `lowerTiles`, `lowerCursor`: the parts as primitives.
 * `Store`, `Store.frame`, `Parts.prims`: the frame's state, its bytes and its primitives.
+* `withStore`: a backend whose chrome, tiles and cursor go into a `Store`.
 -/
 
 namespace IdeilGui.Lower
@@ -507,5 +509,38 @@ def frame (s : Store) (g : Geom) : ByteArray × Store :=
   (b, { s with chromeMemo, decoMemo, tileMemo, lowered })
 
 end Store
+
+/-- `b` with its pixel chrome, its tiles and its cursor kept in the store `r` (`Store.push` and the
+other changes of `Store`): what the raylib backend lowers at the end of each frame. A glyph face
+also goes to `b` (its font is native) and is noted in the store. -/
+def withStore (r : IO.Ref Store) (b : Backend) : Backend :=
+  let st (f : Store → Store) : IO Unit := r.modify f
+  { b with
+    chromeClear := st (·.chromeClear)
+    chromeStats := do let s ← r.get; return (s.ops.size, s.pool, s.dropped)
+    drawUiText := fun x y t size col wt => st (·.push (.text x y t size wt col))
+    drawRectPx := fun x y w h col => st (·.push (.fill x y w h 0 col))
+    drawRoundRectPx := fun x y w h rad col => st (·.push (.fill x y w h rad col))
+    strokeRectPx := fun x y w h rad t col => st (·.push (.stroke x y w h rad t col))
+    drawLinePx := fun x0 y0 x1 y1 t col => st (·.push (.line x0 y0 x1 y1 t col))
+    drawIcon := fun cp x y size col => st (·.push (.icon cp x y size col))
+    clipPx := fun x y w h => st (·.push (.clip x y w h))
+    unclipPx := st (·.push .unclip)
+    chromeTilesMark := st (·.push .tiles)
+    shadowPx := fun x y w h rad bl col => st (·.push (.shadow x y w h rad bl col))
+    drawImagePx := fun p x y w h => st (·.push (.image p x y w h))
+    drawBitmapSub := fun k x y col => st (·.push (.mask k x y col))
+    drawRuleSub := fun x y w h col => st (·.push (.rule x y w h col))
+    drawGlyphSub := fun x y ch face size m col => st (·.push (.glyph x y ch.toNat face size m col))
+    drawTileSub := fun c rw cs rs x y => st (·.push (.tile c rw cs rs x y))
+    shiftPx := fun dx dy => st (·.push (.shift dx dy))
+    setTiles := fun ts => st ({ · with tiles := ts })
+    drawCursor := fun c rw => st ({ · with cell := some (c, rw) })
+    drawCursorPt := fun x y => st ({ · with point := some (x, y) })
+    glyphFace := fun f p => do
+      b.glyphFace f p
+      if 3 ≤ f ∧ f < 32 then
+        let bit : UInt32 := 1 <<< f.toUInt32
+        st fun s => { s with faces := if p.isEmpty then s.faces &&& ~~~bit else s.faces ||| bit } }
 
 end IdeilGui.Lower
