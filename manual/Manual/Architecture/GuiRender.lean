@@ -205,10 +205,11 @@ The header states the rules that each backend must keep:
 * The backend owns each texture until it is freed. A free does not wait for queued draws.
 * A clip is the intersection with the clip below it. The stack keeps eight clips.
 
-The interface holds no policy. The callers still decode the operations, snap them to device pixels
-and keep the glyph atlas and the caches. A square outline is the four rectangles that raylib drew for
-it. Thus the goldens did not change. The window in cells only (`IDEIL_PX_CHROME=off`) draws its
-rounded decorations as the boxes of the interface, as the pixel chrome does.
+The interface holds no policy. The callers decode the operations, snap them to device pixels and
+keep the glyph atlas and the caches. A square outline is the four rectangles that the
+`DrawRectangleLinesEx` of raylib draws, with the same arithmetic. The window in cells only
+(`IDEIL_PX_CHROME=off`) draws its rounded decorations as the boxes of the interface, as the pixel
+chrome does.
 
 The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a drawing function by an
 object outside the backend. A plant in the object of the canvas tiles must be refused. The same

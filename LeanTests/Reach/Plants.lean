@@ -13,8 +13,8 @@ reported (`expected`, `cExpected`, `objcExpected`, `imageExpected`, `fontExpecte
 `drawExpected`) and every control to stay unreported (`controls`, and the drawing plant read as the
 backend's object). The Lean plants are a module of their own
 (`ReachPlants`), which the gate treats as part of the product; the C plants are appended to a copy
-of `c/ideil_pty.c`, the Objective-C, image, font and drawing plants are files of their own read under
-the name of an existing object. `compile` holds
+of `c/ideil_pty.c`, the Objective-C, image, font and drawing plants are files of their own read
+under the name of an existing object. `compile` holds
 the plants of another kind: a trust check removed from a start site, which the compiler must
 refuse.
 

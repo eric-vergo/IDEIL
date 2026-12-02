@@ -94,12 +94,12 @@ a translucent draw; primitives queued in call order, a readback seeing only what
 owning every texture from its creation to its free, a free not waiting for queued draws; clips met with
 the clip below, eight kept, a push past eight clipping without being kept.
 
-The header holds no policy that the callers did not hold before: the op decoding, the snapping to device
-pixels, the glyph atlas and the caches stay in the callers. A square outline is drawn by its caller as
-the four rectangles raylib's `DrawRectangleLinesEx` drew (`ideil_gui_outline`), with the same arithmetic,
-so the goldens did not move. The cell decorations' rounded boxes, which only the cells-only window
-(`IDEIL_PX_CHROME=off`) draws, are the interface's anti-aliased boxes, as the pixel chrome draws the same
-decorations; raylib drew them as hard-edged triangle fans, which no primitive reproduces.
+The header holds no policy: the op decoding, the snapping to device pixels, the glyph atlas and the
+caches are the callers'. A square outline is drawn by its caller as the four rectangles of raylib's
+`DrawRectangleLinesEx` (`ideil_gui_outline`), with the same arithmetic, so its pixels are raylib's. The
+cell decorations' rounded boxes, which only the cells-only window (`IDEIL_PX_CHROME=off`) draws, are the
+interface's anti-aliased boxes, as the pixel chrome draws the same decorations; raylib's own rounded
+shapes are hard-edged triangle fans, which no primitive reproduces.
 
 The interface is the seam a port of the GUI cuts at: a second backend implements the header (a Metal
 executor of the same primitives), the reach rule names its objects, and no other file changes. A
@@ -300,7 +300,7 @@ contrast ratios are computed once per frame, not per pill or row.
 - **Raylib's shapes in the interface** (outlines, rounded fans, polygons): each would be a primitive a
   second backend must copy pixel for pixel. The interface has the primitives the frame needs; a square
   outline is four rectangles in its caller, and the one shape no primitive draws, the cells-only
-  window's hard-edged rounded box, became the anti-aliased box the pixel chrome already draws.
+  window's hard-edged rounded box, is the anti-aliased box that the pixel chrome draws.
 - **Images in memory outside the interface**: the PNG shots and the decoding of pictures are raylib's
   image functions today, so they sit in the backend with the textures, where the port replaces them.
 - **The theme designer in its own point geometry** with a point-to-cell map: every press and wheel rule

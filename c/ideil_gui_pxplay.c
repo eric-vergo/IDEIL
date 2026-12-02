@@ -17,8 +17,8 @@
 typedef IdeilPxOp Op;
 static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
 /* The outline of `r`, `t` thick inside it, as four rectangles (top, bottom, left, right), `t` at most half
- * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are raylib's
- * DrawRectangleLinesEx's, which drew this op. */
+ * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are those of
+ * raylib's DrawRectangleLinesEx. */
 void ideil_gui_outline(IdeilRRect r, float t, uint32_t c) {
   if (t > r.w / 2 || t > r.h / 2) t = r.w >= r.h ? r.h / 2 : r.w / 2;
   if (t <= 0) return;
