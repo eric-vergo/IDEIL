@@ -16,10 +16,13 @@
 #    builds the manual into manual/_out/html-multi (or finds it fresh by its fingerprint, which
 #    covers every input and the list of tracked paths) and always runs its site checks and
 #    scripts/docs-coverage.sh. The place is given back on every exit.
-# 3. Checks the site for what does not work under the /IDEIL/ subpath or leaks this machine: an
-#    address from the server's root in a page or a style sheet (`href="/…"`, `src="/…"`,
-#    `url(/…)`), an address that leaves the site (`href="../…"`: every page's `<base>` is the
-#    site's root), a `file:` address, and this machine's home folder or repository path in any file.
+# 3. Checks the site for what does not work under the /IDEIL/ subpath or leaks this machine:
+#    - an address from the server's root: an attribute (`href`, `src`, `srcset`, `poster`,
+#      `data`, `action`) or a CSS `url(…)` whose value starts with `/`. This covers `/…` and
+#      `//host/…`, in double quotes, in single quotes or in none;
+#    - an address that leaves the site (`href="../…"`: every page's `<base>` is the site's root);
+#    - a `file:` address;
+#    - this machine's home folder or repository path in any file.
 # 4. Adds a temporary worktree of origin's gh-pages branch (or a new orphan branch when there is
 #    none), replaces its files with the site, adds `.nojekyll` (GitHub Pages then serves the
 #    folders whose names start with `-` or `_`, such as `-verso-search/`), and commits
@@ -75,15 +78,17 @@ site="$root/manual/_out/html-multi"
 test -f "$site/index.html"
 
 # 3. Nothing from the server's root, no file: address, no path of this machine.
-attr='(href|src|srcset|poster|data|action)="'
-bad="$(grep -rIlE "${attr}(/[^/]|\\.\\./|file:)" --include='*.html' "$site" || true)"
-bad="$bad$(grep -rIlE 'url\(["'"'"']?(/[^/]|file:)' --include='*.css' --include='*.html' "$site" || true)"
+q="[\"']?"
+attr="(^|[[:space:]])(href|src|srcset|poster|data|action)=$q"
+css="url\\([[:space:]]*$q"
 home="$(cd ~ && pwd -P)"
-bad="$bad$(grep -rIlF -e "$home/" -e "$root" "$site" || true)"
+bad="$( { grep -rIlE "${attr}(/|\\.\\./|file:)" --include='*.html' "$site"
+  grep -rIlE "${css}(/|file:)" --include='*.css' --include='*.html' "$site"
+  grep -rIlF -e "$home/" -e "$root" "$site"; } | sort -u || true)"
 if [ -n "$bad" ]; then
   echo "docs-publish: these files use an address from the server's root or out of the site," \
     "a file: address or a path of this machine:" >&2
-  echo "$bad" | sort -u | head -20 >&2
+  echo "$bad" | head -20 >&2
   exit 1
 fi
 

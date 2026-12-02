@@ -46,7 +46,10 @@ the source repository of IDEiL tells where each component comes from and what ID
   state.
 * [`VS-Code-MIT.txt`](licenses/VS-Code-MIT.txt): the theme colors of Visual Studio Code.
 * [`vscode-lean4-Apache-2.0.txt`](licenses/vscode-lean4-Apache-2.0.txt): vscode-lean4 (Unicode
-  abbreviations, infoview colors, and the Unicode input of the search box of the manual).
+  abbreviations, infoview colors, and the Unicode input of the search box of the manual). The
+  search box uses `@leanprover/unicode-input` 0.1.9 and its input component. The npm record of
+  0.1.9, the `package.json` files of both packages and the license file of vscode-lean4 all
+  state the Apache License 2.0.
 * [`Verso-Apache-2.0.txt`](licenses/Verso-Apache-2.0.txt): Verso (the manual's generator and page
   assets).
 * [`marked-MIT.txt`](licenses/marked-MIT.txt): marked 11.1.1 (the slides of the blueprint

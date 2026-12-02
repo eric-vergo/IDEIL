@@ -454,9 +454,20 @@ here.
     the search box; `-verso-search/licenses.md` carries their texts and the W3C combobox example's
     (W3C software licence), shipped with the site.
   - `@leanprover/unicode-input` 0.1.9 and its input component (`-verso-search/unicode-input.min.js`,
-    `unicode-input-component.min.js`): the abbreviation input of the search box. Both come from the
-    `lean4-unicode-input` folders of vscode-lean4 (<https://github.com/leanprover/vscode-lean4>),
-    under that repository's Apache License 2.0 (`vscode-lean4-Apache-2.0.txt`).
+    `unicode-input-component.min.js`): the abbreviation input of the search box. Verso records no
+    licence for them and has no licence file beside them. Verso's `static-web/search/README.txt`
+    tells where they come from. The first file is the npm package `@leanprover/unicode-input` 0.1.9
+    as esm.sh bundles it. The second is compiled from `lean4-unicode-input-component/src/index.ts`
+    of vscode-lean4 (<https://github.com/leanprover/vscode-lean4>). The licence is Apache-2.0. Three
+    sources state it, checked on 2026-12-01:
+    - the npm record of version 0.1.9 (<https://registry.npmjs.org/@leanprover/unicode-input>):
+      `"license": "Apache-2.0"`, repository `leanprover/vscode-lean4`, no dependencies;
+    - the `license` fields of `lean4-unicode-input/package.json` and
+      `lean4-unicode-input-component/package.json` in vscode-lean4: `"Apache-2.0"`;
+    - the `LICENSE` of vscode-lean4
+      (<https://raw.githubusercontent.com/leanprover/vscode-lean4/master/LICENSE>): the Apache
+      License 2.0. Its text is the section "Apache License 2.0" above, and the app carries it as
+      `vscode-lean4-Apache-2.0.txt`.
 - PILean's manual extension (the pinned `pilean-verso-manual` package, PILean's Apache License 2.0,
   `PILean-Apache-2.0.txt`) adds `-verso-data/pilean-explorer.js` and the figure files under
   `-verso-data/pilean-figures/`.
