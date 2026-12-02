@@ -24979,6 +24979,10 @@
    [{"id": "IdeilGui___cellOf",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Backend/"}],
+   "IdeilGui.cellAdvance":
+   [{"id": "IdeilGui___cellAdvance",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Backend/"}],
    "IdeilGui.bgQuietMs":
    [{"id": "IdeilGui___bgQuietMs",
      "data": null,
@@ -25675,16 +25679,12 @@
    [{"id": "IdeilGui___Raylib___rlGlyphAdvance",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlFontMetrics":
-   [{"id": "IdeilGui___Raylib___rlFontMetrics",
+   "IdeilGui.Raylib.rlFontUnits":
+   [{"id": "IdeilGui___Raylib___rlFontUnits",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlEnd":
    [{"id": "IdeilGui___Raylib___rlEnd",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlDynPending":
-   [{"id": "IdeilGui___Raylib___rlDynPending",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlDpiScale":
