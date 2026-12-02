@@ -72,8 +72,8 @@ void ideil_gui_mono_font(const char *path, int em);
 /* c/ideil_gui_scale.c: the 2x offscreen frame of IDEIL_GUI_SCALE=2 on a 1x display (a test hook).
  * ideil_gui_dpi: the backing scale, pixels per point; IDEIL_GUI_SCALE=1 forces 1 (no FLAG_WINDOW_HIGHDPI,
  * so 1x rendering can be captured on a Retina display), =2 forces 2; else raylib's DPI scale. */
-int ideil_gui_offscreen(void); int ideil_gui_render_w(void); int ideil_gui_render_h(void); int ideil_gui_target_h(void);
-void ideil_gui_scissor(int x, int y, int w, int h); void ideil_gui_target_begin(void); int ideil_gui_target_end(void);
+int ideil_gui_offscreen(void); int ideil_gui_render_w(void); int ideil_gui_render_h(void);
+void ideil_gui_target_begin(void); int ideil_gui_target_end(void);
 void ideil_gui_target_unload(void);
 static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
   if (e && e[0] == '2' && !e[1]) return 2.0f;

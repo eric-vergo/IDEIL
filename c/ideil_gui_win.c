@@ -87,9 +87,9 @@ void ideil_gui_replay_decos(float k) {
       if (rd > 1) rd = 1;
       if (p->kind == 3) { DrawRectangleRounded(r, rd, 6, col); continue; }
       int top = p->flags & 2;
-      if (top) { big.height += 2 * p->e + 2; ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width + 1, (int)r.height); }
+      if (top) { big.height += 2 * p->e + 2; ideil_r_clip_push((IdeilRRect){r.x, r.y, r.width + 1, r.height}); }
       DrawRectangleRoundedLinesEx(big, rd, 6, t, col);
-      if (top) EndScissorMode();
+      if (top) ideil_r_clip_pop();
     }
   }
 }

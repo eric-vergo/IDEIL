@@ -69,7 +69,7 @@ void ideil_gui_replay_images(float k) {
     float tw = (float)t->tex.width, th = (float)t->tex.height;
     float s = sc ? sc / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
     Rectangle d = {a.x + (a.width - tw * s) / 2, a.y + (a.height - th * s) / 2, tw * s, th * s};
-    ideil_gui_scissor((int)a.x, (int)a.y, (int)a.width, (int)a.height);
+    ideil_r_clip_push((IdeilRRect){a.x, a.y, a.width, a.height});
     /* VS Code's transparency grid behind the picture (16 pt, the 8 pt squares top right and
      * bottom left in rgb 20 on a dark editor, 230 on a light one); pixelated from 300 % (VS Code's 3) */
     int light = (int)(g_clear >> 24 & 255) + (int)(g_clear >> 16 & 255) + (int)(g_clear >> 8 & 255) > 384; Color q = light ? (Color){230, 230, 230, 255} : (Color){20, 20, 20, 255};
@@ -80,7 +80,7 @@ void ideil_gui_replay_images(float k) {
           gx + 8 > d.width ? d.width - gx : 8, gy + 8 > d.height ? d.height - gy : 8}, q);
     SetTextureFilter(t->tex, sc >= 300 ? TEXTURE_FILTER_POINT : TEXTURE_FILTER_BILINEAR);
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);
-    EndScissorMode();
+    ideil_r_clip_pop();
   }
 }
 /* Chrome op kind 9 (c/ideil_gui_pxplay.c): `path` stretched into `r` (window points), mipmapped

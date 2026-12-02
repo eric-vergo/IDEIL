@@ -16,21 +16,12 @@
  * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
 typedef IdeilPxOp Op;
 static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
-static Rectangle meet(Rectangle a, Rectangle b) {  /* the intersection of two rectangles */
-  float x0 = a.x > b.x ? a.x : b.x, y0 = a.y > b.y ? a.y : b.y;
-  float x1 = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
-  float y1 = a.y + a.height < b.y + b.height ? a.y + a.height : b.y + b.height;
-  return (Rectangle){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
-}
-static void scissor(Rectangle r) {  /* clip to r (window points) */
-  ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width, (int)r.height);
-}
 /* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
  * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
  * pixel. */
 static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
 static void replay(float k, int from, int to) {
-  Rectangle stack[8]; int depth = 0; float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
+  float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
   for (int i = from; i < to; i++, ox = oy = 0) {
     Op *p = &g_ops[i]; Color col = GetColor(p->color);
     if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; col = GetColor(p->color); }
@@ -45,17 +36,14 @@ static void replay(float k, int from, int to) {
     case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, p->color, kp); break;
     case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
     case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, p->color, kp); break;
-    case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
-            if (depth < 8) stack[depth++] = r;
-            scissor(r); break;
+    case 5: ideil_r_clip_push(box); break;  /* met with the clip below (c/ideil_r.h's stack) */
     case 8: ideil_r_sdf(box, p->e, -(float)p->f, p->color, kp); break;  /* a shadow, blur f */
     case 9: ideil_gui_image_px(g_pool + p->s, r); break;
-    case 6: if (depth > 0) depth--;
-            if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
+    case 6: ideil_r_clip_pop(); break;
     }
   }
   ideil_r_sdf_end();
-  if (depth > 0) EndScissorMode();
+  ideil_r_clip_reset();
 }
 /* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's
  * cascade picks for a character the font lacks), measured at 16 points, in 1/100000 em; all ones when no font has
