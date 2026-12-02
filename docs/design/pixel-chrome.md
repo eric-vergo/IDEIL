@@ -379,6 +379,10 @@ Where a figure below names no machine or no date, it was not recorded.
 - **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
   with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of
   their pixels, all of them glyph pixels (text rasterised at one pixel a point).
+- **The frame lowered in Lean** ([`docs/measurements/frame-primitives.md`](../measurements/frame-primitives.md)):
+  the 14 goldens at 0 differing pixels; a typing frame's begin to flush 1.28 to 1.84 ms against 1.22
+  to 1.83 ms with the op store in C, a 120 Hz notch stream's 0.87 to 1.26 ms against 0.74 to 1.06 ms,
+  the runs of one build as far apart as the builds.
 - **The theme designer's pixel ops**: 0.20 ms per pointer move (median, load average 12) with the counts
   and ratios computed once a frame (0.52 ms when they are recomputed for every pill and row).
 
