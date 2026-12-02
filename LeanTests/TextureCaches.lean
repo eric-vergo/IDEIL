@@ -37,14 +37,15 @@ structure Cmd where
   op : UInt32
   /-- The words after the opcode. -/
   words : Array UInt32
-  /-- The bytes, for `new`, `update` and `key`. -/
+  /-- The bytes, for `new` and `update`. -/
   bytes : ByteArray := ByteArray.empty
 deriving Inhabited
 
-/-- The words that each opcode has before its bytes (as `ideil_gui_tex_exec` reads them). -/
+/-- The words that each opcode has before its bytes (as `tex_exec` of `c/ideil_gui_imgmem.c` reads
+them). -/
 def wordsOf (op : UInt32) : Nat :=
   match op with
-  | 1 => 4 | 2 => 5 | 3 => 1 | 4 => 2 | 5 => 1 | 7 => 10 | 9 => 2 | _ => 0
+  | 1 => 4 | 2 => 5 | 3 => 1 | 4 => 2 | 5 => 1 | _ => 0
 
 /-- The commands of `c`, read as the native side reads them. -/
 def decode (c : Cmds) : Array Cmd := Id.run do
@@ -60,7 +61,7 @@ def decode (c : Cmds) : Array Cmd := Id.run do
       ws := ws.push (wordAt b i)
       i := i + 4
     let mut bytes := ByteArray.empty
-    if op == 1 || op == 2 || op == 9 then
+    if op == 1 || op == 2 then
       let n := (wordAt b i).toNat
       bytes := b.extract (i + 4) (i + 4 + n)
       i := i + 4 + (n + 3) / 4 * 4

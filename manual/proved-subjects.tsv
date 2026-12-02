@@ -92,6 +92,19 @@ IdeilProofs.Edit.Indent.valid_backspace	Ideil.Edit.Indent.backspace IdeilProofs.
 IdeilProofs.Edit.Indent.valid_insertNewline	Ideil.Edit.Indent.insertNewline IdeilProofs.Core.Buffer.Valid
 IdeilProofs.Gui.Atlas.place_inside	IdeilGui.Atlas.Shelf.place IdeilProofs.Gui.Atlas.Inside
 IdeilProofs.Gui.Atlas.place_pairwise	IdeilGui.Atlas.Shelf.place IdeilProofs.Gui.Atlas.Holds IdeilProofs.Gui.Atlas.Overlaps
+IdeilProofs.Gui.Caches.clearAtlas_view	IdeilGui.CacheState.State.clearAtlas
+IdeilProofs.Gui.Caches.freeDropped_view	IdeilGui.CacheState.State.freeDropped
+IdeilProofs.Gui.Caches.glyphs_view	IdeilGui.CacheState.State.glyphs
+IdeilProofs.Gui.Caches.maskHas_view	IdeilGui.CacheState.State.maskHas
+IdeilProofs.Gui.Caches.maskNoBytes_view	IdeilGui.CacheState.State.maskNoBytes
+IdeilProofs.Gui.Caches.maskPut_view	IdeilGui.CacheState.State.maskPut
+IdeilProofs.Gui.Caches.metricsPut_view	IdeilGui.CacheState.State.metricsPut
+IdeilProofs.Gui.Caches.pictureHas_view	IdeilGui.CacheState.State.pictureHas
+IdeilProofs.Gui.Caches.picturePut_view	IdeilGui.CacheState.State.picturePut
+IdeilProofs.Gui.Caches.setIcons_view	IdeilGui.CacheState.State.setIcons
+IdeilProofs.Gui.Caches.setMono_view	IdeilGui.CacheState.State.setMono
+IdeilProofs.Gui.Caches.touch_view	IdeilGui.CacheState.State.touch
+IdeilProofs.Gui.Caches.valid_of_change	IdeilProofs.Gui.Lower.Valid
 IdeilProofs.Gui.Keys.decode_charWord	IdeilGui.Keys.decodeEvents IdeilProofs.Gui.Keys.charWord
 IdeilProofs.Gui.Keys.decode_keyWord	IdeilGui.Keys.decodeEvents IdeilGui.Keys.ofKeyCode IdeilProofs.Gui.Keys.keyWord
 IdeilProofs.Gui.Lower.chromeClear_valid	IdeilGui.Lower.Store.chromeClear IdeilProofs.Gui.Lower.Valid

@@ -318,8 +318,8 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
-  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). The caches make a new generation at each
-  change of the view. This last rule is in the code of the caches and is tested, not proved.
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each operation of the caches keeps the
+  view or makes a larger generation (`IdeilProofs.Gui.Caches`).
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that

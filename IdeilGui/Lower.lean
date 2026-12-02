@@ -35,8 +35,8 @@ that finds no clip of the part is dropped. A part that ends with clips pushed po
 exact: a coordinate is an integer number of hundredths of a point, and the device pixels per
 point are the ratio of the canvas width to the window width (`Geom.num`, `Geom.den`). These
 coordinates are snapped: the edges of a rule, the origin of a glyph, the top-left of a canvas
-block. The other floats are calculated as the C side calculated them before, in 32-bit floats in
-the same order, so that the pixels stay the same.
+block. The other numbers are 32-bit floats, calculated in the order that each formula here gives;
+the golden images (`tests/gui/golden/`) pin the pixels that result.
 
 ## Cache
 
@@ -51,7 +51,8 @@ lowered each frame.
 * `PxOp`, `DecoOp`: the stored ops, as the backend gets them.
 * `lowerChrome`, `lowerDecos`, `lowerTiles`, `lowerImages`, `lowerCursor`: the parts as
   primitives.
-* `chromeNeeds`, `uses`: what the chrome needs of the caches, and the masks and pictures it draws.
+* `chromeNeeds`, `Needs.supply`, `uses`: what the chrome needs of the caches, how it is given to
+  them, and the masks and pictures it draws.
 * `Store`, `Store.frame`, `Parts.prims`: the frame's state, its bytes and its primitives.
 * `withStore`: a backend whose chrome, tiles and cursor go into a `Store`.
 -/
@@ -500,6 +501,9 @@ structure Needs where
   metrics : Array (Nat × Nat) := #[]
   /-- The picture files, by path. -/
   pictures : Array String := #[]
+  /-- The chrome that the needs are of: the geometry, the faces and the stored ops
+  (`chromeNeeds`), so that they can be read again from a later view (`Needs.supply`). -/
+  chrome : Geom × UInt32 × Array PxOp := ({}, 0, #[])
 deriving Inhabited
 
 /-- True if the needs are empty. -/
@@ -509,7 +513,7 @@ def Needs.isEmpty (n : Needs) : Bool :=
 /-- The needs of the stored ops `ops` that the view `v` does not hold (`drawOp`). -/
 def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Needs :=
   let miss (rs : Array Req) := rs.filter fun r => !v.glyphs.contains r.tableKey
-  ops.foldl (init := {}) fun n op =>
+  ops.foldl (init := { chrome := (g, faces, ops) }) fun n op =>
     match op with
     | .text _ _ s size wt _ =>
       let n := { n with glyphs := n.glyphs ++ miss (LowerText.textNeeds s size wt g.kp) }
@@ -525,6 +529,23 @@ def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Need
       if fid < 0 ∨ r.size = 0 then n else { n with glyphs := n.glyphs ++ miss #[r] }
     | .image p .. => if v.pictures.contains p then n else { n with pictures := n.pictures.push p }
     | _ => n
+
+/-- The needs `n` given to the caches by `give`, which changes the state that `get` reads: once,
+and again with the needs of the same chrome read from the new view while a call emptied the glyph
+atlas (`Atlas.Cache.resets` grew), at most four calls in all. An emptied atlas drops every glyph
+that the view held, also glyphs of the chrome that were not among the needs; the chrome lowered
+after it would lack them, and its bytes would be kept (`Store.needs`) until the next change. -/
+def Needs.supply {m : Type → Type} [Monad m] (get : m CacheState.State) (give : Needs → m Unit)
+    (n : Needs) : m Unit := do
+  let mut n := n
+  for _ in [0:4] do
+    if n.isEmpty then return
+    let resets := (← get).atlas.resets
+    give n
+    let s ← get
+    if s.atlas.resets == resets then return
+    let (g, faces, ops) := n.chrome
+    n := chromeNeeds g faces s.view ops
 
 /-- The masks (`false`) and pictures (`true`) that the stored ops `ops` and the image tabs `imgs`
 draw, by key, in their order of draw: the chrome under the tiles, the image tabs, then the chrome

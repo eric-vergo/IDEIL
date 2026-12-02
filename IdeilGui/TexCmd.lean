@@ -8,12 +8,13 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 Pure. The GUI's caches (`IdeilGui.Atlas`, `IdeilGui.MaskStore`) are in Lean, and the textures are
 native (`c/ideil_r.h`). A cache decides what to make, fill and free. It writes each decision as a
-command. The native side (`ideil_gui_tex_exec` in `c/ideil_gui_imgmem.c`) carries out the commands
+command. The native side (`ideil_gui_tex_run` in `c/ideil_gui_imgmem.c`) carries out the commands
 in order. It does not decide anything itself.
 
-A command is a run of 32-bit words, least significant byte first, with its opcode first. A command
-that has bytes (`new`, `update`, `key`) has the count of the bytes, then the bytes, with zeros to
-the next whole word.
+A command is a run of 32-bit words, least significant byte first, with its opcode first (`new` 1,
+`update` 2, `free` 3, `filter` 4, `clamp` 5, `flush` 6). A command that has bytes (`new`, `update`)
+has the count of the bytes, then the bytes, with zeros to the next whole word. A command that names
+an id outside 2 to `maxId` does nothing.
 
 Lean names each texture with an id (`Ids`). The native side keeps the table from an id to its
 texture, and the frame's primitives name a texture by its id (`IdeilGui.Prim.quad`). The id
@@ -43,7 +44,8 @@ def bilinear : UInt32 := 1
 /-- Trilinear sampling, with mipmaps that the native side makes once (`IDEIL_R_TRILINEAR`). -/
 def trilinear : UInt32 := 2
 
-/-- The largest texture id. The native table has the ids 1 to `maxId`; 0 names no texture. -/
+/-- The largest texture id. The native table has the ids 2 to `maxId`; 0 names no texture and 1
+is `canvasId`. -/
 def maxId : UInt32 := 4095
 
 /-- The id of the cell canvas (`g_canvas` of `c/ideil_gui.h`). The native side makes this texture
@@ -71,19 +73,21 @@ def blob (c : Cmds) (b : ByteArray) : Cmds := Id.run do
   return ⟨out⟩
 
 /-- The texture `id` made new, `w × h` texels of format `fmt`, filled from `px` (rows from the
-top). When `px` is empty, every texel is zero. -/
+top), in place of the texture that `id` had. When `px` is empty, every texel is zero. When `px` has
+fewer bytes than the texels need, or the native side cannot make the texture, `id` has no texture,
+and `IdeilGui.Caches.rlTexRun` gives `id` back among the ids that it could not make. -/
 def new (c : Cmds) (id w h fmt : UInt32) (px : ByteArray) : Cmds :=
   ((((c.word 1).word id).word w).word h |>.word fmt).blob px
 
 /-- The texels (`x`, `y`, `w`, `h`) of texture `id` replaced by `px` (its format, rows from the
-top). -/
+top). When `px` has fewer bytes than the texels need, nothing changes. -/
 def update (c : Cmds) (id x y w h : UInt32) (px : ByteArray) : Cmds :=
   (((((c.word 2).word id).word x).word y).word w |>.word h).blob px
 
-/-- Texture `id` freed, and its name (`key`) dropped from its table. -/
+/-- Texture `id` freed: the native table holds no texture for `id` after it. -/
 def free (c : Cmds) (id : UInt32) : Cmds := (c.word 3).word id
 
-/-- Texture `id` sampled by filter `f` (`point`, `bilinear`). -/
+/-- Texture `id` sampled by filter `f` (`point`, `bilinear`, `trilinear`). -/
 def filter (c : Cmds) (id f : UInt32) : Cmds := ((c.word 4).word id).word f
 
 /-- The edges of texture `id` clamped. -/
@@ -105,8 +109,8 @@ deriving Inhabited
 
 namespace Ids
 
-/-- A free id, and the ids without it. The result is `none` when every id from 1 to `maxId` is
-in use. -/
+/-- A free id, and the ids without it: the id given back last, else `next`. The result is `none`
+when every id from `canvasId + 1` (2) to `maxId` is in use. -/
 def take (s : Ids) : Option UInt32 × Ids :=
   match s.free with
   | i :: rest => (some i, { s with free := rest })

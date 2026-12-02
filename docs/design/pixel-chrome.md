@@ -226,12 +226,15 @@ text metrics, the id and size of each mask and picture, a generation). Before th
 lowered, Lean collects what the view lacks (`Lower.chromeNeeds`, `LowerText.runNeeds`; a wide fallback
 glyph needs a second size, a code point no font has needs `?`, so the run loops at most four rounds),
 CoreText rasterises all the missing glyphs in one main-thread call (`c/ideil_gui_raster.c`), Lean places
-them and runs the commands in a second call. The drawing code on the main thread never asks the Lean
-thread for anything; the ask hand-over, its 250 ms timeout and the missing-glyph fallback it needed are
-gone. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
+them and runs the commands in a second call. When that call empties the atlas (its pages or its table are
+full), every glyph the view held goes with it, so the chrome's needs are read again from the new view and
+given again (`Lower.Needs.supply`, at most four rounds); otherwise the chrome would be lowered without the
+glyphs it held before and its bytes kept until the next change of the caches. The drawing code on the main thread never asks the Lean
+thread for anything, so there is no hand-over between the threads, no timeout and no missing-glyph
+fallback. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
 table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.
-Every change of the view bumps its generation (`View.bump`), and the chrome and image-tab memos are keyed
-by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
+Every change of the view bumps its generation (`View.bump`; proved for every operation of the caches'
+state, whose constructor is private), and the chrome and image-tab memos are keyed by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
 order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
 (`Store.drawn`, memoised by the ops' and images' generations).
 
@@ -485,9 +488,14 @@ the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's an
 primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, cached parts included, are
 the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
 every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
-`valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a new
-generation (`View.bump`) is tested (`LeanTests/TextureCaches.lean`), not proved. Nothing about the pixels
-drawn is proved.
+`valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a larger
+generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): the constructor of `CacheState.State` is
+private, so its operations are the only changes of the caches, and each of them (`glyphs_view`,
+`clearAtlas_view`, `freeDropped_view`, `picturePut_view`, `maskPut_view`, `metricsPut_view`, `setMono_view`,
+`setIcons_view`; `touch_view` and the other uses leave the view as it is) gives back the same view or one of
+a larger generation; `valid_of_change` carries a valid store across such a change. A new operation of the
+state needs its own theorem; `LeanTests/TextureCaches.lean` also checks the generation on scripted runs.
+Nothing about the pixels drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
   1280 × 800, 1920 × 1200 and 200 %, the mouse in points, the status bar's pieces, ops and hit targets
