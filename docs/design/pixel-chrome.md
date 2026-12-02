@@ -470,9 +470,15 @@ The proofs that touch this layer: `IdeilProofs.UI.Layout.Rect.pxContains_iff` an
 `IdeilProofs.Term.Screen.translate_zero` (moving an op that is not a `shift` and not wholly outside the window
 by (0, 0) gives it back). About the frame's primitives (`proofs/IdeilProofs/Gui/Lower.lean`,
 `proofs/IdeilProofs/Gui/Prim.lean`): `snap_mono` and `snapH_mono` (snapping is monotone), `snap_mul` (a
-value on the grid stays), `lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes
-is popped, a pop never finds the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's
-and read back to the primitives). Nothing about the pixels drawn is proved.
+value on the grid stays), `snap_add` (a move by whole pixels moves the snapped coordinate by as many),
+`lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes is popped, a pop never finds
+the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's and read back to the
+primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, cached parts included, are
+the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
+every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
+`valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a new
+generation (`View.bump`) is tested (`LeanTests/TextureCaches.lean`), not proved. Nothing about the pixels
+drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
   1280 × 800, 1920 × 1200 and 200 %, the mouse in points, the status bar's pieces, ops and hit targets
