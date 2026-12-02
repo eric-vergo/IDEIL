@@ -69,8 +69,8 @@ speaks only to the interface. The three implementations are different in where L
   hovers, definition, references, completion, rename, code actions and semantic tokens.
 
   Structured goals and the scratchpad are only available with Beam. It has no second checker and no
-  declaration marks. It runs the server of the toolchain of the project, so it is the engine for projects on a Lean version other
-  than the version of IDEiL.
+  declaration marks. It runs the server of the toolchain of the project, so it is the engine for
+  projects on a Lean version other than the version of IDEiL.
 
 ```
                 ┌────────────── Engine ──────────────┐
