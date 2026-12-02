@@ -12,12 +12,13 @@ tiles and placed in VS Code's cards is `split-view-layout.md`; the chrome as a w
 
 Where it lives: `Ideil/Term/Screen.lean` (`ChromeOp`, `Screen.chrome`, `Screen.tiles`, `translate`),
 `IdeilGui/Backend.lean` (the backend interface), `IdeilGui/Render.lean` (sending the ops),
+`IdeilGui/Lower.lean` (the raylib backend's store of the ops and their lowering to primitives),
+`IdeilGui/Prim.lean` (the primitives and their bytes),
 `IdeilGui/Stub.lean` (the stub backend's log), `Ideil/UI/UiText.lean` (`UiMetrics`),
 `Ideil/UI/Layout/Px.lean` (`PxGeom`, `PxTile`, `PxLayout`), `Ideil/UI/PxChrome.lean` (the status bar
 and the frame's painters), `Ideil/UI/PxFrame.lean` (the composed frame), `Ideil/UI/Codicon.lean`
-(icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_px.c` (the op store and
-its replay), `c/ideil_gui_tiles.c` (the canvas's tiles, rules, glyphs and canvas blocks),
-`c/ideil_gui_ct.m` (CoreText glyphs), `c/ideil_gui_uitext.c` (the glyph atlas),
+(icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_pxplay.c` (the bridge
+that draws the frame's primitives, the glyph faces), `c/ideil_gui_ct.m` (CoreText glyphs), `c/ideil_gui_uitext.c` (the glyph atlas),
 `c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_scale.c` (the 2× offscreen frame),
 `c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
 `c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
@@ -57,10 +58,11 @@ carry an alpha (255 opaque). The constructors (`Ideil/Term/Screen.lean`):
 | `rule`, `glyph`, `tile`, `shift`, `bitmap` | the sub-point ops (below) |
 
 `IdeilGui.Render.plan` sends the chrome like the decorations: a clear and every op, only when the array
-differs from the previous frame's or on a full repaint. The C side keeps the ops in a store that starts at
-4,096 ops and a 64 KiB text pool and doubles as a frame needs, up to 262,144 ops and 16 MiB
-(`c/ideil_gui_px.c`), and replays them every frame with an 8-deep intersected clip
-stack. The terminal renderer and `Screen.diff` ignore every GUI-only part of a `Screen`.
+differs from the previous frame's or on a full repaint. The raylib backend keeps the ops in a Lean store
+(`IdeilGui.Lower.Store`: room for 4,096 ops at the start, up to 262,144 ops and 16 MiB of text, an op past
+them counted as dropped), lowers them to the drawing interface's primitives when they change, and the C
+side draws the primitives every frame with an 8-deep intersected clip stack (the frame as primitives,
+below). The terminal renderer and `Screen.diff` ignore every GUI-only part of a `Screen`.
 
 **The backend interface** (`IdeilGui/Backend.lean`): drawing UI text, measuring it, the advances of a
 character set, rectangles, rounded rectangles, outlines, lines, icons, clips, glyph faces
@@ -94,9 +96,13 @@ a translucent draw; primitives queued in call order, a readback seeing only what
 owning every texture from its creation to its free, a free not waiting for queued draws; clips met with
 the clip below, eight kept, a push past eight clipping without being kept.
 
-The header holds no policy: the op decoding, the snapping to device pixels, the glyph atlas and the
-caches are the callers'. A square outline is drawn by its caller as the four rectangles of raylib's
-`DrawRectangleLinesEx` (`ideil_gui_outline`), with the same arithmetic, so its pixels are raylib's. The
+The header holds no policy: the op decoding, the snapping to device pixels and the clip balance are
+Lean's (`IdeilGui.Lower`), the glyph atlas and the caches the C callers'. A square outline is lowered as
+the four rectangles of raylib's `DrawRectangleLinesEx` (`Lower.outline`), with the same arithmetic in
+32-bit floats, so its pixels are raylib's. The header also states the rules of order a second backend
+cannot learn from the calls alone: one clip stack for every target, empty at each change of target and
+at the frame's start; targets do not nest; a run of boxes holds no change of target, readback or
+present; the present does not flush; a target that fails to be made is a handle that draws nowhere. The
 cell decorations' rounded boxes, which only the cells-only window (`IDEIL_PX_CHROME=off`) draws, are the
 interface's anti-aliased boxes, as the pixel chrome draws the same decorations; raylib's own rounded
 shapes are hard-edged triangle fans, which no primitive reproduces.
@@ -182,7 +188,7 @@ Five constructors take **signed coordinates in hundredths of a point**:
 | `rule x y w h color` | each edge on the nearest device pixel; a rule of non-zero size at least one device pixel thick, as browsers draw borders |
 | `glyph x y ch face size color mirror` | the atlas's glyph, its baseline origin on the nearest device pixel; `mirror` reflects it in the vertical through the origin (TeX's `\reflectbox`) |
 | `tile col row cols rows x y` | a block of the canvas at that origin, in op order, so a clip in force cuts it |
-| `shift dx dy op` | any op moved; for a whole-point drawing op the C store moves the next op, any other op is moved in its own fields (`Render.drawChrome`), so the store's clip stack never sees a moved scissor |
+| `shift dx dy op` | any op moved; for a whole-point drawing op the store moves the next op, any other op is moved in its own fields (`Render.drawChrome`), so the clip stack never sees a moved scissor |
 | `bitmap key x y w h color` | a stored mask (white with coverage as alpha, `Backend.memPut`) tinted and drawn at its pixel size |
 
 Faces: 0 the UI font, 1 the editor font, 2 the Codicons, 3 to 31 a font file given with
@@ -234,7 +240,7 @@ fill, the band `−thick < d < 0` for an outline (inside the rectangle, as CSS b
 shadow `½ erfc(d / σ√2)` with σ = blur / 2 (CSS's blur radius is 2σ), outside the box only. A shape's box
 travels in its four vertices (the offset from its centre as the texture coordinate; the half size, the
 radius and the thickness packed into the normal), so each shape is one quad. The same shader draws every
-other op exactly as raylib's default shader does, so it stays bound through the replay and the batch is
+other op exactly as raylib's default shader does, so it stays bound through a run of primitives and the batch is
 not flushed between a shape and the text beside it (`ideil_r_sdf_end` closes the run). Square rectangles
 and lines are the interface's rectangles and lines (raylib's own, crisp at whole points), and a square
 outline is four of its rectangles. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
@@ -260,6 +266,45 @@ Retina display's image on any display and the goldens compare on either; `golden
 is not 2,880 pixels wide, and a pixel probe that prints no number fails. Interactive launches set
 nothing and run at the display's own scale. Web views over the window are composited into shots by Lean
 at the pixel rectangle the scale gives.
+
+### The frame as primitives
+
+The raylib backend keeps a frame's stored layers in Lean (`Lower.withStore` over the native backend):
+the chrome ops as `Lower.PxOp`, the cell decorations as `Lower.DecoOp`, the tiles, the tile shift of the
+test hook, the cursor and the glyph faces that have a font file. `Lower.Store.frame` turns them into one
+`ByteArray` per frame, for the geometry that `ideil_gui_begin` reports (the window's width in points, the
+canvas's and the cell's size in pixels), and `ideil_gui_frame_set` hands it to the C side, which holds it
+until the next one. `ideil_gui_compose` walks it (`c/ideil_gui_pxplay.c`) between the frame's start (and
+the 2× target, when there is one) and the shot. The parts, in their order of draw: the chrome before the
+first `tiles` marker (only when an op comes before it), the canvas (tile by tile, at most 64 tiles, or
+whole at the origin), the decorations, the image tabs' layer, the chrome after the marker, the cursor.
+
+The encoding is 32-bit little-endian words: a code, the fields (`IdeilGui.arity` of them), and for text,
+an image path or a mask key the byte count and the bytes with a zero at the end; a float is its bits. The
+codes are 0 `rect` (x y w h, rgba), 1 `quad` (texture id, source box, destination box, rgba), 2 `line`
+(x0 y0 x1 y1 thick, rgba), 3 `sdf` (box, radius, thickness, rgba, kp), 4 `sdfEnd`, 5 `clipPush` (box),
+6 `clipPop`, 7 `text` (x y, size, weight, rgba, kp, bytes), 8 `icon` (code point, x y, size, rgba, kp),
+9 `glyph` (code point, face, raster size, atlas scale, origin in device pixels, mirror, kp, rgba),
+10 `image` (box, path bytes), 11 `mask` (x y, rgba, kp, key bytes), 12 `images` (points per canvas pixel).
+A texture is an opaque id (1: the cell canvas); the C side keeps the id-to-handle table. The bridge stops
+at a short or unknown primitive, and calls nothing but the interface and the cache helpers.
+
+Snapping is exact (`Lower.snap`): a coordinate in hundredths of a point times the canvas width over
+`100 ×` the window width, to the nearest integer, a tie away from zero (C's `roundf`). It places a rule's
+four edges (at least one device pixel apart), a glyph's origin and a canvas block's top-left. Every other
+float is computed in 32-bit floats in the order the C replay computed it, so the 14 goldens stay at 0
+differing pixels. Each part is balanced: an unclip without a clip of its part is dropped, and the clips a
+part leaves open are popped at its end, where the C replay reset the stack.
+
+The chrome, the decorations and the tiles are lowered again only when they or the geometry change
+(`Lower.Memo`, keyed by a change counter of each store, the geometry and the faces); the cursor and the
+assembly of the parts' bytes are per frame.
+
+Three seams stay in C until the atlas and the caches move to Lean: text (`ideil_gui_uitext`), Codicons
+(`ideil_gui_icon_draw`) and masks (`ideil_imgmem_draw_sub`) take their position and `kp` and snap
+inside the cache's file; a glyph's origin is snapped in Lean and the atlas entry's offsets are added in
+the bridge; image files and the image tabs are drawn by their cache. Each becomes a `quad` with a
+texture id when its cache is Lean's.
 
 ### The theme designer on the pixel layer
 
@@ -303,6 +348,17 @@ contrast ratios are computed once per frame, not per pill or row.
   window's hard-edged rounded box, is the anti-aliased box that the pixel chrome draws.
 - **Images in memory outside the interface**: the PNG shots and the decoding of pictures are raylib's
   image functions today, so they sit in the backend with the textures, where the port replaces them.
+- **The op store and its replay in C** (one FFI call per op, the replay's decoding, snapping and clip
+  reset in C): the policy a second backend would have to copy. The lowering in Lean is pure, tested on
+  the stub backend and proved about; the C side is a bridge a Metal executor replaces without policy.
+- **Snapping in 32-bit floats** (`roundf(x × kp)` on a float of the hundredths, as the replay did):
+  identical at every tie of a single coordinate, but a rule's far edge `roundf((x + w) × kp)` can round
+  a float sum that misses an exact tie the other way; exact integers make the rule's width depend on the
+  coordinates only, and let `snap` be proved monotone. No golden pixel changed.
+- **One primitive list per part, sent separately**: more FFI calls and copies for no gain; the parts
+  are cached as bytes and joined once a frame.
+- **The targets and clears in the list**: the 2× target and the shots read back between them stay in
+  `ideil_gui_compose`, which keeps the readback and the test hook out of the list.
 - **The theme designer in its own point geometry** with a point-to-cell map: every press and wheel rule
   would need a second path, and the hit map would change.
 
@@ -331,7 +387,11 @@ Where a figure below names no machine or no date, it was not recorded.
 The proofs that touch this layer: `IdeilProofs.UI.Layout.Rect.pxContains_iff` and
 `pxContains_of_isEmpty` (`proofs/IdeilProofs/UI/Layout/Rect.lean`), about rectangles, and
 `IdeilProofs.Term.Screen.translate_zero` (moving an op that is not a `shift` and not wholly outside the window
-by (0, 0) gives it back). Nothing about drawing is proved.
+by (0, 0) gives it back). About the frame's primitives (`proofs/IdeilProofs/Gui/Lower.lean`,
+`proofs/IdeilProofs/Gui/Prim.lean`): `snap_mono` and `snapH_mono` (snapping is monotone), `snap_mul` (a
+value on the grid stays), `lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes
+is popped, a pop never finds the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's
+and read back to the primitives). Nothing about the pixels drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
   1280 × 800, 1920 × 1200 and 200 %, the mouse in points, the status bar's pieces, ops and hit targets
@@ -342,6 +402,10 @@ by (0, 0) gives it back). Nothing about drawing is proved.
   the terminal's cell diff unchanged by chrome, the 32-bit limits.
 - `LeanTests/PixelChrome.lean`, `LeanTests/PixelHitPath.lean`: composed frames and the hit path, pinned
   by digest.
+- `LeanTests/FramePrimitives.lean`: frames drawn on the stub backend with the raylib backend's store,
+  lowered at 2× and 1×: ties and negatives of `snap`, a rule, a glyph and a canvas block of the sub-point
+  sample on their device pixels, stray clips balanced, real frames decoded and balanced, the bytes
+  against the parts, a frame with unchanged ops not lowered again.
 - `LeanTests/ThPixel.lean`, `tests/gui/theme_mouse.txt`: the designer's pixel chrome and its targets.
 - `tests/gui/golden.sh` with `tests/gui/golden/`, including `half_tile.png`: whole windows compared
   pixel by pixel at 2×; `tests/gui/reference_1x.txt`: a run at 1×.

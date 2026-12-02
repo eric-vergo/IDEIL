@@ -249,8 +249,8 @@ rounded **up** and cut at the grid's edge (`hostRect`): rounding down would leav
 covered column or row in a cut piece, drawn over the preview's edge. Cells and tile sources beyond the
 rectangle are cut off rather than refused, so a caller's rounding never writes into host cells outside
 the hole. A run with no ops gets no clip pair. A frame without tiles is its whole canvas at the origin,
-and one without a `.tiles` marker has every op over the cells, the same rules the C replay applies to a
-window frame (`c/ideil_gui_px.c`), so a plain cell frame embeds as one tile. Only cells, tiles and
+and one without a `.tiles` marker has every op over the cells, the same rules the lowering applies to a
+window frame (`IdeilGui.Lower`), so a plain cell frame embeds as one tile. Only cells, tiles and
 chrome are taken from an embed: its decorations are already ops, and images, formula bitmaps, web views
 and a text cursor belong to the host. With no embeds, every step adds nothing and the frame is the same
 value. The theme designer's preview is the one user (`Draw.designerEmbed`, `designerEmbeds`; see
