@@ -160,7 +160,7 @@ Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
-  for n in "Lean 4" mimalloc libuv GMP raylib GLFW stb QOI sdefl sinfl rprand Codicons \
+  for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
