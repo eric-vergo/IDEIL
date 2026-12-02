@@ -14,6 +14,7 @@ import Ideil.Rt.TestHooks
 import Ideil.UI.App.ImageStore
 import IdeilGui.Lower
 import IdeilGui.Caches
+import IdeilGui.Shot
 
 /-!
 # The raylib backend
@@ -44,7 +45,7 @@ that Lean thread. A C function that touches raylib or AppKit runs that part as a
 thread, and waits for it. Thus the calls stay in program order.
 
 A few calls touch only C state, and run on the calling thread. These are `rlFrameSet`,
-`rlMenuPoll`, `rlWvPoll`, `rlShotOverlay`, and `rlOpenPoll` after its first call. The first call
+`rlMenuPoll`, `rlWvPoll` and `rlOpenPoll` after its first call. The first call
 installs the open-documents handler on the main thread. During a live window resize, the main
 thread asks the waiting Lean thread for a frame (`rlLiveSet`). The main thread reads the bytes of
 the frame (`rlFrameSet`) only inside the jobs of `rlEnd` and `rlPresentOnly`, while the Lean thread
@@ -141,10 +142,14 @@ to get the grid. Main thread. -/
 @[extern "ideil_gui_size"] opaque rlRenderSize : IO (UInt32 × UInt32)
 /-- Unloads every texture and font and closes the window. Main thread. -/
 @[extern "ideil_gui_close"] opaque rlClose : IO Unit
-/-- A PNG at `path` (`c/ideil_gui_win.c`). With `canvas = false`, it is the window framebuffer of
-this frame (cells, decorations, cursor, at render resolution), saved when `rlEnd` composes it. With
-`true`, it is the canvas texture now (the cells only, `IDEIL_GUI_SHOT_CANVAS=1`). Main thread. -/
-@[extern "ideil_gui_shot"] opaque rlShot (path : @& String) (canvas : Bool) : IO Unit
+/-- Asks for a shot's pixels (`c/ideil_gui_win.c`). With `canvas = false`, they are the window
+framebuffer of this frame (cells, decorations, cursor, at render resolution), read back when `rlEnd`
+composes it. With `true`, they are the canvas texture now (the cells only,
+`IDEIL_GUI_SHOT_CANVAS=1`). `rlShotTake` then gives them. Main thread. -/
+@[extern "ideil_gui_shot"] opaque rlShot (canvas : Bool) : IO Unit
+/-- The pixels of the last shot (`IdeilGui.Shot.ofKept` reads them), or an empty array when there
+are none; they are given once. Main thread. -/
+@[extern "ideil_gui_shot_take"] opaque rlShotTake : IO ByteArray
 
 /-! ### Input, clipboard, title (`c/ideil_gui_input.c`) -/
 
@@ -275,12 +280,6 @@ a synchronized queue. Any thread. -/
 /-- The event loop of the viewer mode (`ideil-gui --viewer`, no raylib window). It runs the Cocoa
 event loop for `ms` milliseconds, and starts the application on the first call. Main thread. -/
 @[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
-/-- Draws the PNG `over` into the PNG `base` at the rectangle `x y w h` (device pixels, scaled), and
-saves it in place. This puts the snapshot of a web page over a window shot. With `same`, it uses
-only the rectangle `x y w h` of `over` itself. This puts the window shot back where a page has a
-hole. CPU images only. Any thread. The result is `true` when done. -/
-@[extern "ideil_gui_shot_overlay"]
-opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : IO Bool
 
 /-! ### The backend's state -/
 
@@ -565,11 +564,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   endFrame := do
     sendFrame
     rlEnd
-    -- A window shot gets each shown web page's snapshot at its rectangle: the GL framebuffer does
-    -- not contain the native views.
+    -- A window shot is written, then gets each shown web page's snapshot at its rectangle: the
+    -- window's framebuffer does not contain the native views.
     if let some p ← shotPending.modifyGet (·, none) then
+      discard <| Shot.save p (← rlShotTake)
       let k := (← rlDpiScale).toNat
-      let px (v : Nat) : UInt32 := (v * k / 100).toUInt32
+      let px (v : Nat) : Nat := v * k / 100
       -- the window shot as drawn, for the pages' holes (an overlay's box: the window shows there)
       let gl := s!"{p}.gl.png"
       let holes ← Probe.webHoles.get
@@ -579,7 +579,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
       for (i, x, y, w, h) in shown do
         let tmp := s!"{p}.web{i}.png"
         if ← rlWvSnapshot i.toUInt32 tmp then
-          discard <| rlShotOverlay p tmp false (px x) (px y) (px w) (px h)
+          discard <| Shot.overlay p tmp false (px x) (px y) (px w) (px h)
           try IO.FS.removeFile tmp catch _ => pure ()
           let hs := ((holes.find? (·.1 == i)).map (·.2)).getD #[]
           for j in [0:hs.size / 4] do
@@ -588,7 +588,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
             let (ex, ey) := (min (x + w) (hs[4 * j]! + hs[4 * j + 2]!),
               min (y + h) (hs[4 * j + 1]! + hs[4 * j + 3]!))
             if hx < ex && hy < ey then
-              discard <| rlShotOverlay p gl true (px hx) (px hy) (px (ex - hx)) (px (ey - hy))
+              discard <| Shot.overlay p gl true (px hx) (px hy) (px (ex - hx)) (px (ey - hy))
       if anyHole then try IO.FS.removeFile gl catch _ => pure ()
   drawOnly := do sendFrame; rlPresentOnly
   setLiveHook := rlLiveSet
@@ -812,7 +812,8 @@ def driver : IO Script.Driver := do
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
   let shot (p : String) : IO Unit := do
-    rlShot p canvas
+    rlShot canvas
+    if canvas then discard <| Shot.save p (← rlShotTake)
     writeShotTargets p
     unless canvas do shotPending.set (some p)  -- the web pages are drawn in after `endFrame`
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas,

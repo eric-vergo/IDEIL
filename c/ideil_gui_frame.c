@@ -42,10 +42,10 @@ void ideil_gui_compose(void) {
   ideil_r_frame_begin(); ideil_r_clear(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
   ideil_gui_replay_frame();  /* the chrome, the tiles, the decorations, the images, the cursor */
   ideil_gui_live_mark();  /* the size probe (IDEIL_GUI_LIVE_MARK=1) */
-  if (!ideil_gui_target_end() && g_shot[0]) {  /* the whole window as drawn, before the swap */
+  if (!ideil_gui_target_end() && g_shot) {  /* the whole window as drawn, before the swap */
     ideil_r_flush(); IdeilRImage im;
-    if (ideil_r_readback(NULL, &im)) { ideil_r_png_save(g_shot, &im, 0); ideil_r_image_free(&im); }
-    g_shot[0] = 0; }
+    if (ideil_r_readback(NULL, &im)) ideil_gui_shot_keep(&im, 0);
+    g_shot = 0; }
 }
 /* Compose, swap and wait to the display's pace (EndDrawing's steps less the event poll, stamped:
  * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */

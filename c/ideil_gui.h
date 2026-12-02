@@ -19,8 +19,9 @@ extern int g_cw, g_ch, g_w, g_h;
 extern IdeilRTex *g_canvas;  /* the cell canvas, a target of c/ideil_r.h */
 /* The theme's clear colour (editor background), 0xRRGGBBAA (c/ideil_gui_win.c). */
 extern uint32_t g_clear;
-/* A pending full-window PNG path (empty: none), saved by ideil_gui_end (c/ideil_gui_win.c). */
-extern char g_shot[1024];
+/* c/ideil_gui_win.c: 1 when ideil_gui_end reads back the window for a shot; the shot's pixels kept for Lean
+ * (rgb: its alpha is to be dropped). */
+extern int g_shot; void ideil_gui_shot_keep(IdeilRImage *im, int rgb);
 /* c/ideil_gui_image.c: every texture of Lean's caches freed (c/ideil_gui_imgmem.c's table). */
 void ideil_gui_images_unload(void); void ideil_gui_imgmem_unload(void);
 /* c/ideil_gui_keys.c: GLFW char/key hooks, drained by ideil_gui_poll. */

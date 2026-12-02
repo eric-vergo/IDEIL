@@ -87,13 +87,9 @@ int ideil_r_readback_surface(void *surface, int w, int h);
 
 /* Images in memory (any thread): `bytes` (`n`, a PNG, JPEG, GIF or BMP; `ext` ".png" or NULL, a hint)
  * decoded, unless more than IDEIL_R_MAX_PIXELS pixels (an untrusted project's header alone could ask for
- * gigabytes); `im` written as a PNG at `path` (`rgb`: without its alpha); the PNG `over` drawn scaled
- * into the PNG `base` at the pixel rect (x, y, w, h), from the same rect of `over` when `same`, else
- * all of it, saved in place; an image's pixels freed. 1 = done. */
+ * gigabytes), 1 = done; an image's pixels freed. PNG files are written in Lean (IdeilGui.Shot). */
 #define IDEIL_R_MAX_PIXELS (1 << 26)
 int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out);
-int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb);
-int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h);
 void ideil_r_image_free(IdeilRImage *im);
 #endif
 #endif
