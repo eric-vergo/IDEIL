@@ -19,7 +19,8 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
 
 ## What the view does
 
-- **Window.** An `NSWindow` (titled, closable, miniaturizable, resizable), content minimum 400 × 300
+- **Window.** An `NSWindow` subclass (titled, closable, miniaturizable, resizable; it can become key
+  and main also while minimised, so Accessibility still names it a standard window then), content minimum 400 × 300
   points (640 × 420 in the GUI), a title. The close button asks and does not close
   (`windowShouldClose:` records it for Lean); the key window's changes are the focus; a live resize is
   recorded from its start to its end. The event poll takes every queued event and dispatches it
@@ -68,7 +69,9 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
 - **The key map in Lean.** `IdeilGui.NativeKeys.table` maps the macOS virtual key code to the key
   number of the key words, which is GLFW's numbering (`GLFW_KEY_*`); `repeats` says which numbers
   repeat; `encode` packs both into 128 entries of 16 bits (bit 15: repeats) that the window takes when
-  it opens. The Objective-C side does one array lookup. The rows are GLFW's own map for macOS, recorded
+  it opens (the GUI gives it right after the window opens, `IdeilGui.Native.rlSetKeys`;
+  `tests/gui/native_keys_check.sh` posts key events to the GUI's hidden window and checks that the
+  caret moves). The Objective-C side does one array lookup. The rows are GLFW's own map for macOS, recorded
   from the GLFW that raylib 6.2 bundles with `glfwGetKeyScancode` for every key
   (`tests/fixtures/keys/glfw-cocoa-keycodes.txt`, 111 rows, checked row by row by
   `LeanTests/NativeKeys.lean`; the notice is in `docs/THIRD-PARTY.md`). The policy stays in Lean: what

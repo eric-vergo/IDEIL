@@ -18,7 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "ideil_r.h"
-void ideil_gui_inject_blur(int on);       /* c/ideil_gui_inject2.m */
+void ideil_gui_inject_blur(int on); void ideil_gui_inject_key(int code);  /* c/ideil_gui_inject2.m */
 extern int g_w, g_h;                      /* the canvas (c/ideil_gui_win.c) */
 extern int ideil_gui_in_poll;             /* c/ideil_gui_live.m */
 #define SUB 0x4134
@@ -61,6 +61,7 @@ int ideil_gui_inject_more(const char *line) {
   if (!strncmp(line, "zoom", 4)) { ask(2, 0); return 1; }
   if (!strncmp(line, "fullscreen", 10)) { ask(3, 0); return 1; }
   int dw, dh, n, ms; double x, y, dx, dy;
+  if (sscanf(line, "key %d", &n) == 1) { ideil_gui_inject_key(n); return 1; }
   if (sscanf(line, "anim %d %d %d %d", &dw, &dh, &n, &ms) == 4) {
     ask(1, (long)(dw & 0xffff) | (long)(dh & 0xffff) << 16 | (long)(n & 0xffff) << 32 | (long)(ms & 0x7fff) << 48);
     return 1;

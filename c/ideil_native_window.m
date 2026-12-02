@@ -15,6 +15,13 @@
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 @interface IdeilWindowWatch : NSObject <NSWindowDelegate> @end
+/* The window: it can become key and main also while minimised, so Accessibility still names it a
+ * standard window (AXStandardWindow) then, as it does for a window that is on the screen. */
+@interface IdeilWindow : NSWindow @end
+@implementation IdeilWindow
+- (BOOL)canBecomeKeyWindow { return YES; }  /* also while minimised */
+- (BOOL)canBecomeMainWindow { return YES; }  /* also while minimised */
+@end
 int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c, always 0) */
 static NSWindow *g_win; static IdeilWindowWatch *g_watch; static IdeilView *g_view;
 static int g_hidden, g_close, g_focused, g_live, g_resizes;
@@ -35,7 +42,7 @@ int ideil_native_window_open(int w, int h, const char *title, int hidden) {
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];  /* Accessory in a background instance */
   if (!NSRunningApplication.currentApplication.finishedLaunching) [NSApp finishLaunching];
   g_hidden = hidden;
-  g_win = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 200, w, h) styleMask:NSWindowStyleMaskTitled |
+  g_win = [[IdeilWindow alloc] initWithContentRect:NSMakeRect(200, 200, w, h) styleMask:NSWindowStyleMaskTitled |
     NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
   if (!g_win) return 0;
   g_win.releasedWhenClosed = NO; g_win.title = @(title); g_win.contentMinSize = NSMakeSize(400, 300);

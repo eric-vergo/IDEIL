@@ -1689,11 +1689,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`). `blur` makes a small titled window of
   this process, at the bottom right of the screen, the key window. Thus the main window is not key,
-  as when another app is in front.
+  as when another app is in front. `key <code>` makes the main window key and posts a press and a
+  release of that key to it.
 
   Why not Lean: Objective-C (ARC): AppKit windows have no C or Lean API.
 
-  License: Apache-2.0. The file defines `ideil_gui_inject_blur`.
+  License: Apache-2.0. The file defines `ideil_gui_inject_blur`, `ideil_gui_inject_key`.
 
 : `c/ideil_gui_inject3.m` (code)
 
@@ -1755,26 +1756,28 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   its delegate (the close request, the focus, which also forgets the modifier keys held, a live
   resize); a hidden window only in a background instance (`c/ideil_gui_bg.m` parks it); the event
   poll; a resize that keeps the top-left corner; a close that forgets the window's state and the
-  queued input.
+  queued input. The window can become key and main also while minimised, so Accessibility names it
+  a standard window then too.
 
   Why not Lean: Objective-C (ARC): NSWindow and NSApplication are AppKit API.
 
   License: Apache-2.0. The file defines `ideil_native_window_open`, `ideil_native_window`,
   `ideil_native_hidden`, `ideil_native_pump`, `ideil_native_state`, `ideil_native_resize`,
-  `ideil_native_close`, `IdeilWindowWatch`.
+  `ideil_native_close`, `IdeilWindowWatch`, `IdeilWindow`.
 
 : `c/ideil_gui_nwin.m` (code)
 
   The GUI's window on the native view and Metal: the window opened with the Metal layer, the keys
   from the view's queue, the close request, the close, the event poll, the refresh rate of the
-  display (NSScreen), the live-resize hook, the window's size and title.
+  display (NSScreen), the live-resize hook, the window's size and title, and the key map from Lean
+  (IdeilGui.NativeKeys).
 
   Why not Lean: Objective-C (ARC): NSWindow and NSScreen are AppKit API.
 
   License: Apache-2.0. The file defines `win`, `ideil_gui_nswindow`, `ideil_gui_init`,
   `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`, `ideil_gui_display_hz`,
   `ideil_gui_poll_events`, `ideil_gui_live_attach`, `ideil_gui_window_resize`,
-  `ideil_gui_set_title`.
+  `ideil_gui_set_keys`, `ideil_gui_set_title`.
 
 : `c/ideil_gui_ninput.m` (code)
 
@@ -2395,6 +2398,17 @@ file := "Test-suites-and-harness"
   `live_resize_check.sh` does.
 
   License: Apache-2.0. The file defines `stop`, `run`.
+
+: `tests/gui/native_keys_check.sh` (code)
+
+  Key presses through the GUI's own window, on a hidden instance: `key` lines of `IDEIL_GUI_INJECT`
+  post real key events to the window, and the caret must move as Down, End, Up and Home move it
+  (the native view's key map reaches the editor). A flow of `scripts/gui-smoke.sh`.
+
+  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
+  inject file from outside.
+
+  License: Apache-2.0. The file defines `after_ok`.
 
 : `tests/gui/flicker_measure.py` (code)
 

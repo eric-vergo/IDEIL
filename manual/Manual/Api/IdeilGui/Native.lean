@@ -30,6 +30,8 @@ tag := "api-IdeilGui.Native-defs"
 
 {apiDecl IdeilGui.Native.rlInit}
 
+{apiDecl IdeilGui.Native.rlSetKeys}
+
 {apiDecl IdeilGui.Native.rlBegin}
 
 {apiDecl IdeilGui.Native.rlRunPrims}

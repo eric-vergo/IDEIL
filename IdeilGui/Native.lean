@@ -15,6 +15,7 @@ import Ideil.UI.App.ImageStore
 import IdeilGui.Lower
 import IdeilGui.Caches
 import IdeilGui.Shot
+import IdeilGui.NativeKeys
 
 /-!
 # The native backend
@@ -87,6 +88,10 @@ open Ideil.Term
 reads the font's metrics and sets the real cell size (`rlSetCell`). -/
 @[extern "ideil_gui_init"]
 opaque rlInit (cols rows cellW cellH fs : UInt32) (title : @& String) (font : @& String) : IO Unit
+/-- Gives the native view its key map (`NativeKeys.encode`): a key press becomes the key word of its
+key number through it, and a key that the map does not hold gives no key word. Called once, after
+`rlInit`. Main thread. -/
+@[extern "ideil_gui_set_keys"] opaque rlSetKeys (map : @& ByteArray) : IO Unit
 /-- Starts a frame on the canvas. The result is six words. The first is 1 when the canvas was made
 again. This occurs when the render size changed, when fallback glyph fonts were loaded, or when a
 live frame drew in between. The caller then paints each cell again. The others are the geometry
@@ -539,6 +544,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
+    rlSetKeys NativeKeys.encode
     let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt

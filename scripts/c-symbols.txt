@@ -410,6 +410,10 @@ ideil_gui_inject.o	D	___block_descriptor_72_e8_32r_e5_v8?0l
 ideil_gui_inject.o	D	___copy_helper_block_e8_32r
 ideil_gui_inject.o	D	___destroy_helper_block_e8_32r
 ideil_gui_inject.o	D	_ideil_gui_inject_start
+ideil_gui_inject2.o	U	_NSApp
+ideil_gui_inject2.o	U	_NSZeroPoint
+ideil_gui_inject2.o	U	_OBJC_CLASS_$_NSEvent
+ideil_gui_inject2.o	U	_OBJC_CLASS_$_NSProcessInfo
 ideil_gui_inject2.o	U	_OBJC_CLASS_$_NSScreen
 ideil_gui_inject2.o	U	_OBJC_CLASS_$_NSWindow
 ideil_gui_inject2.o	U	__NSConcreteStackBlock
@@ -422,16 +426,23 @@ ideil_gui_inject2.o	U	_objc_alloc
 ideil_gui_inject2.o	U	_objc_claimAutoreleasedReturnValue
 ideil_gui_inject2.o	U	_objc_msgSend$initWithContentRect:styleMask:backing:defer:
 ideil_gui_inject2.o	U	_objc_msgSend$isKeyWindow
+ideil_gui_inject2.o	U	_objc_msgSend$keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:
 ideil_gui_inject2.o	U	_objc_msgSend$mainScreen
 ideil_gui_inject2.o	U	_objc_msgSend$makeKeyAndOrderFront:
+ideil_gui_inject2.o	U	_objc_msgSend$makeKeyWindow
 ideil_gui_inject2.o	U	_objc_msgSend$orderOut:
+ideil_gui_inject2.o	U	_objc_msgSend$postEvent:atStart:
+ideil_gui_inject2.o	U	_objc_msgSend$processInfo
 ideil_gui_inject2.o	U	_objc_msgSend$screen
 ideil_gui_inject2.o	U	_objc_msgSend$setReleasedWhenClosed:
 ideil_gui_inject2.o	U	_objc_msgSend$setTitle:
+ideil_gui_inject2.o	U	_objc_msgSend$systemUptime
 ideil_gui_inject2.o	U	_objc_msgSend$visibleFrame
+ideil_gui_inject2.o	U	_objc_msgSend$windowNumber
 ideil_gui_inject2.o	U	_objc_release
 ideil_gui_inject2.o	D	___block_descriptor_36_e5_v8?0l
 ideil_gui_inject2.o	D	_ideil_gui_inject_blur
+ideil_gui_inject2.o	D	_ideil_gui_inject_key
 ideil_gui_inject3.o	U	_NSApp
 ideil_gui_inject3.o	U	_NSEventTrackingRunLoopMode
 ideil_gui_inject3.o	U	_NSZeroPoint
@@ -456,6 +467,7 @@ ideil_gui_inject3.o	U	_g_w
 ideil_gui_inject3.o	U	_getenv
 ideil_gui_inject3.o	U	_ideil_gui_in_poll
 ideil_gui_inject3.o	U	_ideil_gui_inject_blur
+ideil_gui_inject3.o	U	_ideil_gui_inject_key
 ideil_gui_inject3.o	U	_ideil_gui_nswindow
 ideil_gui_inject3.o	U	_ideil_gui_on_main
 ideil_gui_inject3.o	U	_ideil_r_rect
@@ -830,6 +842,7 @@ ideil_gui_nwin.o	U	_ideil_native_drain_keys
 ideil_gui_nwin.o	U	_ideil_native_pump
 ideil_gui_nwin.o	U	_ideil_native_resize
 ideil_gui_nwin.o	U	_ideil_native_set_layer_maker
+ideil_gui_nwin.o	U	_ideil_native_set_map
 ideil_gui_nwin.o	U	_ideil_native_set_resized
 ideil_gui_nwin.o	U	_ideil_native_state
 ideil_gui_nwin.o	U	_ideil_native_window
@@ -868,6 +881,7 @@ ideil_gui_nwin.o	D	_ideil_gui_live_attach
 ideil_gui_nwin.o	D	_ideil_gui_nswindow
 ideil_gui_nwin.o	D	_ideil_gui_poll
 ideil_gui_nwin.o	D	_ideil_gui_poll_events
+ideil_gui_nwin.o	D	_ideil_gui_set_keys
 ideil_gui_nwin.o	D	_ideil_gui_set_title
 ideil_gui_nwin.o	D	_ideil_gui_should_close
 ideil_gui_nwin.o	D	_ideil_gui_window_resize
@@ -2079,6 +2093,7 @@ ideil_native_window.o	U	_OBJC_CLASS_$_NSRunningApplication
 ideil_native_window.o	U	_OBJC_CLASS_$_NSString
 ideil_native_window.o	U	_OBJC_CLASS_$_NSWindow
 ideil_native_window.o	U	_OBJC_METACLASS_$_NSObject
+ideil_native_window.o	U	_OBJC_METACLASS_$_NSWindow
 ideil_native_window.o	U	__objc_empty_cache
 ideil_native_window.o	U	_ideil_gui_background
 ideil_native_window.o	U	_ideil_native_keys_reset
@@ -2118,7 +2133,9 @@ ideil_native_window.o	U	_objc_msgSend$stringWithUTF8String:
 ideil_native_window.o	U	_objc_opt_new
 ideil_native_window.o	U	_objc_release
 ideil_native_window.o	U	_objc_unsafeClaimAutoreleasedReturnValue
+ideil_native_window.o	D	_OBJC_CLASS_$_IdeilWindow
 ideil_native_window.o	D	_OBJC_CLASS_$_IdeilWindowWatch
+ideil_native_window.o	D	_OBJC_METACLASS_$_IdeilWindow
 ideil_native_window.o	D	_OBJC_METACLASS_$_IdeilWindowWatch
 ideil_native_window.o	D	__OBJC_LABEL_PROTOCOL_$_NSObject
 ideil_native_window.o	D	__OBJC_LABEL_PROTOCOL_$_NSWindowDelegate
