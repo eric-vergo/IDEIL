@@ -261,9 +261,10 @@ command buffer. One fragment shader draws all primitives. It is the GLSL of the 
 written in the Metal Shading Language, and IDEiL compiles it when the backend starts. The window's
 frame goes into a texture, and the present copies that texture into the drawable of the layer. The
 layer is tagged sRGB, thus macOS matches the theme's colors to the display. For each golden image,
-the two backends give the same bytes. The design note {file}`docs/design/native-view.md` and the
-records {file}`docs/measurements/metal-goldens.md` and {file}`docs/measurements/metal-colour.md`
-have the details.
+the two backends give the same bytes, except the time that the check card of
+the status bar shows (the comparison masks it). The design note
+{file}`docs/design/native-view.md` and the records {file}`docs/measurements/metal-goldens.md` and
+{file}`docs/measurements/metal-colour.md` have the details.
 
 # The Frame as Primitives
 %%%
