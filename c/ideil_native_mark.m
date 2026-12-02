@@ -10,9 +10,9 @@
  * goes to the input method after its key word; when text was marked and the input method took the key (no
  * command came back), the word bit 31 + bit 30 follows the key word and Lean removes it. Escape
  * (cancelOperation:) that comes back while text is marked ends the composition without text; unmarkText
- * commits the marked text, as NSTextView does. A click, the focus going and a key with Command commit the
- * marked text first (ideil_native_mark_commit), as VS Code does: the text goes in at the caret, then the
- * click or the command acts. Text committed while text was marked never carries Command, so a command key
+ * commits the marked text, as NSTextView does. A click, the focus going and a key with Command
+ * (c/ideil_native_view.m, c/ideil_native_keys.m) commit the marked text first (ideil_native_mark_commit),
+ * as VS Code does: the text goes in at the caret, then the click or the command acts. Text committed while text was marked never carries Command, so a command key
  * that ends a composition keeps its text. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -78,11 +78,5 @@ void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
 - (void)unmarkText {  /* the marked text committed */
   if (g_marked && !g_ending) [self insertText:g_marked replacementRange:NSMakeRange(NSNotFound, 0)]; }
 - (BOOL)hasMarkedText { return g_marked != nil; }  /* an input method composes */
-/* A key with Command while text is marked (a menu's key equivalent, or a command of the key map): the
- * composition is committed first, then the key goes on its way. */
-- (BOOL)performKeyEquivalent:(NSEvent *)e {
-  if (g_marked && (e.modifierFlags & NSEventModifierFlagCommand)) ideil_native_mark_commit();
-  return [super performKeyEquivalent:e];
-}
 @end
 #endif

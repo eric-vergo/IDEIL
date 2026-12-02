@@ -64,7 +64,10 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
 @end
 @interface IdeilView (Compose) <NSTextInputClient>
 @end
-@interface IdeilView (Document)  /* the input method's questions, answered in c/ideil_native_doc.m */
+@interface IdeilView (Document)
+/* The input method's questions, answered in c/ideil_native_doc.m: markedRange, selectedRange,
+ * validAttributesForMarkedText, attributedSubstringForProposedRange, firstRectForCharacterRange,
+ * characterIndexForPoint. */
 - (NSRange)markedRange;
 - (NSRange)selectedRange;
 - (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText;

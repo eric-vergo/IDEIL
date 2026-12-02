@@ -6,8 +6,9 @@
  * closes it. `key <macOS key code>`: the main window made key, then a press and a release of that key posted to
  * it, as the window server delivers a key (the native view's key path and its key map); `keych <code> <cp>
  * [cmd]`: the same with the key's character (code point cp in hex, as Escape's 1b), with Command held when
- * `cmd` follows. The input method's calls on the view, as an input method makes them (NSTextInputClient):
- * `mark <start> <len> <text>` (the marked text, UTF-8 to the end of the line, with code units
+ * `cmd` follows (given to the window's sendEvent:, as AppKit gives a key window a key with Command). The
+ * input method's calls on the view, as an input method makes them (NSTextInputClient): `mark <start>
+ * <len> <text>` (the marked text, UTF-8 to the end of the line, with code units
  * start..start+len selected), `markrep <n>` (n letters a, all selected), `commit <text>`, `unmark`,
  * `replace <k> <text>` (text committed over the k code units before the caret, as macOS press-and-hold
  * does: the range from the view's selectedRange); each, and `rect`, logs where the candidate window goes
@@ -38,10 +39,11 @@ static void keych(int code, NSString *ch, NSEventModifierFlags f) {  /* a press 
   ideil_gui_on_main(^{
     NSWindow *m = IDEIL_NSWINDOW();
     if (!m.isKeyWindow) [m makeKeyWindow];  /* a hidden instance's window is not key until made so */
-    for (int up = 0; up < 2 && m; up++)
-      [NSApp postEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint
-        modifierFlags:f timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:m.windowNumber context:nil characters:ch
-        charactersIgnoringModifiers:ch isARepeat:NO keyCode:(unsigned short)code] atStart:NO];
+    for (int up = 0; up < 2 && m; up++) {  /* with Command to the window: AppKit gives a key equivalent */
+      NSEvent *e = [NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint
+        modifierFlags:f timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:m.windowNumber context:nil
+        characters:ch charactersIgnoringModifiers:ch isARepeat:NO keyCode:(unsigned short)code];
+      if (f) [m sendEvent:e]; else [NSApp postEvent:e atStart:NO]; }  /* only to the key window */
     fprintf(stderr, "inject key %d key=%d\n", code, m ? (int)m.isKeyWindow : -1);
   });
 }

@@ -14,7 +14,12 @@
 #   3. Escape while text is marked ends the composition, and the line is unchanged;
 #   4. with the find widget open, Escape while text is marked does not close it (the input method took the
 #      key), and the next Escape closes it;
-#   5. unmarkText commits the marked text.
+#   5. unmarkText commits the marked text;
+#   6. a click on the next line while text is marked commits it at the old caret, then the caret moves;
+#   7. Command-S while text is marked commits it, then saves it (the file has the text);
+#   8. press-and-hold (`e` typed, then `é` committed over the code unit before the caret, the range the
+#      view's own selectedRange gives): the line shows `é`, not `eé`, and the view knew the `e`;
+#   9. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -52,6 +57,26 @@ expect 8000 find = closed
 expect 8000 composition = ab|2|0
 expect 8000 line ~ ab
 expect composition = |0|0
+key C-Home
+expect cursor = 1:1
+expect 8000 composition = xy|2|0
+probe imerect
+expect 8000 cursor ~ 2:
+expect composition = |0|0
+key C-Home
+expect line ~ xy
+expect 8000 composition = z|1|0
+expect 8000 composition = |0|0
+expect 8000 dirty = false
+expect line ~ zxy
+type e
+expect line ~ zexy
+wait 800
+expect 8000 line ~ zéxy
+expect line !~ zeé
+expect 8000 composition ~ |0|4096
+expect 8000 composition = |0|0
+expect line ~ zé
 key C-s
 wait 300
 quit
@@ -60,15 +85,25 @@ STEPS
 after_ok() { after_log "expect ok: $1"; }
 # after_log <text>: wait (at most 30 s) until a line of the script's log starts with <text>.
 after_log() { for _ in $(seq 1 300); do grep -aq "^$1" "$tmp/work/gui.log" 2>/dev/null && return; sleep 0.1; done; }
+# after_count <text> <n>: wait (at most 30 s) until n lines of the script's log start with <text>.
+after_count() { for _ in $(seq 1 300); do [ "$(grep -ac "^$1" "$tmp/work/gui.log" 2>/dev/null)" -ge "$2" ] && return
+  sleep 0.1; done; }
 # add <line…>: append the lines to the inject file, which the app follows.
 add() { printf '%s\n' "$@" >>"$inj"; }
+# tap_below: a click half a line under the composition's rectangle (the last `probe imerect`).
+tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
+  awk '{ printf "tap %d %d\n", $1 + 4, $2 + $4 + $4 / 2 }' >>"$inj"; }
 ( after_ok 'cursor = 1:1'; add 'mark 2 2 かなカナ'; after_log 'probe imerect'; add rect
   after_log 'inject ime 4'; sleep 0.3; add 'commit かな'
   after_ok 'cursor = 1:3'; add 'mark 1 0 x'; after_ok 'composition = x|1|0'; add 'keych 53 1b'
   after_ok 'find !~ closed'; add 'mark 1 0 y'; after_ok 'composition = y|1|0'; add 'keych 53 1b'
   sleep 2.5; add 'keych 53 1b'; after_ok 'find = closed'; add 'mark 2 0 ab'
-  after_ok 'composition = ab|2|0'; add unmark ) &
-out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_WORK="$tmp/work" \
+  after_ok 'composition = ab|2|0'; add unmark
+  after_count 'expect ok: cursor = 1:1' 2; add 'mark 2 0 xy'; after_count 'probe imerect' 2; sleep 0.3; tap_below
+  after_ok 'line ~ xy'; add 'mark 1 0 z'; after_ok 'composition = z|1|0'; add 'keych 1 73 cmd'
+  after_ok 'line ~ zexy'; sleep 1.2; add 'replace 1 é'
+  after_ok 'line !~ zeé'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark ) &
+out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
 log="$tmp/work/gui.log"
@@ -81,6 +116,16 @@ import sys
 l, v, c = (list(map(int, a.split())) if a and a != "none" else None for a in sys.argv[1:4])
 ok = l and v and c and all(abs(a - b) <= 1 for a, b in zip(l, v)) and l[1] == c[1] and abs(l[0] + l[2] - c[0]) <= 1 and l[2] > 1
 print("ok" if ok else "bad")' "$lean" "$view" "$cur")"
-if [ "$st" = 0 ] && [ "$rect_ok" = ok ]; then
-  echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark; candidate rectangle $view at the caret $cur)"
-else echo "$out" | tail -5; echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur')"; exit 1; fi
+# the view answered the input method with the `e` before the caret; the saved file has the commits
+knew="$(grep -ac "^inject ime 5 replaced 'e'" "$log")"
+saved="$(python3 -I -c '
+import sys
+t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
+print("ok" if t.startswith("zé" + "a" * 5000 + "xy") else "bad: " + t[:40])' \
+  "$tmp/work/ok.lean" 2>&1)"
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = 1 ] && [ "$saved" = ok ]; then
+  echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
+    "press-and-hold, 5000 code points; candidate rectangle $view at the caret $cur)"
+else echo "$out" | tail -5
+  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view knew e: $knew;"\
+    "file: $saved)"; exit 1; fi

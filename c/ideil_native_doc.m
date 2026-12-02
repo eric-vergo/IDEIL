@@ -45,7 +45,7 @@ unsigned ideil_native_replaced(NSRange r, NSString *s) {
   NSRange s; NSString *m = ideil_native_marked(&s);
   return m ? NSMakeRange(g_before.length + s.location, s.length) : NSMakeRange(g_before.length, 0);
 }
-- (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText { return @[]; }  /* no attributes */
+- (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText { return @[]; }  /* no text attributes */
 /* The text of a range of the document: the text before the caret, then the marked text. */
 - (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)r actualRange:(NSRangePointer)a {
   NSString *d = [g_before stringByAppendingString:ideil_native_marked(NULL) ?: @""];

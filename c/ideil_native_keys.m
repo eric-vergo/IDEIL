@@ -12,9 +12,13 @@
 #include "ideil_native.h"
 static unsigned g_held;  /* the modifier keys held: bit k for macOS key code 54 + k (54 right Command .. 63 Fn) */
 @implementation IdeilView (Text)
-/* A press or repeat to the queue, then to the text input (c/ideil_native_mark.m); the arrival stamps it. */
+/* A press or repeat to the queue, then to the text input (c/ideil_native_mark.m); the arrival stamps it.
+ * A key with Command (a command of the key map: the menus claim no key of the editor) commits marked text
+ * first, so the command acts on the text. */
 - (void)keyDown:(NSEvent *)e {
-  ideil_native_interpret(self, e, ideil_native_key(e.keyCode, e.ARepeat, ideil_native_mods(e.modifierFlags), e.timestamp));
+  uint32_t m = ideil_native_mods(e.modifierFlags);
+  if (m & 8) ideil_native_mark_commit();
+  ideil_native_interpret(self, e, ideil_native_key(e.keyCode, e.ARepeat, m, e.timestamp));
 }
 - (void)keyUp:(NSEvent *)e { ideil_native_note(e.timestamp, 0, ideil_native_mods(e.modifierFlags)); }  /* a release: stamped only */
 /* A modifier key: a press when its flag is on and that key was not held (so a

@@ -50,18 +50,34 @@ reference: when unsure, try the same keys in VS Code and compare.
 6. **Keys while composing.** Type `nihon`, then press Backspace twice, then Tab. Pass: Backspace
    deletes composed letters (not characters of the file), and Tab or the arrows act on the composition
    (as the input method does it), never on the file or on the editor's commands.
-7. **Other places.** With text composed, click in another place of the file. Pass: the composition
-   ends (it is committed or removed, as the input method decides) and no stray underline stays
-   behind. Composed text shows only in the editor: in the quick pick (Command-P) or the find widget
-   (Command-F) only the committed text appears, and the candidate window opens at that input's caret.
+7. **A click while composing.** With text composed (`nihon`, not converted), click in another
+   line of the file. Pass: the composed text is committed where it was composed (as VS Code does: the
+   text stays in the line, without the underline), and then the caret is at the place you clicked. No
+   stray underline stays behind.
 8. **Option-E, then E.** Switch back to ABC or U.S. In the editor, press Option-E, then E. Pass: `é`
    appears once. While only Option-E is pressed, an accent `´` may show underlined at the caret; it is
    replaced by `é`.
 9. **A dead key with a vowel.** Press Option-U, then O (gives `ö`), and Option-` , then A (gives `à`).
    Pass: each gives the accented letter once, and no other command runs. Option-` alone still shows and
    hides the terminal panel, as before.
-10. **Pressing and holding.** In ABC or U.S., press and hold the E key. Pass: the accent menu of macOS
-   opens next to the caret (not at the corner of the window). Then choose an accented letter (its
-   number) and say what the line shows: `é` in place of the `e` is VS Code's result; `eé` means the
-   view did not replace the `e` (the view does not hold the document, so a replacement range that
-   macOS gives with the committed text is not applied).
+10. **Pressing and holding.** In ABC or U.S., press and hold the E key. Pass: the accent menu of
+   macOS opens next to the caret (not at the corner of the window). Then choose `é` (its number, 2).
+   Pass: the line shows one `é` in place of the `e`, as in VS Code; `eé` (the `e` kept) is a fail.
+11. **Command-S while composing.** Switch to Hiragana, type `nihon` (do not press Return), then press
+   Command-S. Pass: the composed text is committed (in the line, without the underline) and the file
+   is saved with it: the unsaved-changes dot goes away, and the text is in the file when you open it
+   again (or look at it with `cat` in a terminal). VS Code does the same. A fail: the composed text is
+   lost, or saved without it.
+12. **Command-Tab away while composing.** Type `nihon` (do not press Return), press Command-Tab to go
+   to another app, then Command-Tab back. Pass: the composed text was committed once when you left
+   (it is in the line once, without the underline), and the next keys you type work. A fail: the
+   text is gone, or it is in the line twice.
+13. **A dead key, then Return.** Switch to ABC or U.S. Press Option-E (the accent `´` shows
+   underlined), then Return. Pass: the accent `´` is committed into the line, and then the line breaks
+   (the caret is at the start of a new line), as in VS Code.
+14. **Other inputs.** With Hiragana on, open the quick pick (Command-P) and type `nihon`; then the
+   find widget (Command-F) the same way; then switch to ABC, open the terminal panel (Option-`),
+   switch back to Hiragana and type `nihon` in it. Pass: in each, the candidate
+   window opens at that input's caret (in the terminal: at the terminal's cursor). The composed text
+   is not drawn inline there (only in the editor): it appears in the input when you commit it with
+   Return. A fail: the candidate window opens at the editor's caret or at a corner.
