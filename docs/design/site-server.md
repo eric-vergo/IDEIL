@@ -121,9 +121,9 @@ pixel overlays lie. So no close path (Cmd-W, `×`, Close Others, a group closing
 its own case. Ids are never reused within a run; the pseudo path is `web:<id>`; sessions keep text
 tabs only.
 
-Each native view is a child view of the window's content view, above the native view and its Metal layer, inside a
-host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host swallows the key, scroll and mouse
-events the page leaves, so they do not travel up the responder chain into the editor; its
+Each native view is a child view of the window's content view (the GUI's own view), above that
+view's Metal layer, inside a host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host
+swallows the key, scroll and mouse events the page leaves, so they do not travel up the responder chain into the editor; its
 `performKeyEquivalent:` runs before the web view's: Cmd-C, V, X, A, Z, Shift-Z and F go to the page,
 Cmd-Q, H, M and `,` to the menu bar, and every other Cmd, Ctrl or function key is queued as a `key`
 event in IDEiL's own packing and decoded by the GUI loop as if typed in the editor. A detached tab
