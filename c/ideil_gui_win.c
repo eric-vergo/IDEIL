@@ -6,7 +6,7 @@
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
-RenderTexture2D g_canvas;
+IdeilRTex *g_canvas;
 int g_cw = 10, g_ch = 20, g_w = 0, g_h = 0;
 /* The clear colour (the theme's editor background) and the text cursor's colour, 0xRRGGBBAA. */
 uint32_t g_clear, g_cursor;  /* set by Lean (IdeilGui.Palette) before the first frame */
@@ -21,9 +21,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t c
   g_cw = cw > 0 ? (int)cw : 1; g_ch = ch > 0 ? (int)ch : 1;
   MAIN(if (cols > 0) {
       float k = ideil_gui_dpi();
-      SetWindowSize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + band + 0.5f));
+      ideil_gui_window_resize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + band + 0.5f));
     }
-    if (g_w) { BeginTextureMode(g_canvas); ClearBackground(GetColor(g_clear)); EndTextureMode(); });
+    if (g_w) { ideil_r_target(g_canvas, 1); ideil_r_clear(g_clear); ideil_r_target(NULL, 1); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* The render size in device pixels; Lean divides it by the cell size. */
@@ -38,8 +38,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_size(lean_obj_arg w) {
 char g_shot[1024] = "";
 LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, uint8_t canvas, lean_obj_arg w) {  /* a PNG shot, as above */
   MAIN(if (!canvas) snprintf(g_shot, sizeof g_shot, "%s", lean_string_cstr(path));
-    else if (g_w) { Image im = LoadImageFromTexture(g_canvas.texture); ImageFlipVertical(&im);
-      ExportImage(im, lean_string_cstr(path)); UnloadImage(im); });
+    else if (g_w) { IdeilRImage im;
+      if (ideil_r_readback(g_canvas, &im)) { ideil_r_png_save(lean_string_cstr(path), &im, 0); ideil_r_image_free(&im); } });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Draw the PNG `over` into the PNG `base` at the pixel rect x y w h (scaled), saved in place: a web tab's

@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's mouse events, pointer shape, clipboard, window title and DPI scale. Every raylib call runs on the
+ * The GUI's mouse events, pointer shape, clipboard, window title and size, and DPI scale. Every raylib call runs on the
  * main thread via MAIN (c/ideil_gui_main.c); decoding (pixels to cells, kinds, modifiers) is Lean
  * (IdeilGui.Mouse). C: raylib returns Vector2 by value and must be called on the main thread. */
 #ifdef __APPLE__
@@ -60,6 +60,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_clipboard_set(b_lean_obj_arg text, lean_obj_a
   MAIN(SetClipboardText(lean_string_cstr(text)););
   return lean_io_result_mk_ok(lean_box(0));
 }
+void ideil_gui_window_resize(int w, int h) { SetWindowSize(w, h); }  /* the content to w x h points */
 LEAN_EXPORT lean_obj_res ideil_gui_set_title(b_lean_obj_arg title, lean_obj_arg w) {  /* the window's title */
   MAIN(SetWindowTitle(lean_string_cstr(title)););
   return lean_io_result_mk_ok(lean_box(0));

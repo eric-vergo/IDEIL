@@ -16,7 +16,7 @@ void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the ma
 /* Cell width/height in canvas pixels (HiDPI: physical pixels), defined in c/ideil_gui_win.c.
  * g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
 extern int g_cw, g_ch, g_w, g_h;
-extern RenderTexture2D g_canvas;
+extern IdeilRTex *g_canvas;  /* the cell canvas, a target of c/ideil_r.h */
 /* The theme's clear (editor background) and cursor colours, 0xRRGGBBAA (c/ideil_gui_win.c). */
 extern uint32_t g_clear, g_cursor;
 /* A pending full-window PNG path (empty: none), saved by ideil_gui_end (c/ideil_gui_win.c). */
@@ -37,6 +37,7 @@ int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void);
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y);
 lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y);
 void ideil_gui_wheel_inject_start(void);
+void ideil_gui_window_resize(int w, int h);  /* c/ideil_gui_input.c: the window's content, points */
 /* c/ideil_gui_pointer.c, main thread: the window's frame changed since the last call;
  * the pointer now (content points from the top-left): 1 inside the content, 0 outside */
 int ideil_gui_frame_changed(void); int ideil_gui_pointer_now(double *x, double *y);
