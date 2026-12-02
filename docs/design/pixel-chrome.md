@@ -25,8 +25,10 @@ texture stores, decided in Lean), `c/ideil_gui_uitext.c` (the glyph table the dr
 `c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_scale.c` (the 2× offscreen frame),
 `c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
 `c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
-(textures, readbacks, images in memory), `c/ideil_r_raylib_sdf.c` (rounded shapes, shadows, the render
-batch) and `c/ideil_r_raylib_surf.c` (the live layer's readback); the reach gate's rule
+(textures, readbacks, the decoder), `c/ideil_r_raylib_sdf.c` (rounded shapes, shadows, the render
+batch), `c/ideil_r_raylib_surf.c` (the live layer's readback) and `c/ideil_r_raylib_png.c` (the PNG
+files, both backends), and its Metal backend `c/ideil_r_metal*` (`docs/design/native-view.md`); the
+reach gate's rule
 (`LeanTests/Reach/CObjects.lean`, `isDrawSymbol`).
 
 ## The problem
@@ -78,13 +80,15 @@ tests read what a frame draws.
 ### The native drawing interface
 
 Every C and Objective-C file of the GUI draws through one header, `c/ideil_r.h`, and through nothing
-else; its one implementation is raylib and rlgl (`c/ideil_r_raylib*.c`, linked as the archive
-`ideil_r_raylib_a`). The reach gate refuses an import of a drawing function (raylib's drawing, texture,
-image and shader functions, rlgl's, the system's GL and CGL) by any other object, with a plant that must
-be reported and the same plant read as the backend's object as its control. The window, the input and
-the timing are not part of it: `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and
-`c/ideil_gui_pace.c` call raylib for them, the GLFW hooks call GLFW, and the Objective-C files find the
-window through raylib's `GetWindowHandle`.
+else. It has two implementations, each a static archive: raylib and rlgl (`c/ideil_r_raylib*.c`,
+`ideil_r_raylib_a`, linked into `ideil-gui` and the product) and Metal (`c/ideil_r_metal*`,
+`ideil_r_metal_a`, linked into `ideil-gui-metal`; `docs/design/native-view.md`, "The Metal backend").
+The reach gate refuses an import of a drawing function (raylib's drawing, texture, image and shader
+functions, rlgl's, the system's GL and CGL) by any other object, with a plant that must be reported and
+the same plant read as the backend's object as its control. The window, the input and the timing are
+not part of it: on raylib `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and
+`c/ideil_gui_mbtn.c` call raylib and GLFW for them; on the native view `c/ideil_gui_nwin.m` and
+`c/ideil_gui_ninput.m` call AppKit; the Objective-C files find the window through `ideil_gui_nswindow`.
 
 The primitives: a textured quad (`ideil_r_quad`: a source rectangle of a texture into a destination,
 tinted), a filled rectangle, a line (a segment widened into a quadrilateral, which the chrome's `line` op
@@ -94,10 +98,12 @@ scale: the 2× frame), textures (new, update, sampling, free), readbacks (a targ
 image, the window into an IOSurface for the live layer), the frame's begin, flush and present, the
 window's size, and images in memory (decode, PNG, the overlay of two shots). Its invariants are written
 in the header: the main thread; coordinates in the current target's units from its top-left; colours as
-`0xRRGGBBAA` with straight alpha, blended on all four channels, so a target's alpha falls below one under
-a translucent draw; primitives queued in call order, a readback seeing only what was flushed; the backend
-owning every texture from its creation to its free, a free not waiting for queued draws; clips met with
-the clip below, eight kept, a push past eight clipping without being kept.
+`0xRRGGBBAA` with straight alpha, blended on all four channels on the encoded values, so a target's alpha
+falls below one under a translucent draw and the window is opaque; the rasterisation (no anti-aliasing
+but the boxes', pixel centres, texel centres, mirroring by a negative source size, a line's square
+ends); primitives queued in call order, a readback seeing only what was flushed; the backend owning
+every texture from its creation to its free and keeping it while the GPU needs it; clips met with the
+clip below, eight kept, a push past eight clipping without being kept.
 
 The header holds no policy: the op decoding, the snapping to device pixels and the clip balance are
 Lean's (`IdeilGui.Lower`), the glyph atlas and the caches the C callers'. A square outline is lowered as
@@ -105,7 +111,10 @@ the four rectangles of raylib's `DrawRectangleLinesEx` (`Lower.outline`), with t
 32-bit floats, so its pixels are raylib's. The header also states the rules of order a second backend
 cannot learn from the calls alone: one clip stack for every target, empty at each change of target and
 at the frame's start; targets do not nest; a run of boxes holds no change of target, readback or
-present; the present does not flush; a target that fails to be made is a handle that draws nowhere. The
+present; the present does not flush; a texture or target that fails to be made is NULL. Both backends
+draw the same bytes for the same calls in every golden (`docs/measurements/metal-goldens.md`): the
+Metal backend's vertices, scissor and shader are the raylib backend's, written again, with no policy of
+their own. The
 cell decorations' rounded boxes, which only the cells-only window (`IDEIL_PX_CHROME=off`) draws, are the
 interface's anti-aliased boxes, as the pixel chrome draws the same decorations; raylib's own rounded
 shapes are hard-edged triangle fans, which no primitive reproduces.

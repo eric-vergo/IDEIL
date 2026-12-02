@@ -8,7 +8,8 @@ loop with the terminal UI; the events that loop feeds the reducer are described 
 
 Where it lives: `IdeilGui/Loop.lean` (`step`, `readInput`, `present`, `tickPlan`, `sameShown`,
 `liveResize`), `Ideil/UI/App/Loop.lean` and `Ideil/UI/App/Shell.lean` (the shared loop: `applyEvents`,
-`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace and the event poll),
+`afterTick`, `tickOnce`, `runWith`, `Shell`), `c/ideil_gui_pace.c` (the pace), `c/ideil_gui.c` (the event
+poll and the refresh rate on raylib; `c/ideil_gui_nwin.m` on the native view),
 `c/ideil_gui_trace.c` (the frame's end, taken apart, and its stamps), `c/ideil_gui_idle.m` (the idle
 wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `c/ideil_gui_runq.c`
 (the queue of cell runs), `c/ideil_gui.c` (the canvas), `IdeilGui/FrameTrace.lean` (the trace format),
@@ -36,7 +37,8 @@ wait), `c/ideil_gui_main.c` (the process entry and the main-thread job queue), `
 ### One step, one frame
 
 `IdeilGui.step` is one loop iteration. It polls the window system's events first
-(`Backend.gatherInput`: raylib's `PollInputEvents`, through `ideil_gui_poll_events`), then
+(`Backend.gatherInput`: raylib's `PollInputEvents`, or the native view's `ideil_native_pump` in
+`ideil-gui-metal`, through `ideil_gui_poll_events`), then
 `readInput` gathers the frame's events (keys, mouse, menu choices, documents, web events, the close
 button) and turns pixel positions into cells through the frame's hit map; the shared loop updates the
 state, runs the commands and polls the engine hooks every `pollMs` (100 ms, the terminal's tick);
@@ -108,8 +110,9 @@ to Lean ends it (`ideil_gui_wake`).
 ### The pace
 
 Frames that follow each other are spaced by one refresh interval of the display the window is on
-(`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the swap). The rate is the one GLFW reports
-(raylib's `GetMonitorRefreshRate(GetCurrentMonitor())`), asked on the first frame and again on the first
+(`c/ideil_gui_pace.c`, `ideil_gui_pace_wait`, after the swap). The rate is the window's display's
+(`ideil_gui_display_hz`: raylib's `GetMonitorRefreshRate(GetCurrentMonitor())`, or `NSScreen`'s
+`maximumFramesPerSecond` on the native view), asked on the first frame and again on the first
 frame half a second after the last query, so a window moved to another display takes its rate within
 half a second of drawing. An unknown rate (0, or outside 24 to 480 Hz) falls back to 60;
 `IDEIL_GUI_REFRESH=<hz>` fixes it (the tests' 60 Hz display). A variable-rate display reports its top

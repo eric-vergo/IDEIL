@@ -105,10 +105,13 @@ def fontSymbols : Array String := #[
   "MeasureTextCodepoints", "GetGlyphIndex", "GetGlyphInfo", "GetGlyphAtlasRec", "ImageText",
   "ImageTextEx", "ImageDrawText", "ImageDrawTextEx", "ImageDrawTextPro"]
 
-/-- The objects of the drawing backend (`c/ideil_r_raylib*.c`): the only ones that may import a
-drawing function (`isDrawSymbol`). -/
+/-- The objects of the drawing backends (`c/ideil_r_raylib*.c`, `c/ideil_r_metal*`): the only ones
+that may import a drawing function (`isDrawSymbol`). The raylib backend's PNG files
+(`c/ideil_r_raylib_png.c`) are linked by both. -/
 def drawObjects : Array String :=
-  #["ideil_r_raylib.o", "ideil_r_raylib_tex.o", "ideil_r_raylib_sdf.o", "ideil_r_raylib_surf.o"]
+  #["ideil_r_raylib.o", "ideil_r_raylib_tex.o", "ideil_r_raylib_sdf.o", "ideil_r_raylib_surf.o",
+    "ideil_r_raylib_png.o", "ideil_r_metal.o", "ideil_r_metal_enc.o", "ideil_r_metal_read.o",
+    "ideil_r_metal_tex.o", "ideil_r_metal_rec.o", "ideil_r_metal_prim.o", "ideil_r_metal_msl.o"]
 
 /-- raylib's drawing, texture, image and shader functions that `isDrawSymbol`'s prefixes do not
 name. -/

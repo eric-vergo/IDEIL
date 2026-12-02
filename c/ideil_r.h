@@ -1,32 +1,37 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's drawing interface: the only way a C or Objective-C file of the GUI draws. It is implemented
- * once, over raylib and rlgl, in c/ideil_r_raylib*.c (their own archive); no other file may import a
- * raylib, rlgl or GL drawing function (the reach gate's `drawSymbols`). Windowing, input and timing are
- * not here. Invariants:
+ * The GUI's drawing interface: the only way a C or Objective-C file of the GUI draws. Two backends, each
+ * its own archive: raylib and rlgl (c/ideil_r_raylib*.c, ideil-gui) and Metal (c/ideil_r_metal*,
+ * ideil-gui-metal); no other file may import a drawing function (the reach gate's `drawSymbols`).
+ * Windowing, input and timing are not here. Invariants:
  * - Threads: the main thread only, except the images in memory at the end (any thread).
  * - Coordinates: x right, y down, from the top-left of the current target, in its units: the window's
- *   points (raylib scales them to its pixels), a target's pixels, or a scaled target's pixels / scale.
- * - Colours: 0xRRGGBBAA, straight (not premultiplied) alpha. Every primitive blends src * a +
- *   dst * (1 - a) on all four channels, so a target's alpha falls below 1 under a translucent draw.
+ *   points (scaled to its pixels), a target's pixels, or a scaled target's pixels / scale (an integer).
+ * - Colours: 0xRRGGBBAA, straight alpha. Every primitive blends src * a + dst * (1 - a) on all four
+ *   channels, on the encoded values (no linearisation): a target's alpha falls below 1 under a
+ *   translucent draw; the window is opaque, its readback has alpha 1.
+ * - Rasterisation: quads, rectangles and lines are not anti-aliased; pixel centres decide coverage;
+ *   textures are sampled at texel centres; a negative source width or height mirrors over
+ *   [x, x + |w|]; a line is a quadrilateral thick / 2 on each side of the segment, its ends square.
  * - Order: primitives draw in call order into a queue; `ideil_r_flush` sends it to the GPU; a readback
- *   sees only what was flushed; `ideil_r_present` shows the window's frame.
- * - Textures: the backend owns each texture and its handle, valid from `_new` to `_free`. A free does
- *   not wait for queued draws that use it: flush first when it was drawn since the last flush.
+ *   sees only what was flushed; `ideil_r_present` shows the window's flushed frame (it does not flush).
+ * - Textures: the backend owns each texture and its handle, valid from `_new` to `_free`; the caller
+ *   flushes before a free when it drew the texture since the last flush, and the backend keeps it until
+ *   the GPU is done with it. A new target's texels are undefined until its first clear. An update after
+ *   trilinear sampling made the mipmaps leaves them stale.
  * - Clips: a stack. A push clips to its rectangle met with the one below; a pop returns to the one
  *   below, or to none. Eight are kept: a push on eight clips but is not kept. Clip rectangles are cut
- *   to whole units toward zero. `ideil_r_clip_reset` drops them all.
+ *   to whole units toward zero, each field alone. `ideil_r_clip_reset` drops them all. A clear ignores
+ *   the clips.
  * C: raylib is a C API taking structs by value; the Objective-C files include this header too (it
- * names no raylib type). */
+ * names no backend's type). */
 /* Order, the rules every caller keeps (IdeilGui.Prim states them for a frame's primitives):
  * - The clip stack is one for all targets, and a change of target neither saves nor clears it: it is
  *   empty at each `ideil_r_target` and `ideil_r_frame_begin` (every push popped before).
  * - Targets do not nest: from a target, the next target is the window (`ideil_r_target(NULL, 1)`).
  * - Between `ideil_r_sdf` and `ideil_r_sdf_end`: rectangles, quads, lines, boxes and clips only; never
  *   a change of target, a readback or a present.
- * - `ideil_r_present` does not flush: it shows what `ideil_r_flush` sent before it.
- * - `ideil_r_target_new` fails as a handle to a target that draws nowhere (NULL only when memory runs
- *   out). */
+ * - `ideil_r_readback_surface` comes after the flush and before the present. */
 #ifndef IDEIL_R_H
 #define IDEIL_R_H
 #ifdef __APPLE__
@@ -36,14 +41,12 @@ typedef struct { float x, y, w, h; } IdeilRRect;  /* a rectangle in the current 
 typedef struct IdeilRTex IdeilRTex;              /* a texture or a target, the backend's */
 /* An image in memory: w x h RGBA8 pixels, rows from the top, straight alpha; `px` from malloc. */
 typedef struct { unsigned char *px; int w, h; } IdeilRImage;
-enum { IDEIL_R_RGBA8, IDEIL_R_GRAY_ALPHA };  /* texel formats: 8-bit RGBA; 8-bit grey and alpha */
+enum { IDEIL_R_RGBA8, IDEIL_R_GRAY_ALPHA };  /* texel formats: 8-bit RGBA; 8-bit grey and alpha, sampled (g, g, g, a) */
 enum { IDEIL_R_POINT, IDEIL_R_BILINEAR, IDEIL_R_TRILINEAR };  /* sampling (trilinear: mipmapped) */
 
-/* After the window opened: the backend's state (raylib: the shader, the batch); before it closes:
- * that state freed. */
-void ideil_r_init(void); void ideil_r_shutdown(void);
-/* The frame's start: the window is the target. Then the target `t` from now, drawn at `scale` units
- * per pixel (1 or 2); NULL: the window again (a scaled target's queue is flushed first). */
+void ideil_r_init(void); void ideil_r_shutdown(void);  /* after the window opened; before it closes */
+/* The frame's start: the window is the target. Then the target `t` from now, drawn at `scale` pixels
+ * per unit (1 or 2); NULL: the window again. */
 void ideil_r_frame_begin(void); void ideil_r_target(IdeilRTex *t, float scale);
 void ideil_r_clear(uint32_t rgba);                   /* the whole target set to `rgba` */
 void ideil_r_flush(void);                            /* the queued draws sent to the GPU */
@@ -82,12 +85,11 @@ void ideil_r_texture_free(IdeilRTex *t);  /* NULL: nothing */
 int ideil_r_readback(IdeilRTex *t, IdeilRImage *out);
 int ideil_r_readback_surface(void *surface, int w, int h);
 
-/* Images in memory (any thread): `bytes` (`n`, a PNG, JPEG, GIF or BMP named by `ext`, ".png")
- * decoded; `im` written as a PNG at `path` (`rgb`: without its alpha); the PNG `over` drawn scaled
+/* Images in memory (any thread): `bytes` (`n`, a PNG, JPEG, GIF or BMP; `ext` ".png" or NULL, a hint)
+ * decoded, unless more than IDEIL_R_MAX_PIXELS pixels (an untrusted project's header alone could ask for
+ * gigabytes); `im` written as a PNG at `path` (`rgb`: without its alpha); the PNG `over` drawn scaled
  * into the PNG `base` at the pixel rect (x, y, w, h), from the same rect of `over` when `same`, else
- * all of it, saved in place; an image's pixels freed. 1 = done. An image of more than IDEIL_R_MAX_PIXELS
- * pixels is not decoded (`bytes` may come from an untrusted project; its header alone could ask for
- * gigabytes). */
+ * all of it, saved in place; an image's pixels freed. 1 = done. */
 #define IDEIL_R_MAX_PIXELS (1 << 26)
 int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out);
 int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb);
