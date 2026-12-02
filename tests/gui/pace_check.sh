@@ -7,13 +7,15 @@
 # trace on, read by scripts/trace-stats.py. PASS when
 #   1. the display link paced the frames (`ft-pace src=link`; c/ideil_gui_link.m);
 #   2. while the view scrolled, at least PACE_MIN_SHARE percent (default 98.9, the share one refresh apart of
-#      the timer pace this replaces) of the frame pairs were on refresh: the second frame presented in the
+#      the timer pace on the GL build) of the frame pairs were on refresh: the second frame presented in the
 #      refresh the first frame's wait ended on, and its own wait ended on the next one (the share of
 #      presents one refresh apart is printed: a present late in its refresh after one early in the last is a
 #      long interval but two frames shown on consecutive refreshes);
-#   3. the link stopped when nothing moved: at most 3 ticks after the last frame, then no tick for at least a
+#   3. those waits ended at their refresh: the 95th percentile of the time from the refresh to the wait's end
+#      is at most a quarter of a refresh (a wait that ends later in the refresh delays the next frame's work);
+#   4. the link stopped when nothing moved: at most 3 ticks after the last frame, then no tick for at least a
 #      second while the app idled;
-#   4. the switch: the same run with IDEIL_GUI_PACE=timer is paced by the timer (`ft-pace src=timer`, no tick),
+#   5. the switch: the same run with IDEIL_GUI_PACE=timer is paced by the timer (`ft-pace src=timer`, no tick),
 #      and its share of presents one refresh apart is printed beside the link's.
 # The run is not comparable (SKIP, exit 0) when the one-minute load average is above IDEIL_TIMING_MAX_LOAD
 # (default the core count), before or after it.
@@ -49,6 +51,9 @@ k, m = j["link"], j["main_pacing"]
 checks = [("the display link paced the frames", k["source"] == "link", k["source"]),
           ("frames on refresh while scrolling (%%) >= %g" % least, (k["on_refresh"] or 0) >= least,
            "%s of %s pairs" % (k["on_refresh"], k["pairs"])),
+          ("waits end at their refresh: p95 of the time after it <= a quarter refresh (ms)",
+           k["wait_after_refresh"].get("p95") is not None and k["wait_after_refresh"]["p95"] <= 250 / j["refresh_hz"],
+           k["wait_after_refresh"]),
           ("at most 3 ticks after the last frame", k["ticks_after_last_frame"] <= 3, k["ticks_after_last_frame"]),
           ("no tick for a quiet second", (k["quiet_ms"] or 0) >= 1000, "%s ms" % k["quiet_ms"]),
           ("IDEIL_GUI_PACE=timer: the timer paced the frames, no tick", t["link"]["source"] == "timer" and

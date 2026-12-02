@@ -51,7 +51,9 @@ frame, the launch's, is left out):
                   the pairs of main frames in a burst whose second frame drew input (ft.ev > 0), the share where the second frame's swap lies in the
                   refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
                   wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
-                  did not end (k = 0) is a miss; none without ticks (the timer). quiet: the ticks after the last frame's swap, and the time from
+                  did not end (k = 0) is a miss; none without ticks (the timer). wait after refresh: for each wait the
+                  link ended, the time from that refresh (ftc.k) to the wait's end (ftc.p): the wait ends at the
+                  refresh, not later in it. quiet: the ticks after the last frame's swap, and the time from
                   the last tick to the trace's last stamp (an idle wait's return, fi.t): the link stopped.
   resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
@@ -151,7 +153,8 @@ def pacing(ts, refresh):
 
 
 def link(recs, main):
-    """The display link's figures (see the module docstring): source, ticks, on-refresh share, quiet after."""
+    """The display link's figures (see the module docstring): source, ticks, on-refresh share, the wait's end
+    after its refresh, quiet after."""
     src = next((d.get("src") for tag, d in recs if tag == "ft-pace"), None)
     ticks = [num(d, "t") for tag, d in recs if tag == "ftk"]
     fs = [f for f in main if "c" in f]
@@ -163,10 +166,11 @@ def link(recs, main):
         ka, kb, period = num(a, "k"), num(b, "k"), num(b, "r")
         n += 1
         on += bool(ka and kb and ka < num(b, "s") < ka + period and abs(kb - ka - period) < period / 4)
+    late = [num(c, "p") - num(c, "k") for c in cs if num(c, "k")]
     last = num(cs[-1], "s") if cs else 0
     end = max([num(d, "t") for tag, d in recs if tag in ("fi", "ftk")] + [last])
     return {"source": src, "ticks": len(ticks), "pairs": n,
-            "on_refresh": round(100 * on / n, 1) if n and ticks else None,
+            "on_refresh": round(100 * on / n, 1) if n and ticks else None, "wait_after_refresh": summary(late),
             "ticks_after_last_frame": sum(1 for t in ticks if t > last),
             "quiet_ms": round((end - max(ticks + [last])) / 1e6, 1) if ticks else None}
 
@@ -419,7 +423,7 @@ def selftest():
     for i in range(6):
         k = t + (i + 1) * per if i < 5 else 0
         sw = t + i * per + (per + ms if i == 4 else 3 * ms)
-        log5.append(f"ftc v=2 n={i + 1} b={sw - 2 * ms} w={sw - ms} s={sw} p={sw + ms} in=0 ni=0 nw=0 q=0 qp=0 "
+        log5.append(f"ftc v=2 n={i + 1} b={sw - 2 * ms} w={sw - ms} s={sw} p={max(sw + ms, k + ms // 20)} in=0 ni=0 nw=0 q=0 qp=0 "
                     f"r={per} k={k}")
         log5.append(f"ft v=1 n={i + 2} k=main t0={sw - 3 * ms} tw=0 tl={sw - 2 * ms} te={sw + ms} win=1000x700 "
                     f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 "
@@ -427,7 +431,8 @@ def selftest():
     log5.append(f"fi v=1 t={t + 9 * per + 1500 * ms} ms=200 woke=0")
     r5 = stats(parse(log5))["link"]
     want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["on_refresh"], 60.0),
-             (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0)]
+             (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0),
+             (r5["wait_after_refresh"], {"n": 5, "median": 0.05, "p95": 2.0, "max": 2.0})]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
     print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 0 if not bad else 1

@@ -395,7 +395,8 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
 - `tests/gui/pace_check.sh`: a hidden instance scrolled by a stream of wheel notches through the
   window's own scroll input: the display link paces it, at least 98.9 % of the frame pairs are on
   refresh (the second presented in the refresh the first frame's wait ended on, its own wait ended on
-  the next), at most 3 ticks come after the last frame and none in the next second; the same run with
+  the next), those waits end within a quarter of a refresh after it (95th percentile), at most 3 ticks
+  come after the last frame and none in the next second; the same run with
   `IDEIL_GUI_PACE=timer` is paced by the timer with no tick. `scripts/trace-stats.py` computes the
   figures (`link`, with its self-test).
 - `tests/gui/native_view.sh` (`LeanTests/NativeView.lean`, `clock`): 200,000 uptime times turned

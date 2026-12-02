@@ -245,6 +245,7 @@ Two checks keep this result:
   frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and at
   least 98.9 % of the pairs of frames must be on refresh: the second frame is presented in the
   refresh in which the wait of the first frame stopped, and its own wait stops at the next tick.
+  These waits must stop near their refresh: for 95 % of them, at most a quarter of a refresh after it.
   After the last frame, at most 3 ticks can come, and no tick in the next second. The same run with
   `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick. Above the load limit
   (`IDEIL_TIMING_MAX_LOAD`), the result is not comparable and the check is skipped.
