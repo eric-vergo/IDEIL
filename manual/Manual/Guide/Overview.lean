@@ -134,7 +134,7 @@ Almost all of IDEiL is Lean. These parts are written in Lean:
 * the user interface and the drawing of the GUI.
 
 A small set of C and Objective-C files connect IDEiL to the operating system. They give raw
-terminal mode, some system calls, AppKit, WebKit and the raylib graphics library. Each of these
+terminal mode, some system calls, AppKit, WebKit and Metal for the drawing. Each of these
 files has fewer than a hundred lines. The {ref "non-lean-surface"}[Non-Lean Surface] part lists
 each file with its reason.
 

@@ -263,7 +263,7 @@ Thus latencies are exact to a frame, while the script keeps the loop drawing. Me
 sampled from outside over the process tree of the app, in an `idle` step.
 {file}`tests/parity/ideil/parity.py` writes one JSON and one table for each run, and gates the rows
 that are set to fail. The acceptance runs its quick set (no test project) under the machine-wide
-timing lock. The wheel stream and the taps go through the own input of GLFW in the process
+timing lock. The wheel stream and the taps go through the input of the native view in the process
 ({env}`IDEIL_GUI_INJECT`). The wheel goes at a fixed rate on a grid of absolute times.
 
 # The Native View's Suite
@@ -280,7 +280,7 @@ the test program, {file}`c/ideil_native_inject.m`). AppKit sends them to the vie
 events of the window server. The program then reads the words that the view packed. It checks
 these items:
 
-* a press of each key of the map gives the GLFW code of that key, and the modifiers give their bits;
+* a press of each key of the map gives the key number of that key, and the modifiers give their bits;
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
 * a right Shift gives a press while the left Shift is held, and Command gives a press again after
   the focus went and came back;
@@ -290,21 +290,9 @@ these items:
 * the size in device pixels, the minimum size, the focus and a close request;
 * a subview takes its own clicks;
 * the time of each event is between its post and the poll that read it;
-* the ImageIO decoder gives the bytes of raylib's decoder for the test images;
-* both decoders refuse an image that has more than 2^26 pixels in its header.
-
-# The Suites on the Metal Executable
-%%%
-tag := "arch-gui-testing-metal"
-%%%
-
-The GUI suites run on `ideil-gui` by default. With `IDEIL_GUI_EXE=metal`, the drivers
-({file}`scripts/gui-drive.sh`, {file}`scripts/gui-regress.sh`, {file}`scripts/gui-smoke.sh`,
-{file}`tests/gui/golden.sh`, {file}`tests/gui/app-flows.sh`,
-{file}`tests/gui/idle_cpu.sh`) build and run
-`ideil-gui-metal` ({file}`scripts/env.sh` sets `IDEIL_GUI_TARGET`). The gate passes the variable
-to its commands with `--exe metal`. {file}`scripts/parity.sh` and {file}`tests/gui/flicker_check.sh`
-take the binary as an argument. The goldens use the usual tolerance on both executables.
+* the ImageIO decoder gives the sizes and fingerprints of the bytes that stb_image gives for the
+  test images (recorded);
+* the decoder refuses an image that has more than 2^26 pixels in its header.
 
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
 the key map that need no window ({file}`LeanTests/NativeKeys.lean`).

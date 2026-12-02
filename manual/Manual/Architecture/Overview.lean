@@ -40,7 +40,7 @@ IDEiL is one Lake package. It builds three programs from one code base:
 
 : `ideil-gui` — the macOS app ({file}`IdeilGui/Main.lean`)
 
-  This program is the same editor in a native window, drawn with raylib and AppKit. It has the
+  This program is the same editor in a native window, drawn with Metal and AppKit. It has the
   pixel chrome, web views for blueprints and the manual, and rendered math. The app bundle
   `IDEiL.app` is this program. When it starts as `ideil-gui --viewer <url>`, it is only a web
   view. The terminal editor uses this mode to show a site
@@ -155,7 +155,7 @@ The layers, with the number of modules in each and of imports along each permitt
 
   The macOS shell. This layer holds:
 
-  * the backend through raylib and AppKit, the threads and the frame loop
+  * the backend through AppKit and Metal, the threads and the frame loop
     ({ref "arch-gui"}[The GUI Shell])
   * rendering and input ({ref "arch-gui-render"}[GUI Rendering and Input])
   * menus and web views ({ref "arch-gui-native"}[Web Tabs and Native Integration])
@@ -328,7 +328,7 @@ where it is not Lean.
   * the output stream of the terminal
   * `realpath(3)`
   * the capture of the printed output of a library.
-* The *native layer of the GUI* (raylib, AppKit, WebKit) is C and Objective-C behind Lean
+* The *native layer of the GUI* (AppKit, Metal, WebKit) is C and Objective-C behind Lean
   bindings. Each of these files has fewer than a hundred lines.
 
 {file}`scripts/purity-check.sh` enforces all of these rules:
