@@ -470,6 +470,8 @@ c_objects objcLean
   | ideil_gui_livelayer_o "ideil_gui_livelayer.m"
   -- the idle wait for a Cocoa event, without taking it from the queue
   | ideil_gui_idle_o "ideil_gui_idle.m"
+  -- the display link: the refresh clock of the frame's pace, on a thread of its own
+  | ideil_gui_link_o "ideil_gui_link.m"
   -- a WKWebView per web tab: show, hide, the event queue, snapshots
   | ideil_gui_webview_o "ideil_gui_webview.m"
   -- web tabs in their own windows (detach, dock), the viewer mode
@@ -497,12 +499,12 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Twelve objects of the GUI in one static archive, linked into every GUI build. They are these:
+/-- Thirteen objects of the GUI in one static archive, linked into every GUI build. They are these:
 
 * the in-memory masks of the paths of the formulas;
 * the web navigation delegate, and the event queue of the web tabs;
 * the live resize, and the cell run queue;
-* the end of the frame with the frame trace, and the pace of the frame;
+* the end of the frame with the frame trace, and the pace of the frame with its display link;
 * the appearance of the system, and the replay of the frame's primitives;
 * the frame, and the mouse words of the native view's input.
 
@@ -512,7 +514,7 @@ target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_livelayer_o.fetch, ← ideil_gui_runq_o.fetch,
     ← ideil_gui_trace_o.fetch,
-    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch,
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_link_o.fetch,
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch, ← ideil_gui_frame_o.fetch,
     ← ideil_gui_words_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os

@@ -573,14 +573,14 @@ file := "GUI-shims-C"
   present of `c/ideil_r.h`, and the wait for the pace of the display; the event poll is not in it.
   The trace records the stamps of the end of the work, the present and the poll of the step. It
   also records the arrival of the first input at the native view. It writes the `ftc` / `fwh` /
-  `ft-clock` lines (`IDEIL_GUI_TRACE`=1).
+  `ftk` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1); `ftk` is one tick of the display link.
 
   Why not Lean: C: plain counters and stderr.
 
   License: Apache-2.0. The file defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
   `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
-  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `ideil_gui_trace_clock`, `ideil_gui_stamp_add`,
-  `ideil_gui_end_frame`.
+  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `ideil_gui_trace_clock`, `ideil_gui_trace_tick`,
+  `ideil_gui_stamp_add`, `ideil_gui_end_frame`.
 
 : `c/ideil_gui_wheelinj.c` (code)
 
@@ -595,18 +595,21 @@ file := "GUI-shims-C"
 
 : `c/ideil_gui_pace.c` (code)
 
-  The pace of the frame. Consecutive frames end on a grid, one refresh interval of the display of
-  the window apart. The rate comes from the window's screen (NSScreen), and the file asks for it
-  again after each half second in which it draws. `IDEIL_GUI_REFRESH` sets the rate to a fixed
-  value.
+  The pace of the frame. One switch, set from Lean, picks the clock. With the display link
+  (`c/ideil_gui_link.m`), the wait after the present ends on the next tick of the link, and a link
+  that no frame waited for in two refreshes stops until the next wait. Without it, consecutive
+  frames end on a grid, one refresh interval of the display of the window apart: the rate comes
+  from the window's screen (NSScreen), and the file asks for it again after each half second in
+  which it draws. `IDEIL_GUI_REFRESH` sets the rate to a fixed value.
 
-  The wait uses a critical kqueue timer. `ideil_gui_wake_loop` lets Lean stop the idle wait of the
-  loop from any thread (for an engine answer).
+  The ticks and the timer come into one kqueue; the timer is marked critical. `ideil_gui_wake_loop`
+  lets Lean stop the idle wait of the loop from any thread (for an engine answer).
 
   Why not Lean: C: the wait is the kernel's and Mach's.
 
-  License: Apache-2.0. The file defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`,
-  `wait_until`, `ideil_gui_pace_wait`, `ideil_gui_wake_loop`.
+  License: Apache-2.0. The file defines `now_ns`, `pace_kq`, `ideil_gui_refresh_fixed`,
+  `refresh_hz`, `ideil_gui_pace_interval`, `wait_until`, `ideil_gui_pace_tick`,
+  `ideil_gui_pace_use_link`, `ideil_gui_pace_seen`, `ideil_gui_pace_wait`, `ideil_gui_wake_loop`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -659,6 +662,17 @@ file := "GUI-shims-C"
   `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `px`,
   `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
   `ideil_native_stamps_take`, `ideil_native_drain_stamps`.
+
+: `c/ideil_native_clock.c` (code)
+
+  The clock of the frame trace for times of the uptime clock: the time stamps of AppKit's events
+  and the ticks of the display link. The two clocks differ by the time the machine slept. The file
+  reads that difference between two reads of the uptime clock and keeps the try with the shortest
+  gap, so a thread that stops between two reads does not move a stamp.
+
+  Why not Lean: C: the clocks are the kernel's.
+
+  License: Apache-2.0. The file defines `ideil_native_trace_ns`, `ideil_native_uptime_on_trace`.
 
 
 # Build, bundle and gate scripts
@@ -1196,14 +1210,15 @@ file := "Build-bundle-and-gate-scripts"
   The reader of the frame trace. It changes an `IDEIL_GUI_TRACE`=1 log into the figures of the
   parity metrics, for the two versions of the C line. The figures are live-resize pace and layout,
   scroll distance and rate, and input to swap. Others are the wait from an idle wake to the
-  dispatch of the event, and frame work. The script has a self-test.
+  dispatch of the event, frame work, and the pace of the display link (the share of frames on
+  refresh, and the quiet of the link after the last frame). The script has a self-test.
 
   Why not Lean: Python, not Lean: a test tool that reads logs from outside the app, run without a
   build. No part of it is supplied in the app.
 
   License: Apache-2.0. The file defines `parse`, `num`, `frames`, `pct`, `summary`, `bursts`,
-  `pacing`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`, `stats`, `selftest`,
-  `main`.
+  `pacing`, `link`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`, `stats`,
+  `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1652,6 +1667,19 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   License: Apache-2.0. The file defines `ideil_gui_idle`, `ideil_gui_wake`,
   `ideil_gui_set_appearance`.
+
+: `c/ideil_gui_link.m` (code)
+
+  The display link, the refresh clock of the frame's pace (`c/ideil_gui_pace.c`); it decides
+  nothing. It is the link of the window's view, so it follows the window from one display to
+  another at that display's rate; a window on no screen takes the main display's. It runs on a
+  thread of its own with a run loop, because the main thread serves the jobs of the Lean thread. A
+  tick that no frame waited for in two refreshes stops it, and the next wait starts it again.
+
+  Why not Lean: Objective-C (ARC): CADisplayLink and NSScreen are AppKit and Core Animation API.
+
+  License: Apache-2.0. The file defines `IdeilLinkTarget`, `ideil_gui_link_resume`,
+  `ideil_gui_pace_link`.
 
 : `c/ideil_gui_bg.m` (code)
 
@@ -2462,6 +2490,17 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it measures another process from outside with ps and sleep.
 
   License: Apache-2.0. The file defines `cpu`, `measure`.
+
+: `tests/gui/pace_check.sh` (code)
+
+  The pace of the display link through the app's own scroll input: a hidden instance scrolls under
+  a stream of wheel notches; the frames are on refresh, and the link stops when nothing moves. The
+  same run with `IDEIL_GUI_PACE=timer` is paced by the timer.
+
+  Why not Lean: Shell, not Lean: it runs the built app as a black box through the feel runner and
+  reads its trace.
+
+  License: Apache-2.0. The file defines `load`.
 
 : `tests/gui/native_view.sh` (code)
 

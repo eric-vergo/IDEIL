@@ -76,8 +76,9 @@ structure Backend where
   /-- Shows the cursor at (col, row) in this frame. If the frame does not call it, the cursor is
   hidden. -/
   drawCursor : (col row : Nat) → IO Unit
-  /-- Finishes the frame and presents it. The native backend then waits until one refresh interval
-  of the display of the window passed after the previous frame. -/
+  /-- Finishes the frame and presents it. The native backend then waits for the next refresh of the
+  display (a tick of its display link), or without a link until one refresh interval passed after
+  the previous frame. -/
   endFrame : IO Unit
   /-- Keys after the last call, in the `Key` vocabulary of the terminal UI. -/
   pollEvents : IO (Array Key)

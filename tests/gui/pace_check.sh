@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The display link's pace, through the app's own input: tests/parity/ideil/feel.sh's `wheel-stream` (a hidden
+# background instance of the test build, 240 wheel notches posted into the window's own scroll input over the
+# text of tests/fixtures/big5k.lean, under the machine-wide timing lock; then the app idles) with the frame
+# trace on, read by scripts/trace-stats.py. PASS when
+#   1. the display link paced the frames (`ft-pace src=link`; c/ideil_gui_link.m);
+#   2. while the view scrolled, at least PACE_MIN_SHARE percent (default 98.9, the share one refresh apart of
+#      the timer pace this replaces) of the frame pairs were on refresh: the second frame presented in the
+#      refresh the first frame's wait ended on, and its own wait ended on the next one (the share of
+#      presents one refresh apart is printed: a present late in its refresh after one early in the last is a
+#      long interval but two frames shown on consecutive refreshes);
+#   3. the link stopped when nothing moved: at most 3 ticks after the last frame, then no tick for at least a
+#      second while the app idled;
+#   4. the switch: the same run with IDEIL_GUI_PACE=timer is paced by the timer (`ft-pace src=timer`, no tick),
+#      and its share of presents one refresh apart is printed beside the link's.
+# The run is not comparable (SKIP, exit 0) when the one-minute load average is above IDEIL_TIMING_MAX_LOAD
+# (default the core count), before or after it.
+# Usage: bash tests/gui/pace_check.sh [out-dir]       (default a temporary folder, removed at the end)
+# Exit status: 0 on PASS or SKIP, 1 on a failed check, 2 when the binary is missing.
+# Shell, not Lean: it runs the built app as a black box through the feel runner and reads its trace.
+set -u
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$root" || exit 2
+[ "$(uname -s)" = "Darwin" ] || { echo "pace-check: SKIP (not macOS)"; exit 0; }
+bin="$root/.lake/build/bin/ideil-gui"
+[ -x "$bin" ] || { echo "pace-check: no $bin (lake build ideil-gui)"; exit 2; }
+out="${1:-}"; own=0
+[ -n "$out" ] || { out="$(mktemp -d /tmp/ideil-pace.XXXXXX)"; own=1; }
+trap '[ "$own" = 1 ] && rm -rf "$out"' EXIT
+max_load="${IDEIL_TIMING_MAX_LOAD:-$(sysctl -n hw.ncpu)}"
+# load: the one-minute load average.
+load() { sysctl -n vm.loadavg | awk '{print $2}'; }
+l0="$(load)"
+FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" bash tests/parity/ideil/feel.sh "$out" wheel-stream || exit 1
+FEEL_BIN="$bin" FEEL_PKG="${FEEL_PKG:-pace-check}" FEEL_ENV="IDEIL_GUI_PACE=timer" \
+  bash tests/parity/ideil/feel.sh "$out/timer" wheel-stream || exit 1
+l1="$(load)"
+if awk -v a="$l0" -v b="$l1" -v m="$max_load" 'BEGIN { exit !(a > m || b > m) }'; then
+  echo "pace-check: SKIP (not comparable: load $l0 / $l1 above $max_load)"; exit 0
+fi
+python3 -I - "$out/wheel-stream.json" "${PACE_MIN_SHARE:-98.9}" "$l0" "$l1" "$out/timer/wheel-stream.json" <<'EOF'
+import json, sys
+j, least, t = json.load(open(sys.argv[1])), float(sys.argv[2]), json.load(open(sys.argv[5]))
+k, m = j["link"], j["main_pacing"]
+checks = [("the display link paced the frames", k["source"] == "link", k["source"]),
+          ("frames on refresh while scrolling (%%) >= %g" % least, (k["on_refresh"] or 0) >= least,
+           "%s of %s pairs" % (k["on_refresh"], k["pairs"])),
+          ("at most 3 ticks after the last frame", k["ticks_after_last_frame"] <= 3, k["ticks_after_last_frame"]),
+          ("no tick for a quiet second", (k["quiet_ms"] or 0) >= 1000, "%s ms" % k["quiet_ms"]),
+          ("IDEIL_GUI_PACE=timer: the timer paced the frames, no tick", t["link"]["source"] == "timer" and
+           not t["link"]["ticks"], "%s, %s ticks; presents one refresh apart %s %%, %s fps" % (
+               t["link"]["source"], t["link"]["ticks"], t["main_pacing"].get("one_refresh"), t["main_pacing"].get("rate")))]
+for name, ok, got in checks:
+    print("pace-check: %s %s (%s)" % ("ok  " if ok else "FAIL", name, got))
+bad = sum(1 for _, ok, _ in checks if not ok)
+print("pace-check: %s at %g Hz, %s fps while scrolling, presents one refresh apart %s %%, load %s / %s" % (
+    "PASS" if not bad else "FAIL", j["refresh_hz"], m.get("rate"), m.get("one_refresh"), sys.argv[3], sys.argv[4]))
+sys.exit(1 if bad else 0)
+EOF

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""The frame trace's reader: an IDEiL GUI stderr log with IDEIL_GUI_TRACE=1 (format v1: `ft`, `ftc`, `fwh`,
-`ft-clock` lines, defined in IdeilGui/FrameTrace.lean) turned into the parity metrics'
+"""The frame trace's reader: an IDEiL GUI stderr log with IDEIL_GUI_TRACE=1 (format v1: `ft`, `ftc`, `ftk`, `fwh`,
+`fi`, `ft-clock`, `ft-pace` lines, defined in IdeilGui/FrameTrace.lean) turned into the parity metrics'
 figures (docs/measurements/vscode-parity.md): M1 live-resize pacing and layout stability, M2 scrolling (distance per
-wheel event, frames per second while moving, monotone offsets), M3 input to swap, and the frame work.
+wheel event, frames per second while moving, monotone offsets), M3 input to swap, the frame work, and the display
+link's pace.
 
     python3 -I scripts/trace-stats.py [--refresh HZ] [--json] [--from NS] [--to NS] <log>...
     (--refresh: the display's rate for the one-refresh shares; default the pace the trace recorded, else 120)
@@ -46,6 +47,12 @@ frame, the launch's, is left out):
                   events the reducer got (wv); steps = the reducer's sizes summed (a size of 0, a scripted
                   step, is 1); travel per step = travel / the scroll offsets' sum (or / steps without fwh):
                   50 for notches, 10 for precise deltas (0.1 a point, as the native view scales them).
+  link            the pace's source (ft-pace: link or timer) and the display link's ticks (ftk). on refresh: of
+                  the pairs of main frames in a burst, the share where the second frame's swap lies in the
+                  refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
+                  wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
+                  did not end (k = 0) is a miss. quiet: the ticks after the last frame's swap, and the time from
+                  the last tick to the trace's last stamp (an idle wait's return, fi.t): the link stopped.
   resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
                   infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
@@ -63,7 +70,7 @@ def parse(lines):
     out = []
     for ln in lines:
         parts = ln.split()
-        if not parts or parts[0] not in ("ft", "ftc", "fwh", "ft-clock"):
+        if not parts or parts[0] not in ("ft", "ftc", "ftk", "fwh", "fi", "ft-clock", "ft-pace"):
             continue
         d = {}
         for w in parts[1:]:
@@ -141,6 +148,25 @@ def pacing(ts, refresh):
     return {"bursts": len(rs), "frames": n, "rate": round((n - len(rs)) / (span / 1e9), 1) if span else None,
             "one_refresh": round(100 * sum(1 for x in iv if x < 1.5 * period) / len(iv), 1),
             "interval_ms": summary(iv)}
+
+
+def link(recs, main):
+    """The display link's figures (see the module docstring): source, ticks, on-refresh share, quiet after."""
+    src = next((d.get("src") for tag, d in recs if tag == "ft-pace"), None)
+    ticks = [num(d, "t") for tag, d in recs if tag == "ftk"]
+    cs = [f["c"] for f in main if "c" in f]
+    on = n = 0
+    for a, b in zip(cs, cs[1:]):
+        if num(b, "s") - num(a, "s") >= 100e6:  # a pause: not a burst
+            continue
+        ka, kb, period = num(a, "k"), num(b, "k"), num(b, "r")
+        n += 1
+        on += bool(ka and kb and ka < num(b, "s") < ka + period and abs(kb - ka - period) < period / 4)
+    last = num(cs[-1], "s") if cs else 0
+    end = max([num(d, "t") for tag, d in recs if tag in ("fi", "ftk")] + [last])
+    return {"source": src, "ticks": len(ticks), "pairs": n, "on_refresh": round(100 * on / n, 1) if n else None,
+            "ticks_after_last_frame": sum(1 for t in ticks if t > last),
+            "quiet_ms": round((end - max(ticks + [last])) / 1e6, 1) if ticks else None}
 
 
 def input_latency(fs):
@@ -306,7 +332,8 @@ def stats(recs, refresh=None, t_from=0, t_to=None):
             "clock_lean_minus_c_ms": round((clocks["lean"] - clocks["c"]) / 1e6, 2) if len(clocks) == 2 else None,
             "work": summary(work), "swap": summary([num(f["c"], "s") - num(f["c"], "w") for f in main if "c" in f]),
             "main_pacing": pacing([num(f["c"], "s") for f in main if "c" in f], refresh),
-            "latency": input_latency(main), "wheel": wheel(fs, refresh), "resize": resize(fs, refresh)}
+            "latency": input_latency(main), "wheel": wheel(fs, refresh), "resize": resize(fs, refresh),
+            "link": link(recs, main)}
 
 
 def selftest():
@@ -382,6 +409,23 @@ def selftest():
     r4 = stats(parse(log4))
     want += [(r4["wheel"]["travel_pt"], 250.0), (r4["wheel"]["travel_per_step"], 50.0),
              (r4["wheel"]["pane"], True), (r3["wheel"]["pane"], False)]
+    # the display link: ticks 16.67 ms apart; 6 frames on consecutive ticks, the 5th presented late (after the
+    # next tick), the 6th's wait not ended by a tick; 3 ticks after the last frame, then 1.5 s of idle waits
+    log5, per = ["ft-pace v=1 src=link"], 16_666_667
+    for i in range(10):
+        log5.append(f"ftk v=1 t={t + i * per} p={per}")
+    for i in range(6):
+        k = t + (i + 1) * per if i < 5 else 0
+        sw = t + i * per + (per + ms if i == 4 else 3 * ms)
+        log5.append(f"ftc v=2 n={i + 1} b={sw - 2 * ms} w={sw - ms} s={sw} p={sw + ms} in=0 ni=0 nw=0 q=0 qp=0 "
+                    f"r={per} k={k}")
+        log5.append(f"ft v=1 n={i + 2} k=main t0={sw - 3 * ms} tw=0 tl={sw - 2 * ms} te={sw + ms} win=1000x700 "
+                    f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 "
+                    f"wv=- wh=- wrem=-")
+    log5.append(f"fi v=1 t={t + 9 * per + 1500 * ms} ms=200 woke=0")
+    r5 = stats(parse(log5))["link"]
+    want += [(r5["source"], "link"), (r5["ticks"], 10), (r5["pairs"], 5), (r5["on_refresh"], 60.0),
+             (r5["ticks_after_last_frame"], 4), (r5["quiet_ms"], 1500.0)]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
     print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 0 if not bad else 1
