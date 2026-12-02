@@ -1135,19 +1135,19 @@ its own (a count of them must fit in a word). It is not proved that the C side
 * `IdeilProofs.Gui.Prim.balanced_append`: two balanced lists one after the other are balanced.
 ```
 
-{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 101}
+{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 92}
 
 {docstring IdeilProofs.Gui.Prim.encode_data}
 
 *About:* {ref "api-IdeilGui.Prim"}[`IdeilGui.Prim`]
 
-{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 143}
+{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 134}
 
 {docstring IdeilProofs.Gui.Prim.decode_encode}
 
 *About:* {ref "api-IdeilGui.Prim"}[`IdeilGui.Prim`]
 
-{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 158}
+{apiSource "proofs/IdeilProofs/Gui/Prim.lean" 149}
 
 {docstring IdeilProofs.Gui.Prim.balanced_append}
 

@@ -541,8 +541,8 @@ preview from the point of the event, and asks {name Ideil.UI.Paint.SlotMap.at?}`
 A frame of the designer stays far below the stores of the GUI. The op store has space for
 {name}`Ideil.UI.Draw.opStore` ops at the start, and grows to {name}`Ideil.UI.PxFrame.opMax`. The
 text of a usual frame is less than {name}`Ideil.UI.Draw.textPool` bytes, and the store takes up to
-{name}`Ideil.UI.PxFrame.poolMax`. The tiles are {name}`Ideil.UI.Draw.tileStore`. A test keeps each scene below 3,000 ops, 48 KiB of text and 48
-tiles.
+{name}`Ideil.UI.PxFrame.poolMax`. The tiles are {name}`Ideil.UI.Draw.tileStore`. A test keeps each
+scene below 3,000 ops, 48 KiB of text and 48 tiles.
 
 In the terminal and in the GUI drawn in cells, the preview is the cells of the scene, copied with
 their palette-relative colors.

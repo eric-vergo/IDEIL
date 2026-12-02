@@ -66,6 +66,10 @@ tag := "api-IdeilGui.Prim-defs"
 
 {apiDecl IdeilGui.putWord}
 
+{apiDecl IdeilGui.put4}
+
+{apiDecl IdeilGui.putStr}
+
 {apiDecl IdeilGui.Prim.put}
 
 {apiDecl IdeilGui.encode}

@@ -123,8 +123,8 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
   each shape.
 
   The shader draws each other primitive of the frame exactly as the default shader of raylib does.
-  It stays bound through a run of primitives. The batch is not flushed between a shape and the text next to
-  it. A texture change only starts a new draw in the same upload.
+  It stays bound through a run of primitives. The batch is not flushed between a shape and the text
+  next to it. A texture change only starts a new draw in the same upload.
 
   Each flush with `glBufferSubData` made the driver wait for the GPU. With a flush for each shape,
   the live-resize frames of the theme designer composed in 9.4 ms at 1500 by 894 points. At 2540 by
@@ -155,9 +155,8 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
 
   {api}`IdeilGui.MaskStore` is that store as a Lean model, read from the C source. The stub backend
   keeps its masks in it. IDEiL draws a mask tinted, in operation order (the primitive
-  {name IdeilGui.Prim.mask}`Prim.mask`, from {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at its
-  own pixel size. Its top-left corner is
-  on the nearest device pixel.
+  {name IdeilGui.Prim.mask}`Prim.mask`, from {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at
+  its own pixel size. Its top-left corner is on the nearest device pixel.
 
 # The Palette and the Title Bar
 %%%
@@ -222,7 +221,7 @@ The header states the rules that each backend must keep:
 * The present does not flush. It shows what the last flush sent.
 
 The interface holds no policy. Lean lowers the operations and snaps them to device pixels
-({name}`IdeilGui.Lower`). The C side keeps the glyph atlas and the caches. Lean draws a square
+({api}`IdeilGui.Lower`). The C side keeps the glyph atlas and the caches. Lean draws a square
 outline as the four rectangles that the `DrawRectangleLinesEx` of raylib draws, with the same
 arithmetic in 32-bit floats. The window in cells only
 (`IDEIL_PX_CHROME=off`) draws its rounded decorations as the boxes of the interface, as the pixel
