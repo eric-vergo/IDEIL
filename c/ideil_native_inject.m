@@ -86,7 +86,7 @@ int ideil_native_inject_line(const char *line) {
   if (e) [NSApp postEvent:e atStart:NO];
   return e != nil;
 }
-/* From Lean (IdeilGui.NativeView.inject): one line, true when posted. */
+/* From Lean (the test program's `inject`, LeanTests/NativeView.lean): one line, true when posted. */
 LEAN_EXPORT lean_obj_res ideil_native_inject(b_lean_obj_arg line, lean_obj_arg world) {
   return lean_io_result_mk_ok(lean_box(ideil_native_inject_line(lean_string_cstr(line)) ? 1 : 0));
 }

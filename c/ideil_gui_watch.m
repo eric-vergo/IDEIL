@@ -18,7 +18,7 @@ static NSPanel *g_cap;       /* the caption panel (one per process) */
 /* The caption panel for the editor window w: below its bottom-left corner, or over its status bar. */
 static void caption(NSWindow *w) {
   const char *t = getenv("IDEIL_WATCH_CAPTION");
-  if (g_cap || !t || !*t || ![NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return;
+  if (g_cap || !t || !*t || !ideil_gui_editor_view(w.contentView)) return;
   NSTextField *l = [NSTextField labelWithString:[NSString stringWithUTF8String:t]];
   l.font = [NSFont systemFontOfSize:11]; l.textColor = NSColor.whiteColor; [l sizeToFit];
   NSSize s = NSMakeSize(ceil(l.frame.size.width) + 16, 20);

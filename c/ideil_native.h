@@ -26,6 +26,7 @@ void ideil_native_scroll(double dx, double dy, uint32_t mods, int phase, double 
 lean_object *ideil_native_drain_keys(lean_object *a);
 lean_object *ideil_native_drain_mouse(lean_object *a, double k);
 lean_object *ideil_native_drain_stamps(lean_object *a);
+void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw); int ideil_native_moved(void);
 /* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
 int ideil_native_window_open(int w, int h, const char *title, int hidden);
 void *ideil_native_window(void);
@@ -33,10 +34,12 @@ int ideil_native_hidden(void);
 void ideil_native_pump(void);
 void ideil_native_state(uint32_t out[8]);
 void ideil_native_close(void);
+void ideil_native_resize(int w, int h);
 /* c/ideil_native_view.m: the hooks a drawing backend and the GUI set (NULL: none), the view's size, a host view. */
 void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));
 void ideil_native_resized(void);
+void ideil_native_keys_reset(void);  /* c/ideil_native_keys.m: no modifier key held (the focus went) */
 void *ideil_native_view_new(double w, double h);
 /* c/ideil_native_image.m: an image file's bytes decoded to RGBA8 with straight alpha (malloc'd). */
 int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);

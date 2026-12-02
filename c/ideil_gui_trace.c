@@ -3,33 +3,27 @@
  * The frame's end and its timestamps. ideil_gui_end_frame is raylib's EndDrawing taken apart: the flush
  * and the present of c/ideil_r.h and the wait to the display's pace (c/ideil_gui_pace.c); the event poll is not here but at
  * the start of the loop's next step (ideil_gui_poll_events). The steps are stamped: with IDEIL_GUI_TRACE=1
- * it prints `ftc` per frame, the GLFW callbacks stamp the frame's first input, each scroll callback prints
- * `fwh` (format: IdeilGui/FrameTrace.lean, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
- * Main thread only (callbacks run inside the poll). C: GLFW's callbacks are C API. */
+ * it prints `ftc` per frame, the window's input stamps the frame's first input (the GLFW callbacks,
+ * chained in c/ideil_gui_keys.c, or the native view's queue), each scroll event prints `fwh` (format:
+ * IdeilGui/FrameTrace.lean, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
+ * Main thread only (callbacks run inside the poll). C: plain counters and stderr. */
 #ifdef __APPLE__
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include <stdint.h>
 #include "ideil_gui.h"
-typedef struct GLFWwindow GLFWwindow;
-typedef void (*CharFn)(GLFWwindow *, unsigned int);
-typedef void (*KeyFn)(GLFWwindow *, int, int, int, int);
-GLFWwindow *glfwGetCurrentContext(void);
-CharFn glfwSetCharCallback(GLFWwindow *, CharFn);
-KeyFn glfwSetKeyCallback(GLFWwindow *, KeyFn);
 uint64_t ideil_gui_pace_interval(void); void ideil_gui_pace_wait(void);  /* c/ideil_gui_pace.c */
 void ideil_gui_livelayer_swapped(void);  /* c/ideil_gui_livelayer.m: the live layer goes after a swap */
 static int g_on = -1;  /* IDEIL_GUI_TRACE=1 */
 static uint64_t g_b, g_first, g_take_first; static unsigned g_n, g_nw, g_take_n, g_take_nw, g_frame;
 static uint64_t g_q, g_qp;  /* the last event poll's start and the one before it */
-static CharFn g_char; static KeyFn g_key;
 uint64_t ideil_gui_now_ns(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW); }  /* the trace clock */
 int ideil_gui_trace_on(void) {  /* 1 with IDEIL_GUI_TRACE=1 (read once) */
   if (g_on < 0) { const char *e = getenv("IDEIL_GUI_TRACE"); g_on = e && e[0] == '1' && !e[1]; }
   return g_on;
 }
-/* A GLFW input callback ran (wheel: a scroll callback): the first one since the last drain is stamped. */
+/* An input callback ran (wheel: a scroll callback): the first one since the last drain is stamped. */
 void ideil_gui_stamp_input(int wheel) {
   if (!ideil_gui_trace_on()) return;
   if (!g_n) g_first = ideil_gui_now_ns();
@@ -50,16 +44,16 @@ void ideil_gui_stamp_take(void) {
 }
 void ideil_gui_stamp_begin(void) { if (ideil_gui_trace_on()) g_b = ideil_gui_now_ns(); }  /* ideil_gui_begin */
 void ideil_gui_stamp_poll(void) { if (ideil_gui_trace_on()) { g_qp = g_q; g_q = ideil_gui_now_ns(); } }  /* the poll */
-/* on_char, on_key: the stamp, then the callbacks they were chained in front of (c/ideil_gui_keys.c's). */
-static void on_char(GLFWwindow *w, unsigned int cp) { ideil_gui_stamp_input(0); if (g_char) g_char(w, cp); }
-static void on_key(GLFWwindow *w, int k, int sc, int a, int m) { ideil_gui_stamp_input(0); if (g_key) g_key(w, k, sc, a, m); }
-/* After c/ideil_gui_keys.c set its callbacks (c/ideil_gui_mbtn.c's hook): chained in front, stamps only. */
-void ideil_gui_trace_hook(void) {
-  GLFWwindow *w = glfwGetCurrentContext();
-  if (!w || !ideil_gui_trace_on()) return;
-  g_char = glfwSetCharCallback(w, on_char);
-  g_key = glfwSetKeyCallback(w, on_key);
-  fprintf(stderr, "ft-clock v=1 src=c t=%llu\n", (unsigned long long)ideil_gui_now_ns());
+/* The trace clock's line, once the window's input is hooked (tracing only). */
+void ideil_gui_trace_clock(void) {
+  if (ideil_gui_trace_on()) fprintf(stderr, "ft-clock v=1 src=c t=%llu\n", (unsigned long long)ideil_gui_now_ns());
+}
+/* The native view's arrival stamps (c/ideil_native_queue.c): `n` events (`nw` scroll events) since its last
+ * drain, the first at `first`, added as the GLFW callbacks' are (tracing only). */
+void ideil_gui_stamp_add(uint64_t first, unsigned n, unsigned nw) {
+  if (!ideil_gui_trace_on() || !n) return;
+  if (!g_n || first < g_first) g_first = first;
+  g_n += n; g_nw += nw;
 }
 /* After ideil_gui_compose (main thread): flush, swap, the pace's wait, stamped; `ftc` when tracing (v=2:
  * `q` is the poll at the start of this frame's step, `qp` the poll before it, `r` the pace in ns). */

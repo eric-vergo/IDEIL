@@ -454,8 +454,13 @@ lean_lib IdeilGui where
 
 -- The GUI's C objects with raylib's headers.
 c_objects leanRaylib
-  | ideil_gui_o "ideil_gui.c"  -- the window, the cell canvas, the frame
-  | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title and DPI scale
+  -- the window on raylib and GLFW: its opening, the keys' drain, the event poll, the refresh rate
+  | ideil_gui_o "ideil_gui.c"
+  | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title on raylib
+  -- the frame on either window: the cell canvas, the composition, the DPI scale, the unload
+  | ideil_gui_frame_o "ideil_gui_frame.c"
+  -- the mouse words both input paths pack (GLFW's hooks and the native view's queue)
+  | ideil_gui_words_o "ideil_gui_words.c"
   -- cell size, grid size, canvas PNG; owns the globals declared in `c/ideil_gui.h`
   | ideil_gui_win_o "ideil_gui_win.c"
   -- GLFW char / key hooks: every typed character, F12 kept from raylib's screenshot key
@@ -482,13 +487,13 @@ c_objects leanRaylib
   | ideil_gui_trace_o "ideil_gui_trace.c"
   -- the web tabs' event queue (a page's own navigations take at most 48 of its 64 places)
   | ideil_gui_webq_o "ideil_gui_webq.c"
-  -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through GLFW's scroll input
+  -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through the window's scroll input
   | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
-  -- the frame's pace at the display's refresh rate, and the loop's event poll
+  -- the frame's pace at the display's refresh rate
   | ideil_gui_pace_o "ideil_gui_pace.c"
   -- the system's light or dark appearance, for a theme that follows it (read only)
   | ideil_gui_appear_o "ideil_gui_appear.c"
-  -- the pointer now and the window's frame changes, through GLFW (both builds)
+  -- the pointer now and the window's frame changes, through GLFW (both raylib builds)
   | ideil_gui_pointer_o "ideil_gui_pointer.c"
   -- a test hook: whether a step script drives the run (the test build only)
   | ideil_gui_testhooks_o "ideil_gui_testhooks.c"
@@ -505,14 +510,45 @@ c_objects raylib
   | ideil_r_raylib_sdf_o "ideil_r_raylib_sdf.c"
   -- the window's framebuffer read back into an IOSurface (the live layer)
   | ideil_r_raylib_surf_o "ideil_r_raylib_surf.c"
+  -- the PNG files (shots, page snapshots over them) and the images' pixels freed: both backends
+  | ideil_r_raylib_png_o "ideil_r_raylib_png.c"
 
 /-- The drawing backend in one static archive, linked into both GUI builds: `c/ideil_r.h` over
 raylib and rlgl. Every other C and Objective-C file of the GUI draws through that header only (the
 reach gate's `drawSymbols`), so this archive is what a second backend replaces. -/
 target ideil_r_raylib_a pkg : System.FilePath := do
   let os := #[← ideil_r_raylib_o.fetch, ← ideil_r_raylib_tex_o.fetch,
-    ← ideil_r_raylib_sdf_o.fetch, ← ideil_r_raylib_surf_o.fetch]
+    ← ideil_r_raylib_sdf_o.fetch, ← ideil_r_raylib_surf_o.fetch, ← ideil_r_raylib_png_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_r_raylib.a") os
+
+-- The drawing interface `c/ideil_r.h` over Metal (`docs/design/native-view.md`, "The Metal backend"):
+-- the calls recorded as vertices and passes in C, encoded into one command buffer at each flush.
+c_objects leanInc
+  -- the clip stack, the passes, the frame's vertex array
+  | ideil_r_metal_rec_o "ideil_r_metal_rec.c"
+  -- the primitives as vertices: the raylib backend's quads, lines and rounded boxes
+  | ideil_r_metal_prim_o "ideil_r_metal_prim.c"
+  -- the shaders' source, compiled when the backend starts (no Metal compiler at build time)
+  | ideil_r_metal_msl_o "ideil_r_metal_msl.c"
+
+c_objects objcLean
+  -- the device, the layer, the window's size, frame and present
+  | ideil_r_metal_o "ideil_r_metal.m"
+  -- the pipelines, the samplers, the flush
+  | ideil_r_metal_enc_o "ideil_r_metal_enc.m"
+  -- the readbacks of a target, of the window, into an IOSurface
+  | ideil_r_metal_read_o "ideil_r_metal_read.m"
+  -- textures, targets, mipmaps, the image decoder (ImageIO)
+  | ideil_r_metal_tex_o "ideil_r_metal_tex.m"
+
+/-- The Metal backend in one static archive, linked into `ideil-gui-metal`: `c/ideil_r.h` over
+Metal, with the raylib backend's PNG files (`c/ideil_r_raylib_png.c`, raylib's image functions on
+the CPU), so a shot is the same file whichever backend draws. -/
+target ideil_r_metal_a pkg : System.FilePath := do
+  let os := #[← ideil_r_metal_rec_o.fetch, ← ideil_r_metal_prim_o.fetch, ← ideil_r_metal_msl_o.fetch,
+    ← ideil_r_metal_o.fetch, ← ideil_r_metal_enc_o.fetch, ← ideil_r_metal_read_o.fetch,
+    ← ideil_r_metal_tex_o.fetch, ← ideil_r_raylib_png_o.fetch]
+  buildStaticLib (pkg.buildDir / "c" / "libideil_r_metal.a") os
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -578,13 +614,14 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Ten objects of the GUI in one static archive, linked into both builds. They are these:
+/-- Twelve objects of the GUI in one static archive, linked into every GUI build. They are these:
 
 * the in-memory masks of the paths of the formulas;
 * the web navigation delegate, and the event queue of the web tabs;
 * the live resize, and the cell run queue;
-* the end of the frame with the frame trace, and the pace and event poll of the frame;
-* the pointer, the appearance of the system, and the replay of the frame's primitives.
+* the end of the frame with the frame trace, and the pace of the frame;
+* the appearance of the system, and the replay of the frame's primitives;
+* the frame on either window, and the mouse words of either input path.
 
 `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaboration after 32 entries. The
 literals of the executables hold 32, so more objects go in here. -/
@@ -592,8 +629,9 @@ target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_livelayer_o.fetch, ← ideil_gui_runq_o.fetch,
     ← ideil_gui_trace_o.fetch,
-    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
-    ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch,
+    ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch, ← ideil_gui_frame_o.fetch,
+    ← ideil_gui_words_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The C test objects of the GUI, linked into the test build `ideil-gui` only (the product links
@@ -666,7 +704,7 @@ lean_exe «ideil-gui» where
   -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
     ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o,
+    ideil_gui_mbtn_o, ideil_gui_pointer_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
@@ -689,7 +727,7 @@ lean_exe «ideil-gui-product» where
   -- `ideil-gui`'s objects, with `ideil_gui_nohooks_o` for `ideil_gui_hooks_a`
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o,
     ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o,
+    ideil_gui_mbtn_o, ideil_gui_pointer_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
@@ -708,7 +746,7 @@ lean_exe «ideil-gui-test» where
   root := `LeanTests.Gui
 
 -- The native view: AppKit's window, view and input in place of GLFW's (`IdeilGui.NativeView`,
--- `docs/design/native-view.md`). Only `ideil-native-test` links these objects so far.
+-- `docs/design/native-view.md`). `ideil-native-test` and `ideil-gui-metal` link these objects.
 c_objects leanInc
   -- the view's events packed into the key and mouse words, with their arrival stamps
   | ideil_native_queue_o "ideil_native_queue.c"
@@ -723,6 +761,17 @@ c_objects objcLean
   | ideil_native_image_o "ideil_native_image.m"  -- images decoded by ImageIO
   -- a test hook: real NSEvents posted to the native window
   | ideil_native_inject_o "ideil_native_inject.m"
+  -- the GUI's window, keys, poll and close on the native view (`ideil-gui-metal`)
+  | ideil_gui_nwin_o "ideil_gui_nwin.m"
+  -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
+  | ideil_gui_ninput_o "ideil_gui_ninput.m"
+
+/-- The native view's window, view, keys, queue and image decoder in one static archive, linked
+into `ideil-gui-metal`. -/
+target ideil_native_a pkg : System.FilePath := do
+  let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
+    ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_image_o.fetch]
+  buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
 /-- The link arguments of `ideil-native-test`: the GUI's (raylib for its decoder only), ImageIO,
 and Carbon (the keyboard layout's name). -/
@@ -738,8 +787,37 @@ lean_exe «ideil-native-test» where
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
     ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
-    ideil_r_raylib_a]
+    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o, ideil_r_raylib_a]
   moreLinkArgs := run_io nativeLinkArgs
+
+/-- The link arguments of `ideil-gui-metal`: the GUI's (raylib for its PNG files only), Metal,
+ImageIO and Carbon. -/
+def metalLinkArgs : IO (Array String) :=
+  return (← nativeLinkArgs) ++ #["-framework", "Metal"]
+
+/-- The macOS GUI on the native view and Metal, the test build (`IdeilGui/MetalMain.lean`): the
+Lean code and the test hooks of `ideil-gui`, and the window, input and drawing of `c/ideil_gui_nwin.m`,
+`c/ideil_gui_ninput.m`, the native view (`ideil_native_a`) and the Metal backend (`ideil_r_metal_a`)
+in place of raylib's and GLFW's. The suites run it with `IDEIL_GUI_EXE=metal`. It is not a default
+target, because it must have macOS. -/
+lean_exe «ideil-gui-metal» where
+  root := `IdeilGui.MetalMain
+  supportInterpreter := true
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
+  moreLinkObjs := #[ideil_gui_main_o, ideil_gui_nwin_o, ideil_gui_ninput_o,
+    ideil_gui_win_o, ideil_gui_menu_o,
+    ideil_gui_cocoa_o, ideil_gui_idle_o,
+    ideil_gui_image_o, ideil_gui_open_o,
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
+    ideil_gui_webfind_o,
+    ideil_gui_webeval_o,
+    ideil_gui_webview4_o,
+    ideil_gui_ui_o, ideil_gui_icons_o,
+    ideil_gui_scale_o,
+    ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_titlebar_o,
+    ideil_gui_extra_a, ideil_gui_hooks_a, ideil_native_a, ideil_r_metal_a]
+  moreLinkArgs := run_io metalLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that
 `scripts/feature-coverage.sh` checks `docs/FEATURES.md` against. Not a default target. -/

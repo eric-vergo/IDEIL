@@ -11,7 +11,7 @@ import LeanTests.Support.Check
 # The native view, driven through AppKit (`ideil-native-test`)
 
 The program opens the native window hidden (transparent, off every screen, the app never active),
-posts real `NSEvent`s to it (`NativeView.inject`), lets AppKit dispatch them to the view
+posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 (`NativeView.poll`), and checks the words that the view packed:
 
 1. keys: a press of every key of the map gives its GLFW code; the modifiers give bits 24 to 27; a
@@ -43,10 +43,15 @@ open LeanTests.Support (Result count failIndented)
 opaque decodeRaylib (ext : @& String) (bytes : @& ByteArray) :
   IO (Option (UInt32 × UInt32 × ByteArray))
 
+/-- Posts one test event to the hidden window (the lines of `c/ideil_native_inject.m`, a test
+object). The result is `false` when the line is not known, or when the window is not the hidden
+one. -/
+@[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
+
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
   for l in lines do
-    unless ← NativeView.inject l do throw (IO.userError s!"inject refused: {l}")
+    unless ← inject l do throw (IO.userError s!"inject refused: {l}")
   NativeView.poll
   return (← NativeView.keyWords, ← NativeView.mouseWords)
 
@@ -188,7 +193,7 @@ def stamps (ck : String → Bool → String → IO Unit) (n : Nat) : IO (Array N
   let mut bad : Array String := #[]
   for _ in [0:n] do
     let t0 ← IO.monoNanosNow
-    let _ ← NativeView.inject "key 0 0 0 a"
+    let _ ← inject "key 0 0 0 a"
     NativeView.poll
     let w ← NativeView.keyWords
     let st ← NativeView.stamps

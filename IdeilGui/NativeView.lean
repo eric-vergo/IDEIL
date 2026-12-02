@@ -14,8 +14,10 @@ arrival of each event with the time of the event itself (`NSEvent.timestamp`), o
 `IO.monoNanosNow`. The key map is Lean data (`IdeilGui.NativeKeys`), which the window gets when it
 opens.
 
-Only the test program `ideil-native-test` links these calls today. The GUI still runs on raylib.
-See `docs/design/native-view.md`.
+The test program `ideil-native-test` links these calls; it also posts its test events
+(`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module of the product
+holds a test hook). The GUI's native build `ideil-gui-metal` uses the same window and view from C,
+behind the calls of `IdeilGui.Raylib`. See `docs/design/native-view.md`.
 
 ## Main definitions
 
@@ -23,7 +25,6 @@ See `docs/design/native-view.md`.
 * `poll`: dispatches the events in the queue to the view.
 * `keyWords`, `mouseWords`, `stamps`: the packed words and the arrival stamps after the last call.
 * `state`: the size in device pixels, the scale, the focus, a close request and the resizes.
-* `inject`: posts a test event to the window (the test program only).
 * `decodeImage`: decodes an image file with ImageIO.
 -/
 
@@ -91,10 +92,6 @@ def state : IO State := do
 
 /-- Closes the window. -/
 @[extern "ideil_native_close_window"] opaque close : IO Unit
-
-/-- Posts one test event to the window (the lines of `c/ideil_native_inject.m`). The result is
-`false` when the line is not known, or when the window is not the hidden one. -/
-@[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
 
 /-- The id of the keyboard layout in use (`com.apple.keylayout.US`). The text that a key brings,
 and which keys are dead keys, come from it. -/

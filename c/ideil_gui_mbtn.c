@@ -74,21 +74,16 @@ lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen) {
   g_n = 0;
   return a;
 }
-/* A size in hundredths of a step, rounded (GLFW's 0.1 x points is inexact), at most 16 bits; 0 for NaN (no step: the
- * conversion of NaN to an integer is undefined). Modelled by IdeilGui.Mouse.wheelHund. */
-static uint32_t hund(double v) {
-  if (v != v) return 0;
-  double a = v < 0 ? -v : v; return a > 655.35 ? 65535u : (uint32_t)(a * 100 + 0.5); }
-/* Append each queued scroll event (and reset): 3 words per axis it moved (IdeilGui.Mouse), the vertical
- * first; the second word of an event that moved both axes has bit 25 (the decoder keeps the larger axis). */
+/* Append each queued scroll event (and reset): its words from c/ideil_gui_words.c. */
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y) {
-  for (unsigned i = 0; i < g_nw; i++) {
-    double wv = g_sq[i].y, wh = g_sq[i].x; uint32_t ay = hund(wv) << 8, ax = hund(wh) << 8;
-    uint32_t pair = ay && ax ? 1u << 25 : 0;
-    if (ay) a = ideil_gui_push3(a, (wv > 0 ? 3 : 4) | 3u << 3 | m | ay, x, y);
-    if (ax) a = ideil_gui_push3(a, (wh > 0 ? 6 : 7) | 3u << 3 | m | ax | pair, x, y);
-  }
+  for (unsigned i = 0; i < g_nw; i++) a = ideil_gui_wheel_words(a, g_sq[i].x, g_sq[i].y, m, x, y);
   g_nw = 0;
   return a;
 }
+void _glfwInputScroll(GLFWwindow *w, double x, double y);  /* GLFW (raylib's static copy) */
+void _glfwInputCursorPos(GLFWwindow *w, double x, double y);
+/* The wheel injection's delivery (c/ideil_gui_wheelinj.c, test build, main thread): GLFW's pointer to content
+ * point (x, y); one scroll event through _glfwInputScroll, where -[GLFWContentView scrollWheel:] ends. */
+void ideil_gui_wheel_at(double x, double y) { if (g_win) _glfwInputCursorPos(g_win, x, y); }
+void ideil_gui_wheel_one(double dx, double dy) { if (g_win) _glfwInputScroll(g_win, dx, dy); }
 #endif

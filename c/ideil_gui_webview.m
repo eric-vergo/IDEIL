@@ -13,8 +13,8 @@
 #include <lean/lean.h>
 static NSMutableDictionary<NSNumber *, WKWebView *> *g_views;
 long ideil_webview_id(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }  /* v's tab, 0 if none */
-NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
-  for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
+NSWindow *ideil_webview_main(void) {  /* the editor window */
+  for (NSWindow *w in NSApp.windows) if (ideil_gui_editor_view(w.contentView)) return w;
   return nil; }
 WKWebView *ideil_webview_get(long i) { return g_views[@(i)]; }  /* tab i's view, nil if none */
 /* Load URL u in v (a file URL with read access to its folder); u's origin becomes the tab's home. */

@@ -60,11 +60,7 @@ LEAN_EXPORT lean_obj_res ideil_native_set_title(b_lean_obj_arg title, lean_obj_a
 }
 /* The content to w x h points (the minimum size still holds), the top-left corner kept. */
 LEAN_EXPORT lean_obj_res ideil_native_set_size(uint32_t w, uint32_t h, lean_obj_arg world) {
-  ideil_gui_on_main(^{ NSWindow *x = (__bridge NSWindow *)ideil_native_window(); if (!x) return;
-    NSRect f = x.frame, c = [x contentRectForFrameRect:f];
-    NSSize s = NSMakeSize(MAX(w, x.contentMinSize.width), MAX(h, x.contentMinSize.height));
-    NSRect n = [x frameRectForContentRect:NSMakeRect(c.origin.x, NSMaxY(c) - s.height, s.width, s.height)];
-    [x setFrame:n display:YES]; });
+  ideil_gui_on_main(^{ ideil_native_resize((int)w, (int)h); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Close the window. */
