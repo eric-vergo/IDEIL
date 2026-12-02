@@ -121,6 +121,10 @@ texture), 2 December 2026, the built-in display reported at 2560 × 1440 points,
 frames, 0 affected; the control (`IDEIL_GUI_LIVE=swap`, live frames presented through the drawable)
 2 of 2 drags affected (38 of 40 and 185 of 187 frames). PASS.
 
+The same check on the GUI with raylib and GLFW gone (`ideil-gui`, the native view and Metal as its only
+window and backend), 2 December 2026, the same display: 25 drags, 2,189 frames, 0 affected; the control
+2 of 2 drags affected. PASS.
+
 ## Design alternatives measured
 
 Test builds of the alternatives, the same display, six drags per alternative (the six kinds once;

@@ -54,5 +54,8 @@ Objective-C as the product `ideil-gui-product`, with the test hooks the scripts 
   same minutes, gives the same figure (1.6 to 1.7 %, against 1.5 to 1.8 % for this build): the figure
   follows the machine's state, not the switch.
 
+Resize flicker on real drags (`tests/gui/flicker_check.sh`, under the GUI lock): 25 drags, 2,189
+frames, 0 affected; the control 2 of 2 drags affected (`live-resize-flicker.md`).
+
 Not measured here: M8 (memory; its test project does not check within its time on this machine) and
 M5, M7, M10 to M12 (not parts of the quick set).
