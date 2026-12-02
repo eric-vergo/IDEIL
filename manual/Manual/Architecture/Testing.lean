@@ -514,7 +514,9 @@ tag := "arch-testing-gates"
   These are checks of the shape of the code.
 
   The reach gate ({file}`LeanTests/Reach.lean`, `lake exe ideil-reach`) reads the environment and
-  the C objects that the build made. It knows these kinds of effect:
+  the C objects that the build made. It reads the root module of each program and the modules that
+  the root imports. It does not read a module that no program imports, because an old `.olean` file
+  of such a module can import a module that has no source now. It knows these kinds of effect:
 
   * a process start
   * a load of native code

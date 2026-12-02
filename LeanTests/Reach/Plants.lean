@@ -355,4 +355,19 @@ void *planted_draw(void) { return MTLCreateSystemDefaultDevice(); }
 def drawExpected : List String :=
   ["ideil_gui_pxplay.o imports _MTLCreateSystemDefaultDevice, a Metal symbol"]
 
+/-- Metal reached through the backend's own device, in an Objective-C object outside the backend:
+the device is taken with `ideil_m_device` and messaged, so no Metal symbol is named. -/
+def drawByMessage : String := r#"
+#import <Foundation/Foundation.h>
+void *ideil_m_device(void);
+id planted_draw_by_message(void) {
+  id dev = (__bridge id)ideil_m_device();
+  return [dev performSelector:NSSelectorFromString(@"newCommandQueue")];
+}
+"#
+
+/-- What the report on the plant that messages the backend's device must hold. -/
+def drawByMessageExpected : List String :=
+  ["ideil_gui_live.o imports _ideil_m_device, a Metal symbol"]
+
 end LeanTests.Reach.Plants

@@ -14,9 +14,9 @@
 #
 # Parts (docs/design/testing.md): `--part free` runs the steps that need no GUI
 # lock (environment, build, TUI, mathlib-check), `--part locked` the others (gui-smoke, the bundle test,
-# lights-check, the live-resize check, the bundled worker); the default `all` runs both and takes the GUI
-# lock (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check, live
-# resize). gui-smoke
+# lights-check, the live-resize check, the uncovered-window check, the bundled worker); the default `all` runs both and takes the GUI
+# lock (scripts/gui-lock.sh) only around the steps that activate an app or show a window (bundle test,
+# lights-check, live resize, the uncovered window). gui-smoke
 # and the bundle test are not run again when they passed on this tree state (scripts/tree-stamp.sh): the
 # row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway; MAC_SMOKE_GIVEN_gui_smoke /
 # MAC_SMOKE_GIVEN_bundle_test="PASS|FAIL <log>" (scripts/accept.sh) give the result of this run's own check. mathlib-check holds
@@ -129,7 +129,7 @@ fi
 
 fi  # free
 # ------------------------------------------------------------------ 4-6. GUI, bundle, app
-step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: regex for the note
+step() {  # name logfile command...; PASS on exit 0, SKIP on exit SKIP_RC (if set). TAIL: lines echoed; KEY: regex for the note
   local name=$1 log=$2; shift 2
   section "$name"
   local t0; t0=$(now)
@@ -137,6 +137,7 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
   tail -"${TAIL:-4}" "$log" | sed 's/^/   /'
   local note=""; [ -n "${KEY:-}" ] && note="$(grep -E "$KEY" "$log" | tail -1 | cut -c1-70)"
   if [ "$rc" -eq 0 ]; then record "$name" PASS "$(elapsed "$t0")" "$note"
+  elif [ -n "${SKIP_RC:-}" ] && [ "$rc" -eq "$SKIP_RC" ]; then record "$name" SKIP "$(elapsed "$t0")" "$note"
   else record "$name" FAIL "$(elapsed "$t0")" "exit $rc; see $log"; fi
 }
 # reuse <check> <name>: record a PASS row for a check that passed on this tree state (scripts/tree-stamp.sh);
@@ -192,6 +193,8 @@ TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights
 # AppKit's live resize from all eight zones, the title row's window drag, the
 # frame pacing during a drag and the frames shown during drags, zoom and full screen (in-process presses)
 TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/live_resize_check.sh 8
+# the Metal layer: untagged, and a window uncovered shows the frame drawn while it was covered
+TAIL=1 SKIP_RC=3 KEY='^uncover: (PASS|FAIL|SKIP)' step "uncover (Metal layer, covered window)" "$LOG/uncover.log" "${lock[@]}" bash tests/gui/uncover_check.sh
 # the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
 if [ -x dist/test/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then

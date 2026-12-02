@@ -140,13 +140,16 @@ def drawObjects : Array String :=
   #["ideil_r_metal.o", "ideil_r_metal_enc.o", "ideil_r_metal_read.o", "ideil_r_metal_tex.o",
     "ideil_r_metal_rec.o", "ideil_r_metal_prim.o", "ideil_r_metal_msl.o"]
 
-/-- Whether `sym` (as `nm` prints it) is a Metal symbol: a function (`MTL` and a capital) or an
-Objective-C class of Metal or its layer (`OBJC_CLASS_$_MTL…`, `OBJC_CLASS_$_CAMetalLayer`). Only
+/-- Whether `sym` (as `nm` prints it) is a Metal symbol: a function (`MTL` and a capital), an
+Objective-C class of Metal or its layer (`OBJC_CLASS_$_MTL…`, `OBJC_CLASS_$_CAMetalLayer`), or a
+function of the backend that gives out its Metal objects (`ideil_m_…`: the device, the queue, the
+window's texture), through which a file could message Metal without naming a Metal symbol. Only
 `drawObjects` may import one: every other file of the GUI draws through the interface
 `c/ideil_r.h`, so the backend is the one place a port replaces. -/
 def isDrawSymbol (sym : String) : Bool :=
   let s := (if sym.startsWith "_" then (sym.drop 1).toString else sym).replace "OBJC_CLASS_$_" ""
-  (s.startsWith "MTL" && (s.drop 3).toString.front.isUpper) || s == "CAMetalLayer"
+  (s.startsWith "MTL" && (s.drop 3).toString.front.isUpper) || s == "CAMetalLayer" ||
+    s.startsWith "ideil_m_"
 
 /-- The class of an imported symbol that needs a reason (`start`, `lookup`, `read`, `list`), by
 its name without the leading underscore; a message's class by its selector. -/
