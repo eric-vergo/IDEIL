@@ -540,7 +540,9 @@ Code is the reference for what the editor shows. The design note is
   number of code points. Then the code points of the text come, then the first code point of the
   selected part and the number of its code points. The empty text ends the composition: a commit, a
   cancel, a loss of the focus and a close send it. No key word and no character word has bit 31.
-  Thus, the key words and the character words do not change, and their theorems stay true.
+  Thus, the key words and the character words do not change, and their theorems stay true:
+  `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31 give the same events
+  through {name}`IdeilGui.Compose.decode` as through {name}`IdeilGui.Keys.decodeEvents`.
 
 : The keys during a composition
 

@@ -116,7 +116,9 @@ goes. VS Code is the reference for what is shown.
   the selection in UTF-16 units; the view counts the code points before it). The empty text (`n = 0`)
   ends the composition: on a commit (`insertText:`, before the committed code points), on a cancel,
   when the focus goes and when the window closes. No key or character word has bit 31, so the words of
-  `IdeilGui.Keys` are unchanged and `decode_keyWord` and `decode_charWord` stand. The ring takes a
+  `IdeilGui.Keys` are unchanged and `decode_keyWord` and `decode_charWord` stand; `decode_plain`
+  proves that words without bit 31 decode through `Compose.decode` as through `Keys.decodeEvents`,
+  so those theorems are about the function the GUI calls. The ring takes a
   message whole or not at all (`ideil_native_push`).
 - **Keys while text is marked.** A key word goes into the queue before the text input sees the key, as
   without an input method. When text was marked before the key and the input method took the key (no
@@ -135,7 +137,8 @@ goes. VS Code is the reference for what is shown.
   composition is shown, not applied, so only the last one counts. The reducer keeps it in
   `State.composition` and changes nothing else. Theorems: `decode_marked` (a composition decodes to its
   event, the selection cut to the text) and `decode_taken` (a taken key word decodes to nothing, except
-  Alt-`), in `proofs/IdeilProofs/Gui/Compose.lean`.
+  Alt-`) and `decode_plain` (words without bit 31 decode as `Keys.decodeEvents` decodes them), in
+  `proofs/IdeilProofs/Gui/Compose.lean`.
 - **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
   (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
   the row to the right up to the right edge of the text area (cells past it are not shown; a wide glyph
