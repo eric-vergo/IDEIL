@@ -168,6 +168,12 @@ calls the live frame. Text input is committed text only.
   into the layer's next drawable and presents that. So the window's readback and the live layer's
   copy (`ideil_r_readback_surface`) read a frame that stays, and a window that is not visible takes no
   drawable (a hidden window's `nextDrawable` would wait). The drawable's size follows the texture.
+  When the window becomes visible again (uncovered, restored from the Dock, ordered in: AppKit's
+  occlusion notification), the backend presents the texture: a frame flushed while the window was not
+  visible was not presented, and the window would otherwise show the frame from before it was covered,
+  marks included, until the next frame. The texture is always a whole frame there (the notification
+  comes in the event poll, between frames), so presenting it needs nothing from Lean.
+  `tests/gui/uncover_check.sh` checks it in captures.
 - **Colour.** The layer is `BGRA8Unorm` with its colour space set to none (untagged; a new
   `CAMetalLayer` is tagged sRGB until it is set): the window server shows its
   values as the display's own, with no colour matching: the theme's values reach the display as they
@@ -188,6 +194,9 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 - **Drawing straight into the drawable.** A readback after the present, the live layer's copy and a
   hidden window (whose `nextDrawable` waits for a drawable the window server never frees) all need a
   frame that stays; the copy into the drawable costs one blit a frame.
+- **A new frame from Lean when the window is uncovered** (a request through the main-thread job queue).
+  The kept texture is already the newest frame Lean drew, so a present shows the same picture with
+  no Lean work and no new policy in the loop.
 - **An sRGB pixel format** (`BGRA8Unorm_sRGB`). Blending would be on linear values, and the goldens
   would change.
 - **An sRGB-tagged layer.** It colour-matches the theme's colours to the display, as a web page's are,

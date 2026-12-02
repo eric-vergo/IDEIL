@@ -1971,23 +1971,25 @@ file := "Test-only-native-code-Objective-C"
   License: Apache-2.0. The file defines `flags`, `now`, `key`, `mouse`, `wheel`,
   `ideil_native_inject_line`, `ideil_native_inject`.
 
-: `tests/tools/layerdump/layerdump.m` (code)
+: `tests/tools/uncover/uncover.m` (code)
 
-  A test-only probe of the windows of IDEiL, linked into no product. It gives the tree of the views
-  and layers of each window, with the properties that decide how a window resizes.
-  `DYLD_INSERT_LIBRARIES` loads it into a test run.
+  uncover: a test-only program over the Metal backend of the GUI (`c/ideil_r_metal*`, from the
+  built archive), linked into no product. It shows a small window without focus, checks that the
+  layer has no colour space, draws red, orders the window out, draws green, orders it in again and
+  checks in captures of the window which frame the window shows.
 
-  Why not Lean: Objective-C (ARC): AppKit and Core Animation have no C interface.
+  Why not Lean: Objective-C (ARC): AppKit, Core Animation and ImageIO have no C interface.
 
-  License: Apache-2.0. The file defines `emit`, `contentsKind`, `dumpLayer`, `dumpView`, `dump`,
-  `start`.
+  License: Apache-2.0. The file defines `pump`, `visibleAfter`, `frame`, `centre`, `isRed`,
+  `isGreen`, `main`.
 
-: `tests/tools/layerdump/build.sh` (code)
+: `tests/tools/uncover/build.sh` (code)
 
-  The script builds the test-only window and layer probe `tests/tools/layerdump/layerdump.m` into a
-  dylib. This occurs outside `lake build`, and the probe is never linked into IDEiL.
+  The script builds the test-only program `tests/tools/uncover/uncover.m` against the built
+  archives of the Metal backend. This occurs outside `lake build`, and the program is never linked
+  into IDEiL.
 
-  Why not Lean: Shell, not Lean: it runs the clang of the system, which Lake does not control for
+  Why not Lean: Shell, not Lean: it runs the system's clang, which Lake does not control for
   test-only tools.
 
   License: Apache-2.0.
@@ -2409,6 +2411,18 @@ file := "Test-suites-and-harness"
   inject file from outside.
 
   License: Apache-2.0. The file defines `after_ok`.
+
+: `tests/gui/uncover_check.sh` (code)
+
+  A window that was covered shows its newest frame when it is uncovered, and the Metal layer is
+  untagged. The script builds `tests/tools/uncover` and runs it under the GUI lock: a frame drawn
+  while the window is out of the screen list must be the one shown when the window comes back. A
+  step of `scripts/mac-smoke.sh`.
+
+  Why not Lean: Shell, not Lean: it builds a test-only native program with the system's clang and
+  runs it.
+
+  License: Apache-2.0.
 
 : `tests/gui/flicker_measure.py` (code)
 
