@@ -3,8 +3,8 @@
  * Test input for the native view (the test executables only): one line posts real NSEvents into this
  * process's own event queue, addressed to the native window, so the next poll dispatches them through
  * AppKit to the view as the window server's would; nothing leaves the process and the app is never
- * activated. Refused (0) unless the window is the hidden one or the run holds the GUI lock
- * (IDEIL_GUI_LOCK_TOKEN, scripts/gui-lock.sh). Points are content points from the top-left; mods are
+ * activated. Refused (0) unless the window is the hidden one (never on a screen): a window on the
+ * screen takes no posted input. Points are content points from the top-left; mods are
  * GLFW's bits (1 Shift, 2 Control, 4 Option, 8 Command). The lines:
  *   key <code> <mods> <rep> [<text>] a key press (rep 1: a repeat) of macOS key code `code`, with `text`
  *   keyup <code> <mods>              its release
@@ -58,8 +58,7 @@ static NSEvent *wheel(NSWindow *w, NSPoint p, double dx, double dy, int precise,
 int ideil_native_inject_line(const char *line) {
   __block NSWindow *w = nil; __block NSRect cv;
   ideil_gui_on_main(^{ w = (__bridge NSWindow *)ideil_native_window(); cv = w.contentView.frame; });
-  const char *lock = getenv("IDEIL_GUI_LOCK_TOKEN");
-  if (!w || !(ideil_native_hidden() || (lock && lock[0]))) return 0;
+  if (!w || !ideil_native_hidden()) return 0;
   int code, m, b, ph, on, rep; double x, y, dx, dy; char text[256] = "", u;
   if (sscanf(line, "key %d %d %d %255s", &code, &m, &rep, text) >= 3) {
     key(NSEventTypeKeyDown, w, code, m, @(text) ?: @"", rep == 1); return 1; }

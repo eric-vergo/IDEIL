@@ -73,3 +73,23 @@ target docs_stubs_o pkg : System.FilePath := do
 extern_lib ideil_manual_stubs pkg := do
   let o ← docs_stubs_o.fetch
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "ideil_manual_stubs") #[o]
+
+/-- Link stubs for the `@[extern]` functions of `IdeilGui.NativeView`, the native view's calls,
+which only `ideil-native-test` links. The manual imports the module only for its docstrings and
+never calls them. Generated from the source at build time; every function stub aborts. -/
+target docs_native_stubs_o pkg : System.FilePath := do
+  let cFile := pkg.buildDir / "c" / "docs_native_stubs.c"
+  let oFile := pkg.buildDir / "c" / "docs_native_stubs.o"
+  let srcJob ← inputTextFile (pkg.dir / ".." / "IdeilGui" / "NativeView.lean")
+  let cJob ← srcJob.mapM fun f => do
+    let fns := (((← IO.FS.readFile f).splitOn "@[extern \"").drop 1).map fun s =>
+      (s.splitOn "\"").headD ""
+    let body := fns.foldl (fun acc n => acc ++ s!"void {n}(void) \{ abort(); }\n") ""
+    IO.FS.createDirAll (pkg.buildDir / "c")
+    IO.FS.writeFile cFile ("#include <stdlib.h>\n" ++ body)
+    pure cFile
+  buildO oFile cJob #[] #["-O0", "-Werror"] "cc"
+
+extern_lib ideil_manual_native_stubs pkg := do
+  let o ← docs_native_stubs_o.fetch
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "ideil_manual_native_stubs") #[o]

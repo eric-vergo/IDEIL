@@ -288,9 +288,8 @@ window server. The program then reads the words that the view packed. It checks 
 * the time of each event is between its post and the poll that read it;
 * the ImageIO decoder gives the bytes of raylib's decoder for the test images.
 
-The injection is refused when the window is not the hidden one and the run does not hold the GUI
-lock. The stub suite has the checks of the key map that need no window
-({file}`LeanTests/NativeKeys.lean`).
+The injection is refused when the window is not the hidden one. The stub suite has the checks of
+the key map that need no window ({file}`LeanTests/NativeKeys.lean`).
 
 # Modules
 %%%

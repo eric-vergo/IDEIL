@@ -1982,8 +1982,7 @@ file := "Test-only-native-code-Objective-C"
 
   Test input for the native view, linked into ideil-native-test only: one line posts real NSEvents
   (keys, flags, buttons, motion, the wheel), a focus change, a close request or a host subview into
-  the process's own queue. Refused unless the window is the hidden one or the run holds the GUI
-  lock.
+  the process's own queue. Refused unless the window is the hidden one.
 
   Why not Lean: Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API.
 

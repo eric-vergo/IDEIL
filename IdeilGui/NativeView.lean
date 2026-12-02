@@ -93,8 +93,7 @@ def state : IO State := do
 @[extern "ideil_native_close_window"] opaque close : IO Unit
 
 /-- Posts one test event to the window (the lines of `c/ideil_native_inject.m`). The result is
-`false` when the line is not known, or when the window is not the hidden one and the run does not
-hold the GUI lock. -/
+`false` when the line is not known, or when the window is not the hidden one. -/
 @[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
 
 /-- The id of the keyboard layout in use (`com.apple.keylayout.US`). The text that a key brings,

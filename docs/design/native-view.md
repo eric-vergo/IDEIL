@@ -96,8 +96,8 @@ poll dispatches them through AppKit as the window server's: key, flags and mouse
 makers; a middle button through a `CGEvent` copy (only it can set the button number); a scroll event as
 a motion event made at the point and turned into a scroll (`NSEvent` has no maker for scroll events,
 and one made from a new `CGEvent` gets no point in the window). Nothing leaves the process and the app
-is never activated; a line is refused unless the window is the hidden one or the run holds the GUI lock
-(`IDEIL_GUI_LOCK_TOKEN`). A posted key without characters gets its text from the keyboard layout in use,
+is never activated; a line is refused unless the window is the hidden one, so no posted input reaches a
+window on a screen (input to a visible window stays with the guarded tools and the GUI lock). A posted key without characters gets its text from the keyboard layout in use,
 as a real key does: the key checks compare key words only, and the dead-key check posts the composed
 text itself on a layout other than US or ABC.
 
