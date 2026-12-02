@@ -1,0 +1,67 @@
+# The display-link pace measured against the timer
+
+What the display link (`c/ideil_gui_link.m`, `docs/design/frame-pacing.md` "The pace") does to the
+frame pace, the scroll rate, typing latency, live resize and idle CPU, against the timer it replaces
+(the same build with `IDEIL_GUI_PACE=timer`) and against the figures recorded for the GL build in
+`docs/design/frame-pacing.md` and `docs/measurements/smooth-scrolling.md`.
+
+## Set-up
+
+- The test build `ideil-gui` of this tree; hidden background instances (never frontmost, off every
+  screen, so the main display's link paces them); the frame trace read by `scripts/trace-stats.py`.
+- Apple M2 Ultra, one external display at 60 Hz (5120 × 2880, the only display connected), macOS 26;
+  2 December 2026; one-minute load average 5.2 to 7.6 throughout.
+- `scripts/parity.sh --gate` (the quick set: M1 to M4, M6, M9) with the link, then `scripts/parity.sh
+  --only feel` with `IDEIL_GUI_PACE=timer`; `tests/parity/ideil/feel.sh` `type` and `wheel-stream`
+  with `FEEL_REFRESH=120` for the timer at 120 Hz; `tests/gui/pace_check.sh`; `tests/gui/idle_cpu.sh`
+  under the GUI lock (a visible window, which its view's link paces).
+
+**On refresh** (`trace-stats.py`, `link.on_refresh`): of the pairs of frames in a burst, the share
+where the second frame was presented in the refresh that the first frame's wait ended on and its own
+wait ended on the next refresh, that is, two frames shown on consecutive refreshes. **One refresh
+apart** (`main_pacing.one_refresh`) is the share of present stamps less than 1.5 periods apart, the
+figure the 98.9 % was given in. With the link a present late in its refresh after one early in the
+last is a long interval but still a frame on the next refresh, so the first share is the one that
+says whether presents fall on refresh boundaries; the timer has no ticks and only the second.
+
+## Figures
+
+| Figure | Display link, 60 Hz | Timer, 60 Hz | Timer, 120 Hz (fixed) | GL build, timer, 120 Hz |
+|---|---|---|---|---|
+| Typing pace (`type`): frames/s | 59.4, 59.6 | 59.9 | 120.1 | 117.6 |
+| Typing pace: on refresh | 99.6 %, 99.6 % | — | — | — |
+| Typing pace: one refresh apart | 99.6 %, 99.6 % | 99.6 % | 99.8 % | 98.9 % (load 3 to 11) |
+| Notch stream (`wheel-stream`, M2), four runs: frames/s while moving | 60.0 to 60.3 | 60.4 | 120.1 | 118.7 to 119.2 (panes) |
+| Notch stream: on refresh | 100 %, 100 %, 100 %, 99.2 % | — | — | — |
+| Notch stream: one refresh apart | 98.3 %, 99.2 %, 100 %, 100 % | 100 % | 99.6 % | — |
+| Keystroke to swap (M3), median / p95 | 3.03 / 3.65 ms | 3.34 / 4.03 ms | — | 7.99 / 9.19 ms (60 Hz) |
+| Input to swap, woken from idle (M3), median / p95 | 3.40 / 3.81 ms | 3.63 / 3.98 ms | — | 10.88 / 12.72 ms (60 Hz) |
+| Live resize (M1), live frames/s, caret c5 / c200 | 125.7 / 125.6, 100 % one refresh apart | 125.7 / 125.8, 100 % | — | — |
+| Idle CPU inside an idle step (M9) | 0.9 % | 0.7 % | — | 1.9 to 3 % |
+| Idle CPU, no script / a plain wait | 0.4 % / 7.4 % | — | — | — |
+| Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab | 0.5 % / 0.5 % | — | — | 1.3 to 2.7 % |
+| Launch, exec to the first swap (M4), median | 249.2 ms | — | — | 337 to 386 ms |
+| The 500,001-line file, key work p95 (M6) | 4.99 ms | — | — | 5.89 ms |
+
+The R4 figures of the same Metal build before the link (the switched build): typing woken from idle
+3.78 / 4.02 ms, idle 0.8 %, M1 125.7 / s, notch stream 60.4 / s at 60 Hz. The link changes none of
+them beyond the spread of these runs.
+
+The link: after the last frame of every run, exactly 3 ticks came and then none (`pace_check.sh`: 6.1
+to 6.9 s with no tick while the app idled), so an idle window gets no ticks. `IDEIL_GUI_PACE=timer`
+runs had no tick and `ft-pace src=timer`.
+
+**120 Hz with the link was not measured**: the only display here runs at 60 Hz, and a link asked for
+120 Hz there ticks at 60 (`IDEIL_GUI_REFRESH=120` with the link gave 59.6 and 60.3 frames/s). The timer
+at a fixed 120 Hz on the same machine draws 120.1 frames/s with 99.6 to 99.8 % one refresh apart, but
+that is a timed wait, not the display's refresh. The 120 Hz built-in display and moving the window
+between displays are checks by hand (`docs/hand-tests/frame-pacing.md`).
+
+## What the figures do not show
+
+- Hidden instances are paced by the main display's link; a visible window's link (its own display) is
+  covered by the idle, live-resize and flicker checks under the GUI lock and by hand, not by a rate.
+- The present stamps are the CPU side of the present; when the window server shows the frame is
+  measured only by the flicker check's recordings (`docs/measurements/live-resize-flicker.md`).
+- The GL figures are from other days, a 120 Hz display and other loads; compare the columns of this
+  run with each other first.

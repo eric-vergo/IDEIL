@@ -51,7 +51,7 @@ frame, the launch's, is left out):
                   the pairs of main frames in a burst, the share where the second frame's swap lies in the
                   refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
                   wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
-                  did not end (k = 0) is a miss. quiet: the ticks after the last frame's swap, and the time from
+                  did not end (k = 0) is a miss; none without ticks (the timer). quiet: the ticks after the last frame's swap, and the time from
                   the last tick to the trace's last stamp (an idle wait's return, fi.t): the link stopped.
   resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
@@ -164,7 +164,8 @@ def link(recs, main):
         on += bool(ka and kb and ka < num(b, "s") < ka + period and abs(kb - ka - period) < period / 4)
     last = num(cs[-1], "s") if cs else 0
     end = max([num(d, "t") for tag, d in recs if tag in ("fi", "ftk")] + [last])
-    return {"source": src, "ticks": len(ticks), "pairs": n, "on_refresh": round(100 * on / n, 1) if n else None,
+    return {"source": src, "ticks": len(ticks), "pairs": n,
+            "on_refresh": round(100 * on / n, 1) if n and ticks else None,
             "ticks_after_last_frame": sum(1 for t in ticks if t > last),
             "quiet_ms": round((end - max(ticks + [last])) / 1e6, 1) if ticks else None}
 

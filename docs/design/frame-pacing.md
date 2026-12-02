@@ -325,7 +325,17 @@ still runs, so a question that comes after the first press is answered too.
 
 Where a figure below names no machine or no date, it was not recorded.
 
-The full tables are in `docs/measurements/smooth-scrolling.md` and `docs/measurements/vscode-parity.md`.
+The full tables are in `docs/measurements/smooth-scrolling.md`, `docs/measurements/vscode-parity.md`
+and, for the display link against the timer, `docs/measurements/display-link.md`.
+
+- **The display link** (2 December 2026, Apple M2 Ultra, one 60 Hz display, hidden instances, load 5
+  to 8): typing 59.4 to 59.6 frames a second with 99.6 % of the frame pairs on refresh; a notch
+  stream 60.0 to 60.3 frames a second with 99.2 to 100 % on refresh; keystroke to swap 3.03 ms
+  median, 3.65 ms p95 (the timer in the same build: 3.34 and 4.03 ms); idle CPU inside an idle step
+  0.9 % (timer 0.7 %), 0.5 % for a visible idle window; after the last frame 3 ticks, then none. The
+  link at 120 Hz was not measured: no 120 Hz display was connected.
+
+The figures below are of the timer pace (on the GL build where named).
 All IDEiL figures are from hidden background instances (never frontmost, off screen, so the window
 server's compositor is not in them) on a 120 Hz display, through the frame trace and
 `scripts/trace-stats.py`, November 2026; the machine was shared with other builds and suites, and the
