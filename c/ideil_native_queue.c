@@ -47,7 +47,7 @@ void ideil_native_text(const uint32_t *cp, size_t n, uint32_t m, double ts) {
   for (size_t i = 0; i < n && !(m & 8); i++)
     if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] & 0xff00) != 0xf700) kpush(cp[i] | 1u << 30 | keymods(m));
 }
-static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* bits 5-7 */
+static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* the mouse words' bits 5-7 */
 /* A press or release of button b (0 left, 1 right, 2 middle; others ignored) at its event's point. */
 void ideil_native_button(int b, int down, double x, double y, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m);
@@ -55,7 +55,7 @@ void ideil_native_button(int b, int down, double x, double y, uint32_t m, double
   if (g_ne < EN) g_e[g_ne++] = (Edge){(down ? 0u : 1u) | (uint32_t)b << 3 | mousemods(m), x, y};
   g_down = down ? g_down | 1u << b : g_down & ~(1u << b);
 }
-void ideil_native_motion(double x, double y, uint32_t m, double ts) { ideil_native_note(ts, 0, m); g_px = x; g_py = y; }  /* moved */
+void ideil_native_motion(double x, double y, uint32_t m, double ts) { ideil_native_note(ts, 0, m); g_px = x; g_py = y; }  /* the pointer moved here */
 /* A scroll event's offsets as GLFW gives them (lines, or 0.1 x points for precise deltas); a full queue adds
  * to its last entry. `phase` goes only to the trace's `fwh` line (IDEIL_GUI_TRACE=1). */
 void ideil_native_scroll(double dx, double dy, uint32_t m, int phase, double ts) {

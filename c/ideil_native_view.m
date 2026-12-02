@@ -52,8 +52,10 @@ uint32_t ideil_native_mods(NSEventModifierFlags f) {
   NSPoint p = [self at:e];
   ideil_native_button(b, d, p.x, p.y, ideil_native_mods(e.modifierFlags), e.timestamp);
 }
+/* A motion or drag event: the pointer's new point to the queue. */
 - (void)moved:(NSEvent *)e { NSPoint p = [self at:e]; ideil_native_motion(p.x, p.y, ideil_native_mods(e.modifierFlags), e.timestamp); }
-/* The mouse methods of NSResponder, each to an edge or a motion. */
+/* NSResponder's mouseDown, mouseUp, rightMouseDown, rightMouseUp, otherMouseDown, otherMouseUp,
+ * mouseMoved, mouseDragged, rightMouseDragged and otherMouseDragged: each an edge or a motion. */
 - (void)mouseDown:(NSEvent *)e { [self edge:e button:0 down:1]; }
 - (void)mouseUp:(NSEvent *)e { [self edge:e button:0 down:0]; }
 - (void)rightMouseDown:(NSEvent *)e { [self edge:e button:1 down:1]; }

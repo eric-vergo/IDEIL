@@ -44,7 +44,7 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
 #import <Cocoa/Cocoa.h>
 /* c/ideil_native_view.m: the view and AppKit's modifiers in GLFW's bits; c/ideil_native_keys.m: its keys. */
 @interface IdeilView : NSView
-- (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;
+- (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;  /* its size in device pixels */
 @end
 @interface IdeilView (Text) <NSTextInputClient>
 @end

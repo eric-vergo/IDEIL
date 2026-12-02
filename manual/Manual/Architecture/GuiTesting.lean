@@ -8,6 +8,7 @@ import IdeilGui.Script
 import IdeilGui.Probe
 import IdeilGui.Stub
 import IdeilGui.WebTest
+import IdeilGui.NativeView
 import IdeilGui.Raylib
 
 open Verso.Genre Manual
@@ -264,6 +265,32 @@ sampled from outside over the process tree of the app, in an `idle` step.
 that are set to fail. The acceptance runs its quick set (no test project) under the machine-wide
 timing lock. The wheel stream and the taps go through the own input of GLFW in the process
 ({env}`IDEIL_GUI_INJECT`). The wheel goes at a fixed rate on a grid of absolute times.
+
+# The Native View's Suite
+%%%
+tag := "arch-gui-testing-native"
+%%%
+
+{file}`tests/gui/native_view.sh` runs `ideil-native-test` ({file}`LeanTests/NativeView.lean`). The
+program opens the native view ({ref "arch-gui-native-view"}[The Native View]) as a hidden window: it
+is transparent, it is on no screen, and the app is never active. It does not need the GUI lock.
+The program posts real `NSEvent`s into the event queue of its own process
+({name}`IdeilGui.NativeView.inject`). AppKit sends them to the view as it sends the events of the
+window server. The program then reads the words that the view packed. It checks these items:
+
+* a press of each key of the map gives the GLFW code of that key, and the modifiers give their bits;
+* a repeat gives a word only for a key that repeats, and a modifier key gives a press;
+* committed text gives its code points, and gives none with Command;
+* the grave dead key and E give `è`, and {name}`IdeilGui.Keys.undoDeadGrave` gives a plain `e`;
+* the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
+* the size in device pixels, the minimum size, the focus and a close request;
+* a subview takes its own clicks;
+* the time of each event is between its post and the poll that read it;
+* the ImageIO decoder gives the bytes of raylib's decoder for the test images.
+
+The injection is refused when the window is not the hidden one and the run does not hold the GUI
+lock. The stub suite has the checks of the key map that need no window
+({file}`LeanTests/NativeKeys.lean`).
 
 # Modules
 %%%

@@ -21,7 +21,7 @@ static NSEventModifierFlags g_flags = 0;  /* the modifier flags at the last flag
   ideil_native_key(e.keyCode, e.ARepeat, ideil_native_mods(e.modifierFlags), e.timestamp);
   [self interpretKeyEvents:@[e]];
 }
-- (void)keyUp:(NSEvent *)e { ideil_native_note(e.timestamp, 0, ideil_native_mods(e.modifierFlags)); }  /* stamped only */
+- (void)keyUp:(NSEvent *)e { ideil_native_note(e.timestamp, 0, ideil_native_mods(e.modifierFlags)); }  /* a release: stamped only */
 /* A modifier key: a press when a flag went on (GLFW's press of that key), a release otherwise. */
 - (void)flagsChanged:(NSEvent *)e {
   NSEventModifierFlags m = NSEventModifierFlagDeviceIndependentFlagsMask, f = e.modifierFlags & m, on = f & ~g_flags;
