@@ -581,7 +581,8 @@ def theoremsNotRun : Array (String × String) := #[
   ("IdeilProofs.Gui.Lower.parts_balanced",
     "parts and Parts.prims state the frame that Store.frame sends: the same lowerChrome, \
     lowerTiles, lowerDecos and lowerCursor in the same order, which Store.frame encodes part by \
-    part and joins as bytes so that an unchanged part is taken from its cache; balanced is the stated property"),
+    part and joins as bytes so that an unchanged part is taken from its cache; balanced is the \
+    stated property"),
   ("IdeilProofs.Gui.Prim.balanced_append",
     "a lemma about the stated property balanced (the depth of the clip stack), which no program \
     needs to compute"),
