@@ -510,8 +510,8 @@ The design note is {file}`docs/design/native-view.md`.
 
   {file}`c/ideil_native_image.m` decodes PNG, JPEG, GIF and BMP files with ImageIO to RGBA8 with
   straight alpha. It reads the samples of the file without a color conversion. For the test images,
-  the bytes are the bytes that stb_image gives: a test compares them with recorded fingerprints. An
-  image that has more than 2^26 pixels in its header is not decoded.
+  the bytes are the bytes that `stb_image` gives: a test compares them with recorded fingerprints.
+  An image that has more than 2^26 pixels in its header is not decoded.
 
 : The GUI on the native view
 

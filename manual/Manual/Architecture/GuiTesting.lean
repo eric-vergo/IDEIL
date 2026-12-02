@@ -291,7 +291,7 @@ these items:
 * the size in device pixels, the minimum size, the focus and a close request;
 * a subview takes its own clicks;
 * the time of each event is between its post and the poll that read it;
-* the ImageIO decoder gives the sizes and fingerprints of the bytes that stb_image gives for the
+* the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
   test images (recorded);
 * the decoder refuses an image that has more than 2^26 pixels in its header.
 
