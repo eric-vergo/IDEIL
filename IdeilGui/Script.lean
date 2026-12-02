@@ -253,7 +253,8 @@ def parseLine (line : String) : Except String (Option Step) := do
     let skip := 8 + a.length + 1 + l.length + 1
     let text := (line.trimAsciiStart.toString.toList.drop skip).reverse.dropWhile (· == '\r')
       |>.reverse
-    return some (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l }])
+    return some
+      (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l }])
   | "type" :: _ =>
     let text :=
       (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse

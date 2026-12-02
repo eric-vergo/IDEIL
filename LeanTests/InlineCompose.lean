@@ -110,7 +110,8 @@ def frames (check : Check) : IO Unit := do
     (let s1 := withComposition { text := "ab", start := 2 }
      let f := Composition.apply s1 l (render s1 s1.cols s1.rows)
      f.cursor == some (row, col + 2) &&
-       f.decos.extract base.decos.size f.decos.size == #[.hline row col 2 .bottom s.theme.editor.fg])
+       f.decos.extract base.decos.size f.decos.size ==
+         #[.hline row col 2 .bottom s.theme.editor.fg])
     ""
   check "compose: not shown when the side bar has the focus"
     (let s1 := { s with focus := .sidebar }

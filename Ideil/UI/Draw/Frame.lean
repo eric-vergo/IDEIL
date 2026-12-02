@@ -49,8 +49,9 @@ def textPool : Nat := 65536
 def tileStore : Nat := 64
 
 /-- The frame of the window for `s`, as the GUI shell draws it. It has the cells (with the
-composition of the input method at the caret) and, with pixel chrome, the composed frame with the preview of the designer embedded. After the pointer rested, it
-also has the tooltip over all of the other parts. -/
+composition of the input method at the caret) and, with pixel chrome, the composed frame with the
+preview of the designer embedded. After the pointer rested, it also has the tooltip over all of
+the other parts. -/
 def frame (s : State) (l : Layout := layout s) : Screen :=
   let scr := Composition.apply s l (render s s.cols s.rows)
   if s.pxGeom.isNone then scr else

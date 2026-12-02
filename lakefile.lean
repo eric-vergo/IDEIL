@@ -574,8 +574,8 @@ c_objects objcLean
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
-/-- The native view's window, view, keys, text input, queue and image decoder in one static archive, linked
-into both GUI builds. -/
+/-- The native view's window, view, keys, text input, queue and image decoder in one static
+archive, linked into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
     ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_mark_o.fetch,

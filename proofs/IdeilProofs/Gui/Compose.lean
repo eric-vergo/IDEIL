@@ -53,7 +53,8 @@ private theorem header_fields (n : Nat) (hn : n < 2 ^ 16) :
       (markWord n &&& 0xFFFF).toNat = n := by
   have hw := markWord_toNat n hn
   refine ⟨?_, ?_, ?_⟩
-  · have := IdeilProofs.Support.bit_eq (markWord n) msgBit 31 rfl true (by rw [hw, Bool.toNat_true]; omega)
+  · have := IdeilProofs.Support.bit_eq (markWord n) msgBit 31 rfl true
+      (by rw [hw, Bool.toNat_true]; omega)
     simpa using this
   · rw [beq_eq_false_iff_ne]
     intro h
