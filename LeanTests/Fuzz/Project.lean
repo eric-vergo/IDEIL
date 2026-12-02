@@ -565,7 +565,9 @@ private def imageManifest : Target := .pure "image-manifest"
       \"column\":0,\"version\":\"0\"}"
     let b ← Gen.tokens #["{\"format\":\"pilean-manifest-1\",\"files\":[", entry "a.png",
       entry "b/c.png", entry "../x.png", ",", "]}", "\"", "\\u00e9", "\\ud800", "\\\"", "[", "{",
-      "}", "]", "1", "00", "1e5", " ", "\n", "\"path\":\"a.png\"", "true", "null", ":"] 12
+      "}", "]", "1", "00", "1e5", " ", "\n", "\"path\":\"a.png\"", "true", "null", ":",
+      "{\"format\":\"pilean-manifest-4\",\"files\":[", "\"kind\":\"motion\",", "\"keys\":1,",
+      "\"cycle\":\"3/2\",", "\"narrow\":false,", "\"stills\":[0],", "a-key-0.png"] 12
     if (← Gen.below 3) == 0 then Gen.mutate b else pure b) fun b =>
     let h := String.ofList (List.replicate 64 'a')
     let src : ImageSource := {
