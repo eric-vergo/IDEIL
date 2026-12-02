@@ -128,10 +128,12 @@
 # Shell, not Lean: it orchestrates lake, install_name_tool, codesign, hdiutil, open and cp to
 # assemble a bundle, and must work before any IDEiL binary exists.
 set -eu
-# unstamped_pages DIR: prints how many HTML files under DIR still carry the unstamped footer
-# (BSD grep takes options only before `--`; after it, `--include` would be read as a file name).
+# unstamped_pages DIR: prints how many HTML files under DIR still carry the unstamped identity
+# between its markers (the "This Build" page also quotes the words in its prose; BSD grep takes
+# options only before `--`; after it, `--include` would be read as a file name).
 unstamped_pages() {
-  grep -rlF --include='*.html' -- 'development build, not stamped' "$1" | wc -l | tr -d ' '
+  grep -rlF --include='*.html' -- '<!--ideil-identity-->development build, not stamped' "$1" \
+    | wc -l | tr -d ' '
 }
 # licence_problems APP DOCS: prints what is wrong with the licence texts in bundle APP: a file of
 # vendor/licenses missing or different in Contents/Resources/licenses (and, DOCS=1, in the manual's
@@ -545,9 +547,11 @@ if [ "$test" = 1 ]; then
       grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/docs/html-multi/$f" \
         || { echo "   FAIL: docs/html-multi/$f does not carry the identity"; exit 1; }
     done
-    # the counter itself first: one unstamped page, one stamped page, one unstamped non-HTML file
-    probe="$(mktemp -d)"; echo 'development build, not stamped' >"$probe/a.html"
-    echo 'development build, not stamped' >"$probe/b.txt"; echo stamped >"$probe/c.html"
+    # the counter itself first: one unstamped page, one stamped page, one unstamped non-HTML file,
+    # one page that quotes the words outside the markers
+    probe="$(mktemp -d)"; echo '<!--ideil-identity-->development build, not stamped' >"$probe/a.html"
+    echo '<!--ideil-identity-->development build, not stamped' >"$probe/b.txt"; echo stamped >"$probe/c.html"
+    echo 'says <strong>development build, not stamped</strong> instead' >"$probe/d.html"
     [ "$(unstamped_pages "$probe" 2>&1)" = 1 ] \
       || { echo "   FAIL: unstamped_pages miscounts ($(unstamped_pages "$probe" 2>&1))"; exit 1; }
     rm -rf "$probe"
