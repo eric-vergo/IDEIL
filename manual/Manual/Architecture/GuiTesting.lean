@@ -303,10 +303,10 @@ of the messages, the frame and the rectangle of the candidate window
 ({file}`LeanTests/InlineCompose.lean`).
 
 {file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
-app (the `mark`, `commit`, `unmark` and `keych` lines of {env}`IDEIL_GUI_INJECT`). It checks that the
-marked text shows in the line and the document does not change, that a commit puts the text in
-one time, that Escape ends the composition, that an Escape which the input method takes does not
-close the find widget, and that the rectangle which the view gives to macOS is the rectangle of
+app (the `mark`, `commit`, `unmark` and `keych` lines of {env}`IDEIL_GUI_INJECT`). It checks
+that the marked text shows in the line and the document does not change, that a commit puts the
+text in one time, that Escape ends the composition, that an Escape which the input method takes does
+not close the find widget, and that the rectangle which the view gives to macOS is the rectangle of
 Lean, at the caret. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
 shows the underlines. A real input source and its candidate window need a person:
 {file}`docs/hand-tests/native-input.md`.

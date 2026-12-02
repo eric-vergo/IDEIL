@@ -555,6 +555,9 @@ def specificationDefs : Array (String × String) := #[
   ("IdeilProofs.Gui.Mouse.header",
     "a mouse event's header word as the C layer packs it, as a formula: the decoder, which runs, \
     is proved to read it back"),
+  ("IdeilProofs.Gui.Compose.markMsg",
+    "an input method's composition message as the native view's text input packs it, as a \
+    formula: the decoder, which runs, is proved to read it back"),
   ("IdeilProofs.Project.Serve.wellEncoded",
     "what a percent-encoded path segment is: encodeSegment's theorem says its output is one"),
   ("IdeilProofs.Project.Serve.servedRoots",
@@ -579,6 +582,9 @@ def specificationDefs : Array (String × String) := #[
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Gui.Keys.keyWord_toNat",
+    "a key word as a number: a lemma about keyWord, the C packing as a formula, that \
+    decode_keyWord and decode_taken rest on; the decoder they are about runs"),
   ("IdeilProofs.UI.Wheel.wheelRun_total",
     "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
     wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \
