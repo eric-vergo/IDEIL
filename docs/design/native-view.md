@@ -162,7 +162,9 @@ frame. Text input is committed text only.
   flushed. A freed texture is kept until the next commit, after which the command buffer holds it.
 - **Shaders.** One fragment shader draws every primitive: the GLSL of `c/ideil_r_raylib_sdf.c` in the
   Metal Shading Language (`c/ideil_r_metal_msl.c`), compiled when the backend starts with safe maths
-  (the Command Line Tools have no Metal compiler, so no `.metal` file can be compiled at build time).
+  (the Command Line Tools have no Metal compiler, so no `.metal` file can be compiled at build time). When the
+  shaders do not compile, the backend draws nothing and says so on stderr (a pipeline made of no
+  function would abort the process).
   Blending is src × a + dst × (1 − a) on all four channels, in `RGBA8Unorm` targets and a `BGRA8Unorm`
   window: on the encoded values, as GL.
 - **Targets and textures.** Rows from the top for every texture and target (no flip); grey and alpha
@@ -181,7 +183,8 @@ frame. Text input is committed text only.
   (`c/ideil_r_raylib_png.c`, raylib's image functions on the CPU), so a shot is the same file on either
   executable. Both decoders refuse an image whose header names more than 2^26 pixels.
 
-The goldens are the same bytes on both executables (`docs/measurements/metal-goldens.md`).
+The goldens are the same bytes on both executables, except the time the status bar's check card
+shows, which each run measures and the suite masks (`docs/measurements/metal-goldens.md`).
 
 ## What later changes add
 
