@@ -591,6 +591,53 @@ def theoremsNotRun : Array (String × String) := #[
     encodes part by part and joins as bytes so that an unchanged part is taken from its cache \
     (frame_bytes states that the joined bytes are those of parts); balanced is the stated \
     property"),
+  ("IdeilProofs.Gui.Lower.valid_empty",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.frame_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.valid_of_gen_lt",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.push_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.chromeClear_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.deco_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.decoClear_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.setImages_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.valid_of_layers",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.drawn_valid",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the store operations it is about are \
+    what the raylib backend runs"),
+  ("IdeilProofs.Gui.Lower.frame_bytes",
+    "Store.frame is what the raylib backend sends each frame; Store.parts and Parts.prims state the \
+    frame it must equal (the parts lowered from the current layers), and Valid is the stated \
+    invariant of the caches it holds"),
+  ("IdeilProofs.Gui.Lower.frame_balanced",
+    "Store.frame is what the raylib backend sends; balanced is the stated property and Valid the \
+    stated invariant of its caches, which no program needs to compute"),
   ("IdeilProofs.Gui.Prim.balanced_append",
     "a lemma about the stated property balanced (the depth of the clip stack), which no program \
     needs to compute"),
