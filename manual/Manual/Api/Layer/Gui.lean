@@ -15,6 +15,7 @@ import Manual.Api.IdeilGui.Loop
 import Manual.Api.IdeilGui.Lower
 import Manual.Api.IdeilGui.MaskStore
 import Manual.Api.IdeilGui.Menu
+import Manual.Api.Program.ideil_gui_metal
 import Manual.Api.IdeilGui.Mouse
 import Manual.Api.IdeilGui.NativeKeys
 import Manual.Api.IdeilGui.NativeView
@@ -55,6 +56,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Lower"}[`IdeilGui.Lower`] — The frame lowered to primitives
 * {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The texture stores
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
+* {ref "api-IdeilGui.MetalMain"}[`IdeilGui.MetalMain`] — the `ideil-gui-metal` program:
+  `ideil-gui-metal`, the test build on the native view and Metal
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
 * {ref "api-IdeilGui.NativeKeys"}[`IdeilGui.NativeKeys`] — The key codes of the native view
 * {ref "api-IdeilGui.NativeView"}[`IdeilGui.NativeView`] — The native view
@@ -91,6 +94,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.MaskStore}
 
 {include 1 Manual.Api.IdeilGui.Menu}
+
+{include 1 Manual.Api.Program.ideil_gui_metal}
 
 {include 1 Manual.Api.IdeilGui.Mouse}
 
