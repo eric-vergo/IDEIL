@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Metal backend's shaders, in the Metal Shading Language, compiled when the backend starts
- * (c/ideil_r_metal.m: newLibraryWithSource:): the machine builds with the Command Line Tools, which have
+ * (c/ideil_r_metal_enc.m: newLibraryWithSource:): the machine builds with the Command Line Tools, which have
  * no Metal compiler (`xcrun metal`), so a `.metal` file cannot be compiled when IDEiL is built. The
  * vertex shader maps a pass's units to clip space (x right, y down, from the target's top-left). `draw`
  * is the fragment shader of every primitive: a vertex whose shape z is 1 or less draws its texture times its

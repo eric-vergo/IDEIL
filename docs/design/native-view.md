@@ -154,7 +154,8 @@ calls the live frame. Text input is committed text only.
   box by its signed distance per device pixel (a fill, an outline inside the box as CSS borders are, or
   CSS's `box-shadow: 0 0 blur` outside it, with erf by an approximation). Blending is
   src × a + dst × (1 − a) on all four channels, in `RGBA8Unorm` targets and a `BGRA8Unorm` window: on
-  the encoded values.
+  the encoded values. When the shaders do not compile, the backend draws nothing and says so on
+  stderr (a pipeline made of no function would abort the process).
 - **Targets and textures.** Rows from the top for every texture and target (no flip); grey and alpha
   texels are `RG8Unorm` read through the swizzle (r, r, r, g); storage shared with the CPU, so an
   update and a readback are copies (an update waits for the last commit first); trilinear sampling
@@ -174,6 +175,9 @@ calls the live frame. Text input is committed text only.
   pixels (`c/ideil_gui_win.c`), and PILean's PNG encoder writes them, with no colour chunk; a web
   page's snapshot is drawn into a window shot with PILean's decoder, a bilinear resize and its
   `alphaComposite`. The same pixels give the same bytes every time.
+
+The goldens are this backend's bytes; a run's shots differ from them only in the time the status
+bar's check card shows, which each run measures and the suite masks (`docs/measurements/metal-goldens.md`).
 
 ## Alternatives not taken
 

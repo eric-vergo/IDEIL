@@ -597,6 +597,8 @@ ideil_gui_main.o	U	_ideil_gui_cocoa_prelaunch
 ideil_gui_main.o	U	_ideil_gui_runq_drain
 ideil_gui_main.o	U	_ideil_gui_wake
 ideil_gui_main.o	U	_main
+ideil_gui_main.o	U	_objc_autoreleasePoolPop
+ideil_gui_main.o	U	_objc_autoreleasePoolPush
 ideil_gui_main.o	U	_pthread_attr_init
 ideil_gui_main.o	U	_pthread_attr_setstacksize
 ideil_gui_main.o	U	_pthread_cond_broadcast
@@ -2257,6 +2259,8 @@ ideil_r_metal_enc.o	U	_OBJC_CLASS_$_NSString
 ideil_r_metal_enc.o	U	___CFConstantStringClassReference
 ideil_r_metal_enc.o	U	___stack_chk_fail
 ideil_r_metal_enc.o	U	___stack_chk_guard
+ideil_r_metal_enc.o	U	___stderrp
+ideil_r_metal_enc.o	U	_fprintf
 ideil_r_metal_enc.o	U	_ideil_m_device
 ideil_r_metal_enc.o	U	_ideil_m_draws
 ideil_r_metal_enc.o	U	_ideil_m_msl
@@ -2268,6 +2272,7 @@ ideil_r_metal_enc.o	U	_ideil_m_record_reset
 ideil_r_metal_enc.o	U	_ideil_m_verts
 ideil_r_metal_enc.o	U	_objc_autoreleaseReturnValue
 ideil_r_metal_enc.o	U	_objc_claimAutoreleasedReturnValue
+ideil_r_metal_enc.o	U	_objc_msgSend$UTF8String
 ideil_r_metal_enc.o	U	_objc_msgSend$addObject:
 ideil_r_metal_enc.o	U	_objc_msgSend$colorAttachments
 ideil_r_metal_enc.o	U	_objc_msgSend$commandBuffer
@@ -2275,6 +2280,7 @@ ideil_r_metal_enc.o	U	_objc_msgSend$commit
 ideil_r_metal_enc.o	U	_objc_msgSend$drawPrimitives:vertexStart:vertexCount:
 ideil_r_metal_enc.o	U	_objc_msgSend$endEncoding
 ideil_r_metal_enc.o	U	_objc_msgSend$height
+ideil_r_metal_enc.o	U	_objc_msgSend$localizedDescription
 ideil_r_metal_enc.o	U	_objc_msgSend$newBufferWithBytes:length:options:
 ideil_r_metal_enc.o	U	_objc_msgSend$newFunctionWithName:
 ideil_r_metal_enc.o	U	_objc_msgSend$newLibraryWithSource:options:error:
@@ -2315,6 +2321,7 @@ ideil_r_metal_enc.o	U	_objc_msgSend$width
 ideil_r_metal_enc.o	U	_objc_opt_new
 ideil_r_metal_enc.o	U	_objc_release
 ideil_r_metal_enc.o	U	_objc_retain
+ideil_r_metal_enc.o	U	_objc_retainAutorelease
 ideil_r_metal_enc.o	D	_ideil_m_bury
 ideil_r_metal_enc.o	D	_ideil_m_opaque
 ideil_r_metal_enc.o	D	_ideil_m_sampler

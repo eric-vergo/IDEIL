@@ -65,7 +65,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items, lean_obj_arg
   NSMutableArray<NSString *> *lines = [NSMutableArray array];
   for (size_t i = 0; i < lean_array_size(items); i++)
     [lines addObject:@(lean_string_cstr(lean_array_get_core(items, i)))];
-  ideil_gui_on_main(^{ @autoreleasepool {  /* the main thread's job loop has no pool */
+  ideil_gui_on_main(^{ @autoreleasepool {
     if (!g_target) g_target = [IdeilMenuTarget new];
     NSMenu *bar = [NSMenu new], *cur = nil, *win = nil, *hlp = nil;
     NSString *name = nil;

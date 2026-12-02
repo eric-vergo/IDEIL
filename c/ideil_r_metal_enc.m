@@ -10,6 +10,7 @@
  * until the GPU is done. Main thread. Objective-C (ARC): Metal has no C interface. */
 #ifdef __APPLE__
 #import <Metal/Metal.h>
+#include <stdio.h>
 #include "ideil_r_metal.h"
 extern const char *ideil_m_msl;  /* c/ideil_r_metal_msl.c */
 static id<MTLRenderPipelineState> g_rgba, g_bgra, g_opaque; static id<MTLSamplerState> g_smp[6];
@@ -24,12 +25,15 @@ static id<MTLRenderPipelineState> pipeline(id<MTLLibrary> lib, NSString *fs, MTL
   c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
   return [(__bridge id<MTLDevice>)ideil_m_device() newRenderPipelineStateWithDescriptor:d error:nil];
 }
-/* After the window opened: the pipelines and samplers (once). */
+/* After the window opened: the pipelines and samplers (once); none, with a line on stderr, when the shaders
+ * do not compile (every flush then draws nothing). */
 void ideil_r_init(void) {
   if (g_rgba) return;
   id<MTLDevice> dev = (__bridge id<MTLDevice>)ideil_m_device(); g_dead = [NSMutableArray new];
   MTLCompileOptions *o = [MTLCompileOptions new]; o.mathMode = MTLMathModeSafe;
-  id<MTLLibrary> lib = [dev newLibraryWithSource:@(ideil_m_msl) options:o error:nil];
+  NSError *err = nil; id<MTLLibrary> lib = [dev newLibraryWithSource:@(ideil_m_msl) options:o error:&err];
+  if (!lib) { fprintf(stderr, "ideil-gui: no Metal device or the shaders did not compile; nothing is drawn: %s\n",
+    err ? err.localizedDescription.UTF8String : "no device"); return; }  /* a pipeline of no function would abort */
   g_rgba = pipeline(lib, @"draw", MTLPixelFormatRGBA8Unorm, 1); g_bgra = pipeline(lib, @"draw", MTLPixelFormatBGRA8Unorm, 1);
   g_opaque = pipeline(lib, @"opaque", MTLPixelFormatBGRA8Unorm, 0);
   for (int i = 0; i < 6; i++) {
