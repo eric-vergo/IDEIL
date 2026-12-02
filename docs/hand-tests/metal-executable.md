@@ -6,11 +6,17 @@ the pixels of the shots and the event words; these checks cover what only eyes a
 
 ## Set-up
 
-1. Build both: `lake build ideil-gui ideil-gui-metal` in the checkout.
-2. Open a terminal in the checkout and start each on the same file, one after the other or side by
-   side: `.lake/build/bin/ideil-gui-metal tests/fixtures/ok.lean` and
-   `.lake/build/bin/ideil-gui tests/fixtures/ok.lean`. Close a window with Command-Q.
+1. In a terminal, in the IDEiL checkout (`cd` into it), build both:
+   `lake build ideil-gui ideil-gui-metal`.
+2. Make a scratch copy to work on, so that nothing in the checkout changes:
+   `rm -rf /tmp/ideil-hand && cp -R tests/fixtures/review /tmp/ideil-hand && cp tests/fixtures/big5k.lean /tmp/ideil-hand/`.
+3. Start one executable at a time on that copy, from the checkout:
+   `.lake/build/bin/ideil-gui-metal /tmp/ideil-hand /tmp/ideil-hand/Review/Basic.lean`, and for the
+   comparison `.lake/build/bin/ideil-gui /tmp/ideil-hand /tmp/ideil-hand/Review/Basic.lean`. Quit with
+   Command-Q. For the side-by-side checks (1 and 9), start the second in another terminal while the
+   first is open.
 
+Both are test builds: they read and write your usual IDEiL settings, as the installed app does.
 Each check says what to do, what to look for, and what "pass" means. Answer by number.
 
 ## The checks
@@ -19,8 +25,9 @@ Each check says what to do, what to look for, and what "pass" means. Answer by n
    the editor text, the side bar and the status bar up close (a screen magnifier helps). Pass: the
    glyph edges are as sharp on Metal as on raylib, with no blur, double edges or shimmer. Colours
    may differ a little (item 9); shapes and sharpness must not.
-2. **Tab drags.** Open three files and drag a tab to another place in the strip, then into a split.
-   Pass: the tab follows the pointer without a jump or a lag behind it, and drops where shown.
+2. **Tab drags.** Open three files of the side bar (`Basic.lean`, `Algebra.lean`, `Order.lean`) and
+   drag a tab to another place in the strip, then into a split. Pass: the tab follows the pointer
+   without a jump or a lag behind it, and drops where shown.
 3. **Splitter drags.** Drag the edge between the side bar and the editor, and the edge above the
    panel, slowly and fast. Pass: the edge follows the pointer, the content reflows each frame, no
    flicker and no stale strip.
@@ -32,11 +39,11 @@ Each check says what to do, what to look for, and what "pass" means. Answer by n
 6. **Committed text with an accent.** In the editor, press Option-E, then E. Pass: `é` appears once.
    Then Option-` and A: `à`.
 7. **Another input method.** If a Japanese (or other) input method is installed, switch to it and
-   type `nihon`, then press Return to commit. Pass: the committed text appears in the editor. The
-   text being composed is not drawn yet (the candidate window may sit at the window's top-left
-   corner): that is expected in this build.
-8. **Scrolling at 120 Hz.** On a long file (`tests/fixtures/big5k.lean`), scroll with the trackpad,
-   slowly, fast and with a flick. Pass: the motion is smooth and follows the fingers, as on raylib,
+   type `nihon`, then press Return to commit (skip this check if none is installed). Pass: the
+   committed text appears in the editor. The text being composed is not drawn yet (the candidate
+   window may sit at the window's top-left corner): that is expected in this build.
+8. **Scrolling at 120 Hz.** Open the long file `big5k.lean` from the side bar and scroll with the
+   trackpad, slowly, fast and with a flick. Pass: the motion is smooth and follows the fingers, as on raylib,
    with no stutter and no tearing.
 9. **Colour.** Compare a coloured element (a keyword, the status bar, a selection) in both windows.
    Expected: greys, black and white match; saturated colours look slightly less saturated on Metal,
@@ -49,5 +56,6 @@ Each check says what to do, what to look for, and what "pass" means. Answer by n
     start the executable again, type a few letters and use Shift with each hand. Pass: the window
     opens at a normal size and place, keys and both Shift keys work at once, the pointer shape
     changes over text (I-beam) and over the edges (resize arrows).
-12. **Focus.** Press Command-Tab to another app and back, then press Command-S. Pass: the file is
-    saved (the first Command press after the switch is not lost).
+12. **Focus.** Type a letter in `Basic.lean` (its tab shows the unsaved mark), press Command-Tab to
+    another app and back, then press Command-S. Pass: the unsaved mark goes away at once (the first
+    Command press after the switch is not lost).
