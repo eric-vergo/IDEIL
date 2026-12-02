@@ -217,7 +217,10 @@ text metrics, the id and size of each mask and picture, a generation). Before th
 lowered, Lean collects what the view lacks (`Lower.chromeNeeds`, `LowerText.runNeeds`; a wide fallback
 glyph needs a second size, a code point no font has needs `?`, so the run loops at most four rounds),
 CoreText rasterises all the missing glyphs in one main-thread call (`c/ideil_gui_raster.c`), Lean places
-them and runs the commands in a second call. The drawing code on the main thread never asks the Lean
+them and runs the commands in a second call. When that call empties the atlas (its pages or its table are
+full), every glyph the view held goes with it, so the chrome's needs are read again from the new view and
+given again (`Lower.Needs.supply`, at most four rounds); otherwise the chrome would be lowered without the
+glyphs it held before and its bytes kept until the next change of the caches. The drawing code on the main thread never asks the Lean
 thread for anything, so there is no hand-over between the threads, no timeout and no missing-glyph
 fallback. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
 table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.

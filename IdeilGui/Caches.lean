@@ -117,12 +117,13 @@ def ensurePictures (ps : Array String) : IO Unit := do
       let img ← rlImageLoad p
       run (← state.modifyGet fun s => let (s, cmds) := s.picturePut p img trilinear; (cmds, s))
 
-/-- What a lowering of the chrome needs, given to the caches. -/
-def ensure (n : Lower.Needs) : IO Unit := do
-  if n.isEmpty then return
-  ensureMetrics n.metrics
-  ensureGlyphs n.glyphs
-  ensurePictures n.pictures
+/-- What a lowering of the chrome needs, given to the caches, and given again from the new view
+when the glyph atlas was emptied meanwhile (`Lower.Needs.supply`). -/
+def ensure (n : Lower.Needs) : IO Unit :=
+  n.supply state.get fun n => do
+    ensureMetrics n.metrics
+    ensureGlyphs n.glyphs
+    ensurePictures n.pictures
 
 /-- The editor font's numbers read again (after its em changed). -/
 def refreshMono : IO Unit := do

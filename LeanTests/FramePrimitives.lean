@@ -21,7 +21,10 @@ stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.with
 * the cache: a frame whose ops did not change is not lowered again, and gives the same bytes; a
   new generation of the caches' view lowers it again;
 * glyphs as quads: a glyph op, UI text, a Codicon, a mask and a run of editor cells drawn from the
-  glyph table of a view, at their device pixels, and nothing for what the view does not hold.
+  glyph table of a view, at their device pixels, and nothing for what the view does not hold;
+* the glyph atlas emptied while the chrome's glyphs are given to it: the chrome's glyphs that the
+  view held before are dropped with it and given again (`Needs.supply`), so the chrome is lowered
+  with all of them.
 -/
 
 namespace FramePrimitives
@@ -210,8 +213,48 @@ def tableQuads (check : Check) : IO Unit := do
     (dsts (LowerText.runPrims qv 14 36 0 0 "\uE000" 0xFF 0 0) 7 == #[[5, 17, 6, 10]] &&
       (LowerText.runNeeds qv 14 "\uE000" 0).isEmpty) ""
 
+/-- The rasters of the requests `rs` as the native rasterizer gives them (`CacheState.State.glyphs`):
+each a glyph of 500 × 500 pixels, all covered, its advance 8. Four of them fill an atlas page. -/
+def bigRasters (rs : Array Req) : ByteArray := Id.run do
+  let mut b : ByteArray := ByteArray.empty
+  for _ in rs do
+    for w in [1, 0x41000000, 500, 500, 0, 0, 250000] do
+      let w : UInt32 := w
+      b := (((b.push w.toUInt8).push (w >>> 8).toUInt8).push (w >>> 16).toUInt8).push
+        (w >>> 24).toUInt8
+    b := b ++ ⟨Array.replicate 250000 200⟩
+  return b
+
+/-- The glyphs of `n` given to the caches `s` with the rasters of `bigRasters`. -/
+def giveBig (n : Needs) : StateM CacheState.State Unit :=
+  modify fun s => (s.glyphs n.glyphs (bigRasters n.glyphs)).1
+
+/-- Checks of the chrome's glyphs when the glyph atlas is emptied while they are given to it. -/
+def atlasEmptied (check : Check) : IO Unit := do
+  let g := geom1x
+  let ops : Array PxOp := #[.glyph 0 0 0x41 0 1600 false 0xFF, .glyph 0 0 0x42 0 1600 false 0xFF]
+  let held := glyphReq g 0x41 0 1600
+  -- fifteen other glyphs and the chrome's `A` fill the four pages; the chrome lacks only `B`
+  let others := (Array.range 15).map fun i => glyphReq g (0x4E00 + i) 0 1600
+  let s0 := ((({} : CacheState.State).glyphs (others.push held)
+    (bigRasters (others.push held))).1)
+  let n := chromeNeeds g 0 s0.view ops
+  check "atlas emptied: the chrome needs only the glyph that the full atlas lacks"
+    (n.glyphs.map (·.cp) == #[0x42] && s0.atlas.pages.size == Atlas.maxPages) s!"{n.glyphs.size}"
+  let once := (giveBig n).run s0 |>.2
+  check "atlas emptied: one call empties the atlas and drops the chrome's glyph that it held"
+    (once.atlas.resets == 1 && !once.view.glyphs.contains held.tableKey &&
+      !(chromeNeeds g 0 once.view ops).isEmpty) ""
+  let s := (n.supply get giveBig).run s0 |>.2
+  let (under, over) := lowerChrome g 0 s.view ops
+  let quads := (under ++ over).filter fun | .quad .. => true | _ => false
+  check "atlas emptied: the chrome's glyphs are given again, and the chrome is lowered with both"
+    ((chromeNeeds g 0 s.view ops).isEmpty && s.view.glyphs.contains held.tableKey &&
+      quads.size == 2) s!"{quads.size}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
+  atlasEmptied check
   tableQuads check
   snapping check
   clips check
