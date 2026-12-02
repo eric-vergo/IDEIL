@@ -2418,6 +2418,18 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `stop`, `run`.
 
+: `tests/gui/inline_ime_check.sh` (code)
+
+  An input method's composition through the GUI's own window, on a hidden instance: the `mark`,
+  `commit`, `unmark` and `keych` lines of `IDEIL_GUI_INJECT` make an input method's calls on the
+  native view; the script's probes check the marked text in the line, the commit, the cancel, a
+  taken Escape and the candidate window's rectangle. A flow of `scripts/gui-smoke.sh`.
+
+  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
+  inject file from outside.
+
+  License: Apache-2.0. The file defines `after_ok`, `after_log`, `add`.
+
 : `tests/gui/native_keys_check.sh` (code)
 
   Key presses through the GUI's own window, on a hidden instance: `key` lines of `IDEIL_GUI_INJECT`
@@ -2430,17 +2442,6 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `after_ok`.
 
-: `tests/gui/inline_ime_check.sh` (code)
-
-  An input method's composition through the GUI's own window, on a hidden instance: the `mark`,
-  `commit`, `unmark` and `keych` lines of `IDEIL_GUI_INJECT` make an input method's calls on the
-  native view; the script's probes check the marked text in the line, the commit, the cancel, a
-  taken Escape and the candidate window's rectangle. A flow of `scripts/gui-smoke.sh`.
-
-  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
-  inject file from outside.
-
-  License: Apache-2.0. The file defines `after_ok`, `after_log`, `add`.
 : `tests/gui/uncover_check.sh` (code)
 
   A window that was covered shows its newest frame when it is uncovered, and the Metal layer is
