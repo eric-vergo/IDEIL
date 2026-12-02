@@ -224,7 +224,7 @@ table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw ag
 Every change of the view bumps its generation (`View.bump`), and the chrome and image-tab memos are keyed
 by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
 order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
-(`Store.drawn`, memoised by the ops' and images' generations), as the C draw numbers did.
+(`Store.drawn`, memoised by the ops' and images' generations).
 
 Alternatives rejected: keeping the C glyph table filled ahead by Lean (two tables to keep in step, and the
 lookup stays in C); asking per glyph from the drawing thread (the launch paid one hand-off per glyph, about
