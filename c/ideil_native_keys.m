@@ -4,8 +4,9 @@
  * turns it into the key number, IdeilGui.NativeKeys), then to AppKit's text input (c/ideil_native_mark.m,
  * which also takes the committed and the marked text). A release gives no word (the editor reads presses
  * only), only an arrival stamp; a modifier key gives a press when it goes down (its flag on, that key not
- * held), and the keys held and the marked text are forgotten when the window loses the focus, so the first
- * press after Cmd-Tab away and back is not lost. Main thread. Objective-C (ARC): NSEvent is AppKit API. */
+ * held), and the keys held are forgotten and the marked text is committed when the window loses the focus,
+ * so the first press after Cmd-Tab away and back is not lost. Main thread. Objective-C (ARC): NSEvent is
+ * AppKit API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
@@ -29,5 +30,6 @@ static unsigned g_held;  /* the modifier keys held: bit k for macOS key code 54 
   else ideil_native_note(e.timestamp, 0, ideil_native_mods(f));
 }
 @end
-void ideil_native_keys_reset(void) { g_held = 0; ideil_native_mark_reset(); }  /* no key held, no marked text (focus lost, closed) */
+/* No key held, and the marked text committed (the focus went, or the window closes). */
+void ideil_native_keys_reset(void) { g_held = 0; ideil_native_mark_commit(); }
 #endif

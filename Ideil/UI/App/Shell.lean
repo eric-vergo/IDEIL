@@ -196,9 +196,9 @@ structure Shell where
   webSync : WebSync := {}
   /-- GUI: the palette last given to the backend (`IdeilGui.Palette.ofTheme`). -/
   shownPalette : Array UInt32 := #[]
-  /-- GUI: the place of the input method's candidate window last given to the backend
-  (`Ideil.UI.Composition.rect?`). -/
-  shownImeRect : Option (Nat × Nat × Nat × Nat) := none
+  /-- GUI: the place of the input method's candidate window and the text before the caret last
+  given to the backend (`Ideil.UI.Composition.rect?`, `Ideil.UI.Composition.before`). -/
+  shownIme : Option (Nat × Nat × Nat × Nat × String) := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)

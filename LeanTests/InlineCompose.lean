@@ -25,6 +25,10 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
 3. The candidate window's rectangle: on the caret's row, from the selected part to the caret, one
    line high; the caret's cell without a composition.
 4. The reducer keeps the event, and the script step `compose` makes it.
+5. A replacement (macOS press-and-hold: `e` held, `é` chosen): the erase message decodes to
+   Backspace keys before the text, a taken key's word is withdrawn when the view's words follow it,
+   and the editor shows `é`, not `eé`. The text before the caret that the view gets for the input
+   method's questions. The candidate window at the terminal's cursor.
 -/
 
 namespace InlineCompose
@@ -160,10 +164,56 @@ def events (check : Check) : IO Unit := do
         a == { text := "かなカナ", start := 2, len := 2 } && b == {}
       | _ => false) ""
 
+/-- Checks of the erase message and the text before the caret. -/
+def replace (check : Check) : IO Unit := do
+  check "compose: an erase word decodes to Backspace keys before the text"
+    (Compose.decode #[Compose.eraseWord 1, charWord 'é'] ==
+      #[.key .backspace {}, .key (.char 'é') {}]) ""
+  check "compose: the erase word has bits 31 and 29; no composition header has bit 29"
+    (Compose.eraseWord 2 == 0xA0000002 && Compose.markWord 0xFFFF &&& Compose.eraseBit == 0) ""
+  -- a key that the input method took while it replaced text: the withdrawal follows the key word
+  -- directly (the view holds the input method's words until it knows), so the Backspace keys of
+  -- the erase message stay
+  check "compose: a taken key's withdrawal before the input method's words removes only the key"
+    (Compose.decode (#[50, Compose.takenWord] ++ markWords "" 0 0 ++
+        #[Compose.eraseWord 1, charWord 'é']) ==
+      #[.key .backspace {}, .key (.char 'é') {}, .compose {}]) ""
+  let s0 := withComposition {}
+  let typed := (Compose.decode #[charWord 'e']) ++ Compose.decode #[Compose.eraseWord 1, charWord 'é']
+  let s1 := typed.foldl (fun s e => (s.update e).1) s0
+  check "compose: press-and-hold leaves é, not eé"
+    (s1.cur.buf.lines[0]? == some "édef a := 1") s!"{s1.cur.buf.lines[0]?}"
+  let l := layout s1
+  check "compose: the text before the caret goes to the view"
+    (Composition.before s1 l == "é") s!"{Composition.before s1 l}"
+  let (s2, _) := s1.update (.key .endKey)
+  check "compose: the text before the caret at the end of the line"
+    (Composition.before s2 l == "édef a := 1") s!"{Composition.before s2 l}"
+  let long := (List.replicate 100 "ab").foldl (· ++ ·) ""
+  let s3 := (long.toList.map fun c => Event.key (.char c) {}).foldl (fun s e => (s.update e).1) s0
+  check "compose: at most 64 code points before the caret"
+    (Composition.before s3 l == String.ofList (long.toList.drop 136)) s!"{Composition.before s3 l}"
+  check "compose: no text before the caret where the editor does not have it"
+    (Composition.before { s2 with focus := .sidebar } l == "") ""
+  -- the terminal panel: the candidate window at its cursor, on the panel's rows
+  let t0 := { s0 with panel := { s0.panel with tab := .terminal }, focus := .panel,
+                      build := { s0.build with visible := true, scroll := some 0 } }
+  let body := Terminal.bodyRect (layout t0)
+  let vt := Vt.VtScreen.new body.w body.h |>.feed "$ ".toUTF8
+  let t := { t0 with term := { t0.term with vt, alive := true } }
+  let tl := layout t
+  match Composition.rect? t tl (Draw.frame t), tl.px, Terminal.cursor? t.term body with
+  | some (x, y, _, _), some p, some (r, c) =>
+    check "compose: the candidate window at the terminal's cursor"
+      ((x, y) == p.cellPt (PxFrame.placeTiles (PxFrame.tiles t tl) (t.pxGeom.map (·.cellH)
+        |>.getD 0)) c r && c == body.x + 2) s!"{x} {y} cell {r} {c}"
+  | r, _, cur => check "compose: the terminal has a cursor and a rectangle" false s!"{r} {cur}"
+
 /-- The checks of the module. -/
 def run (check : Check) : IO Unit := do
   decoder check
   frames check
   events check
+  replace check
 
 end InlineCompose

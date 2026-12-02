@@ -47,9 +47,10 @@ uint32_t ideil_native_mods(NSEventModifierFlags f) {
   ideil_native_resized();
 }
 - (NSPoint)at:(NSEvent *)e { return [self convertPoint:e.locationInWindow fromView:nil]; }  /* event point, top-left */
-/* A button edge: b 0 left, 1 right, 2 middle (AppKit's buttonNumber for other buttons). */
+/* A button edge: b 0 left, 1 right, 2 middle (AppKit's buttonNumber for other buttons). A press commits
+ * marked text first, so its text goes in at the caret before the click moves it. */
 - (void)edge:(NSEvent *)e button:(int)b down:(int)d {
-  NSPoint p = [self at:e];
+  NSPoint p = [self at:e]; if (d) ideil_native_mark_commit();
   ideil_native_button(b, d, p.x, p.y, ideil_native_mods(e.modifierFlags), e.timestamp);
 }
 /* A motion or drag event: the pointer's new point to the queue. */

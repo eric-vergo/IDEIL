@@ -145,8 +145,10 @@ decodes them, each with the modifiers of its event, and the input method's messa
 (`IdeilGui.Compose`). Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
 /-- Where the input method's candidate window goes: `x y w h` in window points from the top-left
-(`c/ideil_gui_ninput.m`, `Ideil.UI.Composition.rect?`). Main thread. -/
-@[extern "ideil_gui_set_ime_rect"] opaque rlSetImeRect (x y w h : UInt32) : IO Unit
+(`c/ideil_gui_ninput.m`, `Ideil.UI.Composition.rect?`), and the text before the editor's caret that
+the input method reads (`Ideil.UI.Composition.before`). Main thread. -/
+@[extern "ideil_gui_set_ime_rect"]
+opaque rlSetImeRect (x y w h : UInt32) (before : @& String) : IO Unit
 /-- True if the close button of the window was pressed after the last call (the window does not
 close by itself). Main thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
@@ -625,7 +627,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
     rlClose
     removeProcessFiles
   pollInput := return Compose.decode (← rlPoll)
-  setImeRect x y w h := rlSetImeRect x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
+  setImeRect x y w h t := rlSetImeRect x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 t
   pollMouse := do
     let (cw, ch) ← cellSize.get
     -- The C side's marker: the window moved under a still pointer, which is now outside it.

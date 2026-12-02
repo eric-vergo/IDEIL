@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.PxChrome
+import Ideil.UI.PxFrame
 
 /-!
 # The input method's composition in the editor
@@ -20,12 +20,16 @@ calls this text the marked text. The GUI gets it as `Event.compose`, and the sta
 The document does not change. The input method commits the text as typed text, or ends the
 composition with the empty text, and the line then shows the document again.
 
-`rect?` gives the place of the candidate window of the input method, in window points. The GUI
-sends it to the native view (`Backend.setImeRect`), which gives it to macOS
-(`firstRectForCharacterRange:actualRange:`).
+`rect?` gives the place of the candidate window of the input method, in window points: at the
+editor's caret, at the caret of an input of the pixel chrome, or at the terminal's cursor. `before`
+gives the text before the editor's caret, at most `beforeMax` code points of its line. The GUI
+sends both to the native view (`Backend.setImeRect`), which gives them to macOS
+(`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`).
 
 The composition is shown only in the editor that has the focus, when no overlay is open and no
 input of the pixel chrome (the quick pick, the find widget, the inline name input) has the caret.
+In those inputs and in the terminal, the candidate window is at their caret, but the composed text
+is not shown inline.
 
 The work for a frame is linear in the width of one row and in the length of the composition, and
 only when there is a composition.
@@ -34,6 +38,7 @@ only when there is a composition.
 
 * `apply`: the frame with the composition shown at the caret.
 * `rect?`: the place of the candidate window.
+* `before`: the text before the editor's caret, for the input method.
 -/
 
 namespace Ideil.UI.Composition
@@ -98,6 +103,7 @@ def apply (s : State) (l : Layout) (scr : Screen) : Screen :=
 frame of the pixel chrome:
 
 * the caret's box of 18 points when an input of the pixel chrome has the caret;
+* the terminal's cursor cell when the terminal panel has the focus and shows its cursor;
 * else, when the frame `scr` (of `Draw.frame`) has a caret point, one line high: the selected part
   of the composition, or all of it when no part is selected, or the caret's cell without a
   composition.
@@ -106,9 +112,14 @@ It is `none` without the pixel chrome or a caret. -/
 def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat × Nat) := do
   let g ← s.pxGeom
   if let some (x, y) := PxChrome.cursor? s l then return (x, y, 1, 18)
-  let (x, y) ← scr.cursorPt
   let cw := g.cellW
   let h := g.cellH / 100
+  if s.focus == .panel && s.panel.tab == .terminal then
+    let (row, col) ← Terminal.cursor? s.term (Terminal.bodyRect l)
+    let p ← l.px
+    let (x, y) := p.cellPt (PxFrame.placeTiles (PxFrame.tiles s l) g.cellH) col row
+    return (x, y, max 1 (cw / 100), h)
+  let (x, y) ← scr.cursorPt
   let right := l.text.x + l.text.w
   -- the spans of the composition when `apply` showed it (the frame's caret is then at its end)
   let shown : Option (Nat × Nat × Nat) := do
@@ -121,5 +132,20 @@ def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat ×
   -- the caret point is at `b` cells; the rectangle starts at `a` (all of the text: at 0)
   let (lo, hi) := if b > a then (a, b) else (0, n)
   return (x - min x ((b - lo) * cw / 100), y, max 1 ((hi - lo) * cw / 100), h)
+
+/-- The most code points before the caret that `before` gives. -/
+def beforeMax : Nat := 64
+
+/-- The text of the editor's caret line before the caret, at most `beforeMax` code points, when the
+editor has the focus and shows its caret, no overlay is open and no input of the pixel chrome has
+the caret; else the empty text. The input method reads it (macOS press-and-hold replaces the
+character before the caret). The work is linear in `beforeMax`, and on a line that is not ASCII
+also in the walk from the buffer's last cut (`Text.window`). -/
+def before (s : State) (l : Layout) : String :=
+  if s.focus != .editor || s.overlay.isSome || (PxChrome.cursor? s l).isSome ||
+    (editorCaret? s l).isNone then "" else
+  let p := s.buf.cur
+  let n := min p.col beforeMax
+  Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint
 
 end Ideil.UI.Composition

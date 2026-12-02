@@ -21,7 +21,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    press when it goes down, also the right one while the left is held, and again after the focus
    went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
    states;
-2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
+2. text: committed text gives its code points with bit 30, none with Command, Return no text; marked
+   text gives the composition's message, and a key, a click, a key with Command and the focus going
+   commit it first (a commit keeps its text when Command is held); the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
@@ -144,11 +146,25 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     (same w #[0x80000000, 0, 0, 0x40000061, 0x40000000 ||| 0x1F600, 0x40000062]) s!"{w}"
   let (w, _) ← drive ["mark 0 0 x", "key 0 0 0 a"]
   -- without an input method, AppKit commits the marked text before the key's text, and the key's
-  -- word is withdrawn (it was pressed while text was marked)
+  -- word is withdrawn (it was pressed while text was marked): the withdrawal follows the key word,
+  -- and the words the input method sent while it had the key come after it
   ck "marked text: a key while text is marked commits it, its word withdrawn"
-    (same w #[0x80000001, 0x78, 0, 0, 65, 0x80000000, 0, 0, 0x40000078, 0x40000061,
-        Compose.takenWord] &&
+    (same w #[0x80000001, 0x78, 0, 0, 65, Compose.takenWord, 0x80000000, 0, 0, 0x40000078,
+        0x40000061] &&
       Compose.decode w == #[.key (.char 'x') {}, .key (.char 'a') {}, .compose {}]) s!"{w}"
+  -- a click, a key with Command and the focus going commit the marked text first, as VS Code does
+  let committed : Array UInt32 := #[0x80000001, 0x78, 0, 0, 0x80000000, 0, 0, 0x40000078]
+  let (w, m) ← drive ["mark 0 0 x", "down 10 10 0 0", "up 10 10 0 0"]
+  ck "marked text: a click commits it before the press"
+    (same w committed && (Mouse.decode 1 1 m).any (·.kind == .press)) s!"{w} {m}"
+  let (w, _) ← drive ["mark 0 0 x", "key 1 8 0 s"]
+  ck "marked text: Command-S commits it first, the text kept, then the key acts"
+    (same w (committed.push (83 ||| keyMods 8)) &&
+      Compose.decode w == #[.key (.char 'x') {}, .key (.ctrl 's') (evMods 8), .compose {}])
+    s!"{w}"
+  let (w, _) ← drive ["mark 0 0 x", "focus 0"]
+  let _ ← drive ["focus 1"]
+  ck "marked text: the focus going commits it" (same w committed) s!"{w}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
