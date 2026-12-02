@@ -80,7 +80,8 @@ def noteDraws : IO Unit := do
 /-- The answer to a request of the drawing code (`ideil_gui_cache_ask`): the texture commands that
 it carries out. The kinds are 1, a glyph that it did not find (`State.glyph`); 2, the atlas emptied
 (a glyph face changed, or the window closes); 3, the picture at the path `req` that it did not
-find. -/
+find. The main thread waits for the answer, so the answer must not call the main thread
+(`rlTexRun`, or any other job of the main thread): such a call does not end. -/
 def answer (kind : UInt32) (req : ByteArray) : IO ByteArray := do
   match kind with
   | 1 => state.modifyGet fun s => let (s, cmds) := s.glyph req; (cmds.bytes, s)
