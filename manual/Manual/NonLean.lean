@@ -1980,8 +1980,8 @@ file := "Test-only-native-code-Objective-C"
 
   Why not Lean: Objective-C (ARC): AppKit, Core Animation and ImageIO have no C interface.
 
-  License: Apache-2.0. The file defines `pump`, `visibleAfter`, `frame`, `centre`, `isRed`,
-  `isGreen`, `main`.
+  License: Apache-2.0. The file defines `UncoverView`, `pump`, `visibleAfter`, `frame`, `centre`,
+  `isRed`, `isGreen`, `main`.
 
 : `tests/tools/uncover/build.sh` (code)
 

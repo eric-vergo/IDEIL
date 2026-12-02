@@ -172,8 +172,8 @@ tag := "arch-gui-testing-flicker"
 %%%
 
 The window server decides what a user sees during a drag of the edge of the window. It composes the
-Metal layer of the app into the frame of the window. Neither the frame trace of the app nor a capture
-of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge for
+Metal layer of the app into the frame of the window. Neither the frame trace of the app nor a
+capture of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge for
 real and records the screen.
 
 The drag is `mac-drive.sh edgedrag`. This is the one action that posts through the input stream of
