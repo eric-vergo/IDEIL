@@ -4,21 +4,26 @@ The GUI draws two layers: a monospace cell canvas, which the reducer writes as i
 screen, and the **pixel chrome**, drawing operations in window points (cards, borders, the UI font's
 text, icons, shadows, sub-point glyphs and rules) that the backend replays over and under the canvas.
 This note covers the foundation of that layer: the `ChromeOp` family and its sub-point primitive, the
-backend interface, the UI font's measurement, the fonts, text rasterised through CoreText,
-anti-aliased rounded shapes and shadows, rendering at 1× and the 2× offscreen frame for scripted runs,
+backend interface, the native drawing interface under it (`c/ideil_r.h`), the UI font's measurement, the
+fonts, text rasterised through CoreText, anti-aliased rounded shapes and shadows, rendering at 1× and the
+2× offscreen frame for scripted runs,
 and the part of the theme designer's drawing that rests on the same rules. How the canvas is cut into
 tiles and placed in VS Code's cards is `split-view-layout.md`; the chrome as a whole is `chrome.md`.
 
 Where it lives: `Ideil/Term/Screen.lean` (`ChromeOp`, `Screen.chrome`, `Screen.tiles`, `translate`),
-`IdeilGui/Backend.lean` (the drawing interface), `IdeilGui/Render.lean` (sending the ops),
+`IdeilGui/Backend.lean` (the backend interface), `IdeilGui/Render.lean` (sending the ops),
 `IdeilGui/Stub.lean` (the stub backend's log), `Ideil/UI/UiText.lean` (`UiMetrics`),
 `Ideil/UI/Layout/Px.lean` (`PxGeom`, `PxTile`, `PxLayout`), `Ideil/UI/PxChrome.lean` (the status bar
 and the frame's painters), `Ideil/UI/PxFrame.lean` (the composed frame), `Ideil/UI/Codicon.lean`
 (icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_px.c` (the op store and
 its replay), `c/ideil_gui_tiles.c` (the canvas's tiles, rules, glyphs and canvas blocks),
 `c/ideil_gui_ct.m` (CoreText glyphs), `c/ideil_gui_uitext.c` (the glyph atlas),
-`c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_shape.c` (rounded shapes, shadows,
-the render batch), `c/ideil_gui_scale.c` (the 2× offscreen frame), `c/ideil_gui.h` (`ideil_gui_dpi`).
+`c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_scale.c` (the 2× offscreen frame),
+`c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
+`c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
+(textures, readbacks, images in memory), `c/ideil_r_raylib_sdf.c` (rounded shapes, shadows, the render
+batch) and `c/ideil_r_raylib_surf.c` (the live layer's readback); the reach gate's rule
+(`LeanTests/Reach/CObjects.lean`, `isDrawSymbol`).
 
 ## The problem
 
@@ -64,6 +69,42 @@ colour and an alpha to `0xRRGGBBAA`; colours reach C resolved and alpha blends t
 a no-op default, so the terminal is untouched. The stub backend logs each call as a line (`ui text <x>
 <y> <size> <weight> <rrggbbaa> "…"`, `ui round … r<radius>`, `ui shift …` and so on), which is how the
 tests read what a frame draws.
+
+### The native drawing interface
+
+Every C and Objective-C file of the GUI draws through one header, `c/ideil_r.h`, and through nothing
+else; its one implementation is raylib and rlgl (`c/ideil_r_raylib*.c`, linked as the archive
+`ideil_r_raylib_a`). The reach gate refuses an import of a drawing function (raylib's drawing, texture,
+image and shader functions, rlgl's, the system's GL and CGL) by any other object, with a plant that must
+be reported and the same plant read as the backend's object as its control. The window, the input and
+the timing are not part of it: `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and
+`c/ideil_gui_pace.c` call raylib for them, the GLFW hooks call GLFW, and the Objective-C files find the
+window through raylib's `GetWindowHandle`.
+
+The primitives: a textured quad (`ideil_r_quad`: a source rectangle of a texture into a destination,
+tinted), a filled rectangle, a line (a segment widened into a quadrilateral, which the chrome's `line` op
+needs because its lines may be diagonal), an anti-aliased rounded box (`ideil_r_sdf`: fill, outline
+inside or shadow outside), a stack of clip rectangles, targets (the window, a texture drawn into, at a
+scale: the 2× frame), textures (new, update, sampling, free), readbacks (a target or the window into an
+image, the window into an IOSurface for the live layer), the frame's begin, flush and present, the
+window's size, and images in memory (decode, PNG, the overlay of two shots). Its invariants are written
+in the header: the main thread; coordinates in the current target's units from its top-left; colours as
+`0xRRGGBBAA` with straight alpha, blended on all four channels, so a target's alpha falls below one under
+a translucent draw; primitives queued in call order, a readback seeing only what was flushed; the backend
+owning every texture from its creation to its free, a free not waiting for queued draws; clips met with
+the clip below, eight kept, a push past eight clipping without being kept.
+
+The header holds no policy that the callers did not hold before: the op decoding, the snapping to device
+pixels, the glyph atlas and the caches stay in the callers. A square outline is drawn by its caller as
+the four rectangles raylib's `DrawRectangleLinesEx` drew (`ideil_gui_outline`), with the same arithmetic,
+so the goldens did not move. The cell decorations' rounded boxes, which only the cells-only window
+(`IDEIL_PX_CHROME=off`) draws, are the interface's anti-aliased boxes, as the pixel chrome draws the same
+decorations; raylib drew them as hard-edged triangle fans, which no primitive reproduces.
+
+The interface is the seam a port of the GUI cuts at: a second backend implements the header (a Metal
+executor of the same primitives), the reach rule names its objects, and no other file changes. A
+backend's texture coordinates are top-left for every texture; the raylib backend flips a target's rows
+itself, as raylib stores them from the bottom.
 
 ### Measurement in the reducer
 
@@ -187,15 +228,16 @@ are read as CSS colours; an item without one, or with one a browser does not kno
 ### Anti-aliased rounded shapes and shadows
 
 VS Code's corners are a browser's exact arcs with one device pixel of coverage anti-aliasing, and its
-shadows are CSS blurs. IDEiL draws every rounded op with one fragment shader (`c/ideil_gui_shape.c`)
+shadows are CSS blurs. IDEiL draws every rounded op with one fragment shader (`c/ideil_r_raylib_sdf.c`, `ideil_r_sdf`)
 that evaluates the rounded box's signed distance `d` per device pixel: coverage `clamp(0.5 − d)` for a
 fill, the band `−thick < d < 0` for an outline (inside the rectangle, as CSS borders are), and for a
 shadow `½ erfc(d / σ√2)` with σ = blur / 2 (CSS's blur radius is 2σ), outside the box only. A shape's box
 travels in its four vertices (the offset from its centre as the texture coordinate; the half size, the
 radius and the thickness packed into the normal), so each shape is one quad. The same shader draws every
 other op exactly as raylib's default shader does, so it stays bound through the replay and the batch is
-not flushed between a shape and the text beside it. Square rectangles and lines are raylib's own, crisp
-at whole points. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
+not flushed between a shape and the text beside it (`ideil_r_sdf_end` closes the run). Square rectangles
+and lines are the interface's rectangles and lines (raylib's own, crisp at whole points), and a square
+outline is four of its rectangles. The overlays use VS Code's shadow parameters (the quick pick and dialogs a 20-point blur,
 the find widget and notifications 12, the context menu 8 with a 2-point spread). The render batch is 16
 vertex buffers used in turn (`live-resize.md`).
 
@@ -207,10 +249,11 @@ vertex buffers used in turn (`live-resize.md`).
 scale; at 1× card borders and separators are one pixel and the CoreText text is rasterised at 1×.
 
 `IDEIL_GUI_SCALE=2` pins the scale to 2 on any display. On a 1× backing the canvas is made at twice the
-window's points and the frame is composed into a 2× render texture under `rlScalef(2, 2, 1)` (the
-transform a Retina viewport applies), a pending shot is read from that texture, and the texture is drawn
-onto the window at half size (`c/ideil_gui_scale.c`). Scissor rectangles are set in the texture's pixels
-(`ideil_gui_scissor`) and the shape shader is given its height (`ideil_gui_target_h`). On a 2× backing the
+window's points and the frame is composed into a 2× target of the drawing interface at scale 2 (in the
+raylib backend `rlScalef(2, 2, 1)`, the transform a Retina viewport applies), a pending shot is read from
+that target, and the target is drawn onto the window at half size (`c/ideil_gui_scale.c`). The
+interface's clip rectangles are set in the target's pixels and the shape shader undoes the scale for its
+boxes (`c/ideil_r_raylib.c`, `c/ideil_r_raylib_sdf.c`). On a 2× backing the
 variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/reference-shots.sh`,
 `tests/gui/golden.sh`) set `IDEIL_GUI_SCALE=2` before their extra environment, so a scripted run gives a
 Retina display's image on any display and the goldens compare on either; `golden.sh` fails on a shot that
@@ -251,6 +294,15 @@ contrast ratios are computed once per frame, not per pill or row.
 - **1/64 point units, signed twins of the whole-point ops, sub-point fields in `Screen.tiles`** (see the
   sub-point primitive).
 - **Anti-aliased fractional rule edges**: a half-point fraction bar would be a grey two-pixel band.
+- **raylib calls spread over the C files**: a port would have touched every file that draws, and no
+  gate could tell a drawing file from a windowing one. One header with one backend leaves the port one
+  archive to replace, and the reach rule keeps it so.
+- **Raylib's shapes in the interface** (outlines, rounded fans, polygons): each would be a primitive a
+  second backend must copy pixel for pixel. The interface has the primitives the frame needs; a square
+  outline is four rectangles in its caller, and the one shape no primitive draws, the cells-only
+  window's hard-edged rounded box, became the anti-aliased box the pixel chrome already draws.
+- **Images in memory outside the interface**: the PNG shots and the decoding of pictures are raylib's
+  image functions today, so they sit in the backend with the textures, where the port replaces them.
 - **The theme designer in its own point geometry** with a point-to-cell map: every press and wheel rule
   would need a second path, and the hit map would change.
 
@@ -308,3 +360,7 @@ by (0, 0) gives it back). Nothing about drawing is proved.
 - At 1× text is rasterised at one pixel a point, so 1× shots are not comparable with the 2× goldens;
   scripted runs use the 2× offscreen frame for that reason.
 - The theme designer's rows are one cell high, not VS Code's 22 points.
+- The drawing interface's quads, rectangles and lines are raylib's rasterisation: a second backend
+  is compared with the goldens, not proved equal to it.
+- A texture freed while a queued draw still uses it is the caller's error (the atlas flushes before it
+  drops its pages); the interface does not check it.

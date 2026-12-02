@@ -150,8 +150,9 @@ Lean clocks once at start-up.
 
 **The frame's end taken apart.** raylib's `EndDrawing` flushes the batch, swaps, waits and polls in one
 call, so a stamp after it cannot tell the swap's time from the wait's. IDEiL calls the same steps itself
-through raylib's public frame-control API (`rlDrawRenderBatchActive`, `SwapScreenBuffer`, then the pace;
-the poll at the next step's start) and stamps between them (`c/ideil_gui_trace.c`). Estimating the swap
+through the drawing interface's flush and present (`ideil_r_flush`, `ideil_r_present` of `c/ideil_r.h`:
+raylib's `rlDrawRenderBatchActive` and `SwapScreenBuffer`), then the pace, the poll at the next step's
+start, and stamps between them (`c/ideil_gui_trace.c`). Estimating the swap
 from stamps around `EndDrawing`, a second swap, or a hook on GLFW's swap were rejected: the first would
 rest a gate on an estimate of what it gates, a second swap shows a stale buffer, and GLFW is linked
 statically from raylib's library, so it cannot be interposed.

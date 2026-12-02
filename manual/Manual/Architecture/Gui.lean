@@ -99,7 +99,10 @@ Two backends implement the record:
 
 * {name}`IdeilGui.Raylib.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
   C and Objective-C files under {file}`c/`, each documented with its exports in
-  {ref "non-lean-surface"}[Non-Lean Surface].
+  {ref "non-lean-surface"}[Non-Lean Surface]. These files draw through one native interface,
+  {file}`c/ideil_r.h`, and only its backend calls raylib to draw
+  ({ref "arch-gui-render-native"}[The Drawing Interface]). The window, the input and the timing are
+  raylib and GLFW calls in other files.
 * {name}`IdeilGui.Stub.backend` is the backend of the tests. It has no window and no native code.
   It appends each drawing call to a log as a line of text. Each input call reads what the test put
   in its refs ({ref "arch-gui-testing"}[Testing the GUI]).
@@ -225,8 +228,9 @@ Before a frame, `present` does these steps:
 * It makes the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
 
 The frame ends in {file}`c/ideil_gui_trace.c`. This file does the `EndDrawing` of raylib in its
-steps, without the event poll, which is the first call of the next step. It flushes the GL batch,
-swaps, and then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
+steps, without the event poll, which is the first call of the next step. It flushes and presents the
+frame through the drawing interface (`ideil_r_flush`, `ideil_r_present`), and then waits to the pace
+of the display ({file}`c/ideil_gui_pace.c`).
 
 Frames that follow each other end on a grid with one refresh interval between them. The interval is
 the refresh rate of the display on which the window is, from GLFW. It is 120 Hz on a 120 Hz or
@@ -335,7 +339,8 @@ three refreshes later. The layer of the GL view scales all that does not fit. Th
 flicker: text that jumped, stretched and sharpened, and pane edges that moved, in four frames of
 five.
 
-Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface. It makes the
+Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface (the readback
+`ideil_r_readback_surface` of the drawing interface). It makes the
 surface the contents of a layer over the own contents of the GL view and under the web views. It
 does this in the transaction that holds the new size of the window. Thus the frame and the size get
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never

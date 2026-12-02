@@ -81,7 +81,8 @@ plan assumes. It composes the window in `endFrame`. It draws first the canvas, e
 tile by tile at the points that the pixel layout gives
 ({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]). Then it draws the stored layers in
 order: the decorations, the images, the pixel chrome, the cursor. Each part is a small C or
-Objective-C file:
+Objective-C file, which draws through the drawing interface
+({ref "arch-gui-render-native"}[The Drawing Interface]):
 
 * *Cell glyphs* come from a CoreText atlas of the editor font, with the own font cascade of
   CoreText. Thus IDEiL draws a character that Menlo does not have (`∀`, `⟨`, CJK) from a fallback
@@ -121,7 +122,8 @@ Objective-C file:
 
   The batch of raylib itself has one vertex buffer. IDEiL replaces it by one of 16 buffers, used in
   turn ({env}`IDEIL_GUI_BATCH`), with the normals attached. rlgl attaches them only to its own
-  batch.
+  batch. The shader and the batch are in the backend of the drawing interface
+  ({file}`c/ideil_r_raylib_sdf.c`).
 
   UI text comes from the same CoreText atlas. IDEiL draws it glyph by glyph on whole device pixels,
   with exactly the advances that it measured for the layout
@@ -174,6 +176,45 @@ on that row, in this order:
 The appearance of the window follows the theme. Thus a light theme gets a light title bar.
 `IDEIL_TITLEBAR=native` restores the standard title bar.
 
+# The Drawing Interface
+%%%
+tag := "arch-gui-render-native"
+%%%
+
+The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r.h`. Only its
+backend calls the drawing functions of raylib, rlgl, GL or CGL. The backend is
+{file}`c/ideil_r_raylib.c`, {file}`c/ideil_r_raylib_tex.c`, {file}`c/ideil_r_raylib_sdf.c` and
+{file}`c/ideil_r_raylib_surf.c`, linked as one archive. The interface has these primitives:
+
+* a quad: a rectangle of a texture drawn into a rectangle, with a tint
+* a filled rectangle, and a line of a given width
+* a rounded box with anti-aliased edges: filled, an outline inside, or a soft shadow outside
+* a stack of clip rectangles
+* targets: the window, or a texture that IDEiL draws into, at a scale (the 2× frame)
+* textures: make, update, set the sampling, free
+* readbacks: a target or the window into an image in memory, and the window into an IOSurface
+* the start, the flush and the present of a frame, and the size of the window
+* images in memory: decode a picture, write a PNG, put one shot over another.
+
+The header states the rules that each backend must keep:
+
+* All calls are on the main thread, except the images in memory.
+* Coordinates are in the units of the current target, from its top-left corner.
+* Colors are `0xRRGGBBAA` with straight alpha. A draw blends all four channels.
+* Draws are queued in the order of the calls. A readback sees only what was flushed.
+* The backend owns each texture until it is freed. A free does not wait for queued draws.
+* A clip is the intersection with the clip below it. The stack keeps eight clips.
+
+The interface holds no policy. The callers still decode the operations, snap them to device pixels
+and keep the glyph atlas and the caches. A square outline is the four rectangles that raylib drew for
+it. Thus the goldens did not change. The window in cells only (`IDEIL_PX_CHROME=off`) draws its
+rounded decorations as the boxes of the interface, as the pixel chrome does.
+
+The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a drawing function by an
+object outside the backend. A plant in the object of the canvas tiles must be refused. The same
+plant in the object of the backend must not be refused. The interface is the seam of a port of the
+GUI: a second backend implements the header, and the other files do not change.
+
 # The 2× Offscreen Frame
 %%%
 tag := "arch-gui-render-2x"
@@ -184,7 +225,8 @@ rasterized at one pixel for each point does not match text rendered at two. For 
 1× display, `IDEIL_GUI_SCALE=2` makes the backend behave as on a Retina display:
 
 * It makes the fonts, the glyph atlases and the cell size at two times the scale.
-* It composes the frame into a render target of two times the points of the window.
+* It composes the frame into a target of the drawing interface at two times the points of the
+  window.
 * It reads a pending screenshot from that target.
 * It draws the target onto the window at half size.
 

@@ -440,8 +440,7 @@ here.
 - IDEiL's text is drawn with CoreText alone and calls none of raylib's font or text functions (the
   reach gate refuses them, `LeanTests/Reach/CObjects.lean`). stb_truetype still ships inside
   `IDEiL`: raylib's text module, which holds it, is linked, since raylib's window start loads its
-  built-in default font from it and IDEiL's C files decode UTF-8 with its `GetCodepointNext`. Its
-  notice stays with the others.
+  built-in default font from it. Its notice stays with the others.
 - Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
 
 ## The manual's web assets (Verso)
@@ -489,7 +488,7 @@ here.
   exists, and nothing of it ships).
 - Source: <https://github.com/leanprover/reference-manual>, tag `v4.36.0` (commit
   `496fa422`), fetched shallow by `scripts/books-build.sh --fetch` and built
-  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `27c7e30e`, the manual's pins).
+  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `24499165`, the manual's pins).
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
   licensed separately, so the whole book is treated as Apache-2.0. The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`

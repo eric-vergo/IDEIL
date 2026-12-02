@@ -547,7 +547,10 @@ tag := "arch-testing-gates"
   For C and Objective-C, the gate compares the symbols that each object imports with the record
   {file}`scripts/c-symbols.txt`. An import that starts, looks up, opens or lists needs a reason. The
   string constants of the objects are scanned for a short list of names. The code of an object must
-  be only in its text section, and that section can hold no system-call instruction.
+  be only in its text section, and that section can hold no system-call instruction. An object
+  outside the drawing backend can import no drawing function
+  ({ref "arch-gui-render-native"}[The Drawing Interface]), and no object can import a font or text
+  function of raylib.
 
   The same gate checks the theorems of {file}`proofs/` against the shipped programs
   ({file}`LeanTests/Reach/Theorems.lean`). It imports the root of each program, and calculates what

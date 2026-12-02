@@ -10,7 +10,8 @@ check this on real drags.
 Where it lives: `c/ideil_gui_live.m` (the hook in GLFW's size callbacks and the hand-off to the Lean
 thread), `c/ideil_gui_livelayer.m` (the live layer), `c/ideil_gui_main.c` (the main-thread job slots),
 `c/ideil_gui_idle.m` (the idle wait, which serves live frames too), `c/ideil_gui_titlebar.m` (the title
-row's press monitor), `c/ideil_gui_shape.c` (the render batch), `c/ideil_gui_runq.c` (the queue of cell
+row's press monitor), `c/ideil_r_raylib_sdf.c` (the render batch, `ideil_r_init`), `c/ideil_r_raylib_surf.c`
+(the live frame's copy into a surface), `c/ideil_gui_runq.c` (the queue of cell
 runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Raylib.lean` (the
 backend's live hook), `Ideil/Term/Screen.lean` (`Screen.set`), and the instrument:
 `scripts/mac-drive.sh` (`edgedrag`), `tests/tools/wincap/` (the recorder), `tests/gui/flicker_run.sh`,
@@ -85,8 +86,9 @@ system's own animation, whose last snapshot is then the frame drawn for the full
 A swap of the GL view's surface is shown by the window server when it is swapped, while the window's new
 frame is shown with AppKit's Core Animation transaction for the resize, one or more refreshes later. A
 live frame is therefore not swapped. It is composed as before into the default framebuffer, copied (one
-blit, rows flipped) into a texture backed by an IOSurface, the GPU is waited for (`glFinish`), and the
-surface is set as the contents of a layer inserted at the bottom of the GL view's layer: above the GL
+blit, rows flipped) into a texture backed by an IOSurface, the GPU is waited for (`glFinish`; the
+drawing interface's `ideil_r_readback_surface`, `c/ideil_r_raylib_surf.c`, whose texture and framebuffer
+are deleted after the copy), and the surface is set as the contents of a layer inserted at the bottom of the GL view's layer: above the GL
 surface, below the web views' layers, with implicit animations off, `contentsGravity` top-left and
 `masksToBounds` (`c/ideil_gui_livelayer.m`). The property change joins the implicit transaction AppKit
 commits with the window's new geometry, so the window server shows the frame and the size together, and
@@ -115,7 +117,8 @@ no hook.
 
 Three parts of the frame's cost are designed for this:
 
-- **The render batch** (`c/ideil_gui_shape.c`): each rounded shape and each clip flushes raylib's batch.
+- **The render batch** (`c/ideil_r_raylib_sdf.c`, `ideil_r_init`): each rounded shape and each clip
+  flushes raylib's batch.
   At start-up rlgl is given a batch of 16 vertex buffers of 4,096 quads used in turn
   (`rlLoadRenderBatch`, `rlSetRenderBatchActive`, public rlgl API; freed before the window closes), so a
   flush never refills the buffer the previous flush handed to the GPU. `IDEIL_GUI_BATCH=<n>` sets the
