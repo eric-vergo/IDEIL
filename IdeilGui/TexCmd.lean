@@ -8,7 +8,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 Pure. The GUI's caches (`IdeilGui.Atlas`, `IdeilGui.MaskStore`) are in Lean, and the textures are
 native (`c/ideil_r.h`). A cache decides what to make, fill and free. It writes each decision as a
-command. The native side (`ideil_gui_tex_exec` in `c/ideil_gui_imgmem.c`) carries out the commands
+command. The native side (`ideil_gui_tex_run` in `c/ideil_gui_imgmem.c`) carries out the commands
 in order. It does not decide anything itself.
 
 A command is a run of 32-bit words, least significant byte first, with its opcode first (`new` 1,
