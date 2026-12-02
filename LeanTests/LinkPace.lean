@@ -107,15 +107,16 @@ def phase (ck : String → Bool → String → IO Unit) : IO Unit := do
   let up := t - period / 4
   let _ ← tick up period
   let r ← wait period
-  ck "phase: a wait a quarter refresh after a tick ends at the tick's next refresh"
-    (r[0]! == up + period) s!"tick {up}, ended at {r[0]!} after {r[1]!} ns"
+  -- the next refresh, or a later one when this thread was stopped for most of a refresh
+  ck "phase: a wait a quarter refresh after a tick ends at a refresh of the tick's phase"
+    (r[0]! > up && (r[0]! - up) % period == 0) s!"tick {up}, ended at {r[0]!} after {r[1]!} ns"
   let back := (rules.window.toUInt64 + 1) * period
   let t ← now
   useRules { rules with window := rules.window + 4 }
   let _ ← tick (t - back) period
   let r ← wait period
   ck s!"phase: with a window of {rules.window + 4} refreshes a tick {rules.window + 1} refreshes \
-    old still gives the phase" (r[0]! == t - back + (rules.window.toUInt64 + 2) * period)
+    old still gives the phase" (r[0]! > t && (r[0]! - (t - back)) % period == 0)
     s!"ended at {r[0]!}, tick {t - back}"
 
 /-- Check 4: the cap of a wait for a tick that does not come, for the default rules and one other

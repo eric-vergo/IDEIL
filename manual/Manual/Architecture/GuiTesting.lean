@@ -246,6 +246,7 @@ Two checks keep this result:
   pairs of frames must be on refresh: the second frame is presented in the refresh in which the wait
   of the first frame stopped, and its own wait stops at the next tick. The limit for the pairs
   that are not on refresh comes from the 1-minute load average and the number of cores:
+
   * load at most a quarter of the cores: at least 98.9 % of the pairs are on refresh;
   * load more than a quarter and at most half of the cores: at most 2 pairs are not on refresh.
     Under such a load, the start of a frame is sometimes late by 26 to 36 ms. This is a delay of
@@ -314,6 +315,7 @@ these items:
   rules of {name}`IdeilGui.Pace.Rules` ({file}`LeanTests/LinkPace.lean`). The program gives ticks
   and the waits of frames through a test object ({file}`c/ideil_gui_refreshtest.c`). These items
   are checked:
+
   * the link stops at the tick after `pause` refreshes without a wait (for two values), and the
     next wait starts it one time;
   * a wait of a frame that comes after the tick decided to stop, but before it set its stop flag,
