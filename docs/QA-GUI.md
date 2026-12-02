@@ -7,7 +7,7 @@ the machine it runs on. There are two ways to drive the app, for two jobs:
 |---|---|---|
 | use for | checks that need the operating system's own input path | deterministic reproductions, smoke and regression flows |
 | input | macOS events posted to the pinned IDEiL process, or posted into its own event queue | `Event`s injected into the app's loop by `IdeilGui/Script.lean` (no OS input) |
-| exercises | the whole stack: focus, raylib/GLFW key and mouse handling, menus, HiDPI | the reducer, the renderer and the C drawing; not the OS input path |
+| exercises | the whole stack: focus, the native view's key and mouse handling, menus, HiDPI | the reducer, the renderer and the C drawing; not the OS input path |
 | capture | `mac-drive.sh shot` = `screencapture -l <window id>` (window frame, title bar, real pixels) | `shot <png>` step = the frame's content area, taken at the end of a frame |
 | needs | Accessibility and Screen Recording for the app the shell runs in, and the GUI lock | nothing (a hidden background instance) |
 
@@ -59,7 +59,7 @@ developer's session or act on another app:
 5. Pointer input into IDEiL's GL view: pid-posted mouse events do not reach it, so presses go
    **in-process**: start the instance with `IDEIL_GUI_INJECT=<file>` and use
    `mac-drive.sh itap <target> <ms> [n]` (`c/ideil_gui_inject.m`: NSEvents posted into the app's own
-   queue: AppKit's and GLFW's real path, nothing leaves the process). The scripted GUI
+   queue: AppKit's and the native view's real path, nothing leaves the process). The scripted GUI
    (`mouse click @target`: press and release in one frame) and the stub tests cover the rest.
    `tests/gui/mac_tap_check.sh` also starts its instance with `c/ideil_aeguard.c` (every Apple Event
    the instance would send is logged and refused).
@@ -552,9 +552,9 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
 
 ## Gotchas
 
-- **Modifier chords need held modifiers.** raylib reads Ctrl/Shift/Alt as key state at frame time
-  (`IsKeyDown` in `ideil_gui_poll`), and a press and release of everything within one frame is seen as
-  a bare key. `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms.
+- **Modifier chords need the modifiers on the key event.** The native view reads each key event's own
+  modifier flags; `mac-drive.sh key` posts Quartz events that hold the modifiers for 60 ms around the
+  key, so the key event carries them.
 - **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
   machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
   instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take
@@ -564,8 +564,8 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
   content; `mac-drive.sh cell` accounts for both.
 - **`shot` vs `screencapture`.** The in-app shot has no title bar and needs no permission;
   `mac-drive.sh shot` (`-o`: no shadow) includes the title bar and is what the user sees.
-- **The unbundled program has GLFW's default menus**: `ideil-gui` run outside a bundle gets
-  `Apple / ideil-gui / Window`; the bundled app has IDEiL's menu bar.
+- **The unbundled program is not IDEiL.app**: run outside a bundle, macOS names the app after the binary
+  (`ideil-gui`) in the menu bar and the Dock.
 - **Timing.** The app starts in about 1 s, the engine's first check of a small file takes about 1 s
   more; `IDEIL_GUI_QUIT_MS` kills a session at that time, so leave it out (or large) for a session by
   hand. The scripts find processes with `ps -axo pid=,comm=`, not `pgrep`.
