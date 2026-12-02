@@ -55,7 +55,9 @@ The capture is in the display's colour space, as the window server composes it.
 
 ## The choice
 
-The Metal backend leaves its layer untagged (`c/ideil_r_metal.m` sets no `colorspace`): the theme's
+The Metal backend makes its layer untagged (`c/ideil_r_metal.m` sets its `colorspace` to none; a new
+`CAMetalLayer`'s colour space is sRGB, so a layer that sets nothing is tagged sRGB and shows the
+middle column): the theme's
 values reach the display as they are, as on the GL surface, and the themes keep the look they were
 made with. The sRGB tag would show the theme's colours as their sRGB values on any display (as a web
 page's), at the cost of the shifts in the table. The shots of the test suites are not affected
