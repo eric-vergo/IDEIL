@@ -56,6 +56,7 @@ import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
 import LeanTests.ImageViewer
+import LeanTests.InlineCompose
 import LeanTests.InteractionLeftovers
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
@@ -229,6 +230,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
+  InlineCompose.run ck  -- the input method's composition (LeanTests/InlineCompose.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
   MenuTerminalRegressions.run ck  -- LeanTests/MenuTerminalRegressions.lean
   BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)

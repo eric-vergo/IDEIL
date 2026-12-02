@@ -1,0 +1,168 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import IdeilGui.Compose
+import IdeilGui.Script
+import Ideil.UI.Composition
+import Ideil.UI.Draw.Frame
+import LeanTests.PixelChrome
+import LeanTests.Support.Check
+
+/-!
+# The input method's composition
+
+A stub-suite unit (`docs/design/native-view.md`, "Marked text").
+
+1. The decoder of the view's messages (`IdeilGui.Compose.decode`): a composition among key and
+   character words, the last one of a frame, a selection cut to the text, a message cut short, the
+   word that withdraws a key that the input method took (and the Alt-` toggle, which stays), the
+   Return that commits a composition.
+2. The frame (`Ideil.UI.Composition`): the text at the caret with the line moved right, the
+   underlines (thick under the selected part), the caret at the end of the selected part, the
+   document unchanged; no composition where the editor does not have the caret; a row cut at the
+   right edge of the text area.
+3. The candidate window's rectangle: on the caret's row, from the selected part to the caret, one
+   line high; the caret's cell without a composition.
+4. The reducer keeps the event, and the script step `compose` makes it.
+-/
+
+namespace InlineCompose
+
+open Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check)
+
+/-- The words of a composition as the view packs them (`c/ideil_native_mark.m`). -/
+def markWords (t : String) (a l : Nat) : Array UInt32 :=
+  #[Compose.markWord t.length] ++ (t.toList.map (·.toNat.toUInt32)).toArray ++
+    #[a.toUInt32, l.toUInt32]
+
+/-- A character word (bit 30). -/
+def charWord (c : Char) : UInt32 := c.toNat.toUInt32 ||| Keys.charBit
+
+/-- The cell text of row `r` of `scr` (continuation cells left out). -/
+def rowText (scr : Screen) (r : Nat) : String :=
+  String.ofList ((scr.cells.getD r #[]).toList.filter (!·.cont) |>.map (·.ch))
+
+/-- Checks of the decoder. -/
+def decoder (check : Check) : IO Unit := do
+  check "compose: a composition decodes to its event"
+    (Compose.decode (markWords "かなカナ" 2 2) == #[.compose { text := "かなカナ", start := 2, len := 2 }])
+    s!"{reprStr (Compose.decode (markWords "かなカナ" 2 2))}"
+  check "compose: the key and character words around it decode as before, the composition last"
+    (Compose.decode (#[charWord 'a'] ++ markWords "x" 1 0 ++ #[charWord 'b']) ==
+      #[.key (.char 'a') {}, .key (.char 'b') {}, .compose { text := "x", start := 1 }]) ""
+  check "compose: only the last composition of a frame counts"
+    (Compose.decode (markWords "ab" 0 1 ++ markWords "" 0 0) == #[.compose {}]) ""
+  check "compose: the selection is cut to the text"
+    (Compose.decode (markWords "ab" 9 9) == #[.compose { text := "ab", start := 2, len := 0 }]) ""
+  check "compose: a message cut short gives nothing"
+    (Compose.decode #[Compose.markWord 3, 'a'.toNat.toUInt32] == #[]) ""
+  -- Return while text is marked: its word, the composition's end, the committed text, then the
+  -- withdrawal (the input method took the key)
+  check "compose: a key the input method took does not reach the key map"
+    (Compose.decode (#[257] ++ markWords "" 0 0 ++ #[charWord 'か', Compose.takenWord]) ==
+      #[.key (.char 'か') {}, .compose {}]) ""
+  check "compose: a key the input method gave back stays"
+    (Compose.decode (#[257] ++ markWords "" 0 0 ++ #[charWord '´']) ==
+      #[.key .enter {}, .key (.char '´') {}, .compose {}]) ""
+  -- the grave dead key's second press: Alt-` is the terminal toggle on every press
+  check "compose: Alt-` stays when the input method takes it"
+    (Compose.decode (#[96 ||| Keys.altBit] ++ markWords "" 0 0 ++
+        #[charWord '`', Compose.takenWord]) ==
+      #[.key (.char '`') { alt := true }, .compose {}]) ""
+  check "compose: a withdrawal without a key word changes nothing"
+    (Compose.decode #[charWord 'a', Compose.takenWord] == #[.key (.char 'a') {}]) ""
+  check "compose: the header has bit 31, and no key or character word has it"
+    (Compose.markWord 5 == 0x80000005 && Compose.takenWord &&& Compose.msgBit != 0 &&
+      Keys.charBit &&& Compose.msgBit == 0) ""
+
+/-- The state of the tests: one document `def a := 1` / `def b := 2` in the pixel chrome, the
+caret at 1:1, with the composition `c`. -/
+def withComposition (c : Composition) : State :=
+  { PixelChrome.guiDocs 1440 900 #["/w/a.lean"] with composition := c }
+
+/-- Checks of the frame and of the candidate window's rectangle. -/
+def frames (check : Check) : IO Unit := do
+  let s0 := withComposition {}
+  let l := layout s0
+  let some (row, col) := editorCaret? s0 l
+    | check "compose: the editor has a caret" false ""
+  let base := render s0 s0.cols s0.rows
+  let c : Composition := { text := "かなカナ", start := 2, len := 2 }
+  let s := withComposition c
+  let scr := Composition.apply s l (render s s.cols s.rows)
+  check "compose: the composition at the caret, the line moved right"
+    ((rowText scr row).drop col |>.toString.startsWith "かなカナdef a := 1")
+    s!"{rowText scr row}"
+  check "compose: the cells left of the caret and the other rows do not change"
+    (((scr.cells.getD row #[]).extract 0 col == (base.cells.getD row #[]).extract 0 col) &&
+      rowText scr (row + 1) == rowText base (row + 1)) ""
+  check "compose: a thin underline under the text, a thick one under the selected part"
+    (scr.decos.extract base.decos.size scr.decos.size ==
+      #[.hline row col 8 .bottom s.theme.editor.fg,
+        .hline row (col + 4) 4 .bottom s.theme.editor.fg (thick := true)])
+    s!"{reprStr (scr.decos.extract base.decos.size scr.decos.size)}"
+  check "compose: the caret at the end of the selected part"
+    (scr.cursor == some (row, col + 8)) s!"{scr.cursor}"
+  check "compose: the document does not change" (s.cur.buf.lines == s0.cur.buf.lines) ""
+  check "compose: no part selected gives no thick underline, and the caret after the text"
+    (let s1 := withComposition { text := "ab", start := 2 }
+     let f := Composition.apply s1 l (render s1 s1.cols s1.rows)
+     f.cursor == some (row, col + 2) &&
+       f.decos.extract base.decos.size f.decos.size == #[.hline row col 2 .bottom s.theme.editor.fg])
+    ""
+  check "compose: not shown when the side bar has the focus"
+    (let s1 := { s with focus := .sidebar }
+     (Composition.apply s1 l (render s1 s1.cols s1.rows)).decos.size ==
+       (render s1 s1.cols s1.rows).decos.size) ""
+  -- the row cut at the right edge of the text area: 10 cells, the area to cell 8
+  let small := (Screen.blank 10 1).putStr 0 0 "abcdefghij"
+  let cut := Composition.splice small 0 2 8 { text := "XY" } .default
+  check "compose: cells past the right edge of the text area are not shown, the rest stays"
+    (rowText cut 0 == "abXYcdefij") s!"{rowText cut 0}"
+  let wide := Composition.splice small 0 6 8 { text := "かな" } .default
+  check "compose: a wide glyph cut at the edge is a blank"
+    (rowText wide 0 == "abcdefかij") s!"{rowText wide 0}"
+  let wide2 := Composition.splice ((Screen.blank 10 1).putStr 0 0 "abcdefかij") 0 1 8
+    { text := "X" } .default
+  check "compose: a wide glyph of the line moved past the edge is a blank"
+    (rowText wide2 0 == "aXbcdef ij" && !((wide2.cells.getD 0 #[]).getD 7 {}).cont)
+    s!"{rowText wide2 0}"
+  -- the candidate window: on the caret's row, from the selected part to the caret
+  let f := Draw.frame s
+  let g := s.pxGeom.get!
+  match Composition.rect? s l f, f.cursorPt with
+  | some (x, y, w, h), some (cx, cy) =>
+    check "compose: the candidate window under the selected part, on the caret's row"
+      (y == cy && x + w == cx && w == 4 * g.cellW / 100 && h == g.cellH / 100)
+      s!"{x} {y} {w} {h} caret {cx} {cy}"
+  | r, p => check "compose: the frame has a caret and a rectangle" false s!"{r} {p}"
+  let f0 := Draw.frame s0
+  check "compose: without a composition, the rectangle is the caret's cell"
+    (match Composition.rect? s0 l f0, f0.cursorPt with
+      | some (x, y, w, _), some (cx, cy) => x == cx && y == cy && w == g.cellW / 100
+      | _, _ => false) ""
+  check "compose: the underlines are chrome ops of the composed frame"
+    (f.chrome.size > f0.chrome.size) s!"{f.chrome.size} {f0.chrome.size}"
+
+/-- Checks of the reducer and of the script step. -/
+def events (check : Check) : IO Unit := do
+  let s0 := withComposition {}
+  let c : Composition := { text := "x", start := 1 }
+  let (s1, _) := s0.update (.compose c)
+  check "compose: the reducer keeps the composition, and the document does not change"
+    (s1.composition == c && s1.cur.buf.lines == s0.cur.buf.lines) ""
+  check "compose: the script step"
+    (match Script.parse "compose 2 2 かなカナ\ncompose 0 0\n" with
+      | .ok #[.input #[.compose a], .input #[.compose b]] =>
+        a == { text := "かなカナ", start := 2, len := 2 } && b == {}
+      | _ => false) ""
+
+/-- The checks of the module. -/
+def run (check : Check) : IO Unit := do
+  decoder check
+  frames check
+  events check
+
+end InlineCompose

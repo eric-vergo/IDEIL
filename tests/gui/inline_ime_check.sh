@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The input method's composition through the GUI's own window, checked on a hidden instance
+# (IDEIL_GUI_BACKGROUND=1 through scripts/gui-drive.sh: never active, off-screen; no lock). The `mark`,
+# `commit`, `unmark` and `keych` lines of IDEIL_GUI_INJECT (c/ideil_gui_inject2.m) make the calls an input
+# method makes on the native view (NSTextInputClient) and post keys into the app's queue, so the marked
+# text reaches Lean as the view's messages (c/ideil_native_mark.m, IdeilGui.Compose). On
+# tests/fixtures/ok.lean, with the caret at 1:1:
+#   1. marked text shows inline at the caret (the line moved right), the document is unchanged, and the
+#      candidate window's rectangle that the view gives macOS is the one Lean computed, on the caret's row,
+#      ending at the caret (the selected part);
+#   2. a commit puts the text into the line once;
+#   3. Escape while text is marked ends the composition, and the line is unchanged;
+#   4. with the find widget open, Escape while text is marked does not close it (the input method took the
+#      key), and the next Escape closes it;
+#   5. unmarkText commits the marked text.
+# A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
+#   bash tests/gui/inline_ime_check.sh
+# Exit status: 0 when every step held, 1 otherwise.
+# Shell, not Lean: it launches the built app through gui-drive.sh and appends to its inject file from
+# outside, as tests/gui/native_keys_check.sh does.
+set -u
+root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
+tmp="$(mktemp -d /tmp/ideil-inline-ime.XXXXXX)"; trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/work"; inj="$tmp/work/inject.txt"; : >"$inj"
+line1='theorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by'
+cat >"$tmp/steps.txt" <<STEPS
+wait 2500
+key C-Home
+expect cursor = 1:1
+expect 8000 composition = かなカナ|2|2
+expect screen ~ かなカナ$line1
+expect line = $line1
+probe cursorpt
+probe imerect
+wait 1500
+expect 8000 composition = ||0|0
+expect line = かな$line1
+expect cursor = 1:3
+expect 8000 composition = x|1|0
+expect 8000 composition = ||0|0
+wait 500
+expect line = かな$line1
+key C-f
+expect find !~ closed
+expect 8000 composition = y|1|0
+expect 8000 composition = ||0|0
+wait 800
+expect find !~ closed
+expect 8000 find = closed
+expect 8000 composition = ab|2|0
+expect 8000 line ~ ab
+expect composition = ||0|0
+key C-s
+wait 300
+quit
+STEPS
+# after_ok <text>: wait (at most 30 s) until the script's log says `expect ok: <text>`.
+after_ok() { after_log "expect ok: $1"; }
+# after_log <text>: wait (at most 30 s) until a line of the script's log starts with <text>.
+after_log() { for _ in $(seq 1 300); do grep -aq "^$1" "$tmp/work/gui.log" 2>/dev/null && return; sleep 0.1; done; }
+add() { printf '%s\n' "$@" >>"$inj"; }
+( after_ok 'cursor = 1:1'; add 'mark 2 2 かなカナ'; after_log 'probe imerect'; add rect
+  after_log 'inject ime 4'; sleep 0.3; add 'commit かな'
+  after_ok 'cursor = 1:3'; add 'mark 1 0 x'; after_ok 'composition = x|1|0'; add 'keych 53 1b'
+  after_ok 'find !~ closed'; add 'mark 1 0 y'; after_ok 'composition = y|1|0'; add 'keych 53 1b'
+  sleep 2.5; add 'keych 53 1b'; after_ok 'find = closed'; add 'mark 2 0 ab'
+  after_ok 'composition = ab|2|0'; add unmark ) &
+out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_WORK="$tmp/work" \
+  GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
+st=$?; wait
+log="$tmp/work/gui.log"
+grep -a '^inject ime\|^probe ' "$log" 2>/dev/null | sed 's/^/  /'
+# the rectangle the view gives macOS is Lean's, on the caret's row, its right edge at the caret
+lean="$(sed -n 's/^probe imerect	//p' "$log" | head -1)"; cur="$(sed -n 's/^probe cursorpt	//p' "$log" | head -1)"
+view="$(sed -n 's/^inject ime 4 rect \([0-9-]* [0-9-]* [0-9-]* [0-9-]*\) marked 1$/\1/p' "$log" | head -1)"
+rect_ok="$(python3 -I -c '
+import sys
+l, v, c = (list(map(int, a.split())) if a and a != "none" else None for a in sys.argv[1:4])
+ok = l and v and c and all(abs(a - b) <= 1 for a, b in zip(l, v)) and l[1] == c[1] and abs(l[0] + l[2] - c[0]) <= 1 and l[2] > 1
+print("ok" if ok else "bad")' "$lean" "$view" "$cur")"
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ]; then
+  echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark; candidate rectangle $view at the caret $cur)"
+else echo "$out" | tail -5; echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur')"; exit 1; fi
