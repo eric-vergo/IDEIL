@@ -2,7 +2,7 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Metal backend of c/ideil_r.h: the device, the native view's CAMetalLayer, the window's size, its
  * frame and its present. The window is drawn into a texture of the view's pixel size (BGRA8, not sRGB, so
- * blending is on the encoded values, as on raylib's GL surface); `ideil_r_present` copies it into the
+ * blending is on the encoded values, as c/ideil_r.h states); `ideil_r_present` copies it into the
  * layer's next drawable and presents that, so a readback of the window and the live layer's copy read a
  * frame that stays, and a window that is not visible (the hidden test window) takes no drawable at all.
  * The layer has no colour space (untagged: the window server shows its values as the display's own,

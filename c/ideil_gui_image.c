@@ -17,7 +17,7 @@
 static IdeilRImage load_regular(const char *path) {
   IdeilRImage im = {0}; struct stat st; int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
   if (fd < 0) return im; unsigned char *b = NULL; ssize_t n = 0, r = 0;
-  const char *ext = strrchr(path, '.'); if (ext == path) ext = NULL;  /* from the last dot, raylib's GetFileExtension */
+  const char *ext = strrchr(path, '.'); if (ext == path) ext = NULL;  /* from the last dot */
   if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size <= 67108864 && (b = malloc(st.st_size + 1)))
     while (n <= st.st_size && (r = read(fd, b + n, st.st_size + 1 - n)) > 0) n += r;
   close(fd);

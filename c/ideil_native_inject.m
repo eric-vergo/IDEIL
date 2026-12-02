@@ -5,7 +5,7 @@
  * AppKit to the view as the window server's would; nothing leaves the process and the app is never
  * activated. Refused (0) unless the window is the hidden one (never on a screen): a window on the
  * screen takes no posted input. Points are content points from the top-left; mods are
- * GLFW's bits (1 Shift, 2 Control, 4 Option, 8 Command). The lines:
+ * the key words' bits (1 Shift, 2 Control, 4 Option, 8 Command). The lines:
  *   key <code> <mods> <rep> [<text>] a key press (rep 1: a repeat) of macOS key code `code`, with `text`
  *   keyup <code> <mods>              its release
  *   flags <code> <mods>              a modifier key: the flags are now `mods`
@@ -23,7 +23,7 @@
 #include <string.h>
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-static NSEventModifierFlags flags(int m) {  /* GLFW's bits -> AppKit's flags */
+static NSEventModifierFlags flags(int m) {  /* the key words' bits -> AppKit's flags */
   return (m & 1 ? NSEventModifierFlagShift : 0) | (m & 2 ? NSEventModifierFlagControl : 0) |
     (m & 4 ? NSEventModifierFlagOption : 0) | (m & 8 ? NSEventModifierFlagCommand : 0); }
 static double now(void) { return NSProcessInfo.processInfo.systemUptime; }  /* an event's timestamp */

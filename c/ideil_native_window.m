@@ -2,14 +2,14 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native window: an NSWindow with the native view (c/ideil_native_view.m) as its content, resizable,
  * with a minimum size and a title, and its delegate. The close button asks, it does not close
- * (windowShouldClose: notes it for Lean, as GLFW's WindowShouldClose); the key window's changes are the
+ * (windowShouldClose: notes it for Lean); the key window's changes are the
  * focus (a lost focus also forgets the modifier keys held); a live resize is noted between its start and
  * end, and each size the view takes calls the resized hook. A hidden window (the test programs') is opened
  * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app an
  * accessory that never activates, parks every window transparent, click-through and off every screen, and
  * gives the app a private pasteboard; here the window is only marked hidden, which is what lets test
  * input reach it (c/ideil_native_inject.m). The event poll takes every event in the queue and dispatches
- * it, as GLFW's poll does. Closing forgets the window's state and the view's queued input. Main thread.
+ * it. Closing forgets the window's state and the view's queued input. Main thread.
  * Objective-C (ARC): NSWindow and NSApplication are AppKit API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -64,7 +64,7 @@ void ideil_native_state(uint32_t o[8]) {
   o[5] = g_live; o[6] = (uint32_t)g_resizes; o[7] = g_win.screen != nil; g_close = 0;
 }
 /* The content to w x h points, the top-left corner kept; with `keep_min` the minimum size still holds
- * (without it, as GLFW's glfwSetWindowSize: AppKit's minimum binds only the user's resize). */
+ * (without it, AppKit's minimum binds only the user's resize). */
 void ideil_native_resize(int w, int h, int keep_min) {
   if (!g_win) return;
   NSRect c = [g_win contentRectForFrameRect:g_win.frame]; NSSize m = keep_min ? g_win.contentMinSize : NSZeroSize;

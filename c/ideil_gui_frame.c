@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's frame, whichever window and backend draw it (c/ideil_gui.c on raylib, c/ideil_gui_nwin.m
- * on the native view and Metal): the cell sizes and font at the start, the cell canvas at each frame's
+ * The GUI's frame on the native window (c/ideil_gui_nwin.m), drawn through c/ideil_r.h: the cell sizes
+ * and font at the start, the cell canvas at each frame's
  * start, the composition onto the window, the frame's end, the DPI scale, and every texture unloaded at
  * the close. The canvas and the cells are in render (device) pixels; the window's coordinates are
  * points. Every call runs on the main thread via MAIN (c/ideil_gui_main.c). C: c/ideil_r.h is C. */
@@ -47,7 +47,7 @@ void ideil_gui_compose(void) {
     if (ideil_r_readback(NULL, &im)) ideil_gui_shot_keep(&im, 0);
     g_shot = 0; }
 }
-/* Compose, swap and wait to the display's pace (EndDrawing's steps less the event poll, stamped:
+/* Compose, present and wait to the display's pace (stamped:
  * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */
 LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
   MAIN(ideil_gui_compose(); ideil_gui_end_frame(););

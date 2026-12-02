@@ -3,7 +3,7 @@
  * A test hook, the 2x offscreen frame: with IDEIL_GUI_SCALE=2, on a 1x or a 2x window, the canvas is made at 2
  * pixels per point and the frame is composed into a 2x target (c/ideil_r.h, scale 2), then drawn onto the
  * window at half size; shots read that target, so scripted runs give a Retina display's image on any display.
- * Otherwise nothing changes. Main thread. C: the frame's other steps are C (c/ideil_gui.c). */
+ * Otherwise nothing changes. Main thread. C: the frame's other steps are C (c/ideil_gui_frame.c). */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <string.h>

@@ -59,7 +59,7 @@ static void *follow(void *arg) {  /* the follower thread: new complete lines of 
   }
   return NULL;
 }
-/* After InitWindow: start following $IDEIL_GUI_INJECT (no-op without it). */
+/* After the window opened: start following $IDEIL_GUI_INJECT (no-op without it). */
 void ideil_gui_inject_start(void) {
   const char *p = getenv("IDEIL_GUI_INJECT");
   if (!p || !p[0]) return;

@@ -1,9 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native view's keys and text. A key press or repeat goes to the queue by its macOS key code (the map
- * from Lean turns it into GLFW's), then to AppKit's text input (interpretKeyEvents:), as in GLFW's view. A
+ * from Lean turns it into the key number, IdeilGui.NativeKeys), then to AppKit's text input
+ * (interpretKeyEvents:). A
  * release gives no word (the editor reads presses only), only an arrival stamp; a modifier key gives a press
- * when it goes down (its flag on, that key not held: GLFW's rule), and the keys held are forgotten when the
+ * when it goes down (its flag on, that key not held), and the keys held are forgotten when the
  * window loses the focus, so the first press after Cmd-Tab away and back is not lost. Text comes through NSTextInputClient: committed text (insertText:replacementRange:)
  * goes to the queue as code points, so a dead key and the key after it, or an Option sequence, give the
  * character the input source composed. Marked text (an input method's text being composed) is kept, so the
@@ -23,7 +24,7 @@ static unsigned g_held;  /* the modifier keys held: bit k for macOS key code 54 
   [self interpretKeyEvents:@[e]];
 }
 - (void)keyUp:(NSEvent *)e { ideil_native_note(e.timestamp, 0, ideil_native_mods(e.modifierFlags)); }  /* a release: stamped only */
-/* A modifier key, as GLFW's view decides it: a press when its flag is on and that key was not held (so a
+/* A modifier key: a press when its flag is on and that key was not held (so a
  * right Shift goes down while the left is held), a release otherwise. */
 - (void)flagsChanged:(NSEvent *)e {
   static const NSEventModifierFlags of[10] = {NSEventModifierFlagCommand, NSEventModifierFlagCommand,

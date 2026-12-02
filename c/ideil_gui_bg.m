@@ -44,7 +44,7 @@ static void order(id self, SEL c, NSWindowOrderingMode m, NSInteger rel) {
   g_order(self, c, m, rel);
 }
 static BOOL (*g_policy)(id, SEL, NSApplicationActivationPolicy);
-/* -[NSApplication setActivationPolicy:]: always Accessory (GLFW and the app ask for Regular). */
+/* -[NSApplication setActivationPolicy:]: always Accessory (the app asks for Regular). */
 static BOOL policy(id self, SEL c, NSApplicationActivationPolicy p) {
   return g_policy(self, c, NSApplicationActivationPolicyAccessory);
 }

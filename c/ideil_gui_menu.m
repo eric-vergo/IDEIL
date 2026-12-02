@@ -4,10 +4,10 @@
  * "menu\ttitle\tkeyspec\tid" (keyspec: a modifier character, '0' + 1 Cmd 2 Shift 4 Option 8 Control,
  * then the key; id: a number the item queues, or a native selector such as "hide:" with a nil target).
  * Menus other than the App and Window menus claim no key equivalent, so their keys reach the editor
- * through GLFW; AppKit still fires items on their equivalents, so those are marked (bit 16) and Lean
+ * through the native view; AppKit still fires items on their equivalents, so those are marked (bit 16) and Lean
  * turns them back into the key. With a panel or a web window key, items are ignored but Cmd-W closes it
  * (and Cmd-Q quits from a web window); a focused page gets its edit keys first. Items fire inside
- * glfwPollEvents on the main thread into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under
+ * the window's event poll on the main thread into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under
  * g_mu). What the menus contain and what each item does is Lean. Objective-C (ARC): NSMenu, target/action
  * and activation are AppKit. */
 #ifdef __APPLE__

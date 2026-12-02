@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a Dock or
- * Finder drop, Open With). After launch GLFW's application delegate has no application:openFiles:, so AppKit
+ * Finder drop, Open With). After launch the app has no delegate with application:openFiles:, so AppKit
  * would hand the event to NSDocumentController, whose error alert would run modally inside a main-thread job
  * and block the Lean thread; the first poll installs our own kAEOpenDocuments handler, which only queues the
  * paths. Objective-C (ARC): NSOpenPanel and the Apple Event manager are AppKit API on the main thread. */
@@ -54,7 +54,7 @@ static NSMutableArray<NSString *> *g_docs;  /* guarded by @synchronized (g_docs)
 /* The documents received since the last call (the first call installs the handler); any thread. */
 LEAN_EXPORT lean_obj_res ideil_gui_open_poll(lean_obj_arg w) {
   static IdeilDocs *target;
-  if (!target) {  /* the first frame's poll: GLFW has finished launching NSApp */
+  if (!target) {  /* the first frame's poll: NSApp has finished launching */
     g_docs = [NSMutableArray array];
     ideil_gui_on_main(^{
       target = [IdeilDocs new];
