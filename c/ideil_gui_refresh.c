@@ -20,9 +20,9 @@ void ideil_gui_link_resume(void); void ideil_gui_pace_between(void);  /* link.m;
 static _Atomic uint64_t g_tick, g_up, g_period, g_seen;  /* the last tick (trace, uptime ns), its period; a wait's end */
 static _Atomic unsigned g_ticks, g_waited;  /* the ticks so far; their count when a frame last waited */
 static _Atomic int g_stopped = 1, g_closing;  /* the link is stopped; the window is closing */
-static unsigned g_pause = 2, g_window = 4, g_cap = 1500;  /* set from Lean before the link starts */
+static unsigned g_pause, g_window, g_cap;  /* Lean's (ideil_gui_link_rules), set before the link starts */
 static uint64_t now_ns(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
-/* The pace's kqueue (made on the main thread before the link starts): the timer and the link's ticks. */
+/* The pace's kqueue (made by ideil_gui_link_rules before the link starts): the timer and the link's ticks. */
 static int pace_kq(void) {
   static int kq = -2; if (kq != -2) return kq;
   kq = kqueue(); struct kevent ev; EV_SET(&ev, 2, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, NULL);
