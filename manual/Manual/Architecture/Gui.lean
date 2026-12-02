@@ -549,12 +549,13 @@ Code is the reference for what the editor shows. The design note is
 
   A key gives its key word before the input method gets the key. If text was marked and the input
   method takes the key (no command comes back), the view adds the word with bits 31 and 30. Then
-  Lean removes the key word before it ({name}`IdeilGui.Compose.withdraw`), so the key does not go
-  to the key map. Alt-` keeps its key word, because it is the terminal toggle, and on a US layout
-  also the grave dead key. Escape that comes back as `cancelOperation:` while text is marked ends
-  the composition. `unmarkText` commits the marked text, as `NSTextView` does. While the input
-  method has a key, the view holds the words that the input method sends. Then it puts the word with
-  bits 31 and 30 immediately after the key word, and the held words after that word.
+  Lean removes the key word before it ({name}`IdeilGui.Compose.withdraw`), so the key does not go to
+  the key map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
+  and on a US layout also the grave dead key. Escape that comes back as `cancelOperation:` while
+  text is marked ends the composition. `unmarkText` commits the marked text, as `NSTextView` does.
+  While the input method has a key, the view holds the words that the input method sends. Then it
+  puts the word with bits 31 and 30 immediately after the key word, and the held words after that
+  word.
 
 : The end of a composition with its text
 
@@ -587,8 +588,9 @@ Code is the reference for what the editor shows. The design note is
   {name}`Ideil.UI.State.composition` and changes nothing else. The theorems
   `IdeilProofs.Gui.Compose.decode_marked`, `IdeilProofs.Gui.Compose.decode_taken` and
   `IdeilProofs.Gui.Compose.decode_replace` are about this function: a composition gives its event,
-  with the selected part cut to the text; a key word that the input method took gives nothing, but
-  Alt-` stays; a replacement gives its Backspace keys, then the events of the character.
+  with the selected part cut to the text; a replacement gives its Backspace keys, then the events of
+  the character; and a key word that the input method took gives nothing, but the key word of Alt
+  with the grave accent key stays.
 
 : The frame
 
