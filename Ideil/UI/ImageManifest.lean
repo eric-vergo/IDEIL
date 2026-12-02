@@ -3,20 +3,24 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ImageSource
+import Std.Data.HashMap
 import Std.Data.HashSet
 
 /-!
 # The manifest next to a generated image
 
 Pure. The site build of PILean writes `manifest.json` next to its figures (the trust document of
-PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-manifest-2","files":[
-... ]}` (or `pilean-manifest-1`, its earlier format, see `formatNames`). Its `files` are objects
-with these keys:
+PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-manifest-4","files":[
+... ]}` (or one of the earlier formats of `formatNames`). Its `files` are objects with these keys:
 
 * `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`, `decl`, `file`, `line`, `column`
   and `version`;
 * as an option, `repo`, `commit`, `standing` and `theorems` (`proves` in the earlier releases of
-  PILean). These give the standing of the figure (`ImageSource.standingOf?`).
+  PILean). These give the standing of the figure (`ImageSource.standingOf?`);
+* as an option, the color pairs `darkColours` and `darkOpacities`: arrays of pairs of strings
+  (`pairsOk`), which IDEiL does not use;
+* for a file of a motion, its record: `kind`, `keys`, `cycle`, `captions`, `checks`, `errorsLeft`,
+  `narrow` and, as an option, `stills` (`motionOf`).
 
 `parse` reads that text as untrusted input, as the own `pilean-verify` of PILean does. It is a
 small JSON reader with these limits:
@@ -28,8 +32,15 @@ small JSON reader with these limits:
 * nothing after the value.
 
 Then `parse` checks each entry (a safe relative path, a known format, hashes of 64 lower-case
-hexadecimal digits). It also checks that no path is listed two times. IDEiL refuses a manifest that
-breaks any of these as a whole.
+hexadecimal digits). It also checks that no path is listed two times. In `currentFormat` it also
+does these checks, as the reader of PILean does:
+
+* each key of an entry is one of `entryKeys`;
+* the record of a motion is complete and well formed (`motionOf`);
+* the files of one declaration all record the same motion, or all record none;
+* the files of a motion list exactly its key stills (`keyStillsOk`).
+
+IDEiL refuses a manifest that breaks any of these as a whole.
 
 `ImageSource.manifestVerdict` tells what such a manifest says about one image. It compares the
 SHA-256 of the entry for its path with the hash of the bytes read. It compares the source record of
@@ -39,6 +50,7 @@ the entry, and does not compare them with the file: the hash decides.
 ## Main definitions
 
 * `Value`: the JSON values that the reader keeps.
+* `Motion`: the record of a motion in an entry.
 * `Entry`: one file of a manifest.
 * `parse`: the entries of a manifest, or why IDEiL refuses it.
 * `ImageSource.manifestVerdict`: the verdict for one image.
@@ -58,24 +70,44 @@ def maxString : Nat := 65536
 /-- The maximum number of files that a manifest can list (the `maxManifestFiles` of PILean). -/
 def maxFiles : Nat := 65536
 
-/-- The formats that a manifest can name:
+/-- The format that PILean writes (`currentFormat`). It records the standing as `linked`, with
+`theorems` as a JSON array of names. For a file that a page can put inline, it also has the color
+pairs of its theme (`darkColours` and `darkOpacities`). IDEiL does not use them. Each file of a
+motion records the motion. An entry with a key that is not in `entryKeys` is refused. -/
+def currentFormat : String := "pilean-manifest-4"
 
-* the current format of PILean. It records the standing as `linked`, with `theorems` as a JSON array
-  of names. For a file that a page can put inline, it also has the color pairs of its theme
-  (`darkColours` and `darkOpacities`). IDEiL does not read them.
-* the format before it, with `theorems` as one string of names separated by single spaces;
+/-- The formats that a manifest can name. IDEiL reads all of them, because a project can have
+figures that an earlier release of PILean wrote, and the reader of PILean reads them too:
+
+* `currentFormat`;
+* the format before it, without motions. Its other keys are ignored;
+* the format before that, with `theorems` as one string of names separated by single spaces;
 * the first format, which recorded `proved` with `proves`. -/
-def formatNames : List String := ["pilean-manifest-3", "pilean-manifest-2", "pilean-manifest-1"]
+def formatNames : List String :=
+  [currentFormat, "pilean-manifest-3", "pilean-manifest-2", "pilean-manifest-1"]
+
+/-- The formats in which `theorems` is a JSON array of names. In the other formats of
+`formatNames`, it is one string of names separated by single spaces. -/
+def arrayFormats : List String := [currentFormat, "pilean-manifest-3"]
+
+/-- The keys that an entry of a manifest in `currentFormat` can have (the `manifestKeys` of
+PILean). -/
+def entryKeys : List String :=
+  ["path", "format", "bytes", "sha256", "fingerprint", "module", "decl", "file", "line", "column",
+    "version", "repo", "commit", "darkColours", "darkOpacities", "standing", "theorems", "kind",
+    "keys", "cycle", "captions", "checks", "errorsLeft", "narrow", "stills"]
 
 /-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields in
-their order), and `true`, `false` and `null` as one value. -/
+their order), the two booleans and `null`. -/
 inductive Value where
   /-- A string. -/
   | str (s : String)
   /-- A non-negative integer of at most 15 digits. -/
   | num (n : Nat)
-  /-- `true`, `false` or `null`. -/
-  | lit
+  /-- `true` or `false`. -/
+  | bool (b : Bool)
+  /-- `null`. -/
+  | null
   /-- An array. -/
   | arr (items : Array Value)
   /-- An object: its fields in order, with no key two times. -/
@@ -219,9 +251,9 @@ private def value : Nat → M Value
         | some 0x5D => bump; return .arr items
         | _ => throw "expected ',' or ']'"
       throw "an unterminated array"
-    | some 0x74 => word "true"; return .lit
-    | some 0x66 => word "false"; return .lit
-    | some 0x6E => word "null"; return .lit
+    | some 0x74 => word "true"; return .bool true
+    | some 0x66 => word "false"; return .bool false
+    | some 0x6E => word "null"; return .null
     | some c => if 0x30 ≤ c && c ≤ 0x39 then return .num (← num) else throw "an unexpected byte"
     | none => throw "an empty value"
 
@@ -231,6 +263,29 @@ def readValue (b : ByteArray) : Except String Value := do
   let (v, i) ← ((do let v ← value maxDepth; ws; return v : M Value).run b).run 0
   if i != b.size then throw "something after the value"
   return v
+
+/-- The record of a motion in an entry of a manifest in `currentFormat` (the `MotionSummary` of
+PILean). Every file of a motion has it. IDEiL checks its form and that the files of the motion agree
+with it (`parse`), but does not show it. -/
+structure Motion where
+  /-- The number of key frames: at least one. -/
+  keys : Nat
+  /-- The length of one cycle in seconds, as written: `n`, or `n/d` in lowest terms
+  (`cycleOk`). -/
+  cycle : String
+  /-- The number of captions. -/
+  captions : Nat
+  /-- The level at which the checks of the motion were applied: `fail`, `warn` or `ignore`. -/
+  checks : String
+  /-- The number of problems that the level `fail` treats as errors and that did not stop the
+  motion: `0` at `fail`. -/
+  errorsLeft : Nat
+  /-- True if the motion has a narrow rendition (files with the suffix `-narrow`). -/
+  narrow : Bool
+  /-- The keys that are stills, when some key is not one (`stillsOk`). It is none when every key is
+  a still. -/
+  stills : Option (Array Nat) := none
+deriving Repr, BEq, Inhabited
 
 /-- One file that a manifest lists. -/
 structure Entry where
@@ -263,6 +318,9 @@ structure Entry where
   commit : Option String := none
   /-- The standing recorded for the file (`standing`, `theorems` or `proves`), if there is one. -/
   standing : Option Standing := none
+  /-- The record of the motion that the file is part of, if it is part of one (only in
+  `currentFormat`). -/
+  motion : Option Motion := none
 deriving Repr, BEq, Inhabited
 
 /-- True if `s` is 64 lower-case hexadecimal digits. -/
@@ -281,9 +339,113 @@ def safePath (p : String) : Bool :=
 def field? (fields : Array (String × Value)) (k : String) : Option Value :=
   (fields.find? (·.1 == k)).map (·.2)
 
-/-- The entry that an object describes (see the module docstring), or why there is none. -/
-def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-manifest-3") :
+/-- True if `d` is a decimal number as a cycle writes it: one to 18 digits, with no leading zero. -/
+def cycleDigits (d : String) : Bool :=
+  !d.isEmpty && d.length ≤ 18 && d.all Char.isDigit && !(d.length > 1 && d.startsWith "0")
+
+/-- True if `t` is the length of a cycle as PILean writes it, exactly: `n` (`cycleDigits`), or
+`n/d` with `n` and `d` of that form, `d` at least 2, and no common factor of `n` and `d`. So each
+length has one text only. -/
+def cycleOk (t : String) : Bool :=
+  match t.splitOn "/" with
+  | [n] => cycleDigits n
+  | [n, d] => cycleDigits n && cycleDigits d && d.toNat! ≥ 2 && Nat.gcd n.toNat! d.toNat! == 1
+  | _ => false
+
+/-- True if `ks` are the stills of a motion of `keys` keys, as PILean writes them: at least one,
+fewer than `keys`, each less than `keys`, in strictly increasing order. -/
+def stillsOk (keys : Nat) (ks : Array Nat) : Bool :=
+  !ks.isEmpty && ks.size < keys && ks.all (· < keys) &&
+    (ks.toList.zip ks.toList.tail).all fun (a, b) => a < b
+
+/-- The record of a motion in the fields `fs` of an entry in `currentFormat`, or why it is not
+well formed. It is none when the entry has none of the keys of a motion. Otherwise these must hold:
+
+* `kind` is `motion`;
+* `keys` (at least one), `captions` and `errorsLeft` are numbers;
+* `cycle` is a string that `cycleOk` accepts;
+* `checks` is `fail`, `warn` or `ignore`, and `errorsLeft` is `0` at `fail`;
+* `narrow` is a boolean;
+* `stills`, if it is there, is an array of numbers that `stillsOk` accepts. -/
+def motionOf (fs : Array (String × Value)) : Except String (Option Motion) := do
+  let f := field? fs
+  match f "kind", (f "keys", f "cycle", f "captions"), (f "checks", f "errorsLeft", f "narrow") with
+  | none, (none, none, none), (none, none, none) =>
+    if (f "stills").isSome then throw "the key stills without a motion"
+    return none
+  | some (.str "motion"), (some (.num keys), some (.str cycle), some (.num captions)),
+      (some (.str checks), some (.num errorsLeft), some (.bool narrow)) =>
+    if keys == 0 then throw "a motion without a key"
+    if !cycleOk cycle then throw "a cycle that is not n or n/d in lowest terms"
+    if !["fail", "warn", "ignore"].contains checks then throw "an unknown check level"
+    if checks == "fail" && errorsLeft != 0 then throw "an error left at the check level fail"
+    let stills ← match f "stills" with
+      | none => pure none
+      | some (.arr xs) =>
+        let ks ← xs.mapM fun | .num k => pure k | _ => throw "a still that is not a number"
+        if !stillsOk keys ks then throw "stills that are not some of the keys, in order"
+        pure (some ks)
+      | some _ => throw "the key stills must be an array"
+    return some { keys, cycle, captions, checks, errorsLeft, narrow, stills }
+  | _, _, _ => throw "the record of a motion is not complete or has a value of the wrong kind"
+
+/-- The stem and the key of the path of a key still, `X-key-k.svg` or `X-key-k.png` (`k` a decimal
+number without a leading zero; `X` can end in `-narrow`). It is none for another path. -/
+def keyStillOf? (path : String) : Option (String × Nat) := do
+  let base ← if path.endsWith ".svg" || path.endsWith ".png" then
+      some (path.dropEnd 4).toString else none
+  let parts := base.splitOn "-key-"
+  let k ← parts.getLast?
+  if parts.length < 2 || k.isEmpty || !k.all Char.isDigit || (k.length > 1 && k.startsWith "0")
+    then none
+  return ("-key-".intercalate parts.dropLast, ← k.toNat?)
+
+/-- True if the entries `es` of one declaration, whose files record the motion `mo`, list the files
+of `mo` as PILean writes them (its `motionKeyProblem?`):
+
+* the key stills of one stem `X`: the SVG and the PNG of each key from `0` to `keys - 1`, or of each
+  key in `stills`, and no other key still;
+* the animated SVG `X.svg`;
+* exactly when `narrow` is true, the same files for the stem `X-narrow`.
+
+The work is linear in the number of entries, also for a large `keys`. -/
+def keyStillsOk (mo : Motion) (es : Array Entry) : Bool := Id.run do
+  let stills := es.filterMap fun e => (keyStillOf? e.path).map fun (s, k) => (s, k, e.format)
+  let stems := (stills.foldl (fun (h : Std.HashSet String) x => h.insert x.1) {}).toList
+  let mains := stems.filter (!·.endsWith "-narrow")
+  let narrows := stems.filter (·.endsWith "-narrow")
+  let some main := mains.head? | return false
+  if mains.length != 1 then return false
+  if narrows != (if mo.narrow then [main ++ "-narrow"] else []) then return false
+  let paths := es.foldl (fun (h : Std.HashSet String) e => h.insert e.path) {}
+  if !stems.all fun stem => paths.contains (stem ++ ".svg") then return false
+  let count := match mo.stills with | some ks => ks.size | none => mo.keys
+  stems.all fun stem =>
+    let have_ := stills.filter (·.1 == stem)
+    -- the files of a stem are those of distinct paths; with as many as wanted, each wanted file
+    -- there means no other one is
+    have_.size == 2 * count &&
+      let got := have_.foldl (fun (h : Std.HashSet (Nat × String)) (_, k, f) => h.insert (k, f)) {}
+      let keys := match mo.stills with | some ks => ks.toList | none => List.range mo.keys
+      keys.all fun k => got.contains (k, "svg") && got.contains (k, "png")
+
+/-- True if the value `v` of the key `darkColours` or `darkOpacities` is an array of pairs of
+strings, as PILean's reader requires in every format. -/
+def pairsOk (v : Value) : Bool :=
+  match v with
+  | .arr xs => xs.all fun | .arr #[.str _, .str _] => true | _ => false
+  | _ => false
+
+/-- The entry that an object describes in the manifest format `format` (see the module docstring),
+or why there is none. -/
+def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFormat) :
     Except String Entry := do
+  if format == currentFormat then
+    if let some (k, _) := fs.find? (!entryKeys.contains ·.1) then
+      throw s!"the key {k} is not one of this format"
+  for k in ["darkColours", "darkOpacities"] do
+    if let some v := field? fs k then
+      if !pairsOk v then throw s!"the key {k} must be an array of pairs of strings"
   let str (k : String) : Except String String := match field? fs k with
     | some (.str s) => pure s
     | _ => throw s!"the key {k} must be a string"
@@ -304,7 +466,7 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-ma
       -- the theorems: a JSON array of strings in the current format (taken into the record's
       -- list form, which reads back exactly), one string of names separated by single spaces in
       -- the earlier ones (under `proves` in the first)
-      let current := format == "pilean-manifest-3"
+      let current := arrayFormats.contains format
       let theorems ← if current then
           match field? fs "theorems" with
           | none => pure none
@@ -318,7 +480,8 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-ma
       match ImageSource.standingOf? (← opt "standing") theorems (← opt "proves")
           (oldForm := !current) with
       | some st => pure st
-      | none => throw "a standing that is not well formed" }
+      | none => throw "a standing that is not well formed",
+    motion := ← if format == currentFormat then motionOf fs else pure none }
   if !safePath e.path then throw "a path that is not a safe relative path"
   if !["svg", "png", "apng", "gif", "pdf"].contains e.format then throw "an unknown format"
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"
@@ -326,7 +489,9 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-ma
 
 /-- The entries of a manifest. Its text must be one JSON object with a `format` of `formatNames` and
 a `files` array. That array has at most `maxFiles` objects that `Entry.ofFields` accepts, with no
-path two times. IDEiL refuses all other text as a whole, with the reason. -/
+path two times. In `currentFormat`, the files of one declaration (its module and name) all record
+the same motion or none, and the files of a motion are those that `keyStillsOk` asks for. IDEiL
+refuses all other text as a whole, with the reason. -/
 def parse (b : ByteArray) : Except String (Array Entry) := do
   let .obj top ← readValue b | throw "the manifest is not an object"
   let format ← match field? top "format" with
@@ -337,12 +502,21 @@ def parse (b : ByteArray) : Except String (Array Entry) := do
   if files.size > maxFiles then throw "the manifest lists too many files"
   let mut out : Array Entry := #[]
   let mut seen : Std.HashSet String := {}
+  let mut decls : Std.HashMap (String × String) (Array Entry) := {}
   for f in files do
     let .obj fs := f | throw "a file that is not an object"
     let e ← Entry.ofFields fs format
     if seen.contains e.path then throw s!"the path {e.path} is listed twice"
     seen := seen.insert e.path
     out := out.push e
+    decls := decls.alter (e.module, e.decl) fun es => some ((es.getD #[]).push e)
+  for (_, es) in decls.toList do
+    let some first := es[0]? | continue
+    if !es.all (·.motion == first.motion) then
+      throw s!"the files of {first.decl} do not all record the same motion"
+    if let some mo := first.motion then
+      if !keyStillsOk mo es then
+        throw s!"the files of {first.decl} are not the key stills of its motion"
   return out
 
 /-- True if the source record of the entry is the one read from the image. This is true when these

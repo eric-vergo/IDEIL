@@ -402,7 +402,9 @@ reads that record from the first bytes of the file. The read is bounded: PNG `iT
 the image data with their CRCs, a GIF comment, an SVG element.
 {name Ideil.UI.ImageSource.manifestVerdict}`ImageSource.manifestVerdict` decides what a
 `manifest.json` next to the file says, over the bounded JSON reader of
-{api}`Ideil.UI.ImageManifest`. It gets the SHA-256 of the bytes that the `readImage` of the shell
+{api}`Ideil.UI.ImageManifest`. That reader reads all the formats of the manifest that PILean
+writes. In the current format, it also does the checks of the files of each motion that the reader
+of PILean does. `manifestVerdict` gets the SHA-256 of the bytes that the `readImage` of the shell
 read one time. The `imageVerdict` of the shell looks only in folders of the real path of the image,
 up to the real top of the workspace.
 

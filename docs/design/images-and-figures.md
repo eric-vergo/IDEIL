@@ -87,7 +87,7 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   `theorems` or the earlier `proves` (both at once is no record, as PILean's readers have it): in a file, PILean's
   list form `[A.b,C.«d e»]` with `%XX` for `%`, `,`, `[`, `]`, the backslash and control characters (a malformed or
   needless escape, an empty or repeated name is no record), or the older names separated by single spaces; in a
-  manifest, a JSON array of names (`pilean-manifest-3`) or the older string (`-2`, `-1`), held to the file's list
+  manifest, a JSON array of names (`pilean-manifest-4` and `-3`) or the older string (`-2`, `-1`), held to the file's list
   exactly; the row joins the names with `, `, and any other value is
   kept as text and shown quoted, "standing "V" (recorded in the file; a standing IDEiL does not know)", never as
   a claim (rejected: refusing an unknown value, which would hide the whole source row after a rename in PILean;
@@ -119,7 +119,13 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   imports no `Lean.Json`) reads it as PILean's own `pilean-verify` does: nesting, string and integer bounds, no
   repeated key, nothing after the value, every entry checked and no path twice; a malformed one is "invalid
   manifest". "Matches" needs the entry's hash and its source record to equal the bytes' own ("source differs
-  from its manifest" otherwise).
+  from its manifest" otherwise). It reads every format PILean has written (`pilean-manifest-4` back to `-1`),
+  because a project's figures can come from an earlier PILean. In the current format it is as strict as
+  PILean's reader: a key the format does not have, a malformed record of a motion (its kind, key count, exact
+  cycle, check level, stills), files of one declaration that record different motions, or a motion whose files
+  are not exactly its key stills make the manifest invalid. The motion is checked, not shown: the image tab's
+  row and its verdict do not depend on it (rejected: ignoring the motion keys, which would let a manifest that
+  PILean's own reader refuses give "matches its manifest").
 - **The lookup stays in the folder by real path.** The manifest is looked for in the folders of the image's
   real path, up to the workspace's real top when the image is in it; an image whose path is in the workspace
   but whose real path is not gets no lookup at all ("manifest not read"), trusted or not (`SECURITY.md` S-31).
