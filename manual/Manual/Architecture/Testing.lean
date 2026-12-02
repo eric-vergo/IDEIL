@@ -406,11 +406,13 @@ tag := "arch-testing-gates"
   The check is a Lean program ({file}`proofs/ProofsCheck.lean`), with a self-test on planted faults
   ({file}`tests/fixtures/proofs/`).
 
-: `abbrev-sync`, `casefold-sync`, `theme-sync`, `art-sync`
+: `abbrev-sync`, `casefold-sync`, `codicon-sync`, `theme-sync`, `art-sync`
 
-  The generated abbreviation table, the case-folding table and the VS Code theme tables are
-  generated again from their sources. They must match the committed tables. The case-folding table
-  ({file}`Ideil/Core/CaseFold.lean`) comes from the Unicode data.
+  The generated abbreviation table, the case-folding table, the codicon names and the VS Code theme
+  tables are generated again from their sources. They must match the committed tables. The
+  case-folding table ({file}`Ideil/Core/CaseFold.lean`) comes from the Unicode data of Python, which
+  must be Unicode 15.0.0: the generator refuses an interpreter with other data. The gate runs the
+  same checks in its `syncs` step.
 
   The pictures are Lean values drawn by `ideil-art` ({file}`IdeilArt/Main.lean`, with PILean).
   `ideil-art check` renders the app icon set, the mark of the Welcome page, both disk-image

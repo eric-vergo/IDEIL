@@ -68,7 +68,7 @@ PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
-par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync theme-sync art-sync
+par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync codicon-sync theme-sync art-sync
 dmg-layout menu-check-guard feature-coverage api generator"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
@@ -166,6 +166,12 @@ if [ "$selftest" = 1 ]; then
   for s in $(qa_stages); do
     case "$known" in *" $s "*) ;; *) echo "selftest: qa.sh stage $s is not named in gate.sh"; bad=1 ;; esac
   done
+  # the generator of each qa.sh sync stage runs in a step here (a stage named as run that no step
+  # runs would let a stale generated file pass the gate)
+  for g in $(grep -E '^[[:space:]]*t?stage [a-z-]+-sync ' scripts/qa.sh | grep -oE 'scripts/gen-[a-z-]+\.py' | sort -u); do
+    grep -v '^[[:space:]]*#' "$0" | grep -q "^[[:space:]]*\(step syncs.*\)\?python3 -I $g " ||
+      { echo "selftest: qa.sh runs $g in a sync stage and no gate step does"; bad=1; }
+  done
   [ "$(qa_stages | wc -l)" -ge 30 ] || { echo "selftest: qa.sh's stages were not read"; bad=1; }
   # a planted stage in a copy of qa.sh is found
   QA_SH="$logs/qa.sh"; { cat scripts/qa.sh; echo '  tstage planted-check 60 true'; } >"$QA_SH"
@@ -236,7 +242,10 @@ step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/ga
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest'
+# the generated files against their generators (the qa.sh stages *-sync, each named in STATIC_STAGES)
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
+  python3 -I scripts/gen-casefold.py --check &&
+  python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css | cmp - Ideil/UI/Codicon.lean &&
   python3 -I scripts/gen-theme-vscode.py --check --self-test && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art &&
   .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check &&
   python3 -I tests/build/dmg_layout_test.py'

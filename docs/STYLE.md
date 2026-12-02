@@ -530,4 +530,4 @@ Where the STE form would lose precision, the precise wording stays. Code blocks,
 | Unicode allow-list linter | not adopted | IDEiL's tables are Unicode data (abbreviations, box drawing, icons, terminal glyphs). |
 | Module docstring: "Main results", "Notation", "Tags" | "Main definitions", "Implementation notes", "References" (Notation when there is any) | An application has definitions, not results; search tags serve a library's users. |
 | No ticket ids | no ticket ids in comments or in test check names; a `docs/…` path in a module docstring's References may name a document whose file name carries one | A document's file name is its handle. |
-| Generated files are not a Mathlib concept | checked like any file, fixed in the generator | Their sync stages (`abbrev-sync`, `theme-sync`) compare them with the generator's output. |
+| Generated files are not a Mathlib concept | checked like any file, fixed in the generator | Their sync stages (`abbrev-sync`, `casefold-sync`, `codicon-sync`, `theme-sync`) compare them with the generator's output. |

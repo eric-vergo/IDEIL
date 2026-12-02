@@ -40,7 +40,9 @@ The app runs on macOS 26 or later on Apple silicon only. IDEiL is built with one
   `RAYLIB_PREFIX` names a raylib somewhere else.
 - For `scripts/qa.sh`: GNU `timeout` (`brew install coreutils`), and the Python modules `pexpect`
   and `pyte` for the terminal suite (`python3 -m pip install pexpect pyte`; `qa.sh --no-pty`
-  leaves that suite out). `qa.sh` names every missing tool before it runs anything.
+  leaves that suite out). `qa.sh` names every missing tool before it runs anything. The first
+  `python3` on `PATH` must have Unicode 15.0.0 data (Python 3.12): the case-folding table is
+  pinned to it, and `scripts/gen-casefold.py` refuses an interpreter with other data.
 - Optional: Node 22, only for the browser harness (`tests/harness`) and the comparison with VS Code
   (`tests/parity/vscode`).
 

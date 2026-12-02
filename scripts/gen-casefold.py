@@ -7,8 +7,10 @@
     python3 -I scripts/gen-casefold.py --check
 
 Simple case folding is the C and S statuses of CaseFolding.txt: one character to one character.
-It is derived per code point from Python's `unicodedata` data (the version is recorded in the
-generated file's docstring): the full fold `c.casefold()` when it is one character, else, for a
+It is derived per code point from Python's `unicodedata` data, which must be Unicode
+UNICODE_VERSION (the version is recorded in the generated file's docstring; an interpreter with
+other data is refused with exit status 2, so neither the table nor `--check` depends on which
+python3 runs it): the full fold `c.casefold()` when it is one character, else, for a
 character whose full fold is longer, the one-character lower case when there is one (status S,
 for example U+1E9E and U+1F88). No locale-dependent (Turkic) folding: U+0130 and U+0131 stay as
 they are. The folding is stored as runs `(first, last, stride, delta)`; the inverse (every source
@@ -22,6 +24,9 @@ and writes text, and the standard library does that without a build step.
 import os
 import sys
 import unicodedata
+
+# The Unicode version of the committed table; another interpreter's data would change the table.
+UNICODE_VERSION = "15.0.0"
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Ideil", "Core",
                    "CaseFold.lean")
@@ -285,8 +290,15 @@ end Ideil.Core.CaseFold
 
 def main(argv):
     """Command-line entry: write the Lean file to stdout, or with `--check` compare it with the
-    committed one; returns the exit status (0 ok, 1 stale, 2 usage).
+    committed one; returns the exit status (0 ok, 1 stale, 2 usage or an interpreter whose Unicode
+    data is not UNICODE_VERSION).
     """
+    if unicodedata.unidata_version != UNICODE_VERSION:
+        print("casefold-sync: %s has Unicode %s; the table is pinned to Unicode %s. Run this script "
+              "with a python3 whose unicodedata.unidata_version is %s."
+              % (sys.executable, unicodedata.unidata_version, UNICODE_VERSION, UNICODE_VERSION),
+              file=sys.stderr)
+        return 2
     if len(argv) == 2 and argv[1] == "--check":
         want = generate()
         try:
