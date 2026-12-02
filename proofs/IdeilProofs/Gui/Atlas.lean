@@ -78,7 +78,6 @@ theorem place_inside {s s' : Shelf} {w h : Nat} {r : Rect} (hp : s.place w h = s
   · exact ⟨hx, hy⟩
   · exact ⟨by dsimp only; omega, hy⟩
 
-
 /-- Placing keeps the packer's invariant and the page free of overlaps: when `Holds s rs` and the
 rectangles `rs` pairwise do not overlap, and `s.place w h = some (r, s')`, then `Holds s' (r :: rs)`
 and the rectangles `r :: rs` pairwise do not overlap. -/

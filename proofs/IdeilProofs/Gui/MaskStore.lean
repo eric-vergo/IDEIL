@@ -215,7 +215,8 @@ theorem put_size_le (st : Store) (key : String) (n : Nat) (px : Bool) (tex : UIn
 /-- The hypotheses of both theorems can be met: by the empty mask store and the empty picture
 store, and so by every store that puts reach from them. -/
 example : ({} : Store).bytes ≤ ({} : Store).maxBytes ∧
-    ({} : Store).maxOne ≤ ({} : Store).maxBytes ∧ 0 < ({} : Store).maxEntries ∧ pictures.bytes ≤ pictures.maxBytes ∧
+    ({} : Store).maxOne ≤ ({} : Store).maxBytes ∧ 0 < ({} : Store).maxEntries ∧
+    pictures.bytes ≤ pictures.maxBytes ∧
     pictures.maxOne ≤ pictures.maxBytes ∧ 0 < pictures.maxEntries := by decide
 
 end IdeilProofs.Gui.MaskStore
