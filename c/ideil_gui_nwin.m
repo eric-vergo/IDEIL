@@ -54,7 +54,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_poll_events(lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box(0));
 }
 void ideil_gui_live_attach(void (*fn)(void)) { ideil_native_set_resized(fn); }  /* after each size or scale change */
-void ideil_gui_window_resize(int w, int h) { ideil_native_resize(w, h); }  /* the content to w x h points */
+void ideil_gui_window_resize(int w, int h) { ideil_native_resize(w, h, 0); }  /* the content to w x h points, as GLFW */
 LEAN_EXPORT lean_obj_res ideil_gui_set_title(b_lean_obj_arg title, lean_obj_arg w) {  /* the window's title */
   NSString *t = @(lean_string_cstr(title));
   MAIN(win().title = t;);

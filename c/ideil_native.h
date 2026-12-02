@@ -34,7 +34,7 @@ int ideil_native_hidden(void);
 void ideil_native_pump(void);
 void ideil_native_state(uint32_t out[8]);
 void ideil_native_close(void);
-void ideil_native_resize(int w, int h);
+void ideil_native_resize(int w, int h, int keep_min);
 /* c/ideil_native_view.m: the hooks a drawing backend and the GUI set (NULL: none), the view's size, a host view. */
 void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));

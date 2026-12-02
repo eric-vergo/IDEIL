@@ -60,7 +60,7 @@ LEAN_EXPORT lean_obj_res ideil_native_set_title(b_lean_obj_arg title, lean_obj_a
 }
 /* The content to w x h points (the minimum size still holds), the top-left corner kept. */
 LEAN_EXPORT lean_obj_res ideil_native_set_size(uint32_t w, uint32_t h, lean_obj_arg world) {
-  ideil_gui_on_main(^{ ideil_native_resize((int)w, (int)h); });
+  ideil_gui_on_main(^{ ideil_native_resize((int)w, (int)h, 1); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Close the window. */

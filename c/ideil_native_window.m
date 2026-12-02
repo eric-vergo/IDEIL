@@ -63,11 +63,12 @@ void ideil_native_state(uint32_t o[8]) {
   o[0] = w; o[1] = h; o[2] = (uint32_t)(s * 100 + 0.5); o[3] = g_focused || g_win.isKeyWindow; o[4] = g_close;
   o[5] = g_live; o[6] = (uint32_t)g_resizes; o[7] = g_win.screen != nil; g_close = 0;
 }
-/* The content to w x h points (the minimum size still holds), the top-left corner kept. */
-void ideil_native_resize(int w, int h) {
+/* The content to w x h points, the top-left corner kept; with `keep_min` the minimum size still holds
+ * (without it, as GLFW's glfwSetWindowSize: AppKit's minimum binds only the user's resize). */
+void ideil_native_resize(int w, int h, int keep_min) {
   if (!g_win) return;
-  NSRect c = [g_win contentRectForFrameRect:g_win.frame];
-  NSSize s = NSMakeSize(MAX(w, g_win.contentMinSize.width), MAX(h, g_win.contentMinSize.height));
+  NSRect c = [g_win contentRectForFrameRect:g_win.frame]; NSSize m = keep_min ? g_win.contentMinSize : NSZeroSize;
+  NSSize s = NSMakeSize(MAX(w, m.width), MAX(h, m.height));
   [g_win setFrame:[g_win frameRectForContentRect:NSMakeRect(c.origin.x, NSMaxY(c) - s.height, s.width, s.height)] display:YES];
 }
 void ideil_native_queue_reset(void);  /* c/ideil_native_queue.c */
