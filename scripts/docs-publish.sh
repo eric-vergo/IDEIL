@@ -126,8 +126,8 @@ ident="$(SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)" bash scripts/identi
 chmod -R u+w "$srcdir"; rm -rf "$srcdir"
 bash scripts/identity.sh html "$wt" "$ident"
 links="$(bash scripts/identity.sh srclinks "$wt")"
-left="$(grep -rlF --include='*.html' -- '<!--ideil-identity-->development build, not stamped' "$wt" \
-  | wc -l | tr -d ' ')"
+left="$( { grep -rlF --include='*.html' -- '<!--ideil-identity-->development build, not stamped' "$wt" \
+  || true; } | wc -l | tr -d ' ')"
 if [ "$left" != 0 ]; then
   echo "docs-publish: $left pages are not stamped with the identity $ident" >&2
   exit 1
