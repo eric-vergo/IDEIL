@@ -525,7 +525,7 @@ for wv in check goals; do
   for _ in $(seq 1 1200); do
     if grep -q "$wmark" "$wlog" 2>/dev/null; then
       wgui="$(cat "$wW/gui.pid" 2>/dev/null)"  # the app's pid, recorded by gui-drive.sh
-      if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = ideil-gui ]; then
+      if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = "$IDEIL_GUI_TARGET" ]; then
         wkilled="$(wk_workers "$wgui")"; [ -n "$wkilled" ] && { kill -9 $wkilled 2>/dev/null; break; }
       fi
     fi
@@ -620,7 +620,7 @@ for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, lo
 for f in ${rewatched:-}; do echo "gui-smoke: retried hidden: $f (failed while watched, log $logs/$f.log.first; passed hidden)"; done
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
 # the scratch HOME the apps ran under (CFFIXED_USER_HOME: a product leak lands there) and the real one
-leakWeb="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/ideil-gui" "$h/Library/Caches/ideil-gui" -newer "$mkWeb" -type f 2>/dev/null; done | head -5)"
+leakWeb="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/$IDEIL_GUI_TARGET" "$h/Library/Caches/$IDEIL_GUI_TARGET" -newer "$mkWeb" -type f 2>/dev/null; done | head -5)"
 rm -f "$mkWeb"
 [ -z "$leakWeb" ] || { echo "$leakWeb"; echo "gui-smoke: FAIL (an isolated run wrote WebKit data under ~/Library)"; exit 1; }
 echo "gui-smoke: no WebKit data under ~/Library; app-flows: flow:expects/seconds$appflows"
