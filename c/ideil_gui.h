@@ -56,7 +56,7 @@ void ideil_gui_replay_px(float k);
 typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
 IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
 int ideil_gui_icon_draw(int cp, float x, float y, int size, uint32_t c, float kp);
-void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c, chrome op 9 */
+void ideil_gui_image_px(const char *path, IdeilRRect r);  /* c/ideil_gui_image.c, chrome op 9 */
 /* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
 void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, float k);  /* the sub-point ops */
