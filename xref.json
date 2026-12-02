@@ -1552,54 +1552,54 @@
      "data":
      {"title": "Vendored third-party",
       "shortTitle": null,
-      "sectionNum": "6.16.",
+      "sectionNum": "6.18.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Vendored third-party", "shortTitle": null, "number": "16"}]},
+       {"title": "Vendored third-party", "shortTitle": null, "number": "18"}]},
      "address": "/Non-Lean-Surface/Vendored-third-party/"}],
    "non-lean-test-suites-and-harness":
    [{"id": "non-lean-test-suites-and-harness",
      "data":
      {"title": "Test suites and harness",
       "shortTitle": null,
-      "sectionNum": "6.12.",
+      "sectionNum": "6.14.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test suites and harness",
         "shortTitle": null,
-        "number": "12"}]},
+        "number": "14"}]},
      "address": "/Non-Lean-Surface/Test-suites-and-harness/"}],
    "non-lean-test-only-native-code-swift":
    [{"id": "non-lean-test-only-native-code-swift",
      "data":
      {"title": "Test-only native code (Swift)",
       "shortTitle": null,
-      "sectionNum": "6.14.",
+      "sectionNum": "6.16.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Swift)",
         "shortTitle": null,
-        "number": "14"}]},
+        "number": "16"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Swift/"}],
    "non-lean-test-only-native-code-objective-c":
    [{"id": "non-lean-test-only-native-code-objective-c",
      "data":
      {"title": "Test-only native code (Objective-C)",
       "shortTitle": null,
-      "sectionNum": "6.9.",
+      "sectionNum": "6.11.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Objective-C)",
         "shortTitle": null,
-        "number": "9"}]},
+        "number": "11"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Objective-C/"}],
    "non-lean-test-only-native-code-c":
    [{"id": "non-lean-test-only-native-code-c",
@@ -1620,12 +1620,12 @@
      "data":
      {"title": "Test data",
       "shortTitle": null,
-      "sectionNum": "6.15.",
+      "sectionNum": "6.17.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Test data", "shortTitle": null, "number": "15"}]},
+       {"title": "Test data", "shortTitle": null, "number": "17"}]},
      "address": "/Non-Lean-Surface/Test-data/"}],
    "non-lean-terminal-and-system-shims-c":
    [{"id": "non-lean-terminal-and-system-shims-c",
@@ -1657,89 +1657,103 @@
      "data":
      {"title": "QA and review tools",
       "shortTitle": null,
-      "sectionNum": "6.13.",
+      "sectionNum": "6.15.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "QA and review tools", "shortTitle": null, "number": "13"}]},
+       {"title": "QA and review tools", "shortTitle": null, "number": "15"}]},
      "address": "/Non-Lean-Surface/QA-and-review-tools/"}],
    "non-lean-manual":
    [{"id": "non-lean-manual",
      "data":
      {"title": "Manual",
       "shortTitle": null,
-      "sectionNum": "6.18.",
+      "sectionNum": "6.20.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Manual", "shortTitle": null, "number": "18"}]},
+       {"title": "Manual", "shortTitle": null, "number": "20"}]},
      "address": "/Non-Lean-Surface/Manual/"}],
    "non-lean-macos-app-shell":
    [{"id": "non-lean-macos-app-shell",
      "data":
      {"title": "macOS app shell",
       "shortTitle": null,
-      "sectionNum": "6.10.",
+      "sectionNum": "6.12.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "macOS app shell", "shortTitle": null, "number": "10"}]},
+       {"title": "macOS app shell", "shortTitle": null, "number": "12"}]},
      "address": "/Non-Lean-Surface/macOS-app-shell/"}],
    "non-lean-gui-shims-objective-c-appkit-and-webkit":
    [{"id": "non-lean-gui-shims-objective-c-appkit-and-webkit",
      "data":
      {"title": "GUI shims (Objective-C, AppKit and WebKit)",
       "shortTitle": null,
-      "sectionNum": "6.8.",
+      "sectionNum": "6.10.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (Objective-C, AppKit and WebKit)",
         "shortTitle": null,
-        "number": "8"}]},
+        "number": "10"}]},
      "address": "/Non-Lean-Surface/GUI-shims-Objective-C-AppKit-and-WebKit/"}],
    "non-lean-gui-shims-c-raylib":
    [{"id": "non-lean-gui-shims-c-raylib",
      "data":
      {"title": "GUI shims (C, raylib)",
       "shortTitle": null,
-      "sectionNum": "6.4.",
+      "sectionNum": "6.6.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "4"}]},
+       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "6"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-raylib/"}],
    "non-lean-gui-shims-c-corefoundation":
    [{"id": "non-lean-gui-shims-c-corefoundation",
      "data":
      {"title": "GUI shims (C, CoreFoundation)",
       "shortTitle": null,
-      "sectionNum": "6.7.",
+      "sectionNum": "6.9.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (C, CoreFoundation)",
         "shortTitle": null,
-        "number": "7"}]},
+        "number": "9"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-CoreFoundation/"}],
    "non-lean-gui-shims-c":
    [{"id": "non-lean-gui-shims-c",
      "data":
      {"title": "GUI shims (C)",
       "shortTitle": null,
+      "sectionNum": "6.7.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI shims (C)", "shortTitle": null, "number": "7"}]},
+     "address": "/Non-Lean-Surface/GUI-shims-C/"}],
+   "non-lean-gui-drawing-interface-objective-c-metal":
+   [{"id": "non-lean-gui-drawing-interface-objective-c-metal",
+     "data":
+     {"title": "GUI drawing interface (Objective-C, Metal)",
+      "shortTitle": null,
       "sectionNum": "6.5.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "GUI shims (C)", "shortTitle": null, "number": "5"}]},
-     "address": "/Non-Lean-Surface/GUI-shims-C/"}],
+       {"title": "GUI drawing interface (Objective-C, Metal)",
+        "shortTitle": null,
+        "number": "5"}]},
+     "address": "/Non-Lean-Surface/GUI-drawing-interface-Objective-C-Metal/"}],
    "non-lean-gui-drawing-interface-c-raylib":
    [{"id": "non-lean-gui-drawing-interface-c-raylib",
      "data":
@@ -1754,55 +1768,69 @@
         "shortTitle": null,
         "number": "3"}]},
      "address": "/Non-Lean-Surface/GUI-drawing-interface-C-raylib/"}],
+   "non-lean-gui-drawing-interface-c-metal":
+   [{"id": "non-lean-gui-drawing-interface-c-metal",
+     "data":
+     {"title": "GUI drawing interface (C, Metal)",
+      "shortTitle": null,
+      "sectionNum": "6.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI drawing interface (C, Metal)",
+        "shortTitle": null,
+        "number": "4"}]},
+     "address": "/Non-Lean-Surface/GUI-drawing-interface-C-Metal/"}],
    "non-lean-generators":
    [{"id": "non-lean-generators",
      "data":
      {"title": "Generators",
       "shortTitle": null,
-      "sectionNum": "6.11.",
+      "sectionNum": "6.13.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Generators", "shortTitle": null, "number": "11"}]},
+       {"title": "Generators", "shortTitle": null, "number": "13"}]},
      "address": "/Non-Lean-Surface/Generators/"}],
    "non-lean-documentation":
    [{"id": "non-lean-documentation",
      "data":
      {"title": "Documentation",
       "shortTitle": null,
-      "sectionNum": "6.17.",
+      "sectionNum": "6.19.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Documentation", "shortTitle": null, "number": "17"}]},
+       {"title": "Documentation", "shortTitle": null, "number": "19"}]},
      "address": "/Non-Lean-Surface/Documentation/"}],
    "non-lean-configuration":
    [{"id": "non-lean-configuration",
      "data":
      {"title": "Configuration",
       "shortTitle": null,
-      "sectionNum": "6.19.",
+      "sectionNum": "6.21.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Configuration", "shortTitle": null, "number": "19"}]},
+       {"title": "Configuration", "shortTitle": null, "number": "21"}]},
      "address": "/Non-Lean-Surface/Configuration/"}],
    "non-lean-build-bundle-and-gate-scripts":
    [{"id": "non-lean-build-bundle-and-gate-scripts",
      "data":
      {"title": "Build, bundle and gate scripts",
       "shortTitle": null,
-      "sectionNum": "6.6.",
+      "sectionNum": "6.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Build, bundle and gate scripts",
         "shortTitle": null,
-        "number": "6"}]},
+        "number": "8"}]},
      "address": "/Non-Lean-Surface/Build-bundle-and-gate-scripts/"}],
    "no-settings-folder":
    [{"id": "no-settings-folder",
@@ -6180,13 +6208,28 @@
      "data":
      {"title": "Modules",
       "shortTitle": null,
+      "sectionNum": "2.25.9.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Architecture", "shortTitle": null, "number": "2"},
+       {"title": "Testing the GUI", "shortTitle": null, "number": "25"},
+       {"title": "Modules", "shortTitle": null, "number": "9"}]},
+     "address": "/Architecture/Testing-the-GUI/"}],
+   "arch-gui-testing-metal":
+   [{"id": "arch-gui-testing-metal",
+     "data":
+     {"title": "The Suites on the Metal Executable",
+      "shortTitle": null,
       "sectionNum": "2.25.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "Testing the GUI", "shortTitle": null, "number": "25"},
-       {"title": "Modules", "shortTitle": null, "number": "8"}]},
+       {"title": "The Suites on the Metal Executable",
+        "shortTitle": null,
+        "number": "8"}]},
      "address": "/Architecture/Testing-the-GUI/"}],
    "arch-gui-testing-flicker":
    [{"id": "arch-gui-testing-flicker",
@@ -7295,7 +7338,7 @@
      "data":
      {"title": "Usage",
       "shortTitle": null,
-      "sectionNum": "3.12.9.1.",
+      "sectionNum": "3.12.10.1.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
@@ -7305,12 +7348,68 @@
         "number": "12"},
        {"title": "ideil-product: the terminal editor",
         "shortTitle": "ideil-product",
-        "number": "9"},
+        "number": "10"},
        {"title": "Usage", "shortTitle": null, "number": "1"}]},
      "address":
      "/API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/"}],
    "api-ProductMain-defs":
    [{"id": "api-ProductMain-defs",
+     "data":
+     {"title": "Declarations",
+      "shortTitle": null,
+      "sectionNum": "3.12.10.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Programs and Umbrella Modules",
+        "shortTitle": "App",
+        "number": "12"},
+       {"title": "ideil-product: the terminal editor",
+        "shortTitle": "ideil-product",
+        "number": "10"},
+       {"title": "Declarations", "shortTitle": null, "number": "2"}]},
+     "address":
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/"}],
+   "api-ProductMain":
+   [{"id": "api-ProductMain",
+     "data":
+     {"title": "ideil-product: the terminal editor",
+      "shortTitle": "ideil-product",
+      "sectionNum": "3.12.10.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Programs and Umbrella Modules",
+        "shortTitle": "App",
+        "number": "12"},
+       {"title": "ideil-product: the terminal editor",
+        "shortTitle": "ideil-product",
+        "number": "10"}]},
+     "address":
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/"}],
+   "api-Main-usage":
+   [{"id": "api-Main-usage",
+     "data":
+     {"title": "Usage",
+      "shortTitle": null,
+      "sectionNum": "3.12.9.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Programs and Umbrella Modules",
+        "shortTitle": "App",
+        "number": "12"},
+       {"title": "ideil: the terminal editor (test build)",
+        "shortTitle": "ideil",
+        "number": "9"},
+       {"title": "Usage", "shortTitle": null, "number": "1"}]},
+     "address":
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
+   "api-Main-defs":
+   [{"id": "api-Main-defs",
      "data":
      {"title": "Declarations",
       "shortTitle": null,
@@ -7322,17 +7421,17 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil-product: the terminal editor",
-        "shortTitle": "ideil-product",
+       {"title": "ideil: the terminal editor (test build)",
+        "shortTitle": "ideil",
         "number": "9"},
        {"title": "Declarations", "shortTitle": null, "number": "2"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/"}],
-   "api-ProductMain":
-   [{"id": "api-ProductMain",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
+   "api-Main":
+   [{"id": "api-Main",
      "data":
-     {"title": "ideil-product: the terminal editor",
-      "shortTitle": "ideil-product",
+     {"title": "ideil: the terminal editor (test build)",
+      "shortTitle": "ideil",
       "sectionNum": "3.12.9.",
       "searchPriority": 50,
       "context":
@@ -7341,13 +7440,294 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil-product: the terminal editor",
-        "shortTitle": "ideil-product",
+       {"title": "ideil: the terminal editor (test build)",
+        "shortTitle": "ideil",
         "number": "9"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil-product___-the-terminal-editor/"}],
-   "api-Main-usage":
-   [{"id": "api-Main-usage",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
+   "api-IdeilGui.WebTest-defs":
+   [{"id": "api-IdeilGui___WebTest-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.25.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.WebTest",
+        "shortTitle": "IdeilGui.WebTest",
+        "number": "25"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___WebTest/"}],
+   "api-IdeilGui.WebTest":
+   [{"id": "api-IdeilGui___WebTest",
+     "data":
+     {"title": "IdeilGui.WebTest",
+      "shortTitle": "IdeilGui.WebTest",
+      "sectionNum": "3.11.25.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.WebTest",
+        "shortTitle": "IdeilGui.WebTest",
+        "number": "25"}]},
+     "address": "/API-Reference/Gui/IdeilGui___WebTest/"}],
+   "api-IdeilGui.WebSync-defs":
+   [{"id": "api-IdeilGui___WebSync-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.24.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.WebSync",
+        "shortTitle": "IdeilGui.WebSync",
+        "number": "24"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___WebSync/"}],
+   "api-IdeilGui.WebSync":
+   [{"id": "api-IdeilGui___WebSync",
+     "data":
+     {"title": "IdeilGui.WebSync",
+      "shortTitle": "IdeilGui.WebSync",
+      "sectionNum": "3.11.24.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.WebSync",
+        "shortTitle": "IdeilGui.WebSync",
+        "number": "24"}]},
+     "address": "/API-Reference/Gui/IdeilGui___WebSync/"}],
+   "api-IdeilGui.TexCmd-types":
+   [{"id": "api-IdeilGui___TexCmd-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.23.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.TexCmd",
+        "shortTitle": "IdeilGui.TexCmd",
+        "number": "23"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
+   "api-IdeilGui.TexCmd-defs":
+   [{"id": "api-IdeilGui___TexCmd-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.23.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.TexCmd",
+        "shortTitle": "IdeilGui.TexCmd",
+        "number": "23"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
+   "api-IdeilGui.TexCmd":
+   [{"id": "api-IdeilGui___TexCmd",
+     "data":
+     {"title": "IdeilGui.TexCmd",
+      "shortTitle": "IdeilGui.TexCmd",
+      "sectionNum": "3.11.23.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.TexCmd",
+        "shortTitle": "IdeilGui.TexCmd",
+        "number": "23"}]},
+     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
+   "api-IdeilGui.Stub-types":
+   [{"id": "api-IdeilGui___Stub-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.22.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Stub",
+        "shortTitle": "IdeilGui.Stub",
+        "number": "22"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
+   "api-IdeilGui.Stub-defs":
+   [{"id": "api-IdeilGui___Stub-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.22.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Stub",
+        "shortTitle": "IdeilGui.Stub",
+        "number": "22"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
+   "api-IdeilGui.Stub":
+   [{"id": "api-IdeilGui___Stub",
+     "data":
+     {"title": "IdeilGui.Stub",
+      "shortTitle": "IdeilGui.Stub",
+      "sectionNum": "3.11.22.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Stub",
+        "shortTitle": "IdeilGui.Stub",
+        "number": "22"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
+   "api-IdeilGui.Script-types":
+   [{"id": "api-IdeilGui___Script-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.21.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Script",
+        "shortTitle": "IdeilGui.Script",
+        "number": "21"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
+   "api-IdeilGui.Script-defs":
+   [{"id": "api-IdeilGui___Script-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.21.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Script",
+        "shortTitle": "IdeilGui.Script",
+        "number": "21"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
+   "api-IdeilGui.Script":
+   [{"id": "api-IdeilGui___Script",
+     "data":
+     {"title": "IdeilGui.Script",
+      "shortTitle": "IdeilGui.Script",
+      "sectionNum": "3.11.21.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Script",
+        "shortTitle": "IdeilGui.Script",
+        "number": "21"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
+   "api-IdeilGui.Render-types":
+   [{"id": "api-IdeilGui___Render-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.20.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Render",
+        "shortTitle": "IdeilGui.Render",
+        "number": "20"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
+   "api-IdeilGui.Render-defs":
+   [{"id": "api-IdeilGui___Render-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.20.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Render",
+        "shortTitle": "IdeilGui.Render",
+        "number": "20"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
+   "api-IdeilGui.Render":
+   [{"id": "api-IdeilGui___Render",
+     "data":
+     {"title": "IdeilGui.Render",
+      "shortTitle": "IdeilGui.Render",
+      "sectionNum": "3.11.20.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Render",
+        "shortTitle": "IdeilGui.Render",
+        "number": "20"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
+   "api-IdeilGui.Raylib-defs":
+   [{"id": "api-IdeilGui___Raylib-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.19.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Raylib",
+        "shortTitle": "IdeilGui.Raylib",
+        "number": "19"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
+   "api-IdeilGui.Raylib":
+   [{"id": "api-IdeilGui___Raylib",
+     "data":
+     {"title": "IdeilGui.Raylib",
+      "shortTitle": "IdeilGui.Raylib",
+      "sectionNum": "3.11.19.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Raylib",
+        "shortTitle": "IdeilGui.Raylib",
+        "number": "19"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
+   "api-IdeilGui.ProductMain-usage":
+   [{"id": "api-IdeilGui___ProductMain-usage",
      "data":
      {"title": "Usage",
       "shortTitle": null,
@@ -7359,14 +7739,14 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil: the terminal editor (test build)",
-        "shortTitle": "ideil",
+       {"title": "ideil-gui-product: the macOS app",
+        "shortTitle": "ideil-gui-product",
         "number": "8"},
        {"title": "Usage", "shortTitle": null, "number": "1"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
-   "api-Main-defs":
-   [{"id": "api-Main-defs",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
+   "api-IdeilGui.ProductMain-defs":
+   [{"id": "api-IdeilGui___ProductMain-defs",
      "data":
      {"title": "Declarations",
       "shortTitle": null,
@@ -7378,17 +7758,17 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil: the terminal editor (test build)",
-        "shortTitle": "ideil",
+       {"title": "ideil-gui-product: the macOS app",
+        "shortTitle": "ideil-gui-product",
         "number": "8"},
        {"title": "Declarations", "shortTitle": null, "number": "2"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
-   "api-Main":
-   [{"id": "api-Main",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
+   "api-IdeilGui.ProductMain":
+   [{"id": "api-IdeilGui___ProductMain",
      "data":
-     {"title": "ideil: the terminal editor (test build)",
-      "shortTitle": "ideil",
+     {"title": "ideil-gui-product: the macOS app",
+      "shortTitle": "ideil-gui-product",
       "sectionNum": "3.12.8.",
       "searchPriority": 50,
       "context":
@@ -7397,263 +7777,13 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil: the terminal editor (test build)",
-        "shortTitle": "ideil",
+       {"title": "ideil-gui-product: the macOS app",
+        "shortTitle": "ideil-gui-product",
         "number": "8"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil___-the-terminal-editor-_LPAR_test-build_RPAR_/"}],
-   "api-IdeilGui.WebTest-defs":
-   [{"id": "api-IdeilGui___WebTest-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.24.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.WebTest",
-        "shortTitle": "IdeilGui.WebTest",
-        "number": "24"},
-       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___WebTest/"}],
-   "api-IdeilGui.WebTest":
-   [{"id": "api-IdeilGui___WebTest",
-     "data":
-     {"title": "IdeilGui.WebTest",
-      "shortTitle": "IdeilGui.WebTest",
-      "sectionNum": "3.11.24.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.WebTest",
-        "shortTitle": "IdeilGui.WebTest",
-        "number": "24"}]},
-     "address": "/API-Reference/Gui/IdeilGui___WebTest/"}],
-   "api-IdeilGui.WebSync-defs":
-   [{"id": "api-IdeilGui___WebSync-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.23.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.WebSync",
-        "shortTitle": "IdeilGui.WebSync",
-        "number": "23"},
-       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___WebSync/"}],
-   "api-IdeilGui.WebSync":
-   [{"id": "api-IdeilGui___WebSync",
-     "data":
-     {"title": "IdeilGui.WebSync",
-      "shortTitle": "IdeilGui.WebSync",
-      "sectionNum": "3.11.23.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.WebSync",
-        "shortTitle": "IdeilGui.WebSync",
-        "number": "23"}]},
-     "address": "/API-Reference/Gui/IdeilGui___WebSync/"}],
-   "api-IdeilGui.TexCmd-types":
-   [{"id": "api-IdeilGui___TexCmd-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.22.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.TexCmd",
-        "shortTitle": "IdeilGui.TexCmd",
-        "number": "22"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "api-IdeilGui.TexCmd-defs":
-   [{"id": "api-IdeilGui___TexCmd-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.22.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.TexCmd",
-        "shortTitle": "IdeilGui.TexCmd",
-        "number": "22"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "api-IdeilGui.TexCmd":
-   [{"id": "api-IdeilGui___TexCmd",
-     "data":
-     {"title": "IdeilGui.TexCmd",
-      "shortTitle": "IdeilGui.TexCmd",
-      "sectionNum": "3.11.22.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.TexCmd",
-        "shortTitle": "IdeilGui.TexCmd",
-        "number": "22"}]},
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "api-IdeilGui.Stub-types":
-   [{"id": "api-IdeilGui___Stub-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.21.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Stub",
-        "shortTitle": "IdeilGui.Stub",
-        "number": "21"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
-   "api-IdeilGui.Stub-defs":
-   [{"id": "api-IdeilGui___Stub-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.21.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Stub",
-        "shortTitle": "IdeilGui.Stub",
-        "number": "21"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
-   "api-IdeilGui.Stub":
-   [{"id": "api-IdeilGui___Stub",
-     "data":
-     {"title": "IdeilGui.Stub",
-      "shortTitle": "IdeilGui.Stub",
-      "sectionNum": "3.11.21.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Stub",
-        "shortTitle": "IdeilGui.Stub",
-        "number": "21"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Stub/"}],
-   "api-IdeilGui.Script-types":
-   [{"id": "api-IdeilGui___Script-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.20.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Script",
-        "shortTitle": "IdeilGui.Script",
-        "number": "20"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
-   "api-IdeilGui.Script-defs":
-   [{"id": "api-IdeilGui___Script-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.20.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Script",
-        "shortTitle": "IdeilGui.Script",
-        "number": "20"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
-   "api-IdeilGui.Script":
-   [{"id": "api-IdeilGui___Script",
-     "data":
-     {"title": "IdeilGui.Script",
-      "shortTitle": "IdeilGui.Script",
-      "sectionNum": "3.11.20.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Script",
-        "shortTitle": "IdeilGui.Script",
-        "number": "20"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Script/"}],
-   "api-IdeilGui.Render-types":
-   [{"id": "api-IdeilGui___Render-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.19.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Render",
-        "shortTitle": "IdeilGui.Render",
-        "number": "19"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
-   "api-IdeilGui.Render-defs":
-   [{"id": "api-IdeilGui___Render-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.19.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Render",
-        "shortTitle": "IdeilGui.Render",
-        "number": "19"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
-   "api-IdeilGui.Render":
-   [{"id": "api-IdeilGui___Render",
-     "data":
-     {"title": "IdeilGui.Render",
-      "shortTitle": "IdeilGui.Render",
-      "sectionNum": "3.11.19.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Render",
-        "shortTitle": "IdeilGui.Render",
-        "number": "19"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Render/"}],
-   "api-IdeilGui.Raylib-defs":
-   [{"id": "api-IdeilGui___Raylib-defs",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
+   "api-IdeilGui.Probe-defs":
+   [{"id": "api-IdeilGui___Probe-defs",
      "data":
      {"title": "Definitions",
       "shortTitle": null,
@@ -7663,28 +7793,199 @@
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Raylib",
-        "shortTitle": "IdeilGui.Raylib",
+       {"title": "IdeilGui.Probe",
+        "shortTitle": "IdeilGui.Probe",
         "number": "18"},
        {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "api-IdeilGui.Raylib":
-   [{"id": "api-IdeilGui___Raylib",
+     "address": "/API-Reference/Gui/IdeilGui___Probe/"}],
+   "api-IdeilGui.Probe":
+   [{"id": "api-IdeilGui___Probe",
      "data":
-     {"title": "IdeilGui.Raylib",
-      "shortTitle": "IdeilGui.Raylib",
+     {"title": "IdeilGui.Probe",
+      "shortTitle": "IdeilGui.Probe",
       "sectionNum": "3.11.18.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Raylib",
-        "shortTitle": "IdeilGui.Raylib",
+       {"title": "IdeilGui.Probe",
+        "shortTitle": "IdeilGui.Probe",
         "number": "18"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "api-IdeilGui.ProductMain-usage":
-   [{"id": "api-IdeilGui___ProductMain-usage",
+     "address": "/API-Reference/Gui/IdeilGui___Probe/"}],
+   "api-IdeilGui.Prim-types":
+   [{"id": "api-IdeilGui___Prim-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.17.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Prim",
+        "shortTitle": "IdeilGui.Prim",
+        "number": "17"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
+   "api-IdeilGui.Prim-defs":
+   [{"id": "api-IdeilGui___Prim-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.17.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Prim",
+        "shortTitle": "IdeilGui.Prim",
+        "number": "17"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
+   "api-IdeilGui.Prim":
+   [{"id": "api-IdeilGui___Prim",
+     "data":
+     {"title": "IdeilGui.Prim",
+      "shortTitle": "IdeilGui.Prim",
+      "sectionNum": "3.11.17.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Prim",
+        "shortTitle": "IdeilGui.Prim",
+        "number": "17"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
+   "api-IdeilGui.Palette":
+   [{"id": "api-IdeilGui___Palette",
+     "data":
+     {"title": "IdeilGui.Palette",
+      "shortTitle": "IdeilGui.Palette",
+      "sectionNum": "3.11.16.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Palette",
+        "shortTitle": "IdeilGui.Palette",
+        "number": "16"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Palette/"}],
+   "api-IdeilGui.NativeView-types":
+   [{"id": "api-IdeilGui___NativeView-types",
+     "data":
+     {"title": "Types",
+      "shortTitle": null,
+      "sectionNum": "3.11.15.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.NativeView",
+        "shortTitle": "IdeilGui.NativeView",
+        "number": "15"},
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
+   "api-IdeilGui.NativeView-defs":
+   [{"id": "api-IdeilGui___NativeView-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.15.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.NativeView",
+        "shortTitle": "IdeilGui.NativeView",
+        "number": "15"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
+   "api-IdeilGui.NativeView":
+   [{"id": "api-IdeilGui___NativeView",
+     "data":
+     {"title": "IdeilGui.NativeView",
+      "shortTitle": "IdeilGui.NativeView",
+      "sectionNum": "3.11.15.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.NativeView",
+        "shortTitle": "IdeilGui.NativeView",
+        "number": "15"}]},
+     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
+   "api-IdeilGui.NativeKeys-defs":
+   [{"id": "api-IdeilGui___NativeKeys-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.14.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.NativeKeys",
+        "shortTitle": "IdeilGui.NativeKeys",
+        "number": "14"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___NativeKeys/"}],
+   "api-IdeilGui.NativeKeys":
+   [{"id": "api-IdeilGui___NativeKeys",
+     "data":
+     {"title": "IdeilGui.NativeKeys",
+      "shortTitle": "IdeilGui.NativeKeys",
+      "sectionNum": "3.11.14.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.NativeKeys",
+        "shortTitle": "IdeilGui.NativeKeys",
+        "number": "14"}]},
+     "address": "/API-Reference/Gui/IdeilGui___NativeKeys/"}],
+   "api-IdeilGui.Mouse-defs":
+   [{"id": "api-IdeilGui___Mouse-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.13.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Mouse",
+        "shortTitle": "IdeilGui.Mouse",
+        "number": "13"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Mouse/"}],
+   "api-IdeilGui.Mouse":
+   [{"id": "api-IdeilGui___Mouse",
+     "data":
+     {"title": "IdeilGui.Mouse",
+      "shortTitle": "IdeilGui.Mouse",
+      "sectionNum": "3.11.13.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Mouse",
+        "shortTitle": "IdeilGui.Mouse",
+        "number": "13"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Mouse/"}],
+   "api-IdeilGui.MetalMain-usage":
+   [{"id": "api-IdeilGui___MetalMain-usage",
      "data":
      {"title": "Usage",
       "shortTitle": null,
@@ -7696,14 +7997,14 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil-gui-product: the macOS app",
-        "shortTitle": "ideil-gui-product",
+       {"title": "ideil-gui-metal: the macOS app on Metal (test build)",
+        "shortTitle": "ideil-gui-metal",
         "number": "7"},
        {"title": "Usage", "shortTitle": null, "number": "1"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
-   "api-IdeilGui.ProductMain-defs":
-   [{"id": "api-IdeilGui___ProductMain-defs",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-metal___-the-macOS-app-on-Metal-_LPAR_test-build_RPAR_/"}],
+   "api-IdeilGui.MetalMain-defs":
+   [{"id": "api-IdeilGui___MetalMain-defs",
      "data":
      {"title": "Declarations",
       "shortTitle": null,
@@ -7715,17 +8016,17 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil-gui-product: the macOS app",
-        "shortTitle": "ideil-gui-product",
+       {"title": "ideil-gui-metal: the macOS app on Metal (test build)",
+        "shortTitle": "ideil-gui-metal",
         "number": "7"},
        {"title": "Declarations", "shortTitle": null, "number": "2"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
-   "api-IdeilGui.ProductMain":
-   [{"id": "api-IdeilGui___ProductMain",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-metal___-the-macOS-app-on-Metal-_LPAR_test-build_RPAR_/"}],
+   "api-IdeilGui.MetalMain":
+   [{"id": "api-IdeilGui___MetalMain",
      "data":
-     {"title": "ideil-gui-product: the macOS app",
-      "shortTitle": "ideil-gui-product",
+     {"title": "ideil-gui-metal: the macOS app on Metal (test build)",
+      "shortTitle": "ideil-gui-metal",
       "sectionNum": "3.12.7.",
       "searchPriority": 50,
       "context":
@@ -7734,186 +8035,15 @@
        {"title": "Programs and Umbrella Modules",
         "shortTitle": "App",
         "number": "12"},
-       {"title": "ideil-gui-product: the macOS app",
-        "shortTitle": "ideil-gui-product",
+       {"title": "ideil-gui-metal: the macOS app on Metal (test build)",
+        "shortTitle": "ideil-gui-metal",
         "number": "7"}]},
      "address":
-     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-product___-the-macOS-app/"}],
-   "api-IdeilGui.Probe-defs":
-   [{"id": "api-IdeilGui___Probe-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.17.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Probe",
-        "shortTitle": "IdeilGui.Probe",
-        "number": "17"},
-       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Probe/"}],
-   "api-IdeilGui.Probe":
-   [{"id": "api-IdeilGui___Probe",
-     "data":
-     {"title": "IdeilGui.Probe",
-      "shortTitle": "IdeilGui.Probe",
-      "sectionNum": "3.11.17.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Probe",
-        "shortTitle": "IdeilGui.Probe",
-        "number": "17"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Probe/"}],
-   "api-IdeilGui.Prim-types":
-   [{"id": "api-IdeilGui___Prim-types",
+     "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui-metal___-the-macOS-app-on-Metal-_LPAR_test-build_RPAR_/"}],
+   "api-IdeilGui.Menu-types":
+   [{"id": "api-IdeilGui___Menu-types",
      "data":
      {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.16.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Prim",
-        "shortTitle": "IdeilGui.Prim",
-        "number": "16"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "api-IdeilGui.Prim-defs":
-   [{"id": "api-IdeilGui___Prim-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.16.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Prim",
-        "shortTitle": "IdeilGui.Prim",
-        "number": "16"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "api-IdeilGui.Prim":
-   [{"id": "api-IdeilGui___Prim",
-     "data":
-     {"title": "IdeilGui.Prim",
-      "shortTitle": "IdeilGui.Prim",
-      "sectionNum": "3.11.16.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Prim",
-        "shortTitle": "IdeilGui.Prim",
-        "number": "16"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "api-IdeilGui.Palette":
-   [{"id": "api-IdeilGui___Palette",
-     "data":
-     {"title": "IdeilGui.Palette",
-      "shortTitle": "IdeilGui.Palette",
-      "sectionNum": "3.11.15.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Palette",
-        "shortTitle": "IdeilGui.Palette",
-        "number": "15"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Palette/"}],
-   "api-IdeilGui.NativeView-types":
-   [{"id": "api-IdeilGui___NativeView-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.14.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.NativeView",
-        "shortTitle": "IdeilGui.NativeView",
-        "number": "14"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
-   "api-IdeilGui.NativeView-defs":
-   [{"id": "api-IdeilGui___NativeView-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.14.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.NativeView",
-        "shortTitle": "IdeilGui.NativeView",
-        "number": "14"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
-   "api-IdeilGui.NativeView":
-   [{"id": "api-IdeilGui___NativeView",
-     "data":
-     {"title": "IdeilGui.NativeView",
-      "shortTitle": "IdeilGui.NativeView",
-      "sectionNum": "3.11.14.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.NativeView",
-        "shortTitle": "IdeilGui.NativeView",
-        "number": "14"}]},
-     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
-   "api-IdeilGui.NativeKeys-defs":
-   [{"id": "api-IdeilGui___NativeKeys-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.13.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.NativeKeys",
-        "shortTitle": "IdeilGui.NativeKeys",
-        "number": "13"},
-       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___NativeKeys/"}],
-   "api-IdeilGui.NativeKeys":
-   [{"id": "api-IdeilGui___NativeKeys",
-     "data":
-     {"title": "IdeilGui.NativeKeys",
-      "shortTitle": "IdeilGui.NativeKeys",
-      "sectionNum": "3.11.13.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.NativeKeys",
-        "shortTitle": "IdeilGui.NativeKeys",
-        "number": "13"}]},
-     "address": "/API-Reference/Gui/IdeilGui___NativeKeys/"}],
-   "api-IdeilGui.Mouse-defs":
-   [{"id": "api-IdeilGui___Mouse-defs",
-     "data":
-     {"title": "Definitions",
       "shortTitle": null,
       "sectionNum": "3.11.12.1.",
       "searchPriority": 50,
@@ -7921,28 +8051,44 @@
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Mouse",
-        "shortTitle": "IdeilGui.Mouse",
+       {"title": "IdeilGui.Menu",
+        "shortTitle": "IdeilGui.Menu",
         "number": "12"},
-       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Mouse/"}],
-   "api-IdeilGui.Mouse":
-   [{"id": "api-IdeilGui___Mouse",
+       {"title": "Types", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
+   "api-IdeilGui.Menu-defs":
+   [{"id": "api-IdeilGui___Menu-defs",
      "data":
-     {"title": "IdeilGui.Mouse",
-      "shortTitle": "IdeilGui.Mouse",
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.12.2.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.Menu",
+        "shortTitle": "IdeilGui.Menu",
+        "number": "12"},
+       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
+     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
+   "api-IdeilGui.Menu":
+   [{"id": "api-IdeilGui___Menu",
+     "data":
+     {"title": "IdeilGui.Menu",
+      "shortTitle": "IdeilGui.Menu",
       "sectionNum": "3.11.12.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Mouse",
-        "shortTitle": "IdeilGui.Mouse",
+       {"title": "IdeilGui.Menu",
+        "shortTitle": "IdeilGui.Menu",
         "number": "12"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Mouse/"}],
-   "api-IdeilGui.Menu-types":
-   [{"id": "api-IdeilGui___Menu-types",
+     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
+   "api-IdeilGui.MaskStore-types":
+   [{"id": "api-IdeilGui___MaskStore-types",
      "data":
      {"title": "Types",
       "shortTitle": null,
@@ -7952,13 +8098,13 @@
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Menu",
-        "shortTitle": "IdeilGui.Menu",
+       {"title": "IdeilGui.MaskStore",
+        "shortTitle": "IdeilGui.MaskStore",
         "number": "11"},
        {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
-   "api-IdeilGui.Menu-defs":
-   [{"id": "api-IdeilGui___Menu-defs",
+     "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
+   "api-IdeilGui.MaskStore-defs":
+   [{"id": "api-IdeilGui___MaskStore-defs",
      "data":
      {"title": "Definitions",
       "shortTitle": null,
@@ -7968,56 +8114,9 @@
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "API Reference", "shortTitle": null, "number": "3"},
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Menu",
-        "shortTitle": "IdeilGui.Menu",
+       {"title": "IdeilGui.MaskStore",
+        "shortTitle": "IdeilGui.MaskStore",
         "number": "11"},
-       {"title": "Definitions", "shortTitle": null, "number": "2"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
-   "api-IdeilGui.Menu":
-   [{"id": "api-IdeilGui___Menu",
-     "data":
-     {"title": "IdeilGui.Menu",
-      "shortTitle": "IdeilGui.Menu",
-      "sectionNum": "3.11.11.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.Menu",
-        "shortTitle": "IdeilGui.Menu",
-        "number": "11"}]},
-     "address": "/API-Reference/Gui/IdeilGui___Menu/"}],
-   "api-IdeilGui.MaskStore-types":
-   [{"id": "api-IdeilGui___MaskStore-types",
-     "data":
-     {"title": "Types",
-      "shortTitle": null,
-      "sectionNum": "3.11.10.1.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.MaskStore",
-        "shortTitle": "IdeilGui.MaskStore",
-        "number": "10"},
-       {"title": "Types", "shortTitle": null, "number": "1"}]},
-     "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
-   "api-IdeilGui.MaskStore-defs":
-   [{"id": "api-IdeilGui___MaskStore-defs",
-     "data":
-     {"title": "Definitions",
-      "shortTitle": null,
-      "sectionNum": "3.11.10.2.",
-      "searchPriority": 50,
-      "context":
-      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
-       {"title": "API Reference", "shortTitle": null, "number": "3"},
-       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
-       {"title": "IdeilGui.MaskStore",
-        "shortTitle": "IdeilGui.MaskStore",
-        "number": "10"},
        {"title": "Definitions", "shortTitle": null, "number": "2"}]},
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
    "api-IdeilGui.MaskStore":
@@ -8025,7 +8124,7 @@
      "data":
      {"title": "IdeilGui.MaskStore",
       "shortTitle": "IdeilGui.MaskStore",
-      "sectionNum": "3.11.10.",
+      "sectionNum": "3.11.11.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
@@ -8033,7 +8132,7 @@
        {"title": "Gui", "shortTitle": "Gui", "number": "11"},
        {"title": "IdeilGui.MaskStore",
         "shortTitle": "IdeilGui.MaskStore",
-        "number": "10"}]},
+        "number": "11"}]},
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
    "api-IdeilGui.Main-usage":
    [{"id": "api-IdeilGui___Main-usage",
@@ -8091,6 +8190,37 @@
         "number": "6"}]},
      "address":
      "/API-Reference/Programs-and-Umbrella-Modules/ideil-gui___-the-macOS-app-_LPAR_test-build_RPAR_/"}],
+   "api-IdeilGui.LowerText-defs":
+   [{"id": "api-IdeilGui___LowerText-defs",
+     "data":
+     {"title": "Definitions",
+      "shortTitle": null,
+      "sectionNum": "3.11.10.1.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.LowerText",
+        "shortTitle": "IdeilGui.LowerText",
+        "number": "10"},
+       {"title": "Definitions", "shortTitle": null, "number": "1"}]},
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "api-IdeilGui.LowerText":
+   [{"id": "api-IdeilGui___LowerText",
+     "data":
+     {"title": "IdeilGui.LowerText",
+      "shortTitle": "IdeilGui.LowerText",
+      "sectionNum": "3.11.10.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "API Reference", "shortTitle": null, "number": "3"},
+       {"title": "Gui", "shortTitle": "Gui", "number": "11"},
+       {"title": "IdeilGui.LowerText",
+        "shortTitle": "IdeilGui.LowerText",
+        "number": "10"}]},
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
    "api-IdeilGui.Lower-types":
    [{"id": "api-IdeilGui___Lower-types",
      "data":
@@ -24420,12 +24550,12 @@
   "description": "Documentation for Lean constants",
   "contents":
   {"[anonymous]":
-   [{"id": "Ideil___Engine___Supervised___Conn___mk",
+   [{"id": "Ideil___Engine___External___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"},
-    {"id": "Ideil___Engine___External___Conn___mk",
+     "address": "/API-Reference/Engine/Ideil___Engine___External/"},
+    {"id": "Ideil___Engine___Supervised___Conn___mk",
      "data": null,
-     "address": "/API-Reference/Engine/Ideil___Engine___External/"}],
+     "address": "/API-Reference/Engine/Ideil___Engine___Supervised/"}],
    "String.displayWidth":
    [{"id": "String___displayWidth",
      "data": null,
@@ -24846,6 +24976,21 @@
    [{"id": "IdeilProofs___Gui___MaskStore___put_bytes_le",
      "data": null,
      "address": "/Proved-Properties/The-texture-stores___-caps/"}],
+   "IdeilProofs.Gui.Lower.valid_of_layers":
+   [{"id": "IdeilProofs___Gui___Lower___valid_of_layers",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.valid_of_gen_lt":
+   [{"id": "IdeilProofs___Gui___Lower___valid_of_gen_lt",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.valid_empty":
+   [{"id": "IdeilProofs___Gui___Lower___valid_empty",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
    "IdeilProofs.Gui.Lower.snap_mul":
    [{"id": "IdeilProofs___Gui___Lower___snap_mul",
      "data": null,
@@ -24856,8 +25001,23 @@
      "data": null,
      "address":
      "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.snap_add":
+   [{"id": "IdeilProofs___Gui___Lower___snap_add",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
    "IdeilProofs.Gui.Lower.snapH_mono":
    [{"id": "IdeilProofs___Gui___Lower___snapH_mono",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.setImages_valid":
+   [{"id": "IdeilProofs___Gui___Lower___setImages_valid",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.push_valid":
+   [{"id": "IdeilProofs___Gui___Lower___push_valid",
      "data": null,
      "address":
      "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
@@ -24868,6 +25028,41 @@
      "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
    "IdeilProofs.Gui.Lower.lowerChrome_balanced":
    [{"id": "IdeilProofs___Gui___Lower___lowerChrome_balanced",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.frame_valid":
+   [{"id": "IdeilProofs___Gui___Lower___frame_valid",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.frame_bytes":
+   [{"id": "IdeilProofs___Gui___Lower___frame_bytes",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.frame_balanced":
+   [{"id": "IdeilProofs___Gui___Lower___frame_balanced",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.drawn_valid":
+   [{"id": "IdeilProofs___Gui___Lower___drawn_valid",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.deco_valid":
+   [{"id": "IdeilProofs___Gui___Lower___deco_valid",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.decoClear_valid":
+   [{"id": "IdeilProofs___Gui___Lower___decoClear_valid",
+     "data": null,
+     "address":
+     "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
+   "IdeilProofs.Gui.Lower.chromeClear_valid":
+   [{"id": "IdeilProofs___Gui___Lower___chromeClear_valid",
      "data": null,
      "address":
      "/Proved-Properties/Device-pixels-and-the-clips-of-a-lowered-frame/"}],
@@ -25402,10 +25597,6 @@
    [{"id": "IdeilGui___readInput",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Loop/"}],
-   "IdeilGui.readBytes":
-   [{"id": "IdeilGui___readBytes",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
    "IdeilGui.pxSync":
    [{"id": "IdeilGui___pxSync",
      "data": null,
@@ -25420,10 +25611,6 @@
      "address": "/API-Reference/Gui/IdeilGui___Loop/"}],
    "IdeilGui.putWord":
    [{"id": "IdeilGui___putWord",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.putStr":
-   [{"id": "IdeilGui___putStr",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
    "IdeilGui.put4":
@@ -25514,10 +25701,6 @@
    [{"id": "IdeilGui___launchTrace",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Loop/"}],
-   "IdeilGui.hasBytes":
-   [{"id": "IdeilGui___hasBytes",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
    "IdeilGui.guiTitle":
    [{"id": "IdeilGui___guiTitle",
      "data": null,
@@ -25722,6 +25905,10 @@
    [{"id": "IdeilGui___Tick___draw",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Loop/"}],
+   "IdeilGui.TexCmd.trilinear":
+   [{"id": "IdeilGui___TexCmd___trilinear",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.rgba8":
    [{"id": "IdeilGui___TexCmd___rgba8",
      "data": null,
@@ -25730,20 +25917,16 @@
    [{"id": "IdeilGui___TexCmd___point",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "IdeilGui.TexCmd.pictureKind":
-   [{"id": "IdeilGui___TexCmd___pictureKind",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.maxId":
    [{"id": "IdeilGui___TexCmd___maxId",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "IdeilGui.TexCmd.maskKind":
-   [{"id": "IdeilGui___TexCmd___maskKind",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.grayAlpha":
    [{"id": "IdeilGui___TexCmd___grayAlpha",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
+   "IdeilGui.TexCmd.canvasId":
+   [{"id": "IdeilGui___TexCmd___canvasId",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.bilinear":
@@ -25788,18 +25971,6 @@
      "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.Cmds.mk":
    [{"id": "IdeilGui___TexCmd___Cmds___mk",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "IdeilGui.TexCmd.Cmds.key":
-   [{"id": "IdeilGui___TexCmd___Cmds___key",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "IdeilGui.TexCmd.Cmds.glyphsClear":
-   [{"id": "IdeilGui___TexCmd___Cmds___glyphsClear",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
-   "IdeilGui.TexCmd.Cmds.glyph":
-   [{"id": "IdeilGui___TexCmd___Cmds___glyph",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___TexCmd/"}],
    "IdeilGui.TexCmd.Cmds.free":
@@ -26234,14 +26405,6 @@
    [{"id": "IdeilGui___Raylib___rlWake",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlUiMeasure":
-   [{"id": "IdeilGui___Raylib___rlUiMeasure",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlUiAdvances":
-   [{"id": "IdeilGui___Raylib___rlUiAdvances",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlTitleNoDrag":
    [{"id": "IdeilGui___Raylib___rlTitleNoDrag",
      "data": null,
@@ -26294,8 +26457,8 @@
    [{"id": "IdeilGui___Raylib___rlSetAppearance",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlRun":
-   [{"id": "IdeilGui___Raylib___rlRun",
+   "IdeilGui.Raylib.rlRunPrims":
+   [{"id": "IdeilGui___Raylib___rlRunPrims",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlRenderSize":
@@ -26326,10 +26489,6 @@
    [{"id": "IdeilGui___Raylib___rlMouse",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlMonoWarm":
-   [{"id": "IdeilGui___Raylib___rlMonoWarm",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlMonoBase":
    [{"id": "IdeilGui___Raylib___rlMonoBase",
      "data": null,
@@ -26350,14 +26509,6 @@
    [{"id": "IdeilGui___Raylib___rlInit",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlImageClear":
-   [{"id": "IdeilGui___Raylib___rlImageClear",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlImage":
-   [{"id": "IdeilGui___Raylib___rlImage",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlIdle":
    [{"id": "IdeilGui___Raylib___rlIdle",
      "data": null,
@@ -26368,10 +26519,6 @@
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlGlyphFace":
    [{"id": "IdeilGui___Raylib___rlGlyphFace",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
-   "IdeilGui.Raylib.rlGlyphAdvance":
-   [{"id": "IdeilGui___Raylib___rlGlyphAdvance",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Raylib/"}],
    "IdeilGui.Raylib.rlFrameSet":
@@ -26618,14 +26765,6 @@
    [{"id": "IdeilGui___Probe___bump",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Probe/"}],
-   "IdeilGui.Prim.text":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.str":
-   [{"id": "IdeilGui___Prim___str",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
    "IdeilGui.Prim.step":
    [{"id": "IdeilGui___Prim___step",
      "data": null,
@@ -26654,27 +26793,7 @@
    [{"id": "IdeilGui___Prim___ofArgs",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.mask":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
    "IdeilGui.Prim.line":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.images":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.image":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.icon":
-   [{"id": "IdeilGui___Prim___rect",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
-   "IdeilGui.Prim.glyph":
    [{"id": "IdeilGui___Prim___rect",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Prim/"}],
@@ -26788,10 +26907,6 @@
      "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
    "IdeilGui.NativeView.keyWords":
    [{"id": "IdeilGui___NativeView___keyWords",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
-   "IdeilGui.NativeView.inject":
-   [{"id": "IdeilGui___NativeView___inject",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___NativeView/"}],
    "IdeilGui.NativeView.decodeImage":
@@ -27038,6 +27153,10 @@
    [{"id": "IdeilGui___MaskStore___Store___put",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
+   "IdeilGui.MaskStore.Store.order":
+   [{"id": "IdeilGui___MaskStore___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
    "IdeilGui.MaskStore.Store.noBytes":
    [{"id": "IdeilGui___MaskStore___Store___noBytes",
      "data": null,
@@ -27060,10 +27179,6 @@
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
    "IdeilGui.MaskStore.Store.maxBytes":
    [{"id": "IdeilGui___MaskStore___Store___mk",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
-   "IdeilGui.MaskStore.Store.lruOf":
-   [{"id": "IdeilGui___MaskStore___Store___lruOf",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
    "IdeilGui.MaskStore.Store.lru?":
@@ -27126,12 +27241,96 @@
    [{"id": "IdeilGui___MaskStore___Ent___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___MaskStore/"}],
+   "IdeilGui.LowerText.trunc":
+   [{"id": "IdeilGui___LowerText___trunc",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.toNat":
+   [{"id": "IdeilGui___LowerText___toNat",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.textReq":
+   [{"id": "IdeilGui___LowerText___textReq",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.textPx":
+   [{"id": "IdeilGui___LowerText___textPx",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.textNeeds":
+   [{"id": "IdeilGui___LowerText___textNeeds",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.textFold":
+   [{"id": "IdeilGui___LowerText___textFold",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.textFid":
+   [{"id": "IdeilGui___LowerText___textFid",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.runPrims":
+   [{"id": "IdeilGui___LowerText___runPrims",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.runNeeds":
+   [{"id": "IdeilGui___LowerText___runNeeds",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.monoReq":
+   [{"id": "IdeilGui___LowerText___monoReq",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.monoPrims":
+   [{"id": "IdeilGui___LowerText___monoPrims",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.monoNeeds":
+   [{"id": "IdeilGui___LowerText___monoNeeds",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.monoGlyph":
+   [{"id": "IdeilGui___LowerText___monoGlyph",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.iconReq":
+   [{"id": "IdeilGui___LowerText___iconReq",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.iconPrims":
+   [{"id": "IdeilGui___LowerText___iconPrims",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.glyphQuad":
+   [{"id": "IdeilGui___LowerText___glyphQuad",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.fn":
+   [{"id": "IdeilGui___LowerText___fn",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.fitEm":
+   [{"id": "IdeilGui___LowerText___fitEm",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.fi":
+   [{"id": "IdeilGui___LowerText___fi",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
+   "IdeilGui.LowerText.chars":
+   [{"id": "IdeilGui___LowerText___chars",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___LowerText/"}],
    "IdeilGui.Lower.word":
    [{"id": "IdeilGui___Lower___word",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.withStore":
    [{"id": "IdeilGui___Lower___withStore",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.uses":
+   [{"id": "IdeilGui___Lower___uses",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.snap":
@@ -27150,6 +27349,10 @@
    [{"id": "IdeilGui___Lower___lowerTiles",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.lowerImages":
+   [{"id": "IdeilGui___Lower___lowerImages",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.lowerDecos":
    [{"id": "IdeilGui___Lower___lowerDecos",
      "data": null,
@@ -27162,16 +27365,24 @@
    [{"id": "IdeilGui___Lower___lowerChrome",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.imagePrims":
+   [{"id": "IdeilGui___Lower___imagePrims",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.i32":
    [{"id": "IdeilGui___Lower___i32",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
-   "IdeilGui.Lower.fn":
-   [{"id": "IdeilGui___Lower___fn",
+   "IdeilGui.Lower.gridPrims":
+   [{"id": "IdeilGui___Lower___gridPrims",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
-   "IdeilGui.Lower.fi":
-   [{"id": "IdeilGui___Lower___fi",
+   "IdeilGui.Lower.glyphReq":
+   [{"id": "IdeilGui___Lower___glyphReq",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.glyphFid":
+   [{"id": "IdeilGui___Lower___glyphFid",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.drawOp":
@@ -27194,12 +27405,20 @@
    [{"id": "IdeilGui___Lower___chromeStep",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.chromeNeeds":
+   [{"id": "IdeilGui___Lower___chromeNeeds",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.bx":
    [{"id": "IdeilGui___Lower___bx",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.blitAt":
    [{"id": "IdeilGui___Lower___blitAt",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.usesMemo":
+   [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.tiles":
@@ -27214,6 +27433,10 @@
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.setImages":
+   [{"id": "IdeilGui___Lower___Store___setImages",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.push":
    [{"id": "IdeilGui___Lower___Store___push",
      "data": null,
@@ -27226,6 +27449,10 @@
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.parts":
+   [{"id": "IdeilGui___Lower___Store___parts",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.opsGen":
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
@@ -27234,11 +27461,27 @@
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.needs":
+   [{"id": "IdeilGui___Lower___Store___needs",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.mk":
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.lowered":
+   [{"id": "IdeilGui___Lower___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.imgGen":
+   [{"id": "IdeilGui___Lower___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.images":
+   [{"id": "IdeilGui___Lower___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.imageMemo":
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
@@ -27252,6 +27495,10 @@
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.dropped":
    [{"id": "IdeilGui___Lower___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.drawn":
+   [{"id": "IdeilGui___Lower___Store___drawn",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.decos":
@@ -27275,6 +27522,10 @@
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Store.cursorColor":
+   [{"id": "IdeilGui___Lower___Store___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Store.clear":
    [{"id": "IdeilGui___Lower___Store___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
@@ -27414,7 +27665,7 @@
    [{"id": "IdeilGui___Lower___Parts___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
-   "IdeilGui.Lower.Parts.k":
+   "IdeilGui.Lower.Parts.images":
    [{"id": "IdeilGui___Lower___Parts___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
@@ -27428,6 +27679,30 @@
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Parts":
    [{"id": "IdeilGui___Lower___Parts___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs.pictures":
+   [{"id": "IdeilGui___Lower___Needs___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs.mk":
+   [{"id": "IdeilGui___Lower___Needs___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs.metrics":
+   [{"id": "IdeilGui___Lower___Needs___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs.isEmpty":
+   [{"id": "IdeilGui___Lower___Needs___isEmpty",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs.glyphs":
+   [{"id": "IdeilGui___Lower___Needs___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.Needs":
+   [{"id": "IdeilGui___Lower___Needs___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Memo.mk":
@@ -27444,6 +27719,38 @@
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Memo":
    [{"id": "IdeilGui___Lower___Memo___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.y":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.x":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.w":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.scale":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.mk":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.key":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp.h":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
+   "IdeilGui.Lower.ImgOp":
+   [{"id": "IdeilGui___Lower___ImgOp___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Lower/"}],
    "IdeilGui.Lower.Geom.sw":
@@ -27822,20 +28129,48 @@
    [{"id": "IdeilGui___CursorShape___default",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Backend/"}],
+   "IdeilGui.Caches.warm":
+   [{"id": "IdeilGui___Caches___warm",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.uiMeasure":
+   [{"id": "IdeilGui___Caches___uiMeasure",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.uiAdvances":
+   [{"id": "IdeilGui___Caches___uiAdvances",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.touchDrawn":
+   [{"id": "IdeilGui___Caches___touchDrawn",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.Caches.state":
    [{"id": "IdeilGui___Caches___state",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
-   "IdeilGui.Caches.serve":
-   [{"id": "IdeilGui___Caches___serve",
+   "IdeilGui.Caches.setIcons":
+   [{"id": "IdeilGui___Caches___setIcons",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.runBytes":
+   [{"id": "IdeilGui___Caches___runBytes",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.run":
+   [{"id": "IdeilGui___Caches___run",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.rlTextMetrics":
+   [{"id": "IdeilGui___Caches___rlTextMetrics",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.Caches.rlTexRun":
    [{"id": "IdeilGui___Caches___rlTexRun",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
-   "IdeilGui.Caches.rlTexDrawn":
-   [{"id": "IdeilGui___Caches___rlTexDrawn",
+   "IdeilGui.Caches.rlMonoMetrics":
+   [{"id": "IdeilGui___Caches___rlMonoMetrics",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.Caches.rlImageLoad":
@@ -27846,8 +28181,16 @@
    [{"id": "IdeilGui___Caches___rlImageDecode",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
-   "IdeilGui.Caches.rlCacheServe":
-   [{"id": "IdeilGui___Caches___rlCacheServe",
+   "IdeilGui.Caches.rlGlyphRaster":
+   [{"id": "IdeilGui___Caches___rlGlyphRaster",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.rlDpi":
+   [{"id": "IdeilGui___Caches___rlDpi",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.refreshMono":
+   [{"id": "IdeilGui___Caches___refreshMono",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.Caches.picturePutBytes":
@@ -27858,8 +28201,8 @@
    [{"id": "IdeilGui___Caches___pictureHas",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
-   "IdeilGui.Caches.noteDraws":
-   [{"id": "IdeilGui___Caches___noteDraws",
+   "IdeilGui.Caches.pictureFilter":
+   [{"id": "IdeilGui___Caches___pictureFilter",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.Caches.memStats":
@@ -27874,16 +28217,104 @@
    [{"id": "IdeilGui___Caches___memHas",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
-   "IdeilGui.Caches.answer":
-   [{"id": "IdeilGui___Caches___answer",
+   "IdeilGui.Caches.glyphAdvance":
+   [{"id": "IdeilGui___Caches___glyphAdvance",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.ensurePictures":
+   [{"id": "IdeilGui___Caches___ensurePictures",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.ensureMetrics":
+   [{"id": "IdeilGui___Caches___ensureMetrics",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.ensureLoop":
+   [{"id": "IdeilGui___Caches___ensureLoop",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.ensureGlyphs":
+   [{"id": "IdeilGui___Caches___ensureGlyphs",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.ensure":
+   [{"id": "IdeilGui___Caches___ensure",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
+   "IdeilGui.Caches.clearAtlas":
+   [{"id": "IdeilGui___Caches___clearAtlas",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Caches/"}],
    "IdeilGui.CacheState.wordAt":
    [{"id": "IdeilGui___CacheState___wordAt",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.weightClass":
+   [{"id": "IdeilGui___CacheState___weightClass",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.signed":
    [{"id": "IdeilGui___CacheState___signed",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.rasterReq":
+   [{"id": "IdeilGui___CacheState___rasterReq",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.metricKey":
+   [{"id": "IdeilGui___CacheState___metricKey",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.pictures":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.mono":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.mk":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.metrics":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.masks":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.icons":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.glyphs":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.glyph":
+   [{"id": "IdeilGui___CacheState___View___glyph",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.gen":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View.bump":
+   [{"id": "IdeilGui___CacheState___View___bump",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.View":
+   [{"id": "IdeilGui___CacheState___View___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.State.view":
+   [{"id": "IdeilGui___CacheState___State___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.State.touch":
+   [{"id": "IdeilGui___CacheState___State___touch",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State.pictures":
@@ -27892,14 +28323,6 @@
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State.picturePut":
    [{"id": "IdeilGui___CacheState___State___picturePut",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
-   "IdeilGui.CacheState.State.noteDraws":
-   [{"id": "IdeilGui___CacheState___State___noteDraws",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
-   "IdeilGui.CacheState.State.names":
-   [{"id": "IdeilGui___CacheState___State___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State.mk":
@@ -27918,12 +28341,16 @@
    [{"id": "IdeilGui___CacheState___State___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
-   "IdeilGui.CacheState.State.glyph":
-   [{"id": "IdeilGui___CacheState___State___glyph",
+   "IdeilGui.CacheState.State.glyphs":
+   [{"id": "IdeilGui___CacheState___State___glyphs",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State.freeDropped":
    [{"id": "IdeilGui___CacheState___State___freeDropped",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.State.clearAtlas":
+   [{"id": "IdeilGui___CacheState___State___clearAtlas",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State.atlas":
@@ -27932,6 +28359,66 @@
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.CacheState.State":
    [{"id": "IdeilGui___CacheState___State___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.weight":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.tableKey":
+   [{"id": "IdeilGui___CacheState___Req___tableKey",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.size":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.pt":
+   [{"id": "IdeilGui___CacheState___Req___pt",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.mk":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.key":
+   [{"id": "IdeilGui___CacheState___Req___key",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.k":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.fid":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req.cp":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Req":
+   [{"id": "IdeilGui___CacheState___Req___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Mono.mk":
+   [{"id": "IdeilGui___CacheState___Mono___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Mono.em":
+   [{"id": "IdeilGui___CacheState___Mono___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Mono.box":
+   [{"id": "IdeilGui___CacheState___Mono___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Mono.asc":
+   [{"id": "IdeilGui___CacheState___Mono___mk",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
+   "IdeilGui.CacheState.Mono":
+   [{"id": "IdeilGui___CacheState___Mono___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___CacheState/"}],
    "IdeilGui.Box.y":
@@ -28474,6 +28961,10 @@
    [{"id": "IdeilGui___Atlas___Glyph___mk",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Atlas/"}],
+   "IdeilGui.Atlas.Glyph.advF":
+   [{"id": "IdeilGui___Atlas___Glyph___advF",
+     "data": null,
+     "address": "/API-Reference/Gui/IdeilGui___Atlas/"}],
    "IdeilGui.Atlas.Glyph.adv":
    [{"id": "IdeilGui___Atlas___Glyph___mk",
      "data": null,
@@ -28524,10 +29015,6 @@
      "address": "/API-Reference/Gui/IdeilGui___Atlas/"}],
    "IdeilGui.Atlas.Cache.hits":
    [{"id": "IdeilGui___Atlas___Cache___mk",
-     "data": null,
-     "address": "/API-Reference/Gui/IdeilGui___Atlas/"}],
-   "IdeilGui.Atlas.Cache.glyphCmd":
-   [{"id": "IdeilGui___Atlas___Cache___glyphCmd",
      "data": null,
      "address": "/API-Reference/Gui/IdeilGui___Atlas/"}],
    "IdeilGui.Atlas.Cache.clear":
