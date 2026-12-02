@@ -39,7 +39,7 @@ says whether presents fall on refresh boundaries; the timer has no ticks and onl
 | Live resize, live frames/s, caret c5 / c200 | 125.7 / 125.7, 100 % one refresh apart | 125.7 / 125.8, 100 % | — | — |
 | Idle CPU inside an idle step | 0.4 % | 0.7 % | — | 1.9 to 3 % |
 | Idle CPU, no script / a plain wait (a frame every refresh) | 0.6 % / 8.2 % | 0.6 % / 9.6 % | — | — |
-| Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab | 0.5 % / 0.5 % | — | — | 1.3 to 2.7 % |
+| Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab, two runs | 0.3 to 0.5 % / 0.3 to 0.5 % | — | — | 1.3 to 2.7 % |
 | Launch, exec to the first swap, median | 254.4 ms | — | — | 337 to 386 ms |
 | The 500,001-line file, key work p95 | 5.1 ms | — | — | 5.89 ms |
 
