@@ -22,12 +22,17 @@ shortTitle := "IdeilGui.MaskStore"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
+*Proved properties:* {ref "proved-IdeilProofs.Gui.MaskStore"}[The texture stores' caps]:
+`put_bytes_le`, `put_size_le`
+
 {apiModule IdeilGui.MaskStore}
 
 # Types
 %%%
 tag := "api-IdeilGui.MaskStore-types"
 %%%
+
+{apiDecl IdeilGui.MaskStore.Ent}
 
 {apiDecl IdeilGui.MaskStore.Store}
 
@@ -44,15 +49,29 @@ tag := "api-IdeilGui.MaskStore-defs"
 
 {apiDecl IdeilGui.MaskStore.keyMax}
 
+{apiDecl IdeilGui.MaskStore.pictureEntries}
+
+{apiDecl IdeilGui.MaskStore.pictures}
+
+{apiDecl IdeilGui.MaskStore.Store.lruOf}
+
 {apiDecl IdeilGui.MaskStore.Store.lru?}
 
 {apiDecl IdeilGui.MaskStore.Store.drop}
+
+{apiDecl IdeilGui.MaskStore.Store.evictOne}
 
 {apiDecl IdeilGui.MaskStore.Store.evictFor}
 
 {apiDecl IdeilGui.MaskStore.Store.put}
 
 {apiDecl IdeilGui.MaskStore.Store.has}
+
+{apiDecl IdeilGui.MaskStore.Store.touch}
+
+{apiDecl IdeilGui.MaskStore.Store.noBytes}
+
+{apiDecl IdeilGui.MaskStore.Store.takeFreed}
 
 {apiDecl IdeilGui.MaskStore.Store.stats}
 

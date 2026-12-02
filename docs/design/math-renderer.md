@@ -15,8 +15,8 @@ Where the parts live:
   view of the active tab: `Ideil/UI/State/Math.lean`.
 - Layout and drawing: `Ideil/UI/TexMath.lean` (LeAnTeX's display list as chrome ops, the bounds),
   `Ideil/Core/PathFill.lean` (the path fill), `Ideil/Core/CssColor.lean`, `Ideil/UI/PxFrame.lean`
-  (`formulaOps`), `IdeilGui/Render.lean`, `IdeilGui/MaskStore.lean` (a Lean model of the C mask store),
-  `c/ideil_gui_imgmem.c` (the mask store), `IdeilGui/Lower.lean` (the op store and its lowering), `c/ideil_gui_pxplay.c` (the primitives drawn, glyph advances),
+  (`formulaOps`), `IdeilGui/Render.lean`, `IdeilGui/MaskStore.lean` (the mask store),
+  `IdeilGui/Caches.lean` (the store's textures, made by `c/ideil_gui_imgmem.c`), `IdeilGui/Lower.lean` (the op store and its lowering), `c/ideil_gui_pxplay.c` (the primitives drawn, glyph advances),
   `c/ideil_gui_monotext.c` (the editor font's baseline).
 - The panes: `Ideil/UI/HoverItems.lean`, `Ideil/UI/HoverFlow.lean`, `Ideil/UI/PxHover.lean`,
   `Ideil/UI/Infoview.lean`, `Ideil/UI/Markdown.lean`, `Ideil/UI/MathView.lean` (the formula under a cell, the
@@ -197,7 +197,7 @@ No single bound makes looking at an arbitrary formula cheap, so there is one at 
 | the source | `TexMath.maxSourceChars` | 10,000 characters |
 | width and height | `TexMath.maxExtentEm` | 1,000 em each |
 | items | `TexMath.maxItems` | 10,000 |
-| a mask | cut to what is shown past `TexMath.maskClipPx`; none filled past 4,194,304 pixels (16 MiB, the C store's `MASKMAX`) or 8,192 pixels a side | 262,144 pixels |
+| a mask | cut to what is shown past `TexMath.maskClipPx`; none filled past 4,194,304 pixels (16 MiB, the store's `maskMaxBytes`) or 8,192 pixels a side | 262,144 pixels |
 | a frame's fill | `fillFramePx` in the frame; masks over `fillSyncPx` in a background task, at most `fillTasksMax` at once | 262,144 px; 65,536 px; 2 tasks |
 | pane and block rows | `State.mathRowsMax`, the formula cut there | 200 rows |
 | a hover's formula ops | `PxHover.opsMax`; formulas after it show their source | 32,768 ops |
@@ -211,9 +211,11 @@ fill it again. A mask not filled yet (a large one while its task runs, or one pa
 for that frame: the formula's glyphs and rules show, and the frame asks for the next one. No frame waits for a
 fill.
 
-**The stores.** The mask store (`c/ideil_gui_imgmem.c`) evicts only masks in use and stops when none is left,
-refuses a mask over 16 MiB before copying it, counts bytes only while pixels or a texture exist, and finds keys
-through a hash index (linear probing over 4,096 slots). A frame takes at most half the store, so its own puts evict
+**The stores.** The mask store (`IdeilGui.MaskStore`, in Lean; its textures made and named by
+`c/ideil_gui_imgmem.c`) evicts only masks in use and stops when none is left, refuses a mask over 16 MiB before
+it makes a texture, counts no bytes for a mask whose texture could not be made, and is proved to stay within its
+byte and count caps (`IdeilProofs.Gui.MaskStore`); the drawing code finds a mask's texture through a hash index
+(linear probing over 8,192 slots). A frame takes at most half the store, so its own puts evict
 older masks, never its own, and the shell trusts that the last frame's masks are stored only while the store's
 eviction count is unchanged. The chrome's op store (`IdeilGui.Lower.Store`) has room for 4,096 ops at the start and holds up to
 262,144 ops and 16 MiB of text; an op that finds no room is counted (the `store` probe), never dropped silently, and at
@@ -407,9 +409,9 @@ Tested (the stub suite runs from `LeanTests/Gui.lean`):
   `golden_math_md_mouse.txt` and `golden_pane_math.txt` (`tests/gui/golden.sh`), and `web_static_math.txt`
   for a site's build-time math.
 - The terminal: `tests/scenarios/101_math_tui.txt`, `tests/scenarios/130_math_nested_tui.txt`.
-- The mask store's model: `IdeilGui/MaskStore.lean`, read off the C source, its sizes checked against the C
-  `#define`s; the stub backend keeps its masks in it, and it gives exactly the counts the C store's own `put` gives
-  on the same nine stress scenarios.
+- The mask store: `IdeilGui/MaskStore.lean`, the store the app keeps its masks in; the stub backend keeps its
+  masks in one too, and `LeanTests/MathCost.lean` holds its counts on the nine stress scenarios to the recorded
+  ones; `LeanTests/TextureCaches.lean` checks the order of eviction.
 
 Nothing about the math preview is proved. LeAnTeX's agreement with KaTeX (the same rejections and messages, the
 metrics) is LeAnTeX's own claim, tested in its repository; IDEiL tests the drawn result by the pixel comparison

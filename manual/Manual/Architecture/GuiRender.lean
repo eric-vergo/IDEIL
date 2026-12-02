@@ -11,6 +11,7 @@ import IdeilGui.Mouse
 import IdeilGui.Render
 import IdeilGui.Palette
 import IdeilGui.Loop
+import IdeilGui.Caches
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -141,22 +142,25 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
   also from this atlas.
 * *Images* are of two kinds:
 
-  * files (an image tab), kept as textures in a small cache
-  * the masks of the paths of the formulas. IDEiL fills them in Lean, and holds them in memory
-    under a key ({file}`c/ideil_gui_imgmem.c`). It uploads them as textures on their first draw.
-    It evicts them, least recently used first, past 64 MB or 2048 entries. It refuses a mask over
-    16 MB. A hash index finds the keys. {name IdeilGui.Backend.memStats}`Backend.memStats` reads
-    the counts of the store (the probe `masks`).
+  * files (an image tab, or a picture file of the chrome), kept as textures in a store of eight
+    pictures
+  * the masks of the paths of the formulas. IDEiL fills them in Lean, and keeps them as textures
+    under a key. It evicts them, least recently used first, past 64 MB or 2048 entries. It refuses
+    a mask over 16 MB. {name IdeilGui.Backend.memStats}`Backend.memStats` reads the counts of the
+    store (the probe `masks`).
+
+  Lean decides what the two stores keep
+  ({ref "arch-gui-render-caches"}[The Glyph Atlas and the Texture Stores]).
 
   The drawn file icons ({api}`IdeilGui.FileIconStore`) are masks of this kind. The GUI loads the
   file `file-icons.bin` into the store. The program `ideil-art` ({file}`IdeilArt/Main.lean`, which
   draws with PILean) writes this file at build time. The GUI puts back an icon that the store
   evicted. The map from a name to an icon is data in {api}`Ideil.UI.FileIcons`.
 
-  {api}`IdeilGui.MaskStore` is that store as a Lean model, read from the C source. The stub backend
-  keeps its masks in it. IDEiL draws a mask tinted, in operation order (the primitive
-  {name IdeilGui.Prim.mask}`Prim.mask`, from {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at
-  its own pixel size. Its top-left corner is on the nearest device pixel.
+  The stub backend keeps its masks in a store of {api}`IdeilGui.MaskStore` too. IDEiL draws a mask
+  tinted, in operation order (the primitive {name IdeilGui.Prim.mask}`Prim.mask`, from
+  {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at its own pixel size. Its top-left corner is
+  on the nearest device pixel.
 
 # The Palette and the Title Bar
 %%%
@@ -244,7 +248,9 @@ frame, {name}`IdeilGui.Lower.Store.frame` lowers them to primitives ({api}`Ideil
 gives their bytes. Each primitive is one call: a rectangle, a texture quad, a line, a rounded box,
 the end of a run of boxes, a clip push or pop, or a call of a native helper that holds a texture
 cache (UI text, a Codicon, a glyph of the atlas, an image file, a mask, the image tabs). A texture
-is an opaque number. The C side changes the number into its handle.
+is an opaque number. The C side changes the number into its handle. In a quad of the frame, the
+only number is 1, the cell canvas, and the bridge does not read the texture numbers of
+{api}`IdeilGui.TexCmd` for it.
 
 The encoding is a list of 32-bit words, little-endian ({name}`IdeilGui.encode`). A primitive is
 its code, then the words of its fields. A primitive with text, a path or a key then has the count
@@ -277,6 +283,41 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   that they push.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
   the encoder wrote.
+
+# The Glyph Atlas and the Texture Stores
+%%%
+tag := "arch-gui-render-caches"
+%%%
+
+Lean decides which glyphs, masks and pictures the GUI keeps as textures, and where. The native side
+does three things only: CoreText rasterizes a glyph, the image decoders decode a picture, and an
+executor ({file}`c/ideil_gui_imgmem.c`) does the texture commands of Lean in their order.
+
+* The glyph atlas ({api}`IdeilGui.Atlas`) has at most four pages of 1024 by 1024 texels. A shelf
+  packer puts each glyph on the last page. A page fills shelf by shelf from its top, and a shelf
+  fills from its left. One texel stays clear to the right of each glyph and below it. When a glyph
+  does not fit on the fourth page, or the table holds 8192 glyphs, IDEiL drops all pages and
+  glyphs and fills the atlas again.
+* The glyph table keeps, for each code point, font, size and weight, the page, the rectangle, the
+  offsets of the bitmap and the advance. It counts its hits and misses.
+* The texture stores ({api}`IdeilGui.MaskStore`) keep the masks of the formulas and the pictures.
+  Each store evicts the least recently used texture first. A put, a test and a draw are uses.
+* Lean names each texture with a number from 1 to 4095 ({api}`IdeilGui.TexCmd`). Each decision is a
+  command: make a texture, fill a rectangle of it, free it, set its sampling, put a glyph in the
+  table, give a mask or a picture its name.
+
+The frame's primitives are drawn on the main thread, while the Lean thread waits for that job.
+When the drawing does not find a glyph or a picture file, it asks the waiting Lean thread
+({api}`IdeilGui.Caches`). CoreText rasterizes the glyph on the main thread. The Lean thread places
+it and gives back the commands. The main thread does the commands, then draws. If the Lean thread
+does not take the request in 250 ms, the drawing skips that glyph in that frame. The drawing
+counts each draw of a mask or a picture. Lean reads these counts before it uses a store again, and
+records the draws as uses in their order.
+
+The proofs show that the packer never puts two glyphs of a page on the same texel and that each
+glyph is inside its page ({ref "proved-IdeilProofs.Gui.Atlas"}[the packer]). They also show that a
+put keeps a store in its limits of bytes and of textures
+({ref "proved-IdeilProofs.Gui.MaskStore"}[the stores]).
 
 # The 2× Offscreen Frame
 %%%
@@ -388,7 +429,8 @@ raylib backend draws them, on the stub backend with a store, and checks the snap
 the bytes and the cache. The log of the stub backend shows each call that a frame makes.
 The golden images and pixel probes of the GUI scripts check the drawing itself
 ({ref "arch-gui-testing"}[Testing the GUI]). The in-process input injection tests the native hooks
-with real AppKit events.
+with real AppKit events. The stub suite runs the packer, the glyph table, the order of eviction
+and the store of pictures on fixed runs, and reads their texture commands back.
 
 # Modules
 %%%
@@ -410,3 +452,12 @@ tag := "arch-gui-render-modules"
 : {api}`IdeilGui.Keys`, {api}`IdeilGui.Mouse`
 
   The native key, character and mouse words, decoded into the events of the reducer.
+
+: {api}`IdeilGui.Atlas`, {api}`IdeilGui.MaskStore`, {api}`IdeilGui.CacheState`
+
+  The glyph atlas and the texture stores, and the state that holds them with the texture numbers.
+
+: {api}`IdeilGui.TexCmd`, {api}`IdeilGui.Caches`
+
+  The texture commands, and the caches of the window with the answers to the requests of the
+  drawing.

@@ -4,7 +4,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Api.IdeilGui.Atlas
 import Manual.Api.IdeilGui.Backend
+import Manual.Api.IdeilGui.CacheState
+import Manual.Api.IdeilGui.Caches
 import Manual.Api.IdeilGui.FileIconStore
 import Manual.Api.IdeilGui.FrameTrace
 import Manual.Api.IdeilGui.Keys
@@ -20,6 +23,7 @@ import Manual.Api.IdeilGui.Raylib
 import Manual.Api.IdeilGui.Render
 import Manual.Api.IdeilGui.Script
 import Manual.Api.IdeilGui.Stub
+import Manual.Api.IdeilGui.TexCmd
 import Manual.Api.IdeilGui.WebSync
 import Manual.Api.IdeilGui.WebTest
 
@@ -37,14 +41,17 @@ shortTitle := "Gui"
 
 The Gui layer: the macOS shell. Its modules, with the title of each module's docstring:
 
+* {ref "api-IdeilGui.Atlas"}[`IdeilGui.Atlas`] — The glyph atlas
 * {ref "api-IdeilGui.Backend"}[`IdeilGui.Backend`] — The GUI backend interface
+* {ref "api-IdeilGui.CacheState"}[`IdeilGui.CacheState`] — The texture caches' state
+* {ref "api-IdeilGui.Caches"}[`IdeilGui.Caches`] — The texture caches of the window
 * {ref "api-IdeilGui.FileIconStore"}[`IdeilGui.FileIconStore`] — The drawn file icons in the mask
   store
 * {ref "api-IdeilGui.FrameTrace"}[`IdeilGui.FrameTrace`] — The frame trace
 * {ref "api-IdeilGui.Keys"}[`IdeilGui.Keys`] — Native key events as editor events
 * {ref "api-IdeilGui.Loop"}[`IdeilGui.Loop`] — The GUI frame loop
 * {ref "api-IdeilGui.Lower"}[`IdeilGui.Lower`] — The frame lowered to primitives
-* {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The mask store, modeled
+* {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The texture stores
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
 * {ref "api-IdeilGui.Palette"}[`IdeilGui.Palette`] — The GUI's palette from the theme
@@ -55,10 +62,17 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Render"}[`IdeilGui.Render`] — A screen as backend calls
 * {ref "api-IdeilGui.Script"}[`IdeilGui.Script`] — Scripted GUI runs
 * {ref "api-IdeilGui.Stub"}[`IdeilGui.Stub`] — The recording backend
+* {ref "api-IdeilGui.TexCmd"}[`IdeilGui.TexCmd`] — Texture commands
 * {ref "api-IdeilGui.WebSync"}[`IdeilGui.WebSync`] — Web tabs as native views
 * {ref "api-IdeilGui.WebTest"}[`IdeilGui.WebTest`] — Scripted page actions and queries
 
+{include 1 Manual.Api.IdeilGui.Atlas}
+
 {include 1 Manual.Api.IdeilGui.Backend}
+
+{include 1 Manual.Api.IdeilGui.CacheState}
+
+{include 1 Manual.Api.IdeilGui.Caches}
 
 {include 1 Manual.Api.IdeilGui.FileIconStore}
 
@@ -89,6 +103,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.Script}
 
 {include 1 Manual.Api.IdeilGui.Stub}
+
+{include 1 Manual.Api.IdeilGui.TexCmd}
 
 {include 1 Manual.Api.IdeilGui.WebSync}
 

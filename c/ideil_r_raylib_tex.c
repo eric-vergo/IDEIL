@@ -18,9 +18,9 @@ IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px) {
   if (t) t->rt.texture = tx; else if (tx.id) UnloadTexture(tx);
   return t;
 }
-IdeilRTex *ideil_r_target_new(int w, int h) {  /* LoadRenderTexture (a failed one draws nowhere) */
-  IdeilRTex *t = calloc(1, sizeof *t);
-  if (t) { t->rt = LoadRenderTexture(w, h); t->target = 1; }
+IdeilRTex *ideil_r_target_new(int w, int h) {  /* LoadRenderTexture; NULL when it failed, as a texture */
+  RenderTexture2D rt = LoadRenderTexture(w, h); IdeilRTex *t = rt.id ? calloc(1, sizeof *t) : NULL;
+  if (t) { t->rt = rt; t->target = 1; } else if (rt.id) UnloadRenderTexture(rt);
   return t;
 }
 void ideil_r_texture_update(IdeilRTex *t, int x, int y, int w, int h, const void *px) {  /* the texels replaced: UpdateTextureRec */

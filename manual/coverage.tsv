@@ -479,6 +479,7 @@ behaviour	Theme designer's budgets	arch-ui-themes-editor
 behaviour	A formula wider than its pane is drawn once	math-panes
 behaviour	A rejected formula is marked	math-errors
 behaviour	Characters KaTeX's fonts lack in a formula	math-errors
+behaviour	Glyphs, formula masks and pictures are kept as textures by caches that Lean decides	arch-gui-render-caches
 behaviour	The chrome never gives way to formulas	arch-gui-render-draw
 behaviour	A slow Lake lookup says what runs	engine-status
 behaviour	Without a settings folder	no-settings-folder

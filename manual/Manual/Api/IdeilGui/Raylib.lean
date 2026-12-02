@@ -86,12 +86,6 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlGlyphAdvance}
 
-{apiDecl IdeilGui.Raylib.rlImageMemPut}
-
-{apiDecl IdeilGui.Raylib.rlImageMemHas}
-
-{apiDecl IdeilGui.Raylib.rlImageMemStats}
-
 {apiDecl IdeilGui.Raylib.rlMonoBase}
 
 {apiDecl IdeilGui.Raylib.rlUiMeasure}
@@ -143,8 +137,6 @@ tag := "api-IdeilGui.Raylib-defs"
 {apiDecl IdeilGui.Raylib.rlImageClear}
 
 {apiDecl IdeilGui.Raylib.rlImage}
-
-{apiDecl IdeilGui.Raylib.rlImagePut}
 
 {apiDecl IdeilGui.Raylib.lowerStore}
 

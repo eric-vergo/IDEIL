@@ -116,6 +116,8 @@ tag docs/measurements/text-renderer.md ^M[48]$
 tag docs/measurements/drawing-interface.md ^M[34]$
 # The frame-primitives record names the parity metrics it re-measured (M2, M3, M6).
 tag docs/measurements/frame-primitives.md ^M[236]$
+# The texture-cache record names the parity metrics it re-measured (M2, M3, M4, M6) and the one it could not run (M8).
+tag docs/measurements/texture-caches.md ^M[23468]$
 tag docs/measurements/elaboration-parity.md ^M11$
 tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$

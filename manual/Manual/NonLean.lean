@@ -484,43 +484,44 @@ file := "GUI-shims-C"
   (`IdeilGui.Raylib.codiconPath`). The file draws each icon with the top-left corner of its em box
   at (x, y) points. Codicons are 1 em wide and ascend 1 em.
 
-  Why not Lean: C: the glyphs come from the C atlas of `c/ideil_gui_uitext.c`, drawn through
-  `c/ideil_r.h`.
+  Why not Lean: C: the glyphs come from the glyph table of `c/ideil_gui_uitext.c` (the atlas that
+  Lean keeps), drawn through `c/ideil_r.h`.
 
   License: Apache-2.0. The file defines `ideil_gui_icons_load`, `ideil_gui_icon_draw`.
 
 : `c/ideil_gui_image.c` (code)
 
-  Image tabs. Lean (View.images) tells which picture goes in which rectangle, at which scale. This
-  file keeps the list of the frame and an 8-entry LRU texture cache, and draws inside the MAIN of
-  `ideil_gui_end`. The file decodes the picture of an image tab from the bytes that Lean read and
-  hashed (`ideil_gui_image_put`, with their SHA-256 as the key). It never reads the picture again.
-  It loads the Welcome logo by path.
+  Pictures: the image tabs and the picture files of the chrome. Lean (View.images) tells which
+  picture goes in which rectangle, at which scale. This file keeps the list of the frame and draws
+  it inside the MAIN of `ideil_gui_end`. Lean keeps the pictures (IdeilGui.Caches: a store of 8
+  pictures, least recently used out first) and names their textures (`c/ideil_gui_imgmem.c`). This
+  file decodes for Lean: the bytes that Lean read and hashed, or a file by path. It never reads a
+  picture of an image tab again. When the chrome draws a picture file (op 9, the Welcome logo) that
+  Lean does not hold, the file asks Lean for it by its path.
 
-  Why not Lean: C: the texture cache and the list of the frame are C memory that the frame reads;
-  the pictures are decoded and drawn through `c/ideil_r.h`.
+  Why not Lean: C: the list of the frame is C memory that the frame reads; the pictures are decoded
+  and drawn through `c/ideil_r.h`.
 
-  License: Apache-2.0. The file defines `ideil_gui_image_clear`, `find`, `ideil_gui_image`,
-  `load_regular`, `slot`, `texture`, `ideil_gui_image_put`, `ideil_gui_replay_images`,
+  License: Apache-2.0. The file defines `ideil_gui_image_clear`, `ideil_gui_image`, `load_regular`,
+  `packed`, `ideil_gui_image_decode`, `ideil_gui_image_load`, `ideil_gui_replay_images`,
   `ideil_gui_image_px`, `ideil_gui_images_unload`.
 
 : `c/ideil_gui_imgmem.c` (code)
 
-  Images from memory. The file keeps a store of the masks of Lean by key. A mask is white RGBA, and
-  its alpha is the coverage of a path (Ideil.Core.PathFill: the paths of the formulas that LeAnTeX
-  lays out). The store uploads each mask as a texture when it is first drawn. Above 64 MiB or 2048
-  entries, it removes the least recently used mask.
+  The textures that the caches of Lean name (IdeilGui.Caches). The file keeps the table from a Lean
+  texture id to its texture of `c/ideil_r.h` and its name (the key of a mask, the key or path of a
+  picture), found through a hash index. It carries out the texture commands of Lean
+  (IdeilGui.TexCmd) in order: make, fill, free, sample, the glyph table and the names. It numbers
+  each draw of a mask or a picture, and Lean reads the numbers for its least-recently-used order.
+  It draws the masks tinted in chrome op order (`ChromeOp.bitmap`, op 14). Lean decides what is
+  made, kept and freed; the file decides nothing. Only the main thread calls the file, but
+  `ideil_gui_tex_drawn` (any thread).
 
-  It refuses a mask over 16 MiB. It finds masks through a hash index, and draws them tinted in
-  chrome op order (`ChromeOp.bitmap`, op 14). Only the main thread calls the file.
-  IdeilGui.MaskStore is the Lean model of the store, and its sizes are checked against these
-  defines.
+  Why not Lean: C: the tables are C memory that the drawing code reads; the textures and the draw
+  are `c/ideil_r.h`'s.
 
-  Why not Lean: C: the store is C memory, filled from the byte arrays of Lean; the textures and the
-  draw are `c/ideil_r.h`'s.
-
-  License: Apache-2.0. The file defines `fnv`, `find`, `unindex`, `drop`, `lru`, `unused`, `put`,
-  `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`, `ideil_gui_image_mem_stats`, `tex`,
+  License: Apache-2.0. The file defines `fnv`, `ideil_gui_tex_find`, `ideil_gui_tex`, `unname`,
+  `drop`, `word`, `ideil_gui_tex_exec`, `ideil_gui_tex_run`, `ideil_gui_tex_drawn`,
   `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
 
 : `c/ideil_gui_testhooks.c` (code)
@@ -549,28 +550,14 @@ file := "GUI-shims-C"
 
 : `c/ideil_gui_main.c` (code)
 
-  The GUI's process entry and main-thread job queue.
+  The GUI's process entry and main-thread job queue. The main thread can ask the Lean thread, while
+  it waits for a job, to run a job of its own (a live frame, or an answer of the caches of Lean).
 
   Why not Lean: C: this runs before any Lean code.
 
   License: Apache-2.0. The file defines `drop_empty_log`, `ideil_gui_log_stderr`, `run_lean_main`,
-  `take_live`, `ideil_gui_live_register`, `ideil_gui_on_main`, `ideil_gui_live_serve`,
-  `ideil_gui_entry`.
-
-: `c/ideil_gui_monotext.c` (code)
-
-  The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
-  of CoreText). Each glyph is centered in its cell. The file rasterizes wide fallback glyphs at the
-  size that fits. It also rasterizes a set of code points before their first draw. It keeps the em
-  of the editor font (start and zoom) and gives Lean the design numbers of the font, from which
-  Lean calculates the cell width (`IdeilGui.cellAdvance`).
-
-  Why not Lean: C: the glyphs come from the C atlas of `c/ideil_gui_uitext.c`, drawn through
-  `c/ideil_r.h`.
-
-  License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
-  `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
-  `ideil_gui_mono_warm`.
+  `take_live`, `ideil_gui_live_register`, `ideil_gui_on_main`, `after`, `ideil_gui_live_serve`,
+  `ideil_gui_ask`, `ideil_gui_entry`.
 
 : `c/ideil_gui_pxplay.c` (code)
 
@@ -588,6 +575,21 @@ file := "GUI-shims-C"
 
   License: Apache-2.0. The file defines `ideil_gui_frame_set`, `F`, `R`, `tex`, `glyph`,
   `ideil_gui_replay_frame`, `ideil_gui_glyph_advance`, `ideil_gui_glyph_face`.
+
+: `c/ideil_gui_monotext.c` (code)
+
+  The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
+  of CoreText). Each glyph is centered in its cell. The file rasterizes wide fallback glyphs at the
+  size that fits. It also rasterizes a set of code points before their first draw. It keeps the em
+  of the editor font (start and zoom) and gives Lean the design numbers of the font, from which
+  Lean calculates the cell width (`IdeilGui.cellAdvance`).
+
+  Why not Lean: C: the glyphs come from the glyph table of `c/ideil_gui_uitext.c` (the atlas that
+  Lean keeps), drawn through `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
+  `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
+  `ideil_gui_mono_warm`.
 
 : `c/ideil_gui_scale.c` (code)
 
@@ -633,18 +635,6 @@ file := "GUI-shims-C"
 
   License: Apache-2.0. The file defines `kpt`, `ideil_gui_ui_measure`, `ideil_gui_ui_advances`.
 
-: `c/ideil_gui_uitext.c` (code)
-
-  UI text from CoreText glyphs, packed into 1024² atlas pages. The file draws glyph by glyph on
-  whole device pixels, with the same advances that the measurement uses. The cells of the editor
-  and the icons use the same pages. CoreText is the only text renderer of the app.
-
-  Why not Lean: C: the atlas is C memory that the CoreText masks of `c/ideil_gui_ct.m` fill; its
-  pages are textures of `c/ideil_r.h`.
-
-  License: Apache-2.0. The file defines `reset`, `newpage`, `ideil_gui_glyph`, `metrics`,
-  `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
-
 : `c/ideil_gui_win.c` (code)
 
   The state of the GUI window. It has the shared globals of `c/ideil_gui.h`, the cell size, the
@@ -655,6 +645,23 @@ file := "GUI-shims-C"
 
   License: Apache-2.0. The file defines `ideil_gui_set_colors`, `ideil_gui_set_cell`,
   `ideil_gui_size`, `ideil_gui_shot`, `ideil_gui_shot_overlay`, `ideil_gui_set_window`.
+
+: `c/ideil_gui_uitext.c` (code)
+
+  UI text from CoreText glyphs, drawn glyph by glyph on whole device pixels, with the same advances
+  that the measurement uses. The glyphs come from the atlas that Lean keeps (IdeilGui.Atlas: the
+  shelf packer of the 1024² pages and the glyph table). This file holds the table that the commands
+  of Lean fill. For a glyph that it does not hold, it rasterizes the glyph (`c/ideil_gui_ct.m`) and
+  asks the Lean thread to place it. It also asks for the pictures of `c/ideil_gui_image.c`, and
+  carries out the answers. The cells of the editor, the icons and the sub-point glyphs use the same
+  table. CoreText is the only text renderer of the app.
+
+  Why not Lean: C: the table is C memory that the drawing code reads; the pages are textures of
+  `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `ideil_gui_cache_serve`, `ideil_gui_cache_ask`, `slot`,
+  `ideil_gui_glyph_put`, `ideil_gui_glyphs_clear`, `ideil_gui_glyph`, `metrics`,
+  `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
 
 
 # Build, bundle and gate scripts

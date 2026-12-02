@@ -51,17 +51,19 @@ lean_exe «ideil-figures-sheet» where
   root := `FiguresSheet
 
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
-the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Raylib` (`ideil-gui`'s objects).
-The manual imports those modules only for their docstrings and never calls them. Generated from
-the sources at build time (nothing to keep in sync by hand); every function stub aborts. -/
+the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Raylib` and `IdeilGui.Caches`
+(`ideil-gui`'s objects). The manual imports those modules only for their docstrings and never calls
+them. Generated from the sources at build time (nothing to keep in sync by hand); every function
+stub aborts. -/
 target docs_stubs_o pkg : System.FilePath := do
-  let gui := pkg.dir / ".." / "IdeilGui" / "Raylib.lean"
+  let dir := pkg.dir / ".." / "IdeilGui"
   let cFile := pkg.buildDir / "c" / "docs_stubs.c"
   let oFile := pkg.buildDir / "c" / "docs_stubs.o"
-  let guiJob ← inputTextFile gui
-  let cJob ← guiJob.mapM fun g => do
-    let fns := (((← IO.FS.readFile g).splitOn "@[extern \"").drop 1).map fun s =>
-      (s.splitOn "\"").headD ""
+  let guiJob ← inputTextFile (dir / "Raylib.lean")
+  let cachesJob ← inputTextFile (dir / "Caches.lean")
+  let cJob ← (guiJob.zipWith (fun g c => (g, c)) cachesJob).mapM fun (g, c) => do
+    let src := (← IO.FS.readFile g) ++ (← IO.FS.readFile c)
+    let fns := ((src.splitOn "@[extern \"").drop 1).map fun s => (s.splitOn "\"").headD ""
     let body := fns.foldl (fun acc n => acc ++ s!"void {n}(void) \{ abort(); }\n") ""
     IO.FS.createDirAll (pkg.buildDir / "c")
     IO.FS.writeFile cFile ("#include <stdint.h>\n#include <stdlib.h>\n" ++ body)
