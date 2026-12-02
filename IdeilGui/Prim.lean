@@ -182,10 +182,32 @@ def Prim.bytes (p : Prim) : List UInt8 :=
 def putWord (b : ByteArray) (w : UInt32) : ByteArray :=
   (((b.push w.toUInt8).push (w >>> 8).toUInt8).push (w >>> 16).toUInt8).push (w >>> 24).toUInt8
 
-/-- `b` with the bytes of `p` after it (`Prim.bytes`). -/
-def Prim.put (b : ByteArray) (p : Prim) : ByteArray :=
-  let b := p.args.foldl putWord (putWord b p.code)
-  if hasBytes p.code then putWord b p.str.size.toUInt32 ++ ⟨p.str⟩ else b
+/-- `b` with the words `w0 … w3` after it. -/
+@[inline] def put4 (b : ByteArray) (w0 w1 w2 w3 : UInt32) : ByteArray :=
+  putWord (putWord (putWord (putWord b w0) w1) w2) w3
+
+/-- `b` with the count of the bytes `s` and the bytes after it. -/
+@[inline] def putStr (b : ByteArray) (s : Array UInt8) : ByteArray :=
+  putWord b s.size.toUInt32 ++ ⟨s⟩
+
+/-- `b` with the bytes of `p` after it (`Prim.bytes`), word by word with no list in between. -/
+def Prim.put (b : ByteArray) : Prim → ByteArray
+  | .rect r c => putWord (put4 (putWord b 0) r.x r.y r.w r.h) c
+  | .quad t sr d c =>
+    putWord (put4 (put4 (putWord (putWord b 1) t) sr.x sr.y sr.w sr.h) d.x d.y d.w d.h) c
+  | .line x0 y0 x1 y1 t c => putWord (putWord (put4 (putWord b 2) x0 y0 x1 y1) t) c
+  | .sdf r rad t c kp => put4 (put4 (putWord b 3) r.x r.y r.w r.h) rad t c kp
+  | .sdfEnd => putWord b 4
+  | .clipPush r => put4 (putWord b 5) r.x r.y r.w r.h
+  | .clipPop => putWord b 6
+  | .text x y size wt c kp s =>
+    putStr (putWord (putWord (put4 (putWord b 7) x y size wt) c) kp) s
+  | .icon cp x y size c kp => putWord (putWord (put4 (putWord b 8) cp x y size) c) kp
+  | .glyph cp f px lk ox oy m kp c =>
+    putWord (put4 (put4 (putWord b 9) cp f px lk) ox oy m kp) c
+  | .image r s => putStr (put4 (putWord b 10) r.x r.y r.w r.h) s
+  | .mask x y c kp s => putStr (put4 (putWord b 11) x y c kp) s
+  | .images k => putWord (putWord b 12) k
 
 /-- The bytes of the primitives `ps`, one after the other. This is what the GUI sends to the C side
 for a frame. -/

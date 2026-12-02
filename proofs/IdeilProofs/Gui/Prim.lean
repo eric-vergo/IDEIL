@@ -74,20 +74,11 @@ private theorem putWord_data (b : ByteArray) (w : UInt32) :
     (putWord b w).data.toList = b.data.toList ++ wordBytes w := by
   simp [putWord, wordBytes]
 
-/-- `putWord` over a list of words appends their bytes in order. -/
-private theorem foldl_putWord (l : List UInt32) (b : ByteArray) :
-    (l.foldl putWord b).data.toList = b.data.toList ++ l.flatMap wordBytes := by
-  induction l generalizing b with
-  | nil => simp
-  | cons w l ih => simp [ih, putWord_data]
-
 /-- `Prim.put` appends the bytes of `Prim.bytes`. -/
 private theorem put_data (b : ByteArray) (p : Prim) :
     (p.put b).data.toList = b.data.toList ++ p.bytes := by
-  unfold Prim.put Prim.bytes
-  by_cases hb : hasBytes p.code
-  · simp [hb, foldl_putWord, putWord_data]
-  · simp [hb, foldl_putWord, putWord_data]
+  cases p <;> simp [Prim.put, put4, putStr, Prim.bytes, Prim.args, Prim.code, Prim.str, hasBytes,
+    putWord_data]
 
 /-- `Prim.put` over a list of primitives appends their bytes in order. -/
 private theorem foldl_put (l : List Prim) (b : ByteArray) :
