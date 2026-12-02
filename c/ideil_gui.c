@@ -77,7 +77,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the window
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
   MAIN(if (g_w) ideil_r_texture_free(g_canvas);
-    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_r_shutdown(); ideil_gui_target_unload(); CloseWindow(););
+    ideil_gui_images_unload(); ideil_r_shutdown(); ideil_gui_target_unload(); CloseWindow(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

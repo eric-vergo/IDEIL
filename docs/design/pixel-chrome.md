@@ -20,9 +20,11 @@ and the frame's painters), `Ideil/UI/PxFrame.lean` (the composed frame), `Ideil/
 (icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_pxplay.c` (the bridge
 that draws the frame's primitives, the glyph faces), `c/ideil_gui_ct.m` (CoreText glyphs), `IdeilGui/Atlas.lean`, `IdeilGui/MaskStore.lean`,
 `IdeilGui/CacheState.lean`, `IdeilGui/Caches.lean` and `IdeilGui/TexCmd.lean` (the glyph atlas and the
-texture stores, decided in Lean), `c/ideil_gui_uitext.c` (the glyph table the drawing code reads),
+texture stores, decided in Lean), `IdeilGui/LowerText.lean` (UI text, Codicons and cell runs as quads
+of the atlas), `c/ideil_gui_raster.c` (CoreText's masks and metrics for Lean's atlas),
 `c/ideil_gui_imgmem.c` (the texture table and the executor of Lean's texture commands),
-`c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_scale.c` (the 2× offscreen frame),
+`c/ideil_gui_monotext.c` (the editor font's em and metrics), `c/ideil_gui_runq.c` (the queue of the
+cell runs' primitives), `c/ideil_gui_scale.c` (the 2× offscreen frame),
 `c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
 `c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
 (textures, readbacks, images in memory), `c/ideil_r_raylib_sdf.c` (rounded shapes, shadows, the render
@@ -202,33 +204,36 @@ The caches decide in Lean; the native side rasterises, decodes and carries out c
   masks (2,048 masks, 64 MiB, a mask at most 16 MiB) and one for pictures (8 pictures: the image tabs and
   the chrome's picture files). A put, a test and a draw are uses. Proved (`IdeilProofs.Gui.MaskStore`): a
   put keeps a store within its byte cap and its count cap.
-- **Texture ids and commands** (`IdeilGui.TexCmd`): Lean names every texture with a 32-bit id (1 to
-  4,095, freed ids reused) and writes each decision as a command: make, fill a rectangle, free, sample,
-  clamp, flush, a glyph-table entry, the table emptied, a name for a mask or a picture. The executor
-  (`ideil_gui_tex_exec`, `c/ideil_gui_imgmem.c`) carries them out in order and keeps the table from an id
-  to its texture of `c/ideil_r.h` and the name index the drawing code finds masks and pictures by.
+- **Texture ids and commands** (`IdeilGui.TexCmd`): Lean names every texture with a 32-bit id (2 to
+  4,095, freed ids reused; 1 is the cell canvas, `TexCmd.canvasId`, which `Ids` never hands out) and
+  writes each decision as a command: make, fill a rectangle, free, sample, clamp, flush. The executor
+  (`c/ideil_gui_imgmem.c`) carries them out in order and keeps the table from an id to its texture of
+  `c/ideil_r.h`. There is no name index and no glyph table in C: a primitive names its texture by id.
 
-Two routes reach the caches. From the Lean thread, a mask or a picture put runs its commands on the main
-thread (`rlTexRun`); the pictures of image tabs are decoded on the Lean thread from the bytes it read and
-hashed. From the drawing code: the bridge draws the frame's primitives on the main thread while the Lean
-thread waits for that job, so a glyph or a picture file that the drawing code's table does not hold is asked of the Lean thread
-(`ideil_gui_ask` in `c/ideil_gui_main.c`, the same hand-over the live-resize frame uses): CoreText
-rasterises the glyph on the main thread as before, the Lean thread places it (`Caches.answer`) and
-returns the commands, and the main thread carries them out and draws. Lean objects stay on the Lean
-thread. An ask that the Lean thread does not take within 250 ms (it was busy outside a job) draws that
-glyph as missing for that frame only; nothing is cached for it. The drawing code numbers every draw of a
-mask or a picture, and Lean reads the numbers before each use of a store and notes them as uses in their
-order: a texture drawn since the last put counts as used at its draw.
+**One route, from the Lean thread.** Every glyph, UI text, Codicon, mask, picture file and image-tab
+picture is lowered in Lean to a `quad` of its texture, with final device coordinates
+(`IdeilGui.LowerText`, `IdeilGui.Lower`), from the caches' view (`CacheState.View`: the glyph table, the
+text metrics, the id and size of each mask and picture, a generation). Before the chrome or a cell run is
+lowered, Lean collects what the view lacks (`Lower.chromeNeeds`, `LowerText.runNeeds`; a wide fallback
+glyph needs a second size, a code point no font has needs `?`, so the run loops at most four rounds),
+CoreText rasterises all the missing glyphs in one main-thread call (`c/ideil_gui_raster.c`), Lean places
+them and runs the commands in a second call. The drawing code on the main thread never asks the Lean
+thread for anything; the ask hand-over, its 250 ms timeout and the missing-glyph fallback it needed are
+gone. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
+table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.
+Every change of the view bumps its generation (`View.bump`), and the chrome and image-tab memos are keyed
+by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
+order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
+(`Store.drawn`, memoised by the ops' and images' generations).
 
-**The seam for a primitive stream.** The frame is lowered to primitives in Lean (the frame as primitives,
-below), but a glyph primitive names its code point, face and raster size, and the bridge finds the glyph
-through the C table that Lean's commands fill (`ideil_gui_glyph`) and adds the entry's offsets to the
-origin Lean snapped; a mask or a picture file is found through the name index (`ideil_gui_tex_find`).
-Lowering a glyph to a `quad` needs its page's texture id and its rectangle from `IdeilGui.Atlas.Cache.table`
-at lowering time, and `ideil_gui_tex(id)` is the id-to-texture table such a quad needs. The bridge's one
-texture id of its own, 1 for the cell canvas (`IdeilGui.texCanvas`), is also an id `IdeilGui.TexCmd.Ids`
-hands out: the bridge resolves it without that table, so the two never meet, but one id space needs the
-canvas registered in the table or its id reserved.
+Alternatives rejected: keeping the C glyph table filled ahead by Lean (two tables to keep in step, and the
+lookup stays in C); asking per glyph from the drawing thread (the launch paid one hand-off per glyph, about
++30 ms); a hash map for the view's tables (the reference is shared between threads, so each insert copies
+the whole bucket array; a tree copies one path, and a lowering's misses are added in one batch).
+
+**The stores' order.** The mask store keeps its textures in a balanced tree by key and its order of use in
+a second tree by use tick (`MaskStore.Store.order`), so a use is two path copies and the least recently
+used texture is the first key, not a scan of 2,048 entries.
 
 ### The sub-point primitive
 
@@ -338,11 +343,18 @@ codes are 0 `rect` (x y w h, rgba), 1 `quad` (texture id, source box, destinatio
 9 `glyph` (code point, face, raster size, atlas scale, origin in device pixels, mirror, kp, rgba),
 10 `image` (box, path bytes), 11 `mask` (x y, rgba, kp, key bytes), 12 `images` (points per canvas pixel).
 A texture is an opaque id (1: the cell canvas); the C side keeps the id-to-handle table. The bridge stops
-at a short or unknown primitive, and calls nothing but the interface and the cache helpers.
+at a short or unknown primitive, and calls nothing but the drawing interface.
 
 Snapping is exact (`Lower.snap`): a coordinate in hundredths of a point times the canvas width over
-`100 ×` the window width, to the nearest integer, a tie away from zero (C's `roundf`). It places a rule's
-four edges (at least one device pixel apart), a glyph's origin and a canvas block's top-left. Every other
+`100 ×` the window width, to the nearest integer, a tie up (toward the larger pixel). It places a rule's
+four edges (at least one device pixel apart), a glyph's origin and a canvas block's top-left. A tie
+goes the same way at every position, so a whole-pixel move moves every edge by the same number of
+pixels (`snap_add`) and a rule keeps its width wherever it lies. The rejected alternative, a tie away
+from zero (C's `roundf`), moves an edge at a tie by one more pixel when the coordinate is negative (a
+rule or a tile partly left of or above the window); the two rules differ only past the window's edge,
+and the 14 goldens are the same to the pixel under both. At a fractional scale (1.25×, 1.75×) a coordinate can fall exactly between
+two pixels; no rule makes that exact, and the tie goes up for both edges, so the width stays the
+rounded width. Every other
 float is computed in 32-bit floats in the order the C replay computed it, so the 14 goldens stay at 0
 differing pixels. Each part is balanced: an unclip without a clip of its part is dropped, and the clips a
 part leaves open are popped at its end, where the C replay reset the stack.
@@ -351,11 +363,10 @@ The chrome, the decorations and the tiles are lowered again only when they or th
 (`Lower.Memo`, keyed by a change counter of each store, the geometry and the faces); the cursor and the
 assembly of the parts' bytes are per frame.
 
-Three seams stay in C until the atlas and the caches move to Lean: text (`ideil_gui_uitext`), Codicons
-(`ideil_gui_icon_draw`) and masks (`ideil_imgmem_draw_sub`) take their position and `kp` and snap
-inside the cache's file; a glyph's origin is snapped in Lean and the atlas entry's offsets are added in
-the bridge; image files and the image tabs are drawn by their cache. Each becomes a `quad` with a
-texture id when its cache is Lean's.
+Every primitive is one call of `c/ideil_r.h`; the bridge does no arithmetic but the decoding. The image
+tabs (fit or scale, centred, VS Code's transparency grid, clipped) are lowered in Lean too
+(`Lower.lowerImages`, memoised by the images' generation, the view's generation and the clear colour);
+an image tab's sampling (pixelated from 300 %) is a texture command when the tab is drawn.
 
 ### The theme designer on the pixel layer
 
@@ -459,9 +470,15 @@ The proofs that touch this layer: `IdeilProofs.UI.Layout.Rect.pxContains_iff` an
 `IdeilProofs.Term.Screen.translate_zero` (moving an op that is not a `shift` and not wholly outside the window
 by (0, 0) gives it back). About the frame's primitives (`proofs/IdeilProofs/Gui/Lower.lean`,
 `proofs/IdeilProofs/Gui/Prim.lean`): `snap_mono` and `snapH_mono` (snapping is monotone), `snap_mul` (a
-value on the grid stays), `lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes
-is popped, a pop never finds the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's
-and read back to the primitives). Nothing about the pixels drawn is proved.
+value on the grid stays), `snap_add` (a move by whole pixels moves the snapped coordinate by as many),
+`lowerChrome_balanced` and `parts_balanced` (every clip a lowered frame pushes is popped, a pop never finds
+the stack empty), `encode_data` and `decode_encode` (the bytes are the spec's and read back to the
+primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, cached parts included, are
+the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
+every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
+`valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a new
+generation (`View.bump`) is tested (`LeanTests/TextureCaches.lean`), not proved. Nothing about the pixels
+drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at
   1280 × 800, 1920 × 1200 and 200 %, the mouse in points, the status bar's pieces, ops and hit targets

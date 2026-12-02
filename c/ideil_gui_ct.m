@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * One glyph at a time through CoreText, the app's only text renderer, for the text atlas (c/ideil_gui_uitext.c):
+ * One glyph at a time through CoreText, the app's only text renderer, for Lean's text atlas (c/ideil_gui_raster.c):
  * the system font at `pt` points and `weight` (400 regular, 600 semibold, 700 bold), a font file (1 the editor
  * font, 2 the Codicons), or the font CoreText's cascade picks for a character the font lacks; drawn black on white
  * with font smoothing in an RGB bitmap at `k` device pixels per point, coverage = 255 - green (Skia's way of

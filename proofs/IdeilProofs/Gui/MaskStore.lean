@@ -38,49 +38,36 @@ private theorem foldl_inv {γ δ : Type} (P : δ → Prop) (g : δ → γ → δ
     foldl_inv P g l _ (hf d p List.mem_cons_self h) fun d q hq => hf d q (List.mem_cons_of_mem _ hq)
 
 /-- A map with a key is not empty. -/
-private theorem size_pos_of_mem {m : Std.HashMap String Ent} {k : String} (h : k ∈ m) :
+private theorem size_pos_of_mem {m : Std.TreeMap String Ent} {k : String} (h : k ∈ m) :
     0 < m.size := by
-  have h1 : m.isEmpty = false := Std.HashMap.isEmpty_eq_false_iff_exists_mem.2 ⟨k, h⟩
-  rw [Std.HashMap.isEmpty_eq_size_eq_zero] at h1
+  have h1 : m.isEmpty = false := Std.TreeMap.isEmpty_eq_false_iff_exists_mem.2 ⟨k, h⟩
+  rw [Std.TreeMap.isEmpty_eq_size_eq_zero] at h1
   simp at h1; omega
 
-/-- The least recently used key of a map is a key of it. -/
-private theorem lruOf_mem {ents : Std.HashMap String Ent} {k : String} (h : lruOf ents = some k) :
-    k ∈ ents := by
-  unfold lruOf at h
-  rw [Std.HashMap.fold_eq_foldl_toList] at h
-  obtain ⟨⟨k', t⟩, hd, hk⟩ := Option.map_eq_some_iff.1 h
-  simp only at hk
-  subst hk
-  refine (foldl_inv (fun d : Option (String × Nat) => ∀ k t, d = some (k, t) → k ∈ ents) _
-    ents.toList none (by simp) ?_) k' t hd
-  intro d p hp ih k t hd
-  have hpm : p.1 ∈ ents := by
-    rw [Std.HashMap.mem_iff_isSome_getElem?, (Std.HashMap.mem_toList_iff_getElem?_eq_some).1 hp]
-    rfl
-  cases d with
-  | none => simp only [Option.some.injEq, Prod.mk.injEq] at hd; exact hd.1 ▸ hpm
-  | some b =>
-    dsimp only at hd
-    split at hd
-    · simp only [Option.some.injEq, Prod.mk.injEq] at hd; exact hd.1 ▸ hpm
-    · exact ih k t hd
+/-- The first key of a map is a key of it. -/
+private theorem minKey_mem {m : Std.TreeMap String Ent} {k : String} (h : m.minKey? = some k) :
+    k ∈ m :=
+  Std.TreeMap.mem_iff_contains.2 (Std.TreeMap.contains_minKey? h)
 
-/-- A map with a key has a least recently used key. -/
-private theorem lruOf_isSome {ents : Std.HashMap String Ent} (h : 0 < ents.size) :
-    (lruOf ents).isSome := by
-  unfold lruOf
-  rw [Std.HashMap.fold_eq_foldl_toList, Option.isSome_map]
-  have hl : ents.toList ≠ [] := by
-    intro he; have := Std.HashMap.length_toList (m := ents); rw [he] at this; simp at this; omega
-  obtain ⟨p, l, hpl⟩ := List.exists_cons_of_ne_nil hl
-  rw [hpl, List.foldl_cons]
-  refine foldl_inv (fun d : Option (String × Nat) => d.isSome = true) _ l _ ?_ ?_
-  · rfl
-  · intro d q _ hd
-    cases d with
-    | none => rfl
-    | some b => dsimp only; split <;> rfl
+/-- The least recently used key of a store is a key of it. -/
+private theorem lru_mem {st : Store} {k : String} (h : st.lru? = some k) : k ∈ st.ents := by
+  unfold lru? at h
+  split at h
+  · split at h
+    · split at h
+      · simp only [Option.some.injEq] at h; subst h
+        exact Std.TreeMap.mem_iff_contains.2 (by assumption)
+      · exact minKey_mem h
+    · exact minKey_mem h
+  · exact minKey_mem h
+
+/-- A store with a key has a least recently used key. -/
+private theorem lru_isSome {st : Store} (h : 0 < st.ents.size) : st.lru?.isSome := by
+  have hm : st.ents.minKey?.isSome := Std.TreeMap.isSome_minKey?_iff_isEmpty_eq_false.2
+    (by rw [Std.TreeMap.isEmpty_eq_size_eq_zero]; simp; omega)
+  unfold lru?
+  repeat' split
+  all_goals simp_all
 
 /-- `drop` keeps the caps. -/
 private theorem drop_caps (st : Store) (k : String) :
@@ -91,7 +78,7 @@ private theorem drop_caps (st : Store) (k : String) :
 private theorem drop_le (st : Store) (k : String) :
     (st.drop k).bytes ≤ st.bytes ∧ (st.drop k).ents.size ≤ st.ents.size := by
   unfold drop; split
-  · exact ⟨Nat.sub_le _ _, Std.HashMap.size_erase_le⟩
+  · exact ⟨Nat.sub_le _ _, Std.TreeMap.size_erase_le⟩
   · exact ⟨Nat.le_refl _, Nat.le_refl _⟩
 
 /-- `drop` of a key of the store takes one key away. -/
@@ -99,9 +86,9 @@ private theorem drop_size_of_mem (st : Store) (k : String) (h : k ∈ st.ents) :
     (st.drop k).ents.size + 1 = st.ents.size := by
   have hs : 0 < st.ents.size := size_pos_of_mem h
   unfold drop; split
-  · rw [Std.HashMap.size_erase]; simp only [h, ↓reduceIte]; omega
+  · rw [Std.TreeMap.size_erase]; simp only [Std.TreeMap.mem_iff_contains.1 h, ↓reduceIte]; omega
   · rename_i hn
-    rw [Std.HashMap.mem_iff_isSome_getElem?, hn] at h; exact absurd h (by simp)
+    rw [Std.TreeMap.mem_iff_isSome_getElem?, hn] at h; exact absurd h (by simp)
 
 /-- `evictOne` keeps the caps. -/
 private theorem evictOne_caps (st : Store) :
@@ -120,9 +107,9 @@ private theorem evictOne_le (st : Store) :
 /-- `evictOne` of a store with a key takes one key away. -/
 private theorem evictOne_size (st : Store) (h : 0 < st.ents.size) :
     st.evictOne.ents.size + 1 = st.ents.size := by
-  obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 (lruOf_isSome h)
-  unfold evictOne lru?; rw [hk]
-  exact drop_size_of_mem st k (lruOf_mem hk)
+  obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 (lru_isSome h)
+  unfold evictOne; rw [hk]
+  exact drop_size_of_mem st k (lru_mem hk)
 
 /-- `evictFor` keeps the caps. -/
 private theorem evictFor_caps (st : Store) (n fuel : Nat) :
@@ -166,9 +153,9 @@ private theorem evictFor_fits (st : Store) (n fuel : Nat) (hn : n ≤ st.maxByte
       · have := evictOne_size st hs
         rw [← hc.1]; exact ih _ (by rw [hc.1]; exact hn) (by omega)
       · have h0 : st.lru? = none := by
-          unfold lru?; cases hl : lruOf st.ents with
+          cases hl : st.lru? with
           | none => rfl
-          | some k => exact absurd (size_pos_of_mem (lruOf_mem hl)) hs
+          | some k => exact absurd (size_pos_of_mem (lru_mem hl)) hs
         have hz : st.evictOne.bytes = 0 := by unfold evictOne; rw [h0]
         rw [evictFor_of_fits _ _ _ (by rw [hz, hc.1]; omega), hz]; omega
 
@@ -207,10 +194,10 @@ theorem put_size_le (st : Store) (key : String) (n : Nat) (px : Bool) (tex : UIn
     dsimp only
     split
     · rename_i hlt
-      exact Nat.le_trans Std.HashMap.size_insert_le (by omega)
+      exact Nat.le_trans Std.TreeMap.size_insert_le (by omega)
     · rename_i hge
       have := evictOne_size ((st.drop key).evictFor n ((st.drop key).ents.size + 1)) (by omega)
-      exact Nat.le_trans Std.HashMap.size_insert_le (by omega)
+      exact Nat.le_trans Std.TreeMap.size_insert_le (by omega)
 
 /-- The hypotheses of both theorems can be met: by the empty mask store and the empty picture
 store, and so by every store that puts reach from them. -/

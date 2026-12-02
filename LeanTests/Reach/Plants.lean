@@ -306,9 +306,9 @@ int planted_font(const unsigned char *d, int sz) {
 
 /-- What the report on the font plant must hold. -/
 def fontExpected : List String := [
-  "ideil_gui_uitext.o imports _LoadFontData, one of raylib's font",
-  "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font",
-  "ideil_gui_uitext.o imports _ImageDrawTextEx, one of raylib's font"]
+  "ideil_gui_raster.o imports _LoadFontData, one of raylib's font",
+  "ideil_gui_raster.o imports _DrawTextCodepoint, one of raylib's font",
+  "ideil_gui_raster.o imports _ImageDrawTextEx, one of raylib's font"]
 
 /-- Drawing outside the backend, in the object of the frame's primitives: raylib's textured quad
 and a rectangle, rlgl's batch, the system's GL, a texture's sampling and an image flipped in

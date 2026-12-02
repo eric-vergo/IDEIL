@@ -24,7 +24,7 @@ shortTitle := "IdeilGui.Prim"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
-`lowerChrome_balanced`, `parts_balanced`;
+`frame_balanced`, `frame_bytes`, `lowerChrome_balanced`, `parts_balanced`;
 {ref "proved-IdeilProofs.Gui.Prim"}[The encoding of the frame's primitives]: `balanced_append`,
 `decode_encode`, `encode_data`
 
@@ -52,11 +52,7 @@ tag := "api-IdeilGui.Prim-defs"
 
 {apiDecl IdeilGui.Prim.args}
 
-{apiDecl IdeilGui.Prim.str}
-
 {apiDecl IdeilGui.arity}
-
-{apiDecl IdeilGui.hasBytes}
 
 {apiDecl IdeilGui.Prim.ofArgs}
 
@@ -68,8 +64,6 @@ tag := "api-IdeilGui.Prim-defs"
 
 {apiDecl IdeilGui.put4}
 
-{apiDecl IdeilGui.putStr}
-
 {apiDecl IdeilGui.Prim.put}
 
 {apiDecl IdeilGui.encode}
@@ -77,8 +71,6 @@ tag := "api-IdeilGui.Prim-defs"
 {apiDecl IdeilGui.readWord}
 
 {apiDecl IdeilGui.readWords}
-
-{apiDecl IdeilGui.readBytes}
 
 {apiDecl IdeilGui.decodeOne}
 

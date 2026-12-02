@@ -57,11 +57,11 @@ tag := "api-IdeilGui.Atlas-defs"
 
 {apiDecl IdeilGui.Atlas.noFont}
 
+{apiDecl IdeilGui.Atlas.Glyph.advF}
+
 {apiDecl IdeilGui.Atlas.keyOf}
 
 {apiDecl IdeilGui.Atlas.grayAlphaOf}
-
-{apiDecl IdeilGui.Atlas.Cache.glyphCmd}
 
 {apiDecl IdeilGui.Atlas.Cache.reset}
 

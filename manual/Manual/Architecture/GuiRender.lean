@@ -97,7 +97,10 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
 * *Cell glyphs* come from a CoreText atlas of the editor font, with the own font cascade of
   CoreText. Thus IDEiL draws a character that Menlo does not have (`∀`, `⟨`, CJK) from a fallback
   font, centered in its cell. IDEiL draws a code point that no font has as `?`. CoreText is the
-  only text renderer of the app. The width of a cell comes from the design numbers of the editor
+  only text renderer of the app. Lean lowers each run of cells to primitives
+  ({name}`IdeilGui.LowerText.runPrims`): the background, a quad of the atlas for each glyph, and
+  the underline. The native side keeps the bytes in a queue and draws them before its next job
+  ({file}`c/ideil_gui_runq.c`). The width of a cell comes from the design numbers of the editor
   font ({name}`IdeilGui.cellAdvance`).
 
   IDEiL rasterizes a glyph the first time that it draws it. Immediately after the first frame, the
@@ -136,9 +139,10 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
   batch. The shader and the batch are in the backend of the drawing interface
   ({file}`c/ideil_r_raylib_sdf.c`).
 
-  UI text comes from the same CoreText atlas. IDEiL draws it glyph by glyph on whole device pixels,
-  with exactly the advances that it measured for the layout
-  ({ref "arch-ui-chrome-ops"}[The Chrome as Operations]). Icons are glyphs of the Codicons font,
+  UI text comes from the same CoreText atlas. Lean lowers it glyph by glyph to quads on whole
+  device pixels, with exactly the advances that it measured for the layout
+  ({name}`IdeilGui.LowerText.textFold`;
+  {ref "arch-ui-chrome-ops"}[The Chrome as Operations]). Icons are glyphs of the Codicons font,
   also from this atlas.
 * *Images* are of two kinds:
 
@@ -158,7 +162,7 @@ Small C or Objective-C files hold the texture caches. They draw through the draw
   evicted. The map from a name to an icon is data in {api}`Ideil.UI.FileIcons`.
 
   The stub backend keeps its masks in a store of {api}`IdeilGui.MaskStore` too. IDEiL draws a mask
-  tinted, in operation order (the primitive {name IdeilGui.Prim.mask}`Prim.mask`, from
+  tinted, in operation order (a quad of its texture, from
   {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`), at its own pixel size. Its top-left corner is
   on the nearest device pixel.
 
@@ -225,7 +229,7 @@ The header states the rules that each backend must keep:
 * The present does not flush. It shows what the last flush sent.
 
 The interface holds no policy. Lean lowers the operations and snaps them to device pixels
-({api}`IdeilGui.Lower`). The C side keeps the glyph atlas and the caches. Lean draws a square
+({api}`IdeilGui.Lower`). Lean also keeps the glyph atlas and the caches. Lean draws a square
 outline as the four rectangles that the `DrawRectangleLinesEx` of raylib draws, with the same
 arithmetic in 32-bit floats. The window in cells only
 (`IDEIL_PX_CHROME=off`) draws its rounded decorations as the boxes of the interface, as the pixel
@@ -245,12 +249,14 @@ tag := "arch-gui-render-lower"
 The raylib backend keeps the stored layers of a frame in Lean ({name}`IdeilGui.Lower.withStore`):
 the operations of the pixel chrome, the decorations, the tiles and the cursor. At the end of the
 frame, {name}`IdeilGui.Lower.Store.frame` lowers them to primitives ({api}`IdeilGui.Prim`) and
-gives their bytes. Each primitive is one call: a rectangle, a texture quad, a line, a rounded box,
-the end of a run of boxes, a clip push or pop, or a call of a native helper that holds a texture
-cache (UI text, a Codicon, a glyph of the atlas, an image file, a mask, the image tabs). A texture
-is an opaque number. The C side changes the number into its handle. In a quad of the frame, the
-only number is 1, the cell canvas, and the bridge does not read the texture numbers of
-{api}`IdeilGui.TexCmd` for it.
+gives their bytes. Each primitive is one call of the drawing interface: a rectangle, a texture
+quad, a line, a rounded box, the end of a run of boxes, or a clip push or pop. A glyph, the glyphs
+of UI text, a Codicon, a mask, a picture file and the pictures of the image tabs are quads of their
+textures ({api}`IdeilGui.LowerText`). Lean reads the glyph table, the text metrics and the
+textures of the masks and pictures from the view of the caches
+({name}`IdeilGui.CacheState.View`). A texture is an opaque number from
+{api}`IdeilGui.TexCmd`. The C side changes the number into its handle. The number 1 is the cell
+canvas, and the caches never give it out.
 
 The encoding is a list of 32-bit words, little-endian ({name}`IdeilGui.encode`). A primitive is
 its code, then the words of its fields. A primitive with text, a path or a key then has the count
@@ -260,7 +266,8 @@ does no arithmetic other than the decoding. It stops at a primitive that is shor
 
 Lean puts these coordinates on device pixels: the edges of a rule, the origin of a glyph and the
 top-left of a block of the canvas. {name}`IdeilGui.Lower.snap` gives the nearest whole device
-pixel with exact integer arithmetic, and a tie goes away from zero. The device pixels for each
+pixel with exact integer arithmetic, and a tie goes to the larger pixel at every position. Thus a
+move by whole pixels moves each edge by the same number of pixels. The device pixels for each
 point are the ratio of the canvas width to the window width. The start of the frame
 ({name}`IdeilGui.Raylib.rlBegin`) gives this geometry. The other coordinates are 32-bit floats,
 calculated in the same order as the C side calculated them before. Thus the golden images are the
@@ -270,10 +277,11 @@ Each part of a frame pops each clip that it pushes. A pop without a clip of the 
 At the end of a part, a pop closes each clip that is open. Thus the clip stack of the C side is
 empty after each part, and at each change of target.
 
-The store lowers the chrome, the decorations and the tiles again only when they change, or when
-the geometry changes ({name}`IdeilGui.Lower.Memo`). The plan of the renderer sends the chrome
-only when it changes ({ref "arch-gui-render-plan"}[From a Screen to Backend Calls]). Thus a frame
-with the same chrome uses the bytes of the last frame. Lean lowers only the cursor again.
+The store lowers the chrome, the decorations, the tiles and the image tabs again only when they
+change, when the geometry changes, or (for the chrome and the image tabs) when the generation of
+the view of the caches changes ({name}`IdeilGui.Lower.Memo`). The plan of the renderer sends the
+chrome only when it changes ({ref "arch-gui-render-plan"}[From a Screen to Backend Calls]). Thus
+a frame with the same chrome uses the bytes of the last frame. Lean lowers only the cursor again.
 
 These theorems are about the lowering ({ref "proved-properties"}[Proved Properties]):
 
@@ -281,6 +289,14 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   edge after it.
 * `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame pop each clip
   that they push.
+* `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that the store sends are the bytes of the parts
+  of its layers and of the view of the caches, also when the store takes some parts from its
+  cache. The theorem is true for each store that the backend can make
+  (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). The caches make a new generation at each
+  change of the view. This last rule is in the code of the caches and is tested, not proved.
+* `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
+  bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
   the encoder wrote.
 
@@ -290,8 +306,9 @@ tag := "arch-gui-render-caches"
 %%%
 
 Lean decides which glyphs, masks and pictures the GUI keeps as textures, and where. The native side
-does three things only: CoreText rasterizes a glyph, the image decoders decode a picture, and an
-executor ({file}`c/ideil_gui_imgmem.c`) does the texture commands of Lean in their order.
+does three things only: CoreText rasterizes a glyph ({file}`c/ideil_gui_raster.c`), the image
+decoders decode a picture, and an executor ({file}`c/ideil_gui_imgmem.c`) does the texture
+commands of Lean in their order.
 
 * The glyph atlas ({api}`IdeilGui.Atlas`) has at most four pages of 1024 by 1024 texels. A shelf
   packer puts each glyph on the last page. A page fills shelf by shelf from its top, and a shelf
@@ -301,18 +318,20 @@ executor ({file}`c/ideil_gui_imgmem.c`) does the texture commands of Lean in the
 * The glyph table keeps, for each code point, font, size and weight, the page, the rectangle, the
   offsets of the bitmap and the advance. It counts its hits and misses.
 * The texture stores ({api}`IdeilGui.MaskStore`) keep the masks of the formulas and the pictures.
-  Each store evicts the least recently used texture first. A put, a test and a draw are uses.
-* Lean names each texture with a number from 1 to 4095 ({api}`IdeilGui.TexCmd`). Each decision is a
-  command: make a texture, fill a rectangle of it, free it, set its sampling, put a glyph in the
-  table, give a mask or a picture its name.
+  Each store evicts the least recently used texture first. A put, a test and a draw are uses. The
+  textures and their order of use are balanced trees. Thus a use changes one path of each tree,
+  and the least recently used texture is the first key of the order.
+* Lean names each texture with a number from 2 to 4095 ({api}`IdeilGui.TexCmd`). The number 1 is
+  the cell canvas. Each decision is a command: make a texture, fill a rectangle of it, free it, set
+  its sampling, flush the queued draws.
 
-The frame's primitives are drawn on the main thread, while the Lean thread waits for that job.
-When the drawing does not find a glyph or a picture file, it asks the waiting Lean thread
-({api}`IdeilGui.Caches`). CoreText rasterizes the glyph on the main thread. The Lean thread places
-it and gives back the commands. The main thread does the commands, then draws. If the Lean thread
-does not take the request in 250 ms, the drawing skips that glyph in that frame. The drawing
-counts each draw of a mask or a picture. Lean reads these counts before it uses a store again, and
-records the draws as uses in their order.
+Before Lean lowers the chrome or a run of cells, it finds the glyphs, text metrics and picture
+files that the view does not hold ({name}`IdeilGui.Lower.chromeNeeds`,
+{name}`IdeilGui.LowerText.runNeeds`). It gets them in two calls of the main thread
+({api}`IdeilGui.Caches`): CoreText rasterizes all the missing glyphs in one call, then Lean places
+them and the main thread does the commands. Then Lean lowers from the view. The drawing on the main
+thread never asks the Lean thread for a glyph or a picture. After each frame, Lean records the
+masks and pictures that the frame draws as uses, in their order of draw.
 
 The proofs show that the packer never puts two glyphs of a page on the same texel and that each
 glyph is inside its page ({ref "proved-IdeilProofs.Gui.Atlas"}[the packer]). They also show that a
@@ -426,11 +445,14 @@ tag := "arch-gui-render-tests"
 The plan, the lowering to primitives, the key and mouse decoders and the palette are pure, and the
 stub suite fixes them. It fixes the decoders word for word. `FramePrimitives` draws frames as the
 raylib backend draws them, on the stub backend with a store, and checks the snapping, the clips,
-the bytes and the cache. The log of the stub backend shows each call that a frame makes.
+the bytes and the cache. It also draws glyphs, UI text, a Codicon, a mask and a run of cells from
+a view with known glyphs, and checks where each quad goes. The log of the stub backend shows each
+call that a frame makes.
 The golden images and pixel probes of the GUI scripts check the drawing itself
 ({ref "arch-gui-testing"}[Testing the GUI]). The in-process input injection tests the native hooks
 with real AppKit events. The stub suite runs the packer, the glyph table, the order of eviction
-and the store of pictures on fixed runs, and reads their texture commands back.
+and the store of pictures on fixed runs, and reads their texture commands back. It also checks
+that the texture numbers never give out the number of the cell canvas.
 
 # Modules
 %%%
@@ -441,9 +463,10 @@ tag := "arch-gui-render-modules"
 
   A screen, or its change from the last screen, as backend calls.
 
-: {api}`IdeilGui.Prim`, {api}`IdeilGui.Lower`
+: {api}`IdeilGui.Prim`, {api}`IdeilGui.Lower`, {api}`IdeilGui.LowerText`
 
-  The primitives of a frame and their bytes; the stored layers lowered to them.
+  The primitives of a frame and their bytes; the stored layers lowered to them; the glyphs of UI
+  text, the Codicons and the cell runs as quads of the atlas.
 
 : {api}`IdeilGui.Palette`
 
@@ -459,5 +482,5 @@ tag := "arch-gui-render-modules"
 
 : {api}`IdeilGui.TexCmd`, {api}`IdeilGui.Caches`
 
-  The texture commands, and the caches of the window with the answers to the requests of the
-  drawing.
+  The texture commands, and the caches of the window that give a lowering the glyphs, metrics
+  and pictures that it needs.

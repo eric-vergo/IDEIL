@@ -21,6 +21,9 @@ shortTitle := "UI.Draw.Frame"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]: `valid_empty`
+
 {apiModule Ideil.UI.Draw.Frame}
 
 # Definitions

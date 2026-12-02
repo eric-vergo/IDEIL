@@ -30,15 +30,12 @@ void ideil_gui_wake(void); void ideil_gui_runq_drain(void);  /* c/ideil_gui_idle
 /* Live resize (c/ideil_gui_live.m): a frame asked by the main thread from inside a resize (g_live 1),
  * drawn by the Lean thread (2) while it waits here; that frame's jobs go through g_inner. */
 static void (^g_inner)(void) = NULL; static int g_live = 0; static void (*g_live_fn)(void); static pthread_t g_lean;
-static void (^g_ask)(void) = NULL; static int g_asked = 0;  /* a job the main thread asked; 1 while it runs */
-/* Lock held, on the Lean thread: an asked job run, or (`live`) an asked live frame drawn; 1 if one was. */
-static int take_live(int live) {
-  if (!pthread_equal(pthread_self(), g_lean)) return 0;
-  void (^a)(void) = g_ask && !g_asked ? g_ask : NULL;
-  if (!a && (!live || g_live != 1 || !g_live_fn)) return 0;
-  if (a) g_asked = 1; else g_live = 2;
-  pthread_mutex_unlock(&g_mu); if (a) a(); else g_live_fn(); pthread_mutex_lock(&g_mu);
-  if (a) { g_ask = NULL; g_asked = 0; } else g_live = 0;
+/* Lock held, on the Lean thread: an asked live frame drawn; 1 if one was. */
+static int take_live(void) {
+  if (!pthread_equal(pthread_self(), g_lean) || g_live != 1 || !g_live_fn) return 0;
+  g_live = 2;
+  pthread_mutex_unlock(&g_mu); g_live_fn(); pthread_mutex_lock(&g_mu);
+  g_live = 0;
   pthread_cond_broadcast(&g_cv); return 1; }
 void ideil_gui_live_register(void (*fn)(void)) {  /* the calling thread draws live frames with fn (NULL: kept) */
   pthread_mutex_lock(&g_mu); if (fn) g_live_fn = fn; g_lean = pthread_self(); pthread_mutex_unlock(&g_mu); }
@@ -49,13 +46,13 @@ void ideil_gui_on_main(void (^b)(void)) {
   pthread_mutex_lock(&g_mu);
   if (g_live == 2 && pthread_equal(pthread_self(), g_lean)) {  /* a job of the live frame */
     g_inner = b; pthread_cond_broadcast(&g_cv);
-    while (g_inner != NULL) if (!take_live(0)) pthread_cond_wait(&g_cv, &g_mu);
+    while (g_inner != NULL) pthread_cond_wait(&g_cv, &g_mu);
     pthread_mutex_unlock(&g_mu); return;
   }
   if (g_job != NULL) ideil_gui_wake();
-  while (g_job != NULL) if (!take_live(1)) pthread_cond_wait(&g_cv, &g_mu);
+  while (g_job != NULL) if (!take_live()) pthread_cond_wait(&g_cv, &g_mu);
   g_job = b; unsigned long ticket = g_done; pthread_cond_broadcast(&g_cv);
-  while (g_done == ticket) if (!take_live(1)) pthread_cond_wait(&g_cv, &g_mu);
+  while (g_done == ticket) if (!take_live()) pthread_cond_wait(&g_cv, &g_mu);
   pthread_mutex_unlock(&g_mu); }
 static struct timespec after(int ms) {  /* the clock time `ms` from now */
   struct timeval now; gettimeofday(&now, NULL); long ns = now.tv_usec * 1000L + (ms % 1000) * 1000000L;
@@ -74,12 +71,6 @@ int ideil_gui_live_serve(int ms) {
     else if (pthread_cond_timedwait(&g_cv, &g_mu, &dl) != 0 && g_live == 1) { g_live = 0; r = 0; }
   }
   pthread_mutex_unlock(&g_mu); return r; }
-/* Main thread, inside a job: `b` run by the Lean thread (ideil_gui_live_register's) as it waits in
- * ideil_gui_on_main; 0 when it did not take it within 250 ms. */
-int ideil_gui_ask(void (^b)(void)) {
-  struct timespec dl = after(250); pthread_mutex_lock(&g_mu); g_ask = b; pthread_cond_broadcast(&g_cv);
-  while (g_ask && (g_asked ? !pthread_cond_wait(&g_cv, &g_mu) : !pthread_cond_timedwait(&g_cv, &g_mu, &dl))) {}
-  int ok = !g_ask; g_ask = NULL; pthread_mutex_unlock(&g_mu); return ok; }
 /* The process entry point: stderr, the app's launch (document, PATH), the Lean thread, then the job loop. */
 int ideil_gui_entry(int argc, char **argv) {
   const char *el = getenv("IDEIL_GUI_STDERR"); if (el && !strcmp(el, "log")) ideil_gui_log_stderr();
