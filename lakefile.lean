@@ -712,6 +712,40 @@ lean_exe «ideil-gui-product» where
 lean_exe «ideil-gui-test» where
   root := `LeanTests.Gui
 
+-- The native view: AppKit's window, view and input in place of GLFW's (`IdeilGui.NativeView`,
+-- `docs/design/native-view.md`). Only `ideil-native-test` links these objects so far.
+c_objects leanInc
+  -- the view's events packed into the key and mouse words, with their arrival stamps
+  | ideil_native_queue_o "ideil_native_queue.c"
+  -- the test program's stand-ins for the GUI's drawing parts, and raylib's decoder to compare
+  | ideil_native_alone_o "ideil_native_alone.c"
+
+c_objects objcLean
+  | ideil_native_window_o "ideil_native_window.m"  -- the window, its delegate, the event poll
+  | ideil_native_view_o "ideil_native_view.m"  -- the view: its layer, size, mouse and wheel
+  | ideil_native_keys_o "ideil_native_keys.m"  -- keys and committed text (NSTextInputClient)
+  | ideil_native_lean_o "ideil_native_lean.m"  -- the calls from Lean
+  | ideil_native_image_o "ideil_native_image.m"  -- images decoded by ImageIO
+  -- a test hook: real NSEvents posted to the native window
+  | ideil_native_inject_o "ideil_native_inject.m"
+
+/-- The link arguments of `ideil-native-test`: the GUI's (raylib for its decoder only), ImageIO,
+and Carbon (the keyboard layout's name). -/
+def nativeLinkArgs : IO (Array String) :=
+  return (← guiLinkArgs) ++ #["-framework", "ImageIO", "-framework", "Carbon"]
+
+/-- The native view driven through AppKit: a hidden window, real posted events, the packed words
+checked against the key map of Lean; ImageIO's decoder checked against raylib's. It links the GUI's
+main-thread loop (`c/ideil_gui_main.c`) and idle wait, and none of its drawing. It is not a default
+target, because it must have macOS. -/
+lean_exe «ideil-native-test» where
+  root := `LeanTests.NativeView
+  moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
+    ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
+    ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
+    ideil_r_raylib_a]
+  moreLinkArgs := run_io nativeLinkArgs
+
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that
 `scripts/feature-coverage.sh` checks `docs/FEATURES.md` against. Not a default target. -/
 lean_exe «ideil-features» where

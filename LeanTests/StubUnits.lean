@@ -84,6 +84,7 @@ import LeanTests.MenuTerminalRegressions
 import LeanTests.MenusMouse
 import LeanTests.MessageCaret
 import LeanTests.MessageCut
+import LeanTests.NativeKeys
 import LeanTests.NoSettingsFolder
 import LeanTests.OutlineHelpScratch
 import LeanTests.OutlineSash
@@ -226,6 +227,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   coreChecks r  -- the checks of `LeanTests/Gui.lean`
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
+  NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
   MenuTerminalRegressions.run ck  -- LeanTests/MenuTerminalRegressions.lean
   BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)
