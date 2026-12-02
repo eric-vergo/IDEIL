@@ -35,23 +35,23 @@ expect line = $line1
 probe cursorpt
 probe imerect
 wait 1500
-expect 8000 composition = ||0|0
+expect 8000 composition = |0|0
 expect line = かな$line1
 expect cursor = 1:3
 expect 8000 composition = x|1|0
-expect 8000 composition = ||0|0
+expect 8000 composition = |0|0
 wait 500
 expect line = かな$line1
 key C-f
 expect find !~ closed
 expect 8000 composition = y|1|0
-expect 8000 composition = ||0|0
+expect 8000 composition = |0|0
 wait 800
 expect find !~ closed
 expect 8000 find = closed
 expect 8000 composition = ab|2|0
 expect 8000 line ~ ab
-expect composition = ||0|0
+expect composition = |0|0
 key C-s
 wait 300
 quit

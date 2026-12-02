@@ -57,7 +57,8 @@ def isAltGrave (w : UInt32) : Bool := w &&& 0xFFFF == 96 && w &&& Keys.altBit !=
 /-- `ks` without its last key word (bits 30 and 31 clear), which an input method took. The key word
 of Alt-` stays (the terminal toggle). -/
 def withdraw (ks : Array UInt32) : Array UInt32 :=
-  match (List.range ks.size).reverse.find? fun i => ks[i]! &&& (Keys.charBit ||| msgBit) == 0 with
+  match (List.range ks.size).reverse.find? fun i =>
+      ks[i]! &&& Keys.charBit == 0 && ks[i]! &&& msgBit == 0 with
   | some i => if isAltGrave ks[i]! then ks else ks.eraseIdx! i
   | none => ks
 

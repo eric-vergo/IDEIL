@@ -34,7 +34,7 @@ and the named targets.
   (`name • — IDEiL`), its path, its kind.
 * `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the text of the cursor line, the line
   count, and the first line that the focused editor shows (1-based).
-* `composition`, `imerect`: the input method's composition as `text|start|len` (`||0|0` without
+* `composition`, `imerect`: the input method's composition as `text|start|len` (`|0|0` without
   one), and where its candidate window goes (`x y w h` in window points, `Composition.rect?`), or
   `none`.
 * `dirty`, `readonly`, `diags`: `true` or `false`, and the diagnostics count.

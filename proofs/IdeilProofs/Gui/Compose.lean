@@ -39,6 +39,32 @@ points. -/
 def markMsg (cps : List UInt32) (a l : UInt32) : Array UInt32 :=
   #[markWord cps.length] ++ cps.toArray ++ #[a, l]
 
+/-- The header of `n` code points as a number: bit 31, then `n`. -/
+private theorem markWord_toNat (n : Nat) (hn : n < 2 ^ 16) : (markWord n).toNat = 2 ^ 31 + n := by
+  rw [markWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
+    show msgBit.toNat = 2 ^ 31 from rfl, Nat.or_comm,
+    IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
+  omega
+
+/-- The fields of a header that `scan` reads: bit 31 set, not `takenWord`, and `n` in the low bits.
+-/
+private theorem header_fields (n : Nat) (hn : n < 2 ^ 16) :
+    (markWord n &&& msgBit == 0) = false ∧ (markWord n == takenWord) = false ∧
+      (markWord n &&& 0xFFFF).toNat = n := by
+  have hw := markWord_toNat n hn
+  refine ⟨?_, ?_, ?_⟩
+  · have := IdeilProofs.Support.bit_eq (markWord n) msgBit 31 rfl true (by rw [hw, Bool.toNat_true]; omega)
+    simpa using this
+  · rw [beq_eq_false_iff_ne]
+    intro h
+    have := congrArg UInt32.toNat h
+    rw [hw] at this
+    simp [takenWord] at this
+    omega
+  · rw [UInt32.toNat_and, hw, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+
 /-- Take a composition of fewer than 2¹⁶ code points. It decodes to one `Event.compose`: the text of
 its code points, with the selected part from `a` for `l` code points, both cut to the text. -/
 theorem decode_marked (cps : List UInt32) (hn : cps.length < 2 ^ 16) (a l : UInt32) :
@@ -46,7 +72,22 @@ theorem decode_marked (cps : List UInt32) (hn : cps.length < 2 ^ 16) (a l : UInt
       #[.compose { text := String.ofList (cps.map fun c => Char.ofNat c.toNat),
                    start := min a.toNat cps.length,
                    len := min l.toNat (cps.length - min a.toNat cps.length) }] := by
-  sorry
+  obtain ⟨h1, h2, h3⟩ := header_fields cps.length hn
+  have hl : (markMsg cps a l).toList = markWord cps.length :: (cps ++ [a, l]) := by
+    simp [markMsg]
+  simp only [IdeilGui.Compose.decode, hl]
+  rw [scan]
+  simp only [h1, h2, h3, Bool.false_eq_true, ite_false, List.take_left]
+  split
+  · rename_i a' l' more hd
+    rw [h3, List.drop_left] at hd
+    simp only [List.cons.injEq] at hd
+    obtain ⟨rfl, rfl, rfl⟩ := hd
+    rw [scan]
+    rfl
+  · rename_i hne
+    rw [h3, List.drop_left] at hne
+    exact absurd rfl (hne a l [])
 
 /-- Take a packed key with a code below 2¹⁶ (as in `IdeilProofs.Gui.Keys.decode_keyWord`), followed
 by `takenWord`. The two words decode to nothing: the key does not reach the key map. The exception
@@ -54,7 +95,46 @@ is the grave key (96) with Alt, the terminal toggle, which `decode_keyWord` then
 theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bool)
     (h : ¬(code = 96 ∧ alt = true)) :
     IdeilGui.Compose.decode #[keyWord code shift ctrl alt super, takenWord] = #[] := by
-  sorry
+  have hN := IdeilProofs.Gui.Keys.keyWord_toNat code hc shift ctrl alt super
+  have h1 := Bool.toNat_le (ctrl || super)
+  have h2 := Bool.toNat_le shift
+  have h3 := Bool.toNat_le alt
+  have h4 := Bool.toNat_le super
+  generalize keyWord code shift ctrl alt super = w at hN ⊢
+  have bit (i : Nat) (m : UInt32) (hm : m.toNat = 2 ^ i) (v : Bool)
+      (hv : w.toNat / 2 ^ i % 2 = v.toNat) : (w &&& m == 0) = !v := by
+    have := IdeilProofs.Support.bit_eq w m i hm v hv
+    cases v <;> simpa using this
+  have hm : (w &&& msgBit == 0) = true := bit 31 msgBit rfl false (by simp; omega)
+  have hc' : (w &&& IdeilGui.Keys.charBit == 0) = true := bit 30 _ rfl false (by simp; omega)
+  have ha : (w &&& IdeilGui.Keys.altBit == 0) = !alt := bit 26 _ rfl alt (by
+    rw [hN]; omega)
+  have hcode : (w &&& 0xFFFF).toNat = code := by
+    rw [UInt32.toNat_and, hN, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have hg : isAltGrave w = false := by
+    simp only [isAltGrave, Bool.and_eq_false_iff]
+    by_cases h96 : code = 96
+    · right
+      cases alt
+      · simpa using ha
+      · exact absurd ⟨h96, rfl⟩ h
+    · left
+      rw [beq_eq_false_iff_ne]
+      intro he
+      have := congrArg UInt32.toNat he
+      rw [hcode] at this
+      exact h96 this
+  simp only [IdeilGui.Compose.decode]
+  rw [scan, scan]
+  simp only [hm, ite_true, show (takenWord &&& msgBit == 0) = false by decide,
+    show (takenWord == takenWord) = true by decide, Bool.false_eq_true, ite_false]
+  rw [scan]
+  simp [withdraw, hc', hm, hg]
+  have he : #[w].eraseIdx! 0 = #[] := by simp [Array.eraseIdx!]
+  rw [he]
+  simp [IdeilGui.Keys.decodeEvents]
 
 -- The statements are not vacuous: a composition of two code points with its second selected, and
 -- Return taken by the input method (evaluated).

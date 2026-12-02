@@ -61,7 +61,7 @@ private theorem modWord_toNat (s c a u : Bool) :
   cases s <;> cases c <;> cases a <;> cases u <;> decide
 
 /-- A key word as a number: the code, then the modifier bits. -/
-private theorem keyWord_toNat (code : Nat) (hc : code < 65536) (s c a u : Bool) :
+theorem keyWord_toNat (code : Nat) (hc : code < 65536) (s c a u : Bool) :
     (keyWord code s c a u).toNat =
       code + 2 ^ 24 * (c || u).toNat + 2 ^ 25 * s.toNat + 2 ^ 26 * a.toNat + 2 ^ 27 * u.toNat := by
   have h1 := Bool.toNat_le (c || u)
