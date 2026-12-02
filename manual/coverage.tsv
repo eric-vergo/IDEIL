@@ -654,3 +654,4 @@ behaviour	Several Comparator challenges and the layout check	blueprint-generated
 behaviour	The site's Comparator pages	blueprint-stats-headline
 command	blueprintMigrateComparator	blueprint-stats-headline
 behaviour	A generated site holds its verdicts to the sources	blueprint-stats-headline
+behaviour	Inline input method (GUI)	arch-gui-marked-text

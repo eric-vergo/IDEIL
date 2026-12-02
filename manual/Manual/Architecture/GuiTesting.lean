@@ -293,10 +293,23 @@ these items:
 * the time of each event is between its post and the poll that read it;
 * the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
   test images (recorded);
-* the decoder refuses an image that has more than 2^26 pixels in its header.
+* the decoder refuses an image that has more than 2^26 pixels in its header;
+* marked text gives the message of the input method, with the selected part in code points, and
+  `unmarkText` commits it; a key while text is marked gives the word that withdraws its key word.
 
 The injection is refused when the window is not the hidden one. The stub suite has the checks of
-the key map that need no window ({file}`LeanTests/NativeKeys.lean`).
+the key map that need no window ({file}`LeanTests/NativeKeys.lean`), and the checks of the decoder
+of the messages, the frame and the rectangle of the candidate window
+({file}`LeanTests/InlineCompose.lean`).
+
+{file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
+app (the `mark`, `commit`, `unmark` and `keych` lines of `IDEIL_GUI_INJECT`). It checks that the
+marked text shows in the line and the document does not change, that a commit puts the text in
+one time, that Escape ends the composition, that an Escape which the input method takes does not
+close the find widget, and that the rectangle which the view gives to macOS is the rectangle of
+Lean, at the caret. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
+shows the underlines. A real input source and its candidate window need a person:
+{file}`docs/hand-tests/native-input.md`.
 
 # Modules
 %%%

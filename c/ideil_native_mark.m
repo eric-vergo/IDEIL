@@ -33,6 +33,7 @@ static void mark(NSString *t, NSRange sel) {
   w[n + 1] = cps(t, a); w[n + 2] = cps(t, b) - w[n + 1];
   ideil_native_push(w, n + 3);
 }
+/* The characters of a string or an attributed string. */
 static NSString *plain(id s) { return [s isKindOfClass:NSAttributedString.class] ? [(NSAttributedString *)s string] : s; }
 /* A key press after its key word (k: one was queued) to the input method; a taken key's word withdrawn. */
 void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
@@ -41,7 +42,8 @@ void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
   uint32_t taken = 0xc0000000u;
   if (was && k && !g_back) ideil_native_push(&taken, 1);
 }
-void ideil_native_set_caret(double x, double y, double w, double h) { g_caret = NSMakeRect(x, y, MAX(w, 1), MAX(h, 1)); }  /* see above */
+/* The candidate window's rectangle from Lean (view points from the top-left; at least 1 x 1). */
+void ideil_native_set_caret(double x, double y, double w, double h) { g_caret = NSMakeRect(x, y, MAX(w, 1), MAX(h, 1)); }
 void ideil_native_mark_reset(void) { mark(nil, NSMakeRange(0, 0)); }  /* no marked text (focus lost, closed) */
 @implementation IdeilView (Compose)
 /* Committed text: the composition ends, then the code points go to the queue with the event's modifiers. */
@@ -55,8 +57,9 @@ void ideil_native_mark_reset(void) { mark(nil, NSMakeRange(0, 0)); }  /* no mark
   g_back = !(g_marked && s == @selector(cancelOperation:));
   if (!g_back) { mark(nil, NSMakeRange(0, 0)); [self.inputContext discardMarkedText]; }
 }
-- (void)setMarkedText:(id)s selectedRange:(NSRange)a replacementRange:(NSRange)b { mark(plain(s), a); }  /* to Lean */
-- (void)unmarkText { if (g_marked) [self insertText:g_marked replacementRange:NSMakeRange(NSNotFound, 0)]; }  /* commit */
+/* New marked text and its selected part (UTF-16 units): to Lean; the replacement range is not used. */
+- (void)setMarkedText:(id)s selectedRange:(NSRange)a replacementRange:(NSRange)b { mark(plain(s), a); }
+- (void)unmarkText { if (g_marked) [self insertText:g_marked replacementRange:NSMakeRange(NSNotFound, 0)]; }  /* the marked text committed */
 - (BOOL)hasMarkedText { return g_marked != nil; }  /* an input method composes */
 - (NSRange)markedRange { return g_marked ? NSMakeRange(0, g_marked.length) : NSMakeRange(NSNotFound, 0); }  /* all of it */
 - (NSRange)selectedRange { return NSMakeRange(g_marked ? g_marked.length : 0, 0); }  /* after the marked text */

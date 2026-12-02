@@ -6,16 +6,20 @@ build, and `ideil-gui-product`) link them; no library outside the macOS SDK is l
 `ideil-native-test` checks the view alone.
 
 Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event poll),
-`c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys and
-`NSTextInputClient`), `c/ideil_native_queue.c` (the packing into words, the arrival stamps),
+`c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys),
+`c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text, the candidate window's
+place), `c/ideil_native_queue.c` (the packing into words, the arrival stamps),
 `c/ideil_native_lean.m` (the calls from Lean, for the test program), `c/ideil_native_image.m`
 (ImageIO), `c/ideil_native.h`, `IdeilGui/NativeKeys.lean` (the key map), `IdeilGui/NativeView.lean`
-(the bindings). The GUI on it: `c/ideil_gui_nwin.m` (the window, keys, poll, close),
-`c/ideil_gui_ninput.m` (mouse, clipboard, pointer), `c/ideil_r_metal*` (the Metal backend),
+(the bindings), `IdeilGui/Compose.lean` (the input method's messages), `Ideil/UI/Composition.lean`
+(the marked text in the frame, the candidate window's rectangle). The GUI on it: `c/ideil_gui_nwin.m` (the window, keys, poll, close),
+`c/ideil_gui_ninput.m` (mouse, clipboard, pointer, the candidate window's rectangle), `c/ideil_r_metal*` (the Metal backend),
 `IdeilGui/Native.lean` (the backend module: the bindings and the `Backend` the loop draws on),
-`IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` (stub suite),
+`IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` and `LeanTests/InlineCompose.lean` (stub suite),
 `LeanTests/NativeView.lean` with `c/ideil_native_inject.m` and `c/ideil_native_alone.c` (the program
-`ideil-native-test`, run by `tests/gui/native_view.sh`), and every GUI suite.
+`ideil-native-test`, run by `tests/gui/native_view.sh`), `tests/gui/inline_ime_check.sh` (marked text
+through the app's window), the golden `ime_composition` (`tests/gui/golden.sh`), and every GUI suite;
+`docs/hand-tests/native-input.md` for a real input source.
 
 ## What the view does
 
@@ -76,13 +80,13 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
   (`tests/fixtures/keys/glfw-cocoa-keycodes.txt`, 111 rows, checked row by row by
   `LeanTests/NativeKeys.lean`; the notice is in `docs/THIRD-PARTY.md`). The policy stays in Lean: what
   a key number means is `IdeilGui.Keys.ofKeyCode`.
-- **Text input.** The view is an `NSTextInputClient`. A key press goes to the queue, then to
-  `interpretKeyEvents:`, so the input source composes: Option-` then E is `è` (checked through AppKit
-  on a US or ABC layout), and `Keys.undoDeadGrave` turns that into a plain `e` after the terminal
-  toggle. Commands (`insertNewline:`, `moveLeft:`) do nothing: the key came as a key word. Marked text is
-  kept so an input method sees a consistent client (`hasMarkedText`, `markedRange`, `selectedRange`,
-  `attributedSubstringForProposedRange:`), but it is not drawn and sends no word;
-  `firstRectForCharacterRange:` is the view's top-left corner. Only committed text reaches the editor.
+- **Text input.** The view is an `NSTextInputClient` (`c/ideil_native_mark.m`). A key press goes to
+  the queue as a key word, then to `interpretKeyEvents:`, so the input source composes: Option-` then E
+  is `è` (checked through AppKit on a US or ABC layout), and `Keys.undoDeadGrave` turns that into a
+  plain `e` after the terminal toggle. Committed text (`insertText:replacementRange:`) goes to the
+  queue as code points. Marked text goes to Lean as messages ("Marked text" below). A command that
+  comes back from the text input (`insertNewline:`, `moveLeft:`) does nothing: the key came as a key
+  word.
 - **Arrival stamps.** Each event stamps the time of the event itself: `NSEvent.timestamp` is seconds of
   `CLOCK_UPTIME_RAW`, turned into the frame trace's clock (`CLOCK_MONOTONIC_RAW`, `IO.monoNanosNow`) by
   the difference of the two clocks read at the stamp (they differ by the time the machine slept). The
@@ -99,6 +103,63 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
   may differ by premultiplication's rounding. An image whose header names more than 2^26 pixels is not
   decoded.
 
+## Marked text
+
+An input method (Japanese, Chinese, a dead key on some layouts) composes text before it commits it:
+macOS calls the text being composed marked text. The view holds no document and draws nothing, so the
+policy is Lean's: the view reports, Lean decides what the editor shows and where the candidate window
+goes. VS Code is the reference for what is shown.
+
+- **The messages.** Each change of the marked text goes into the key queue as one message, between the
+  key and character words, in arrival order: the header `bit 31 | n`, the `n` code points of the text,
+  then the first code point of the selected part and its count of code points (`setMarkedText:` gives
+  the selection in UTF-16 units; the view counts the code points before it). The empty text (`n = 0`)
+  ends the composition: on a commit (`insertText:`, before the committed code points), on a cancel,
+  when the focus goes and when the window closes. No key or character word has bit 31, so the words of
+  `IdeilGui.Keys` are unchanged and `decode_keyWord` and `decode_charWord` stand. The ring takes a
+  message whole or not at all (`ideil_native_push`).
+- **Keys while text is marked.** A key word goes into the queue before the text input sees the key, as
+  without an input method. When text was marked before the key and the input method took the key (no
+  command came back through `doCommandBySelector:`), the view adds the word `bits 31 | 30`, and Lean
+  removes the key word before it (`IdeilGui.Compose.withdraw`): the key goes to the input method, not
+  to the key map. A key that the input method gives back as a command acts (a dead key's accent then
+  Return: the accent is committed, then the line breaks, as without marked text). Alt-` keeps its word
+  on every press: it is the terminal toggle, and on a US layout also the grave dead key, whose second
+  press the text input takes.
+- **Escape and unmarking.** Escape that comes back as `cancelOperation:` while text is marked ends the
+  composition with the empty text and tells the text input to discard it; its key word is withdrawn.
+  An input method that handles Escape itself sends the empty text. `unmarkText` commits the marked
+  text, as `NSTextView` does.
+- **The decoder.** `IdeilGui.Compose.decode` gives the events of the key and character words
+  (`Keys.decodeEvents`), then one `Event.compose` with the last composition of the frame: the
+  composition is shown, not applied, so only the last one counts. The reducer keeps it in
+  `State.composition` and changes nothing else. Theorems: `decode_marked` (a composition decodes to its
+  event, the selection cut to the text) and `decode_taken` (a taken key word decodes to nothing, except
+  Alt-`), in `proofs/IdeilProofs/Gui/Compose.lean`.
+- **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
+  (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
+  the row to the right up to the right edge of the text area (cells past it are not shown; a wide glyph
+  cut there is a blank). A thin underline is under the text and a thick one under the selected part
+  (`Deco.hline`, drawn as chrome), and the caret is at the end of the selected part. The document does
+  not change. It shows only where the editor has the caret: the editor has the focus, no overlay is
+  open, and no input of the pixel chrome (the quick pick, the find widget, the inline name input) has
+  the caret. The work is linear in one row and in the composition, and only while there is one.
+- **The candidate window.** `Composition.rect?` gives a rectangle in window points: the selected part
+  of the composition, or all of it when no part is selected, or the caret's cell without a
+  composition, one line high at the caret's point of the frame; the caret box of a pixel input when one
+  has the caret. The loop sends it to the view when it changes (`Backend.setImeRect`,
+  `ideil_gui_set_ime_rect`), and `firstRectForCharacterRange:actualRange:` gives it to macOS for any
+  range, converted to screen coordinates. The rectangle is pushed, not asked for: macOS asks on the
+  main thread, and an answer from Lean there would be a call from the main thread into the Lean thread,
+  which the GUI never makes (the Lean thread waits on the main thread for every AppKit call). Pushing
+  costs one call when the caret moves and none per frame otherwise; the answer is the rectangle of the
+  last frame drawn, which is where the user sees the caret.
+
+What is not done: the marked text is not drawn inside the inputs of the pixel chrome (only their
+caret places the candidate window); `characterIndexForPoint:` finds no text (a click on the
+composition is the editor's); a replacement range that macOS gives with committed text (press and hold
+an accent) is not applied, because the view does not hold the document.
+
 ## The hidden window and test input
 
 A hidden window is opened only in a background instance (`IDEIL_GUI_BACKGROUND=1`): `c/ideil_gui_bg.m`
@@ -108,7 +169,8 @@ and holds App Nap off. The native window itself only marks the window hidden, wh
 input reach it; the GUI's scripted runs and `ideil-native-test` (which `tests/gui/native_view.sh`
 starts as a background instance) share the one mode, and the test checks that the window is on no
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module
-of the product holds the hook) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
+of the product holds the hook; its `mark` and `unmark` lines call the view's text input as an input
+method does) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
 poll dispatches them through AppKit as the window server's: key, flags and mouse events from `NSEvent`'s
 makers; a middle button through a `CGEvent` copy (only it can set the button number); a scroll event as
 a motion event made at the point and turned into a scroll (`NSEvent` has no maker for scroll events,
@@ -120,7 +182,8 @@ checks compare key words only, and the dead-key check posts the composed text it
 than US or ABC. A `focus` line acts at once; a posted event acts when the poll dispatches it.
 
 The GUI's own test input: `IDEIL_GUI_INJECT`'s `tap` and other lines post to the editor window
-(`c/ideil_gui_inject*.m`; the visible window under the GUI lock too), and its `wheel` lines go into the
+(`c/ideil_gui_inject*.m`; the visible window under the GUI lock too; `mark`, `commit`, `unmark` and
+`rect` call the view's text input as an input method does and log the candidate window's rectangle), and its `wheel` lines go into the
 view's queue as `scrollWheel:` hands them over (`c/ideil_gui_ninput.m`).
 
 The test program links the GUI's main-thread loop (`c/ideil_gui_main.c`), its start-up and idle wait,
@@ -184,6 +247,16 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 
 ## Alternatives not taken
 
+- **Marked text drawn by the view.** An `NSTextView` or a drawn overlay in Objective-C would hold
+  policy (where, how it is underlined, what moves) outside Lean and could not move the line's text.
+- **The marked text kept in the GUI shell only.** It is part of what the frame shows, and the frame is
+  a pure function of the state (`Draw.frame`), which the live resize and the probes draw too.
+- **The view asking Lean for the caret's rectangle.** See "The candidate window" above: a call from the
+  main thread into the Lean thread. A rectangle per character range would need it.
+- **Dropping the key word in C while text is marked.** The view cannot know whether the input method
+  takes a key until the key was interpreted, the Alt-` rule is policy, and a word withdrawn in Lean
+  leaves the key words as they are.
+
 - **Drawing straight into the drawable.** A readback after the present, the live layer's copy and a
   hidden window (whose `nextDrawable` waits for a drawable the window server never frees) all need a
   frame that stays; the copy into the drawable costs one blit a frame.
@@ -208,8 +281,6 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 
 ## What later work adds
 
-- **Inline input.** Marked text drawn by Lean at the caret, the candidate window placed there
-  (`firstRectForCharacterRange:`), with a test through the app's own event queue.
 - **The display link.** Pacing by `CADisplayLink` in place of the kqueue timer, measured against it.
 
 ## Measurements

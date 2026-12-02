@@ -60,6 +60,7 @@ STEPS
 after_ok() { after_log "expect ok: $1"; }
 # after_log <text>: wait (at most 30 s) until a line of the script's log starts with <text>.
 after_log() { for _ in $(seq 1 300); do grep -aq "^$1" "$tmp/work/gui.log" 2>/dev/null && return; sleep 0.1; done; }
+# add <line…>: append the lines to the inject file, which the app follows.
 add() { printf '%s\n' "$@" >>"$inj"; }
 ( after_ok 'cursor = 1:1'; add 'mark 2 2 かなカナ'; after_log 'probe imerect'; add rect
   after_log 'inject ime 4'; sleep 0.3; add 'commit かな'

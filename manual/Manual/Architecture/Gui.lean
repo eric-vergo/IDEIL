@@ -8,6 +8,8 @@ import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
 import IdeilGui.NativeView
 import IdeilGui.Native
+import IdeilGui.Compose
+import Ideil.UI.Composition
 import IdeilGui.Stub
 
 open Verso.Genre Manual
@@ -497,9 +499,10 @@ The design note is {file}`docs/design/native-view.md`.
   {name}`IdeilGui.NativeKeys.table`. The key numbers are the numbers of GLFW, and the rows are the
   map of GLFW for macOS, recorded from GLFW. The window gets the map one time, when it opens
   ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. Text comes through
-  `NSTextInputClient`: the view takes the committed text, so a dead key and an Option sequence give
-  the composed character. The view keeps the marked text of an input method, but does not draw it. A
-  modifier key gives a press when that key goes down, also the right key while the left key is held.
+  `NSTextInputClient` ({file}`c/ideil_native_mark.m`): the view takes the committed text, so a dead
+  key and an Option sequence give the composed character. The marked text of an input method goes to
+  Lean as messages ({ref "arch-gui-marked-text"}[Marked Text]). A modifier key gives a press when
+  that key goes down, also the right key while the left key is held.
 
 : The arrival stamps
 
@@ -518,6 +521,62 @@ The design note is {file}`docs/design/native-view.md`.
   {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give the window, the keys, the
   mouse, the clipboard and the pointer to the bindings of {api}`IdeilGui.Native`, and the Metal
   archive is the drawing backend. The pace is a kqueue timer, with the refresh rate from `NSScreen`.
+
+# Marked Text
+%%%
+tag := "arch-gui-marked-text"
+%%%
+
+An input method (for Japanese, for Chinese, or a dead key) composes text before it commits the
+text. macOS calls this text the marked text. The view does not keep a document and does not draw.
+Thus, Lean decides what the editor shows and where the candidate window of the input method goes. VS
+Code is the reference for what the editor shows. The design note is
+{file}`docs/design/native-view.md` ("Marked text").
+
+: The messages
+
+  Each change of the marked text goes into the queue of the key words as one message, between the
+  key words and the character words, in the order of arrival. The first word has bit 31 and the
+  number of code points. Then the code points of the text come, then the first code point of the
+  selected part and the number of its code points. The empty text ends the composition: a commit, a
+  cancel, a loss of the focus and a close send it. No key word and no character word has bit 31.
+  Thus, the key words and the character words do not change, and their theorems stay true.
+
+: The keys during a composition
+
+  A key gives its key word before the input method gets the key. If text was marked and the input
+  method takes the key (no command comes back), the view adds the word with bits 31 and 30. Then
+  Lean removes the key word before it ({name}`IdeilGui.Compose.withdraw`), so the key does not go
+  to the key map. Alt-` keeps its key word, because it is the terminal toggle, and on a US layout
+  also the grave dead key. Escape that comes back as `cancelOperation:` while text is marked ends
+  the composition. `unmarkText` commits the marked text, as `NSTextView` does.
+
+: The decoder
+
+  {name}`IdeilGui.Compose.decode` gives the events of the key words and the character words, then
+  the last composition of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps it in
+  {name}`Ideil.UI.State.composition` and changes nothing else. The theorems
+  `IdeilProofs.Gui.Compose.decode_marked` and `IdeilProofs.Gui.Compose.decode_taken`
+  are about this function: a composition gives its event, with the selected part cut to the text,
+  and a key word that the input method took gives nothing, but Alt-` stays.
+
+: The frame
+
+  {name}`Ideil.UI.Composition.apply` writes the text into the row of the caret of the editor, and
+  moves the rest of the row to the right, up to the right edge of the text area. A thin underline
+  is under the text, and a thick underline is under the selected part. The caret is at the end of
+  the selected part. The document does not change. The text shows only when the editor has the
+  caret: the editor has the focus, no overlay is open, and no input of the pixel chrome has the
+  caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
+
+: The candidate window
+
+  {name}`Ideil.UI.Composition.rect?` gives a rectangle in window points: the selected part, or all
+  of the text when no part is selected, or the cell of the caret when no text is marked. The loop
+  sends it to the view when it changes ({name}`IdeilGui.Backend.setImeRect`), and the view gives it
+  to macOS (`firstRectForCharacterRange:actualRange:`). Lean sends the rectangle, and the view does
+  not ask for it. macOS asks on the main thread, and the GUI never calls from the main thread into
+  the thread of Lean.
 
 # Modules
 %%%
@@ -541,6 +600,11 @@ tag := "arch-gui-modules"
 : {api}`IdeilGui.NativeKeys`, {api}`IdeilGui.NativeView`
 
   The key map of the native view, and its calls.
+
+: {api}`IdeilGui.Compose`
+
+  The messages of the input method among the key words, and their decoder
+  ({ref "arch-gui-marked-text"}[Marked Text]).
 
 : {api}`IdeilGui.Loop`
 

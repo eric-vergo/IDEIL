@@ -1,0 +1,67 @@
+# Checks by hand of the input method in the editor
+
+What a person checks by hand on the product build of the GUI, `ideil-gui-product`: the text an input
+method composes (macOS calls it marked text), shown in the editor at the caret, and the input method's
+candidate window placed there (`docs/design/native-view.md`, "Marked text"). The scripted checks
+(`tests/gui/inline_ime_check.sh`, `tests/gui/native_view.sh`, the stub unit
+`LeanTests/InlineCompose.lean` and the golden `ime_composition`) make the calls an input method makes;
+only a real input source shows its own candidate window and conversion, so these checks need one.
+
+## Set-up
+
+1. In a terminal, in the IDEiL checkout on this branch (`cd` into it), build the product:
+   `lake build ideil-gui-product`.
+2. Make a scratch copy to work on, so that nothing in the checkout changes:
+   `rm -rf /tmp/ideil-hand-ime && cp -R tests/fixtures/review /tmp/ideil-hand-ime`.
+3. Add an input source: System Settings > Keyboard > Input Sources > Edit… > the + button, then
+   Japanese > Hiragana (or Chinese, Simplified > Pinyin – Simplified). Keep your usual source (ABC or
+   U.S.) too. Switch between them with Control-Space or the input menu in the menu bar. Remove the
+   added source afterwards the same way (the − button) if you do not want to keep it.
+4. Start the build on the copy, from the checkout:
+   `.lake/build/bin/ideil-gui-product /tmp/ideil-hand-ime /tmp/ideil-hand-ime/Review/Basic.lean`.
+   Quit with Command-Q (answer Don't Save if it asks).
+
+The product build reads and writes your usual IDEiL settings, as the installed app does. For each
+check: what to do, what to look for, and what "pass" means. Answer by number. VS Code is the
+reference: when unsure, try the same keys in VS Code and compare.
+
+## The checks
+
+1. **Inline text.** Switch to Hiragana (or Pinyin). Click in the editor in the middle of a line and
+   type `nihon` (Pinyin: `zhongwen`). Look at the editor. Pass: the composed text (にほん, or the
+   pinyin letters) shows at the caret inside the line, the rest of the line moves right to make room,
+   a thin line is under the composed text, and the caret is at its end. Nothing is in the file yet:
+   the title has no unsaved-changes dot from this text alone.
+2. **The candidate window.** With the text of check 1 still composed, press Space (Japanese: convert;
+   Pinyin: the candidates show while you type). Look at where the candidate list opens. Pass: it opens
+   just under the composed text (or the part being converted), not at the top-left corner of the
+   window or of the screen. Move the window to another place on the screen and repeat: it follows.
+3. **The converted part.** In Japanese, type `kyouhaiitenki` and press Space; the input method splits
+   it into parts. Press Right Arrow and Left Arrow to move between the parts. Pass: the part being
+   converted has a thicker line under it than the other parts, the thick line moves with the arrows,
+   and the arrows do not move the editor's caret in the file.
+4. **Commit with Return.** Convert something (check 1 or 3) and press Return. Pass: the converted text
+   is in the line once, at the place of the caret, with no line break after it, and the underline is
+   gone. Press Return again: now a new line starts (no text is composed, so Return is the editor's).
+5. **Cancel with Escape.** Type `nihon` again and press Escape (in Japanese, press it until the
+   composed text is gone). Pass: the composed text disappears, the line is as it was before you typed,
+   and nothing else reacts to that Escape (an open find widget, for example, stays open: try it with
+   Command-F first, then click back in the editor).
+6. **Keys while composing.** Type `nihon`, then press Backspace twice, then Tab. Pass: Backspace
+   deletes composed letters (not characters of the file), and Tab or the arrows act on the composition
+   (as the input method does it), never on the file or on the editor's commands.
+7. **Other places.** With text composed, click in another place of the file. Pass: the composition
+   ends (it is committed or removed, as the input method decides) and no stray underline stays
+   behind. Composed text shows only in the editor: in the quick pick (Command-P) or the find widget
+   (Command-F) only the committed text appears, and the candidate window opens at that input's caret.
+8. **Option-E, then E.** Switch back to ABC or U.S. In the editor, press Option-E, then E. Pass: `é`
+   appears once. While only Option-E is pressed, an accent `´` may show underlined at the caret; it is
+   replaced by `é`.
+9. **A dead key with a vowel.** Press Option-U, then O (gives `ö`), and Option-` , then A (gives `à`).
+   Pass: each gives the accented letter once, and no other command runs. Option-` alone still shows and
+   hides the terminal panel, as before.
+10. **Pressing and holding.** In ABC or U.S., press and hold the E key. Pass: the accent menu of macOS
+   opens next to the caret (not at the corner of the window). Then choose an accented letter (its
+   number) and say what the line shows: `é` in place of the `e` is VS Code's result; `eé` means the
+   view did not replace the `e` (the view does not hold the document, so a replacement range that
+   macOS gives with the committed text is not applied).

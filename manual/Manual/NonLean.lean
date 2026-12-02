@@ -655,9 +655,9 @@ file := "GUI-shims-C"
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
   License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`, `keymods`,
-  `kpush`, `ideil_native_key`, `ideil_native_text`, `mousemods`, `ideil_native_button`,
-  `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `px`,
-  `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
+  `ideil_native_push`, `kpush`, `ideil_native_key`, `ideil_native_text`, `mousemods`,
+  `ideil_native_button`, `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`,
+  `px`, `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
   `ideil_native_stamps_take`, `ideil_native_drain_stamps`.
 
 
@@ -1689,12 +1689,15 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`). `blur` makes a small titled window of
   this process, at the bottom right of the screen, the key window. Thus the main window is not key,
-  as when another app is in front. `key <code>` makes the main window key and posts a press and a
-  release of that key to it.
+  as when another app is in front. `key <code>` (and `keych <code> <cp>`, with the key's character)
+  makes the main window key and posts a press and a release of that key to it. `mark`, `commit` and
+  `unmark` call the view's text input as an input method does; each, and `rect`, logs the candidate
+  window's rectangle.
 
-  Why not Lean: Objective-C (ARC): AppKit windows have no C or Lean API.
+  Why not Lean: Objective-C (ARC): AppKit windows and NSTextInputClient have no C or Lean API.
 
-  License: Apache-2.0. The file defines `ideil_gui_inject_blur`, `ideil_gui_inject_key`.
+  License: Apache-2.0. The file defines `ideil_gui_inject_blur`, `keych`, `ideil_gui_inject_key`,
+  `ideil_gui_inject_text`.
 
 : `c/ideil_gui_inject3.m` (code)
 
@@ -1783,14 +1786,14 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   The GUI's mouse, clipboard and pointer on the native view: the mouse words from the view's queue
   in canvas pixels, the arrival stamps to the frame trace, the pointer after the window moved, the
-  general pasteboard, the pointer shape (NSCursor), and the delivery of the wheel injection into
-  the queue.
+  general pasteboard, the pointer shape (NSCursor), the candidate window's rectangle from Lean, and
+  the delivery of the wheel injection into the queue.
 
   Why not Lean: Objective-C (ARC): NSPasteboard, NSCursor and NSWindow are AppKit API.
 
   License: Apache-2.0. The file defines `win`, `ideil_gui_frame_changed`, `ideil_gui_pointer_now`,
-  `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_set_cursor`,
-  `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
+  `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`,
+  `ideil_gui_set_ime_rect`, `ideil_gui_set_cursor`, `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
 
 : `c/ideil_native_view.m` (code)
 
@@ -1805,13 +1808,26 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_native_keys.m` (code)
 
-  The keys and text of the native view: key presses and modifier keys to the queue (a modifier when
-  its flag is on and that key is not held; the keys held forgotten when the focus goes), then to
-  AppKit's text input; NSTextInputClient for committed text (marked text kept, not drawn).
+  The keys of the native view: key presses and modifier keys to the queue (a modifier when its flag
+  is on and that key is not held; the keys held and the marked text forgotten when the focus goes),
+  then to AppKit's text input (`c/ideil_native_mark.m`).
 
-  Why not Lean: Objective-C (ARC): NSTextInputClient is an AppKit protocol.
+  Why not Lean: Objective-C (ARC): NSEvent is AppKit API.
 
   License: Apache-2.0. The file defines `ideil_native_keys_reset`, `IdeilView`.
+
+: `c/ideil_native_mark.m` (code)
+
+  The native view's text input (NSTextInputClient): committed text to the queue as code points;
+  each change of the marked text (an input method's composition) to the queue as one message for
+  Lean (IdeilGui.Compose), which draws it; a key that the input method takes while text is marked
+  followed by the word that withdraws its key word; Escape while text is marked cancels; unmarkText
+  commits; the candidate window at the rectangle Lean set last.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
+
+  License: Apache-2.0. The file defines `cps`, `mark`, `plain`, `ideil_native_interpret`,
+  `ideil_native_set_caret`, `ideil_native_mark_reset`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 
@@ -1964,7 +1980,8 @@ file := "Test-only-native-code-Objective-C"
 
   Test input for the native view, linked into ideil-native-test only: one line posts real NSEvents
   (keys, flags, buttons, motion, the wheel), a focus change, a close request or a host subview into
-  the process's own queue. Refused unless the window is the hidden one.
+  the process's own queue, or calls the view's text input as an input method does (marked text, its
+  commit). Refused unless the window is the hidden one.
 
   Why not Lean: Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API.
 
@@ -2410,6 +2427,18 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `after_ok`.
 
+: `tests/gui/inline_ime_check.sh` (code)
+
+  An input method's composition through the GUI's own window, on a hidden instance: the `mark`,
+  `commit`, `unmark` and `keych` lines of `IDEIL_GUI_INJECT` make an input method's calls on the
+  native view; the script's probes check the marked text in the line, the commit, the cancel, a
+  taken Escape and the candidate window's rectangle.
+
+  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
+  inject file from outside.
+
+  License: Apache-2.0. The file defines `after_ok`, `after_log`, `add`.
+
 : `tests/gui/flicker_measure.py` (code)
 
   The tool measures resize flicker in a recording of a real window drag
@@ -2444,7 +2473,7 @@ file := "Test-suites-and-harness"
   Python probes.
 
   License: Apache-2.0. The file defines `base`, `run`, `math`, `half`, `theme`, `panes`, `status`,
-  `cmp1`.
+  `compose`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
