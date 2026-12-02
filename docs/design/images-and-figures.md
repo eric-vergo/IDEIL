@@ -51,8 +51,9 @@ SOF marker, skipping application segments, fill bytes and restart markers. A tru
 link loop). An `.svg` opens as text with "SVG preview is not supported".
 
 The picture is a texture the GUI draws over the editor area's picture rows (`View.images`, `RunImage.imageRect`),
-decoded and kept by `c/ideil_gui_image.c` in an 8-entry least-recently-used cache; a file that fails to decode is
-remembered and not retried every frame. No texture is drawn while an overlay or the key reference covers the
+decoded by `c/ideil_gui_image.c` and kept in an 8-picture least-recently-used store that Lean decides
+(`IdeilGui.Caches`, `IdeilGui.MaskStore.pictures`); a file that fails to decode is remembered and not retried
+every frame. No texture is drawn while an overlay or the key reference covers the
 editor, nor while the header is being read, since the texture lies over the cell canvas. The terminal shows a
 centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
 
@@ -103,7 +104,7 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
 - **One read for the words and the picture.** The probe reads the file once, whole (`readUser`, at most 64 MiB):
   the header, the source record, the SHA-256 and the manifest's verdict all come from those bytes, and the GUI
   decodes its texture from the same bytes, handed to it in memory under the key of their hash
-  (`ImageInfo.textureKey`, `ImageStore`, `ideil_gui_image_put`); the texture cache never reads an image tab's
+  (`ImageInfo.textureKey`, `ImageStore`, `Caches.picturePutBytes`); the texture cache never reads an image tab's
   file. So "matches its manifest" is always about the picture on screen. Rejected: keying the cache on the
   path with the file's stamp (size, modification time, inode) checked at draw, because the texture would
   still come from a second read that can differ from the hashed one; hashing again in C at load, because it
