@@ -141,7 +141,7 @@ def baseKey : String → Option Key
     | _ => none
 
 /-- A key name with `C-`, `S-`, `A-` or `s-` (Cmd) prefixes (any order, `<…>` optional). The result
-is the event that the raylib decoder (`IdeilGui.Keys.decodeEvents`) gives for that key:
+is the event that the key decoder (`IdeilGui.Keys.decodeEvents`) gives for that key:
 
 * Ctrl+letter is `.ctrl c` with `ctrl` set (an upper-case letter adds Shift);
 * Ctrl+Home and Ctrl+End are `ctrlHome` and `ctrlEnd`;
@@ -332,8 +332,8 @@ def parse (text : String) : Except String (Array Step) := do
 structure Driver where
   /-- Request a PNG of the current frame. -/
   shot : String → IO Unit := fun _ => pure ()
-  /-- `true`: `shot` is called before the inner `endFrame` (raylib takes its full-window shot in
-  `endFrame`). `false`: after it (the canvas shot). -/
+  /-- `true`: `shot` is called before the inner `endFrame` (the native backend reads its
+  full-window shot back in `endFrame`). `false`: after it (the canvas shot). -/
   shotBeforeEnd : Bool := true
   /-- Resize the window to `cols × rows` cells. -/
   resize : Nat → Nat → IO Unit := fun _ _ => pure ()

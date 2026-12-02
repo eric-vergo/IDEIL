@@ -23,8 +23,8 @@ import Ideil.UI.Search
 The GUI shell (`IdeilGui.Loop.present`) of the test build leaves here the state and the composed
 screen of each presented frame (`lastState`, `lastScreen`: two `IO.Ref` writes). The product keeps
 nothing (`wanted`). The `expect <key> … <op> <pattern>` and `probe <key>` steps of a script
-(`IdeilGui.Script`) read them through `value`. Thus a real raylib run can make assertions on
-behavior, not on pixels. Examples are the active tab, the cursor, the overlay, the text on screen
+(`IdeilGui.Script`) read them through `value`. Thus a run in the real window can make assertions
+on behavior, not on pixels. Examples are the active tab, the cursor, the overlay, the text on screen
 and the named targets.
 
 ## Probe keys

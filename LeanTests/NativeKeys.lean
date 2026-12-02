@@ -11,11 +11,11 @@ import LeanTests.Support.Check
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/design/native-view.md`).
 
-1. Every row of `IdeilGui.NativeKeys.table` is a row of the map of raylib's GLFW
+1. Every row of `IdeilGui.NativeKeys.table` is a row of GLFW's recorded map
    (`tests/fixtures/keys/glfw-cocoa-keycodes.txt`), and every row of that map is in the table: the
-   native view packs the same key word as the GLFW hooks for every key.
+   native view packs GLFW's key number for every key.
 2. No two macOS key codes give one GLFW key code, and at the level of editor keys only Return and
-   the keypad's Enter give the same key (`.enter`), as with GLFW.
+   the keypad's Enter give the same key (`.enter`).
 3. The named keys give their editor keys, and a letter with Control or Command gives `.ctrl`.
 4. `encode` round-trips: each of the 128 entries is the row's code (bit 15 for a key that repeats,
    exactly the keys of `repeats`), 0 for a code without a row.

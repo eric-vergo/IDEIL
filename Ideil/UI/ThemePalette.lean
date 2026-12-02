@@ -9,7 +9,7 @@ import Ideil.Core.Color
 /-!
 # The palette of the GUI from the theme
 
-The colors with which the raylib back end draws, taken from the theme as 20 `0xRRGGBBAA` words:
+The colors with which the GUI's backend draws, taken from the theme as 20 `0xRRGGBBAA` words:
 
 * the default text and background color of a cell (`.default`, whose background is also the clear
   color of the window) from `editor.text`;

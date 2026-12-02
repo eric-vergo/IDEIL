@@ -15,10 +15,10 @@ transparent, off every screen, the app never active),
 posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 (`NativeView.poll`), and checks the words that the view packed:
 
-1. keys: a press of every key of the map gives its GLFW code; the modifiers give bits 24 to 27; a
-   repeat gives a word only for a key that repeats; a modifier key gives a press when it goes down,
-   also the right one while the left is held, and again after the focus went and came back;
-   each word decodes (`Keys.decodeEvents`) to the event that the word's model states;
+1. keys: a press of every key of the map gives its key number (GLFW's numbering); the modifiers
+   give bits 24 to 27; a repeat gives a word only for a key that repeats; a modifier key gives a
+   press when it goes down, also the right one while the left is held, and again after the focus
+   went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model states;
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
@@ -61,12 +61,13 @@ def same (a b : Array UInt32) : Bool := a == b
 comes from the input source in use, and is checked with explicit characters below). -/
 def keysOf (w : Array UInt32) : Array UInt32 := w.filter (· &&& 0x40000000 == 0)
 
-/-- The modifier bits of a key word from GLFW's bits (1 Shift, 2 Control, 4 Option, 8 Command). -/
+/-- The modifier bits of a key word from the inject lines' bits (1 Shift, 2 Control, 4 Option,
+8 Command). -/
 def keyMods (m : Nat) : UInt32 :=
   (if m &&& 10 != 0 then 0x1000000 else 0) ||| (if m &&& 1 != 0 then 0x2000000 else 0) |||
     (if m &&& 4 != 0 then 0x4000000 else 0) ||| (if m &&& 8 != 0 then 0x8000000 else 0)
 
-/-- The modifiers that `Keys.decodeEvents` gives for GLFW's bits. -/
+/-- The modifiers that `Keys.decodeEvents` gives for the inject lines' bits. -/
 def evMods (m : Nat) : Mods :=
   { ctrl := m &&& 10 != 0, shift := m &&& 1 != 0, alt := m &&& 4 != 0, cmd := m &&& 8 != 0 }
 
@@ -74,7 +75,7 @@ def evMods (m : Nat) : Mods :=
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
-    -- AppKit keeps the context-menu key (110) from `keyDown:`: GLFW's view never sees it either
+    -- AppKit keeps the context-menu key (110) from `keyDown:`: the view never sees it
     let want := if mac == 110 then #[] else #[g.toUInt32]
     ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
   for m in [1, 2, 4, 8, 3, 13] do
@@ -92,7 +93,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "key: Shift and Command press as keys when they go down"
     (same w #[340 ||| keyMods 1, 343 ||| keyMods 8]) s!"{w}"
   let (w, _) ← drive ["flags 56 1", "flags 60 1", "flags 60 1", "flags 56 0"]
-  ck "key: a right Shift goes down while the left is held (GLFW's rule)"
+  ck "key: a right Shift goes down while the left is held"
     (same w #[340 ||| keyMods 1, 344 ||| keyMods 1]) s!"{w}"
   -- each its own poll: a `focus` line acts at once, a posted event when the poll dispatches it
   let (w1, _) ← drive ["flags 55 8"]

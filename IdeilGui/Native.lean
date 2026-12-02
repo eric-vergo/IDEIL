@@ -17,9 +17,11 @@ import IdeilGui.Caches
 import IdeilGui.Shot
 
 /-!
-# The raylib backend
+# The native backend
 
-The macOS window behind `ideil-gui`. The module has these parts:
+The macOS window behind `ideil-gui`: AppKit's window and view (`c/ideil_native_*`,
+`c/ideil_gui_nwin.m`, `c/ideil_gui_ninput.m`) and the Metal backend of the drawing interface
+`c/ideil_r.h` (`c/ideil_r_metal*`). The module has these parts:
 
 * the `@[extern]` bindings to the C and Objective-C files under `c/` (each listed with its exports
   in `docs/PURITY.md`);
@@ -32,16 +34,16 @@ makes each `Backend` field record a log line. Thus nothing here runs under test.
 ## Main definitions
 
 * `rlInit` … `rlWindowFocused`: the native calls, one for each C export.
-* `backend`: the raylib `Backend` (cells, decorations, images, pixel chrome, web views, the fonts
+* `backend`: the native `Backend` (cells, decorations, images, pixel chrome, web views, the fonts
   of the formulas).
 * `driver`: the `IdeilGui.Script.Driver` of a scripted run in the real window (shots, resizes, the
   geometry file, page queries).
 
 ## Implementation notes
 
-**Threads.** Cocoa, and thus raylib, must have the main thread of the process. But the runtime of
+**Threads.** AppKit and the window must have the main thread of the process. But the runtime of
 Lean runs the Lean `main` on a second thread (`c/ideil_gui_main.c`). Each binding is called from
-that Lean thread. A C function that touches raylib or AppKit runs that part as a job on the main
+that Lean thread. A C function that touches AppKit or Metal runs that part as a job on the main
 thread, and waits for it. Thus the calls stay in program order.
 
 A few calls touch only C state, and run on the calling thread. These are `rlFrameSet`,
@@ -77,7 +79,8 @@ namespace IdeilGui.Native
 
 open Ideil.Term
 
-/-! ### The frame (`c/ideil_gui.c`, `c/ideil_gui_live.m`, `c/ideil_gui_idle.m`) -/
+/-! ### The frame (`c/ideil_gui_nwin.m`, `c/ideil_gui_frame.c`, `c/ideil_gui_live.m`,
+`c/ideil_gui_idle.m`) -/
 
 /-- Opens the window: `cols × rows` cells of `cellW × cellH` points, the editor font `font` (a
 `.ttf` / `.ttc` path) at `fs` points × the DPI scale, titled `title`. Main thread. The caller then
@@ -99,20 +102,20 @@ called from the Lean thread only, and the bytes are read inside the main-thread 
 thread waits. -/
 @[extern "ideil_gui_frame_set"] opaque rlFrameSet (b : ByteArray) : IO Unit
 /-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the
-window, and swaps. Then it waits until one refresh interval of the display of the window passed
-after the previous frame (`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its
-event poll. Main thread. -/
+window, and presents it. Then it waits until one refresh interval of the display of the window
+passed after the previous frame (`c/ideil_gui_pace.c`). It does not poll the events. Main
+thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
-/-- The event poll of the window (the `PollInputEvents` of raylib, `c/ideil_gui_pace.c`). The GLFW
-callbacks fill the key, button and scroll queues. AppKit dispatches the queued events (also to the
-web views). A live resize runs inside it. Main thread. -/
+/-- The event poll of the window (`c/ideil_gui_nwin.m`). AppKit dispatches the queued events to
+the native view, which fills the key, button and scroll queues (`c/ideil_native_queue.c`), and to
+the web views. A live resize runs inside it. Main thread. -/
 @[extern "ideil_gui_poll_events"] opaque rlPollEvents : IO Unit
-/-- Ends a live frame. It composes and swaps like `rlEnd`, but does not wait for the pace
+/-- Ends a live frame. It composes and presents like `rlEnd`, but does not wait for the pace
 (`c/ideil_gui_live.m`). The next frame paints the full canvas again. Main thread. -/
 @[extern "ideil_gui_present_only"] opaque rlPresentOnly : IO Unit
 /-- Installs `f` as the live frame (`c/ideil_gui_live.m`). A window resize can run inside the event
 poll of `rlPollEvents`. Then the main thread asks the Lean thread, which waits for that poll, to
-run `f`. The raylib calls of `f` then run on the main thread as usual. It is called from the Lean
+run `f`. The drawing calls of `f` then run on the main thread as usual. It is called from the Lean
 thread that runs the loop, and the closure is kept. -/
 @[extern "ideil_gui_live_set"] opaque rlLiveSet (f : IO Unit) : IO Unit
 /-- Waits up to `ms` milliseconds for a Cocoa event, and does not take it from the queue
@@ -132,10 +135,10 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
 /-- The key and character events after the last call, in arrival order, packed as `IdeilGui.Keys`
-decodes them (with the modifiers held now). Main thread. -/
+decodes them, each with the modifiers of its event. Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
-/-- True if the close button of the window was pressed (the `WindowShouldClose` of raylib). Main
-thread. -/
+/-- True if the close button of the window was pressed after the last call (the window does not
+close by itself). Main thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
 /-- The render size in device pixels (`c/ideil_gui_win.c`). The caller divides it by the cell size
 to get the grid. Main thread. -/
@@ -151,7 +154,7 @@ composes it. With `true`, they are the canvas texture now (the cells only,
 are none; they are given once. Main thread. -/
 @[extern "ideil_gui_shot_take"] opaque rlShotTake : IO ByteArray
 
-/-! ### Input, clipboard, title (`c/ideil_gui_input.c`) -/
+/-! ### Input, clipboard, title (`c/ideil_gui_ninput.m`, `c/ideil_gui_nwin.m`) -/
 
 /-- The mouse events after the last call, three words each, as `IdeilGui.Mouse` decodes them, with
 the position in device pixels. Main thread. -/
@@ -277,7 +280,7 @@ has no visible view or the snapshot failed. Waits at most 3 s. Main thread. -/
 /-- The queued events of the web views after the last call, as `kind\tid\targ` lines in order. Reads
 a synchronized queue. Any thread. -/
 @[extern "ideil_gui_webview_poll"] opaque rlWvPoll : IO (Array String)
-/-- The event loop of the viewer mode (`ideil-gui --viewer`, no raylib window). It runs the Cocoa
+/-- The event loop of the viewer mode (`ideil-gui --viewer`, no editor window). It runs the Cocoa
 event loop for `ms` milliseconds, and starts the application on the first call. Main thread. -/
 @[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
 
@@ -529,7 +532,7 @@ def resizeCells (cols rows : Nat) : IO Unit := do
 
 /-! ### The backend -/
 
-/-- The raylib backend. `font` is the path of the `.ttf` or `.ttc` of the editor font (empty:
+/-- The native backend. `font` is the path of the `.ttf` or `.ttc` of the editor font (empty:
 Menlo), with the built-in fallback fonts after it. `chrome` turns on the pixel chrome.
 `IDEIL_PX_CHROME=off` at start turns it off, and then the status bar is a cell row. -/
 def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.withStore lowerStore {

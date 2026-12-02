@@ -14,7 +14,7 @@ import Ideil.UI.WebPolicy
 /-!
 # The `ideil-gui` executable
 
-The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Native.backend`, wrapped by
+The editor in a native macOS window: `IdeilGui.Loop` over `IdeilGui.Native.backend`, wrapped by
 `IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
 Engine and checker come from `IDEIL_ENGINE` and `IDEIL_CHECKER` (or `--engine`), as in the
 terminal. The editor font comes from `IDEIL_GUI_FONT` (a `.ttf` or `.ttc`). With `--viewer <url>`,
@@ -57,7 +57,7 @@ def parseArgs : List String → Option (Option String × List String)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
 /-- `ideil-gui --viewer <url>`: the blueprint viewer of the terminal `ideil`. With `-`, the address
-is the first line of the standard input, as the terminal starts it. There is no editor and no raylib
+is the first line of the standard input, as the terminal starts it. There is no editor and no editor
 window. There is one native window with the page, and a menu bar with Quit and Close. The window
 is `webViewDetach` of tab 1, the same window that a detached web tab gets: `◀ ▶ ⟳ Lean`.
 
@@ -104,7 +104,7 @@ def viewerMain (url : String) : IO UInt32 := do
   return 0
 
 /-- The entry point of the GUI. It reads the arguments and the environment as above. It starts the
-engine bridge and the raylib backend (wrapped for scripted runs, in the test build). Then it calls
+engine bridge and the native backend (wrapped for scripted runs, in the test build). Then it calls
 `IdeilGui.run`, and exits with its code (2 for bad arguments). `extraUsage` is the lines of
 `--help` of the test build. -/
 def main (args : List String) (extraUsage : String := "") : IO UInt32 := do

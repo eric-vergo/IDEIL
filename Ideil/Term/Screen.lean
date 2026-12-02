@@ -175,7 +175,7 @@ ops after the cells, decorations and images. The terminal ignores them.
 
 The sub-point ops (`rule`, `glyph`, `tile`, `shift`, `bitmap`) take signed coordinates in hundredths
 of a point. This is the unit of the advances of `Ideil.UI.UiMetrics`. Thus, a position can be
-fractional, or to the left of or above the window. The raylib back end draws them on the nearest
+fractional, or to the left of or above the window. The GUI's backend draws them on the nearest
 device pixel.
 -/
 inductive ChromeOp where
@@ -210,7 +210,7 @@ inductive ChromeOp where
   | image (path : String) (x y w h : Nat)
   /-- A filled rectangle at sub-point coordinates. Its top-left is (x, y) and its size is `w × h`,
   in hundredths of a point. It is a TeX rule: a fraction bar, or the border or background of a box.
-  The raylib back end puts each edge on the nearest device pixel. It draws a rule whose size is not
+  The GUI's backend puts each edge on the nearest device pixel. It draws a rule whose size is not
   zero at least one device pixel thick, as browsers draw borders. -/
   | rule (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
   /-- One character `ch` of the glyph face `face`, at an em of `size` hundredths of a point. The
