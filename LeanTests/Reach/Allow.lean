@@ -485,6 +485,12 @@ def cSites : Array CEntry := #[
   ⟨"ideil_gui_bg.o", "_NSSelectorFromString",
     "the test build's never-active instance: two fixed AppKit selectors it replaces (a test \
     object, not linked into the product)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_getInstanceMethod",
+    "the native view's test input: the view's own interpretKeyEvents: that a scripted key replaces \
+    (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_addMethod",
+    "the native view's test input: a scripted interpretKeyEvents: on the view (a test object, \
+    linked into ideil-native-test only)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getInstanceMethod",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getClassMethod",

@@ -538,13 +538,14 @@ Code is the reference for what the editor shows. The design note is
   Each change of the marked text goes into the queue of the key words as one message, between the
   key words and the character words, in the order of arrival. The first word has bit 31 and the
   number of code points. Its bits 16 to 28 give the number of code points before the caret that the
-  composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then the first code point of the
-  selected part and the number of its code points. The empty text ends the composition: a commit and
-  a cancel send it. Lean gets a maximum of 4096 code points of a composition, thus a message always
-  fits in the queue. The commit adds all of the text. No key word and no character word has bit 31.
-  Thus, the key words and the character words do not change, and their theorems stay true:
-  `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31 give the same events
-  through {name}`IdeilGui.Compose.decode` as through {name}`IdeilGui.Keys.decodeEvents`.
+  composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then
+  the first code point of the selected part and the number of its code points. The empty text ends
+  the composition: a commit and a cancel send it. Lean gets a maximum of 4096 code points of a
+  composition, thus a message always fits in the queue. The commit adds all of the text. No key word
+  and no character word has bit 31. Thus, the key words and the character words do not change, and
+  their theorems stay true: `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31
+  give the same events through {name}`IdeilGui.Compose.decode` as through
+  {name}`IdeilGui.Keys.decodeEvents`.
 
 : The keys during a composition
 
@@ -596,22 +597,22 @@ Code is the reference for what the editor shows. The design note is
   {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement, the reducer gives
   `k` Backspace keys to the text box that has the caret ({name}`Ideil.UI.State.replaceBefore`). In
   the editor, the deletes and the text after them are one undo step
-  ({name}`Ideil.Core.Undo.replacing`). The theorems
-  `IdeilProofs.Gui.Compose.decode_marked`, `IdeilProofs.Gui.Compose.decode_taken` and
-  `IdeilProofs.Gui.Compose.decode_replace` are about this function: a composition gives its event,
-  with the selected part cut to the text and the number of code points that it replaces; a
-  replacement gives its {name}`Ideil.Term.Event.replace`, then the events of the character; and a key word that the input method took gives nothing, but the key word of Alt
-  with the grave accent key stays.
+  ({name}`Ideil.Core.Undo.replacing`). The theorems `IdeilProofs.Gui.Compose.decode_marked`,
+  `IdeilProofs.Gui.Compose.decode_taken` and `IdeilProofs.Gui.Compose.decode_replace` are about this
+  function: a composition gives its event, with the selected part cut to the text and the number of
+  code points that it replaces; a replacement gives its {name}`Ideil.Term.Event.replace`, then the
+  events of the character; and a key word that the input method took gives nothing, but the key word
+  of Alt with the grave accent key stays.
 
 : The frame
 
   {name}`Ideil.UI.Composition.apply` writes the text into the row of the caret of the editor, and
-  moves the rest of the row to the right, up to the right edge of the text area. A thin underline
-  is under the text, and a thick underline is under the selected part. The caret is at the end of
-  the selected part. A composition that replaces code points before the caret starts at the cell of
-  the first of them, and these cells do not show. The document does not change. The text shows only when the editor has the
-  caret: the editor has the focus, no overlay is open, and no input of the pixel chrome has the
-  caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
+  moves the rest of the row to the right, up to the right edge of the text area. A thin underline is
+  under the text, and a thick underline is under the selected part. The caret is at the end of the
+  selected part. A composition that replaces code points before the caret starts at the cell of the
+  first of them, and these cells do not show. The document does not change. The text shows only when
+  the editor has the caret: the editor has the focus, no overlay is open, and no input of the pixel
+  chrome has the caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
 
 : The candidate window
 

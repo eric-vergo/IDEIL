@@ -95,9 +95,9 @@ private theorem header_fields (n k : Nat) (hn : n < 2 ^ 16) (hk : k < 2 ^ 13) :
       show (0x1FFF : UInt32).toNat = 2 ^ 13 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     omega
 
-/-- Take a composition of fewer than 2¹⁶ code points in the place of `k` < 2¹³ code points before the
-caret. It decodes to one `Event.compose`: the text of its code points, with the selected part from
-`a` for `l` code points, both cut to the text, in the place of `k` code points. -/
+/-- Take a composition of fewer than 2¹⁶ code points in the place of `k` < 2¹³ code points before
+the caret. It decodes to one `Event.compose`: the text of its code points, with the selected part
+from `a` for `l` code points, both cut to the text, in the place of `k` code points. -/
 theorem decode_marked (cps : List UInt32) (hn : cps.length < 2 ^ 16) (k : Nat) (hk : k < 2 ^ 13)
     (a l : UInt32) :
     IdeilGui.Compose.decode (markMsg cps k a l) =
@@ -241,8 +241,9 @@ theorem decode_replace (k : Nat) (hk : k < 2 ^ 16) (cp : Nat) (hc : cp < 2 ^ 21)
   simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
   rw [scan, scan]
   simp only [c1, ite_true, Option.map_none, Option.toArray_none, Array.append_empty]
-  rw [show (((#[] : Array UInt32).push (eraseWord k)).push (charWord cp shift false false false)).toList
-      = [eraseWord k, charWord cp shift false false false] from rfl, events, events, events]
+  rw [show (((#[] : Array UInt32).push (eraseWord k)).push
+      (charWord cp shift false false false)).toList =
+      [eraseWord k, charWord cp shift false false false] from rfl, events, events, events]
   have c1' : (charWord cp shift false false false &&& msgBit != 0) = false := by simpa using c1
   have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
   simp only [e1', c1', ite_true, Bool.false_eq_true, ite_false, hD, e4, Array.empty_append,
