@@ -9,11 +9,12 @@ import LeanTests.Reach.Rules
 
 Ways around a permit, around the bounded readers and around the one tree walk, as text:
 `ideil-reach selftest` compiles them against the built tree and requires every one to be
-reported (`expected`, `cExpected`, `objcExpected`, `imageExpected`, `fontExpected`) and every
-control to stay unreported (`controls`). The Lean plants are a module of their own
+reported (`expected`, `cExpected`, `objcExpected`, `imageExpected`, `fontExpected`,
+`drawExpected`) and every control to stay unreported (`controls`, and the drawing plant read as the
+backend's object). The Lean plants are a module of their own
 (`ReachPlants`), which the gate treats as part of the product; the C plants are appended to a copy
-of `c/ideil_pty.c`, the Objective-C, image and font plants are files of their own read under the
-name of an existing object. `compile` holds
+of `c/ideil_pty.c`, the Objective-C, image, font and drawing plants are files of their own read under
+the name of an existing object. `compile` holds
 the plants of another kind: a trust check removed from a start site, which the compiler must
 refuse.
 
@@ -308,5 +309,36 @@ def fontExpected : List String := [
   "ideil_gui_uitext.o imports _LoadFontData, one of raylib's font",
   "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font",
   "ideil_gui_uitext.o imports _ImageDrawTextEx, one of raylib's font"]
+
+/-- Drawing outside the backend, in the canvas tiles' object: raylib's textured quad and a
+rectangle, rlgl's batch, the system's GL, a texture's sampling and an image flipped in memory. The
+same file read as the backend's object is the control: it must give no drawing report. -/
+def draw : String := r#"
+typedef struct { unsigned int id; int w, h, mips, fmt; } Tex;
+typedef struct { float x, y, w, h; } Rect;
+typedef struct { float x, y; } Vec;
+typedef struct { unsigned char r, g, b, a; } Col;
+void DrawTexturePro(Tex t, Rect s, Rect d, Vec o, float r, Col c);
+void DrawRectangleRec(Rect r, Col c);
+void rlDrawRenderBatchActive(void);
+void glFinish(void);
+void SetTextureFilter(Tex t, int f);
+void ImageFlipVertical(void *im);
+void planted_draw(Tex t, void *im) {
+  Col w = {255, 255, 255, 255};
+  DrawTexturePro(t, (Rect){0, 0, 1, 1}, (Rect){0, 0, 1, 1}, (Vec){0, 0}, 0, w);
+  DrawRectangleRec((Rect){0, 0, 1, 1}, w);
+  SetTextureFilter(t, 1); ImageFlipVertical(im); rlDrawRenderBatchActive(); glFinish();
+}
+"#
+
+/-- What the report on the drawing plant must hold. -/
+def drawExpected : List String := [
+  "ideil_gui_tiles.o imports _DrawTexturePro, a drawing function",
+  "ideil_gui_tiles.o imports _DrawRectangleRec, a drawing function",
+  "ideil_gui_tiles.o imports _rlDrawRenderBatchActive, a drawing function",
+  "ideil_gui_tiles.o imports _glFinish, a drawing function",
+  "ideil_gui_tiles.o imports _SetTextureFilter, a drawing function",
+  "ideil_gui_tiles.o imports _ImageFlipVertical, a drawing function"]
 
 end LeanTests.Reach.Plants

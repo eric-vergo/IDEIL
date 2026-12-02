@@ -105,6 +105,42 @@ def fontSymbols : Array String := #[
   "MeasureTextCodepoints", "GetGlyphIndex", "GetGlyphInfo", "GetGlyphAtlasRec", "ImageText",
   "ImageTextEx", "ImageDrawText", "ImageDrawTextEx", "ImageDrawTextPro"]
 
+/-- The objects of the drawing backend (`c/ideil_r_raylib*.c`): the only ones that may import a
+drawing function (`isDrawSymbol`). -/
+def drawObjects : Array String :=
+  #["ideil_r_raylib.o", "ideil_r_raylib_tex.o", "ideil_r_raylib_sdf.o", "ideil_r_raylib_surf.o"]
+
+/-- raylib's drawing, texture, image and shader functions that `isDrawSymbol`'s prefixes do not
+name. -/
+def drawSymbols : Array String := #[
+  "ClearBackground", "SwapScreenBuffer", "LoadShader", "LoadShaderFromMemory", "IsShaderValid",
+  "GetShaderLocation", "GetShaderLocationAttrib", "SetShaderValue", "SetShaderValueV",
+  "SetShaderValueMatrix", "SetShaderValueTexture", "UnloadShader", "LoadTexture",
+  "LoadTextureFromImage", "LoadTextureCubemap", "LoadRenderTexture", "IsTextureValid",
+  "IsRenderTextureValid", "UnloadTexture", "UnloadRenderTexture", "UpdateTexture",
+  "UpdateTextureRec", "GenTextureMipmaps", "SetTextureFilter", "SetTextureWrap", "LoadImage",
+  "LoadImageRaw", "LoadImageAnim", "LoadImageAnimFromMemory", "LoadImageFromMemory",
+  "LoadImageFromTexture", "LoadImageFromScreen", "IsImageValid", "UnloadImage", "ExportImage",
+  "ExportImageToMemory", "ExportImageAsCode", "LoadImageColors", "UnloadImageColors",
+  "LoadImagePalette", "UnloadImagePalette", "GetImageColor", "GetImageAlphaBorder",
+  "GenImageColor", "GenImageGradientLinear", "GenImageGradientRadial", "GenImageGradientSquare",
+  "GenImageChecked", "GenImageWhiteNoise", "GenImagePerlinNoise", "GenImageCellular",
+  "GenImageText", "GetColor", "ColorToInt", "Fade", "ColorAlpha", "ColorAlphaBlend", "ColorTint",
+  "ColorBrightness", "ColorContrast", "ColorLerp", "ColorNormalize", "ColorFromNormalized",
+  "ColorToHSV", "ColorFromHSV", "ColorIsEqual", "GetPixelColor", "SetPixelColor",
+  "GetPixelDataSize", "SetShapesTexture", "GetShapesTexture", "GetShapesTextureRectangle"]
+
+/-- Whether `sym` (as `nm` prints it) is a drawing function: raylib's (a name in `drawSymbols`, or
+one beginning `Draw`, `Image`, `Begin` or `End`: the shapes, textures, images in memory and drawing
+modes), rlgl's (`rl` and a capital) or the system's GL and CGL (`gl` and a capital, `CGL`; GLFW's
+`glfw` names are windowing). Only `drawObjects` may import one: every other file of the GUI draws
+through the interface `c/ideil_r.h`, so the backend is the one place a port replaces. -/
+def isDrawSymbol (sym : String) : Bool :=
+  let s := if sym.startsWith "_" then (sym.drop 1).toString else sym
+  let capAfter (p : String) := s.startsWith p && (s.drop p.length).toString.front.isUpper
+  drawSymbols.contains s || #["Draw", "Image", "Begin", "End"].any capAfter ||
+    capAfter "rl" || capAfter "gl" || s.startsWith "CGL"
+
 /-- The class of an imported symbol that needs a reason (`start`, `lookup`, `read`, `list`), by
 its name without the leading underscore; a message's class by its selector. -/
 def sensitive (sym : String) : Option String :=
@@ -258,7 +294,7 @@ def recordHeader : String :=
 /-- The problems of the built objects against the record's `lines` and the lists: a symbol the
 record lacks, a recorded symbol that is gone, a sensitive import or flagged string without a
 reason, a reason that names nothing any more, a supervisor call, an import of raylib's font and
-text functions (`fontSymbols`). -/
+text functions (`fontSymbols`), a drawing function imported outside the backend (`isDrawSymbol`). -/
 def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CEntry) :
     Array String := Id.run do
   let mut out := o.unread
@@ -283,6 +319,9 @@ def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CE
       if fontSymbols.contains (if sym.startsWith "_" then (sym.drop 1).toString else sym) then
         out := out.push s!"c: {x.name} imports {sym}, one of raylib's font and text functions: the \
           app's text comes from CoreText alone (c/ideil_gui_ct.m)"
+      if isDrawSymbol sym && !drawObjects.contains x.name then
+        out := out.push s!"c: {x.name} imports {sym}, a drawing function: only the backend \
+          (c/ideil_r_raylib*.c) draws; this file draws through c/ideil_r.h"
       if let some cls := sensitive sym then
         unless sites.any fun e => e.object == x.name && e.what == sym do
           out := out.push s!"c: {x.name} imports {sym} ({cls}) and LeanTests/Reach/Allow.lean \
