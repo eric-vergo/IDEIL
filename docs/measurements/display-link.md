@@ -53,6 +53,14 @@ changes none of them beyond the spread of these runs.
 point where `pace_check.sh` calls a run not comparable), the notch stream had 98.2 % of its frames on
 refresh with the link (96.4 % of presents one refresh apart) and 97.5 % one refresh apart with the timer.
 
+**`pace_check.sh` by load band** (24 cores: at least 98.9 % on refresh up to load 6, at most two pairs
+off refresh up to 12, not comparable above): ten runs in a row at load 3.65 to 10.26 (eight in the
+quiet band, two in the busy band) all passed with 100.0 % of 120 or 121 pairs on refresh and none off
+refresh; three more with six busy loops beside them passed twice at load 9.67 to 10.36 (100.0 %, none
+off refresh) and were not comparable once (load 12.84). The busy band's allowance comes from a
+series of five runs at load 13 on the same machine, where one run had 3 of 115 pairs off refresh,
+each a frame whose work started 26 to 36 ms late.
+
 The link: after the last frame of every run, exactly 3 ticks came and then none (`pace_check.sh`: 6.1
 to 7.5 s with no tick while the app idled), so an idle window gets no ticks. `IDEIL_GUI_PACE=timer`
 runs had no tick and `ft-pace src=timer`.
