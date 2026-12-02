@@ -139,8 +139,9 @@ def monoGlyph (v : View) (cw : Nat) (cp : UInt32) (cells : Nat) (bold : Bool) :
   else some (e, 1)
 
 /-- The glyphs that the view `v` lacks for drawing `cp` in `cells` cells: the glyph at the editor's
-em, then the glyph at the em that fits when it is wider, then the `?` when no font has it. -/
-partial def monoNeeds (v : View) (cw : Nat) (cp : UInt32) (cells : Nat) (bold : Bool) :
+em, then the glyph at the em that fits when it is wider, then the `?` when no font has it. The `?`
+is looked up at most once: its own fallback is empty. -/
+def monoNeeds (v : View) (cw : Nat) (cp : UInt32) (cells : Nat) (bold : Bool) :
     Array Req :=
   let em := v.mono.em
   let cwf := fn (cw * cells)
@@ -149,7 +150,7 @@ partial def monoNeeds (v : View) (cw : Nat) (cp : UInt32) (cells : Nat) (bold : 
   match v.glyphs[r.tableKey]? with
   | none => #[r]
   | some e =>
-    let fallback := if cp == '?'.toNat.toUInt32 then #[] else monoNeeds v cw '?'.toNat.toUInt32
+    let fallback := if _h : cp = '?'.toNat.toUInt32 then #[] else monoNeeds v cw '?'.toNat.toUInt32
       cells bold
     if e.advF < 0 then fallback
     else if e.advF > cwf + 0.5 then
@@ -158,6 +159,8 @@ partial def monoNeeds (v : View) (cw : Nat) (cp : UInt32) (cells : Nat) (bold : 
       | none => #[r']
       | some e' => if e'.advF < 0 then fallback else #[]
     else #[]
+termination_by if cp = '?'.toNat.toUInt32 then 0 else 1
+decreasing_by simp_all
 
 /-- The quad of `cp` in the cells from (`x`, `y`) canvas pixels after `out`: the glyph's origin on
 a whole canvas pixel, centered in its cells, the line box centered in the cell (`ch` canvas pixels
