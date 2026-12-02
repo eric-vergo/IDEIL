@@ -286,8 +286,8 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 
 ## Measurements
 
-`docs/measurements/inline-ime.md`: the typing cost with marked text shown (the parity runner's M1, M3 and M6
-rows).
+`docs/measurements/inline-ime.md`: the typing cost with marked text shown (the parity runner's rows of live
+resize, keys and the large file).
 
 `docs/measurements/native-view.md`: the time from an event's arrival to the Lean thread's drain on the
 test program. `docs/measurements/port-parity.md`: the switched app against the figures measured before
