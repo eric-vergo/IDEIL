@@ -2042,298 +2042,7 @@ html[data-lean-links] .pilean-lean-text { display: none; }
   .pilean-figure-dark { display: none !important; }
   .pilean-figure-light { display: block !important; }
 }
-</style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
-  const m = document.querySelector('meta[name="ideil-source-url"]');
-  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
-  for (const s of document.querySelectorAll('.ideil-src-text')) {
-    const a = document.createElement('a');
-    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
-    a.textContent = s.textContent; s.replaceChildren(a);
-  }
-});
-</script><script>
-window.onload = async () => {
-
-    // Don't show hovers inside of closed tactic states
-    function blockedByTactic(elem) {
-      let parent = elem.parentNode;
-      while (parent && "classList" in parent) {
-        if (parent.classList.contains("tactic")) {
-          const toggle = parent.querySelector(":scope > input.tactic-toggle");
-          if (toggle) {
-            return !toggle.checked;
-          }
-        }
-        parent = parent.parentNode;
-      }
-      return false;
-    }
-
-    // The innermost element under the pointer, used to show only the most specific hover
-    let hoverTarget = null;
-    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
-
-    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
-    const visibleTippies = new Set();
-    function blockedByTippy(elem) {
-      for (const ref of visibleTippies) {
-        if (!ref.contains(elem) && !elem.contains(ref)) return true;
-      }
-      return false;
-    }
-
-    // Whether the element's tooltip would have content to show. Content nested in a
-    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
-    // not a tippy instance is currently attached to it.
-    function showsContent(el) {
-      if (!el._tippy) return false;
-      if (el.classList.contains('tactic')) {
-        const toggle = el.querySelector(':scope > input.tactic-toggle');
-        return !!toggle && !toggle.checked;
-      }
-      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
-        !blockedByTactic(el);
-    }
-
-    // The nearest enclosing element whose tooltip has content
-    function innermostShowable(el) {
-      while (el && el.nodeType === Node.ELEMENT_NODE) {
-        if (showsContent(el)) return el;
-        el = el.parentElement;
-      }
-      return null;
-    }
-
-    // Binding highlights via event delegation with cached lookups
-    const bindingCache = new Map(); // context+binding -> [token elements]
-    let highlightedTokens = [];
-    function getBindingTokens(context, binding) {
-      const key = context + "\0" + binding;
-      let tokens = bindingCache.get(key);
-      if (!tokens) {
-        tokens = [];
-        for (const example of document.querySelectorAll(".hl.lean")) {
-          if (example.dataset.leanContext == context) {
-            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
-              tokens.push(tok);
-            }
-          }
-        }
-        bindingCache.set(key, tokens);
-      }
-      return tokens;
-    }
-    for (const container of document.querySelectorAll(".hl.lean")) {
-      container.addEventListener("mouseover", (event) => {
-        const c = event.target.closest(".token");
-        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
-        if (blockedByTactic(c)) return;
-        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
-        for (const tok of tokens) {
-          tok.classList.add("binding-hl");
-        }
-        highlightedTokens = tokens;
-      });
-      container.addEventListener("mouseout", (event) => {
-        const c = event.target.closest(".token");
-        if (!c || !container.contains(c)) return;
-        for (const tok of highlightedTokens) {
-          tok.classList.remove("binding-hl");
-        }
-        highlightedTokens = [];
-      });
-    }
-    // Add hovers
-    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
-
-    function hideParentTooltips(element) {
-      let parent = element.parentElement;
-      while (parent) {
-        const tippyInstance = parent._tippy;
-        if (tippyInstance) {
-          tippyInstance.hide();
-        }
-        parent = parent.parentElement;
-      }
-    }
-
-    function hideDescendantTooltips(element) {
-      for (const ref of visibleTippies) {
-        if (ref !== element && element.contains(ref)) {
-          ref._tippy.hide();
-        }
-      }
-    }
-
-    // Renders the documentation for a hover ID from the doc table
-    function docHoverContent(hoverId) {
-      const info = document.createElement('span');
-      info.className = 'hover-info';
-      info.style.display = 'block';
-      const data = versoDocData[hoverId];
-      if (data) {
-        /* Verso generated the HTML from the Markdown at site build time. */
-        const parsed = new DOMParser().parseFromString(data, 'text/html');
-        info.append(...parsed.body.childNodes);
-        if (typeof versoRenderMath === 'function') versoRenderMath(info);
-      } else {
-        info.textContent = 'Failed to load doc ID: ' + hoverId;
-      }
-      return info;
-    }
-
-
-
-
-    const defaultTippyProps = {
-      /* DEBUG -- remove the space: * /
-      onHide(any) { return false; },
-      trigger: "click",
-      // */
-      /* theme: "lean", */
-      maxWidth: "none",
-      appendTo: () => document.body,
-      interactive: true,
-      delay: [100, null],
-      /* ignoreAttributes: true, */
-      followCursor: 'initial',
-      onShow(inst) {
-        const ref = inst.reference;
-        if (ref.className == 'tactic') {
-          const toggle = ref.querySelector(":scope > input.tactic-toggle");
-          if (toggle && toggle.checked) {
-            return false;
-          }
-        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
-          if (blockedByTactic(ref)) { return false };
-        } else { // Nothing to show here!
-          return false;
-        }
-        // Show only the most specific hover under the pointer
-        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
-          return false;
-        }
-        hideParentTooltips(ref);
-        hideDescendantTooltips(ref);
-        if (blockedByTippy(ref)) { return false; }
-      },
-      onShown(inst) { visibleTippies.add(inst.reference); },
-      onHidden(inst) { visibleTippies.delete(inst.reference); },
-      content (tgt) {
-        const content = document.createElement("span");
-        if (tgt.className == 'tactic') {
-          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
-          state.style.display = "block";
-          content.appendChild(state);
-          content.style.display = "block";
-          content.className = "hl lean popup";
-        } else {
-          content.className = "hl lean";
-          content.style.display = "block";
-          content.style.maxHeight = "300px";
-          content.style.overflowY = "auto";
-          content.style.overflowX = "hidden";
-          // Messages come from the inline hover-info; documentation comes from the doc
-          // table. An element with both (a message span sharing a documented token's
-          // extent) shows both in one tooltip.
-          const hoverId = tgt.dataset.versoHover;
-          const hoverInfo = tgt.querySelector(".hover-info");
-          if (hoverInfo) {
-            content.appendChild(hoverInfo.cloneNode(true));
-          }
-          if (hoverId) {
-            // TODO stop doing an implicit conversion from string to number here
-            content.appendChild(docHoverContent(hoverId));
-          }
-          if (hoverInfo && hoverId) {
-            content.classList.add('mixed');
-          }
-          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
-          if (extraLinks) {
-            try {
-              const extras = JSON.parse(extraLinks);
-              const links = document.createElement('ul');
-              links.className = 'extra-doc-links';
-              extras.forEach((l) => {
-                const li = document.createElement('li');
-                const a = document.createElement('a');
-                a.href = l['href'];
-                a.title = l.long;
-                a.textContent = l.short;
-                li.appendChild(a);
-                links.appendChild(li);
-              });
-              content.appendChild(links);
-            } catch (error) {
-              console.error(error);
-            }
-          }
-        }
-        return content;
-      }
-    };
-
-
-    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
-      element.setAttribute('data-tippy-theme', 'lean');
-    });
-    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
-      element.setAttribute('data-tippy-theme', 'warning message');
-    });
-    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
-      element.setAttribute('data-tippy-theme', 'info message');
-    });
-    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
-      element.setAttribute('data-tippy-theme', 'error message');
-    });
-    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
-      element.setAttribute('data-tippy-theme', 'tactic');
-    });
-    // Skip tokens inside closed tactics — they interfere with tactic tippys
-    const closedTactics = new Set();
-    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
-      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
-      if (toggle && !toggle.checked) closedTactics.add(tactic);
-    });
-    function isInsideClosedTactic(el) {
-      const tactic = el.closest('.tactic');
-      return tactic && tactic !== el && closedTactics.has(tactic);
-    }
-
-    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
-    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
-
-    // Create/destroy token tippys when tactic checkbox toggles
-    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
-    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
-      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
-      if (toggle) toggle.addEventListener('change', () => {
-        if (toggle.checked) {
-          closedTactics.delete(tactic);
-          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
-            if (!el._tippy) {
-              tippy(el, defaultTippyProps);
-            }
-          });
-        } else {
-          closedTactics.add(tactic);
-          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
-            if (el._tippy) el._tippy.destroy();
-          });
-        }
-        // The toggle changes which element's tooltip belongs to the pointer's position,
-        // but the pointer stays put, so no hover event announces the change. Show the
-        // right tooltip once the click that flipped the toggle has hidden the old one.
-        setTimeout(() => {
-          if (hoverTarget && hoverTarget.isConnected) {
-            const showable = innermostShowable(hoverTarget);
-            if (showable && showable._tippy) showable._tippy.show();
-          }
-        }, 0);
-      });
-  });
-}
-</script><script>window.xref = {"Verso.Genre.Manual.section":
+</style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>window.xref = {"Verso.Genre.Manual.section":
  {"title": "Sections or chapters of the manual",
   "description": null,
   "contents":
@@ -3829,54 +3538,54 @@ window.onload = async () => {
      "data":
      {"title": "Vendored third-party",
       "shortTitle": null,
-      "sectionNum": "6.14.",
+      "sectionNum": "6.16.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Vendored third-party", "shortTitle": null, "number": "14"}]},
+       {"title": "Vendored third-party", "shortTitle": null, "number": "16"}]},
      "address": "/Non-Lean-Surface/Vendored-third-party/"}],
    "non-lean-test-suites-and-harness":
    [{"id": "non-lean-test-suites-and-harness",
      "data":
      {"title": "Test suites and harness",
       "shortTitle": null,
-      "sectionNum": "6.9.",
+      "sectionNum": "6.11.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test suites and harness",
         "shortTitle": null,
-        "number": "9"}]},
+        "number": "11"}]},
      "address": "/Non-Lean-Surface/Test-suites-and-harness/"}],
    "non-lean-test-only-native-code-swift":
    [{"id": "non-lean-test-only-native-code-swift",
      "data":
      {"title": "Test-only native code (Swift)",
       "shortTitle": null,
-      "sectionNum": "6.11.",
+      "sectionNum": "6.13.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Swift)",
         "shortTitle": null,
-        "number": "11"}]},
+        "number": "13"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Swift/"}],
    "non-lean-test-only-native-code-objective-c":
    [{"id": "non-lean-test-only-native-code-objective-c",
      "data":
      {"title": "Test-only native code (Objective-C)",
       "shortTitle": null,
-      "sectionNum": "6.12.",
+      "sectionNum": "6.14.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Objective-C)",
         "shortTitle": null,
-        "number": "12"}]},
+        "number": "14"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Objective-C/"}],
    "non-lean-test-only-native-code-c":
    [{"id": "non-lean-test-only-native-code-c",
@@ -3897,12 +3606,12 @@ window.onload = async () => {
      "data":
      {"title": "Test data",
       "shortTitle": null,
-      "sectionNum": "6.13.",
+      "sectionNum": "6.15.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Test data", "shortTitle": null, "number": "13"}]},
+       {"title": "Test data", "shortTitle": null, "number": "15"}]},
      "address": "/Non-Lean-Surface/Test-data/"}],
    "non-lean-terminal-and-system-shims-c":
    [{"id": "non-lean-terminal-and-system-shims-c",
@@ -3934,126 +3643,152 @@ window.onload = async () => {
      "data":
      {"title": "QA and review tools",
       "shortTitle": null,
-      "sectionNum": "6.10.",
+      "sectionNum": "6.12.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "QA and review tools", "shortTitle": null, "number": "10"}]},
+       {"title": "QA and review tools", "shortTitle": null, "number": "12"}]},
      "address": "/Non-Lean-Surface/QA-and-review-tools/"}],
    "non-lean-manual":
    [{"id": "non-lean-manual",
      "data":
      {"title": "Manual",
       "shortTitle": null,
-      "sectionNum": "6.16.",
+      "sectionNum": "6.18.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Manual", "shortTitle": null, "number": "16"}]},
+       {"title": "Manual", "shortTitle": null, "number": "18"}]},
      "address": "/Non-Lean-Surface/Manual/"}],
    "non-lean-macos-app-shell":
    [{"id": "non-lean-macos-app-shell",
      "data":
      {"title": "macOS app shell",
       "shortTitle": null,
-      "sectionNum": "6.7.",
+      "sectionNum": "6.9.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "macOS app shell", "shortTitle": null, "number": "7"}]},
+       {"title": "macOS app shell", "shortTitle": null, "number": "9"}]},
      "address": "/Non-Lean-Surface/macOS-app-shell/"}],
    "non-lean-gui-shims-objective-c-appkit-and-webkit":
    [{"id": "non-lean-gui-shims-objective-c-appkit-and-webkit",
      "data":
      {"title": "GUI shims (Objective-C, AppKit and WebKit)",
       "shortTitle": null,
-      "sectionNum": "6.6.",
+      "sectionNum": "6.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (Objective-C, AppKit and WebKit)",
         "shortTitle": null,
-        "number": "6"}]},
+        "number": "8"}]},
      "address": "/Non-Lean-Surface/GUI-shims-Objective-C-AppKit-and-WebKit/"}],
    "non-lean-gui-shims-c-raylib":
    [{"id": "non-lean-gui-shims-c-raylib",
      "data":
      {"title": "GUI shims (C, raylib)",
       "shortTitle": null,
-      "sectionNum": "6.3.",
+      "sectionNum": "6.4.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "3"}]},
+       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "4"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-raylib/"}],
    "non-lean-gui-shims-c-corefoundation":
    [{"id": "non-lean-gui-shims-c-corefoundation",
      "data":
      {"title": "GUI shims (C, CoreFoundation)",
       "shortTitle": null,
-      "sectionNum": "6.5.",
+      "sectionNum": "6.7.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (C, CoreFoundation)",
         "shortTitle": null,
-        "number": "5"}]},
+        "number": "7"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-CoreFoundation/"}],
+   "non-lean-gui-shims-c":
+   [{"id": "non-lean-gui-shims-c",
+     "data":
+     {"title": "GUI shims (C)",
+      "shortTitle": null,
+      "sectionNum": "6.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI shims (C)", "shortTitle": null, "number": "5"}]},
+     "address": "/Non-Lean-Surface/GUI-shims-C/"}],
+   "non-lean-gui-drawing-interface-c-raylib":
+   [{"id": "non-lean-gui-drawing-interface-c-raylib",
+     "data":
+     {"title": "GUI drawing interface (C, raylib)",
+      "shortTitle": null,
+      "sectionNum": "6.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI drawing interface (C, raylib)",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address": "/Non-Lean-Surface/GUI-drawing-interface-C-raylib/"}],
    "non-lean-generators":
    [{"id": "non-lean-generators",
      "data":
      {"title": "Generators",
       "shortTitle": null,
-      "sectionNum": "6.8.",
+      "sectionNum": "6.10.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Generators", "shortTitle": null, "number": "8"}]},
+       {"title": "Generators", "shortTitle": null, "number": "10"}]},
      "address": "/Non-Lean-Surface/Generators/"}],
    "non-lean-documentation":
    [{"id": "non-lean-documentation",
      "data":
      {"title": "Documentation",
       "shortTitle": null,
-      "sectionNum": "6.15.",
+      "sectionNum": "6.17.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Documentation", "shortTitle": null, "number": "15"}]},
+       {"title": "Documentation", "shortTitle": null, "number": "17"}]},
      "address": "/Non-Lean-Surface/Documentation/"}],
    "non-lean-configuration":
    [{"id": "non-lean-configuration",
      "data":
      {"title": "Configuration",
       "shortTitle": null,
-      "sectionNum": "6.17.",
+      "sectionNum": "6.19.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Configuration", "shortTitle": null, "number": "17"}]},
+       {"title": "Configuration", "shortTitle": null, "number": "19"}]},
      "address": "/Non-Lean-Surface/Configuration/"}],
    "non-lean-build-bundle-and-gate-scripts":
    [{"id": "non-lean-build-bundle-and-gate-scripts",
      "data":
      {"title": "Build, bundle and gate scripts",
       "shortTitle": null,
-      "sectionNum": "6.4.",
+      "sectionNum": "6.6.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Build, bundle and gate scripts",
         "shortTitle": null,
-        "number": "4"}]},
+        "number": "6"}]},
      "address": "/Non-Lean-Surface/Build-bundle-and-gate-scripts/"}],
    "no-settings-folder":
    [{"id": "no-settings-folder",
@@ -8469,13 +8204,13 @@ window.onload = async () => {
      "data":
      {"title": "Testing",
       "shortTitle": null,
-      "sectionNum": "2.23.7.",
+      "sectionNum": "2.23.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Testing", "shortTitle": null, "number": "7"}]},
+       {"title": "Testing", "shortTitle": null, "number": "8"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-plan":
    [{"id": "arch-gui-render-plan",
@@ -8507,12 +8242,25 @@ window.onload = async () => {
         "shortTitle": null,
         "number": "3"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
+   "arch-gui-render-native":
+   [{"id": "arch-gui-render-native",
+     "data":
+     {"title": "The Drawing Interface",
+      "shortTitle": null,
+      "sectionNum": "2.23.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Architecture", "shortTitle": null, "number": "2"},
+       {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
+       {"title": "The Drawing Interface", "shortTitle": null, "number": "4"}]},
+     "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-mouse":
    [{"id": "arch-gui-render-mouse",
      "data":
      {"title": "The Mouse and the Pointer",
       "shortTitle": null,
-      "sectionNum": "2.23.6.",
+      "sectionNum": "2.23.7.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
@@ -8520,33 +8268,33 @@ window.onload = async () => {
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
        {"title": "The Mouse and the Pointer",
         "shortTitle": null,
-        "number": "6"}]},
+        "number": "7"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-modules":
    [{"id": "arch-gui-render-modules",
      "data":
      {"title": "Modules",
       "shortTitle": null,
-      "sectionNum": "2.23.8.",
+      "sectionNum": "2.23.9.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Modules", "shortTitle": null, "number": "8"}]},
+       {"title": "Modules", "shortTitle": null, "number": "9"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-keys":
    [{"id": "arch-gui-render-keys",
      "data":
      {"title": "Keys and Characters",
       "shortTitle": null,
-      "sectionNum": "2.23.5.",
+      "sectionNum": "2.23.6.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Keys and Characters", "shortTitle": null, "number": "5"}]},
+       {"title": "Keys and Characters", "shortTitle": null, "number": "6"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-draw":
    [{"id": "arch-gui-render-draw",
@@ -8566,13 +8314,13 @@ window.onload = async () => {
      "data":
      {"title": "The 2× Offscreen Frame",
       "shortTitle": null,
-      "sectionNum": "2.23.4.",
+      "sectionNum": "2.23.5.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "The 2× Offscreen Frame", "shortTitle": null, "number": "4"}]},
+       {"title": "The 2× Offscreen Frame", "shortTitle": null, "number": "5"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render":
    [{"id": "arch-gui-render",
@@ -54923,6 +54671,10 @@ window.onload = async () => {
    [{"id": "Ideil___UI___ImageRead___mk",
      "data": null,
      "address": "/API-Reference/Shell/Ideil___UI___App___Files/"}],
+   "Ideil.UI.ImageManifest.stillsOk":
+   [{"id": "Ideil___UI___ImageManifest___stillsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.safePath":
    [{"id": "Ideil___UI___ImageManifest___safePath",
      "data": null,
@@ -54933,6 +54685,14 @@ window.onload = async () => {
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.parse":
    [{"id": "Ideil___UI___ImageManifest___parse",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.pairsOk":
+   [{"id": "Ideil___UI___ImageManifest___pairsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.motionOf":
+   [{"id": "Ideil___UI___ImageManifest___motionOf",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.maxString":
@@ -54947,6 +54707,14 @@ window.onload = async () => {
    [{"id": "Ideil___UI___ImageManifest___maxDepth",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.keyStillsOk":
+   [{"id": "Ideil___UI___ImageManifest___keyStillsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.keyStillOf?":
+   [{"id": "Ideil___UI___ImageManifest___keyStillOf___",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.isHash":
    [{"id": "Ideil___UI___ImageManifest___isHash",
      "data": null,
@@ -54957,6 +54725,26 @@ window.onload = async () => {
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.field?":
    [{"id": "Ideil___UI___ImageManifest___field___",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.entryKeys":
+   [{"id": "Ideil___UI___ImageManifest___entryKeys",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.cycleOk":
+   [{"id": "Ideil___UI___ImageManifest___cycleOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.cycleDigits":
+   [{"id": "Ideil___UI___ImageManifest___cycleDigits",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.currentFormat":
+   [{"id": "Ideil___UI___ImageManifest___currentFormat",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.arrayFormats":
+   [{"id": "Ideil___UI___ImageManifest___arrayFormats",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Value.str":
@@ -54971,7 +54759,11 @@ window.onload = async () => {
    [{"id": "Ideil___UI___ImageManifest___Value___str",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
-   "Ideil.UI.ImageManifest.Value.lit":
+   "Ideil.UI.ImageManifest.Value.null":
+   [{"id": "Ideil___UI___ImageManifest___Value___str",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Value.bool":
    [{"id": "Ideil___UI___ImageManifest___Value___str",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
@@ -54981,6 +54773,42 @@ window.onload = async () => {
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Value":
    [{"id": "Ideil___UI___ImageManifest___Value___str",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.stills":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.narrow":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.mk":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.keys":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.errorsLeft":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.cycle":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.checks":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.captions":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.version":
@@ -55005,6 +54833,10 @@ window.onload = async () => {
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.ofFields":
    [{"id": "Ideil___UI___ImageManifest___Entry___ofFields",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Entry.motion":
+   [{"id": "Ideil___UI___ImageManifest___Entry___mk",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.module":
@@ -82014,9 +81846,300 @@ function main() {
 
 main();
 </script><script>document.addEventListener('DOMContentLoaded', () => {
+  const m = document.querySelector('meta[name="ideil-source-url"]');
+  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
+  for (const s of document.querySelectorAll('.ideil-src-text')) {
+    const a = document.createElement('a');
+    a.href = m.content.replace(/\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;
+    a.textContent = s.textContent; s.replaceChildren(a);
+  }
+});
+</script><script>
+window.onload = async () => {
+
+    // Don't show hovers inside of closed tactic states
+    function blockedByTactic(elem) {
+      let parent = elem.parentNode;
+      while (parent && "classList" in parent) {
+        if (parent.classList.contains("tactic")) {
+          const toggle = parent.querySelector(":scope > input.tactic-toggle");
+          if (toggle) {
+            return !toggle.checked;
+          }
+        }
+        parent = parent.parentNode;
+      }
+      return false;
+    }
+
+    // The innermost element under the pointer, used to show only the most specific hover
+    let hoverTarget = null;
+    document.addEventListener('mouseover', (e) => { hoverTarget = e.target; }, true);
+
+    // Visible tippy references; a tooltip is blocked while an unrelated one is visible
+    const visibleTippies = new Set();
+    function blockedByTippy(elem) {
+      for (const ref of visibleTippies) {
+        if (!ref.contains(elem) && !elem.contains(ref)) return true;
+      }
+      return false;
+    }
+
+    // Whether the element's tooltip would have content to show. Content nested in a
+    // collapsed tactic region is covered by the region's proof-state tooltip, whether or
+    // not a tippy instance is currently attached to it.
+    function showsContent(el) {
+      if (!el._tippy) return false;
+      if (el.classList.contains('tactic')) {
+        const toggle = el.querySelector(':scope > input.tactic-toggle');
+        return !!toggle && !toggle.checked;
+      }
+      return (!!el.querySelector('.hover-info') || 'versoHover' in el.dataset) &&
+        !blockedByTactic(el);
+    }
+
+    // The nearest enclosing element whose tooltip has content
+    function innermostShowable(el) {
+      while (el && el.nodeType === Node.ELEMENT_NODE) {
+        if (showsContent(el)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    // Binding highlights via event delegation with cached lookups
+    const bindingCache = new Map(); // context+binding -> [token elements]
+    let highlightedTokens = [];
+    function getBindingTokens(context, binding) {
+      const key = context + "\0" + binding;
+      let tokens = bindingCache.get(key);
+      if (!tokens) {
+        tokens = [];
+        for (const example of document.querySelectorAll(".hl.lean")) {
+          if (example.dataset.leanContext == context) {
+            for (const tok of example.querySelectorAll(".token[data-binding=\"" + CSS.escape(binding) + "\"]")) {
+              tokens.push(tok);
+            }
+          }
+        }
+        bindingCache.set(key, tokens);
+      }
+      return tokens;
+    }
+    for (const container of document.querySelectorAll(".hl.lean")) {
+      container.addEventListener("mouseover", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !c.dataset.binding || c.dataset.binding === "" || !container.contains(c)) return;
+        if (blockedByTactic(c)) return;
+        const tokens = getBindingTokens(container.dataset.leanContext, c.dataset.binding);
+        for (const tok of tokens) {
+          tok.classList.add("binding-hl");
+        }
+        highlightedTokens = tokens;
+      });
+      container.addEventListener("mouseout", (event) => {
+        const c = event.target.closest(".token");
+        if (!c || !container.contains(c)) return;
+        for (const tok of highlightedTokens) {
+          tok.classList.remove("binding-hl");
+        }
+        highlightedTokens = [];
+      });
+    }
+    // Add hovers
+    const versoDocData = await (fetch("-verso-docs.json").then((resp) => resp.json()));
+
+    function hideParentTooltips(element) {
+      let parent = element.parentElement;
+      while (parent) {
+        const tippyInstance = parent._tippy;
+        if (tippyInstance) {
+          tippyInstance.hide();
+        }
+        parent = parent.parentElement;
+      }
+    }
+
+    function hideDescendantTooltips(element) {
+      for (const ref of visibleTippies) {
+        if (ref !== element && element.contains(ref)) {
+          ref._tippy.hide();
+        }
+      }
+    }
+
+    // Renders the documentation for a hover ID from the doc table
+    function docHoverContent(hoverId) {
+      const info = document.createElement('span');
+      info.className = 'hover-info';
+      info.style.display = 'block';
+      const data = versoDocData[hoverId];
+      if (data) {
+        /* Verso generated the HTML from the Markdown at site build time. */
+        const parsed = new DOMParser().parseFromString(data, 'text/html');
+        info.append(...parsed.body.childNodes);
+        if (typeof versoRenderMath === 'function') versoRenderMath(info);
+      } else {
+        info.textContent = 'Failed to load doc ID: ' + hoverId;
+      }
+      return info;
+    }
+
+
+
+
+    const defaultTippyProps = {
+      /* DEBUG -- remove the space: * /
+      onHide(any) { return false; },
+      trigger: "click",
+      // */
+      /* theme: "lean", */
+      maxWidth: "none",
+      appendTo: () => document.body,
+      interactive: true,
+      delay: [100, null],
+      /* ignoreAttributes: true, */
+      followCursor: 'initial',
+      onShow(inst) {
+        const ref = inst.reference;
+        if (ref.className == 'tactic') {
+          const toggle = ref.querySelector(":scope > input.tactic-toggle");
+          if (toggle && toggle.checked) {
+            return false;
+          }
+        } else if (ref.querySelector(".hover-info") || "versoHover" in ref.dataset) {
+          if (blockedByTactic(ref)) { return false };
+        } else { // Nothing to show here!
+          return false;
+        }
+        // Show only the most specific hover under the pointer
+        if (hoverTarget && ref.contains(hoverTarget) && innermostShowable(hoverTarget) !== ref) {
+          return false;
+        }
+        hideParentTooltips(ref);
+        hideDescendantTooltips(ref);
+        if (blockedByTippy(ref)) { return false; }
+      },
+      onShown(inst) { visibleTippies.add(inst.reference); },
+      onHidden(inst) { visibleTippies.delete(inst.reference); },
+      content (tgt) {
+        const content = document.createElement("span");
+        if (tgt.className == 'tactic') {
+          const state = tgt.querySelector(":scope > .tactic-state").cloneNode(true);
+          state.style.display = "block";
+          content.appendChild(state);
+          content.style.display = "block";
+          content.className = "hl lean popup";
+        } else {
+          content.className = "hl lean";
+          content.style.display = "block";
+          content.style.maxHeight = "300px";
+          content.style.overflowY = "auto";
+          content.style.overflowX = "hidden";
+          // Messages come from the inline hover-info; documentation comes from the doc
+          // table. An element with both (a message span sharing a documented token's
+          // extent) shows both in one tooltip.
+          const hoverId = tgt.dataset.versoHover;
+          const hoverInfo = tgt.querySelector(".hover-info");
+          if (hoverInfo) {
+            content.appendChild(hoverInfo.cloneNode(true));
+          }
+          if (hoverId) {
+            // TODO stop doing an implicit conversion from string to number here
+            content.appendChild(docHoverContent(hoverId));
+          }
+          if (hoverInfo && hoverId) {
+            content.classList.add('mixed');
+          }
+          const extraLinks = tgt.dataset['versoLinks'] || tgt.parentElement.dataset['versoLinks'];
+          if (extraLinks) {
+            try {
+              const extras = JSON.parse(extraLinks);
+              const links = document.createElement('ul');
+              links.className = 'extra-doc-links';
+              extras.forEach((l) => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = l['href'];
+                a.title = l.long;
+                a.textContent = l.short;
+                li.appendChild(a);
+                links.appendChild(li);
+              });
+              content.appendChild(links);
+            } catch (error) {
+              console.error(error);
+            }
+          }
+        }
+        return content;
+      }
+    };
+
+
+    document.querySelectorAll('.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'lean');
+    });
+    document.querySelectorAll('.hl.lean .has-info.warning').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'warning message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.information').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'info message');
+    });
+    document.querySelectorAll('.hl.lean .has-info.error').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'error message');
+    });
+    document.querySelectorAll('.hl.lean .tactic').forEach(element => {
+      element.setAttribute('data-tippy-theme', 'tactic');
+    });
+    // Skip tokens inside closed tactics — they interfere with tactic tippys
+    const closedTactics = new Set();
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle && !toggle.checked) closedTactics.add(tactic);
+    });
+    function isInsideClosedTactic(el) {
+      const tactic = el.closest('.tactic');
+      return tactic && tactic !== el && closedTactics.has(tactic);
+    }
+
+    const tokenSelector = '.hl.lean .const.token, .hl.lean .keyword.token, .hl.lean .literal.token, .hl.lean .option.token, .hl.lean .var.token, .hl.lean .typed.token, .hl.lean .has-info, .hl.lean .tactic, .hl.lean .level-var, .hl.lean .level-const, .hl.lean .level-op, .hl.lean .sort';
+    tippy(Array.from(document.querySelectorAll(tokenSelector)).filter(el => !isInsideClosedTactic(el)), defaultTippyProps);
+
+    // Create/destroy token tippys when tactic checkbox toggles
+    const tacticTippySelector = '.const.token, .keyword.token, .literal.token, .option.token, .var.token, .typed.token, .has-info, .level-var, .level-const, .level-op, .sort';
+    document.querySelectorAll('.hl.lean .tactic').forEach(tactic => {
+      const toggle = tactic.querySelector(':scope > input.tactic-toggle');
+      if (toggle) toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+          closedTactics.delete(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (!el._tippy) {
+              tippy(el, defaultTippyProps);
+            }
+          });
+        } else {
+          closedTactics.add(tactic);
+          tactic.querySelectorAll(tacticTippySelector).forEach(el => {
+            if (el._tippy) el._tippy.destroy();
+          });
+        }
+        // The toggle changes which element's tooltip belongs to the pointer's position,
+        // but the pointer stays put, so no hover event announces the change. Show the
+        // right tooltip once the click that flipped the toggle has hidden the old one.
+        setTimeout(() => {
+          if (hoverTarget && hoverTarget.isConnected) {
+            const showable = innermostShowable(hoverTarget);
+            if (showable && showable._tippy) showable._tippy.show();
+          }
+        }, 0);
+      });
+  });
+}
+</script><script>document.addEventListener('DOMContentLoaded', () => {
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
   for (const [u, p] of [['https://lean-lang.org/doc/reference/latest/', '../reference/'], ['https://lean-lang.org/learn/', '../']])
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/924d741b7c07a18a1e46eb47bf9d1465f959e726"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>Cross-Reference Redirection</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>Cross-Reference Redirection</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/924d741b7c07a18a1e46eb47bf9d1465f959e726">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><div></div><div></div></nav><section><h1 id="title"></h1><div id="message"></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit 924d741b7c07, source 892c0fcf147f, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><div></div><div></div></nav></div></main></div></body></html>
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/1bacb6183acc8f8514b5ebd2ee06755fd18c9b1e"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>Cross-Reference Redirection</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>Cross-Reference Redirection</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot" checked="checked"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/1bacb6183acc8f8514b5ebd2ee06755fd18c9b1e">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><div></div><div></div></nav><section><h1 id="title"></h1><div id="message"></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit 1bacb6183acc, source e63daf9150d8, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><div></div><div></div></nav></div></main></div></body></html>

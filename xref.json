@@ -1494,54 +1494,54 @@
      "data":
      {"title": "Vendored third-party",
       "shortTitle": null,
-      "sectionNum": "6.14.",
+      "sectionNum": "6.16.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Vendored third-party", "shortTitle": null, "number": "14"}]},
+       {"title": "Vendored third-party", "shortTitle": null, "number": "16"}]},
      "address": "/Non-Lean-Surface/Vendored-third-party/"}],
    "non-lean-test-suites-and-harness":
    [{"id": "non-lean-test-suites-and-harness",
      "data":
      {"title": "Test suites and harness",
       "shortTitle": null,
-      "sectionNum": "6.9.",
+      "sectionNum": "6.11.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test suites and harness",
         "shortTitle": null,
-        "number": "9"}]},
+        "number": "11"}]},
      "address": "/Non-Lean-Surface/Test-suites-and-harness/"}],
    "non-lean-test-only-native-code-swift":
    [{"id": "non-lean-test-only-native-code-swift",
      "data":
      {"title": "Test-only native code (Swift)",
       "shortTitle": null,
-      "sectionNum": "6.11.",
+      "sectionNum": "6.13.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Swift)",
         "shortTitle": null,
-        "number": "11"}]},
+        "number": "13"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Swift/"}],
    "non-lean-test-only-native-code-objective-c":
    [{"id": "non-lean-test-only-native-code-objective-c",
      "data":
      {"title": "Test-only native code (Objective-C)",
       "shortTitle": null,
-      "sectionNum": "6.12.",
+      "sectionNum": "6.14.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Test-only native code (Objective-C)",
         "shortTitle": null,
-        "number": "12"}]},
+        "number": "14"}]},
      "address": "/Non-Lean-Surface/Test-only-native-code-Objective-C/"}],
    "non-lean-test-only-native-code-c":
    [{"id": "non-lean-test-only-native-code-c",
@@ -1562,12 +1562,12 @@
      "data":
      {"title": "Test data",
       "shortTitle": null,
-      "sectionNum": "6.13.",
+      "sectionNum": "6.15.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Test data", "shortTitle": null, "number": "13"}]},
+       {"title": "Test data", "shortTitle": null, "number": "15"}]},
      "address": "/Non-Lean-Surface/Test-data/"}],
    "non-lean-terminal-and-system-shims-c":
    [{"id": "non-lean-terminal-and-system-shims-c",
@@ -1599,126 +1599,152 @@
      "data":
      {"title": "QA and review tools",
       "shortTitle": null,
-      "sectionNum": "6.10.",
+      "sectionNum": "6.12.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "QA and review tools", "shortTitle": null, "number": "10"}]},
+       {"title": "QA and review tools", "shortTitle": null, "number": "12"}]},
      "address": "/Non-Lean-Surface/QA-and-review-tools/"}],
    "non-lean-manual":
    [{"id": "non-lean-manual",
      "data":
      {"title": "Manual",
       "shortTitle": null,
-      "sectionNum": "6.16.",
+      "sectionNum": "6.18.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Manual", "shortTitle": null, "number": "16"}]},
+       {"title": "Manual", "shortTitle": null, "number": "18"}]},
      "address": "/Non-Lean-Surface/Manual/"}],
    "non-lean-macos-app-shell":
    [{"id": "non-lean-macos-app-shell",
      "data":
      {"title": "macOS app shell",
       "shortTitle": null,
-      "sectionNum": "6.7.",
+      "sectionNum": "6.9.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "macOS app shell", "shortTitle": null, "number": "7"}]},
+       {"title": "macOS app shell", "shortTitle": null, "number": "9"}]},
      "address": "/Non-Lean-Surface/macOS-app-shell/"}],
    "non-lean-gui-shims-objective-c-appkit-and-webkit":
    [{"id": "non-lean-gui-shims-objective-c-appkit-and-webkit",
      "data":
      {"title": "GUI shims (Objective-C, AppKit and WebKit)",
       "shortTitle": null,
-      "sectionNum": "6.6.",
+      "sectionNum": "6.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (Objective-C, AppKit and WebKit)",
         "shortTitle": null,
-        "number": "6"}]},
+        "number": "8"}]},
      "address": "/Non-Lean-Surface/GUI-shims-Objective-C-AppKit-and-WebKit/"}],
    "non-lean-gui-shims-c-raylib":
    [{"id": "non-lean-gui-shims-c-raylib",
      "data":
      {"title": "GUI shims (C, raylib)",
       "shortTitle": null,
-      "sectionNum": "6.3.",
+      "sectionNum": "6.4.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "3"}]},
+       {"title": "GUI shims (C, raylib)", "shortTitle": null, "number": "4"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-raylib/"}],
    "non-lean-gui-shims-c-corefoundation":
    [{"id": "non-lean-gui-shims-c-corefoundation",
      "data":
      {"title": "GUI shims (C, CoreFoundation)",
       "shortTitle": null,
-      "sectionNum": "6.5.",
+      "sectionNum": "6.7.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "GUI shims (C, CoreFoundation)",
         "shortTitle": null,
-        "number": "5"}]},
+        "number": "7"}]},
      "address": "/Non-Lean-Surface/GUI-shims-C-CoreFoundation/"}],
+   "non-lean-gui-shims-c":
+   [{"id": "non-lean-gui-shims-c",
+     "data":
+     {"title": "GUI shims (C)",
+      "shortTitle": null,
+      "sectionNum": "6.5.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI shims (C)", "shortTitle": null, "number": "5"}]},
+     "address": "/Non-Lean-Surface/GUI-shims-C/"}],
+   "non-lean-gui-drawing-interface-c-raylib":
+   [{"id": "non-lean-gui-drawing-interface-c-raylib",
+     "data":
+     {"title": "GUI drawing interface (C, raylib)",
+      "shortTitle": null,
+      "sectionNum": "6.3.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
+       {"title": "GUI drawing interface (C, raylib)",
+        "shortTitle": null,
+        "number": "3"}]},
+     "address": "/Non-Lean-Surface/GUI-drawing-interface-C-raylib/"}],
    "non-lean-generators":
    [{"id": "non-lean-generators",
      "data":
      {"title": "Generators",
       "shortTitle": null,
-      "sectionNum": "6.8.",
+      "sectionNum": "6.10.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Generators", "shortTitle": null, "number": "8"}]},
+       {"title": "Generators", "shortTitle": null, "number": "10"}]},
      "address": "/Non-Lean-Surface/Generators/"}],
    "non-lean-documentation":
    [{"id": "non-lean-documentation",
      "data":
      {"title": "Documentation",
       "shortTitle": null,
-      "sectionNum": "6.15.",
+      "sectionNum": "6.17.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Documentation", "shortTitle": null, "number": "15"}]},
+       {"title": "Documentation", "shortTitle": null, "number": "17"}]},
      "address": "/Non-Lean-Surface/Documentation/"}],
    "non-lean-configuration":
    [{"id": "non-lean-configuration",
      "data":
      {"title": "Configuration",
       "shortTitle": null,
-      "sectionNum": "6.17.",
+      "sectionNum": "6.19.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
-       {"title": "Configuration", "shortTitle": null, "number": "17"}]},
+       {"title": "Configuration", "shortTitle": null, "number": "19"}]},
      "address": "/Non-Lean-Surface/Configuration/"}],
    "non-lean-build-bundle-and-gate-scripts":
    [{"id": "non-lean-build-bundle-and-gate-scripts",
      "data":
      {"title": "Build, bundle and gate scripts",
       "shortTitle": null,
-      "sectionNum": "6.4.",
+      "sectionNum": "6.6.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Non-Lean Surface", "shortTitle": null, "number": "6"},
        {"title": "Build, bundle and gate scripts",
         "shortTitle": null,
-        "number": "4"}]},
+        "number": "6"}]},
      "address": "/Non-Lean-Surface/Build-bundle-and-gate-scripts/"}],
    "no-settings-folder":
    [{"id": "no-settings-folder",
@@ -6134,13 +6160,13 @@
      "data":
      {"title": "Testing",
       "shortTitle": null,
-      "sectionNum": "2.23.7.",
+      "sectionNum": "2.23.8.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Testing", "shortTitle": null, "number": "7"}]},
+       {"title": "Testing", "shortTitle": null, "number": "8"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-plan":
    [{"id": "arch-gui-render-plan",
@@ -6172,12 +6198,25 @@
         "shortTitle": null,
         "number": "3"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
+   "arch-gui-render-native":
+   [{"id": "arch-gui-render-native",
+     "data":
+     {"title": "The Drawing Interface",
+      "shortTitle": null,
+      "sectionNum": "2.23.4.",
+      "searchPriority": 50,
+      "context":
+      [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
+       {"title": "Architecture", "shortTitle": null, "number": "2"},
+       {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
+       {"title": "The Drawing Interface", "shortTitle": null, "number": "4"}]},
+     "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-mouse":
    [{"id": "arch-gui-render-mouse",
      "data":
      {"title": "The Mouse and the Pointer",
       "shortTitle": null,
-      "sectionNum": "2.23.6.",
+      "sectionNum": "2.23.7.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
@@ -6185,33 +6224,33 @@
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
        {"title": "The Mouse and the Pointer",
         "shortTitle": null,
-        "number": "6"}]},
+        "number": "7"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-modules":
    [{"id": "arch-gui-render-modules",
      "data":
      {"title": "Modules",
       "shortTitle": null,
-      "sectionNum": "2.23.8.",
+      "sectionNum": "2.23.9.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Modules", "shortTitle": null, "number": "8"}]},
+       {"title": "Modules", "shortTitle": null, "number": "9"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-keys":
    [{"id": "arch-gui-render-keys",
      "data":
      {"title": "Keys and Characters",
       "shortTitle": null,
-      "sectionNum": "2.23.5.",
+      "sectionNum": "2.23.6.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "Keys and Characters", "shortTitle": null, "number": "5"}]},
+       {"title": "Keys and Characters", "shortTitle": null, "number": "6"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render-draw":
    [{"id": "arch-gui-render-draw",
@@ -6231,13 +6270,13 @@
      "data":
      {"title": "The 2× Offscreen Frame",
       "shortTitle": null,
-      "sectionNum": "2.23.4.",
+      "sectionNum": "2.23.5.",
       "searchPriority": 50,
       "context":
       [{"title": "The IDEiL Manual", "shortTitle": "IDEiL", "number": null},
        {"title": "Architecture", "shortTitle": null, "number": "2"},
        {"title": "GUI Rendering and Input", "shortTitle": null, "number": "23"},
-       {"title": "The 2× Offscreen Frame", "shortTitle": null, "number": "4"}]},
+       {"title": "The 2× Offscreen Frame", "shortTitle": null, "number": "5"}]},
      "address": "/Architecture/GUI-Rendering-and-Input/"}],
    "arch-gui-render":
    [{"id": "arch-gui-render",
@@ -52588,6 +52627,10 @@
    [{"id": "Ideil___UI___ImageRead___mk",
      "data": null,
      "address": "/API-Reference/Shell/Ideil___UI___App___Files/"}],
+   "Ideil.UI.ImageManifest.stillsOk":
+   [{"id": "Ideil___UI___ImageManifest___stillsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.safePath":
    [{"id": "Ideil___UI___ImageManifest___safePath",
      "data": null,
@@ -52598,6 +52641,14 @@
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.parse":
    [{"id": "Ideil___UI___ImageManifest___parse",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.pairsOk":
+   [{"id": "Ideil___UI___ImageManifest___pairsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.motionOf":
+   [{"id": "Ideil___UI___ImageManifest___motionOf",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.maxString":
@@ -52612,6 +52663,14 @@
    [{"id": "Ideil___UI___ImageManifest___maxDepth",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.keyStillsOk":
+   [{"id": "Ideil___UI___ImageManifest___keyStillsOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.keyStillOf?":
+   [{"id": "Ideil___UI___ImageManifest___keyStillOf___",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.isHash":
    [{"id": "Ideil___UI___ImageManifest___isHash",
      "data": null,
@@ -52622,6 +52681,26 @@
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.field?":
    [{"id": "Ideil___UI___ImageManifest___field___",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.entryKeys":
+   [{"id": "Ideil___UI___ImageManifest___entryKeys",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.cycleOk":
+   [{"id": "Ideil___UI___ImageManifest___cycleOk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.cycleDigits":
+   [{"id": "Ideil___UI___ImageManifest___cycleDigits",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.currentFormat":
+   [{"id": "Ideil___UI___ImageManifest___currentFormat",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.arrayFormats":
+   [{"id": "Ideil___UI___ImageManifest___arrayFormats",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Value.str":
@@ -52636,7 +52715,11 @@
    [{"id": "Ideil___UI___ImageManifest___Value___str",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
-   "Ideil.UI.ImageManifest.Value.lit":
+   "Ideil.UI.ImageManifest.Value.null":
+   [{"id": "Ideil___UI___ImageManifest___Value___str",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Value.bool":
    [{"id": "Ideil___UI___ImageManifest___Value___str",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
@@ -52646,6 +52729,42 @@
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Value":
    [{"id": "Ideil___UI___ImageManifest___Value___str",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.stills":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.narrow":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.mk":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.keys":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.errorsLeft":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.cycle":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.checks":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion.captions":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Motion":
+   [{"id": "Ideil___UI___ImageManifest___Motion___mk",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.version":
@@ -52670,6 +52789,10 @@
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.ofFields":
    [{"id": "Ideil___UI___ImageManifest___Entry___ofFields",
+     "data": null,
+     "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
+   "Ideil.UI.ImageManifest.Entry.motion":
+   [{"id": "Ideil___UI___ImageManifest___Entry___mk",
      "data": null,
      "address": "/API-Reference/The-UI-Core/Ideil___UI___ImageManifest/"}],
    "Ideil.UI.ImageManifest.Entry.module":
