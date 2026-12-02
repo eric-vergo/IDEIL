@@ -35,17 +35,18 @@ def plain : Png.Metadata := { srgbIntent := none, gamma := none }
 
 /-- The 32-bit little-endian number at byte `i` of `b` (0 past the end). -/
 def le32 (b : ByteArray) (i : Nat) : Nat :=
-  (b.get! i).toNat ||| (b.get! (i + 1)).toNat <<< 8 ||| (b.get! (i + 2)).toNat <<< 16 |||
-    (b.get! (i + 3)).toNat <<< 24
+  let at_ := fun k => (b[i + k]?.getD 0).toNat
+  at_ 0 ||| at_ 1 <<< 8 ||| at_ 2 <<< 16 ||| at_ 3 <<< 24
 
 /-- The kept pixels of `c/ideil_gui_win.c` (`ideil_gui_shot_take`): the width, the height and 1
 when the alpha is to be dropped, each a 32-bit little-endian number, then `width * height` RGBA
 pixels, rows from the top. The image is RGB when the alpha is dropped, else RGBA. `none` when `b`
 is empty, its size does not match, or a side is 0. -/
 def ofKept (b : ByteArray) : Option Image :=
+  if b.size < 12 then none else
   let w := le32 b 0
   let h := le32 b 4
-  if b.size < 12 || w == 0 || h == 0 || b.size != 12 + w * h * 4 then none
+  if w == 0 || h == 0 || b.size != 12 + w * h * 4 then none
   else
     let im : Image := { mode := .rgba, width := w, height := h, data := b.extract 12 b.size }
     some (if le32 b 8 == 1 then im.convert .rgb else im)
