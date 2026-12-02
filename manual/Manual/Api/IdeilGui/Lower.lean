@@ -24,7 +24,10 @@ shortTitle := "IdeilGui.Lower"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
-`lowerChrome_balanced`, `parts_balanced`, `snapH_mono`, `snap_mono`, `snap_mul`
+`chromeClear_valid`, `decoClear_valid`, `deco_valid`, `drawn_valid`, `frame_balanced`,
+`frame_bytes`, `frame_valid`, `lowerChrome_balanced`, `parts_balanced`, `push_valid`,
+`setImages_valid`, `snapH_mono`, `snap_add`, `snap_mono`, `snap_mul`, `valid_of_gen_lt`,
+`valid_of_layers`
 
 {apiModule IdeilGui.Lower}
 

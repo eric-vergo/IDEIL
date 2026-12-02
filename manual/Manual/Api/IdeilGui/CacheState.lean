@@ -22,6 +22,10 @@ shortTitle := "IdeilGui.CacheState"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
+`valid_of_gen_lt`, `valid_of_layers`
+
 {apiModule IdeilGui.CacheState}
 
 # Types

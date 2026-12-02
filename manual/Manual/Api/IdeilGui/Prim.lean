@@ -24,7 +24,7 @@ shortTitle := "IdeilGui.Prim"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
-`lowerChrome_balanced`, `parts_balanced`;
+`frame_balanced`, `frame_bytes`, `lowerChrome_balanced`, `parts_balanced`;
 {ref "proved-IdeilProofs.Gui.Prim"}[The encoding of the frame's primitives]: `balanced_append`,
 `decode_encode`, `encode_data`
 
