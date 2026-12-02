@@ -213,8 +213,9 @@ def tableQuads (check : Check) : IO Unit := do
     (dsts (LowerText.runPrims qv 14 36 0 0 "\uE000" 0xFF 0 0) 7 == #[[5, 17, 6, 10]] &&
       (LowerText.runNeeds qv 14 "\uE000" 0).isEmpty) ""
 
-/-- The rasters of the requests `rs` as the native rasterizer gives them (`CacheState.State.glyphs`):
-each a glyph of 500 × 500 pixels, all covered, its advance 8. Four of them fill an atlas page. -/
+/-- The rasters of the requests `rs` as the native rasterizer gives them
+(`CacheState.State.glyphs`): each a glyph of 500 × 500 pixels, all covered, its advance 8. Four
+of them fill an atlas page. -/
 def bigRasters (rs : Array Req) : ByteArray := Id.run do
   let mut b : ByteArray := ByteArray.empty
   for _ in rs do

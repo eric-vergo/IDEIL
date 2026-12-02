@@ -603,6 +603,10 @@ def theoremsNotRun : Array (String × String) := #[
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \
     what the raylib backend runs"),
+  ("IdeilProofs.Gui.Caches.valid_of_change",
+    "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
+    part its key names), which no program needs to compute; the operations of the caches' state \
+    it is used with are what the raylib backend runs"),
   ("IdeilProofs.Gui.Lower.push_valid",
     "Valid is the stated invariant of the store's caches (each kept value is the bytes of the \
     part its key names), which no program needs to compute; the store operations it is about are \

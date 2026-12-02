@@ -27,9 +27,9 @@ store's current layers and of the caches' view, for every store that the backend
 (`Valid`: each kept value was lowered from the layers that its key names, and from the view when
 its generation is the view's). A new view keeps a store valid when its generation is larger
 (`valid_of_gen_lt`); each operation of the caches leaves the view as it is or makes its
-generation larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes that the app sends are the bytes
-of a balanced list of primitives. These properties are about the list of primitives. They do
-not say what the C side's stack of eight clips draws.
+generation larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes
+that the app sends are the bytes of a balanced list of primitives. These properties are about the
+list of primitives. They do not say what the C side's stack of eight clips draws.
 
 ## Main statements
 
