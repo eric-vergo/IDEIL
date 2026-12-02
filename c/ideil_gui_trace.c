@@ -62,7 +62,7 @@ void ideil_gui_stamp_add(uint64_t first, unsigned n, unsigned nw) {
 }
 /* After ideil_gui_compose (main thread): flush, swap, the pace's wait, stamped; `ftc` when tracing (v=2:
  * `q` is the poll at the start of this frame's step, `qp` the poll before it, `r` the pace in ns, `k` the
- * display link's tick that ended the wait, 0: the timer, or no tick in time). */
+ * display link's refresh the wait ended at, 0: the timer, or a wait that timed out). */
 void ideil_gui_end_frame(void) {
   ideil_r_flush(); uint64_t w = ideil_gui_now_ns();
   ideil_r_present(); uint64_t s = ideil_gui_now_ns();

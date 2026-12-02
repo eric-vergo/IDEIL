@@ -596,11 +596,12 @@ file := "GUI-shims-C"
 : `c/ideil_gui_pace.c` (code)
 
   The pace of the frame. One switch, set from Lean, picks the clock. With the display link
-  (`c/ideil_gui_link.m`), the wait after the present ends on the next tick of the link, and a link
-  that no frame waited for in two refreshes stops until the next wait. Without it, consecutive
-  frames end on a grid, one refresh interval of the display of the window apart: the rate comes
-  from the window's screen (NSScreen), and the file asks for it again after each half second in
-  which it draws. `IDEIL_GUI_REFRESH` sets the rate to a fixed value.
+  (`c/ideil_gui_link.m`), the wait after the present ends at the next refresh: a critical kqueue
+  timer at the phase of a recent tick of the link, else the next tick, and a link that no frame
+  waited for in two refreshes stops until the next wait. Without it, consecutive frames end on a
+  grid, one refresh interval of the display of the window apart: the rate comes from the window's
+  screen (NSScreen), and the file asks for it again after each half second in which it draws.
+  `IDEIL_GUI_REFRESH` sets the rate to a fixed value.
 
   The ticks and the timer come into one kqueue; the timer is marked critical. `ideil_gui_wake_loop`
   lets Lean stop the idle wait of the loop from any thread (for an engine answer).

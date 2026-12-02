@@ -4,8 +4,8 @@
  * link is the view's (NSView's displayLinkWithTarget:selector:), so it follows the window from one display to
  * another, at that display's rate (a ProMotion display's top rate); a window on no screen (a background
  * instance) takes the main display's. It runs on a thread of its own with a run loop, because the main thread
- * serves the Lean thread's jobs and runs no run loop between them. Each tick goes to the pace (a count and a
- * kqueue event); a tick no frame waited for in two refreshes stops the link, and the next wait starts it
+ * serves the Lean thread's jobs and runs no run loop between them. Each tick goes to the pace (the refreshes' phase, a count
+ * and a kqueue event); a tick no frame waited for in two refreshes stops the link, and the next wait starts it
  * again. Objective-C (ARC): CADisplayLink and NSScreen are AppKit and Core Animation API. */
 #ifdef __APPLE__
 #import <AppKit/AppKit.h>

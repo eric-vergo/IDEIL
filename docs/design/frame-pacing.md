@@ -121,10 +121,14 @@ to another and ticks at that display's rate, the top rate of a variable-rate (Pr
 the main display's link. The link runs on a thread of its own with a run loop: the main thread serves
 the Lean thread's jobs and runs no run loop between them, so a link added there would tick only inside
 the poll and the idle wait. Each tick (its time on the trace clock, through `c/ideil_native_clock.c`,
-and its period) goes to the pace: a count and a user event on the pace's kqueue. After a present, the
-wait ends on the first tick after it, so a frame is presented at most once a refresh and the next
-frame's work starts at a refresh. A wait that no tick ends within one and a half periods returns (a
-link that stopped: an occluded window, a display that went away), and the trace records it (`k=0`).
+and its period) goes to the pace: the phase of the refreshes, a count, and a user event on the
+pace's kqueue. After a present, the wait ends at the first refresh after it, so a frame is presented
+at most once a refresh and the next frame's work starts at a refresh. When a tick came in the last
+four refreshes, the wait is a critical kqueue timer at that refresh's time (the last tick's time plus
+whole periods): one wake of the main thread, where waiting for the tick itself needs the link's thread
+to run first, one more wake that load can delay. Without a recent tick (the link starting again after an idle stretch) the wait is for
+the next tick. A wait that neither ends within one and a half periods returns (a link that stopped:
+an occluded window, a display that went away), and the trace records it (`k=0`).
 
 **The link stops when nothing moves.** A tick that no frame waited for in the last two refreshes
 pauses the link from its own thread; the next wait, after the next drawn frame, starts it again
@@ -159,8 +163,8 @@ the backend and its return, the layout as drawn (cell, text x, side bar and info
 scroll positions, caret), the wheel events, and `why`: what asked for the frame (the pacing flags and the
 causes the loop noted with `Ideil.UI.noteCause`, such as `key`, `mouse`, `resize`, `job`,
 `engine:<fields>`). `ftc` holds the work's end, the present, the poll's start and the one before it
-(`qp`), the frame call's end, the pace's interval (`r`) and the display link's tick that ended the
-pace's wait (`k`, 0 for the timer or a wait no tick ended); `ftk` one tick of the link; `fwh` one
+(`qp`), the frame call's end, the pace's interval (`r`) and the refresh of the display link that the
+pace's wait ended at (`k`, 0 for the timer or a wait that timed out); `ftk` one tick of the link; `fwh` one
 scroll event of the native view; `ft-clock` the C and Lean clocks once at start-up; `ft-pace` the
 pace's source.
 
@@ -305,6 +309,8 @@ still runs, so a question that comes after the first press is answered too.
 - **Pausing the link from Lean on every idle tick**: one more call per transition, and a link that a
   missed call left running would cost CPU while idle; a link that stops itself when no frame waits
   cannot be left running.
+- **Waiting for the tick event alone**: the tick reaches the main thread only after the link's thread
+  ran; the timer at the link's phase wakes the main thread directly at the refresh.
 - **Waiting only until the next tick when the frame overran**: a frame then presents twice in one
   refresh; the wait for the tick after the present gives one present a refresh.
 - **A poll at the frame's end with an extra poll after an idle wake**, or **a poll at both ends**: two

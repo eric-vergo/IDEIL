@@ -26,8 +26,8 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
 * `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
   scroll event (`ph`) at the end;
 * `ftk` for each tick of the display link (`c/ideil_gui_link.m`): the time of the refresh and its
-  period. The `k` of an `ftc` line is the tick that ended the wait of the pace after the frame (`0`:
-  the timer paces, or no tick came in time);
+  period. The `k` of an `ftc` line is the refresh at which the wait of the pace after the frame
+  ended (`0`: the timer paces, or the wait timed out);
 * `ft-clock` one time.
 
 The Lean side also adds `ft-pace` one time: `src=link` when the display link paces the frames,

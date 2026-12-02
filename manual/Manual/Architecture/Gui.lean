@@ -243,10 +243,12 @@ The clock is a display link ({file}`c/ideil_gui_link.m`): the `CADisplayLink` of
 window. It follows the window to a different display, and it ticks at the rate of that display. On
 a ProMotion display, the rate is the top rate. A window that is on no screen (a background
 instance) uses the link of the main display. The link runs on a thread of its own, because the main
-thread runs no run loop between the jobs of the Lean thread. Each tick goes into the kqueue of
-the pace. After the present, the wait stops at the first tick after it. Thus each frame is
-presented one time in a refresh at most. If no tick comes in one and a half refresh intervals, the
-wait stops. A tick for which no frame waited in the last two refreshes stops the link. The next
+thread runs no run loop between the jobs of the Lean thread. Each tick gives the time of a refresh
+to the pace, and goes into the kqueue of the pace. After the present, the wait stops at the first
+refresh after it. Thus each frame is presented one time in a refresh at most. When a tick came in
+the last four refreshes, the wait is a critical kqueue timer at the time of the next refresh, from
+the time of that tick. This wakes the main thread directly. Else the wait stops at the next tick.
+If neither comes in one and a half refresh intervals, the wait stops. A tick for which no frame waited in the last two refreshes stops the link. The next
 wait starts it again. Thus an idle window gets no ticks.
 
 One switch selects the clock. {api}`IdeilGui.Native` starts the link one time, after the window
@@ -281,8 +283,8 @@ out. Thus a trace counts the wakes of the loop while it draws nothing.
 
 The C side writes an `ftc` line. It holds the end of the work, the present, the poll of the step and
 the poll before it. It also holds the arrival of the first input of the frame at the native view
-(the time of the event itself), the pace, and the tick of the display link that stopped the wait
-(`k`). It also writes an `fwh` line for each scroll event, and an `ftk` line for each tick of the
+(the time of the event itself), the pace, and the refresh of the display link at which the wait
+stopped (`k`). It also writes an `fwh` line for each scroll event, and an `ftk` line for each tick of the
 display link. The Lean side writes an `ft-pace` line one time: it tells if the link or the timer
 paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and of
 the ticks are on the uptime clock, which stops while the computer sleeps.
