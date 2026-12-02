@@ -53,30 +53,30 @@ line counts change with every edit). Lines are total lines of IDEiL's own `code`
 | Group | Language | Files | Lines |
 |---|---|---|---|
 | Terminal and system shims (C) | c | 15 | 1027 |
-| Test-only native code (C) | c | 2 | 44 |
+| Test-only native code (C) | c | 2 | 53 |
 | GUI drawing interface (C, Metal) | c | 5 | 308 |
-| GUI drawing interface (Objective-C, Metal) | c | 4 | 286 |
-| GUI shims (C) | c | 21 | 1169 |
-| Build, bundle and gate scripts | sh | 47 | 8822 |
+| GUI drawing interface (Objective-C, Metal) | c | 4 | 296 |
+| GUI shims (C) | c | 23 | 1276 |
+| Build, bundle and gate scripts | sh | 47 | 8825 |
 | GUI shims (C, CoreFoundation) | c | 1 | 25 |
-| GUI shims (Objective-C, AppKit and WebKit) | c | 31 | 2230 |
-| Test-only native code (Objective-C) | c | 2 | 197 |
+| GUI shims (Objective-C, AppKit and WebKit) | c | 31 | 2241 |
+| Test-only native code (Objective-C) | c | 2 | 193 |
 | macOS app shell | markup | 2 | 134 |
 | Generators | py | 6 | 2543 |
-| Build, bundle and gate scripts | py | 21 | 8706 |
+| Build, bundle and gate scripts | py | 21 | 8712 |
 | Test suites and harness | py | 56 | 14183 |
 | QA and review tools | sh | 3 | 915 |
 | Build, bundle and gate scripts | js | 1 | 459 |
-| Test suites and harness | sh | 40 | 6389 |
+| Test suites and harness | sh | 41 | 6450 |
 | Test-only native code (Swift) | swift | 1 | 322 |
 | Test-only native code (Swift) | sh | 1 | 17 |
-| Test-only native code (Objective-C) | sh | 1 | 18 |
+| Test-only native code (Objective-C) | sh | 1 | 22 |
 | Test suites and harness | js | 9 | 3319 |
 | Test suites and harness | markup | 1 | 72 |
 | QA and review tools | py | 3 | 681 |
 
-The product (what the executables and the app are built from): Lean 132410 lines, non-Lean 5283 lines (81 files): 96.2 % Lean.
-Everything IDEiL wrote: non-Lean 51866 lines, Lean 302790 lines (incl. tests and the manual): 85.4 % Lean.
+The product (what the executables and the app are built from): Lean 132460 lines, non-Lean 5420 lines (83 files): 96.1 % Lean.
+Everything IDEiL wrote: non-Lean 52073 lines, Lean 303250 lines (incl. tests and the manual): 85.3 % Lean.
 
 ## The ledger
 
