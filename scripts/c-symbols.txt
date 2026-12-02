@@ -2295,6 +2295,7 @@ ideil_r_metal.o	U	_objc_msgSend$newTextureWithDescriptor:
 ideil_r_metal.o	U	_objc_msgSend$nextDrawable
 ideil_r_metal.o	U	_objc_msgSend$occlusionState
 ideil_r_metal.o	U	_objc_msgSend$presentDrawable:
+ideil_r_metal.o	U	_objc_msgSend$setColorspace:
 ideil_r_metal.o	U	_objc_msgSend$setDevice:
 ideil_r_metal.o	U	_objc_msgSend$setDrawableSize:
 ideil_r_metal.o	U	_objc_msgSend$setFramebufferOnly:

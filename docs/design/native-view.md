@@ -231,7 +231,8 @@ calls the live frame. Text input is committed text only.
   into the layer's next drawable and presents that. So the window's readback and the live layer's
   copy (`ideil_r_readback_surface`) read a frame that stays, and a window that is not visible takes no
   drawable (a hidden window's `nextDrawable` would wait). The drawable's size follows the texture.
-- **Colour.** The layer is `BGRA8Unorm` with no colour space (untagged): the window server shows its
+- **Colour.** The layer is `BGRA8Unorm` with its colour space set to none (untagged; a new
+  `CAMetalLayer` is tagged sRGB until it is set): the window server shows its
   values as the display's own, with no colour matching: the theme's values reach the display as they
   are, as on an OpenGL surface (the same bytes on 12 swatches). `docs/measurements/metal-colour.md` has
   the measurement that decided it: greys, black, white and blends are the same either way, but an sRGB
