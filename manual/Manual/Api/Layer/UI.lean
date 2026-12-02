@@ -17,6 +17,7 @@ import Manual.Api.Ideil.UI.ColorPicker
 import Manual.Api.Ideil.UI.Commands
 import Manual.Api.Ideil.UI.ComparatorText
 import Manual.Api.Ideil.UI.Completion
+import Manual.Api.Ideil.UI.Composition
 import Manual.Api.Ideil.UI.Config
 import Manual.Api.Ideil.UI.ContextMenu
 import Manual.Api.Ideil.UI.Debounce
@@ -265,6 +266,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says about Comparator
   files outside the layout of the generator
 * {ref "api-Ideil.UI.Completion"}[`Ideil.UI.Completion`] — Completion popup
+* {ref "api-Ideil.UI.Composition"}[`Ideil.UI.Composition`] — The input method's composition in the
+  editor
 * {ref "api-Ideil.UI.Config"}[`Ideil.UI.Config`] — UI config
 * {ref "api-Ideil.UI.ContextMenu"}[`Ideil.UI.ContextMenu`] — Context menus
 * {ref "api-Ideil.UI.Debounce"}[`Ideil.UI.Debounce`] — Debounced saves
@@ -564,6 +567,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ComparatorText}
 
 {include 1 Manual.Api.Ideil.UI.Completion}
+
+{include 1 Manual.Api.Ideil.UI.Composition}
 
 {include 1 Manual.Api.Ideil.UI.Config}
 

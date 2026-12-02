@@ -8,6 +8,7 @@ import Manual.Api.IdeilGui.Atlas
 import Manual.Api.IdeilGui.Backend
 import Manual.Api.IdeilGui.CacheState
 import Manual.Api.IdeilGui.Caches
+import Manual.Api.IdeilGui.Compose
 import Manual.Api.IdeilGui.FileIconStore
 import Manual.Api.IdeilGui.FrameTrace
 import Manual.Api.IdeilGui.Keys
@@ -49,6 +50,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Backend"}[`IdeilGui.Backend`] — The GUI backend interface
 * {ref "api-IdeilGui.CacheState"}[`IdeilGui.CacheState`] — The texture caches' state
 * {ref "api-IdeilGui.Caches"}[`IdeilGui.Caches`] — The texture caches of the window
+* {ref "api-IdeilGui.Compose"}[`IdeilGui.Compose`] — The input method's messages among the key words
 * {ref "api-IdeilGui.FileIconStore"}[`IdeilGui.FileIconStore`] — The drawn file icons in the mask
   store
 * {ref "api-IdeilGui.FrameTrace"}[`IdeilGui.FrameTrace`] — The frame trace
@@ -81,6 +83,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.CacheState}
 
 {include 1 Manual.Api.IdeilGui.Caches}
+
+{include 1 Manual.Api.IdeilGui.Compose}
 
 {include 1 Manual.Api.IdeilGui.FileIconStore}
 
