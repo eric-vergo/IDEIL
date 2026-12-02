@@ -1,11 +1,12 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's frame: window, cell canvas, composition onto the window, the keys' drain. Every raylib
- * call runs on the main thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render
- * (device) pixels; the window's coordinates are points. C: raylib takes structs by value. */
+ * The GUI's frame: window, cell canvas, composition onto the window, the keys' drain. The window and its
+ * input are raylib's; the canvas and the frame are drawn through c/ideil_r.h. Every call runs on the main
+ * thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render (device) pixels; the window's
+ * coordinates are points. C: raylib's window calls are C API. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
-#include <rlgl.h>
+#include <raylib.h>
 static int g_cx = -1, g_cy = -1;
 void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
 /* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale.
@@ -17,7 +18,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
     SetExitKey(KEY_NULL);  /* no SetTargetFPS: the pace is c/ideil_gui_pace.c's */
     ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* points */
-    ideil_gui_batch_init();  /* c/ideil_gui_shape.c */
+    ideil_r_init();  /* the drawing backend (c/ideil_r.h) */
     ideil_gui_cocoa_activate();  /* Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
     float k = ideil_gui_dpi();
@@ -31,10 +32,10 @@ LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
     if (ideil_gui_live_taken()) lost = 1;  /* a live frame drew */
     if (sw != g_w || sh != g_h) {
-      if (g_w) UnloadRenderTexture(g_canvas);
-      g_canvas = LoadRenderTexture(sw, sh); g_w = sw; g_h = sh; lost = 1;
+      if (g_w) ideil_r_texture_free(g_canvas);
+      g_canvas = ideil_r_target_new(sw, sh); g_w = sw; g_h = sh; lost = 1;
     }
-    BeginTextureMode(g_canvas); if (lost) ClearBackground(g_clear););
+    ideil_r_target(g_canvas, 1); if (lost) ideil_r_clear(g_clear););
   g_cx = g_cy = -1;
   return lean_io_result_mk_ok(lean_box(lost));
 }
@@ -43,19 +44,20 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_a
 /* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet); also
  * the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */
 void ideil_gui_compose(void) {
-  EndTextureMode(); BeginDrawing(); ClearBackground(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
-  float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
+  ideil_r_frame_begin(); ideil_r_clear(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
+  int sw, sh; ideil_r_window_points(&sw, &sh);
+  float k = g_w ? (float)sw / g_w : 1;  /* canvas pixels -> window points */
   ideil_gui_replay_px_under(k); ideil_gui_blit(k);  /* cards, then the tiles */
   ideil_gui_replay_decos(k);  /* pane edges, tab boxes over the cells */
   ideil_gui_replay_images(k);  /* image tabs (c/ideil_gui_image.c) */
   ideil_gui_replay_px(k);  /* pixel chrome (c/ideil_gui_px.c) */
-  if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
-    (Vector2){k < 1 ? 1 : 2, g_ch * k}, g_cursor);
+  if (g_cx >= 0) ideil_r_rect((IdeilRRect){g_cx * g_cw * k, g_cy * g_ch * k, k < 1 ? 1 : 2, g_ch * k}, g_cursor);
   else ideil_gui_cursor_px(k);  /* the cursor at a point (c/ideil_gui_tiles.c) */
   ideil_gui_live_mark();  /* the size probe (IDEIL_GUI_LIVE_MARK=1) */
   if (!ideil_gui_target_end() && g_shot[0]) {  /* the whole window as drawn, before the swap */
-    rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
-    ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }
+    ideil_r_flush(); IdeilRImage im;
+    if (ideil_r_readback(NULL, &im)) { ideil_r_png_save(g_shot, &im, 0); ideil_r_image_free(&im); }
+    g_shot[0] = 0; }
 }
 /* Compose, swap and wait to the display's pace (EndDrawing's steps less the event poll, stamped:
  * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */
@@ -77,8 +79,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the window
   __block int c = 0; MAIN(c = WindowShouldClose();); return lean_io_result_mk_ok(lean_box(c ? 1 : 0));
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
-  MAIN(if (g_w) UnloadRenderTexture(g_canvas);
-    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_gui_shape_unload(); ideil_gui_target_unload(); CloseWindow(););
+  MAIN(if (g_w) ideil_r_texture_free(g_canvas);
+    ideil_gui_images_unload(); ideil_gui_uitext_unload(); ideil_r_shutdown(); ideil_gui_target_unload(); CloseWindow(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

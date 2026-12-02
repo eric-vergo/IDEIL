@@ -1,10 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame, in window points: filled / stroked /
- * anti-aliased rounded rectangles (c/ideil_gui_shape.c, whose shader then draws the rest of the replay), lines, UI text, Codicons, images, clip rectangles (a
- * stack, each intersected with the one below), the sub-point ops; and the advance of a glyph op's character.
- * Main thread, inside ideil_gui_end's MAIN.
- * C: raylib's Rectangle, Vector2 and Color pass by value. */
+ * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame through the drawing interface
+ * (c/ideil_r.h), in window points: filled / stroked / anti-aliased rounded rectangles (the interface's boxes),
+ * lines, UI text, Codicons, images, clip rectangles (the interface's stack: each met with the one below), the
+ * sub-point ops; and the advance of a glyph op's character. Main thread, inside ideil_gui_end's MAIN. C: the
+ * store is C memory (c/ideil_gui_px.c). */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 /* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
@@ -16,46 +16,45 @@
  * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
 typedef IdeilPxOp Op;
 static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
-static Rectangle meet(Rectangle a, Rectangle b) {  /* the intersection of two rectangles */
-  float x0 = a.x > b.x ? a.x : b.x, y0 = a.y > b.y ? a.y : b.y;
-  float x1 = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
-  float y1 = a.y + a.height < b.y + b.height ? a.y + a.height : b.y + b.height;
-  return (Rectangle){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
-}
-static void scissor(Rectangle r) {  /* clip to r (window points) */
-  ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+/* The outline of `r`, `t` thick inside it, as four rectangles (top, bottom, left, right), `t` at most half
+ * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are those of
+ * raylib's DrawRectangleLinesEx. */
+void ideil_gui_outline(IdeilRRect r, float t, uint32_t c) {
+  if (t > r.w / 2 || t > r.h / 2) t = r.w >= r.h ? r.h / 2 : r.w / 2;
+  if (t <= 0) return;
+  ideil_r_rect((IdeilRRect){r.x, r.y, r.w, t}, c);
+  ideil_r_rect((IdeilRRect){r.x, r.y - t + r.h, r.w, t}, c);
+  ideil_r_rect((IdeilRRect){r.x, r.y + t, t, r.h - t * 2}, c);
+  ideil_r_rect((IdeilRRect){r.x - t + r.w, r.y + t, t, r.h - t * 2}, c);
 }
 /* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
  * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
  * pixel. */
 static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
 static void replay(float k, int from, int to) {
-  Rectangle stack[8]; int depth = 0; float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
+  float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
   for (int i = from; i < to; i++, ox = oy = 0) {
-    Op *p = &g_ops[i]; Color col = GetColor(p->color);
-    if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; col = GetColor(p->color); }
-    Rectangle r = {p->a + ox, p->b + oy, p->c, p->d};
+    Op *p = &g_ops[i];
+    if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; }
+    IdeilRRect box = {p->a + ox, p->b + oy, p->c, p->d};
     switch (p->kind) {
-    case 0: if (p->e) ideil_gui_shape(r, p->e, 0, col, kp); else DrawRectangleRec(r, col); break;
-    case 1: if (p->e) ideil_gui_shape(r, p->e, p->f, col, kp); else DrawRectangleLinesEx(r, p->f, col); break;
-    case 2: DrawLineEx((Vector2){r.x, r.y}, (Vector2){p->c + ox, p->d + oy}, p->e ? p->e : 1, col); break;
-    case 3: ideil_gui_uitext(g_pool + p->s, r.x, r.y, p->c, p->d, col, 1, kp); break;
-    case 4: ideil_gui_icon_draw((int)p->s, r.x, r.y, p->c, col, kp); break;
-    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, col, kp); break;
-    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, col, kp); break;
+    case 0: if (p->e) ideil_r_sdf(box, p->e, 0, p->color, kp); else ideil_r_rect(box, p->color); break;
+    case 1: if (p->e) ideil_r_sdf(box, p->e, p->f, p->color, kp); else ideil_gui_outline(box, p->f, p->color); break;
+    case 2: ideil_r_line(box.x, box.y, p->c + ox, p->d + oy, p->e ? p->e : 1, p->color); break;
+    case 3: ideil_gui_uitext(g_pool + p->s, box.x, box.y, p->c, p->d, p->color, 1, kp); break;
+    case 4: ideil_gui_icon_draw((int)p->s, box.x, box.y, p->c, p->color, kp); break;
+    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, p->color, kp); break;
+    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, p->color, kp); break;
     case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
-    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, col, kp); break;
-    case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
-            if (depth < 8) stack[depth++] = r;
-            scissor(r); break;
-    case 8: ideil_gui_shape(r, p->e, -(float)p->f, col, kp); break;  /* a shadow, blur f */
-    case 9: ideil_gui_image_px(g_pool + p->s, r); break;
-    case 6: if (depth > 0) depth--;
-            if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
+    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, p->color, kp); break;
+    case 5: ideil_r_clip_push(box); break;  /* met with the clip below (c/ideil_r.h's stack) */
+    case 8: ideil_r_sdf(box, p->e, -(float)p->f, p->color, kp); break;  /* a shadow, blur f */
+    case 9: ideil_gui_image_px(g_pool + p->s, box); break;
+    case 6: ideil_r_clip_pop(); break;
     }
   }
-  ideil_gui_shape_end();
-  if (depth > 0) EndScissorMode();
+  ideil_r_sdf_end();
+  ideil_r_clip_reset();
 }
 /* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's
  * cascade picks for a character the font lacks), measured at 16 points, in 1/100000 em; all ones when no font has

@@ -4,8 +4,8 @@
  * (c/ideil_gui_uitext.c, font id 1: the editor font's file with CoreText's cascade for what it lacks),
  * its origin on a whole canvas pixel, the line box centred in the cell; a glyph wider than its cells is
  * rasterised at the size that fits, a narrower one centred. Also the editor font's em (start and zoom) and
- * its design numbers, from which Lean sets the cell (`IdeilGui.cellAdvance`). Main thread only. C:
- * raylib's DrawTexturePro takes structs by value. */
+ * its design numbers, from which Lean sets the cell (`IdeilGui.cellAdvance`). Drawn through c/ideil_r.h. Main
+ * thread only. C: the glyphs come from the C atlas. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);  /* c/ideil_gui_ct.m */
@@ -39,7 +39,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_mono_base_x100(lean_obj_arg w) {
 }
 /* Draw `cp` in the cell at (x, y) canvas pixels spanning `cells` cells; 0: not drawn (no font has it, or
  * no editor font yet). */
-int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) {
+int ideil_gui_mono_draw(int cp, float x, float y, uint32_t c, int cells, int bold) {
   if (g_em <= 0) return 0;
   int wt = bold ? 700 : 400; float cw = (float)(g_cw * cells);
   IdeilGlyph *e = ideil_gui_glyph(cp, g_em, 1.0f, wt, 1);
@@ -54,8 +54,7 @@ int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) 
   float gx = (float)(int)(x + (cw - e->adv) / 2 + 0.5f) + e->ox;
   float base = y + (g_ch - box) / 2 + asc - (1 - sc) * asc / 2;
   float gy = (float)(int)(base + 0.5f) - e->oy;
-  DrawTexturePro(ideil_gui_glyph_page(e->page), (Rectangle){e->x, e->y, e->w, e->h},
-    (Rectangle){gx, gy, e->w, e->h}, (Vector2){0, 0}, 0, c);
+  ideil_r_quad(ideil_gui_glyph_page(e->page), (IdeilRRect){e->x, e->y, e->w, e->h}, (IdeilRRect){gx, gy, e->w, e->h}, c);
   return 1;
 }
 /* Rasterise the code points of the UTF-8 string `cps` at the editor's size, regular and bold, into the

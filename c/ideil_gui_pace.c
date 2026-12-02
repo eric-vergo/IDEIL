@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include "ideil_gui.h"
+#include <raylib.h>
 void ideil_gui_stamp_poll(void);  /* c/ideil_gui_trace.c: the poll's start, for the frame trace */
 void ideil_gui_wake(void);  /* c/ideil_gui_idle.m: end a running idle wait (any thread) */
 #define FALLBACK_HZ 60

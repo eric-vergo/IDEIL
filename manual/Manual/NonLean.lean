@@ -276,6 +276,84 @@ file := "Test-only-native-code-C"
   License: Apache-2.0. The file defines `my_send`.
 
 
+# GUI drawing interface (C, raylib)
+%%%
+tag := "non-lean-gui-drawing-interface-c-raylib"
+file := "GUI-drawing-interface-C-raylib"
+%%%
+
+: `c/ideil_r.h` (code)
+
+  The drawing interface of the GUI: the only way that a C or Objective-C file of the GUI draws. It
+  has quads from textures, filled rectangles, lines, anti-aliased rounded boxes, a stack of clip
+  rectangles, targets (the window, a texture), textures, readbacks, and images in memory (decode,
+  PNG). It states the invariants: threads, coordinates, straight alpha, order, texture ownership
+  and clip nesting. The raylib backend implements it (`c/ideil_r_raylib*.c`); a second backend
+  replaces those files only.
+
+  Why not Lean: C: the GUI's C and Objective-C files include it; it names no raylib type.
+
+  License: Apache-2.0.
+
+: `c/ideil_r_raylib.h` (code)
+
+  The declarations of the raylib backend that only its files share: what a texture handle of
+  `c/ideil_r.h` holds.
+
+  Why not Lean: C: raylib's structs pass by value.
+
+  License: Apache-2.0.
+
+: `c/ideil_r_raylib.c` (code)
+
+  The drawing interface over raylib and rlgl: the frame, the targets (a scaled target through
+  rlgl's matrix), the window's size, quads, rectangles, lines and the clip stack.
+
+  Why not Lean: C: raylib is a C API that takes structs by value.
+
+  License: Apache-2.0. The file defines `ideil_r_frame_begin`, `ideil_r_target`, `ideil_r_clear`,
+  `ideil_r_flush`, `ideil_r_present`, `ideil_r_window_points`, `ideil_r_window_pixels`,
+  `ideil_r_dpi`, `ideil_r_quad`, `ideil_r_rect`, `ideil_r_line`, `meet`, `scissor`,
+  `ideil_r_clip_push`, `ideil_r_clip_pop`, `ideil_r_clip_reset`.
+
+: `c/ideil_r_raylib_tex.c` (code)
+
+  The textures, targets and readbacks of the drawing interface over raylib, and the images in
+  memory through raylib's image functions (decode, PNG, the overlay of two shots). A decoded
+  picture becomes RGBA8 by a copy of its bytes.
+
+  Why not Lean: C: raylib's Texture2D and Image pass by value.
+
+  License: Apache-2.0. The file defines `ideil_r_texture_new`, `ideil_r_target_new`,
+  `ideil_r_texture_update`, `ideil_r_texture_filter`, `ideil_r_texture_clamp`,
+  `ideil_r_texture_size`, `ideil_r_texture_free`, `take`, `ideil_r_readback`, `ideil_r_decode`,
+  `ideil_r_png_save`, `ideil_r_png_overlay`, `ideil_r_image_free`.
+
+: `c/ideil_r_raylib_sdf.c` (code)
+
+  The anti-aliased rounded boxes of the drawing interface: filled, stroked inside, or as a soft
+  shadow outside. A pair of shaders calculates the signed distance of the rounded box for each
+  device pixel. Each box carries its shape in its vertices. Thus consecutive boxes and the other
+  primitives of a run of ops share one batch, and the shader draws those primitives as the raylib
+  default does. The file also has the start and the end of the backend: the multi-buffered batch of
+  rlgl with the normals attached.
+
+  Why not Lean: C: raylib's Shader, Rectangle and Color pass by value. The GLSL is a string.
+
+  License: Apache-2.0. The file defines `ready`, `ideil_r_sdf_end`, `qd`, `ideil_r_sdf`,
+  `ideil_r_init`, `ideil_r_shutdown`.
+
+: `c/ideil_r_raylib_surf.c` (code)
+
+  The readback of the window's framebuffer into an IOSurface for the live layer
+  (`c/ideil_gui_livelayer.m`): a GL blit with the rows flipped, the alpha set to 1, the GPU waited
+  for.
+
+  Why not Lean: C: GL and CGL are C APIs.
+
+  License: Apache-2.0. The file defines `ideil_r_readback_surface`.
+
+
 # GUI shims (C, raylib)
 %%%
 tag := "non-lean-gui-shims-c-raylib"
@@ -285,76 +363,24 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui.c` (code)
 
   The frame of the GUI: the window, the cell canvas, the composition onto the window and the
-  keyboard poll. The text runs are in `c/ideil_gui_runq.c`.
+  keyboard poll. The window and the keys are raylib calls; the canvas and the frame are drawn
+  through the drawing interface (`c/ideil_r.h`). The text runs are in `c/ideil_gui_runq.c`.
 
-  Why not Lean: C: raylib takes structs by value.
+  Why not Lean: C: raylib's window and input functions are a C API.
 
   License: Apache-2.0. The file defines `ideil_gui_init`, `ideil_gui_begin`, `ideil_gui_cursor`,
   `ideil_gui_compose`, `ideil_gui_end`, `ideil_gui_poll`, `ideil_gui_should_close`,
   `ideil_gui_close`.
 
-: `c/ideil_gui.h` (code)
-
-  Declarations shared by the raylib C files of ideil-gui (`c/ideil_gui*.c`). The Objective-C files
-  use `c/ideil_gui_mac.h`, because raylib.h has conflicts with AppKit.
-
-  Why not Lean: C because raylib is a C API that takes structs by value.
-
-  License: Apache-2.0. The file defines `ideil_gui_dpi`.
-
-: `c/ideil_gui_icons.c` (code)
-
-  Icons U+EA60-ECFF from the bundled Codicons font (`vendor/codicons`, CC BY 4.0), drawn with
-  CoreText from the text atlas (`c/ideil_gui_uitext.c`, font 2). Lean finds the file
-  (`IdeilGui.Raylib.codiconPath`). The file draws each icon with the top-left corner of its em box
-  at (x, y) points. Codicons are 1 em wide and ascend 1 em.
-
-  Why not Lean: C: raylib's DrawTexturePro takes structs by value.
-
-  License: Apache-2.0. The file defines `ideil_gui_icons_load`, `ideil_gui_icon_draw`.
-
-: `c/ideil_gui_image.c` (code)
-
-  Image tabs. Lean (View.images) tells which picture goes in which rectangle, at which scale. This
-  file keeps the list of the frame and an 8-entry LRU texture cache, and draws inside the MAIN of
-  `ideil_gui_end`. The file decodes the picture of an image tab from the bytes that Lean read and
-  hashed (`ideil_gui_image_put`, with their SHA-256 as the key). It never reads the picture again.
-  It loads the Welcome logo by path.
-
-  Why not Lean: C: raylib's Texture2D and Rectangle pass by value. The images are drawn in the same
-  frame as the canvas.
-
-  License: Apache-2.0. The file defines `ideil_gui_image_clear`, `find`, `ideil_gui_image`,
-  `load_regular`, `slot`, `texture`, `ideil_gui_image_put`, `ideil_gui_replay_images`,
-  `ideil_gui_image_px`, `ideil_gui_images_unload`.
-
-: `c/ideil_gui_imgmem.c` (code)
-
-  Images from memory. The file keeps a store of the masks of Lean by key. A mask is white RGBA, and
-  its alpha is the coverage of a path (Ideil.Core.PathFill: the paths of the formulas that LeAnTeX
-  lays out). The store uploads each mask as a texture when it is first drawn. Above 64 MiB or 2048
-  entries, it removes the least recently used mask.
-
-  It refuses a mask over 16 MiB. It finds masks through a hash index, and draws them tinted in
-  chrome op order (`ChromeOp.bitmap`, op 14). Only the main thread calls the file.
-  IdeilGui.MaskStore is the Lean model of the store, and its sizes are checked against these
-  defines.
-
-  Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value.
-
-  License: Apache-2.0. The file defines `fnv`, `find`, `unindex`, `drop`, `lru`, `unused`, `put`,
-  `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`, `ideil_gui_image_mem_stats`, `tex`,
-  `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
-
 : `c/ideil_gui_input.c` (code)
 
-  The GUI's mouse events, pointer shape, clipboard, window title and DPI scale.
+  The GUI's mouse events, pointer shape, clipboard, window title, window size and DPI scale.
 
   Why not Lean: C: raylib returns Vector2 by value, and only the main thread can call raylib.
 
   License: Apache-2.0. The file defines `ideil_gui_push3`, `ideil_gui_mouse`,
-  `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_set_title`,
-  `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
+  `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_window_resize`,
+  `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
 
 : `c/ideil_gui_pointer.c` (code)
 
@@ -366,30 +392,6 @@ file := "GUI-shims-C-raylib"
 
   License: Apache-2.0. The file defines `ideil_gui_frame_changed`, `ideil_gui_pointer_now`.
 
-: `c/ideil_gui_testhooks.c` (code)
-
-  Test hooks of the C side, only in the test build. The first hook tells if a step script
-  (`IDEIL_GUI_SCRIPT`) controls the run. The second hook is the flood of the web queue by the step
-  script (`web <id> flood`). The flood is bulk lines, then a press and a jump in one call.
-
-  Why not Lean: C: `c/ideil_gui_input.c` asks for the first hook from C. The second hook pushes
-  onto the queue of `c/ideil_gui_webq.c`, whose lines are CoreFoundation strings.
-
-  License: Apache-2.0. The file defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.
-
-: `c/ideil_gui_nohooks.c` (code)
-
-  The inert stand-ins of the product for the C test objects of the GUI. These objects are the
-  injected input, background instances, page queries, the queue flood, the size probe and the
-  step-script flag. Thus IDEiL.app links none of the test objects and reads none of their
-  variables.
-
-  Why not Lean: C: the stand-ins replace C and Objective-C entry points at the link.
-
-  License: Apache-2.0. The file defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
-  `ideil_gui_event_point`, `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`,
-  `ideil_gui_webview_query`, `ideil_gui_webview_flood`.
-
 : `c/ideil_gui_keys.c` (code)
 
   Keyboard hooks on GLFW. The hooks can reach GLFW because ideil-gui links raylib statically. The
@@ -400,16 +402,6 @@ file := "GUI-shims-C-raylib"
 
   License: Apache-2.0. The file defines `push`, `on_char`, `repeats`, `on_key`,
   `ideil_gui_hook_keys`, `ideil_gui_drain_keys`.
-
-: `c/ideil_gui_main.c` (code)
-
-  The GUI's process entry and main-thread job queue.
-
-  Why not Lean: C: this runs before any Lean code.
-
-  License: Apache-2.0. The file defines `drop_empty_log`, `ideil_gui_log_stderr`, `run_lean_main`,
-  `take_live`, `ideil_gui_live_register`, `ideil_gui_on_main`, `ideil_gui_live_serve`,
-  `ideil_gui_entry`.
 
 : `c/ideil_gui_mbtn.c` (code)
 
@@ -423,87 +415,15 @@ file := "GUI-shims-C-raylib"
   `ideil_gui_mouse_hooked`, `ideil_gui_glfw_window`, `ideil_gui_drain_edges`, `hund`,
   `ideil_gui_drain_wheel`.
 
-: `c/ideil_gui_monotext.c` (code)
-
-  The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
-  of CoreText). Each glyph is centered in its cell. The file rasterizes wide fallback glyphs at the
-  size that fits. It also rasterizes a set of code points before their first draw. It keeps the em
-  of the editor font (start and zoom) and gives Lean the design numbers of the font, from which
-  Lean calculates the cell width (`IdeilGui.cellAdvance`).
-
-  Why not Lean: C: raylib's DrawTexturePro takes structs by value.
-
-  License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
-  `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
-  `ideil_gui_mono_warm`.
-
-: `c/ideil_gui_px.c` (code)
-
-  Pixel chrome: the store of draw ops in window points (`ChromeOp` of Lean) and its text pool. The
-  store grows for a frame that has more ops, up to a fixed maximum. If an op finds no room, the
-  file drops it and counts it (the `store` of the probe).
-
-  Why not Lean: C: Lean fills the store through the FFI, and the C replay reads it.
-
-  License: Apache-2.0. The file defines `ideil_gui_px_clear`, `room`, `ideil_gui_px_store`,
-  `ideil_gui_px_stats`, `ideil_gui_px_op`, `named`, `ideil_gui_px_text`, `ideil_gui_px_image`.
-
-: `c/ideil_gui_pxplay.c` (code)
-
-  The op store of the pixel chrome, replayed in each frame. It has rectangles, lines, UI text,
-  icons, images and clip rectangles. It also has the sub-point ops in signed hundredths of a point
-  (rules, glyphs, canvas blocks, the next op moved, masks). The file also gives the advance of the
-  character of a glyph op in the font that draws it.
-
-  Why not Lean: C: raylib's Rectangle, Vector2 and Color pass by value.
-
-  License: Apache-2.0. The file defines `meet`, `scissor`, `marker`, `replay`,
-  `ideil_gui_glyph_advance`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
-
-: `c/ideil_gui_scale.c` (code)
-
-  A test hook, the 2x offscreen frame. With `IDEIL_GUI_SCALE`=2 on a 1x window, the canvas has 2
-  pixels per point. The frame is composed into a 2x render texture, then drawn onto the window at
-  half size.
-
-  Why not Lean: C: render textures, rlgl's matrix stack and the scissor are raylib state.
-
-  License: Apache-2.0. The file defines `ideil_gui_offscreen`, `ideil_gui_render_w`,
-  `ideil_gui_render_h`, `ideil_gui_target_h`, `ideil_gui_scissor`, `ideil_gui_target_begin`,
-  `ideil_gui_target_end`, `ideil_gui_target_unload`.
-
-: `c/ideil_gui_shape.c` (code)
-
-  Anti-aliased rounded rectangles: filled, stroked inside, or as a soft shadow outside. A pair of
-  shaders calculates the signed distance of the rounded box for each device pixel. Each shape
-  carries the box in its vertices. Thus consecutive shapes and the other ops of the replay share
-  one batch, and the shader draws those ops as the raylib default does. The file uses the
-  multi-buffered batch of rlgl with the normals attached.
-
-  Why not Lean: C: raylib's Shader, Rectangle and Color pass by value. The GLSL is a string.
-
-  License: Apache-2.0. The file defines `ready`, `ideil_gui_shape_end`, `qd`, `ideil_gui_shape`,
-  `ideil_gui_batch_init`, `ideil_gui_shape_unload`.
-
-: `c/ideil_gui_runq.c` (code)
-
-  The cell runs of the canvas. The Lean thread puts them in a queue, and the main thread draws them
-  before its next job. Thus there is one hand-off for each frame, not one for each run. A code
-  point that no font has is drawn as `?`.
-
-  Why not Lean: C: raylib draws the glyphs. The queue is plain memory with a lock.
-
-  License: Apache-2.0. The file defines `draw`, `ideil_gui_runq_drain`, `ideil_gui_run`.
-
 : `c/ideil_gui_trace.c` (code)
 
   The end of the frame and the C side of the frame trace. The end of the frame is raylib's
-  EndDrawing without the event poll. Its steps are the batch flush, the swap, and the wait for the
-  pace of the display. The trace records the stamps of the end of the work, the swap and the poll
-  of the step. It also records the GLFW callback of the first input. It writes the `ftc` / `fwh` /
-  `ft-clock` lines (`IDEIL_GUI_TRACE`=1).
+  EndDrawing without the event poll. Its steps are the flush and the present of `c/ideil_r.h`, and
+  the wait for the pace of the display. The trace records the stamps of the end of the work, the
+  swap and the poll of the step. It also records the GLFW callback of the first input. It writes
+  the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1).
 
-  Why not Lean: C: raylib's frame-control calls and GLFW's callbacks are C API, on the main thread.
+  Why not Lean: C: GLFW's callbacks are C function pointers.
 
   License: Apache-2.0. The file defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
   `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
@@ -539,6 +459,165 @@ file := "GUI-shims-C-raylib"
   License: Apache-2.0. The file defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`,
   `wait_until`, `ideil_gui_pace_wait`, `ideil_gui_poll_events`, `ideil_gui_wake_loop`.
 
+
+# GUI shims (C)
+%%%
+tag := "non-lean-gui-shims-c"
+file := "GUI-shims-C"
+%%%
+
+: `c/ideil_gui.h` (code)
+
+  Declarations shared by the C files of ideil-gui (`c/ideil_gui*.c`): the main-thread macro, the
+  globals of the canvas, the functions that more than one file uses, the DPI scale and a UTF-8
+  decoder. The files draw through `c/ideil_r.h` only.
+
+  Why not Lean: C: the files that it serves are C.
+
+  License: Apache-2.0. The file defines `ideil_gui_dpi`, `ideil_utf8_next`.
+
+: `c/ideil_gui_icons.c` (code)
+
+  Icons U+EA60-ECFF from the bundled Codicons font (`vendor/codicons`, CC BY 4.0), drawn with
+  CoreText from the text atlas (`c/ideil_gui_uitext.c`, font 2). Lean finds the file
+  (`IdeilGui.Raylib.codiconPath`). The file draws each icon with the top-left corner of its em box
+  at (x, y) points. Codicons are 1 em wide and ascend 1 em.
+
+  Why not Lean: C: the glyphs come from the C atlas of `c/ideil_gui_uitext.c`, drawn through
+  `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `ideil_gui_icons_load`, `ideil_gui_icon_draw`.
+
+: `c/ideil_gui_image.c` (code)
+
+  Image tabs. Lean (View.images) tells which picture goes in which rectangle, at which scale. This
+  file keeps the list of the frame and an 8-entry LRU texture cache, and draws inside the MAIN of
+  `ideil_gui_end`. The file decodes the picture of an image tab from the bytes that Lean read and
+  hashed (`ideil_gui_image_put`, with their SHA-256 as the key). It never reads the picture again.
+  It loads the Welcome logo by path.
+
+  Why not Lean: C: the texture cache and the list of the frame are C memory that the frame reads;
+  the pictures are decoded and drawn through `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `ideil_gui_image_clear`, `find`, `ideil_gui_image`,
+  `load_regular`, `slot`, `texture`, `ideil_gui_image_put`, `ideil_gui_replay_images`,
+  `ideil_gui_image_px`, `ideil_gui_images_unload`.
+
+: `c/ideil_gui_imgmem.c` (code)
+
+  Images from memory. The file keeps a store of the masks of Lean by key. A mask is white RGBA, and
+  its alpha is the coverage of a path (Ideil.Core.PathFill: the paths of the formulas that LeAnTeX
+  lays out). The store uploads each mask as a texture when it is first drawn. Above 64 MiB or 2048
+  entries, it removes the least recently used mask.
+
+  It refuses a mask over 16 MiB. It finds masks through a hash index, and draws them tinted in
+  chrome op order (`ChromeOp.bitmap`, op 14). Only the main thread calls the file.
+  IdeilGui.MaskStore is the Lean model of the store, and its sizes are checked against these
+  defines.
+
+  Why not Lean: C: the store is C memory, filled from the byte arrays of Lean; the textures and the
+  draw are `c/ideil_r.h`'s.
+
+  License: Apache-2.0. The file defines `fnv`, `find`, `unindex`, `drop`, `lru`, `unused`, `put`,
+  `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`, `ideil_gui_image_mem_stats`, `tex`,
+  `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
+
+: `c/ideil_gui_testhooks.c` (code)
+
+  Test hooks of the C side, only in the test build. The first hook tells if a step script
+  (`IDEIL_GUI_SCRIPT`) controls the run. The second hook is the flood of the web queue by the step
+  script (`web <id> flood`). The flood is bulk lines, then a press and a jump in one call.
+
+  Why not Lean: C: `c/ideil_gui_input.c` asks for the first hook from C. The second hook pushes
+  onto the queue of `c/ideil_gui_webq.c`, whose lines are CoreFoundation strings.
+
+  License: Apache-2.0. The file defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.
+
+: `c/ideil_gui_nohooks.c` (code)
+
+  The inert stand-ins of the product for the C test objects of the GUI. These objects are the
+  injected input, background instances, page queries, the queue flood, the size probe and the
+  step-script flag. Thus IDEiL.app links none of the test objects and reads none of their
+  variables.
+
+  Why not Lean: C: the stand-ins replace C and Objective-C entry points at the link.
+
+  License: Apache-2.0. The file defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
+  `ideil_gui_event_point`, `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`,
+  `ideil_gui_webview_query`, `ideil_gui_webview_flood`.
+
+: `c/ideil_gui_main.c` (code)
+
+  The GUI's process entry and main-thread job queue.
+
+  Why not Lean: C: this runs before any Lean code.
+
+  License: Apache-2.0. The file defines `drop_empty_log`, `ideil_gui_log_stderr`, `run_lean_main`,
+  `take_live`, `ideil_gui_live_register`, `ideil_gui_on_main`, `ideil_gui_live_serve`,
+  `ideil_gui_entry`.
+
+: `c/ideil_gui_monotext.c` (code)
+
+  The cell glyphs of the editor, from the shared CoreText atlas (the editor font with the cascade
+  of CoreText). Each glyph is centered in its cell. The file rasterizes wide fallback glyphs at the
+  size that fits. It also rasterizes a set of code points before their first draw. It keeps the em
+  of the editor font (start and zoom) and gives Lean the design numbers of the font, from which
+  Lean calculates the cell width (`IdeilGui.cellAdvance`).
+
+  Why not Lean: C: the glyphs come from the C atlas of `c/ideil_gui_uitext.c`, drawn through
+  `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `set_em`, `ideil_gui_mono_font`, `ideil_gui_set_font_size`,
+  `ideil_gui_font_units`, `ideil_gui_mono_base`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_draw`,
+  `ideil_gui_mono_warm`.
+
+: `c/ideil_gui_px.c` (code)
+
+  Pixel chrome: the store of draw ops in window points (`ChromeOp` of Lean) and its text pool. The
+  store grows for a frame that has more ops, up to a fixed maximum. If an op finds no room, the
+  file drops it and counts it (the `store` of the probe).
+
+  Why not Lean: C: Lean fills the store through the FFI, and the C replay reads it.
+
+  License: Apache-2.0. The file defines `ideil_gui_px_clear`, `room`, `ideil_gui_px_store`,
+  `ideil_gui_px_stats`, `ideil_gui_px_op`, `named`, `ideil_gui_px_text`, `ideil_gui_px_image`.
+
+: `c/ideil_gui_pxplay.c` (code)
+
+  The op store of the pixel chrome, replayed in each frame. It has rectangles, lines, UI text,
+  icons, images and clip rectangles. It also has the sub-point ops in signed hundredths of a point
+  (rules, glyphs, canvas blocks, the next op moved, masks). The file also gives the advance of the
+  character of a glyph op in the font that draws it.
+
+  Why not Lean: C: the store is C memory (`c/ideil_gui_px.c`); the ops are drawn through
+  `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `ideil_gui_outline`, `marker`, `replay`,
+  `ideil_gui_glyph_advance`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
+
+: `c/ideil_gui_scale.c` (code)
+
+  A test hook, the 2x offscreen frame. With `IDEIL_GUI_SCALE`=2 on a 1x window, the canvas has 2
+  pixels per point. The frame is composed into a 2x target of `c/ideil_r.h`, then drawn onto the
+  window at half size.
+
+  Why not Lean: C: the other steps of the frame are C (`c/ideil_gui.c`).
+
+  License: Apache-2.0. The file defines `ideil_gui_offscreen`, `ideil_gui_render_w`,
+  `ideil_gui_render_h`, `ideil_gui_target_begin`, `ideil_gui_target_end`,
+  `ideil_gui_target_unload`.
+
+: `c/ideil_gui_runq.c` (code)
+
+  The cell runs of the canvas. The Lean thread puts them in a queue, and the main thread draws them
+  before its next job. Thus there is one hand-off for each frame, not one for each run. A code
+  point that no font has is drawn as `?`.
+
+  Why not Lean: C: the queue is plain memory with a lock, shared by two threads; the runs are drawn
+  through `c/ideil_r.h`.
+
+  License: Apache-2.0. The file defines `draw`, `ideil_gui_runq_drain`, `ideil_gui_run`.
+
 : `c/ideil_gui_webq.c` (code)
 
   The event queue of the web tabs. The web views (`c/ideil_gui_webview*.m`, any thread) push
@@ -558,7 +637,8 @@ file := "GUI-shims-C-raylib"
   CoreText atlas and its font-file faces, and canvas blocks. The test hook `IDEIL_GUI_TILE_SHIFT`
   moves each tile (set from Lean, test build only).
 
-  Why not Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by value.
+  Why not Lean: C: the tiles are C memory that the frame reads; the canvas and the sub-point ops
+  are drawn through `c/ideil_r.h`.
 
   License: Apache-2.0. The file defines `ideil_gui_tiles`, `ideil_gui_blit_at`,
   `ideil_gui_tile_shift`, `ideil_gui_blit`, `ideil_gui_rule_sub`, `ideil_gui_glyph_sub`,
@@ -580,7 +660,8 @@ file := "GUI-shims-C-raylib"
   whole device pixels, with the same advances that the measurement uses. The cells of the editor
   and the icons use the same pages. CoreText is the only text renderer of the app.
 
-  Why not Lean: C: raylib textures pass by value.
+  Why not Lean: C: the atlas is C memory that the CoreText masks of `c/ideil_gui_ct.m` fill; its
+  pages are textures of `c/ideil_r.h`.
 
   License: Apache-2.0. The file defines `reset`, `newpage`, `ideil_gui_glyph`, `metrics`,
   `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
@@ -590,7 +671,8 @@ file := "GUI-shims-C-raylib"
   The state of the GUI window. It has the shared globals of `c/ideil_gui.h`, the cell size, the
   render size and shots. It also has the cell decorations (pane edges, tab boxes).
 
-  Why not Lean: C: raylib's RenderTexture2D, Vector2 and Color pass by value.
+  Why not Lean: C: the stores are C memory that the frame reads; the decorations, the canvas and
+  the shots go through `c/ideil_r.h`.
 
   License: Apache-2.0. The file defines `ideil_gui_set_colors`, `ideil_gui_set_cell`,
   `ideil_gui_size`, `ideil_gui_shot`, `ideil_gui_shot_overlay`, `ideil_gui_deco_clear`,
@@ -1653,7 +1735,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   drawn without a poll, and is shown in step with the new frame of the window
   (`c/ideil_gui_livelayer.m`).
 
-  Why not Lean: Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow.
+  Why not Lean: Objective-C (ARC): GLFW's C callbacks, the present of `c/ideil_r.h` and NSWindow.
 
   License: Apache-2.0. The file defines `call_lean`, `ideil_gui_live_frame`, `on_size`, `on_scale`,
   `ideil_gui_live_hook`, `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
@@ -1661,10 +1743,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_livelayer.m` (code)
 
   The live frame on screen, in step with the frame of the window. The file copies the frame into a
-  new IOSurface that a layer over the GL view shows. It sets the layer in the resize transaction of
-  the window. Thus the frame and the size of the window reach the screen together. This is the fix
-  for the resize flicker: without it, 82 % of frames had the flicker
-  (`docs/measurements/live-resize-flicker.md`).
+  new IOSurface (the readback of `c/ideil_r.h`) that a layer over the GL view shows. It sets the
+  layer in the resize transaction of the window. Thus the frame and the size of the window reach
+  the screen together. This is the fix for the resize flicker: without it, 82 % of frames had the
+  flicker (`docs/measurements/live-resize-flicker.md`).
 
   Why not Lean: Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. The own
   surface of the GL view, swapped from C, reaches the screen before the size of the window.

@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic) */
-/* Declarations shared by the Objective-C files of ideil-gui (c/ideil_gui_*.m). They cannot include
- * c/ideil_gui.h: raylib.h's names (Rectangle, Color, CloseWindow, ...) clash with AppKit's. Declarations
+/* Declarations shared by the Objective-C files of ideil-gui (c/ideil_gui_*.m), the ones with AppKit and
+ * WebKit types; the C files' are in c/ideil_gui.h, and a file that draws includes c/ideil_r.h. Declarations
  * only; each function is documented where it is defined. All AppKit and WebKit objects here belong to
  * the main thread; `ideil_gui_on_main` is how any other thread gets there. Objective-C because the
  * declarations use AppKit and WebKit types. */
