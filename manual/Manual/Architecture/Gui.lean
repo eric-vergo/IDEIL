@@ -287,8 +287,8 @@ the poll before it. It also holds the arrival of the first input of the frame at
 (the time of the event itself), the pace, and the refresh of the display link at which the wait
 stopped (`k`). It also writes an `fwh` line for each scroll event, and an `ftk` line for each tick
 of the display link. The Lean side writes an `ft-pace` line one time: it tells if the link or the
-timer paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and of
-the ticks are on the uptime clock, which stops while the computer sleeps.
+timer paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and
+of the ticks are on the uptime clock, which stops while the computer sleeps.
 {file}`c/ideil_native_clock.c` adds the difference between the two clocks. It reads the difference
 between two reads of the uptime clock, and keeps the try with the shortest gap of four. Thus a
 thread that stops between two reads does not move a stamp.
