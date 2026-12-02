@@ -196,9 +196,9 @@ def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2
 infoview, and of the panel (the build output). -/
 def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview" || t.name == "panel"
 
-/-- True if the tile shows a row in part (`PxTile.inPart`). It is moved up by part of a row, or it
-is a pane taller than its whole rows. Such a tile is the tile of an editor group or of the infoview.
--/
+/-- True if the cells of the tile scroll by points (`scrollsByPt`) and the tile shows a row in part
+(`PxTile.inPart`). Such a tile is the tile of an editor group, of the infoview or of the panel. It is
+moved up by part of a row, or it is a pane taller than its whole rows. -/
 def scrolled (t : PxTile) : Bool := scrollsByPt t && t.inPart
 
 /-- The tiles by which the frame places cells. A tile that shows rows after its text in part also
