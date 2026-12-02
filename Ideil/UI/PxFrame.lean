@@ -384,13 +384,13 @@ def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) :
 
 /-! ## The op store -/
 
-/-- The largest number of ops that the op store of the GUI holds in a frame (`MAXOPS` in
-`c/ideil_gui_px.c`). The store starts smaller and grows as a frame uses it. A composed frame stays
-inside it (`screen`). -/
+/-- The largest number of ops that the op store of the GUI (`IdeilGui.Lower.Store`) holds in a
+frame; it drops and counts the ops after it. A composed frame stays inside it (`screen`). -/
 def opMax : Nat := 262144
 
-/-- The bytes of text and keys that the pool of the op store holds in a frame (`MAXPOOL` in
-`c/ideil_gui_px.c`). A frame inside `opMax` ops stays far below it. -/
+/-- The bytes of text, paths and keys that the op store of the GUI holds in a frame, with the zero
+at the end of each (`IdeilGui.Lower.PxOp.poolBytes`). A frame inside `opMax` ops stays far below
+it. -/
 def poolMax : Nat := 16777216
 
 /-- The entries `ops` take in the op store (`ChromeOp.storeEntries`). -/

@@ -16,7 +16,7 @@ Where the parts live:
 - Layout and drawing: `Ideil/UI/TexMath.lean` (LeAnTeX's display list as chrome ops, the bounds),
   `Ideil/Core/PathFill.lean` (the path fill), `Ideil/Core/CssColor.lean`, `Ideil/UI/PxFrame.lean`
   (`formulaOps`), `IdeilGui/Render.lean`, `IdeilGui/MaskStore.lean` (the mask store),
-  `IdeilGui/Caches.lean` (the store's textures, made by `c/ideil_gui_imgmem.c`), `c/ideil_gui_pxplay.c` (the op store's replay, glyph advances),
+  `IdeilGui/Caches.lean` (the store's textures, made by `c/ideil_gui_imgmem.c`), `IdeilGui/Lower.lean` (the op store and its lowering), `c/ideil_gui_pxplay.c` (the primitives drawn, glyph advances),
   `c/ideil_gui_monotext.c` (the editor font's baseline).
 - The panes: `Ideil/UI/HoverItems.lean`, `Ideil/UI/HoverFlow.lean`, `Ideil/UI/PxHover.lean`,
   `Ideil/UI/Infoview.lean`, `Ideil/UI/Markdown.lean`, `Ideil/UI/MathView.lean` (the formula under a cell, the
@@ -217,8 +217,8 @@ it makes a texture, counts no bytes for a mask whose texture could not be made, 
 byte and count caps (`IdeilProofs.Gui.MaskStore`); the drawing code finds a mask's texture through a hash index
 (linear probing over 8,192 slots). A frame takes at most half the store, so its own puts evict
 older masks, never its own, and the shell trusts that the last frame's masks are stored only while the store's
-eviction count is unchanged. The chrome's op store grows by doubling from 4,096 ops and 64 KiB of text up to
-262,144 ops and 16 MiB; an op that finds no room is counted (the `store` probe), never dropped silently, and at
+eviction count is unchanged. The chrome's op store (`IdeilGui.Lower.Store`) has room for 4,096 ops at the start and holds up to
+262,144 ops and 16 MiB of text; an op that finds no room is counted (the `store` probe), never dropped silently, and at
 the store's end the frame gives way in content, not chrome: `PxFrame.screen` leaves out whole formulas past the
 room the rest of the frame needs and counts them (`Screen.formulasCut`). The stub suite fails when any frame of
 its run would have dropped an op.

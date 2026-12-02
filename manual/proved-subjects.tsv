@@ -94,11 +94,19 @@ IdeilProofs.Gui.Atlas.place_inside	IdeilGui.Atlas.Shelf.place IdeilProofs.Gui.At
 IdeilProofs.Gui.Atlas.place_pairwise	IdeilGui.Atlas.Shelf.place IdeilProofs.Gui.Atlas.Holds IdeilProofs.Gui.Atlas.Overlaps
 IdeilProofs.Gui.Keys.decode_charWord	IdeilGui.Keys.decodeEvents IdeilProofs.Gui.Keys.charWord
 IdeilProofs.Gui.Keys.decode_keyWord	IdeilGui.Keys.decodeEvents IdeilGui.Keys.ofKeyCode IdeilProofs.Gui.Keys.keyWord
+IdeilProofs.Gui.Lower.lowerChrome_balanced	IdeilGui.balanced IdeilGui.Lower.lowerChrome
+IdeilProofs.Gui.Lower.parts_balanced	IdeilGui.balanced IdeilGui.Lower.parts IdeilGui.Lower.Parts.prims
+IdeilProofs.Gui.Lower.snapH_mono	IdeilGui.Lower.Geom.snapH
+IdeilProofs.Gui.Lower.snap_mono	IdeilGui.Lower.snap
+IdeilProofs.Gui.Lower.snap_mul	IdeilGui.Lower.snap
 IdeilProofs.Gui.MaskStore.put_bytes_le	IdeilGui.MaskStore.Store.put
 IdeilProofs.Gui.MaskStore.put_size_le	IdeilGui.MaskStore.Store.put
 IdeilProofs.Gui.Mouse.decode_header	IdeilGui.Mouse.buttonOf IdeilGui.Mouse.decode IdeilGui.Mouse.kindOf IdeilProofs.Gui.Mouse.header
 IdeilProofs.Gui.Mouse.decode_pair	IdeilGui.Mouse.decode IdeilGui.Mouse.kindOf IdeilGui.Mouse.pairBit IdeilProofs.Gui.Mouse.header
 IdeilProofs.Gui.Mouse.takeLeft_left	IdeilGui.Mouse.leftBit IdeilGui.Mouse.takeLeft IdeilProofs.Gui.Mouse.header
+IdeilProofs.Gui.Prim.balanced_append	IdeilGui.balanced
+IdeilProofs.Gui.Prim.decode_encode	IdeilGui.decode IdeilGui.encode IdeilGui.Prim.str
+IdeilProofs.Gui.Prim.encode_data	IdeilGui.encode IdeilGui.Prim.bytes
 IdeilProofs.Project.BlueprintAnchors.sourceRelOk_join	Ideil.Project.BlueprintAnchors.sourceRelOk
 IdeilProofs.Project.Git.guardedArgs_bad_filter	Ideil.Project.Git.filterNameOk Ideil.Project.Git.guardedArgs
 IdeilProofs.Project.Git.guardedArgs_filters	Ideil.Project.Git.baseArgs Ideil.Project.Git.filterOffArgs Ideil.Project.Git.guardedArgs

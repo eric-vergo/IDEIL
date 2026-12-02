@@ -1,62 +1,73 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame through the drawing interface
- * (c/ideil_r.h), in window points: filled / stroked / anti-aliased rounded rectangles (the interface's boxes),
- * lines, UI text, Codicons, images, clip rectangles (the interface's stack: each met with the one below), the
- * sub-point ops; and the advance of a glyph op's character. Main thread, inside ideil_gui_end's MAIN. C: the
- * store is C memory (c/ideil_gui_px.c). */
+ * The frame's primitives replayed: Lean lowers a frame's stored layers (the chrome, the canvas tiles, the
+ * cell decorations, the cursor) to one byte array of primitives with every snapped coordinate already on
+ * its device pixel (IdeilGui.Lower, the encoding in IdeilGui.Prim); this file walks it and makes one call
+ * for each primitive, through c/ideil_r.h or a native helper that holds a texture cache, with no arithmetic
+ * beyond the decoding. Also the glyph faces and the advance of a glyph op's character. Main thread, inside
+ * ideil_gui_end's MAIN, except the setter (the Lean thread). C: the callees are C. */
 #ifdef __APPLE__
+#include <string.h>
 #include "ideil_gui.h"
-/* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
- * thickness), 3 text (a x, b y, c size, d weight, s pool offset), 4 icon (a x, b y, c size, s code
- * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur), 9 an
- * image (a b c d, s pool offset of its path; c/ideil_gui_image.c); in hundredths of a point, signed
- * (c/ideil_gui_tiles.c draws them): 10 a rule (a b c d), 11 glyph s (a b baseline origin, c em, d face,
- * e 1: mirrored), 12 canvas cells (a b c d) at (e, f), 13 the next op moved by (a, b), 14 a stored mask (s pool
- * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
-typedef IdeilPxOp Op;
-static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
-/* The outline of `r`, `t` thick inside it, as four rectangles (top, bottom, left, right), `t` at most half
- * the shorter side; nothing for a thickness of 0. The rectangles and their arithmetic are those of
- * raylib's DrawRectangleLinesEx. */
-void ideil_gui_outline(IdeilRRect r, float t, uint32_t c) {
-  if (t > r.w / 2 || t > r.h / 2) t = r.w >= r.h ? r.h / 2 : r.w / 2;
-  if (t <= 0) return;
-  ideil_r_rect((IdeilRRect){r.x, r.y, r.w, t}, c);
-  ideil_r_rect((IdeilRRect){r.x, r.y - t + r.h, r.w, t}, c);
-  ideil_r_rect((IdeilRRect){r.x, r.y + t, t, r.h - t * 2}, c);
-  ideil_r_rect((IdeilRRect){r.x - t + r.w, r.y + t, t, r.h - t * 2}, c);
+/* The frame's bytes (`IdeilGui.encode`), held from the last ideil_gui_frame_set: set on the Lean thread
+ * only between that thread's main-thread jobs, and read only inside them (compose), so the two never meet. */
+static lean_object *g_frame;
+/* The frame's bytes from Lean (owned), the bytes held before released. */
+LEAN_EXPORT lean_obj_res ideil_gui_frame_set(lean_obj_arg b, lean_obj_arg w) {
+  if (g_frame) lean_dec(g_frame);
+  g_frame = b; return lean_io_result_mk_ok(lean_box(0));
 }
-/* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
- * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
- * pixel. */
-static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
-static void replay(float k, int from, int to) {
-  float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
-  for (int i = from; i < to; i++, ox = oy = 0) {
-    Op *p = &g_ops[i];
-    if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; }
-    IdeilRRect box = {p->a + ox, p->b + oy, p->c, p->d};
-    switch (p->kind) {
-    case 0: if (p->e) ideil_r_sdf(box, p->e, 0, p->color, kp); else ideil_r_rect(box, p->color); break;
-    case 1: if (p->e) ideil_r_sdf(box, p->e, p->f, p->color, kp); else ideil_gui_outline(box, p->f, p->color); break;
-    case 2: ideil_r_line(box.x, box.y, p->c + ox, p->d + oy, p->e ? p->e : 1, p->color); break;
-    case 3: ideil_gui_uitext(g_pool + p->s, box.x, box.y, p->c, p->d, p->color, 1, kp); break;
-    case 4: ideil_gui_icon_draw((int)p->s, box.x, box.y, p->c, p->color, kp); break;
-    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, p->color, kp); break;
-    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, p->color, kp); break;
-    case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
-    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, p->color, kp); break;
-    case 5: ideil_r_clip_push(box); break;  /* met with the clip below (c/ideil_r.h's stack) */
-    case 8: ideil_r_sdf(box, p->e, -(float)p->f, p->color, kp); break;  /* a shadow, blur f */
-    case 9: ideil_gui_image_px(g_pool + p->s, box); break;
+/* The field words of each code (IdeilGui.arity): 0 rect, 1 quad, 2 line, 3 sdf, 4 sdf end, 5 clip push,
+ * 6 clip pop, 7 text, 8 icon, 9 glyph, 10 image, 11 mask, 12 the image tabs; 7, 10 and 11 then have a
+ * byte count and the bytes, which end with a zero. */
+static const unsigned AR[13] = {5, 10, 6, 8, 0, 4, 0, 6, 6, 9, 4, 4, 1};
+static float F(uint32_t v) { float f; memcpy(&f, &v, 4); return f; }  /* the float of its bits */
+static IdeilRRect R(const uint32_t *a) { return (IdeilRRect){F(a[0]), F(a[1]), F(a[2]), F(a[3])}; }
+static IdeilRTex *tex(uint32_t id) { return id == 1 ? g_canvas : NULL; }  /* texture ids: 1 the canvas */
+/* Glyph op 9 (cp, face, px, lk, ox, oy, mirror, kp, rgba): the atlas entry of `cp` (c/ideil_gui_uitext.c)
+ * with its origin at device pixel (ox, oy), reflected in the vertical through it when `mirror`. */
+static void glyph(const uint32_t *a) {
+  float kp = F(a[7]), o = (float)(int32_t)a[4];
+  IdeilGlyph *e = ideil_gui_glyph((int)a[0], (int)a[2], F(a[3]), 400, (int)a[1]);
+  if (e->adv < 0 || e->page < 0) return;
+  float gx = a[6] ? o - e->ox - e->w : o + e->ox, gy = (float)(int32_t)a[5] - e->oy;
+  ideil_r_quad(ideil_gui_glyph_page(e->page), (IdeilRRect){e->x, e->y, a[6] ? -e->w : e->w, e->h},
+    (IdeilRRect){gx / kp, gy / kp, e->w / kp, e->h / kp}, a[8]);
+}
+/* Every primitive of the frame in order; a short or unknown primitive ends the walk. */
+void ideil_gui_replay_frame(void) {
+  if (!g_frame) return;
+  const uint8_t *p = lean_sarray_cptr(g_frame), *end = p + lean_sarray_size(g_frame);
+  uint32_t a[10], c, n;
+  while (end - p >= 4) {
+    memcpy(&c, p, 4); p += 4;
+    if (c > 12 || (size_t)(end - p) < 4u * AR[c]) return;
+    memcpy(a, p, 4u * AR[c]); p += 4u * AR[c];
+    const char *s = NULL;
+    if (c == 7 || c == 10 || c == 11) {
+      if (end - p < 4) return;
+      memcpy(&n, p, 4); p += 4;
+      if (n == 0 || (size_t)(end - p) < n || p[n - 1]) return;
+      s = (const char *)p; p += n;
+    }
+    switch (c) {
+    case 0: ideil_r_rect(R(a), a[4]); break;
+    case 1: ideil_r_quad(tex(a[0]), R(a + 1), R(a + 5), a[9]); break;
+    case 2: ideil_r_line(F(a[0]), F(a[1]), F(a[2]), F(a[3]), F(a[4]), a[5]); break;
+    case 3: ideil_r_sdf(R(a), F(a[4]), F(a[5]), a[6], F(a[7])); break;
+    case 4: ideil_r_sdf_end(); break;
+    case 5: ideil_r_clip_push(R(a)); break;
     case 6: ideil_r_clip_pop(); break;
+    case 7: ideil_gui_uitext(s, F(a[0]), F(a[1]), (int)a[2], (int)a[3], a[4], 1, F(a[5])); break;
+    case 8: ideil_gui_icon_draw((int)a[0], F(a[1]), F(a[2]), (int)a[3], a[4], F(a[5])); break;
+    case 9: glyph(a); break;
+    case 10: ideil_gui_image_px(s, R(a)); break;
+    case 11: ideil_imgmem_draw_sub(s, F(a[0]), F(a[1]), a[2], F(a[3])); break;
+    case 12: ideil_gui_replay_images(F(a[0])); break;
     }
   }
-  ideil_r_sdf_end();
-  ideil_r_clip_reset();
 }
-/* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's
+/* The advance of code point `cp` as op 9 draws it in glyph face `face` (3-31: its font, or the font CoreText's
  * cascade picks for a character the font lacks), measured at 16 points, in 1/100000 em; all ones when no font has
  * it (Lean's TeX layout takes it for a character KaTeX's faces lack). */
 LEAN_EXPORT lean_obj_res ideil_gui_glyph_advance(uint32_t face, uint32_t cp, lean_obj_arg w) {
@@ -65,10 +76,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_glyph_advance(uint32_t face, uint32_t cp, lea
        if (e->adv >= 0) r = (uint32_t)(e->adv / 16.0f * 100000 + 0.5f););
   return lean_io_result_mk_ok(lean_box_uint32(r));
 }
-void ideil_gui_replay_px_under(float k) {  /* the ops under the tiles */
-  g_ops = ideil_gui_px_store(&g_nops, &g_pool); int m = marker(); if (m > 0) replay(k, 0, m);
-}
-void ideil_gui_replay_px(float k) {  /* the ops over the tiles (all, without a marker) */
-  g_ops = ideil_gui_px_store(&g_nops, &g_pool); replay(k, marker() + 1, g_nops);
+void ideil_ct_set_font(int fid, const char *path);  /* c/ideil_gui_ct.m */
+/* Glyph face `face` (3-31) is the font file at `path` ("": none); the atlas is refilled. Lean keeps which
+ * faces have a file (a face without one draws in the UI font, face 0). */
+LEAN_EXPORT lean_obj_res ideil_gui_glyph_face(uint32_t face, b_lean_obj_arg path, lean_obj_arg w) {
+  const char *p = lean_string_cstr(path);
+  if (face >= 3 && face < 32) MAIN(ideil_ct_set_font((int)face, p); ideil_gui_uitext_unload(););
+  return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

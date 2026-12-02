@@ -581,6 +581,23 @@ def theoremsNotRun : Array (String × String) := #[
   ("IdeilProofs.UI.Wheel.wheelRun_total",
     "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
     wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \
-    run, and take_total states the per-event account about them")]
+    run, and take_total states the per-event account about them"),
+  ("IdeilProofs.Gui.Lower.lowerChrome_balanced",
+    "balanced is the stated property (the depth of the clip stack after a list), which no program \
+    needs to compute; lowerChrome, which the theorem is about, is what Store.frame runs"),
+  ("IdeilProofs.Gui.Lower.parts_balanced",
+    "parts and Parts.prims state the frame that Store.frame sends: the same lowerChrome, \
+    lowerTiles, lowerDecos and lowerCursor in the same order, which Store.frame encodes part by \
+    part and joins as bytes so that an unchanged part is taken from its cache; balanced is the \
+    stated property"),
+  ("IdeilProofs.Gui.Prim.balanced_append",
+    "a lemma about the stated property balanced (the depth of the clip stack), which no program \
+    needs to compute"),
+  ("IdeilProofs.Gui.Prim.decode_encode",
+    "decode is the Lean reading of the bytes that encode (run by Store.frame) writes; the \
+    product's reader is the C bridge, so the Lean decoder runs in the tests only"),
+  ("IdeilProofs.Gui.Prim.encode_data",
+    "Prim.bytes is the spec of the bytes; encode, which the theorem is about, is what Store.frame \
+    runs")]
 
 end LeanTests.Reach

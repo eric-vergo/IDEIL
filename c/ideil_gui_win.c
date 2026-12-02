@@ -1,18 +1,17 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI window's state: the shared globals of c/ideil_gui.h, cell size, render size, shots, and the cell
- * decorations (pane edges, tab boxes), drawn through c/ideil_r.h. Every drawing call runs on the main thread
- * via MAIN; the decorations are replayed inside ideil_gui_end's MAIN. C: the stores are C memory the frame
- * reads. */
+ * The GUI window's state: the shared globals of c/ideil_gui.h, cell size, render size, window size and
+ * shots, through c/ideil_r.h. Every drawing call runs on the main thread via MAIN. C: the globals are C
+ * memory the frame reads. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
 IdeilRTex *g_canvas;
 int g_cw = 10, g_ch = 20, g_w = 0, g_h = 0;
-/* The clear colour (the theme's editor background) and the text cursor's colour, 0xRRGGBBAA. */
-uint32_t g_clear, g_cursor;  /* set by Lean (IdeilGui.Palette) before the first frame */
-LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, uint32_t cursor, lean_obj_arg w) {  /* both, 0xRRGGBBAA */
-  MAIN(g_clear = clear; g_cursor = cursor;); return lean_io_result_mk_ok(lean_box(0));
+/* The clear colour (the theme's editor background), 0xRRGGBBAA; the cursor's is Lean's (IdeilGui.Lower). */
+uint32_t g_clear;  /* set by Lean (IdeilGui.Palette) before the first frame */
+LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, lean_obj_arg w) {  /* the clear colour */
+  MAIN(g_clear = clear;); return lean_io_result_mk_ok(lean_box(0));
 }
 /* Set the cell size (canvas pixels). With cols > 0 the window is resized to cols x rows cells
  * (converted to window points) plus `band` points (the pixel status bar under the cells);
@@ -51,45 +50,10 @@ LEAN_EXPORT lean_obj_res ideil_gui_shot_overlay(b_lean_obj_arg base, b_lean_obj_
   int ok = ideil_r_png_overlay(lean_string_cstr(base), lean_string_cstr(over), same, (int)x, (int)y, (int)w, (int)h);
   return lean_io_result_mk_ok(lean_box(ok));
 }
-/* Decorations (IdeilGui.Raylib packs `Deco`), in cells: kind 0 hline (a row, b col, c len, d edge),
- * 1 vline (a col, b row, c len, d edge), 2 box, 3 filled box (a col, b row, c w, d h; e radius in
- * points); edge 0 top 1 bottom 2 left 3 right; flags bit 0 thick, bit 1 top corners only. */
-typedef struct { uint8_t kind, d, flags; uint16_t a, b, c, h, e; uint32_t color; } Deco;
-static Deco g_decos[4096];
-static int g_ndecos = 0;
-LEAN_EXPORT lean_obj_res ideil_gui_deco_clear(lean_obj_arg w) {  /* the store emptied */
-  MAIN(g_ndecos = 0;); return lean_io_result_mk_ok(lean_box(0));
-}
-/* Append one decoration (fields as above; at most 4096). */
-LEAN_EXPORT lean_obj_res ideil_gui_deco(uint32_t kind, uint32_t a, uint32_t b, uint32_t c,
-    uint32_t d, uint32_t e, uint32_t color, uint32_t flags, lean_obj_arg w) {
-  MAIN(if (g_ndecos < 4096) g_decos[g_ndecos++] = (Deco){kind, kind < 2 ? d : 0, flags, a, b, c,
-      kind < 2 ? 0 : d, e, color};);
+/* Resize the window to w x h points; the canvas is cleared (the caller repaints everything). */
+LEAN_EXPORT lean_obj_res ideil_gui_set_window(uint32_t ww, uint32_t wh, lean_obj_arg w) {
+  MAIN(ideil_gui_window_resize((int)ww, (int)wh);
+    if (g_w) { ideil_r_target(g_canvas, 1); ideil_r_clear(g_clear); ideil_r_target(NULL, 1); });
   return lean_io_result_mk_ok(lean_box(0));
-}
-/* Draw the stored decorations in window points (k = points per canvas pixel), over the blit: lines, and
- * boxes filled or outlined t inside (top corners only: the box made taller and clipped); a box of radius
- * e > 0 points is the interface's rounded box, as the pixel chrome draws the same decorations
- * (Ideil.UI.PxFrame.decoOps). */
-void ideil_gui_replay_decos(float k) {
-  float cw = g_cw * k, ch = g_ch * k, kp = k > 0 ? 1 / k : 1;
-  for (int i = 0; i < g_ndecos; i++) {
-    Deco *p = &g_decos[i]; float t = (p->flags & 1) ? 2 : 1;
-    if (p->kind == 0) {
-      float y = p->d == 0 ? p->a * ch + t / 2 : (p->a + 1) * ch - t / 2;
-      ideil_r_line(p->b * cw, y, (p->b + p->c) * cw, y, t, p->color);
-    } else if (p->kind == 1) {
-      float x = p->d == 2 ? p->a * cw + t / 2 : (p->a + 1) * cw - t / 2;
-      ideil_r_line(x, p->b * ch, x, (p->b + p->c) * ch, t, p->color);
-    } else {
-      IdeilRRect r = {p->a * cw, p->b * ch, p->c * cw, p->h * ch}, big = r;
-      if (p->kind == 3) { if (p->e) ideil_r_sdf(r, p->e, 0, p->color, kp); else ideil_r_rect(r, p->color); continue; }
-      int top = p->flags & 2;
-      if (top) { big.h += 2 * p->e + 2; ideil_r_clip_push((IdeilRRect){r.x, r.y, r.w + 1, r.h}); }
-      if (p->e) ideil_r_sdf(big, p->e, t, p->color, kp); else ideil_gui_outline(big, t, p->color);
-      if (top) ideil_r_clip_pop();
-    }
-  }
-  ideil_r_sdf_end();
 }
 #endif

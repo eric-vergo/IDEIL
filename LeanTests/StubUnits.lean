@@ -41,6 +41,7 @@ import LeanTests.FindReferences
 import LeanTests.FolderArg
 import LeanTests.FollowAppearance
 import LeanTests.FramePace
+import LeanTests.FramePrimitives
 import LeanTests.FrameTrace
 import LeanTests.GlyphWarm
 import LeanTests.GoalTiming
@@ -368,6 +369,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   BufferSplit.run ck  -- the buffer's line cut on ASCII and other lines: the edits, the work
   UndoSteps.run ck  -- the undo history of changes: against the snapshots it replaced, the cost
   GlyphWarm.run ck  -- the editor's common glyphs rasterised once after the first frame
+  FramePrimitives.run ck  -- the frame lowered to primitives: snapping, clips, bytes, cache
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
   OutlineHelpScratch.run ck  -- the outline, the key reference, the scratchpad by points

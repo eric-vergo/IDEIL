@@ -310,9 +310,10 @@ def fontExpected : List String := [
   "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font",
   "ideil_gui_uitext.o imports _ImageDrawTextEx, one of raylib's font"]
 
-/-- Drawing outside the backend, in the canvas tiles' object: raylib's textured quad and a
-rectangle, rlgl's batch, the system's GL, a texture's sampling and an image flipped in memory. The
-same file read as the backend's object is the control: it must give no drawing report. -/
+/-- Drawing outside the backend, in the object of the frame's primitives: raylib's textured quad
+and a rectangle, rlgl's batch, the system's GL, a texture's sampling and an image flipped in
+memory. The same file read as the backend's object is the control: it must give no drawing
+report. -/
 def draw : String := r#"
 typedef struct { unsigned int id; int w, h, mips, fmt; } Tex;
 typedef struct { float x, y, w, h; } Rect;
@@ -334,11 +335,11 @@ void planted_draw(Tex t, void *im) {
 
 /-- What the report on the drawing plant must hold. -/
 def drawExpected : List String := [
-  "ideil_gui_tiles.o imports _DrawTexturePro, a drawing function",
-  "ideil_gui_tiles.o imports _DrawRectangleRec, a drawing function",
-  "ideil_gui_tiles.o imports _rlDrawRenderBatchActive, a drawing function",
-  "ideil_gui_tiles.o imports _glFinish, a drawing function",
-  "ideil_gui_tiles.o imports _SetTextureFilter, a drawing function",
-  "ideil_gui_tiles.o imports _ImageFlipVertical, a drawing function"]
+  "ideil_gui_pxplay.o imports _DrawTexturePro, a drawing function",
+  "ideil_gui_pxplay.o imports _DrawRectangleRec, a drawing function",
+  "ideil_gui_pxplay.o imports _rlDrawRenderBatchActive, a drawing function",
+  "ideil_gui_pxplay.o imports _glFinish, a drawing function",
+  "ideil_gui_pxplay.o imports _SetTextureFilter, a drawing function",
+  "ideil_gui_pxplay.o imports _ImageFlipVertical, a drawing function"]
 
 end LeanTests.Reach.Plants

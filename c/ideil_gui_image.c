@@ -78,7 +78,7 @@ void ideil_gui_replay_images(float k) {
     ideil_r_clip_pop();
   }
 }
-/* Chrome op kind 9 (c/ideil_gui_pxplay.c): `path` stretched into `r` (window points), mipmapped
+/* Primitive 10, an image file (c/ideil_gui_pxplay.c): `path` stretched into `r` (window points), mipmapped
  * once and drawn trilinear, so a picture 2^n times the rect's pixels (the 256 px Welcome logo at 64 pt,
  * 1x and 2x) is box-filtered to exactly its size; no transparency grid. A file that fails is skipped. */
 void ideil_gui_image_px(const char *path, IdeilRRect r) {
