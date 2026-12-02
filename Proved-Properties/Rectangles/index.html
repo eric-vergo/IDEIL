@@ -54,12 +54,29 @@
         // Follow the system's color scheme when local storage is unavailable.
     }
 })();
-</script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Rectangles</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/pilean-explorer.js" defer="defer"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
+</script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Rectangles</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
 :root {
   --pilean-muted: var(--bp-color-text-muted, #5b6170);
   --pilean-faint: var(--bp-color-text-faint, #7b8190);
   --pilean-rule: var(--bp-color-border-panel, #d9dce3);
   --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+  --pilean-focus: #1d4ed8;
+}
+html[data-theme="dark"] {
+  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+  --pilean-rule: var(--bp-color-border-panel, #353a45);
+  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+  --pilean-focus: #7cb4ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+    --pilean-rule: var(--bp-color-border-panel, #353a45);
+    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+    --pilean-focus: #7cb4ff;
+  }
 }
 .pilean-figure {
   margin: 1.75rem 0;
@@ -202,6 +219,90 @@ html[data-lean-links] .pilean-lean-text { display: none; }
 @media print {
   .pilean-figure-dark { display: none !important; }
   .pilean-figure-light { display: block !important; }
+}
+</style><style>
+.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
+.pilean-figure-page-anchor, .pilean-figure-page-anchor:target {
+  position: absolute; width: 0; height: 0; overflow: hidden; scroll-margin-top: 12rem;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; outline: none !important;
+  background: none !important; box-shadow: none !important; animation: none !important;
+}
+.pilean-figure-page li, .pilean-figure-page summary {
+  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+}
+.pilean-page-picture { margin: 1rem 0 0.5rem; }
+.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
+.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
+.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
+.pilean-page-prov-files {
+  margin: 0.3rem 0; padding-left: 1.2rem;
+}
+.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
+.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
+.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
+.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
+.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
+.pilean-standing-words { font-weight: 600; }
+.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
+.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
+.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
+.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
+  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+}
+.pilean-page-kind {
+  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pilean-faint); font-weight: normal;
+}
+.pilean-page-code, .pilean-page-plain {
+  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
+  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
+}
+.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
+.pilean-page-plain code { white-space: pre; }
+.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
+.pilean-page-more summary { cursor: pointer; min-height: 24px; }
+.pilean-page-code-fold > summary {
+  cursor: pointer; min-height: 24px; padding: 0.2rem 0; font-weight: 600;
+}
+.pilean-figure-page summary:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px; border-radius: 3px;
+}
+.pilean-page-facts {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
+  margin: 0.4rem 0; font-size: 0.9em;
+}
+.pilean-page-facts dt { color: var(--pilean-faint); }
+.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
+.pilean-page-prov-file { margin: 0.6rem 0; }
+@media (max-width: 600px) {
+  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+}
+.pilean-motion-words { max-width: 44rem; }
+.pilean-motion-unchecked { border-left: 3px solid var(--pilean-rule); padding-left: 0.6rem; }
+.pilean-motion-steps-wrap { max-width: 100%; overflow-x: auto; margin: 0.5rem 0 1rem; }
+.pilean-motion-steps { border-collapse: collapse; font-size: 0.92em; }
+.pilean-motion-steps caption {
+  caption-side: top; text-align: left; color: var(--pilean-muted); padding-bottom: 0.3rem;
+}
+.pilean-motion-steps th, .pilean-motion-steps td {
+  border-bottom: 1px solid var(--pilean-rule); padding: 0.3rem 0.7rem 0.3rem 0;
+  text-align: left; vertical-align: top;
+}
+.pilean-motion-steps tbody th { font-weight: normal; white-space: nowrap; }
+.pilean-motion-moves { margin: 0; padding-left: 1rem; }
+.pilean-motion-crossfade { font-style: italic; }
+.pilean-motion-panel { font-weight: 600; }
+.pilean-page-motion-keys {
+  list-style: none; margin: 0.5rem 0 1rem; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--pilean-still-col), 100%), 1fr));
+  gap: 0.75rem; align-items: start;
+}
+.pilean-page-motion-key { margin: 0; min-width: 0; text-align: center; }
+.pilean-page-motion-key img {
+  display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 4px;
 }
 </style><style>
 
@@ -1165,53 +1266,25 @@ footer.ideil-build {
   font-size: 0.8em; color: var(--ideil-muted);
 }
 </style><style>
-.pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
-.pilean-figure-page li, .pilean-figure-page summary {
-  font-family: var(--verso-text-font-family, inherit); line-height: 1.45;
+.pilean-inline-svg {
+  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
 }
-.pilean-page-picture { margin: 1rem 0 0.5rem; }
-.pilean-page-picture .pilean-figure-img { max-width: 100%; height: auto; }
-.pilean-page-h { font-size: 1.15em; margin: 1.6rem 0 0.5rem; }
-.pilean-page-files, .pilean-page-uses, .pilean-page-more-list, .pilean-page-external-list,
-.pilean-page-prov-files {
-  margin: 0.3rem 0; padding-left: 1.2rem;
+.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
+.pilean-inline-narrow { display: none; }
+@media (max-width: 560px) {
+  .pilean-has-narrow .pilean-inline-wide { display: none; }
+  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
 }
-.pilean-page-files li, .pilean-page-uses li { margin: 0.15rem 0; }
-.pilean-page-download, .pilean-page-use { display: inline-block; min-height: 24px; }
-.pilean-page-number { font-weight: 600; margin: 1rem 0 0.2rem; }
-.pilean-page-caption-text { margin: 0 0 0.6rem; max-width: 44rem; }
-.pilean-page-standing { border-left: 3px solid var(--pilean-rule); padding-left: 0.9rem; }
-.pilean-standing-words { font-weight: 600; }
-.pilean-standing-scope, .pilean-page-note, .pilean-page-via, .pilean-page-axioms,
-.pilean-page-cut { color: var(--pilean-muted); font-size: 0.92em; max-width: 44rem; }
-.pilean-page-decl { margin: 0.9rem 0 1.2rem; min-width: 0; }
-.pilean-page-decl-title { font-size: 1em; margin: 0 0 0.35rem; font-weight: 600; }
-.pilean-page-decl-title .pilean-repo-link, .pilean-page-decl-title .pilean-place {
-  font-weight: normal; font-size: 0.88em; color: var(--pilean-muted);
+.pilean-has-narrow { width: 100%; min-width: 0; }
+a.pilean-decl-link { cursor: pointer; }
+a.pilean-decl-link:focus { outline: none; }
+a.pilean-decl-link:focus-visible {
+  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
 }
-.pilean-page-kind {
-  font-size: 0.78em; letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--pilean-faint); font-weight: normal;
-}
-.pilean-page-code, .pilean-page-plain {
-  max-width: 100%; overflow-x: auto; border: 1px solid var(--pilean-rule);
-  border-radius: 6px; background: var(--pilean-surface); padding: 0.6rem 0.8rem; margin: 0;
-}
-.pilean-page-code pre, .pilean-page-code .hl.lean.block { margin: 0; white-space: pre; }
-.pilean-page-plain code { white-space: pre; }
-.pilean-page-module { color: var(--pilean-faint); font-size: 0.88em; }
-.pilean-page-more summary { cursor: pointer; min-height: 24px; }
-.pilean-page-facts {
-  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem;
-  margin: 0.4rem 0; font-size: 0.9em;
-}
-.pilean-page-facts dt { color: var(--pilean-faint); }
-.pilean-page-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pilean-page-facts code { overflow-wrap: anywhere; word-break: break-all; }
-.pilean-page-prov-file { margin: 0.6rem 0; }
-@media (max-width: 600px) {
-  .pilean-page-facts { grid-template-columns: minmax(0, 1fr); }
-  .pilean-page-facts dd { margin-bottom: 0.3rem; }
+a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
+@media (prefers-reduced-motion: reduce) {
+  .pilean-inline-svg * { transition: none !important; animation: none !important; }
 }
 </style><style>
 .namedocs {
@@ -1970,90 +2043,7 @@ footer.ideil-build {
 .namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
   opacity: 0.5;
 }
-</style><style>
-.pilean-inline-svg {
-  display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto;
-}
-.pilean-inline-frame { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
-.pilean-inline-frame > .pilean-inline-svg { min-width: 0; }
-.pilean-inline-narrow { display: none; }
-@media (max-width: 560px) {
-  .pilean-has-narrow .pilean-inline-wide { display: none; }
-  .pilean-has-narrow .pilean-inline-narrow { display: flex; }
-}
-.pilean-has-narrow { width: 100%; min-width: 0; }
-a.pilean-decl-link { cursor: pointer; }
-a.pilean-decl-link:focus { outline: none; }
-a.pilean-decl-link:focus-visible {
-  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
-}
-a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
-.pilean-explorer { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
-.pilean-explorer-view { max-width: 100%; border-radius: 6px; }
-.pilean-explorer-live .pilean-explorer-view { touch-action: pan-x pan-y; }
-.pilean-explorer-view:focus-visible {
-  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
-}
-.pilean-explorer-frames {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: 0.75rem; justify-items: center;
-}
-.pilean-explorer-frame { margin: 0; min-width: 0; max-width: 100%; }
-.pilean-explorer:not(.pilean-explorer-live) .pilean-explorer-frame[data-poster] {
-  outline: 2px solid var(--pilean-rule, #d9dce3); outline-offset: 4px; border-radius: 4px;
-  order: -1; grid-column: 1 / -1;
-}
-.pilean-explorer-frame-label { margin: 0.2rem 0 0; font-size: 0.85em; text-align: center; }
-.pilean-explorer-live .pilean-explorer-frames { display: block; }
-.pilean-explorer-live .pilean-explorer-frame { display: none; }
-.pilean-explorer-live .pilean-explorer-frame.pilean-explorer-current { display: block; }
-.pilean-explorer-live .pilean-explorer-frame-label, .pilean-explorer-status {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-}
-.pilean-explorer-controls {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-  gap: 0.4rem 0.9rem; margin-top: 0.5rem; font-size: 0.92em; max-width: 100%;
-  text-align: center;
-}
-.pilean-explorer-controls[hidden] { display: none; }
-.pilean-explorer-axis {
-  display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-width: 0;
-}
-.pilean-explorer-axis input {
-  width: 16rem; max-width: 100%; min-width: 5rem; flex: 1 1 auto; height: 2.75rem; margin: 0;
-}
-.pilean-explorer-axis-name { min-width: 0; overflow-wrap: anywhere; }
-.pilean-explorer-value, .pilean-explorer-step-value {
-  font-variant-numeric: tabular-nums; min-width: 3ch; overflow-wrap: anywhere;
-}
-.pilean-explorer-controls button {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.6rem; border-radius: 6px;
-  border: 1px solid var(--pilean-rule, #d9dce3); background: transparent; color: inherit;
-  font: inherit; cursor: pointer;
-}
-.pilean-explorer-controls button[hidden] { display: none; }
-.pilean-explorer-controls button svg { width: 1.1rem; height: 1.1rem; }
-.pilean-explorer-controls button[aria-pressed="true"] .pilean-icon-play,
-.pilean-explorer-controls button[aria-pressed="false"] .pilean-icon-pause { display: none; }
-.pilean-explorer-controls button:focus-visible,
-.pilean-explorer-controls input:focus-visible {
-  outline: 3px solid var(--pilean-focus, #2563eb); outline-offset: 2px;
-}
-.pilean-explorer-steps, .pilean-explorer-zoom {
-  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
-  gap: 0.3rem; max-width: 100%;
-}
-.pilean-explorer-counter { font-variant-numeric: tabular-nums; }
-.pilean-explorer-caption { font-style: italic; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) {
-  .pilean-explorer *, .pilean-inline-svg * {
-    transition: none !important; animation: none !important;
-  }
-}
-</style><script>document.addEventListener('DOMContentLoaded', () => {
+</style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
   const m = document.querySelector('meta[name="ideil-source-url"]');
   if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
   for (const s of document.querySelectorAll('.ideil-src-text')) {
@@ -2350,7 +2340,7 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/53c480affd10d4da77e016e21ad360c6817fb0dc"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="current numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-proved-properties" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-proved-properties" checked="checked"/></label><span class="number">4.</span> <span class><a href="Proved-Properties/#proved-properties">Proved Properties</a></span></div><table><tr class="numbered"><td class="num">4.1.</td><td><a href="Proved-Properties/The-text-buffer/#proved-IdeilProofs___Core___Buffer">The text buffer</a></td></tr><tr class="numbered"><td class="num">4.2.</td><td><a href="Proved-Properties/The-contrast-solver-and-hex-colors/#proved-IdeilProofs___Core___Color">The contrast solver and hex colors</a></td></tr><tr class="numbered"><td class="num">4.3.</td><td><a href="Proved-Properties/Bidirectional-and-invisible-characters/#proved-IdeilProofs___Core___Invisible">Bidirectional and invisible characters</a></td></tr><tr class="numbered"><td class="num">4.4.</td><td><a href="Proved-Properties/What-changed-between-two-versions-of-a-document___s-lines/#proved-IdeilProofs___Core___LineDiff">What changed between two versions of a document's lines</a></td></tr><tr class="numbered"><td class="num">4.5.</td><td><a href="Proved-Properties/A-save-never-writes-over-a-file-it-has-not-seen/#proved-IdeilProofs___Core___SaveCheck">A save never writes over a file it has not seen</a></td></tr><tr class="numbered"><td class="num">4.6.</td><td><a href="Proved-Properties/The-cut-of-a-line-at-a-column/#proved-IdeilProofs___Core___Text">The cut of a line at a column</a></td></tr><tr class="numbered"><td class="num">4.7.</td><td><a href="Proved-Properties/The-undo-history/#proved-IdeilProofs___Core___Undo">The undo history</a></td></tr><tr class="numbered"><td class="num">4.8.</td><td><a href="Proved-Properties/Enter-and-Backspace-in-the-editor/#proved-IdeilProofs___Edit___Indent">Enter and Backspace in the editor</a></td></tr><tr class="numbered"><td class="num">4.9.</td><td><a href="Proved-Properties/The-packed-key-words/#proved-IdeilProofs___Gui___Keys">The packed key words</a></td></tr><tr class="numbered"><td class="num">4.10.</td><td><a href="Proved-Properties/The-packed-mouse-words/#proved-IdeilProofs___Gui___Mouse">The packed mouse words</a></td></tr><tr class="numbered"><td class="num">4.11.</td><td><a href="Proved-Properties/Source-links-of-blueprint-pages/#proved-IdeilProofs___Project___BlueprintAnchors">Source links of blueprint pages</a></td></tr><tr class="numbered"><td class="num">4.12.</td><td><a href="Proved-Properties/Git-calls/#proved-IdeilProofs___Project___Git">Git calls</a></td></tr><tr class="numbered"><td class="num">4.13.</td><td><a href="Proved-Properties/Glob-matching-of--___gitignore--names/#proved-IdeilProofs___Project___Ignore">Glob matching of <code>.gitignore</code> names</a></td></tr><tr class="numbered"><td class="num">4.14.</td><td><a href="Proved-Properties/Links-into-IDEiL___s-own-source/#proved-IdeilProofs___Project___OwnSource">Links into IDEiL's own source</a></td></tr><tr class="numbered"><td class="num">4.15.</td><td><a href="Proved-Properties/Recovery-copy-places/#proved-IdeilProofs___Project___Recovery">Recovery copy places</a></td></tr><tr class="numbered"><td class="num">4.16.</td><td><a href="Proved-Properties/The-static-site-server/#proved-IdeilProofs___Project___Serve">The static site server</a></td></tr><tr class="numbered"><td class="num">4.17.</td><td><a href="Proved-Properties/Theme-names-in-theme-files/#proved-IdeilProofs___Project___ThemeFile">Theme names in theme files</a></td></tr><tr class="numbered"><td class="num">4.18.</td><td><a href="Proved-Properties/Workspace-walks-and-symbolic-links/#proved-IdeilProofs___Project___Tree">Workspace walks and symbolic links</a></td></tr><tr class="numbered"><td class="num">4.19.</td><td><a href="Proved-Properties/Toolchain-names/#proved-IdeilProofs___Project___Workspace">Toolchain names</a></td></tr><tr class="numbered"><td class="num">4.20.</td><td><a href="Proved-Properties/The-color-answers-of-the-terminal/#proved-IdeilProofs___Term___ColorQuery">The color answers of the terminal</a></td></tr><tr class="numbered"><td class="num">4.21.</td><td><a href="Proved-Properties/Terminal-cells-and-moved-chrome/#proved-IdeilProofs___Term___Screen">Terminal cells and moved chrome</a></td></tr><tr class="numbered"><td class="num">4.22.</td><td><a href="Proved-Properties/Reading-recovery-copies-back/#proved-IdeilProofs___UI___BackupText">Reading recovery copies back</a></td></tr><tr class="numbered"><td class="num">4.23.</td><td><a href="Proved-Properties/The-Library-page/#proved-IdeilProofs___UI___Library">The Library page</a></td></tr><tr class="numbered"><td class="num">4.24.</td><td><a href="Proved-Properties/Scroll-positions-over-rows/#proved-IdeilProofs___UI___RowScroll">Scroll positions over rows</a></td></tr><tr class="numbered"><td class="num">4.25.</td><td><a href="Proved-Properties/The-script-string-escaper/#proved-IdeilProofs___UI___RunBlueprintFresh">The script string escaper</a></td></tr><tr class="numbered"><td class="num">4.26.</td><td><a href="Proved-Properties/The-ease-of-smooth-scroll/#proved-IdeilProofs___UI___SmoothScroll">The ease of smooth scroll</a></td></tr><tr class="numbered"><td class="num">4.27.</td><td><a href="Proved-Properties/The-Fix-command-of-the-theme-designer/#proved-IdeilProofs___UI___ThemeRecipe">The Fix command of the theme designer</a></td></tr><tr class="numbered"><td class="num">4.28.</td><td><a href="Proved-Properties/Theme-modes-and-mode-dependent-rules/#proved-IdeilProofs___UI___ThemeRules">Theme modes and mode-dependent rules</a></td></tr><tr class="numbered"><td class="num">4.29.</td><td><a href="Proved-Properties/The-theme-slot-table/#proved-IdeilProofs___UI___ThemeSlot">The theme slot table</a></td></tr><tr class="numbered"><td class="num">4.30.</td><td><a href="Proved-Properties/Workspace-trust/#proved-IdeilProofs___UI___TrustPolicy">Workspace trust</a></td></tr><tr class="numbered"><td class="num">4.31.</td><td><a href="Proved-Properties/The-gate-of-the-web-tabs/#proved-IdeilProofs___UI___WebPolicy">The gate of the web tabs</a></td></tr><tr class="numbered"><td class="num">4.32.</td><td><a href="Proved-Properties/The-distance-of-the-wheel/#proved-IdeilProofs___UI___Wheel">The distance of the wheel</a></td></tr><tr class="numbered"><td class="num">4.33.</td><td><a href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells">The split of the editor in cells</a></td></tr><tr class="current numbered"><td class="num">4.34.</td><td><a href="Proved-Properties/Rectangles/#proved-IdeilProofs___UI___Layout___Rect">Rectangles</a></td></tr><tr class="numbered"><td class="num">4.35.</td><td><a href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView">The split view</a></td></tr><tr class="numbered"><td class="num">4.36.</td><td><a href="Proved-Properties/The-scroll-position-of-the-editor/#proved-IdeilProofs___UI___State___Layout">The scroll position of the editor</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-proved-IdeilProofs___UI___Layout___Rect" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-proved-IdeilProofs___UI___Layout___Rect" checked="checked"/></label><span class="number">4.34.</span> <span class="current"><a href="Proved-Properties/Rectangles/#proved-IdeilProofs___UI___Layout___Rect">Rectangles</a></span></div><ol><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___contains_iff"><code>contains_iff</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___contains_of_isEmpty"><code>contains_of_isEmpty</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___pxContains_iff"><code>pxContains_iff</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___pxContains_of_isEmpty"><code>pxContains_of_isEmpty</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/53c480affd10d4da77e016e21ad360c6817fb0dc">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells" rel="prev" title="4.33. The split of the editor in cells"><span class="arrow">←</span><span class="where">4.33. The split of the editor in cells</span></a><a class="local-button active" href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView" rel="next" title="4.35. The split view"><span class="where">4.35. The split view</span><span class="arrow">→</span></a></nav><section><h1 id="proved-IdeilProofs___UI___Layout___Rect">4.34. Rectangles<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=proved-IdeilProofs.UI.Layout.Rect" title="Permalink">🔗</a></span></h1><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/proofs/IdeilProofs/UI/Layout/Rect.lean:1:1" title="Open the source in IDEiL (read-only)">proofs/IdeilProofs/UI/Layout/Rect.lean:1</a><span class="ideil-src-text" data-path="proofs/IdeilProofs/UI/Layout/Rect.lean" data-line="1">proofs/IdeilProofs/UI/Layout/Rect.lean:1</span></div><p>These are properties of <code class="hl lean inline" data-lean-context="docstring-examples"><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___Rect___mk" title="Documentation for Ideil.UI.Rect"><span class="const token" data-binding="const-Ideil.UI.Rect" data-verso-hover="1434">Ideil.UI.Rect</span></a></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___mk" title="Documentation for Ideil.UI.PxRect"><span class="const token" data-binding="const-Ideil.UI.PxRect" data-verso-hover="5166">Ideil.UI.PxRect</span></a></code>, the rectangles that each hit test
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="current numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-proved-properties" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-proved-properties" checked="checked"/></label><span class="number">4.</span> <span class><a href="Proved-Properties/#proved-properties">Proved Properties</a></span></div><table><tr class="numbered"><td class="num">4.1.</td><td><a href="Proved-Properties/The-text-buffer/#proved-IdeilProofs___Core___Buffer">The text buffer</a></td></tr><tr class="numbered"><td class="num">4.2.</td><td><a href="Proved-Properties/The-contrast-solver-and-hex-colors/#proved-IdeilProofs___Core___Color">The contrast solver and hex colors</a></td></tr><tr class="numbered"><td class="num">4.3.</td><td><a href="Proved-Properties/Bidirectional-and-invisible-characters/#proved-IdeilProofs___Core___Invisible">Bidirectional and invisible characters</a></td></tr><tr class="numbered"><td class="num">4.4.</td><td><a href="Proved-Properties/What-changed-between-two-versions-of-a-document___s-lines/#proved-IdeilProofs___Core___LineDiff">What changed between two versions of a document's lines</a></td></tr><tr class="numbered"><td class="num">4.5.</td><td><a href="Proved-Properties/A-save-never-writes-over-a-file-it-has-not-seen/#proved-IdeilProofs___Core___SaveCheck">A save never writes over a file it has not seen</a></td></tr><tr class="numbered"><td class="num">4.6.</td><td><a href="Proved-Properties/The-cut-of-a-line-at-a-column/#proved-IdeilProofs___Core___Text">The cut of a line at a column</a></td></tr><tr class="numbered"><td class="num">4.7.</td><td><a href="Proved-Properties/The-undo-history/#proved-IdeilProofs___Core___Undo">The undo history</a></td></tr><tr class="numbered"><td class="num">4.8.</td><td><a href="Proved-Properties/Enter-and-Backspace-in-the-editor/#proved-IdeilProofs___Edit___Indent">Enter and Backspace in the editor</a></td></tr><tr class="numbered"><td class="num">4.9.</td><td><a href="Proved-Properties/The-packed-key-words/#proved-IdeilProofs___Gui___Keys">The packed key words</a></td></tr><tr class="numbered"><td class="num">4.10.</td><td><a href="Proved-Properties/The-packed-mouse-words/#proved-IdeilProofs___Gui___Mouse">The packed mouse words</a></td></tr><tr class="numbered"><td class="num">4.11.</td><td><a href="Proved-Properties/Source-links-of-blueprint-pages/#proved-IdeilProofs___Project___BlueprintAnchors">Source links of blueprint pages</a></td></tr><tr class="numbered"><td class="num">4.12.</td><td><a href="Proved-Properties/Git-calls/#proved-IdeilProofs___Project___Git">Git calls</a></td></tr><tr class="numbered"><td class="num">4.13.</td><td><a href="Proved-Properties/Glob-matching-of--___gitignore--names/#proved-IdeilProofs___Project___Ignore">Glob matching of <code>.gitignore</code> names</a></td></tr><tr class="numbered"><td class="num">4.14.</td><td><a href="Proved-Properties/Links-into-IDEiL___s-own-source/#proved-IdeilProofs___Project___OwnSource">Links into IDEiL's own source</a></td></tr><tr class="numbered"><td class="num">4.15.</td><td><a href="Proved-Properties/Recovery-copy-places/#proved-IdeilProofs___Project___Recovery">Recovery copy places</a></td></tr><tr class="numbered"><td class="num">4.16.</td><td><a href="Proved-Properties/The-static-site-server/#proved-IdeilProofs___Project___Serve">The static site server</a></td></tr><tr class="numbered"><td class="num">4.17.</td><td><a href="Proved-Properties/Theme-names-in-theme-files/#proved-IdeilProofs___Project___ThemeFile">Theme names in theme files</a></td></tr><tr class="numbered"><td class="num">4.18.</td><td><a href="Proved-Properties/Workspace-walks-and-symbolic-links/#proved-IdeilProofs___Project___Tree">Workspace walks and symbolic links</a></td></tr><tr class="numbered"><td class="num">4.19.</td><td><a href="Proved-Properties/Toolchain-names/#proved-IdeilProofs___Project___Workspace">Toolchain names</a></td></tr><tr class="numbered"><td class="num">4.20.</td><td><a href="Proved-Properties/The-color-answers-of-the-terminal/#proved-IdeilProofs___Term___ColorQuery">The color answers of the terminal</a></td></tr><tr class="numbered"><td class="num">4.21.</td><td><a href="Proved-Properties/Terminal-cells-and-moved-chrome/#proved-IdeilProofs___Term___Screen">Terminal cells and moved chrome</a></td></tr><tr class="numbered"><td class="num">4.22.</td><td><a href="Proved-Properties/Reading-recovery-copies-back/#proved-IdeilProofs___UI___BackupText">Reading recovery copies back</a></td></tr><tr class="numbered"><td class="num">4.23.</td><td><a href="Proved-Properties/The-Library-page/#proved-IdeilProofs___UI___Library">The Library page</a></td></tr><tr class="numbered"><td class="num">4.24.</td><td><a href="Proved-Properties/Scroll-positions-over-rows/#proved-IdeilProofs___UI___RowScroll">Scroll positions over rows</a></td></tr><tr class="numbered"><td class="num">4.25.</td><td><a href="Proved-Properties/The-script-string-escaper/#proved-IdeilProofs___UI___RunBlueprintFresh">The script string escaper</a></td></tr><tr class="numbered"><td class="num">4.26.</td><td><a href="Proved-Properties/The-ease-of-smooth-scroll/#proved-IdeilProofs___UI___SmoothScroll">The ease of smooth scroll</a></td></tr><tr class="numbered"><td class="num">4.27.</td><td><a href="Proved-Properties/The-Fix-command-of-the-theme-designer/#proved-IdeilProofs___UI___ThemeRecipe">The Fix command of the theme designer</a></td></tr><tr class="numbered"><td class="num">4.28.</td><td><a href="Proved-Properties/Theme-modes-and-mode-dependent-rules/#proved-IdeilProofs___UI___ThemeRules">Theme modes and mode-dependent rules</a></td></tr><tr class="numbered"><td class="num">4.29.</td><td><a href="Proved-Properties/The-theme-slot-table/#proved-IdeilProofs___UI___ThemeSlot">The theme slot table</a></td></tr><tr class="numbered"><td class="num">4.30.</td><td><a href="Proved-Properties/Workspace-trust/#proved-IdeilProofs___UI___TrustPolicy">Workspace trust</a></td></tr><tr class="numbered"><td class="num">4.31.</td><td><a href="Proved-Properties/The-gate-of-the-web-tabs/#proved-IdeilProofs___UI___WebPolicy">The gate of the web tabs</a></td></tr><tr class="numbered"><td class="num">4.32.</td><td><a href="Proved-Properties/The-distance-of-the-wheel/#proved-IdeilProofs___UI___Wheel">The distance of the wheel</a></td></tr><tr class="numbered"><td class="num">4.33.</td><td><a href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells">The split of the editor in cells</a></td></tr><tr class="current numbered"><td class="num">4.34.</td><td><a href="Proved-Properties/Rectangles/#proved-IdeilProofs___UI___Layout___Rect">Rectangles</a></td></tr><tr class="numbered"><td class="num">4.35.</td><td><a href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView">The split view</a></td></tr><tr class="numbered"><td class="num">4.36.</td><td><a href="Proved-Properties/The-scroll-position-of-the-editor/#proved-IdeilProofs___UI___State___Layout">The scroll position of the editor</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-proved-IdeilProofs___UI___Layout___Rect" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-proved-IdeilProofs___UI___Layout___Rect" checked="checked"/></label><span class="number">4.34.</span> <span class="current"><a href="Proved-Properties/Rectangles/#proved-IdeilProofs___UI___Layout___Rect">Rectangles</a></span></div><ol><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___contains_iff"><code>contains_iff</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___contains_of_isEmpty"><code>contains_of_isEmpty</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___pxContains_iff"><code>pxContains_iff</code></a></li><li><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___pxContains_of_isEmpty"><code>pxContains_of_isEmpty</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells" rel="prev" title="4.33. The split of the editor in cells"><span class="arrow">←</span><span class="where">4.33. The split of the editor in cells</span></a><a class="local-button active" href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView" rel="next" title="4.35. The split view"><span class="where">4.35. The split view</span><span class="arrow">→</span></a></nav><section><h1 id="proved-IdeilProofs___UI___Layout___Rect">4.34. Rectangles<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=proved-IdeilProofs.UI.Layout.Rect" title="Permalink">🔗</a></span></h1><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/proofs/IdeilProofs/UI/Layout/Rect.lean:1:1" title="Open the source in IDEiL (read-only)">proofs/IdeilProofs/UI/Layout/Rect.lean:1</a><span class="ideil-src-text" data-path="proofs/IdeilProofs/UI/Layout/Rect.lean" data-line="1">proofs/IdeilProofs/UI/Layout/Rect.lean:1</span></div><p>These are properties of <code class="hl lean inline" data-lean-context="docstring-examples"><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___Rect___mk" title="Documentation for Ideil.UI.Rect"><span class="const token" data-binding="const-Ideil.UI.Rect" data-verso-hover="1434">Ideil.UI.Rect</span></a></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___mk" title="Documentation for Ideil.UI.PxRect"><span class="const token" data-binding="const-Ideil.UI.PxRect" data-verso-hover="5166">Ideil.UI.PxRect</span></a></code>, the rectangles that each hit test
 of the UI uses. A rectangle contains exactly the cells (or points) between its edges. Its left and
 top edges are included, and its right and bottom edges are excluded. An empty rectangle (for
 example, the rectangle of a hidden pane) contains nothing.</p><p><strong>Main statements</strong></p><ul><li><p><code class="hl lean inline" data-lean-context="docstring-examples"><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___contains_iff" title="Documentation for IdeilProofs.UI.Layout.Rect.contains_iff"><span class="const token" data-binding="const-IdeilProofs.UI.Layout.Rect.contains_iff" data-verso-hover="16653">IdeilProofs.UI.Layout.Rect.contains_iff</span></a></code>: a cell is in a rectangle exactly when the cell is
@@ -2382,4 +2372,4 @@ rectangle. The left and top edges are included, and the right and bottom edges a
   </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.122186" data-verso-hover="16656">h</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="unknown token" data-binding>.</span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___isEmpty" title="Documentation for Ideil.UI.PxRect.isEmpty"><span class="const token" data-binding="const-Ideil.UI.PxRect.isEmpty" data-verso-hover="5857">isEmpty</span></a><span class="inter-text"> </span><span class="const token" data-binding="const-Eq" data-verso-hover="2534">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool.true" data-verso-hover="110">true</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.122187" data-verso-hover="63">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122188" data-verso-hover="63">y</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="unknown token" data-binding>.</span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___contains" title="Documentation for Ideil.UI.PxRect.contains"><span class="const token" data-binding="const-Ideil.UI.PxRect.contains" data-verso-hover="5858">contains</span></a><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122187" data-verso-hover="63">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122188" data-verso-hover="63">y</span><span class="inter-text"> </span><span class="const token" data-binding="const-Eq" data-verso-hover="2534">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool.false" data-verso-hover="167">false</span></div><div class="narrow-only"><a href="Proved-Properties/Rectangles/#IdeilProofs___UI___Layout___Rect___pxContains_of_isEmpty" title="Documentation for IdeilProofs.UI.Layout.Rect.pxContains_of_isEmpty"><span class="const token" data-binding="const-IdeilProofs.UI.Layout.Rect.pxContains_of_isEmpty" data-verso-hover="16661">IdeilProofs.UI.Layout.Rect.pxContains_of_isEmpty</span></a><span class="inter-text">
   </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___mk" title="Documentation for Ideil.UI.PxRect"><span class="const token" data-binding="const-Ideil.UI.PxRect" data-verso-hover="5166">Ideil.UI.PxRect</span></a><span class="unknown token" data-binding>)</span><span class="inter-text">
   </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.122186" data-verso-hover="16656">h</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="unknown token" data-binding>.</span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___isEmpty" title="Documentation for Ideil.UI.PxRect.isEmpty"><span class="const token" data-binding="const-Ideil.UI.PxRect.isEmpty" data-verso-hover="5857">isEmpty</span></a><span class="inter-text"> </span><span class="const token" data-binding="const-Eq" data-verso-hover="2534">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool.true" data-verso-hover="110">true</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.122187" data-verso-hover="63">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122188" data-verso-hover="63">y</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
-  </span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="unknown token" data-binding>.</span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___contains" title="Documentation for Ideil.UI.PxRect.contains"><span class="const token" data-binding="const-Ideil.UI.PxRect.contains" data-verso-hover="5858">contains</span></a><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122187" data-verso-hover="63">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122188" data-verso-hover="63">y</span><span class="inter-text"> </span><span class="const token" data-binding="const-Eq" data-verso-hover="2534">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool.false" data-verso-hover="167">false</span></div></pre><div class="text"><p>An empty rectangle in points contains no point.</p></div></div><p><strong>About:</strong> <a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#api-Ideil___UI___Layout___Rect"><code>Ideil.UI.Layout.Rect</code></a></p></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit 53c480affd10, source c7b53cdb1e38, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells" rel="prev" title="4.33. The split of the editor in cells"><span class="arrow">←</span><span class="where">4.33. The split of the editor in cells</span></a><a class="local-button active" href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView" rel="next" title="4.35. The split view"><span class="where">4.35. The split view</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
+  </span><span class="var token" data-binding="var-_uniq.122184" data-verso-hover="5168">r</span><span class="unknown token" data-binding>.</span><a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#Ideil___UI___PxRect___contains" title="Documentation for Ideil.UI.PxRect.contains"><span class="const token" data-binding="const-Ideil.UI.PxRect.contains" data-verso-hover="5858">contains</span></a><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122187" data-verso-hover="63">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.122188" data-verso-hover="63">y</span><span class="inter-text"> </span><span class="const token" data-binding="const-Eq" data-verso-hover="2534">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-Bool.false" data-verso-hover="167">false</span></div></pre><div class="text"><p>An empty rectangle in points contains no point.</p></div></div><p><strong>About:</strong> <a href="API-Reference/The-UI-Core/Ideil___UI___Layout___Rect/#api-Ideil___UI___Layout___Rect"><code>Ideil.UI.Layout.Rect</code></a></p></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit a1acf3412d23, source 9db1ed67dbad, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Proved-Properties/The-split-of-the-editor-in-cells/#proved-IdeilProofs___UI___Layout___Cells" rel="prev" title="4.33. The split of the editor in cells"><span class="arrow">←</span><span class="where">4.33. The split of the editor in cells</span></a><a class="local-button active" href="Proved-Properties/The-split-view/#proved-IdeilProofs___UI___Layout___SplitView" rel="next" title="4.35. The split view"><span class="where">4.35. The split view</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

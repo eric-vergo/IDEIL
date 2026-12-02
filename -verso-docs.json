@@ -18016,7 +18016,7 @@
  "17073":
  "<code>Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The space between one layer's nodes and the next layer's.</p></div>",
  "17072":
- "<code>Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The space between neighbouring nodes of a layer.</p></div>",
+ "<code>Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The space between neighboring nodes of a layer.</p></div>",
  "17071":
  "<code>Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The height of a node box.</p></div>",
  "17070":
@@ -18024,7 +18024,7 @@
  "1707":
  "<code>Ideil.UI.Rect.x (self : Rect) : Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The left column.</p></div>",
  "17069":
- "<code>PILean.Graph.layout (g : Graph) (o : LayeredOptions := { }) (st : Style := { }) : Graph.Layout</code><span class=\"sep\"></span><div class=\"docstring\"><p>The layered layout of the graph: a box for every node, a route for every valid edge (in the\norder of <code>Graph.validEdges</code>), a box for every cluster with a member, and the size of the\npicture, with <code>st.margin</code> of room around everything. The graph's own order of nodes and edges\ndecides every tie, so the result is the same on every run.</p></div>",
+ "<code>PILean.Graph.layout (g : Graph) (o : LayeredOptions := { }) (st : Style := { }) : Graph.Layout</code><span class=\"sep\"></span><div class=\"docstring\"><p>The layered layout of the graph. It has these parts:</p><ul><li>a box for every node</li><li>a route for every valid edge (in the order of <code>Graph.validEdges</code>)</li><li>a box for every cluster with a member</li><li>the size of the picture, with <code>st.margin</code> of room around everything.</li></ul><p>The graph's own order of nodes and edges decides every tie, so the result is the same on every run.</p></div>",
  "17068":
  "<code>PILean.Graph.Layout : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>A laid-out graph.</p></div>",
  "17067":
@@ -18052,7 +18052,7 @@
  "17057":
  "<code>PILean.Box.x0 (self : Box) : Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The left edge.</p></div>",
  "17056":
- "<code>PILean.Graph.EdgeLabel.box (self : EdgeLabel) : Box</code><span class=\"sep\"></span><div class=\"docstring\"><p>The plate, centred on the edge.</p></div>",
+ "<code>PILean.Graph.EdgeLabel.box (self : EdgeLabel) : Box</code><span class=\"sep\"></span><div class=\"docstring\"><p>The plate, centered on the edge.</p></div>",
  "17055": "<code>EdgeLabel</code>",
  "17054":
  "<code>PILean.Graph.RoutedEdge.label (self : RoutedEdge) : Option EdgeLabel</code><span class=\"sep\"></span><div class=\"docstring\"><p>The label, when the edge has one.</p></div>",
@@ -18122,7 +18122,7 @@
  "17022":
  "<code>PILean.Path.polyline (ps : Array Point) : Path</code><span class=\"sep\"></span><div class=\"docstring\"><p>An open polyline through the points (the empty path for no points).</p></div>",
  "17021":
- "<code>PILean.Point.y (self : Point) : Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The ordinate (downwards).</p></div>",
+ "<code>PILean.Point.y (self : Point) : Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The ordinate (downward).</p></div>",
  "17020":
  "<code>PILean.Point.x (self : Point) : Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The abscissa.</p></div>",
  "1702":
@@ -18140,7 +18140,7 @@
  "<code>IdeilManual.Figures.Arch.sites : Array (String × String × String)</code><span class=\"sep\"></span><div class=\"docstring\"><p>The start sites without a permit, from the reach gate's lists.</p></div>",
  "17012": "<code>Anchor</code>",
  "17011":
- "<code>PILean.Canvas.Shape.text (s : String) (at_ : Point) (size : Float) (ink : Rgba) (anchor : Anchor := Anchor.start)\n  (weight : Float := 1) (rotation : Float := 0) : Shape</code><span class=\"sep\"></span><div class=\"docstring\"><p>A line of text: its anchor point on the baseline, size, colour, anchor, weight (1 is\nregular) and rotation (radians, clockwise on screen, about the anchor point).</p></div>",
+ "<code>PILean.Canvas.Shape.text (s : String) (at_ : Point) (size : Float) (ink : Rgba) (anchor : Anchor := Anchor.start)\n  (weight : Float := 1) (rotation : Float := 0) : Shape</code><span class=\"sep\"></span><div class=\"docstring\"><p>A line of text: its anchor point on the baseline, size, color, anchor, weight (1 is regular)\nand rotation. The rotation is in radians, clockwise on screen, about the anchor point.</p></div>",
  "17010": "<code>optParam Float 1</code>",
  "1701":
  "<code>Nat</code><span class=\"sep\"></span><div class=\"docstring\"><p>The top row.</p></div>",
@@ -18151,11 +18151,11 @@
  "17006":
  "<code>Array Float</code><span class=\"sep\"></span><div class=\"docstring\"><p>The dash pattern (empty for solid).</p></div>",
  "17005":
- "<code>Rgba</code><span class=\"sep\"></span><div class=\"docstring\"><p>The colour.</p></div>",
+ "<code>Rgba</code><span class=\"sep\"></span><div class=\"docstring\"><p>The color.</p></div>",
  "17004":
- "<code>PILean.Canvas.Fill.solid (c : Rgba) : Fill</code><span class=\"sep\"></span><div class=\"docstring\"><p>A colour.</p></div>",
+ "<code>PILean.Canvas.Fill.solid (c : Rgba) : Fill</code><span class=\"sep\"></span><div class=\"docstring\"><p>A color.</p></div>",
  "17003":
- "<code>PILean.Path.roundedRect (x y w h r : Float) : Path</code><span class=\"sep\"></span><div class=\"docstring\"><p>The closed rectangle with corners <code>(x, y)</code> and <code>(x + w, y + h)</code> and its corners rounded to\nquarter circles of radius <code>r</code> (clamped to <code>0</code> and to half the shorter side), each a cubic arc\n(<code>kappa</code>), drawn clockwise on screen. Its area is <code>w h - (4 - π) r²</code> to within the cubic arcs'\nerror.</p></div>",
+ "<code>PILean.Path.roundedRect (x y w h r : Float) : Path</code><span class=\"sep\"></span><div class=\"docstring\"><p>The closed rectangle with corners <code>(x, y)</code> and <code>(x + w, y + h)</code> and its corners rounded to\nquarter circles of radius <code>r</code>. The radius is clamped to <code>0</code> and to half the shorter side. Each\ncorner is a cubic arc (<code>kappa</code>), drawn clockwise on screen. Its area is <code>w h - (4 - π) r²</code> to within\nthe error of the cubic arcs.</p></div>",
  "17002":
  "<code>PILean.Canvas.Shape.path (p : Path) (fill : Option Fill := none) (line : Option Line := none) (opacity : Float := 1) :\n  Shape</code><span class=\"sep\"></span><div class=\"docstring\"><p>A path with an optional fill and stroke, at an opacity.</p></div>",
  "17001": "<code>optParam (Array Float) #[]</code>",
@@ -18340,7 +18340,7 @@
  "16914":
  "<code>IdeilManual.Figures.Palette.warn (self : Palette) : Rgba</code><span class=\"sep\"></span><div class=\"docstring\"><p>A warning, a guarded path.</p></div>",
  "16913":
- "<code>PILean.Rgba : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>An 8-bit sRGB colour with straight (non-premultiplied) alpha; <code>a = 255</code> is opaque.</p></div>",
+ "<code>PILean.Rgba : Type</code><span class=\"sep\"></span><div class=\"docstring\"><p>An 8-bit sRGB color with straight alpha, that is, alpha that is not premultiplied. The value\n<code>a = 255</code> is opaque.</p></div>",
  "16912": "<code>String → Rgba</code>",
  "16911": "<code>Palette</code>",
  "16910":
