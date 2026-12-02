@@ -5,8 +5,8 @@
  * Lean thread is copied into a queue, and the main thread draws the queue before each job it runs for that
  * thread (c/ideil_gui_main.c), while the thread waits: the runs are drawn in the order sent and before any
  * later call, as before (another thread's job may draw them earlier, still in order, inside the same frame;
- * the queue has a lock). A full queue is drawn at once (one hand-off). Main thread draws only. C: raylib
- * draws the glyphs; the queue is plain memory. */
+ * the queue has a lock). A full queue is drawn at once (one hand-off). Main thread draws only, through
+ * c/ideil_r.h. C: the queue is plain memory shared by two threads. */
 #ifdef __APPLE__
 #include <pthread.h>
 #include <string.h>
@@ -22,17 +22,16 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
  * CoreText atlas; a code point no font has is drawn as `?`. */
 static void draw(uint32_t col, uint32_t row, const char *p, uint32_t fg, uint32_t bg, uint32_t flags) {
   int x = col * g_cw, y = row * g_ch, n = 0, sz;
-  for (const char *q = p; *q; q += sz) { GetCodepointNext(q, &sz); n++; }
-  Color f = GetColor(fg);
-  DrawRectangle(x, y, n * g_cw, g_ch, GetColor(bg));
+  for (const char *q = p; *q; q += sz) { ideil_utf8_next(q, &sz); n++; }
+  ideil_r_rect((IdeilRRect){x, y, n * g_cw, g_ch}, bg);
   for (int i = 0; *p; p += sz, i++) {
-    int cp = GetCodepointNext(p, &sz);
+    int cp = ideil_utf8_next(p, &sz);
     if (cp == ' ') continue;
     int cells = flags & 8 ? 2 : 1;  /* a lone wide (CJK) character spans two cells */
     if (!ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, fg, cells, flags & 1))
       ideil_gui_mono_draw('?', (float)(x + i * g_cw), (float)y, fg, cells, flags & 1);
   }
-  if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f);
+  if (flags & 2) ideil_r_rect((IdeilRRect){x, y + g_ch - 2, n * g_cw, 1}, fg);
 }
 /* Main thread, before a job of the Lean thread (which waits): draw the queued runs, empty the queue. */
 void ideil_gui_runq_drain(void) {

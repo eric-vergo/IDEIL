@@ -18,7 +18,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_ui_advances(b_lean_obj_arg text, uint32_t siz
   __block lean_object *a = lean_mk_empty_array(); __block const char *s = lean_string_cstr(text);
   MAIN(float k = kpt(); float box = ideil_gui_uitext_box(size, weight);
     a = lean_array_push(a, lean_box_uint32((uint32_t)(box * 100 + 0.5f))); int sz;
-    for (; *s; s += sz) { char b[8] = {0}; GetCodepointNext(s, &sz); memcpy(b, s, sz);
+    for (; *s; s += sz) { char b[8] = {0}; ideil_utf8_next(s, &sz); memcpy(b, s, sz);
       a = lean_array_push(a, lean_box_uint32((uint32_t)(ideil_gui_uitext(b, 0, 0, size, weight, 0xFFFFFFFFu, 0, k) * 100 + 0.5f))); });
   return lean_io_result_mk_ok(a);
 }
