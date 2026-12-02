@@ -672,18 +672,6 @@ file := "GUI-shims-C"
   `ideil_gui_glyph_put`, `ideil_gui_glyphs_clear`, `ideil_gui_glyph`, `metrics`,
   `ideil_gui_uitext`, `ideil_gui_uitext_box`, `ideil_gui_uitext_unload`, `ideil_gui_glyph_page`.
 
-: `c/ideil_gui_win.c` (code)
-
-  The state of the GUI window. It has the shared globals of `c/ideil_gui.h`, the cell size, the
-  render size and shots. It also has the cell decorations (pane edges, tab boxes).
-
-  Why not Lean: C: the stores are C memory that the frame reads; the decorations, the canvas and
-  the shots go through `c/ideil_r.h`.
-
-  License: Apache-2.0. The file defines `ideil_gui_set_colors`, `ideil_gui_set_cell`,
-  `ideil_gui_size`, `ideil_gui_shot`, `ideil_gui_shot_overlay`, `ideil_gui_deco_clear`,
-  `ideil_gui_deco`, `ideil_gui_replay_decos`.
-
 : `c/ideil_native_queue.c` (code)
 
   The event queue of the native view. It packs each event of the view into the key and mouse words
