@@ -1,7 +1,7 @@
-# The Metal layer's colour: today's GL surface and the Metal layer, captured
+# The Metal layer's colour: an OpenGL surface and the Metal layer, captured
 
-What the window shows for known colours on raylib's GL surface and on the Metal layer of
-`ideil-gui-metal`, and why the Metal layer is tagged sRGB. The design is in
+What the window shows for known colours on raylib's OpenGL surface and on the Metal layer, tagged sRGB
+and untagged, and why the GUI's Metal layer is untagged. The design is in
 [`docs/design/native-view.md`](../design/native-view.md) ("The Metal backend").
 
 ## Set-up
@@ -53,8 +53,11 @@ The capture is in the display's colour space, as the window server composes it.
 - **Identity is possible without the tag**: the untagged layer (no colour space: the values are the
   display's) captures exactly as the GL surface on all twelve swatches.
 
-The Metal backend tags its layer sRGB (`c/ideil_r_metal.m`), as the plan for the port fixed, so
-the theme's colours are shown as their sRGB values on any display. Removing one line (the layer's
-`colorspace`) gives today's look on Metal instead. The shots of the test suites are not affected
+## The choice
+
+The Metal backend leaves its layer untagged (`c/ideil_r_metal.m` sets no `colorspace`): the theme's
+values reach the display as they are, as on the GL surface, and the themes keep the look they were
+made with. The sRGB tag would show the theme's colours as their sRGB values on any display (as a web
+page's), at the cost of the shifts in the table. The shots of the test suites are not affected
 either way: they read the target's or the window texture's bytes, which are the drawn values in
-both cases (the goldens are byte for byte the same on both backends, `metal-goldens.md`).
+both cases (`metal-goldens.md`).
