@@ -53,8 +53,6 @@ tag := "api-IdeilGui.MaskStore-defs"
 
 {apiDecl IdeilGui.MaskStore.pictures}
 
-{apiDecl IdeilGui.MaskStore.Store.lruOf}
-
 {apiDecl IdeilGui.MaskStore.Store.lru?}
 
 {apiDecl IdeilGui.MaskStore.Store.drop}

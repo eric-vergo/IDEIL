@@ -14,7 +14,7 @@ The GUI's stored layers lowered to the primitives that the C side draws (`IdeilG
 stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.withStore`), then
 `Store.frame` at a 2x geometry. The checks:
 
-* snapping: ties away from zero, a rule at least one device pixel thick, the sample of the
+* snapping: ties up at every position, a rule at least one device pixel thick, the sample of the
   sub-point ops (`IdeilGui.subPointSample`) on its device pixels;
 * clip balance: the frames of real states and stored ops with stray clips and unclips;
 * the encoding: the bytes decode to the frame's primitives (`IdeilGui.decode`);
@@ -82,12 +82,13 @@ def frameOf (b : Backend) (r : IO.Ref Store) (prev : Option Screen) (scr : Scree
 
 /-- Checks of `snap` and of the snapped ops. -/
 def snapping (check : Check) : IO Unit := do
-  check "snap: the nearest integer, ties away from zero, negatives mirrored"
-    (snap 149 100 == 1 && snap 150 100 == 2 && snap (-150) 100 == -2 && snap (-149) 100 == -1 &&
-      snap 50 100 == 1 && snap (-50) 100 == -1 && snap 7 0 == 0)
+  check "snap: the nearest integer, a tie up at every position (so a whole-pixel move keeps it)"
+    (snap 149 100 == 1 && snap 150 100 == 2 && snap (-150) 100 == -1 && snap (-151) 100 == -2 &&
+      snap 50 100 == 1 && snap (-50) 100 == 0 && snap 7 0 == 0 &&
+      (List.range 400).all fun i => snap ((i : Int) - 200 + 300) 100 == snap ((i : Int) - 200) 100 + 3)
     s!"{snap 150 100} {snap (-150) 100} {snap 50 100}"
   check "snapH at 2x: hundredths of a point onto device pixels (900.5 pt = 1801 px, 0.25 = 1)"
-    (geom2x.snapH 90050 == 1801 && geom2x.snapH 25 == 1 && geom2x.snapH (-25) == -1 &&
+    (geom2x.snapH 90050 == 1801 && geom2x.snapH 25 == 1 && geom2x.snapH (-25) == 0 &&
       geom2x.snapH 24 == 0 && geom1x.snapH 90050 == 901)
     s!"{geom2x.snapH 90050} {geom2x.snapH 25} {geom1x.snapH 90050}"
   let ops ← stored subPointSample

@@ -29,6 +29,12 @@ shortTitle := "IdeilGui.CacheState"
 tag := "api-IdeilGui.CacheState-types"
 %%%
 
+{apiDecl IdeilGui.CacheState.Req}
+
+{apiDecl IdeilGui.CacheState.Mono}
+
+{apiDecl IdeilGui.CacheState.View}
+
 {apiDecl IdeilGui.CacheState.State}
 
 # Definitions
@@ -36,9 +42,23 @@ tag := "api-IdeilGui.CacheState-types"
 tag := "api-IdeilGui.CacheState-defs"
 %%%
 
+{apiDecl IdeilGui.CacheState.weightClass}
+
+{apiDecl IdeilGui.CacheState.Req.key}
+
+{apiDecl IdeilGui.CacheState.Req.pt}
+
+{apiDecl IdeilGui.CacheState.Req.tableKey}
+
+{apiDecl IdeilGui.CacheState.View.glyph}
+
+{apiDecl IdeilGui.CacheState.metricKey}
+
 {apiDecl IdeilGui.CacheState.wordAt}
 
 {apiDecl IdeilGui.CacheState.signed}
+
+{apiDecl IdeilGui.CacheState.View.bump}
 
 {apiDecl IdeilGui.CacheState.State.freeDropped}
 
@@ -46,6 +66,10 @@ tag := "api-IdeilGui.CacheState-defs"
 
 {apiDecl IdeilGui.CacheState.State.maskPut}
 
-{apiDecl IdeilGui.CacheState.State.glyph}
+{apiDecl IdeilGui.CacheState.rasterReq}
 
-{apiDecl IdeilGui.CacheState.State.noteDraws}
+{apiDecl IdeilGui.CacheState.State.glyphs}
+
+{apiDecl IdeilGui.CacheState.State.clearAtlas}
+
+{apiDecl IdeilGui.CacheState.State.touch}

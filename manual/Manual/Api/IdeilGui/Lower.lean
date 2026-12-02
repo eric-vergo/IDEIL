@@ -43,6 +43,10 @@ tag := "api-IdeilGui.Lower-types"
 
 {apiDecl IdeilGui.Lower.ChromeAcc}
 
+{apiDecl IdeilGui.Lower.ImgOp}
+
+{apiDecl IdeilGui.Lower.Needs}
+
 {apiDecl IdeilGui.Lower.Parts}
 
 {apiDecl IdeilGui.Lower.Memo}
@@ -61,10 +65,6 @@ tag := "api-IdeilGui.Lower-defs"
 {apiDecl IdeilGui.Lower.clamp32}
 
 {apiDecl IdeilGui.Lower.word}
-
-{apiDecl IdeilGui.Lower.fi}
-
-{apiDecl IdeilGui.Lower.fn}
 
 {apiDecl IdeilGui.Lower.cstr}
 
@@ -88,6 +88,10 @@ tag := "api-IdeilGui.Lower-defs"
 
 {apiDecl IdeilGui.Lower.blitAt}
 
+{apiDecl IdeilGui.Lower.glyphFid}
+
+{apiDecl IdeilGui.Lower.glyphReq}
+
 {apiDecl IdeilGui.Lower.drawOp}
 
 {apiDecl IdeilGui.Lower.Seg.add}
@@ -106,6 +110,18 @@ tag := "api-IdeilGui.Lower-defs"
 
 {apiDecl IdeilGui.Lower.lowerCursor}
 
+{apiDecl IdeilGui.Lower.gridPrims}
+
+{apiDecl IdeilGui.Lower.imagePrims}
+
+{apiDecl IdeilGui.Lower.lowerImages}
+
+{apiDecl IdeilGui.Lower.Needs.isEmpty}
+
+{apiDecl IdeilGui.Lower.chromeNeeds}
+
+{apiDecl IdeilGui.Lower.uses}
+
 {apiDecl IdeilGui.Lower.Parts.prims}
 
 {apiDecl IdeilGui.Lower.parts}
@@ -119,6 +135,14 @@ tag := "api-IdeilGui.Lower-defs"
 {apiDecl IdeilGui.Lower.Store.decoClear}
 
 {apiDecl IdeilGui.Lower.Store.deco}
+
+{apiDecl IdeilGui.Lower.Store.parts}
+
+{apiDecl IdeilGui.Lower.Store.setImages}
+
+{apiDecl IdeilGui.Lower.Store.needs}
+
+{apiDecl IdeilGui.Lower.Store.drawn}
 
 {apiDecl IdeilGui.Lower.Store.begin}
 

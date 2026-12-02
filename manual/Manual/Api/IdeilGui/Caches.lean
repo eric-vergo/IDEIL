@@ -29,11 +29,15 @@ shortTitle := "IdeilGui.Caches"
 tag := "api-IdeilGui.Caches-defs"
 %%%
 
-{apiDecl IdeilGui.Caches.rlCacheServe}
-
 {apiDecl IdeilGui.Caches.rlTexRun}
 
-{apiDecl IdeilGui.Caches.rlTexDrawn}
+{apiDecl IdeilGui.Caches.rlGlyphRaster}
+
+{apiDecl IdeilGui.Caches.rlTextMetrics}
+
+{apiDecl IdeilGui.Caches.rlMonoMetrics}
+
+{apiDecl IdeilGui.Caches.rlDpi}
 
 {apiDecl IdeilGui.Caches.rlImageDecode}
 
@@ -41,11 +45,35 @@ tag := "api-IdeilGui.Caches-defs"
 
 {apiDecl IdeilGui.Caches.state}
 
-{apiDecl IdeilGui.Caches.noteDraws}
+{apiDecl IdeilGui.Caches.run}
 
-{apiDecl IdeilGui.Caches.answer}
+{apiDecl IdeilGui.Caches.ensureGlyphs}
 
-{apiDecl IdeilGui.Caches.serve}
+{apiDecl IdeilGui.Caches.ensureMetrics}
+
+{apiDecl IdeilGui.Caches.ensurePictures}
+
+{apiDecl IdeilGui.Caches.ensure}
+
+{apiDecl IdeilGui.Caches.refreshMono}
+
+{apiDecl IdeilGui.Caches.setIcons}
+
+{apiDecl IdeilGui.Caches.clearAtlas}
+
+{apiDecl IdeilGui.Caches.touchDrawn}
+
+{apiDecl IdeilGui.Caches.ensureLoop}
+
+{apiDecl IdeilGui.Caches.runBytes}
+
+{apiDecl IdeilGui.Caches.warm}
+
+{apiDecl IdeilGui.Caches.uiMeasure}
+
+{apiDecl IdeilGui.Caches.uiAdvances}
+
+{apiDecl IdeilGui.Caches.glyphAdvance}
 
 {apiDecl IdeilGui.Caches.memPut}
 
@@ -56,3 +84,5 @@ tag := "api-IdeilGui.Caches-defs"
 {apiDecl IdeilGui.Caches.pictureHas}
 
 {apiDecl IdeilGui.Caches.picturePutBytes}
+
+{apiDecl IdeilGui.Caches.pictureFilter}

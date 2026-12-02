@@ -11,8 +11,8 @@ import IdeilProofs.Gui.Prim
 These are properties of `IdeilGui.Lower`, which lowers the stored layers of a frame (the chrome,
 the canvas tiles, the cell decorations, the cursor) to the primitives that the C side draws.
 
-`snap` puts a coordinate on its device pixel: the nearest integer to `v / d`, with a tie away from
-zero. It is monotone, so the order of two coordinates stays after snapping, and an edge never
+`snap` puts a coordinate on its device pixel: the nearest integer to `v / d`, with a tie up.
+It is monotone, so the order of two coordinates stays after snapping, and an edge never
 passes the edge after it. A value that is already on the grid stays where it is. `Geom.snapH`,
 which the lowering calls for a coordinate in hundredths of a point, is monotone too.
 
@@ -35,6 +35,7 @@ of primitives. They do not say what the C side's stack of eight clips draws.
 
 * `IdeilProofs.Gui.Lower.snap_mono`: snapping is monotone.
 * `IdeilProofs.Gui.Lower.snap_mul`: a multiple of the divisor snaps to its quotient.
+* `IdeilProofs.Gui.Lower.snap_add`: a move by whole pixels moves the snapped coordinate by as many.
 * `IdeilProofs.Gui.Lower.snapH_mono`: the device pixel of a coordinate is monotone in it.
 * `IdeilProofs.Gui.Lower.lowerChrome_balanced`: both parts of the lowered chrome are balanced.
 * `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame are balanced.
@@ -59,31 +60,24 @@ theorem snap_mono {a b : Int} (d : Nat) (h : a ≤ b) : snap a d ≤ snap b d :=
   unfold snap
   rcases Nat.eq_zero_or_pos d with rfl | hd
   · simp
-  have c : (0 : Int) < 2 * d := by omega
-  by_cases ha : 0 ≤ a <;> by_cases hb : 0 ≤ b <;> simp only [ha, hb, ite_true, ite_false]
-  · exact Int.ediv_le_ediv c (by omega)
-  · omega
-  · have h1 : 0 ≤ (2 * -a + d) / (2 * (d : Int)) := Int.ediv_nonneg (by omega) (by omega)
-    have h2 : 0 ≤ (2 * b + d) / (2 * (d : Int)) := Int.ediv_nonneg (by omega) (by omega)
-    omega
-  · exact Int.neg_le_neg (Int.ediv_le_ediv c (by omega))
+  · exact Int.ediv_le_ediv (by omega) (by omega)
+
+/-- For `0 < d`, `snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped
+coordinate by the same number of pixels, at every position. -/
+theorem snap_add (v n : Int) {d : Nat} (hd : 0 < d) : snap (v + n * d) d = snap v d + n := by
+  unfold snap
+  have c : (2 * (d : Int)) ≠ 0 := by omega
+  rw [show 2 * (v + n * d) + (d : Int) = 2 * v + d + n * (2 * d) by grind,
+    Int.add_mul_ediv_right _ _ c]
 
 /-- For `0 < d`, `snap (n * d) d = n`: a value on the grid of `d` stays where it is. -/
 theorem snap_mul (n : Int) {d : Nat} (hd : 0 < d) : snap (n * d) d = n := by
-  unfold snap
-  have c : (2 * (d : Int)) ≠ 0 := by omega
-  have z : (d : Int) / (2 * d) = 0 := Int.ediv_eq_zero_of_lt (by omega) (by omega)
-  by_cases hn : 0 ≤ n
-  · have : 0 ≤ n * d := Int.mul_nonneg hn (by omega)
-    simp only [this, ite_true]
-    rw [show 2 * (n * d) + (d : Int) = d + n * (2 * d) by grind, Int.add_mul_ediv_right _ _ c, z]
-    simp
-  · have : ¬ 0 ≤ n * d := by
-      intro h'; exact hn (Int.nonneg_of_mul_nonneg_left h' (by omega))
-    simp only [this, ite_false]
-    rw [show 2 * -(n * d) + (d : Int) = d + (-n) * (2 * d) by grind,
-      Int.add_mul_ediv_right _ _ c, z]
-    simp
+  have z : snap 0 d = 0 := by
+    unfold snap
+    exact Int.ediv_eq_zero_of_lt (by omega) (by omega)
+  have := snap_add 0 n hd
+  rw [Int.zero_add, z, Int.zero_add] at this
+  exact this
 
 /-- The hypothesis of `snap_mul` can be met: `snap (-3 * 2) 2 = -3`. -/
 example : snap (-3 * 2) 2 = -3 := snap_mul (-3) (by decide)

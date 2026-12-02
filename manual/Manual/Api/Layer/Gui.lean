@@ -13,6 +13,7 @@ import Manual.Api.IdeilGui.FrameTrace
 import Manual.Api.IdeilGui.Keys
 import Manual.Api.IdeilGui.Loop
 import Manual.Api.IdeilGui.Lower
+import Manual.Api.IdeilGui.LowerText
 import Manual.Api.IdeilGui.MaskStore
 import Manual.Api.IdeilGui.Menu
 import Manual.Api.IdeilGui.Mouse
@@ -51,6 +52,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.Keys"}[`IdeilGui.Keys`] — Native key events as editor events
 * {ref "api-IdeilGui.Loop"}[`IdeilGui.Loop`] — The GUI frame loop
 * {ref "api-IdeilGui.Lower"}[`IdeilGui.Lower`] — The frame lowered to primitives
+* {ref "api-IdeilGui.LowerText"}[`IdeilGui.LowerText`] — Glyphs as quads
 * {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The texture stores
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
@@ -83,6 +85,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 {include 1 Manual.Api.IdeilGui.Loop}
 
 {include 1 Manual.Api.IdeilGui.Lower}
+
+{include 1 Manual.Api.IdeilGui.LowerText}
 
 {include 1 Manual.Api.IdeilGui.MaskStore}
 

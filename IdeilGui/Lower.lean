@@ -11,16 +11,18 @@ import Ideil.UI.Draw.Frame
 # The frame lowered to primitives
 
 The raylib backend keeps the stored layers of a frame here (`Store`): the chrome ops, the cell
-decorations, the canvas tiles and the cursor. At the end of each frame, `Store.frame` lowers them
-to the primitives of `IdeilGui.Prim` and gives their bytes (`IdeilGui.encode`). The C side draws
-the bytes in one pass (`c/ideil_gui_pxplay.c`).
+decorations, the canvas tiles, the pictures of the image tabs and the cursor. At the end of each
+frame, `Store.frame` lowers them to the primitives of `IdeilGui.Prim` and gives their bytes
+(`IdeilGui.encode`). A glyph, UI text, a Codicon, a mask and a picture become quads of their
+textures, from the view of the caches (`IdeilGui.CacheState.View`); `chromeNeeds` gives what the
+view must hold first. The C side draws the bytes in one pass (`c/ideil_gui_pxplay.c`).
 
 The parts of a frame, in their order of draw:
 
 * the chrome ops before the tiles' marker (`ChromeOp.tiles`), if there are some;
 * the canvas, tile by tile (`lowerTiles`), or whole at the origin;
 * the cell decorations (`lowerDecos`);
-* the image tabs (`Prim.images`, the C side's store);
+* the pictures of the image tabs (`lowerImages`);
 * the chrome ops after the marker, or all of them when there is no marker;
 * the cursor (`lowerCursor`).
 
@@ -29,7 +31,7 @@ that finds no clip of the part is dropped. A part that ends with clips pushed po
 
 ## Device pixels
 
-`snap` gives the nearest whole device pixel of a coordinate, with a tie away from zero. It is
+`snap` gives the nearest whole device pixel of a coordinate, with a tie up. It is
 exact: a coordinate is an integer number of hundredths of a point, and the device pixels per
 point are the ratio of the canvas width to the window width (`Geom.num`, `Geom.den`). These
 coordinates are snapped: the edges of a rule, the origin of a glyph, the top-left of a canvas
@@ -38,15 +40,18 @@ the same order, so that the pixels stay the same.
 
 ## Cache
 
-`Store.frame` lowers the chrome, the decorations and the tiles again only when they changed after
-the last frame (`Memo`), as `IdeilGui.plan` sends them only when they change. The cursor is
+`Store.frame` lowers the chrome, the decorations, the tiles and the image tabs again only when they
+changed after the last frame (`Memo`), as `IdeilGui.plan` sends them only when they change, or (for
+the chrome and the image tabs) when the generation of the caches' view changed. The cursor is
 lowered each frame.
 
 ## Main definitions
 
 * `snap`, `Geom`: device pixels.
 * `PxOp`, `DecoOp`: the stored ops, as the backend gets them.
-* `lowerChrome`, `lowerDecos`, `lowerTiles`, `lowerCursor`: the parts as primitives.
+* `lowerChrome`, `lowerDecos`, `lowerTiles`, `lowerImages`, `lowerCursor`: the parts as
+  primitives.
+* `chromeNeeds`, `uses`: what the chrome needs of the caches, and the masks and pictures it draws.
 * `Store`, `Store.frame`, `Parts.prims`: the frame's state, its bytes and its primitives.
 * `withStore`: a backend whose chrome, tiles and cursor go into a `Store`.
 -/
@@ -55,10 +60,10 @@ namespace IdeilGui.Lower
 
 /-! ### Numbers -/
 
-/-- The nearest integer to `v / d`, a tie away from zero; 0 when `d = 0`. This is how a coordinate
-goes onto its device pixel (C's `roundf`, in exact arithmetic). -/
-def snap (v : Int) (d : Nat) : Int :=
-  if 0 ≤ v then (2 * v + d) / (2 * d) else -((2 * -v + d) / (2 * d))
+/-- The nearest integer to `v / d`, a tie up (toward the larger integer); 0 when `d = 0`. This is
+how a coordinate goes onto its device pixel, in exact arithmetic. A tie goes the same way at every
+position, so a whole number of pixels moved moves each edge by that number (`snap_add`). -/
+def snap (v : Int) (d : Nat) : Int := (2 * v + d) / (2 * d)
 
 /-- The low 32 bits of `n` as a signed number (C's conversion of the word to `int32_t`). -/
 def i32 (n : Nat) : Int :=
