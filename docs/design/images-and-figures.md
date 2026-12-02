@@ -20,7 +20,7 @@ Where the parts live:
 - The manual's figures: `manual/Manual/Figures/` (`Pic.lean`, `Data.lean`, `Arch.lean`, `Shots.lean`,
   `Proofs.lean`, `Legend.lean`, `Style.lean`) and the chapter `manual/Manual/ProvedPictures.lean`.
 
-PILean is pinned in `lakefile.lean` (`require pilean … @ "e2e6f177…"`) and, for the manual's Verso adapter, at the
+PILean is pinned in `lakefile.lean` (`require pilean … @ "a6434d60…"`) and, for the manual's Verso adapter, at the
 same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
 only)". What a PILean figure's theorem does and does not establish is set out in
 `docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
