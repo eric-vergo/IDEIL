@@ -22,7 +22,8 @@ shortTitle := "IdeilGui.Lower"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
-*Proved properties:*
+*Proved properties:* {ref "proved-IdeilProofs.Gui.Caches"}[The generation of the caches' view]:
+`valid_of_change`;
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
 `chromeClear_valid`, `decoClear_valid`, `deco_valid`, `drawn_valid`, `frame_balanced`,
 `frame_bytes`, `frame_valid`, `lowerChrome_balanced`, `parts_balanced`, `push_valid`,
@@ -122,6 +123,8 @@ tag := "api-IdeilGui.Lower-defs"
 {apiDecl IdeilGui.Lower.Needs.isEmpty}
 
 {apiDecl IdeilGui.Lower.chromeNeeds}
+
+{apiDecl IdeilGui.Lower.Needs.supply}
 
 {apiDecl IdeilGui.Lower.uses}
 

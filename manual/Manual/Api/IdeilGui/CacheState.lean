@@ -22,7 +22,10 @@ shortTitle := "IdeilGui.CacheState"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
-*Proved properties:*
+*Proved properties:* {ref "proved-IdeilProofs.Gui.Caches"}[The generation of the caches' view]:
+`clearAtlas_view`, `freeDropped_view`, `glyphs_view`, `maskHas_view`, `maskNoBytes_view`,
+`maskPut_view`, `metricsPut_view`, `pictureHas_view`, `picturePut_view`, `setIcons_view`,
+`setMono_view`, `touch_view`, `valid_of_change`;
 {ref "proved-IdeilProofs.Gui.Lower"}[Device pixels and the clips of a lowered frame]:
 `valid_of_gen_lt`, `valid_of_layers`
 
@@ -72,8 +75,22 @@ tag := "api-IdeilGui.CacheState-defs"
 
 {apiDecl IdeilGui.CacheState.rasterReq}
 
+{apiDecl IdeilGui.CacheState.addRasters}
+
 {apiDecl IdeilGui.CacheState.State.glyphs}
 
 {apiDecl IdeilGui.CacheState.State.clearAtlas}
+
+{apiDecl IdeilGui.CacheState.State.metricsPut}
+
+{apiDecl IdeilGui.CacheState.State.setMono}
+
+{apiDecl IdeilGui.CacheState.State.setIcons}
+
+{apiDecl IdeilGui.CacheState.State.maskNoBytes}
+
+{apiDecl IdeilGui.CacheState.State.maskHas}
+
+{apiDecl IdeilGui.CacheState.State.pictureHas}
 
 {apiDecl IdeilGui.CacheState.State.touch}
