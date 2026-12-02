@@ -632,8 +632,8 @@ def theoremsNotRun : Array (String × String) := #[
     part its key names), which no program needs to compute; the store operations it is about are \
     what the raylib backend runs"),
   ("IdeilProofs.Gui.Lower.frame_bytes",
-    "Store.frame is what the raylib backend sends each frame; Store.parts and Parts.prims state the \
-    frame it must equal (the parts lowered from the current layers), and Valid is the stated \
+    "Store.frame is what the raylib backend sends each frame; Store.parts and Parts.prims state \
+    the frame it must equal (the parts lowered from the current layers), and Valid is the stated \
     invariant of the caches it holds"),
   ("IdeilProofs.Gui.Lower.frame_balanced",
     "Store.frame is what the raylib backend sends; balanced is the stated property and Valid the \
