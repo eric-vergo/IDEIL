@@ -39,9 +39,10 @@ A desktop app and a terminal editor for Lean 4 projects, built from one Lean cod
 ({menu}[Help ▸ Documentation]), these links open the books that come with IDEiL. More Lean
 books and games are in {menu}[Help ▸ Library].
 
-IDEiL is an editor for Lean 4. Almost all of its code is written in Lean: the text buffer, the
-lexers, the terminal renderer, the Lean engines, the project services, the user interface and the
-drawing of the app. A small set of C and Objective-C files connect it to the operating system.
+IDEiL is an editor for Lean 4. Almost all of its code is written in Lean. This includes the text
+buffer, the lexers, the terminal renderer, the Lean engines and the project services. It also
+includes the user interface and the drawing of the app. A small set of C and Objective-C files
+connect it to the operating system.
 It edits Lean files with live elaboration, goals in the infoview, hovers, completion, go to
 definition and code actions. It builds Verso blueprints and shows them next to the code. It runs
 as a native app on macOS 26 or later on Apple silicon, and as a terminal editor.
