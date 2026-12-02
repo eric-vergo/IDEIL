@@ -481,7 +481,6 @@ fi
 echo "== output manifest (scripts/build-manifest.py outputs)"
 python3 -I scripts/build-manifest.py outputs "$app" "$app/Contents/Resources/BUILD-OUTPUTS.json" --extra "ideil=$out/ideil"
 echo "== codesign ($sign)"
-if [ -n "$dylib" ]; then codesign --force --sign "$sign" "$fw/$base"; fi
 codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
