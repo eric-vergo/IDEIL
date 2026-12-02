@@ -25,10 +25,12 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
 3. The candidate window's rectangle: on the caret's row, from the selected part to the caret, one
    line high; the caret's cell without a composition.
 4. The reducer keeps the event, and the script step `compose` makes it.
-5. A replacement (macOS press-and-hold: `e` held, `é` chosen): the erase message decodes to
-   Backspace keys before the text, a taken key's word is withdrawn when the view's words follow it,
-   and the editor shows `é`, not `eé`. The text before the caret that the view gets for the input
-   method's questions. The candidate window at the terminal's cursor.
+5. A replacement (macOS press-and-hold: `e` held, `é` chosen): the erase message decodes to the
+   replacement before the text, a taken key's word is withdrawn when the view's words follow it,
+   the editor shows `é`, not `eé`, and one undo step takes the replacement back (a typed Backspace
+   and typed text stay two). A composition over the text before the caret is shown in its place,
+   and the text stays when the composition ends without a commit. The text before the caret that
+   the view gets for the input method's questions. The candidate window at the terminal's cursor.
 -/
 
 namespace InlineCompose
@@ -80,6 +82,11 @@ def decoder (check : Check) : IO Unit := do
   check "compose: the header has bit 31, and no key or character word has it"
     (Compose.markWord 5 == 0x80000005 && Compose.takenWord &&& Compose.msgBit != 0 &&
       Keys.charBit &&& Compose.msgBit == 0) ""
+  check "compose: the header counts the code points before the caret that it takes the place of"
+    (Compose.decode #[Compose.markWord 1 2, 0x65, 1, 0] ==
+        #[.compose { text := "e", start := 1, replaces := 2 }] &&
+      Compose.markWord 1 2 == 0x80020001 &&
+      Compose.markWord 0xFFFF 0x1FFF &&& (Compose.eraseBit ||| Keys.charBit) == 0) ""
 
 /-- The state of the tests: one document `def a := 1` / `def b := 2` in the pixel chrome, the
 caret at 1:1, with the composition `c`. -/
@@ -134,6 +141,23 @@ def frames (check : Check) : IO Unit := do
   check "compose: a wide glyph of the line moved past the edge is a blank"
     (rowText wide2 0 == "aXbcdef ij" && !((wide2.cells.getD 0 #[]).getD 7 {}).cont)
     s!"{rowText wide2 0}"
+  let over := Composition.splice small 0 4 8 { text := "X", start := 1 } .default (cut := 2)
+  check "compose: a composition over the cells before the caret takes their place"
+    (rowText over 0 == "abXefgh ij" && over.cursor == some (0, 3)) s!"{rowText over 0}"
+  -- marked text over the `e` before the caret (press-and-hold, a reconversion): shown in its
+  -- place, the document unchanged; the empty composition shows the `e` again
+  let se := (Compose.decode #[charWord 'e']).foldl (fun s e => (s.update e).1) s0
+  let sm := { se with composition := { text := "é", start := 1, replaces := 1 } }
+  let fm := Composition.apply sm l (render sm sm.cols sm.rows)
+  check "compose: marked text over the text before the caret is shown in its place"
+    (((rowText fm row).drop col).toString.startsWith "édef a := 1" &&
+      fm.cursor == some (row, col + 1) && sm.cur.buf.lines[0]? == some "edef a := 1")
+    s!"{rowText fm row} {fm.cursor}"
+  let (sc, _) := sm.update (.compose {})
+  let fc := Composition.apply sc l (render sc sc.cols sc.rows)
+  check "compose: a composition over text that ends without a commit leaves the text"
+    (sc.cur.buf.lines[0]? == some "edef a := 1" &&
+      ((rowText fc row).drop col).toString.startsWith "edef a := 1") s!"{rowText fc row}"
   -- the candidate window: on the caret's row, from the selected part to the caret
   let f := Draw.frame s
   let g := s.pxGeom.get!
@@ -166,24 +190,38 @@ def events (check : Check) : IO Unit := do
 
 /-- Checks of the erase message and the text before the caret. -/
 def replace (check : Check) : IO Unit := do
-  check "compose: an erase word decodes to Backspace keys before the text"
+  check "compose: an erase word decodes to the replacement before the text"
     (Compose.decode #[Compose.eraseWord 1, charWord 'é'] ==
-      #[.key .backspace {}, .key (.char 'é') {}]) ""
+      #[.replace 1, .key (.char 'é') {}]) ""
+  check "compose: erase words among key words keep their places"
+    (Compose.decode #[charWord 'a', Compose.eraseWord 2, charWord 'b', 259] ==
+      #[.key (.char 'a') {}, .replace 2, .key (.char 'b') {}, .key .backspace {}]) ""
   check "compose: the erase word has bits 31 and 29; no composition header has bit 29"
     (Compose.eraseWord 2 == 0xA0000002 && Compose.markWord 0xFFFF &&& Compose.eraseBit == 0) ""
   -- a key that the input method took while it replaced text: the withdrawal follows the key word
-  -- directly (the view holds the input method's words until it knows), so the Backspace keys of
-  -- the erase message stay
+  -- directly (the view holds the input method's words until it knows), so the replacement stays
   check "compose: a taken key's withdrawal before the input method's words removes only the key"
     (Compose.decode (#[50, Compose.takenWord] ++ markWords "" 0 0 ++
         #[Compose.eraseWord 1, charWord 'é']) ==
-      #[.key .backspace {}, .key (.char 'é') {}, .compose {}]) ""
+      #[.replace 1, .key (.char 'é') {}, .compose {}]) ""
   let s0 := withComposition {}
   let typed :=
     (Compose.decode #[charWord 'e']) ++ Compose.decode #[Compose.eraseWord 1, charWord 'é']
   let s1 := typed.foldl (fun s e => (s.update e).1) s0
   check "compose: press-and-hold leaves é, not eé"
     (s1.cur.buf.lines[0]? == some "édef a := 1") s!"{s1.cur.buf.lines[0]?}"
+  -- the replacement is one undo step: the first undo gives back `e`, the second the line
+  let undo (s : State) : State := (s.update (.key (.ctrl 'z') {})).1
+  check "compose: one undo step takes the replacement back, the next the typed letter"
+    ((undo s1).cur.buf.lines[0]? == some "edef a := 1" &&
+      (undo (undo s1)).cur.buf.lines[0]? == some "def a := 1")
+    s!"{(undo s1).cur.buf.lines[0]?} {(undo (undo s1)).cur.buf.lines[0]?}"
+  -- typed text after a typed Backspace stays its own step, as without an input method
+  let sb := #[Event.key (.char 'a') {}, .key (.char 'b') {}, .key .backspace {},
+      .key (.char 'c') {}] |>.foldl (fun s e => (s.update e).1) s0
+  check "compose: a typed Backspace, then typed text, are two undo steps"
+    ((undo sb).cur.buf.lines[0]? == some "adef a := 1" &&
+      (undo (undo sb)).cur.buf.lines[0]? == some "abdef a := 1") s!"{(undo sb).cur.buf.lines[0]?}"
   let l := layout s1
   check "compose: the text before the caret goes to the view"
     (Composition.before s1 l == "é") s!"{Composition.before s1 l}"

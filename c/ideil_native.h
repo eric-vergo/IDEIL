@@ -19,7 +19,7 @@
 void ideil_native_set_map(const uint8_t *bytes, size_t n);
 void ideil_native_note(double ts, int wheel, uint32_t mods);
 int ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
-int ideil_native_push(const uint32_t *w, size_t n);
+int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_t *w);
 uint32_t ideil_native_keymods(uint32_t mods);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
@@ -31,7 +31,7 @@ void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw); int i
 /* c/ideil_native_text.c: committed text, the erase message, the hold while a key is with the input method. */
 int ideil_native_put(const uint32_t *w, size_t n);
 void ideil_native_hold(void);
-void ideil_native_release(uint32_t first);
+void ideil_native_release(uint32_t first, int late);
 void ideil_native_erase(unsigned k);
 void ideil_native_text(const uint32_t *cps, size_t n, uint32_t mods, double ts);
 /* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
@@ -80,6 +80,7 @@ void ideil_native_interpret(NSView *v, NSEvent *e, int k);  /* c/ideil_native_ma
 NSString *ideil_native_marked(NSRange *sel);  /* c/ideil_native_mark.m: the marked text and its selection */
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_doc.m */
 unsigned ideil_native_replaced(NSRange r, NSString *s);
+void ideil_native_uncut(void);
 #endif
 #endif
 #endif

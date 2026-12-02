@@ -23,7 +23,11 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    states;
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; marked
    text gives the composition's message, and a key, a click, a key with Command and the focus going
-   commit it first (a commit keeps its text when Command is held); the
+   commit it first (a commit keeps its text when Command is held); text that the input method
+   commits for a key that comes back as a command goes in before the key; marked text over text
+   before the caret leaves it on Escape and erases it at the commit; a replacement range from the
+   second half of a surrogate pair takes the pair; the view's copy of the text before the caret
+   keeps 64 code points; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
@@ -50,6 +54,11 @@ open LeanTests.Support (Result count failIndented)
 object). The result is `false` when the line is not known, or when the window is not the hidden
 one. -/
 @[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
+
+/-- The document that the input method sees (`c/ideil_native_inject_ime.m`, a test object): its
+text, its selected range and its marked range, as `text|location,length|location,length` (no marked
+text: `-1,0`). -/
+@[extern "ideil_native_test_doc"] opaque doc : IO String
 
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
@@ -165,6 +174,44 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let (w, _) ← drive ["mark 0 0 x", "focus 0"]
   let _ ← drive ["focus 1"]
   ck "marked text: the focus going commits it" (same w committed) s!"{w}"
+  -- a dead key's accent, then Return: the input method commits the accent and sends insertNewline:
+  -- back (driven on the view: AppKit gives posted events no dead key's commit); the accent goes in
+  -- first, then the key acts
+  let (w, _) ← drive ["before", "mark 1 0 ´", "script ´", "key 36 0 0"]
+  ck "marked text: text committed for a key that comes back as a command goes in before it"
+    (same w #[0x80000001, 0xB4, 1, 0, 0x80000000, 0, 0, 0x400000B4, 257] &&
+      Compose.decode w == #[.key (.char '´') {}, .key .enter {}, .compose {}]) s!"{w}"
+  -- marked text in the place of text before the caret (a reconversion, press-and-hold): the text
+  -- stays until the commit, so Escape leaves it, and a commit erases it before its text
+  let (w, _) ← drive ["before abe", "markover 1 e"]
+  let d ← doc
+  ck "marked text over the text before the caret: no erase, the header counts it"
+    (same w #[0x80010001, 0x65, 1, 0] && d == "abe|3,0|2,1" &&
+      Compose.decode w == #[.compose { text := "e", start := 1, replaces := 1 }]) s!"{w} {d}"
+  let (w, _) ← drive ["key 53 0 0 \x1b"]
+  let d ← doc
+  ck "marked text over the text before the caret: Escape ends it, the text stays"
+    (same w #[256, Compose.takenWord, 0x80000000, 0, 0] && Compose.decode w == #[.compose {}] &&
+      d == "abe|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["markover 1 e", "commit -1 0 é"]
+  let d ← doc
+  ck "marked text over the text before the caret: the commit erases it, then the text"
+    (same w #[0x80010001, 0x65, 1, 0, 0x80000000, 0, 0, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}, .compose {}] && d == "abé|3,0|-1,0")
+    s!"{w} {d}"
+  -- a replacement range that starts on the second half of a surrogate pair takes the pair
+  let (w, _) ← drive ["before x😀", "commit 2 1 é"]
+  let d ← doc
+  ck "committed text: a range from the second half of a surrogate pair replaces the character"
+    (same w #[Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
+  -- without a new text from Lean, the view's copy keeps the last 64 code points of its commits
+  -- (65 code points in 254 bytes: an inject line takes at most 255)
+  let long := String.ofList ('b' :: 'c' :: List.replicate 63 '😀')
+  let (w, _) ← drive ["before", s!"commit -1 0 {long}"]
+  let d ← doc
+  ck "committed text: the copy of the text before the caret keeps its last 64 code points"
+    (w.size == 65 && d == s!"{String.ofList ('c' :: List.replicate 63 '😀')}|127,0|-1,0")
+    s!"{w.size} {d.length}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do

@@ -35,6 +35,8 @@ uint32_t ideil_native_keymods(uint32_t m) {
 }
 int ideil_native_push(const uint32_t *w, size_t n) {  /* n words into the ring, all (1) or none (0) */
   if (KN - (g_kt - g_kh) < n) return 0; for (size_t i = 0; i < n; i++) g_k[g_kt++ % KN] = w[i]; return 1; }
+int ideil_native_pop(uint32_t *w) {  /* the newest word out of the ring into w (0: none) */
+  if (g_kh == g_kt) return 0; *w = g_k[--g_kt % KN]; return 1; }
 /* A key press (a modifier's too) or repeat: its key number from the map (a repeat only for a key marked
  * so); 1 if its word is in the queue (0: no word, or the queue was full). */
 int ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {

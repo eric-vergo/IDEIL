@@ -13,12 +13,16 @@ calls this text the marked text. The GUI gets it as `Event.compose`, and the sta
 
 * in the line at the editor's caret, in the editor's foreground color, with the rest of the line
   moved to the right (the cells past the right edge of the text area are not shown);
+* over the code points before the caret that it takes the place of (`Composition.replaces`: the
+  letter that press-and-hold marks, the text that a reconversion marks), which stay in the document
+  until the commit;
 * with a thin underline under all of it and a thick underline under the part that the input method
   selected (the clause that it converts);
 * with the caret at the end of the selected part.
 
-The document does not change. The input method commits the text as typed text, or ends the
-composition with the empty text, and the line then shows the document again.
+The document does not change. The input method commits the text as typed text (after
+`Event.replace` for the code points that it takes the place of), or ends the composition with the
+empty text, and the line then shows the document again, with the replaced code points.
 
 `rect?` gives the place of the candidate window of the input method, in window points: at the
 editor's caret, at the caret of an input of the pixel chrome, or at the terminal's cursor. `before`
@@ -57,13 +61,17 @@ def spans (c : Composition) (room : Nat) : Nat × Nat × Nat :=
   let b := a + min c.len (cs.length - a)
   (min (width cs) room, min (width (cs.take a)) room, min (width (cs.take b)) room)
 
-/-- The row `row` of `scr` with the composition `c` at the cell `col`, in the color `fg`. The
-cells from `col` to `right` move to the right by the cells of the text. Those that then pass
-`right` are not shown, and a wide glyph cut in two at `right` becomes a blank. The text has the
-background of the caret's cell. A thin underline is under the text, a thick one under the selected
-part, and the caret is at the end of the selected part. -/
-def splice (scr : Screen) (row col right : Nat) (c : Composition) (fg : Color) : Screen :=
-  let room := right - min right col
+/-- The row `row` of `scr` with the composition `c` at the cell `col`, in the color `fg`, over the
+`cut` cells before it (cut to `col`): the composition starts at `col - cut`, and those cells are not
+shown. The cells from `col` to `right` follow the text. Those that then pass `right` are not shown,
+and a wide glyph cut in two at `right` becomes a blank; when the text is shorter than the cells it
+covers, blanks fill the row to `right` (or to its end). The text has the background of the caret's
+cell. A thin underline is under the text, a thick one under the selected part, and the caret is at
+the end of the selected part. -/
+def splice (scr : Screen) (row col right : Nat) (c : Composition) (fg : Color) (cut : Nat := 0) :
+    Screen :=
+  let at0 := col - min cut col
+  let room := right - min right at0
   let (n, a, b) := spans c room
   if n == 0 then scr else
   let old := scr.cells.getD row #[]
@@ -76,11 +84,25 @@ def splice (scr : Screen) (row col right : Nat) (c : Composition) (fg : Color) :
     | some last => if moved.size == room && !last.cont && charWidth last.ch == 2 then
         moved.pop.push { last with ch := ' ' } else moved
     | none => moved
-  let line := old.extract 0 col ++ moved ++ old.extract (col + moved.size) old.size
-  let thick := if b > a then #[Deco.hline row (col + a) (b - a) .bottom fg (thick := true)] else #[]
+  -- blanks to `right` (or to the row's end), so the cells after it stay where they are
+  let fill := min right old.size - (at0 + moved.size)
+  let moved := moved ++ Array.replicate fill { Cell.blank with style }
+  let line := old.extract 0 at0 ++ moved ++ old.extract (at0 + moved.size) old.size
+  let thick :=
+    if b > a then #[Deco.hline row (at0 + a) (b - a) .bottom fg (thick := true)] else #[]
   { scr with cells := scr.cells.set! row line,
-             decos := scr.decos ++ #[Deco.hline row col n .bottom fg] ++ thick,
-             cursor := some (row, col + b) }
+             decos := scr.decos ++ #[Deco.hline row at0 n .bottom fg] ++ thick,
+             cursor := some (row, at0 + b) }
+
+/-- The cells of the code points before the editor's caret that the composition of `s` takes the
+place of (`Composition.replaces`), as `width` counts them; 0 without such code points. The work is
+linear in their number (at most 2¹³; the view sends at most 64) and in the walk of `Text.window`,
+and only while a composition replaces text. -/
+def cutCells (s : State) : Nat :=
+  if s.composition.replaces == 0 then 0 else
+  let p := s.buf.cur
+  let n := min s.composition.replaces p.col
+  width (Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint).toList
 
 /-- The caret cell of the editor when the composition shows there: the editor has the focus, no
 overlay is open, no input of the pixel chrome has the caret, and the frame's caret is the editor's.
@@ -96,7 +118,9 @@ of the editor. Without a composition, or where it does not show (`caret?`), it i
 def apply (s : State) (l : Layout) (scr : Screen) : Screen :=
   if s.composition.text.isEmpty then scr else
   match caret? s l scr with
-  | some (row, col) => splice scr row col (l.text.x + l.text.w) s.composition s.theme.editor.fg
+  | some (row, col) =>
+    splice scr row col (l.text.x + l.text.w) s.composition s.theme.editor.fg
+      (min (cutCells s) (col - min col l.text.x))
   | none => scr
 
 /-- Where the candidate window of the input method goes, as `(x, y, w, h)` in window points, in a
@@ -125,8 +149,9 @@ def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat ×
   let shown : Option (Nat × Nat × Nat) := do
     if s.composition.text.isEmpty || s.focus != .editor || s.overlay.isSome then none
     let (row, col) ← editorCaret? s l
-    let sp := spans s.composition (right - min right col)
-    if scr.cursor != some (row, col + sp.2.2) then none
+    let at0 := col - min (cutCells s) (col - min col l.text.x)
+    let sp := spans s.composition (right - min right at0)
+    if scr.cursor != some (row, at0 + sp.2.2) then none
     return sp
   let some (n, a, b) := shown | return (x, y, max 1 (cw / 100), h)
   -- the caret point is at `b` cells; the rectangle starts at `a` (all of the text: at 0)

@@ -11,7 +11,8 @@
  * <len> <text>` (the marked text, UTF-8 to the end of the line, with code units
  * start..start+len selected), `markrep <n>` (n letters a, all selected), `commit <text>`, `unmark`,
  * `replace <k> <text>` (text committed over the k code units before the caret, as macOS press-and-hold
- * does: the range from the view's selectedRange); each, and `rect`, logs where the candidate window goes
+ * does: the range from the view's selectedRange), `markover <k> <text>` (marked text, its end selected, over
+ * the k code units before the caret, as a reconversion does); each, and `rect`, logs where the candidate window goes
  * (content points from the top-left), and `replace` the text it replaced. Nothing leaves the process.
  * Objective-C (ARC): AppKit windows have no C or Lean API. */
 #ifdef __APPLE__
@@ -58,6 +59,7 @@ int ideil_gui_inject_text(const char *line) {
   else if (sscanf(line, "commit %199[^\n]", t) == 1) k = 2;
   else if (!strncmp(line, "unmark", 6)) k = 3; else if (!strncmp(line, "rect", 4)) k = 4;
   else if (sscanf(line, "markrep %u", &n) == 1) k = 1; else if (sscanf(line, "replace %u %199[^\n]", &a, t) == 2) k = 5;
+  else if (sscanf(line, "markover %u %199[^\n]", &a, t) == 2) k = 6;
   else return 0;
   NSString *s = k == 1 && !t[0] ? [@"" stringByPaddingToLength:n withString:@"a" startingAtIndex:0] : @(t) ?: @"";
   ideil_gui_on_main(^{
@@ -68,6 +70,8 @@ int ideil_gui_inject_text(const char *line) {
     if (k == 5) { NSRange c = v.selectedRange, r = NSMakeRange(c.location - MIN(a, c.location), MIN(a, c.location));
       NSString *was = [v attributedSubstringForProposedRange:r actualRange:NULL].string;
       fprintf(stderr, "inject ime 5 replaced '%s'\n", was.UTF8String ?: ""); [v insertText:s replacementRange:r]; }
+    if (k == 6) { NSUInteger c = v.selectedRange.location, u = MIN(a, c);
+      [v setMarkedText:s selectedRange:NSMakeRange(s.length, 0) replacementRange:NSMakeRange(c - u, u)]; }
     NSRect r = [v firstRectForCharacterRange:NSMakeRange(0, 0) actualRange:NULL];
     r = [v convertRect:[m convertRectFromScreen:r] fromView:nil];
     fprintf(stderr, "inject ime %d rect %.0f %.0f %.0f %.0f marked %d\n", k, r.origin.x, r.origin.y, r.size.width,

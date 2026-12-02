@@ -452,6 +452,19 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
     if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
   if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
 
+/-- The `n` code points before the caret replaced by the text that the input method commits next
+(`Event.replace`): `n` Backspace keys go to the text box that has the caret, as typed ones do. In
+the editor, the deletes start a new undo step, and the typed text that follows joins it
+(`Undo.replacing`): one undo step gives back the text before the replacement. -/
+def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
+  let mut s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  let mut cmds : Array Cmd := #[]
+  for _ in [0:n] do
+    let (s', c) := s.keyEvent .backspace {}
+    s := s'
+    cmds := cmds ++ c
+  return (s.modifyDoc fun d => { d with undo := d.undo.replacing }, cmds)
+
 /-- The event reducer, without the work on the title (see `update`):
 
 * Keys go to `keyEvent` (Shift-Tab does nothing).
@@ -463,6 +476,8 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
 * Mouse events go through the handlers of the dialog, menu, quick pick, bar, split and panes.
 * App messages (the answers of the shell) go to their handlers.
 * `.compose` keeps the input method's composition, which the GUI shows at the caret.
+* `.replace` deletes the code points before the caret that the committed text replaces
+  (`replaceBefore`).
 * `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
@@ -474,6 +489,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .closeRequest => s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .compose c => ({ s with composition := c }, #[])
+  | .replace n => s.replaceBefore n
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
     -- engine answers, mouse-rest hover; the quick pick's typed-search delays

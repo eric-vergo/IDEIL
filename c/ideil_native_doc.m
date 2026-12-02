@@ -4,15 +4,20 @@
  * document; Lean sends, with the candidate window's rectangle, the caret line's text before the caret (at
  * most 64 code points; empty where the caret is not the editor's). The input method sees a document made
  * of that text, then the marked text (c/ideil_native_mark.m): the caret is at its end, the marked range
- * after it. A replacement range that starts in that text and reaches the caret becomes "erase k code points
- * before the caret" (press-and-hold: `e` held, then `é` chosen); one that ends before the caret is not
- * taken, and the text goes in at the caret. Committed text is added to the copy here until Lean sends the
- * next. When the rectangle or the text changes, the input method is told to ask again, so the candidate
- * window follows the frame Lean drew. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * after it. A replacement range that starts in that text and reaches the caret (a start on the second half
+ * of a surrogate pair moves to its first half) covers code points before the caret: committed text
+ * replaces them ("erase k code points before the caret", press-and-hold: `e` held, then `é` chosen);
+ * marked text takes their place until it is committed (then they are erased) or ends (then they stay):
+ * they stay in Lean's document, which shows the marked text over them. A range that ends before the caret
+ * is not taken, and the text goes in at the caret. Committed text is added to the copy here until Lean
+ * sends the next; the copy keeps its last 64 code points. When the rectangle or the text changes, the input
+ * method is told to ask again, so the candidate window follows the frame Lean drew. Main thread.
+ * Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 static NSString *g_before = @"";  /* the caret line's text before the caret (Lean's) */
+static NSUInteger g_cut;  /* its last UTF-16 units that the marked text takes the place of */
 static NSRect g_caret = {{0, 0}, {1, 16}};  /* Lean's caret rectangle in view points */
 /* The code points in the UTF-16 units a..b of t (b past the end: to the end). */
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
@@ -25,30 +30,38 @@ uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
 void ideil_native_set_caret(double x, double y, double w, double h, const char *before) {
   NSRect r = NSMakeRect(x, y, MAX(w, 1), MAX(h, 1)); NSString *b = @(before ?: "") ?: @"";
   if (NSEqualRects(r, g_caret) && [b isEqualToString:g_before]) return;
-  g_caret = r; g_before = b;
+  g_caret = r; g_before = b; g_cut = MIN(g_cut, b.length);
   [((__bridge NSWindow *)ideil_native_window()).contentView.inputContext invalidateCharacterCoordinates];
 }
-/* The code points before the caret that a replacement range r covers (0 when it does not reach the caret
- * from the text before it); the copy then has the text s (nil: none) in their place, or after it. */
+/* The code points before the caret that a replacement range r covers (none: the marked text's own). With
+ * committed text s, the copy has s in their place; with s nil (marked text), the copy keeps them. */
 unsigned ideil_native_replaced(NSRange r, NSString *s) {
-  NSUInteger n = g_before.length, a = r.location;
-  unsigned k = a < n && NSMaxRange(r) >= n ? ideil_native_cps(g_before, a, n) : 0;
-  g_before = [(k ? [g_before substringToIndex:a] : g_before) stringByAppendingString:s ?: @""];
-  return k;
+  NSUInteger n = g_before.length, b = n - g_cut, a = r.location;
+  int in = a < b && NSMaxRange(r) >= b;
+  if (in && a && CFStringIsSurrogateLowCharacter([g_before characterAtIndex:a])) a--;
+  NSUInteger cut = in ? n - a : g_cut; unsigned k = ideil_native_cps(g_before, n - cut, n);
+  if (!s) { g_cut = cut; return k; }
+  NSString *t = [[g_before substringToIndex:n - cut] stringByAppendingString:s]; NSUInteger i = t.length;
+  for (unsigned c = 0; c < 64 && i > 0; c++)  /* the copy keeps its last 64 code points */
+    i -= i > 1 && CFStringIsSurrogateLowCharacter([t characterAtIndex:i - 1]) ? 2 : 1;
+  g_before = [t substringFromIndex:i]; g_cut = 0; return k;
 }
+void ideil_native_uncut(void) { g_cut = 0; }  /* the marked text ended: it takes the place of nothing */
+static NSUInteger base(void) { return g_before.length - g_cut; }  /* where the marked text starts */
 @implementation IdeilView (Document)
 - (NSRange)markedRange {  /* the marked text, after the text before the caret */
   NSString *m = ideil_native_marked(NULL);
-  return m ? NSMakeRange(g_before.length, m.length) : NSMakeRange(NSNotFound, 0);
+  return m ? NSMakeRange(base(), m.length) : NSMakeRange(NSNotFound, 0);
 }
 - (NSRange)selectedRange {  /* the caret, or the marked text's selected part */
   NSRange s; NSString *m = ideil_native_marked(&s);
-  return m ? NSMakeRange(g_before.length + s.location, s.length) : NSMakeRange(g_before.length, 0);
+  return m ? NSMakeRange(base() + s.location, s.length) : NSMakeRange(g_before.length, 0);
 }
 - (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText { return @[]; }  /* no text attributes */
-/* The text of a range of the document: the text before the caret, then the marked text. */
+/* The text of a range of the document: the text before the caret (without what the marked text takes the
+ * place of), then the marked text. */
 - (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)r actualRange:(NSRangePointer)a {
-  NSString *d = [g_before stringByAppendingString:ideil_native_marked(NULL) ?: @""];
+  NSString *d = [[g_before substringToIndex:base()] stringByAppendingString:ideil_native_marked(NULL) ?: @""];
   NSRange k = NSIntersectionRange(r, NSMakeRange(0, d.length));
   if (r.location >= d.length || !k.length) return nil;
   if (a) *a = k;
@@ -62,7 +75,7 @@ unsigned ideil_native_replaced(NSRange r, NSString *s) {
 /* A screen point in the caret's rectangle is at the caret; no other point is known. */
 - (NSUInteger)characterIndexForPoint:(NSPoint)p {
   NSRect c = [self firstRectForCharacterRange:NSMakeRange(0, 0) actualRange:NULL];
-  return NSPointInRect(p, c) ? g_before.length : NSNotFound;
+  return NSPointInRect(p, c) ? base() : NSNotFound;
 }
 @end
 #endif

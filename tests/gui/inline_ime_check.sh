@@ -19,7 +19,9 @@
 #   7. Command-S while text is marked commits it, then saves it (the file has the text);
 #   8. press-and-hold (`e` typed, then `é` committed over the code unit before the caret, the range the
 #      view's own selectedRange gives): the line shows `é`, not `eé`, and the view knew the `e`;
-#   9. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000.
+#   9. marked text over the code unit before the caret (a reconversion of the `é`) shows in its place, the
+#      document unchanged; Escape ends it, and the line still has the `é`;
+#  10. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -74,6 +76,12 @@ expect line ~ zexy
 wait 800
 expect 8000 line ~ zéxy
 expect line !~ zeé
+expect 8000 composition = ê|1|0
+expect screen ~ zêxy
+expect line ~ zéxy
+expect 8000 composition = |0|0
+expect screen ~ zéxy
+expect line ~ zéxy
 expect 8000 composition ~ |0|4096
 expect 8000 composition = |0|0
 expect line ~ zé
@@ -102,7 +110,8 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_count 'expect ok: cursor = 1:1' 2; add 'mark 2 0 xy'; after_count 'probe imerect' 2; sleep 0.3; tap_below
   after_ok 'line ~ xy'; add 'mark 1 0 z'; after_ok 'composition = z|1|0'; add 'keych 1 73 cmd'
   after_ok 'line ~ zexy'; sleep 1.2; add 'replace 1 é'
-  after_ok 'line !~ zeé'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark ) &
+  after_ok 'line !~ zeé'; add 'markover 1 ê'; after_ok 'composition = ê|1|0'; add 'keych 53 1b'
+  after_ok 'screen ~ zéxy'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -125,7 +134,7 @@ print("ok" if t.startswith("zé" + "a" * 5000 + "xy") else "bad: " + t[:40])' \
   "$tmp/work/ok.lean" 2>&1)"
 if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = 1 ] && [ "$saved" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
-    "press-and-hold, 5000 code points; candidate rectangle $view at the caret $cur)"
+    "press-and-hold, a cancelled reconversion, 5000 code points; candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5
   echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view knew e: $knew;"\
     "file: $saved)"; exit 1; fi

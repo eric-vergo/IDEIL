@@ -15,7 +15,8 @@ of these:
   `Ideil.Term.InputEvent` has them);
 * the own events of the shells: a resize, the close button of the window, the clock tick, and the
   answer of an asynchronous job (`AppMsg`);
-* in the GUI, the text that an input method composes (`Composition`).
+* in the GUI, the text that an input method composes (`Composition`), and the replacement of the
+  text before the caret by the text that it commits.
 
 It is defined here, in the layer of the user interface, because `app` carries the message type of
 the user interface. The terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds
@@ -35,6 +36,11 @@ structure Composition where
   start : Nat := 0
   /-- The number of code points in the selected part. -/
   len : Nat := 0
+  /-- The number of code points before the caret that the composition takes the place of (macOS
+  press-and-hold marks the held letter, a reconversion marks committed text). They stay in the
+  document until the commit replaces them, and the GUI shows the composition over them; when the
+  composition ends without a commit, they show again. -/
+  replaces : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- One event for the reducer. -/
@@ -55,6 +61,9 @@ inductive Event where
   | app (m : Ideil.UI.AppMsg)
   /-- GUI only: the input method's composition is now `c`. The empty text ends it. -/
   | compose (c : Composition)
+  /-- GUI only: the text that the input method commits next replaces the `n` code points before the
+  caret (macOS press-and-hold: `e` held, then `é` chosen). -/
+  | replace (n : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- The event of the decoder as a reducer event (same constructor, same arguments). -/
