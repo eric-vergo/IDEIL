@@ -4,7 +4,7 @@
  * IdeilGui.Mouse decode. Key words: the key number from Lean's key map (IdeilGui.NativeKeys.encode, GLFW's
  * numbering; bit 15: the key repeats) and the modifier bits 24-27; text: each code point with bit 30, none
  * with Command, without control characters (below 32, 127-159) and AppKit's function-key code points
- * (U+F7xx). Mouse words: 3 per event, in the order edges, drags, wheels, moved; the pointer follows motion
+ * (U+F7xx); the input method's messages (bit 31, c/ideil_native_mark.m) go in whole. Mouse words: 3 per event, in the order edges, drags, wheels, moved; the pointer follows motion
  * events only.
  * Each event stamps its arrival (NSEvent.timestamp on the trace clock). Main thread. C: plain memory. */
 #ifdef __APPLE__
@@ -14,8 +14,7 @@
 #include "ideil_native.h"
 enum { KN = 65536, EN = 256, WN = 128 };  /* the rings: key words, button edges, scroll events */
 static uint32_t g_k[KN]; static unsigned g_kh = 0, g_kt = 0; static uint16_t g_map[128];
-typedef struct { uint32_t hdr; double x, y; } Edge;
-typedef struct { double x, y; } Scroll;
+typedef struct { uint32_t hdr; double x, y; } Edge; typedef struct { double x, y; } Scroll;
 static Edge g_e[EN]; static unsigned g_ne = 0; static Scroll g_w[WN]; static unsigned g_nw = 0;
 static double g_px, g_py, g_lx, g_ly; static uint32_t g_down, g_m; static int g_moved;  /* pointer, at last drain, buttons, mods */
 static uint64_t g_first; static unsigned g_n, g_nwh;  /* the first arrival, the events, the scroll events */
@@ -35,12 +34,13 @@ void ideil_native_note(double ts, int wheel, uint32_t mods) {
 static uint32_t keymods(uint32_t m) {
   return (m & 10 ? 1u << 24 : 0) | (m & 1 ? 1u << 25 : 0) | (m & 4 ? 1u << 26 : 0) | (m & 8 ? 1u << 27 : 0);
 }
-static void kpush(uint32_t v) { if (g_kt - g_kh < KN) g_k[g_kt++ % KN] = v; }  /* one word into the ring */
-/* A key press (a modifier's too) or repeat: its key number from the map; a repeat only for a key marked so. */
-void ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
-  ideil_native_note(ts, 0, m);
-  uint16_t e = mac < 128 ? g_map[mac] : 0;
-  if ((e & 0x7fff) && (!repeat || (e & 0x8000))) kpush((e & 0x7fffu) | keymods(m));
+int ideil_native_push(const uint32_t *w, size_t n) {  /* n words into the ring, all (1) or none (0) */
+  if (KN - (g_kt - g_kh) < n) return 0; for (size_t i = 0; i < n; i++) g_k[g_kt++ % KN] = w[i]; return 1; }
+static void kpush(uint32_t v) { ideil_native_push(&v, 1); }  /* one word into the ring */
+/* A key press (a modifier's too) or repeat: its key number from the map (a repeat only for a key marked so); 1 if queued. */
+int ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
+  ideil_native_note(ts, 0, m); uint16_t e = mac < 128 ? g_map[mac] : 0;
+  int k = (e & 0x7fff) && (!repeat || (e & 0x8000)); if (k) kpush((e & 0x7fffu) | keymods(m)); return k;
 }
 /* Committed text: each code point, but none with Command, controls, or AppKit's function-key range. */
 void ideil_native_text(const uint32_t *cp, size_t n, uint32_t m, double ts) {

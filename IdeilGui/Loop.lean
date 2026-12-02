@@ -711,6 +711,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let same := sameShown plan0 && sh.prev.any (sameScreen · scr)
   -- a mask not filled yet (a large one fills in the background) asks for another frame
   let later ← if same then pure false else frame b sh.prev scr
+  -- the input method's candidate window at the caret (or at the composition)
+  let ime := Composition.rect? sh.st h.l scr
+  if let some (x, y, w, hh) := ime then
+    if ime != sh.shownImeRect then b.setImeRect x y w hh
+  sh := { sh with shownImeRect := ime.orElse fun _ => sh.shownImeRect }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)
   -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
   if ← Probe.wanted then Probe.record sh.st scr

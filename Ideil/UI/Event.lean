@@ -14,7 +14,8 @@ of these:
 * the input that the decoder of the terminal or the GUI backend makes (keys, mouse, focus, as
   `Ideil.Term.InputEvent` has them);
 * the own events of the shells: a resize, the close button of the window, the clock tick, and the
-  answer of an asynchronous job (`AppMsg`).
+  answer of an asynchronous job (`AppMsg`);
+* in the GUI, the text that an input method composes (`Composition`).
 
 It is defined here, in the layer of the user interface, because `app` carries the message type of
 the user interface. The terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds
@@ -23,6 +24,18 @@ shells and the tests refer to it.
 -/
 
 namespace Ideil.Term
+
+/-- The text that an input method composes (macOS marked text), before the user commits it. The
+GUI shows it at the editor's caret, underlined (`Ideil.UI.Composition`). The empty text is no
+composition. -/
+structure Composition where
+  /-- The composed text. -/
+  text : String := ""
+  /-- The first code point of the part that the input method selected. -/
+  start : Nat := 0
+  /-- The number of code points in the selected part. -/
+  len : Nat := 0
+deriving Repr, BEq, Inhabited
 
 /-- One event for the reducer. -/
 inductive Event where
@@ -40,6 +53,8 @@ inductive Event where
   | tick (nowMs : Nat)
   /-- The answers of the asynchronous shell. -/
   | app (m : Ideil.UI.AppMsg)
+  /-- GUI only: the input method's composition is now `c`. The empty text ends it. -/
+  | compose (c : Composition)
 deriving Repr, BEq, Inhabited
 
 /-- The event of the decoder as a reducer event (same constructor, same arguments). -/

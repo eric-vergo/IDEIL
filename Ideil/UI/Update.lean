@@ -462,6 +462,7 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
   rest).
 * Mouse events go through the handlers of the dialog, menu, quick pick, bar, split and panes.
 * App messages (the answers of the shell) go to their handlers.
+* `.compose` keeps the input method's composition, which the GUI shows at the caret.
 * `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
@@ -472,6 +473,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- without: the quit key, after a dialog without an answer for it closed (`closeRequestDialog`)
   | .closeRequest => s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
+  | .compose c => ({ s with composition := c }, #[])
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
     -- engine answers, mouse-rest hover; the quick pick's typed-search delays

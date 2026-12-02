@@ -18,7 +18,8 @@
 /* c/ideil_native_queue.c: the key map, the events in, the words and the arrival stamps out. */
 void ideil_native_set_map(const uint8_t *bytes, size_t n);
 void ideil_native_note(double ts, int wheel, uint32_t mods);
-void ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
+int ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
+int ideil_native_push(const uint32_t *w, size_t n);
 void ideil_native_text(const uint32_t *cps, size_t n, uint32_t mods, double ts);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
@@ -40,18 +41,25 @@ void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));
 void ideil_native_resized(void);
 void ideil_native_keys_reset(void);  /* c/ideil_native_keys.m: no modifier key held (the focus went) */
+/* c/ideil_native_mark.m: the marked text ended, and the candidate window's rectangle (view points). */
+void ideil_native_mark_reset(void);
+void ideil_native_set_caret(double x, double y, double w, double h);
 void *ideil_native_view_new(double w, double h);
 /* c/ideil_native_image.m: an image file's bytes decoded to RGBA8 with straight alpha (malloc'd). */
 int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
-/* c/ideil_native_view.m: the view and AppKit's modifiers in those bits; c/ideil_native_keys.m: its keys. */
+/* c/ideil_native_view.m: the view and AppKit's modifiers in those bits; c/ideil_native_keys.m: its keys;
+ * c/ideil_native_mark.m: its text input. */
 @interface IdeilView : NSView
 - (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;  /* its size in device pixels */
 @end
-@interface IdeilView (Text) <NSTextInputClient>
+@interface IdeilView (Text)
+@end
+@interface IdeilView (Compose) <NSTextInputClient>
 @end
 uint32_t ideil_native_mods(NSEventModifierFlags f);
+void ideil_native_interpret(NSView *v, NSEvent *e, int k);  /* c/ideil_native_mark.m: a key to the input method */
 #endif
 #endif
 #endif

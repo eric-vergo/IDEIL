@@ -264,6 +264,7 @@ def backend (r : Rec) : Backend where
   chromeTilesMark := r.log.modify (·.push "ui tiles-here")
   setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
   drawCursorPt x y := r.log.modify (·.push s!"cursor-pt {x} {y}")
+  setImeRect x y w h := r.log.modify (·.push s!"ime-rect {x} {y} {w} {h}")
   -- A live frame ends with `live frame <w> <h>` (the window in points), not `end`.
   drawOnly := do
     let (w, h) ← r.pixRef.get

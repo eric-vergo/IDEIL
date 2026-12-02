@@ -562,7 +562,9 @@ c_objects leanInc
 c_objects objcLean
   | ideil_native_window_o "ideil_native_window.m"  -- the window, its delegate, the event poll
   | ideil_native_view_o "ideil_native_view.m"  -- the view: its layer, size, mouse and wheel
-  | ideil_native_keys_o "ideil_native_keys.m"  -- keys and committed text (NSTextInputClient)
+  | ideil_native_keys_o "ideil_native_keys.m"  -- keys and modifier keys
+  -- committed and marked text, the candidate window's place (NSTextInputClient)
+  | ideil_native_mark_o "ideil_native_mark.m"
   | ideil_native_lean_o "ideil_native_lean.m"  -- the calls from Lean
   | ideil_native_image_o "ideil_native_image.m"  -- images decoded by ImageIO
   -- a test hook: real NSEvents posted to the native window
@@ -572,11 +574,12 @@ c_objects objcLean
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
-/-- The native view's window, view, keys, queue and image decoder in one static archive, linked
+/-- The native view's window, view, keys, text input, queue and image decoder in one static archive, linked
 into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
-    ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_image_o.fetch]
+    ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_mark_o.fetch,
+    ← ideil_native_image_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
 /-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
@@ -664,7 +667,8 @@ lean_exe «ideil-native-test» where
   root := `LeanTests.NativeView
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
-    ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
+    ideil_native_mark_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o,
+    ideil_native_alone_o,
     ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
   moreLinkArgs := run_io nativeLinkArgs
 
