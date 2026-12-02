@@ -58,9 +58,7 @@ static void wait_until(uint64_t ns) {
   if (ns <= t) return;
   EV_SET(&ev, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_NSECONDS | NOTE_CRITICAL, (int64_t)(ns - t), NULL);
   if (kq >= 0 && kevent(kq, &ev, 1, NULL, 0, NULL) >= 0) {  /* a link's tick on the same kqueue: wait on */
-    while (kevent(kq, NULL, 0, &ev, 1, NULL) >= 0 && ev.filter != EVFILT_TIMER) {}
-    return;
-  }
+    while (kevent(kq, NULL, 0, &ev, 1, NULL) >= 0 && ev.filter != EVFILT_TIMER) {} return; }
   static mach_timebase_info_data_t tb; if (!tb.denom) mach_timebase_info(&tb);
   mach_wait_until(ns * tb.denom / tb.numer);
 }
