@@ -179,7 +179,8 @@ def replace (check : Check) : IO Unit := do
         #[Compose.eraseWord 1, charWord 'é']) ==
       #[.key .backspace {}, .key (.char 'é') {}, .compose {}]) ""
   let s0 := withComposition {}
-  let typed := (Compose.decode #[charWord 'e']) ++ Compose.decode #[Compose.eraseWord 1, charWord 'é']
+  let typed :=
+    (Compose.decode #[charWord 'e']) ++ Compose.decode #[Compose.eraseWord 1, charWord 'é']
   let s1 := typed.foldl (fun s e => (s.update e).1) s0
   check "compose: press-and-hold leaves é, not eé"
     (s1.cur.buf.lines[0]? == some "édef a := 1") s!"{s1.cur.buf.lines[0]?}"

@@ -607,8 +607,9 @@ Code is the reference for what the editor shows. The design note is
   terminal. The loop sends it and the text before the caret to the view when one of them changes
   ({name}`IdeilGui.Backend.setImeRect`). The view gives the rectangle to macOS
   (`firstRectForCharacterRange:actualRange:`). Lean sends the rectangle, and the view does not ask
-  for it. macOS asks on the main thread, and the GUI never calls from the main thread into the thread
-  of Lean. macOS asks immediately after a change of the marked text, before Lean draws the change.
+  for it. macOS asks on the main thread, and the GUI never calls from the main thread into the
+  thread of Lean. macOS asks immediately after a change of the marked text, before Lean draws the
+  change.
   Thus, the first answer is one frame old. When the next rectangle comes, the view tells macOS to
   ask again, and the candidate window moves.
 

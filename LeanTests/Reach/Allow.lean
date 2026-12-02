@@ -555,6 +555,9 @@ def specificationDefs : Array (String × String) := #[
   ("IdeilProofs.Gui.Mouse.header",
     "a mouse event's header word as the C layer packs it, as a formula: the decoder, which runs, \
     is proved to read it back"),
+  ("IdeilGui.Compose.eraseWord",
+    "the input method's erase message as the native view's text input packs it (bits 31 and 29 \
+    and a count), as a formula: the decoder, which runs, is proved to read it back"),
   ("IdeilProofs.Gui.Compose.markMsg",
     "an input method's composition message as the native view's text input packs it, as a \
     formula: the decoder, which runs, is proved to read it back"),
