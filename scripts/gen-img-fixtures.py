@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Writer of the image test fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}.
+"""Writer of the image test fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg,
+over-pixel-cap.png}.
 
     python3 scripts/gen-img-fixtures.py [out-dir]
 
 Standard library only. Every image is 2 x 3 pixels (width 2, height 3). a.png, a.gif and a.bmp carry
 six colours (red green / blue white / black yellow); the JPEGs are a minimal baseline JPEG (one grey
 8x8 block, DC only); b.jpg has a 4 KB APP1 (Exif) segment before the SOF, which Image.probe? has to
-walk over. The bytes are committed (LeanTests/ImageViewer.lean reads them); rerun only to change them. A
+walk over. over-pixel-cap.png is a valid 1-bit grey PNG of 8193 x 8193 pixels (8 KB), one more row and
+column than the decoders' cap of 2^26 pixels (IDEIL_R_MAX_PIXELS in c/ideil_r.h) allows: both decoders
+must refuse it (LeanTests/NativeView.lean). The bytes are committed (LeanTests/ImageViewer.lean reads them); rerun only to change them. A
 developer tool, never shipped in the app. Python because the encoders are a few lines of struct and
 zlib byte packing in the standard library, with no build step.
 """
@@ -28,6 +31,18 @@ def png():
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in PIX)
     ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9))
+            + chunk(b"IEND", b""))
+
+
+def png_over_cap():
+    """The bytes of an all-black 1-bit grey PNG of 8193 x 8193 pixels: more than 2^26."""
+    def chunk(t, d):
+        """One PNG chunk: length, type `t`, data `d` and the CRC of type and data."""
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    n = 8193
+    raw = (b"\x00" + b"\x00" * ((n + 7) // 8)) * n
+    ihdr = struct.pack(">IIBBBBB", n, n, 1, 0, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9))
             + chunk(b"IEND", b""))
 
@@ -100,14 +115,14 @@ SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3">'
 
 
 def main():
-    """Write all six fixtures into the directory given as the first argument (default
+    """Write all seven fixtures into the directory given as the first argument (default
     tests/fixtures/img) and print each path and size.
     """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "tests", "fixtures", "img")
     os.makedirs(out, exist_ok=True)
     files = {"a.png": png(), "a.gif": gif(), "a.bmp": bmp(), "a.jpg": jpeg(), "b.jpg": jpeg(4096),
-             "a.svg": SVG.encode()}
+             "a.svg": SVG.encode(), "over-pixel-cap.png": png_over_cap()}
     for name, data in files.items():
         with open(os.path.join(out, name), "wb") as f:
             f.write(data)

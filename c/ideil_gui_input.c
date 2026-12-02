@@ -9,11 +9,6 @@
 #include "ideil_gui.h"
 #include <raylib.h>
 void ideil_gui_stamp_take(void);  /* c/ideil_gui_trace.c: the drained input's arrival goes to this frame */
-lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {  /* one event's 3 words */
-  a = lean_array_push(a, lean_box_uint32(hdr));
-  a = lean_array_push(a, lean_box_uint32(x));
-  return lean_array_push(a, lean_box_uint32(y));
-}
 /* Events since the last frame, 3 words each as in IdeilGui.Mouse: hdr (bits 0-2 kind:
  * 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 moved, 6/7 wheel left/right; bits 3-4 button; bit 5
  * shift, 6 ctrl/cmd, 7 alt), x px, y px in canvas pixels (HiDPI: the window's points x scale). */
@@ -72,11 +67,5 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
     MOUSE_CURSOR_POINTING_HAND, MOUSE_CURSOR_RESIZE_NS};
   MAIN(SetMouseCursor(shapes[kind < 5 ? kind : 0]););
   return lean_io_result_mk_ok(lean_box(0));
-}
-/* Window DPI scale in percent (100 = 1x, 200 = Retina or IDEIL_GUI_SCALE=2). */
-LEAN_EXPORT lean_obj_res ideil_gui_dpi_scale(lean_obj_arg w) {
-  __block uint32_t pct = 100;
-  MAIN(pct = (uint32_t)(ideil_gui_dpi() * 100.0f + 0.5f););
-  return lean_io_result_mk_ok(lean_box_uint32(pct));
 }
 #endif

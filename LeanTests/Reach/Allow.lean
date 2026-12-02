@@ -475,7 +475,7 @@ def cSites : Array CEntry := #[
     "an image tab's picture: opened without blocking, a regular file, at most 64 MiB"⟩,
   ⟨"ideil_gui_ct.o", "_CTFontManagerCreateFontDescriptorsFromURL",
     "the editor and icon font files IDEiL chose (the system's, the bundle's)"⟩,
-  ⟨"ideil_r_raylib_tex.o", "_LoadImage",
+  ⟨"ideil_r_raylib_png.o", "_LoadImage",
     "two window shots the test build wrote, overlaid (ideil_gui_shot_overlay, a test hook)"⟩,
   ⟨"ideil_gui_inject.o", "_fopen",
     "the test build's injection file (a test object, not linked into the product)"⟩,

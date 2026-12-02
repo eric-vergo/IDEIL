@@ -57,8 +57,6 @@ tag := "api-IdeilGui.NativeView-defs"
 
 {apiDecl IdeilGui.NativeView.close}
 
-{apiDecl IdeilGui.NativeView.inject}
-
 {apiDecl IdeilGui.NativeView.layout}
 
 {apiDecl IdeilGui.NativeView.decodeImage}

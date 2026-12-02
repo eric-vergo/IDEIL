@@ -54,4 +54,16 @@ lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods) {
   }
   return a;
 }
+void ideil_gui_stamp_input(int wheel); void ideil_gui_trace_clock(void); int ideil_gui_trace_on(void);
+static CharFn g_tchar; static KeyFn g_tkey;
+/* t_char, t_key: the stamp, then the callbacks they were chained in front of (this file's). */
+static void t_char(GLFWwindow *w, unsigned int cp) { ideil_gui_stamp_input(0); if (g_tchar) g_tchar(w, cp); }
+static void t_key(GLFWwindow *w, int k, int sc, int a, int m) { ideil_gui_stamp_input(0); if (g_tkey) g_tkey(w, k, sc, a, m); }
+/* After the hooks above (main thread, tracing only): the stamps chained in front, the trace clock's line. */
+void ideil_gui_trace_hook(void) {
+  GLFWwindow *w = glfwGetCurrentContext();
+  if (!w || !ideil_gui_trace_on()) return;
+  g_tchar = glfwSetCharCallback(w, t_char); g_tkey = glfwSetKeyCallback(w, t_key);
+  ideil_gui_trace_clock();
+}
 #endif

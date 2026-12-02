@@ -7,11 +7,11 @@ and the frame is presented in the same Core Animation transaction as the window'
 content shown always matches the window. A recorder of the display and a measure of the recorded frames
 check this on real drags.
 
-Where it lives: `c/ideil_gui_live.m` (the hook in GLFW's size callbacks and the hand-off to the Lean
-thread), `c/ideil_gui_livelayer.m` (the live layer), `c/ideil_gui_main.c` (the main-thread job slots),
+Where it lives: `c/ideil_gui_live.m` (the hook and the hand-off to the Lean thread), `c/ideil_gui.c`
+(the hook in GLFW's size callbacks; `c/ideil_gui_nwin.m` on the native view), `c/ideil_gui_livelayer.m` (the live layer), `c/ideil_gui_main.c` (the main-thread job slots),
 `c/ideil_gui_idle.m` (the idle wait, which serves live frames too), `c/ideil_gui_titlebar.m` (the title
 row's press monitor), `c/ideil_r_raylib_sdf.c` (the render batch, `ideil_r_init`), `c/ideil_r_raylib_surf.c`
-(the live frame's copy into a surface), `c/ideil_gui_runq.c` (the queue of cell
+(the live frame's copy into a surface; `c/ideil_r_metal_read.m` on Metal), `c/ideil_gui_runq.c` (the queue of cell
 runs), `IdeilGui/Loop.lean` (`liveResize`, `liveShown`, `liveAfter`), `IdeilGui/Raylib.lean` (the
 backend's live hook), `Ideil/Term/Screen.lean` (`Screen.set`), and the instrument:
 `scripts/mac-drive.sh` (`edgedrag`), `tests/tools/wincap/` (the recorder), `tests/gui/flicker_run.sh`,
@@ -52,8 +52,13 @@ rectangles. `IDEIL_GUI_LIVE_LOG=1` logs each decision (`title press <x> <y> marg
 GLFW's window delegate reports every size AppKit sets during its live-resize loop, calling the
 framebuffer-size callback and then the window-size callback; a display with another scale calls the
 content-scale callback. `glfwSetWindowSizeCallback` and `glfwSetWindowContentScaleCallback` return the
-previous callback, so the hook (`c/ideil_gui_live.m`) chains after raylib's, which keeps raylib's own
-bookkeeping and has the new size when the hook runs.
+previous callback, so the hook (`ideil_gui_live_attach` in `c/ideil_gui.c`, called by
+`c/ideil_gui_live.m`) chains after raylib's, which keeps raylib's own bookkeeping and has the new size
+when the hook runs. On the native view (`ideil-gui-metal`) the same frame is the view's resized hook
+(`ideil_native_set_resized`, `c/ideil_gui_nwin.m`), called after each `setFrameSize:` and each change
+of backing scale, inside the same poll; the Metal backend's window texture follows the view's new
+pixel size at the frame's start, and the live layer's copy reads that texture
+(`docs/design/native-view.md`).
 
 **The Lean thread draws it.** The callback runs on the main thread inside the event poll, a job the Lean
 thread is waiting for in `ideil_gui_on_main`. Calling Lean from the main thread would put the Lean

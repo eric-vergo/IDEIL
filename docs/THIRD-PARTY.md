@@ -442,6 +442,13 @@ here.
   `IDEiL`: raylib's text module, which holds it, is linked, since raylib's window start loads its
   built-in default font from it. Its notice stays with the others.
 - Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
+- The test executable `ideil-gui-metal` (built, not shipped) links the same `libraylib.a` for its PNG
+  files only (raylib's image functions on the CPU, `c/ideil_r_raylib_png.c`); its window, input and
+  drawing are the system's AppKit, Metal, Core Animation and ImageIO frameworks, with no third-party
+  code. The Metal backend's shaders (`c/ideil_r_metal_msl.c`) are IDEiL's own: the rounded boxes are
+  the GLSL of `c/ideil_r_raylib_sdf.c` written again, and the vertices follow what raylib's
+  `DrawTexturePro`, `DrawRectangleRec` and `DrawLineEx` (`src/rtextures.c`, `src/rshapes.c`) send for
+  the same call, as a behaviour to match; no raylib source or shader is copied.
 
 ## The manual's web assets (Verso)
 

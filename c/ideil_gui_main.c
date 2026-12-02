@@ -27,6 +27,9 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g
 static void (^g_job)(void) = NULL; static unsigned long g_done = 0;
 static void *run_lean_main(void *unused) { (void)unused; exit(main(g_argc, g_argv)); }  /* the Lean thread */
 void ideil_gui_wake(void); void ideil_gui_runq_drain(void);  /* c/ideil_gui_idle.m, c/ideil_gui_runq.c */
+/* The Objective-C runtime's autorelease pool (what `@autoreleasepool` compiles to): each job runs in its
+ * own, so what AppKit and Metal autorelease in it is freed when it ends (the loop has no run loop). */
+void *objc_autoreleasePoolPush(void); void objc_autoreleasePoolPop(void *pool);
 /* Live resize (c/ideil_gui_live.m): a frame asked by the main thread from inside a resize (g_live 1),
  * drawn by the Lean thread (2) while it waits here; that frame's jobs go through g_inner. */
 static void (^g_inner)(void) = NULL; static int g_live = 0; static void (*g_live_fn)(void); static pthread_t g_lean;
@@ -81,7 +84,8 @@ int ideil_gui_entry(int argc, char **argv) {
   for (;;) {  /* never returns: the Lean thread calls exit */
     while (g_job == NULL) pthread_cond_wait(&g_cv, &g_mu);
     void (^job)(void) = g_job;
-    pthread_mutex_unlock(&g_mu); ideil_gui_runq_drain(); job(); pthread_mutex_lock(&g_mu);  /* queued runs first */
+    pthread_mutex_unlock(&g_mu); void *pool = objc_autoreleasePoolPush();
+    ideil_gui_runq_drain(); job(); objc_autoreleasePoolPop(pool); pthread_mutex_lock(&g_mu);  /* queued runs first */
     g_job = NULL; g_done++; pthread_cond_broadcast(&g_cv);
   }
 }

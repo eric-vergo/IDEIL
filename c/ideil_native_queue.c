@@ -16,7 +16,7 @@ static uint32_t g_k[KN]; static unsigned g_kh = 0, g_kt = 0; static uint16_t g_m
 typedef struct { uint32_t hdr; double x, y; } Edge;
 typedef struct { double x, y; } Scroll;
 static Edge g_e[EN]; static unsigned g_ne = 0; static Scroll g_w[WN]; static unsigned g_nw = 0;
-static double g_px, g_py, g_lx, g_ly; static uint32_t g_down, g_m;  /* pointer, at last drain, buttons, mods */
+static double g_px, g_py, g_lx, g_ly; static uint32_t g_down, g_m; static int g_moved;  /* pointer, at last drain, buttons, mods */
 static uint64_t g_first; static unsigned g_n, g_nwh;  /* the first arrival, the events, the scroll events */
 /* The key map from Lean: n bytes, 2 per macOS key code, low byte first (IdeilGui.NativeKeys.encode). */
 void ideil_native_set_map(const uint8_t *b, size_t n) {
@@ -70,30 +70,29 @@ lean_object *ideil_native_drain_keys(lean_object *a) {
   while (g_kh != g_kt) a = lean_array_push(a, lean_box_uint32(g_k[g_kh++ % KN]));
   return a;
 }
-static lean_object *push3(lean_object *a, uint32_t h, uint32_t x, uint32_t y) {  /* one event's 3 words */
-  return lean_array_push(lean_array_push(lean_array_push(a, lean_box_uint32(h)), lean_box_uint32(x)), lean_box_uint32(y)); }
 static uint32_t px(double v, double k) { return v > 0 ? (uint32_t)(v * k) : 0; }  /* points -> canvas pixels */
-static uint32_t hund(double v) {  /* c/ideil_gui_mbtn.c's hund (IdeilGui.Mouse.wheelHund); 0 for NaN */
-  double a = v < 0 ? -v : v; return v != v ? 0 : a > 655.35 ? 65535u : (uint32_t)(a * 100 + 0.5); }
+lean_object *ideil_gui_push3(lean_object *a, uint32_t h, uint32_t x, uint32_t y);  /* c/ideil_gui_words.c */
+lean_object *ideil_gui_wheel_words(lean_object *a, double dx, double dy, uint32_t m, uint32_t x, uint32_t y);
 /* Append the mouse words since the last drain (IdeilGui.Mouse), points scaled by `k` to canvas pixels. */
 lean_object *ideil_native_drain_mouse(lean_object *a, double k) {
   uint32_t seen = 0, m = mousemods(g_m), x = px(g_px, k), y = px(g_py, k);
   int moved = g_px != g_lx || g_py != g_ly;
-  for (unsigned i = 0; i < g_ne; i++) { a = push3(a, g_e[i].hdr, px(g_e[i].x, k), px(g_e[i].y, k)); seen |= 1u << ((g_e[i].hdr >> 3) & 3); }
-  for (uint32_t b = 0; b < 3; b++) if (!(seen >> b & 1) && (g_down >> b & 1) && moved) a = push3(a, 2 | b << 3 | m, x, y);
-  for (unsigned i = 0; i < g_nw; i++) {  /* the vertical word first; bit 25 on the second of a pair */
-    double wv = g_w[i].y, wh = g_w[i].x; uint32_t ay = hund(wv) << 8, ax = hund(wh) << 8, pair = ay && ax ? 1u << 25 : 0;
-    if (ay) a = push3(a, (wv > 0 ? 3 : 4) | 3u << 3 | m | ay, x, y);
-    if (ax) a = push3(a, (wh > 0 ? 6 : 7) | 3u << 3 | m | ax | pair, x, y);
-  }
-  if (moved) a = push3(a, 5 | 3u << 3 | m, x, y);
-  g_ne = g_nw = 0; g_lx = g_px; g_ly = g_py;
+  for (unsigned i = 0; i < g_ne; i++) { a = ideil_gui_push3(a, g_e[i].hdr, px(g_e[i].x, k), px(g_e[i].y, k)); seen |= 1u << ((g_e[i].hdr >> 3) & 3); }
+  for (uint32_t b = 0; b < 3; b++) if (!(seen >> b & 1) && (g_down >> b & 1) && moved) a = ideil_gui_push3(a, 2 | b << 3 | m, x, y);
+  for (unsigned i = 0; i < g_nw; i++) a = ideil_gui_wheel_words(a, g_w[i].x, g_w[i].y, m, x, y);
+  if (moved) a = ideil_gui_push3(a, 5 | 3u << 3 | m, x, y);
+  g_ne = g_nw = 0; g_lx = g_px; g_ly = g_py; g_moved = moved;
   return a;
 }
-/* Append the arrival stamps of the events since the last call: the first's time (0: none), the count, the
- * scroll events' count; then reset. */
-lean_object *ideil_native_drain_stamps(lean_object *a) {
-  a = lean_array_push(lean_array_push(a, lean_box_uint64(g_n ? g_first : 0)), lean_box_uint64(g_n));
-  a = lean_array_push(a, lean_box_uint64(g_nwh)); g_n = g_nwh = 0; return a;
+void ideil_native_queue_reset(void) {  /* nothing queued, no button down, the pointer at the origin */
+  g_kh = g_kt = g_ne = g_nw = g_n = g_nwh = 0; g_down = g_m = 0; g_px = g_py = g_lx = g_ly = 0; g_moved = 0; }
+int ideil_native_moved(void) { return g_moved; }  /* whether the pointer moved before the last mouse drain */
+/* The arrival stamps of the events since the last call: the first's time (0: none), the count, the scroll
+ * events' count; then reset. */
+void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw) {
+  *first = g_n ? g_first : 0; *n = g_n; *nw = g_nwh; g_n = g_nwh = 0; }
+lean_object *ideil_native_drain_stamps(lean_object *a) {  /* the same, appended to a Lean array */
+  uint64_t f; unsigned n, nw; ideil_native_stamps_take(&f, &n, &nw);
+  return lean_array_push(lean_array_push(lean_array_push(a, lean_box_uint64(f)), lean_box_uint64(n)), lean_box_uint64(nw));
 }
 #endif

@@ -1,16 +1,16 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside raylib's event
- * poll (ideil_gui_poll_events, c/ideil_gui_pace.c) on the main thread, and no Lean frame runs. GLFW reports each new size
- * from that loop; chained after raylib's callbacks, ideil_gui_live_frame asks the Lean thread (waiting in
+ * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside the window's
+ * event poll (ideil_gui_poll_events) on the main thread, and no Lean frame runs. The window reports each
+ * new size from that loop (GLFW's callbacks or the native view's hook); ideil_gui_live_frame asks the Lean thread (waiting in
  * ideil_gui_on_main, c/ideil_gui_main.c) for a live frame: `IdeilGui.Loop.liveResize` lays the shown state
- * out at the new size and draws it, its raylib calls run here as jobs, and ideil_gui_present_only presents
+ * out at the new size and draws it, its drawing calls run here as jobs, and ideil_gui_present_only presents
  * it without polling, in step with the window's new frame (c/ideil_gui_livelayer.m). Lean objects stay on
- * the Lean thread, raylib calls on the main thread. A size change outside the poll only wakes the loop.
+ * the Lean thread, drawing calls on the main thread. A size change outside the poll only wakes the loop.
  * IDEIL_GUI_LIVE=off: no hook; =swap: live frames swapped (the flicker's control); IDEIL_GUI_LIVE_LOG=1
  * logs `live <w> <h> <drawn> <ms of the Lean side> <ms> <in-live-resize> t=<s> c=<ms to compose and flush>
- * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): GLFW's C callbacks,
- * c/ideil_r.h's flush and present, and NSWindow. */
+ * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): c/ideil_r.h's flush and
+ * present, and NSWindow. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -18,22 +18,16 @@
 #include <string.h>
 #include "ideil_r.h"
 int ideil_gui_live_serve(int ms); void ideil_gui_live_register(void (*fn)(void));
+void ideil_gui_live_attach(void (*fn)(void));  /* the window: c/ideil_gui.c or c/ideil_gui_nwin.m */
 void ideil_gui_compose(void);             /* c/ideil_gui.c */
-typedef struct GLFWwindow GLFWwindow;     /* GLFW (bundled in libraylib.a; no glfw3.h installed) */
-typedef void (*SizeFn)(GLFWwindow *, int, int);
-typedef void (*ScaleFn)(GLFWwindow *, float, float);
-GLFWwindow *glfwGetCurrentContext(void);
-SizeFn glfwSetWindowSizeCallback(GLFWwindow *, SizeFn);
-ScaleFn glfwSetWindowContentScaleCallback(GLFWwindow *, ScaleFn);
 int ideil_gui_in_poll = 0;  /* set by ideil_gui_poll_events around the poll */
 static int g_drawing = 0, g_taken = 0, g_log = -1, g_layered; static double g_t1, g_t2, g_t3;
-static SizeFn g_size; static ScaleFn g_scale;
 static lean_object *g_fn;  /* the Lean closure (IO Unit), called on the Lean thread only */
 static void call_lean(void) {  /* the Lean thread: run the closure once (kept) */
   lean_inc(g_fn);
   lean_dec(lean_apply_1(g_fn, lean_io_mk_world()));
 }
-/* Main thread, after raylib took the new size: inside the poll, a live frame drawn by Lean; else a wake. */
+/* Main thread, after the window took the new size: inside the poll, a live frame drawn by Lean; else a wake. */
 void ideil_gui_live_frame(void) {
   if (!ideil_gui_in_poll || g_drawing || !g_fn) { ideil_gui_wake(); return; }
   g_drawing = 1;
@@ -50,15 +44,13 @@ void ideil_gui_live_frame(void) {
 }
 int ideil_gui_livelayer_present(void);  /* c/ideil_gui_livelayer.m */
 static int g_swap;  /* IDEIL_GUI_LIVE=swap: live frames swapped as the loop's are (the flicker's control) */
-static void on_size(GLFWwindow *w, int a, int b) { if (g_size) g_size(w, a, b); ideil_gui_live_frame(); }  /* raylib's, then a live frame */
-static void on_scale(GLFWwindow *w, float a, float b) { if (g_scale) g_scale(w, a, b); ideil_gui_live_frame(); }  /* a new backing scale: the same */
-/* After InitWindow and raylib's callbacks (main thread): chain the size and content-scale callbacks. */
+/* After the window opened (main thread): a live frame after each size or backing-scale change, through
+ * the window's hook (c/ideil_gui.c on GLFW, c/ideil_gui_nwin.m on the native view). */
 void ideil_gui_live_hook(void) {
-  GLFWwindow *w = glfwGetCurrentContext(); const char *e = getenv("IDEIL_GUI_LIVE");
-  if (!w || (e && !strcmp(e, "off"))) return;  /* off: no live frames (a test baseline) */
+  const char *e = getenv("IDEIL_GUI_LIVE");
+  if (e && !strcmp(e, "off")) return;  /* off: no live frames (a test baseline) */
   g_swap = e && !strcmp(e, "swap");
-  g_size = glfwSetWindowSizeCallback(w, on_size);
-  g_scale = glfwSetWindowContentScaleCallback(w, on_scale);
+  ideil_gui_live_attach(ideil_gui_live_frame);
 }
 /* The live frame's end: the canvas composed and presented in the window's resize transaction
  * (c/ideil_gui_livelayer.m; swapped when that cannot be), without the pace's wait; the next frame
