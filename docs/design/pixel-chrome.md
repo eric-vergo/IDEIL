@@ -81,7 +81,8 @@ tests read what a frame draws.
 Every C and Objective-C file of the GUI draws through one header, `c/ideil_r.h`, and through nothing
 else. Its implementation is the Metal backend, a static archive (`c/ideil_r_metal*`, `ideil_r_metal_a`,
 linked into both GUI builds; `docs/design/native-view.md`, "The Metal backend"). The reach gate refuses
-an import of a Metal symbol by any other object, and an import of raylib, GLFW or OpenGL by any object
+an import of a Metal symbol by any other object (the backend's `ideil_m_*` functions, which give out
+its device, queue and window texture, count as Metal symbols), and an import of raylib, GLFW or OpenGL by any object
 at all, with plants that must be reported and the Metal plant read as the backend's object as its
 control. The window, the input and the timing are not part of it: `c/ideil_gui_nwin.m` and
 `c/ideil_gui_ninput.m` call AppKit for them; the Objective-C files find the window through

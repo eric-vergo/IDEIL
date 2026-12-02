@@ -172,9 +172,9 @@ tag := "arch-gui-testing-flicker"
 %%%
 
 The window server decides what a user sees during a drag of the edge of the window. It composes the
-GL surface of the app into the frame of the window. Neither the frame trace of the app nor a capture
-of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge for
-real and records the screen.
+Metal layer of the app into the frame of the window. Neither the frame trace of the app nor a
+capture of the surface of the window shows it. Thus {file}`tests/gui/flicker_run.sh` drags the edge
+for real and records the screen.
 
 The drag is `mac-drive.sh edgedrag`. This is the one action that posts through the input stream of
 the system. The reason is that AppKit starts a resize only for a press that comes through the window
@@ -224,8 +224,6 @@ View > Enter / Exit Full Screen. The script counts separately the frames of the 
 animation of full screen. Each recording also records the configuration of the display. The script
 does not compare recordings from different displays.
 
-`tests/tools/layerdump` is a test-only probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`.
-It writes the view and layer tree of the window with the properties that decide how it resizes.
 {file}`docs/measurements/live-resize-flicker.md` has the figures, with the swapped control and the
 measured design alternatives.
 
@@ -310,6 +308,20 @@ not close the find widget, and that the rectangle which the view gives to macOS 
 Lean, at the caret. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
 shows the underlines. A real input source and its candidate window need a person:
 {file}`docs/hand-tests/native-input.md`.
+
+{file}`tests/gui/uncover_check.sh` checks the Metal layer on a window that is on the screen. It
+builds {file}`tests/tools/uncover/uncover.m` against the archive of the Metal backend and runs it
+under the GUI lock. The program shows a small window, but the app does not become active. It
+checks these items:
+
+* the layer of the backend has no colour space (the layer is untagged);
+* a frame that the program draws while the window is visible is in a capture of the window;
+* the program orders the window out and draws a new frame, which the backend does not present.
+  When the program orders the window in again, the capture shows the new frame, not the frame from
+  before.
+
+The captures need the Screen Recording permission of the app that runs the terminal. Without it,
+the check gives `SKIP`. The check is a step of {file}`scripts/mac-smoke.sh`.
 
 # Modules
 %%%

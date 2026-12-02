@@ -389,10 +389,8 @@ pointer (`pointer.txt`) and the drag's line. A drag's speed is a motion profile:
 `ramp/A/B`, `step/A/B`, `stopgo/V/MS`, `sine/M/A/HZ`, `human/SEED/M` (a seeded random walk of the
 speed: the same seed, the same path). A refused drag (the user's hand, another app in front) is retried
 with a new recording; a display change stops the run (the button released).
-`FLICKER_LAYERDUMP=1` loads `tests/tools/layerdump` into the instance (`layers.txt`: the view and layer
-tree at the start, after the set-up and inside the first live resize); `FLICKER_MODE=window` records the
-window's own surface instead of the screen. wincap needs the Screen Recording permission of the app the
-terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
+`FLICKER_MODE=window` records the window's own surface instead of the screen. wincap needs the
+Screen Recording permission of the app the terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
 it exits 4 and says so. `flicker_measure.py` works in points on any display, writes `flicker.json` and,
 with `--sheet`, `sheet.png` (a timeline and the worst frames between their neighbours) into the
 recording, and refuses to put recordings from different display configurations together (unless

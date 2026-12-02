@@ -11,8 +11,10 @@ in a raylib window (`InitWindow` with `FLAG_WINDOW_HIGHDPI`), once over the Meta
 native window. Each swatch is one `ideil_r_rect` of 50 × 50 points on a clear of `0x202020`; the two
 blends are a rectangle drawn over another. The window is shown (not focused) under the GUI lock and
 captured with `screencapture -x -o -l <window number>`; the value read is the swatch's centre pixel
-of the capture. M2 Ultra, built-in 5K display (its profile is named "Display"), 2 December 2026.
-The capture is in the display's colour space, as the window server composes it.
+of the capture. M2 Ultra with one display, an external 5K display (S27C900P, 5120 × 2880 pixels,
+two pixels a point), 2 December 2026. The untagged column was captured twice on that display, once
+when the layer was made untagged and once in an independent check of it: both gave the twelve values
+of the GL column. The capture is in the display's colour space, as the window server composes it.
 
 ## Figures
 
@@ -57,7 +59,7 @@ The capture is in the display's colour space, as the window server composes it.
 
 The Metal backend makes its layer untagged (`c/ideil_r_metal.m` sets its `colorspace` to none; a new
 `CAMetalLayer`'s colour space is sRGB, so a layer that sets nothing is tagged sRGB and shows the
-middle column): the theme's
+middle column; `tests/gui/uncover_check.sh` fails on a layer of the backend that has a colour space): the theme's
 values reach the display as they are, as on the GL surface, and the themes keep the look they were
 made with. The sRGB tag would show the theme's colours as their sRGB values on any display (as a web
 page's), at the cost of the shifts in the table. The shots of the test suites are not affected
