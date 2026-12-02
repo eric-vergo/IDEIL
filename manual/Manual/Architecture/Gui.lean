@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
+import IdeilGui.NativeView
 import IdeilGui.Raylib
 import IdeilGui.Stub
 
@@ -463,6 +464,51 @@ checks a cancel flag between files ({name Ideil.UI.AppJob.verifyBuild}`AppJob.ve
 not part of this check. The engine checks them when it starts
 ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
 
+# The Native View
+%%%
+tag := "arch-gui-native-view"
+%%%
+
+The app gets its window and its input from GLFW, which raylib bundles. A native view of AppKit is
+the replacement. It is built and tested beside the app, and the app does not use it yet. Only the
+test program `ideil-native-test` links it. The design note is {file}`docs/design/native-view.md`.
+
+: The window and the view
+
+  {file}`c/ideil_native_window.m` makes an `NSWindow` with a minimum size of 400 × 300 points and a
+  title. Its content view is the view of {file}`c/ideil_native_view.m`. The view has a layer, and
+  its origin is at the top-left corner. Its size in device pixels is its size in points times the
+  backing scale of the window. A change of the size or of the scale calls one hook, which will
+  draw the live frame of a resize ({ref "arch-gui-resize"}[Live Resize]). A drawing backend can
+  give the layer of the view (a `CAMetalLayer`). The event code does not change for it. The
+  close button does not close the window: the view records the request, and Lean decides. Web
+  views and the title bar are subviews, as today: AppKit sends a click in a subview to that
+  subview.
+
+: The events
+
+  The view packs each event into the same words as the GLFW hooks
+  ({ref "arch-gui-backend"}[The Backend Interface]). Thus {name}`IdeilGui.Keys.decodeEvents` and
+  {name}`IdeilGui.Mouse.decode` read both alike, and the theorems about the words stay true. The
+  map from the key codes of macOS to the key codes of GLFW is Lean data,
+  {name}`IdeilGui.NativeKeys.table`. The window gets it one time, when it opens
+  ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. The rows are the
+  rows of the GLFW that raylib bundles. Text comes through `NSTextInputClient`: the view takes the
+  committed text, so a dead key and an Option sequence give the composed character. The view
+  keeps the marked text of an input method, but does not draw it yet.
+
+: The arrival stamps
+
+  Each event has the time of the event itself (`NSEvent.timestamp`), on the clock of the frame
+  trace ({ref "arch-gui-loop"}[The Frame Loop]). GLFW gives only the time of its callback,
+  inside the poll.
+
+: Images
+
+  {file}`c/ideil_native_image.m` decodes PNG, JPEG, GIF and BMP files with ImageIO to RGBA8 with
+  straight alpha. It reads the samples of the file without a color conversion, as raylib's decoder
+  does. For the test images, the bytes are the same as the bytes of raylib's decoder.
+
 # Modules
 %%%
 tag := "arch-gui-modules"
@@ -481,6 +527,10 @@ tag := "arch-gui-modules"
 
   The bindings to the native layer, the backend over them, and the driver of the real window for
   the scripted run.
+
+: {api}`IdeilGui.NativeKeys`, {api}`IdeilGui.NativeView`
+
+  The key map of the native view, and its calls.
 
 : {api}`IdeilGui.Loop`
 

@@ -1,0 +1,54 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic) */
+/* Declarations shared by the native view's files (c/ideil_native_*.m, c/ideil_native_queue.c): the window
+ * and view of AppKit that take the place of GLFW's, and the queue that packs their events into the key
+ * words of IdeilGui.Keys and the mouse words of IdeilGui.Mouse. Declarations only; each function is
+ * documented where it is defined. Modifiers are passed in GLFW's bits (1 Shift, 2 Control, 4 Option,
+ * 8 Command), so the packing is the same expression as in c/ideil_gui_keys.c and c/ideil_gui_mbtn.c.
+ * Points are the view's points from its top-left corner. Times are NSEvent timestamps (seconds of
+ * CLOCK_UPTIME_RAW); the queue turns them into the trace clock (CLOCK_MONOTONIC_RAW, ns). Every
+ * function belongs to the main thread, except where its definition says otherwise. C: the queue's
+ * part is plain C, so the GUI's C files can call it. */
+#ifndef IDEIL_NATIVE_H
+#define IDEIL_NATIVE_H
+#ifdef __APPLE__
+#include <stdint.h>
+#include <stddef.h>
+#include <lean/lean.h>
+/* c/ideil_native_queue.c: the key map, the events in, the words and the arrival stamps out. */
+void ideil_native_set_map(const uint8_t *bytes, size_t n);
+void ideil_native_note(double ts, int wheel, uint32_t mods);
+void ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
+void ideil_native_text(const uint32_t *cps, size_t n, uint32_t mods, double ts);
+void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
+void ideil_native_motion(double x, double y, uint32_t mods, double ts);
+void ideil_native_scroll(double dx, double dy, uint32_t mods, int phase, double ts);
+lean_object *ideil_native_drain_keys(lean_object *a);
+lean_object *ideil_native_drain_mouse(lean_object *a, double k);
+lean_object *ideil_native_drain_stamps(lean_object *a);
+/* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
+int ideil_native_window_open(int w, int h, const char *title, int hidden);
+void *ideil_native_window(void);
+int ideil_native_hidden(void);
+void ideil_native_pump(void);
+void ideil_native_state(uint32_t out[8]);
+void ideil_native_close(void);
+/* c/ideil_native_view.m: the hooks a drawing backend and the GUI set (NULL: none), the view's size, a host view. */
+void ideil_native_set_layer_maker(void *(*make)(void));
+void ideil_native_set_resized(void (*fn)(void));
+void ideil_native_resized(void);
+void *ideil_native_view_new(double w, double h);
+/* c/ideil_native_image.m: an image file's bytes decoded to RGBA8 with straight alpha (malloc'd). */
+int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);
+#ifdef __OBJC__
+#import <Cocoa/Cocoa.h>
+/* c/ideil_native_view.m: the view and AppKit's modifiers in GLFW's bits; c/ideil_native_keys.m: its keys. */
+@interface IdeilView : NSView
+- (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;  /* its size in device pixels */
+@end
+@interface IdeilView (Text) <NSTextInputClient>
+@end
+uint32_t ideil_native_mods(NSEventModifierFlags f);
+#endif
+#endif
+#endif
