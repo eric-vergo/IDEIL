@@ -248,35 +248,115 @@ def Valid (s : Store) : Prop :=
     (n = s.decoGen → v = encode (lowerDecos g s.decos))) ∧
   (∀ ts sh g v, s.tileMemo.entry = some ((ts, sh, g), v) → v = encode (lowerTiles g ts sh.1 sh.2))
 
+/-- The bytes of two lists of primitives joined are the bytes of each, joined. -/
+private theorem encode_append (a b : Array Prim) : encode (a ++ b) = encode a ++ encode b := by
+  apply ByteArray.ext
+  apply Array.toList_inj.mp
+  simp [ByteArray.data_append, IdeilProofs.Gui.Prim.encode_data]
+
+/-- After `Memo.get`, the memo keeps the key and the value that it gave; that value is new
+(`make ()`) or was kept under the same key. -/
+private theorem get_spec {κ α : Type} [BEq κ] [LawfulBEq κ] (m : Memo κ α) (key : κ)
+    (make : Unit → α) :
+    (m.get key make).2.1.entry = some (key, (m.get key make).1) ∧
+    ((m.get key make).1 = make () ∨ m.entry = some (key, (m.get key make).1)) := by
+  rcases m with ⟨_ | ⟨k, v⟩⟩
+  · simp [Memo.get]
+  · by_cases hk : (k == key) = true
+    · have := eq_of_beq hk; subst this; simp [Memo.get]
+    · simp [Memo.get, hk]
+
 /-- The empty store is valid. -/
 theorem valid_empty : Valid {} := by
-  sorry
+  refine ⟨?_, ?_, ?_⟩ <;> intros <;> simp_all
+
+/-- In a valid store, the chrome, decorations and canvas that `Store.frame` takes from its cache
+or lowers are the bytes of the store's layers lowered. -/
+private theorem frame_parts (s : Store) (g : Geom) (h : Valid s) :
+    let c := s.chromeMemo.get (s.opsGen, g, s.faces) fun _ =>
+      (encode (lowerChrome g s.faces s.ops).1, encode (lowerChrome g s.faces s.ops).2)
+    c.1 = (encode (lowerChrome g s.faces s.ops).1, encode (lowerChrome g s.faces s.ops).2) ∧
+      (s.decoMemo.get (s.decoGen, g) fun _ => encode (lowerDecos g s.decos)).1 =
+        encode (lowerDecos g s.decos) ∧
+      (s.tileMemo.get (s.tiles, s.shift, g) fun _ =>
+        encode (lowerTiles g s.tiles s.shift.1 s.shift.2)).1 =
+        encode (lowerTiles g s.tiles s.shift.1 s.shift.2) := by
+  intro c
+  obtain ⟨hc, hd, ht⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  · rcases (get_spec s.chromeMemo _ _).2 with e | e
+    · exact e
+    · exact (hc _ _ _ _ e).2 rfl
+  · rcases (get_spec s.decoMemo _ _).2 with e | e
+    · exact e
+    · exact (hd _ _ _ e).2 rfl
+  · rcases (get_spec s.tileMemo _ _).2 with e | e
+    · exact e
+    · exact ht _ _ _ _ e
 
 /-- For every valid store `s` and geometry `g`, the bytes of `s.frame g` are the bytes of the
 store's parts: `(s.frame g).1 = encode (s.parts g).prims`. -/
 theorem frame_bytes (s : Store) (g : Geom) (h : Valid s) :
     (s.frame g).1 = encode (s.parts g).prims := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := frame_parts s g h
+  simp only [Store.frame, Store.parts, parts, Parts.prims, hc, hd, ht, encode_append]
 
 /-- For every valid store `s` and geometry `g`, the store after `s.frame g` is valid. -/
 theorem frame_valid (s : Store) (g : Geom) (h : Valid s) : Valid (s.frame g).2 := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := frame_parts s g h
+  have ec := (get_spec s.chromeMemo (s.opsGen, g, s.faces) fun _ =>
+    (encode (lowerChrome g s.faces s.ops).1, encode (lowerChrome g s.faces s.ops).2)).1
+  have ed := (get_spec s.decoMemo (s.decoGen, g) fun _ => encode (lowerDecos g s.decos)).1
+  have et := (get_spec s.tileMemo (s.tiles, s.shift, g) fun _ =>
+    encode (lowerTiles g s.tiles s.shift.1 s.shift.2)).1
+  refine ⟨?_, ?_, ?_⟩
+  · intro n g' f v e
+    simp only [Store.frame, ec, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl, rfl⟩, rfl⟩ := e
+    exact ⟨Nat.le_refl _, fun _ => hc⟩
+  · intro n g' v e
+    simp only [Store.frame, ed, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := e
+    exact ⟨Nat.le_refl _, fun _ => hd⟩
+  · intro ts sh g' v e
+    simp only [Store.frame, et, Option.some.injEq, Prod.mk.injEq] at e
+    obtain ⟨⟨rfl, rfl, rfl⟩, rfl⟩ := e
+    exact ht
 
 /-- For every valid store `s` and op `op`, `s.push op` is valid. -/
 theorem push_valid (s : Store) (op : PxOp) (h : Valid s) : Valid (s.push op) := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := h
+  unfold Store.push
+  dsimp only
+  split
+  · exact ⟨hc, hd, ht⟩
+  · refine ⟨fun n g f v e => ?_, hd, ht⟩
+    have := (hc n g f v e).1
+    exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp; omega)⟩
 
 /-- For every valid store `s`, `s.chromeClear` is valid. -/
 theorem chromeClear_valid (s : Store) (h : Valid s) : Valid s.chromeClear := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := h
+  refine ⟨fun n g f v e => ?_, hd, ht⟩
+  have := (hc n g f v e).1
+  exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp [Store.chromeClear]; omega)⟩
 
 /-- For every valid store `s` and decoration `d`, `s.deco d` is valid. -/
 theorem deco_valid (s : Store) (d : DecoOp) (h : Valid s) : Valid (s.deco d) := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := h
+  unfold Store.deco
+  split
+  · exact ⟨hc, hd, ht⟩
+  · refine ⟨hc, fun n g v e => ?_, ht⟩
+    have := (hd n g v e).1
+    exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp; omega)⟩
 
 /-- For every valid store `s`, `s.decoClear` is valid. -/
 theorem decoClear_valid (s : Store) (h : Valid s) : Valid s.decoClear := by
-  sorry
+  obtain ⟨hc, hd, ht⟩ := h
+  refine ⟨hc, fun n g v e => ?_, ht⟩
+  have := (hd n g v e).1
+  exact ⟨Nat.le_succ_of_le this, fun hn => absurd hn (by simp [Store.decoClear]; omega)⟩
 
 /-- For every valid store `s`, a store `t` with the same chrome ops, decorations, generations and
 caches as `s` is valid: a change of the tiles, the shift, the cursor, its color or the faces (as
@@ -285,13 +365,15 @@ theorem valid_of_layers (s t : Store) (h : Valid s) (hops : t.ops = s.ops)
     (hgen : t.opsGen = s.opsGen) (hds : t.decos = s.decos) (hdg : t.decoGen = s.decoGen)
     (hc : t.chromeMemo = s.chromeMemo) (hd : t.decoMemo = s.decoMemo)
     (ht : t.tileMemo = s.tileMemo) : Valid t := by
-  sorry
+  unfold Valid
+  rw [hops, hgen, hds, hdg, hc, hd, ht]
+  exact h
 
 /-- For every valid store `s` and geometry `g`, the bytes of `s.frame g` are the bytes of a
 balanced list of primitives: `(s.frame g).1 = encode ps` with `balanced ps.toList`. -/
 theorem frame_balanced (s : Store) (g : Geom) (h : Valid s) :
-    ∃ ps : Array Prim, (s.frame g).1 = encode ps ∧ balanced ps.toList := by
-  sorry
+    ∃ ps : Array Prim, (s.frame g).1 = encode ps ∧ balanced ps.toList :=
+  ⟨_, frame_bytes s g h, parts_balanced ..⟩
 
 /-- The hypothesis of `frame_bytes` can be met: a store with one op pushed, after one frame, is
 valid. -/
