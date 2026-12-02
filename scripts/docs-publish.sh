@@ -25,8 +25,13 @@
 #    - this machine's home folder or repository path in any file.
 # 4. Adds a temporary worktree of origin's gh-pages branch (or a new orphan branch when there is
 #    none), replaces its files with the site, adds `.nojekyll` (GitHub Pages then serves the
-#    folders whose names start with `-` or `_`, such as `-verso-search/`), and commits
-#    "Manual built from <short sha>". An unchanged site commits nothing and removes the worktree.
+#    folders whose names start with `-` or `_`, such as `-verso-search/`), and stamps the copy with
+#    the build identity (scripts/identity.sh: `source` computes it, with the commit's date as
+#    SOURCE_DATE_EPOCH, so the same commit gives the same pages; `html` writes it into the footer
+#    of every page and the "This Build" page; `srclinks` points the Source links at the commit).
+#    It refuses a page that is still unstamped, then commits "Manual built from <short sha>".
+#    manual/_out stays unstamped, so the build's fingerprint check is not changed. An unchanged
+#    site commits nothing and removes the worktree.
 # 5. Pushes that commit to origin's gh-pages as a fast-forward (never a force-push), then removes
 #    the worktree and its temporary branch.
 # Exit status: 0 when published (or unchanged, or committed with --no-push), 1 on a refusal or a
@@ -114,6 +119,19 @@ fi
 find "$wt" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -R "$site"/. "$wt"/
 touch "$wt/.nojekyll"
+
+# Stamp the copy: the footer of every page names the commit that the site was built from.
+srcdir="$(mktemp -d "${TMPDIR:-/tmp}/ideil-publish-src.XXXXXX")"
+ident="$(SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)" bash scripts/identity.sh source "$srcdir/src")"
+chmod -R u+w "$srcdir"; rm -rf "$srcdir"
+bash scripts/identity.sh html "$wt" "$ident"
+links="$(bash scripts/identity.sh srclinks "$wt")"
+left="$(grep -rlF --include='*.html' -- 'development build, not stamped' "$wt" | wc -l | tr -d ' ')"
+if [ "$left" != 0 ]; then
+  echo "docs-publish: $left pages are not stamped with the identity $ident" >&2
+  exit 1
+fi
+echo "docs-publish: stamped $ident; Source links at $links"
 
 git -C "$wt" add -A
 if git -C "$wt" diff --cached --quiet; then

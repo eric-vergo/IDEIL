@@ -839,7 +839,8 @@ file := "Build-bundle-and-gate-scripts"
   working tree with changes or untracked files, and a HEAD that is not `origin/main`. It runs
   `scripts/docs-build.sh`, refuses a site with an address from the server's root, a file: address
   or a path of this machine, and commits the site with .nojekyll in a temporary worktree of
-  gh-pages. Then it pushes the commit as a fast-forward.
+  gh-pages. It stamps that copy with the build identity (`scripts/identity.sh`), so the foot of
+  each page names the commit. Then it pushes the commit as a fast-forward.
 
   Why not Lean: Shell, not Lean: it controls git, `scripts/docs-build.sh` and grep over the
   generated site, and must run without a built IDEiL.

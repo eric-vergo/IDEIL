@@ -44,8 +44,10 @@ The line is `<version> (commit <c>, source <s>, inputs <i>, Lean <l>, <date>)`:
 * *Lean*: the Lean toolchain that the app was built with (and needs in `~/.elan`).
 * *date*: the day on which the app was assembled (UTC).
 
-A build that was not made into an app (a binary run from a checkout) says *development build, not
-stamped* instead. The identity goes into the copies of the programs in the app when the app is
+The published copy of this manual (`https://eric-vergo.github.io/IDEIL/`) carries the same line
+without *inputs*, because no app was assembled. Its *date* is the day of the commit, and its *Source*
+links go to that commit. A build that was not made into an app or published (a binary run from a
+checkout) says *development build, not stamped* instead. The identity goes into the copies of the programs in the app when the app is
 assembled, never into the build itself. Thus a build from the same sources always gives the same
 programs.
 

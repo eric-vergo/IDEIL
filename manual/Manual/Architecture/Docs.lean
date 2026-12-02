@@ -33,8 +33,10 @@ page. The build is {file}`scripts/docs-build.sh` (stage `docs` of {file}`scripts
 script runs only when the working tree is clean and HEAD is `origin/main`. It runs the build and its
 checks. Then it refuses an address from the server's root or out of the site, because the site
 is below `/IDEIL/`.
-It also refuses a `file:` address and a path of this machine. It commits the site with a
-`.nojekyll` file and pushes the commit.
+It also refuses a `file:` address and a path of this machine. It stamps its copy of the site with
+the build identity ({ref "this-build"}[This Build]) through {file}`scripts/identity.sh`. Thus the
+foot of each page names the commit. It commits the site with a `.nojekyll` file and pushes the
+commit.
 
 # What a Page Can Refer To
 %%%
