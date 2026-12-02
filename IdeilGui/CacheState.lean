@@ -134,7 +134,8 @@ def State.freeDropped (s : State) (cmds : Cmds) : State × Cmds := Id.run do
   let mut cmds := cmds
   for (i, k) in fm do
     cmds := cmds.free i
-    s := { s with ids := s.ids.give i, view := s.view.bump fun v => { v with masks := v.masks.erase k } }
+    s := { s with ids := s.ids.give i,
+                  view := s.view.bump fun v => { v with masks := v.masks.erase k } }
   for (i, k) in fp do
     cmds := cmds.free i
     s := { s with ids := s.ids.give i,
@@ -179,7 +180,8 @@ the font. -/
 def rasterReq (rs : Array Req) : ByteArray :=
   rs.foldl (init := ByteArray.emptyWithCapacity (20 * rs.size)) fun b r =>
     ([r.cp, r.pt.toBits, r.k.toBits, r.weight.toUInt32, r.fid.toUInt32] : List UInt32).foldl
-      (fun (b : ByteArray) (w : UInt32) => (((b.push w.toUInt8).push (w >>> 8).toUInt8).push (w >>> 16).toUInt8).push
+      (fun (b : ByteArray) (w : UInt32) =>
+        (((b.push w.toUInt8).push (w >>> 8).toUInt8).push (w >>> 16).toUInt8).push
         (w >>> 24).toUInt8) b
 
 /-- `s` with the glyphs `rs` put in the atlas, as the native rasterizer gave them in `out` (for each

@@ -85,7 +85,8 @@ def snapping (check : Check) : IO Unit := do
   check "snap: the nearest integer, a tie up at every position (so a whole-pixel move keeps it)"
     (snap 149 100 == 1 && snap 150 100 == 2 && snap (-150) 100 == -1 && snap (-151) 100 == -2 &&
       snap 50 100 == 1 && snap (-50) 100 == 0 && snap 7 0 == 0 &&
-      (List.range 400).all fun i => snap ((i : Int) - 200 + 300) 100 == snap ((i : Int) - 200) 100 + 3)
+      (List.range 400).all fun i =>
+        snap ((i : Int) - 200 + 300) 100 == snap ((i : Int) - 200) 100 + 3)
     s!"{snap 150 100} {snap (-150) 100} {snap 50 100}"
   check "snapH at 2x: hundredths of a point onto device pixels (900.5 pt = 1801 px, 0.25 = 1)"
     (geom2x.snapH 90050 == 1801 && geom2x.snapH 25 == 1 && geom2x.snapH (-25) == 0 &&
@@ -175,7 +176,8 @@ def tableQuads (check : Check) : IO Unit := do
   let mirrored := over.filterMap fun | .quad 7 s d _ => some (floats s, floats d) | _ => none
   -- `R` at 960.5 pt (1921 px): its bitmap 1 + 6 px left of the origin, its texels read leftward
   check "a mirrored glyph: its bitmap left of its origin, its texels read right to left"
-    (mirrored.any fun (s, d) => (s.drop 2).head? == some (-6 : Float32) && d.take 2 == [957, 726.5]) s!"{mirrored}"
+    (mirrored.any fun (s, d) =>
+      (s.drop 2).head? == some (-6 : Float32) && d.take 2 == [957, 726.5]) s!"{mirrored}"
   let (_, bare) := lowerChrome geom2x 0 {} ops
   check "a glyph, text or icon that the view does not hold draws nothing"
     (dsts bare 7).isEmpty s!"{dsts bare 7}"
@@ -206,7 +208,7 @@ def tableQuads (check : Check) : IO Unit := do
   let qv := viewWith nofont (LowerText.runNeeds nofont 14 "\uE000" 0) #[] #[]
   check "cells: a code point that no font has is drawn as `?`"
     (dsts (LowerText.runPrims qv 14 36 0 0 "\uE000" 0xFF 0 0) 7 == #[[5, 17, 6, 10]] &&
-      (LowerText.runNeeds qv 14 "\uE000" 0).isEmpty) s!"{dsts (LowerText.runPrims qv 14 36 0 0 "\uE000" 0xFF 0 0) 7}"
+      (LowerText.runNeeds qv 14 "\uE000" 0).isEmpty) ""
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

@@ -209,7 +209,7 @@ def pictureChecks (check : Check) : IO Unit := do
     s!"{freed} {ids}"
   let (_, cmds9) := s1.picturePut "p9" onePixel
   let made9 := ((decode cmds9).filter (·.op == 1)).map (·.words[0]!)
-  check "pictures: the freed id is given back, its key out of the view, and the next picture takes it"
+  check "pictures: the freed id is given back, its key out of the view, the next picture takes it"
     (made.size == 1 && !made.contains ids[0]! && !s1.view.pictures.contains "p0" &&
       made9 == #[ids[0]!]) s!"{made} {made9}"
   -- a picture that does not decode keeps a key and no texture; its eviction drops the key
@@ -223,7 +223,8 @@ def pictureChecks (check : Check) : IO Unit := do
   for i in [0:MaskStore.pictureEntries] do
     s3 := (s3.picturePut s!"q{i}" onePixel).1
   check "pictures: the failed one is evicted like any other, its id given back"
-    (!s3.pictures.ents.contains "bad" && !s3.view.pictures.contains "bad" && s3.view.gen > s2.view.gen)
+    (!s3.pictures.ents.contains "bad" && !s3.view.pictures.contains "bad" &&
+      s3.view.gen > s2.view.gen)
     s!"{s3.pictures.ents.size}"
 
 /-- The texture ids: the canvas's id is never given out. -/

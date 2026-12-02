@@ -179,7 +179,7 @@ that em. Main thread. -/
 and the caller paints everything again. Main thread. -/
 @[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows band : UInt32) : IO Unit
 
-/-! ### Pixel chrome (`c/ideil_gui_pxplay.c`, `c/ideil_gui_ui.c`, `c/ideil_gui_icons.c`)
+/-! ### Pixel chrome (`c/ideil_gui_pxplay.c`, `c/ideil_gui_icons.c`)
 
 The chrome is stored in Lean (`Lower.Store`) and drawn as the frame's primitives (`rlFrameSet`).
 Colors are `0xRRGGBBAA`. -/

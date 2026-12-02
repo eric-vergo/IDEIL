@@ -279,9 +279,9 @@ empty after each part, and at each change of target.
 
 The store lowers the chrome, the decorations, the tiles and the image tabs again only when they
 change, when the geometry changes, or (for the chrome and the image tabs) when the generation of
-the view of the caches changes ({name}`IdeilGui.Lower.Memo`). The plan of the renderer sends the chrome
-only when it changes ({ref "arch-gui-render-plan"}[From a Screen to Backend Calls]). Thus a frame
-with the same chrome uses the bytes of the last frame. Lean lowers only the cursor again.
+the view of the caches changes ({name}`IdeilGui.Lower.Memo`). The plan of the renderer sends the
+chrome only when it changes ({ref "arch-gui-render-plan"}[From a Screen to Backend Calls]). Thus
+a frame with the same chrome uses the bytes of the last frame. Lean lowers only the cursor again.
 
 These theorems are about the lowering ({ref "proved-properties"}[Proved Properties]):
 

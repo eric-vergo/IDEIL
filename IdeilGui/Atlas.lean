@@ -32,7 +32,8 @@ One texel stays clear to the right of and below each glyph.
 ## Implementation notes
 
 The key of a glyph is the code point with the font, size and weight packed in one word
-(`IdeilGui.CacheState.Req.key`). The advance stays the bits of a 32-bit float, so Lean passes the value
+(`IdeilGui.CacheState.Req.key`).
+The advance stays the bits of a 32-bit float, so Lean passes the value
 of CoreText to the lowering unchanged.
 -/
 

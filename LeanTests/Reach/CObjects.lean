@@ -95,8 +95,8 @@ def listSymbols : Array String := #[
   "fts_read", "getdirentries", "getattrlistbulk", "glob", "lean_io_read_dir"]
 
 /-- raylib's font and text functions. No object may import one: the app's text has one renderer,
-CoreText (`c/ideil_gui_ct.m`, rasterized for Lean's atlas by `c/ideil_gui_raster.c`), so the UI, the cells
-and the icons measure and draw with the same glyphs. -/
+CoreText (`c/ideil_gui_ct.m`, rasterized for Lean's atlas by `c/ideil_gui_raster.c`), so the UI,
+the cells and the icons measure and draw with the same glyphs. -/
 def fontSymbols : Array String := #[
   "LoadFont", "LoadFontEx", "LoadFontFromImage", "LoadFontFromMemory", "LoadFontData",
   "GenImageFontAtlas", "UnloadFont", "UnloadFontData", "GetFontDefault", "IsFontValid",

@@ -151,6 +151,7 @@ Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeCh
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
 Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.UI.Draw.Frame	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_empty
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_gutter
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_text_disjoint
@@ -218,18 +219,34 @@ Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	take_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The distance of the wheel	wheelRun_total
 IdeilGui.Atlas	IdeilProofs.Gui.Atlas	The glyph atlas's packer	place_inside
 IdeilGui.Atlas	IdeilProofs.Gui.Atlas	The glyph atlas's packer	place_pairwise
+IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_gen_lt
+IdeilGui.CacheState	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_layers
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_charWord
 IdeilGui.Keys	IdeilProofs.Gui.Keys	The packed key words	decode_keyWord
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	chromeClear_valid
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	decoClear_valid
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	deco_valid
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	drawn_valid
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	frame_balanced
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	frame_bytes
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	frame_valid
 IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	lowerChrome_balanced
 IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	parts_balanced
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	push_valid
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	setImages_valid
 IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snapH_mono
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snap_add
 IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snap_mono
 IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	snap_mul
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_gen_lt
+IdeilGui.Lower	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_of_layers
 IdeilGui.MaskStore	IdeilProofs.Gui.MaskStore	The texture stores' caps	put_bytes_le
 IdeilGui.MaskStore	IdeilProofs.Gui.MaskStore	The texture stores' caps	put_size_le
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_header
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	decode_pair
 IdeilGui.Mouse	IdeilProofs.Gui.Mouse	The packed mouse words	takeLeft_left
+IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	frame_balanced
+IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	frame_bytes
 IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	lowerChrome_balanced
 IdeilGui.Prim	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	parts_balanced
 IdeilGui.Prim	IdeilProofs.Gui.Prim	The encoding of the frame's primitives	balanced_append

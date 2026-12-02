@@ -172,7 +172,8 @@ def noBytes (st : Store) (key : String) : Store :=
   | none => st
 
 /-- The store with `freed` emptied, and the ids and keys that were in it. -/
-def takeFreed (st : Store) : Array (UInt32 × String) × Store := (st.freed, { st with freed := #[] })
+def takeFreed (st : Store) : Array (UInt32 × String) × Store :=
+  (st.freed, { st with freed := #[] })
 
 /-- The textures held, their bytes, and the textures evicted and refused (`Backend.memStats`). -/
 def stats (st : Store) : Nat × Nat × Nat × Nat := (st.ents.size, st.bytes, st.evicted, st.refused)
