@@ -33,8 +33,8 @@ tag := "requirements"
 
 : A Mac with Apple silicon, for the app
 
-  IDEiL.app is built for macOS 26 or later on Apple silicon. The terminal editor runs on all
-  systems where Lean runs.
+  IDEiL.app is built for macOS 26 or later on Apple silicon. The terminal editor is built and
+  tested only on macOS. Its C files also have code for Linux, but no test runs on Linux.
 
 # Install the App
 %%%

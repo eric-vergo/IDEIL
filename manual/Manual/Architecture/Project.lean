@@ -61,7 +61,7 @@ tag := "arch-project-workspace"
 %%%
 
 IDEiL does not link Lake. All that is specific to Lake goes through the `lake` program. Thus IDEiL
-works with any Lake that the toolchain of a project has. A fault or a long operation in the `lake`
+runs the Lake of the toolchain of each project. A fault or a long operation in the `lake`
 process never stops the editor.
 
 : Finding the workspace

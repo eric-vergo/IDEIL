@@ -23,8 +23,11 @@ and the input. These parts are the same:
 * the panel and its tabs
 * the Explorer and the blueprint tools.
 
-`ideil` runs in any terminal emulator that supports UTF-8, for example Terminal.app, iTerm2, kitty,
-WezTerm or a Linux console. It runs locally or over SSH. It works without a mouse.
+`ideil` runs in a terminal emulator that supports UTF-8 and the escape sequences of xterm
+(`TERM=xterm-256color`), for example Terminal.app. The terminal tests run it in pyte, a terminal
+emulator written in Python, and they check the key sequences of Terminal.app. No test runs it in
+other terminals, for example iTerm2, kitty or WezTerm. `ideil` runs locally or over SSH. It works
+without a mouse.
 
 # Starting the Terminal Editor
 %%%

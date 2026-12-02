@@ -48,7 +48,8 @@ The state holds one theme for all tabs and panes ({name Ideil.UI.State.theme}`St
 change of theme replaces it, and asks both shells to paint everything again.
 
 The default of the terminal, {name Ideil.UI.Theme.dark}`Theme.dark`, keeps the colors of the
-terminal for the text and background of the editor. Thus IDEiL looks correct in any terminal. For
+terminal for the text and background of the editor. Thus the text of IDEiL has the colors that the
+user chose for the terminal. For
 the diagnostics, it uses the sixteen ANSI colors, which the terminal tests read back as color names.
 Colors that come from VS Code are written in 24-bit RGB. The terminal layer quantizes them to what
 the terminal can show ({ref "arch-term-ansi"}[Terminal Output]).

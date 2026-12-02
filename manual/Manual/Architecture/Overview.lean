@@ -35,8 +35,8 @@ IDEiL is one Lake package. It builds three programs from one code base:
 
 : `ideil` — the terminal editor ({file}`Main.lean`, with its body in {api}`Ideil.Cli`)
 
-  This program runs in any terminal. It uses raw mode, writes escape sequences, and reads key and
-  mouse sequences.
+  This program runs in a terminal that uses the escape sequences of xterm. It uses raw mode, writes
+  escape sequences, and reads key and mouse sequences.
 
 : `ideil-gui` — the macOS app ({file}`IdeilGui/Main.lean`)
 

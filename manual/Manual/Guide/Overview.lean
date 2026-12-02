@@ -96,7 +96,10 @@ An *engine* does this work. IDEiL has three engines:
 : External
 
   The `lean --server` of the toolchain, which IDEiL uses through the language server protocol, as
-  other editors do. This engine works with all Lean versions that a project asks for.
+  other editors do. This engine uses the Lean version that a project asks for, if that toolchain
+  is installed. The tests run it on Lean 4.3.0, 4.8.0, 4.34.1, 4.35.0 and 4.36. An older server
+  does not answer some requests, and IDEiL then turns off those functions
+  ({ref "toolchains"}[Which Engine a Project Gets]).
 
 Each project uses its own toolchain (its {file}`lean-toolchain` file, through elan). IDEiL asks
 Lake for the paths of the imports of a file. Thus the dependencies of a project, Mathlib
