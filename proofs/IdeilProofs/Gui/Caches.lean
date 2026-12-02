@@ -35,23 +35,50 @@ namespace IdeilProofs.Gui.Caches
 
 open IdeilGui IdeilGui.CacheState IdeilGui.TexCmd
 
+/-- The relation of the statements: `w = v` or `v.gen < w.gen`. It is transitive. -/
+private theorem change_trans {u v w : View} (h1 : w = v ∨ v.gen < w.gen)
+    (h2 : u = w ∨ w.gen < u.gen) : u = v ∨ v.gen < u.gen := by
+  rcases h1 with rfl | h1
+  · exact h2
+  · rcases h2 with rfl | h2
+    · exact Or.inr h1
+    · exact Or.inr (Nat.lt_trans h1 h2)
+
+/-- A view changed by `View.bump` has a larger generation. -/
+private theorem bump_change (v : View) (f : View → View) : v.bump f = v ∨ v.gen < (v.bump f).gen :=
+  Or.inr (Nat.lt_succ_self _)
+
+/-- A fold of steps that each keep the view or make a larger generation does the same. -/
+private theorem foldl_change {α : Type} (step : View → α → View)
+    (hs : ∀ v x, step v x = v ∨ v.gen < (step v x).gen) (xs : Array α) (v : View) :
+    xs.foldl step v = v ∨ v.gen < (xs.foldl step v).gen := by
+  rw [← Array.foldl_toList]
+  induction xs.toList generalizing v with
+  | nil => exact Or.inl rfl
+  | cons x xs ih => exact change_trans (hs v x) (ih (step v x))
+
 /-- For every state `s`, requests `rs` and rasters `out`, `(s.glyphs rs out).1.view = s.view` or
 `s.view.gen < (s.glyphs rs out).1.view.gen`. -/
 theorem glyphs_view (s : State) (rs : Array Req) (out : ByteArray) :
     (s.glyphs rs out).1.view = s.view ∨ s.view.gen < (s.glyphs rs out).1.view.gen := by
-  sorry
+  unfold State.glyphs
+  exact Or.inr (Nat.lt_succ_self _)
 
 /-- For every state `s`, `s.clearAtlas.1.view = s.view` or `s.view.gen < s.clearAtlas.1.view.gen`.
 -/
 theorem clearAtlas_view (s : State) :
     s.clearAtlas.1.view = s.view ∨ s.view.gen < s.clearAtlas.1.view.gen := by
-  sorry
+  unfold State.clearAtlas
+  exact Or.inr (Nat.lt_succ_self _)
 
 /-- For every state `s` and commands `cmds`, `(s.freeDropped cmds).1.view = s.view` or
 `s.view.gen < (s.freeDropped cmds).1.view.gen`. -/
 theorem freeDropped_view (s : State) (cmds : Cmds) :
     (s.freeDropped cmds).1.view = s.view ∨ s.view.gen < (s.freeDropped cmds).1.view.gen := by
-  sorry
+  unfold State.freeDropped
+  refine change_trans (foldl_change _ (fun v x => ?_) _ _) (foldl_change _ (fun v x => ?_) _ _)
+  · exact bump_change _ _
+  · exact bump_change _ _
 
 /-- For every state `s`, key `key`, picture `img` and filter `filter`,
 `(s.picturePut key img filter).1.view = s.view` or
@@ -59,53 +86,76 @@ theorem freeDropped_view (s : State) (cmds : Cmds) :
 theorem picturePut_view (s : State) (key : String) (img : ByteArray) (filter : UInt32) :
     (s.picturePut key img filter).1.view = s.view ∨
       s.view.gen < (s.picturePut key img filter).1.view.gen := by
-  sorry
+  unfold State.picturePut
+  dsimp only
+  split
+  · exact Or.inl rfl
+  · refine change_trans ?_ (Or.inr (Nat.lt_succ_self _))
+    exact freeDropped_view _ _
 
 /-- For every state `s`, key `key`, pixels `px` and size `w`, `h`,
 `(s.maskPut key px w h).1.view = s.view` or `s.view.gen < (s.maskPut key px w h).1.view.gen`. -/
 theorem maskPut_view (s : State) (key : String) (px : ByteArray) (w h : Nat) :
     (s.maskPut key px w h).1.view = s.view ∨ s.view.gen < (s.maskPut key px w h).1.view.gen := by
-  sorry
+  unfold State.maskPut
+  dsimp only
+  split
+  · exact Or.inl rfl
+  · refine change_trans ?_ (Or.inr (Nat.lt_succ_self _))
+    exact freeDropped_view _ _
 
 /-- For every state `s`, pairs `ks` and metrics `out`, `(s.metricsPut ks out).view = s.view` or
 `s.view.gen < (s.metricsPut ks out).view.gen`. -/
 theorem metricsPut_view (s : State) (ks : Array (Nat × Nat)) (out : ByteArray) :
     (s.metricsPut ks out).view = s.view ∨ s.view.gen < (s.metricsPut ks out).view.gen := by
-  sorry
+  unfold State.metricsPut
+  exact Or.inr (Nat.lt_succ_self _)
 
 /-- For every state `s` and numbers `mono`, `(s.setMono mono).view = s.view` or
 `s.view.gen < (s.setMono mono).view.gen`. -/
 theorem setMono_view (s : State) (mono : Mono) :
     (s.setMono mono).view = s.view ∨ s.view.gen < (s.setMono mono).view.gen := by
-  sorry
+  unfold State.setMono
+  exact Or.inr (Nat.lt_succ_self _)
 
 /-- For every state `s` and `ok`, `(s.setIcons ok).view = s.view` or
 `s.view.gen < (s.setIcons ok).view.gen`. -/
 theorem setIcons_view (s : State) (ok : Bool) :
     (s.setIcons ok).view = s.view ∨ s.view.gen < (s.setIcons ok).view.gen := by
-  sorry
+  unfold State.setIcons
+  exact Or.inr (Nat.lt_succ_self _)
 
 /-- For every state `s`, `picture` and key `key`, `(s.touch picture key).view = s.view`. -/
 theorem touch_view (s : State) (picture : Bool) (key : String) :
     (s.touch picture key).view = s.view := by
-  sorry
+  unfold State.touch
+  split <;> rfl
 
 /-- For every state `s` and key `key`, `(s.maskNoBytes key).view = s.view`. -/
 theorem maskNoBytes_view (s : State) (key : String) : (s.maskNoBytes key).view = s.view := by
-  sorry
+  rfl
 
 /-- For every state `s` and key `key`, `(s.maskHas key).2.view = s.view`. -/
 theorem maskHas_view (s : State) (key : String) : (s.maskHas key).2.view = s.view := by
-  sorry
+  rfl
 
 /-- For every state `s` and key `key`, `(s.pictureHas key).2.view = s.view`. -/
 theorem pictureHas_view (s : State) (key : String) : (s.pictureHas key).2.view = s.view := by
-  sorry
+  rfl
 
 /-- For every store of the frame `st` and views `v`, `w` with `Valid st v`, if `w = v` or
 `v.gen < w.gen` then `Valid st w`. -/
 theorem valid_of_change (st : Lower.Store) (v w : View) (h : Lower.Valid st v)
     (hw : w = v ∨ v.gen < w.gen) : Lower.Valid st w := by
-  sorry
+  rcases hw with rfl | hw
+  · exact h
+  · exact Lower.valid_of_gen_lt st v w h hw
+
+/-- The hypotheses of `valid_of_change` can be met: a store after one frame for the empty caches'
+view stays valid when the Codicons font is marked loaded. -/
+example : Lower.Valid ((({} : Lower.Store).push (.rule 0 0 100 100 0)).frame {} ({} : State).view).2
+    (({} : State).setIcons true).view :=
+  valid_of_change _ _ _ (Lower.frame_valid _ _ _ (Lower.push_valid _ _ _ (Lower.valid_empty _)))
+    (setIcons_view _ _)
 
 end IdeilProofs.Gui.Caches
