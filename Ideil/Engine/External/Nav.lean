@@ -17,18 +17,17 @@ This module holds the requests of the `Engine` interface of IDEiL that the own l
 Lean answers. It serves both routes of the external engine: the server of lean-beam on 4.36 and
 newer, and plain `lean --server` on older toolchains. It maps them to the same answer types that the
 embedded engine gives. Thus, the hover, Go to Definition, Find All References, completion, rename,
-code actions and semantic highlighting of the editor use the same paths:
+code actions and semantic highlighting of the editor use the same paths. Each item gives a field
+of `Engine` and the LSP request that it sends:
 
-| `Engine` field | LSP request |
-|---|---|
-| `hoverAt` | `textDocument/hover` (the markdown split as the embedded engine splits it) |
-| `definitionAt` | `textDocument/definition` (`Location` or `LocationLink`) |
-| `referencesAt`, `projectReferencesAt` | `textDocument/references` (with the declaration) |
-| `workspaceSymbols` | `workspace/symbol` (the index of the server of each built module) |
-| `completionsAt` | `textDocument/completion`, then `completionItem/resolve` for the first items |
-| `renameAt` | `textDocument/rename` (the edits of this document) |
-| `codeActionsAt` | `textDocument/codeAction`, then `codeAction/resolve` for the lazy ones |
-| `semanticTokens` | `textDocument/semanticTokens/full`, decoded with the legend of the server |
+* `hoverAt`: `textDocument/hover` (the markdown split as the embedded engine splits it)
+* `definitionAt`: `textDocument/definition` (`Location` or `LocationLink`)
+* `referencesAt`, `projectReferencesAt`: `textDocument/references` (with the declaration)
+* `workspaceSymbols`: `workspace/symbol` (the index of the server of each built module)
+* `completionsAt`: `textDocument/completion`, then `completionItem/resolve` for the first items
+* `renameAt`: `textDocument/rename` (the edits of this document)
+* `codeActionsAt`: `textDocument/codeAction`, then `codeAction/resolve` for the lazy ones
+* `semanticTokens`: `textDocument/semanticTokens/full`, decoded with the legend of the server
 
 `goalsAt` and `symbols` belong to `Ideil.Engine.External`. The own requests of lean-beam belong to
 `Ideil.Engine.Beam`.

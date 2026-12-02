@@ -27,18 +27,21 @@ first rule that applies gives the directory:
 
 The variable of each file still overrides its path (a path) or switches it off (`off`):
 
-**The per-file rules** (tests fix them, and they must stay different):
+**The per-file rules** (tests fix them, and they must stay different). Each item gives the file, its
+variable, and what the value `off` and an empty value give. "The directory's" is the file in the
+settings directory:
 
-| File | Variable | `off` | empty value | other words |
-|---|---|---|---|---|
-| `config` | `IDEIL_CONFIG` | none | the directory's | — |
-| `commands` | (beside `config`) | with `config` | with `config` | — |
-| `scratch` | `IDEIL_SCRATCH_HISTORY` | none | the directory's | — |
-| `sessions/` | `IDEIL_SESSION` | none | the directory's | — |
-| `theme.conf` | `IDEIL_THEME` | none | the directory's | `light`, `dark`: the directory's |
-| `recent` | `IDEIL_RECENT` | none | **off** | — |
-| `projects` | (beside `recent`) | with `recent` | **off** | — |
-| blueprint cache | `IDEIL_BLUEPRINT_CACHE` | none | see below | — |
+* `config`: `IDEIL_CONFIG`. `off` gives none. An empty value gives the directory's.
+* `commands`: no variable of its own (the file is beside `config`). `off` and an empty value act
+  as they do for `config`.
+* `scratch`: `IDEIL_SCRATCH_HISTORY`. `off` gives none. An empty value gives the directory's.
+* `sessions/`: `IDEIL_SESSION`. `off` gives none. An empty value gives the directory's.
+* `theme.conf`: `IDEIL_THEME`. `off` gives none. An empty value gives the directory's. The words
+  `light` and `dark` also give the directory's.
+* `recent`: `IDEIL_RECENT`. `off` gives none. An empty value switches the file **off**.
+* `projects`: no variable of its own (the file is beside `recent`). `off` acts as it does for
+  `recent`. An empty value switches the file **off**.
+* the blueprint cache: `IDEIL_BLUEPRINT_CACHE`. `off` gives none. For an empty value, see below.
 
 `IDEIL_CONFIG=off` switches off only the config file (and `commands`). The directory is then that
 of `IDEIL_HOME`, or `~/.config/ideil`. The pure `pathFor env home` functions of the owners are the

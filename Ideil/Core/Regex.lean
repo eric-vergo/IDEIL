@@ -17,18 +17,18 @@ the syntax below. Columns are codepoint indices, as in `Pos`.
 
 ## Syntax (the JavaScript subset that users of VS Code type)
 
-| Form | Meaning |
-|---|---|
-| `x` | a literal character (any character other than `\ . [ ] ( ) \| * + ? { ^ $`) |
-| `.` | any character |
-| `[abc]` `[a-z]` `[^…]` | a class, a range, a negated class (`[]` matches nothing, `[^]` all) |
-| `\d \w \s` / `\D \W \S` | digit, word `[A-Za-z0-9_]`, white space / negations (in classes too) |
-| `\b \B` | a word boundary (`\w` against non-`\w`) / not one |
-| `^ $` | the start / end of the line |
-| `(…)` `(?:…)` | a capturing group (`$1` … in the replacement) / a non-capturing one |
-| `a\|b` | alternation |
-| `* + ? {m} {m,} {m,n}` | repetition, greedy. Followed by `?`, lazy (`{m,n}` up to 1000) |
-| `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}` | escapes. `\` before punctuation is that character |
+Each item gives a form and its meaning:
+
+* `x`: a literal character (any character other than `\ . [ ] ( ) | * + ? { ^ $`)
+* `.`: any character
+* `[abc]` `[a-z]` `[^…]`: a class, a range, a negated class (`[]` matches nothing, `[^]` all)
+* `\d \w \s` / `\D \W \S`: digit, word `[A-Za-z0-9_]`, white space / negations (in classes too)
+* `\b \B`: a word boundary (`\w` against non-`\w`) / not one
+* `^ $`: the start / end of the line
+* `(…)` `(?:…)`: a capturing group (`$1` … in the replacement) / a non-capturing one
+* `a|b`: alternation
+* `* + ? {m} {m,} {m,n}`: repetition, greedy. Followed by `?`, lazy (`{m,n}` up to 1000)
+* `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}`: escapes. `\` before punctuation is that character
 
 The engine does not support these forms, and reports them as errors. They are backreferences `\1`,
 lookaround `(?=` `(?!` `(?<=` `(?<!`, named groups, `\p{…}` and other letter escapes. A `{` that

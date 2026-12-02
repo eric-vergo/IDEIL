@@ -13,12 +13,17 @@ builders share. The **subject comes first** in the arguments (`relTo? p root`: `
 There are two normalizations, as two functions, because they are different for the inputs of some
 callers:
 
-| | `normPath` (the file tree) | `normPathRooted` (project setup) |
-|---|---|---|
-| `""` | `.` | `/` |
-| relative `../a` | `../a` (kept: purely textual) | `a` (a leading `..` is dropped) |
-| absolute `/a/../..` | `/..` | `/` (`..` at the root stays at the root) |
-| `/a/./b/../c/`, `//a`, `/` | `/a/c`, `/a`, `/` | the same |
+* `normPath` (the file tree):
+  * `""` gives `.`.
+  * The relative path `../a` gives `../a`. The function keeps it, because it works only on the
+    text.
+  * The absolute path `/a/../..` gives `/..`.
+* `normPathRooted` (project setup):
+  * `""` gives `/`.
+  * The relative path `../a` gives `a`. The function drops a leading `..`.
+  * The absolute path `/a/../..` gives `/`. A `..` at the root stays at the root.
+
+Both functions give `/a/c`, `/a` and `/` for `/a/./b/../c/`, `//a` and `/`.
 
 There are also two `relTo` functions:
 
