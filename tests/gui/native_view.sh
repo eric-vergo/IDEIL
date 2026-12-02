@@ -2,8 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The native view's suite: runs ideil-native-test (LeanTests/NativeView.lean) from the checkout under a
-# scratch home with crash dumps off. The program opens the native window hidden (transparent, off every
-# screen, the app never active), posts real NSEvents to it, checks the key and mouse words the view packs,
+# scratch home with crash dumps off, as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m).
+# The program opens the native window hidden (transparent, off every screen, the app never active), posts real NSEvents to it, checks the key and mouse words the view packs,
 # the window's size, focus and close request, the arrival stamps, and ImageIO's decoder against raylib's;
 # it prints the time from an event's arrival to the poll that drained it. No lock is needed: nothing is
 # shown and no input leaves the process.
@@ -19,4 +19,4 @@ cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "native-view: SKIP (not macOS)"; exit 0; }
 bin="$root/.lake/build/bin/ideil-native-test"
 [ -x "$bin" ] || { echo "native-view: no $bin (lake build ideil-native-test)"; exit 2; }
-"$bin"
+IDEIL_GUI_BACKGROUND=1 "$bin"
