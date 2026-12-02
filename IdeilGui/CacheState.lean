@@ -24,10 +24,14 @@ use of a mask or a picture (`State.touch`) changes the order of eviction only, n
 
 * `Req`: a glyph that the lowering needs, and its key in the table.
 * `View`: what the lowering reads.
-* `State`: the caches.
-* `State.glyphs`: rasterized glyphs put in the atlas.
+* `State`: the caches. Its constructor is private, so the operations below are the only changes of
+  the caches.
+* `State.glyphs`: rasterized glyphs put in the atlas (`addRasters`); `State.clearAtlas`.
 * `State.maskPut`, `State.picturePut`: a mask or a picture put, and the textures that its store
   dropped freed (`State.freeDropped`).
+* `State.metricsPut`, `State.setMono`, `State.setIcons`: the text metrics and the fonts in the view.
+* `State.touch`, `State.maskHas`, `State.pictureHas`, `State.maskNoBytes`: changes of the stores
+  that leave the view as it is.
 -/
 
 namespace IdeilGui.CacheState
@@ -100,8 +104,12 @@ def View.glyph (v : View) (r : Req) : Atlas.Glyph := v.glyphs[r.tableKey]?.getD 
 /-- The key of the text metrics of em `size` and `weight`. -/
 def metricKey (size weight : Nat) : UInt64 := size.toUInt64 <<< 32 ||| weight.toUInt64
 
-/-- The caches, with the texture ids they share. -/
+/-- The caches, with the texture ids they share. The constructor is private: outside this module a
+state is the empty one (`{}`) or the result of the operations below, so every change of the caches
+goes through them, and each of them changes the view only in a new generation
+(`IdeilProofs.Gui.Caches`). -/
 structure State where
+  private mk ::
   /-- The glyph atlas. -/
   atlas : Atlas.Cache := {}
   /-- The masks of the formulas. -/
@@ -113,6 +121,9 @@ structure State where
   /-- What the lowering reads. -/
   view : View := {}
 deriving Inhabited
+
+/-- The empty caches. -/
+instance : EmptyCollection State := ⟨{}⟩
 
 /-- The 32-bit word at byte `i` of `b`, least significant byte first (0 past the end). -/
 def wordAt (b : ByteArray) (i : Nat) : UInt32 :=
@@ -126,21 +137,17 @@ def signed (w : UInt32) : Int := if w < 0x80000000 then w.toNat else (w.toNat : 
 def View.bump (v : View) (f : View → View) : View := { f v with gen := v.gen + 1 }
 
 /-- `s` with the textures that its stores dropped freed: their commands added to `cmds`, their ids
-given back and their keys taken out of the view. -/
-def State.freeDropped (s : State) (cmds : Cmds) : State × Cmds := Id.run do
+given back and their keys taken out of the view, the masks first, one new generation for each. -/
+def State.freeDropped (s : State) (cmds : Cmds) : State × Cmds :=
   let (fm, masks) := s.masks.takeFreed
   let (fp, pictures) := s.pictures.takeFreed
-  let mut s := { s with masks, pictures }
-  let mut cmds := cmds
-  for (i, k) in fm do
-    cmds := cmds.free i
-    s := { s with ids := s.ids.give i,
-                  view := s.view.bump fun v => { v with masks := v.masks.erase k } }
-  for (i, k) in fp do
-    cmds := cmds.free i
-    s := { s with ids := s.ids.give i,
-                  view := s.view.bump fun v => { v with pictures := v.pictures.erase k } }
-  return (s, cmds)
+  let freed := fm ++ fp
+  let view := fm.foldl (init := s.view) fun v (_, k) =>
+    v.bump fun v => { v with masks := v.masks.erase k }
+  let view := fp.foldl (init := view) fun v (_, k) =>
+    v.bump fun v => { v with pictures := v.pictures.erase k }
+  ({ s with masks, pictures, view, ids := freed.foldl (fun ids (i, _) => ids.give i) s.ids },
+    freed.foldl (fun cmds (i, _) => cmds.free i) cmds)
 
 /-- `s` with the picture `img` (as `rlImageDecode` gives it; empty when it did not decode) put under
 `key`, sampled by `filter`, and the commands. The key gets a texture id also when the picture did
@@ -184,13 +191,15 @@ def rasterReq (rs : Array Req) : ByteArray :=
         (((b.push w.toUInt8).push (w >>> 8).toUInt8).push (w >>> 16).toUInt8).push
         (w >>> 24).toUInt8) b
 
-/-- `s` with the glyphs `rs` put in the atlas, as the native rasterizer gave them in `out` (for each
-request: whether a font has it, the advance's bits, the width, the height, the signed offsets of
-the bitmap, the count of the bytes of the mask (`w × h`, or 0 for a blank glyph), then those bytes
-and zeros to a whole word), and the commands. A
+/-- The atlas `atlas` and the texture ids `ids` with the glyphs `rs` added (`Atlas.Cache.add`), as
+the native rasterizer gave them in `out` (for each request: whether a font has it, the advance's
+bits, the width, the height, the signed offsets of the bitmap, the count of the bytes of the mask
+(`w × h`, or 0 for a blank glyph), then those bytes and zeros to a whole word), and the commands. A
 request that the table holds already, or that `out` does not cover, changes nothing. -/
-def State.glyphs (s : State) (rs : Array Req) (out : ByteArray) : State × Cmds := Id.run do
-  let mut s := s
+def addRasters (atlas : Atlas.Cache) (ids : Ids) (rs : Array Req) (out : ByteArray) :
+    Atlas.Cache × Ids × Cmds := Id.run do
+  let mut atlas := atlas
+  let mut ids := ids
   let mut cmds : Cmds := {}
   let mut i := 0
   for r in rs do
@@ -201,16 +210,60 @@ def State.glyphs (s : State) (rs : Array Req) (out : ByteArray) : State × Cmds 
       { ok := w 0 != 0, adv := w 1, w := (w 2).toNat, h := (w 3).toNat, ox := signed (w 4),
         oy := signed (w 5), mask := out.extract (i + 28) (i + 28 + n) }
     i := i + 28 + (n + 3) / 4 * 4
-    if s.atlas.table.contains r.tableKey then continue
-    let (atlas, ids, c) := s.atlas.add r.cp r.key ras s.ids
+    if atlas.table.contains r.tableKey then continue
+    let (a, d, c) := atlas.add r.cp r.key ras ids
     cmds := ⟨cmds.bytes ++ c.bytes⟩
-    s := { s with atlas, ids }
-  return ({ s with view := s.view.bump fun v => { v with glyphs := s.atlas.table } }, cmds)
+    atlas := a
+    ids := d
+  return (atlas, ids, cmds)
+
+/-- `s` with the glyphs `rs` put in the atlas, as the native rasterizer gave them in `out`
+(`addRasters`), and the commands. The view takes the atlas's table in a new generation. -/
+def State.glyphs (s : State) (rs : Array Req) (out : ByteArray) : State × Cmds :=
+  let (atlas, ids, cmds) := addRasters s.atlas s.ids rs out
+  ({ s with atlas, ids, view := s.view.bump fun v => { v with glyphs := atlas.table } }, cmds)
 
 /-- `s` with the atlas emptied (a glyph face changed), and the commands. -/
 def State.clearAtlas (s : State) : State × Cmds :=
   let (atlas, ids, cmds) := s.atlas.clear s.ids
   ({ s with atlas, ids, view := s.view.bump fun v => { v with glyphs := atlas.table } }, cmds)
+
+/-- `s` with the text metrics of the (em, weight) pairs `ks` in the view, as CoreText gave them in
+`out` (for each pair, the line box and the ascent in points, the bits of two 32-bit floats), in a
+new generation. -/
+def State.metricsPut (s : State) (ks : Array (Nat × Nat)) (out : ByteArray) : State :=
+  { s with view := s.view.bump fun v => { v with metrics := Id.run do
+      let mut m := v.metrics
+      for i in [0:ks.size] do
+        let (sz, wt) := ks[i]!
+        m := m.insert (metricKey sz wt)
+          (Float32.ofBits (wordAt out (8 * i)), Float32.ofBits (wordAt out (8 * i + 4)))
+      return m } }
+
+/-- `s` with the editor font's numbers `mono` in the view, in a new generation. -/
+def State.setMono (s : State) (mono : Mono) : State :=
+  { s with view := s.view.bump fun v => { v with mono } }
+
+/-- `s` with the view's mark of the Codicons font set to `ok`, in a new generation. -/
+def State.setIcons (s : State) (ok : Bool) : State :=
+  { s with view := s.view.bump fun v => { v with icons := ok } }
+
+/-- `s` with the mask `key` held without bytes (its texture could not be made:
+`MaskStore.Store.noBytes`). The view does not change. -/
+def State.maskNoBytes (s : State) (key : String) : State :=
+  { s with masks := s.masks.noBytes key }
+
+/-- True if the mask store of `s` holds `key`, and `s` with the use noted (`MaskStore.Store.has`).
+The view does not change. -/
+def State.maskHas (s : State) (key : String) : Bool × State :=
+  let (b, masks) := s.masks.has key
+  (b, { s with masks })
+
+/-- True if the picture store of `s` holds `key`, and `s` with the use noted. The view does not
+change. -/
+def State.pictureHas (s : State) (key : String) : Bool × State :=
+  let (b, pictures) := s.pictures.has key
+  (b, { s with pictures })
 
 /-- `s` with a use of the mask `key` (`picture` false) or of the picture `key` noted. The view
 does not change. -/

@@ -26,11 +26,10 @@ again. `frame_bytes` says that these bytes are the bytes of `Store.parts`, the p
 store's current layers and of the caches' view, for every store that the backend can make
 (`Valid`: each kept value was lowered from the layers that its key names, and from the view when
 its generation is the view's). A new view keeps a store valid when its generation is larger
-(`valid_of_gen_lt`); the caches make a new generation at each change of the view
-(`IdeilGui.CacheState.View.bump`). That rule is in the code of the caches: it is tested, not
-proved. `frame_balanced` joins the two results: the bytes that the app sends are the bytes
-of a balanced list of primitives. These properties are about the list of primitives. They do
-not say what the C side's stack of eight clips draws.
+(`valid_of_gen_lt`); each operation of the caches leaves the view as it is or makes its
+generation larger (`IdeilProofs.Gui.Caches`). `frame_balanced` joins the two results: the bytes
+that the app sends are the bytes of a balanced list of primitives. These properties are about the
+list of primitives. They do not say what the C side's stack of eight clips draws.
 
 ## Main statements
 
@@ -63,13 +62,17 @@ theorem snap_mono {a b : Int} (d : Nat) (h : a ≤ b) : snap a d ≤ snap b d :=
   · simp
   · exact Int.ediv_le_ediv (by omega) (by omega)
 
-/-- For `0 < d`, `snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped
-coordinate by the same number of pixels, at every position. -/
+/-- For all integers `v`, `n` and every natural number `d` with `0 < d`,
+`snap (v + n * d) d = snap v d + n`: a move by whole pixels moves the snapped coordinate by the
+same number of pixels, at every position. -/
 theorem snap_add (v n : Int) {d : Nat} (hd : 0 < d) : snap (v + n * d) d = snap v d + n := by
   unfold snap
   have c : (2 * (d : Int)) ≠ 0 := by omega
   rw [show 2 * (v + n * d) + (d : Int) = 2 * v + d + n * (2 * d) by grind,
     Int.add_mul_ediv_right _ _ c]
+
+/-- The hypothesis of `snap_add` can be met: `snap (1 + 2 * 4) 4 = snap 1 4 + 2`. -/
+example : snap (1 + 2 * 4) 4 = snap 1 4 + 2 := snap_add 1 2 (by decide)
 
 /-- For `0 < d`, `snap (n * d) d = n`: a value on the grid of `d` stays where it is. -/
 theorem snap_mul (n : Int) {d : Nat} (hd : 0 < d) : snap (n * d) d = n := by
