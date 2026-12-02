@@ -228,3 +228,5 @@ tag docs/design/site-kernel-replay.md ^C3$
 tag c/ideil_r_raylib_tex.c ^GIF8$
 # A colour value (hex RGB) in the Metal colour measurement's table.
 tag docs/measurements/metal-colour.md ^b24b43$
+# The parity metrics of docs/measurements/vscode-parity.md, measured on both GUI executables.
+tag docs/measurements/metal-parity.md ^M[123469]$
