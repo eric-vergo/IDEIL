@@ -10,12 +10,14 @@ import LeanTests.Support.Check
 /-!
 # The native view, driven through AppKit (`ideil-native-test`)
 
-The program opens the native window hidden (transparent, off every screen, the app never active),
-posts real `NSEvent`s to it (`NativeView.inject`), lets AppKit dispatch them to the view
+The program opens the native window hidden (a background instance, `IDEIL_GUI_BACKGROUND=1`:
+transparent, off every screen, the app never active),
+posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 (`NativeView.poll`), and checks the words that the view packed:
 
 1. keys: a press of every key of the map gives its GLFW code; the modifiers give bits 24 to 27; a
-   repeat gives a word only for a key that repeats; a modifier key gives a press when it goes down;
+   repeat gives a word only for a key that repeats; a modifier key gives a press when it goes down,
+   also the right one while the left is held, and again after the focus went and came back;
    each word decodes (`Keys.decodeEvents`) to the event that the word's model states;
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
@@ -27,7 +29,8 @@ posts real `NSEvent`s to it (`NativeView.inject`), lets AppKit dispatch them to 
 5. the arrival stamps: each event's time lies between its post and the poll that drained it; the
    time from arrival to the poll is printed (`docs/measurements/native-view.md`);
 6. images: ImageIO's decoder gives the same bytes as raylib's for the test images of the repository
-   that raylib decodes; the JPEGs, which raylib's build does not decode, give their known mid-grey.
+   that raylib decodes; the JPEGs, which raylib's build does not decode, give their known mid-grey;
+   both refuse an image whose header names more pixels than their cap (`IDEIL_R_MAX_PIXELS`).
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -43,10 +46,15 @@ open LeanTests.Support (Result count failIndented)
 opaque decodeRaylib (ext : @& String) (bytes : @& ByteArray) :
   IO (Option (UInt32 × UInt32 × ByteArray))
 
+/-- Posts one test event to the hidden window (the lines of `c/ideil_native_inject.m`, a test
+object). The result is `false` when the line is not known, or when the window is not the hidden
+one. -/
+@[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
+
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
   for l in lines do
-    unless ← NativeView.inject l do throw (IO.userError s!"inject refused: {l}")
+    unless ← inject l do throw (IO.userError s!"inject refused: {l}")
   NativeView.poll
   return (← NativeView.keyWords, ← NativeView.mouseWords)
 
@@ -87,6 +95,16 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let (w, _) ← drive ["flags 56 1", "flags 56 0", "flags 55 8", "flags 55 0"]
   ck "key: Shift and Command press as keys when they go down"
     (same w #[340 ||| keyMods 1, 343 ||| keyMods 8]) s!"{w}"
+  let (w, _) ← drive ["flags 56 1", "flags 60 1", "flags 60 1", "flags 56 0"]
+  ck "key: a right Shift goes down while the left is held (GLFW's rule)"
+    (same w #[340 ||| keyMods 1, 344 ||| keyMods 1]) s!"{w}"
+  -- each its own poll: a `focus` line acts at once, a posted event when the poll dispatches it
+  let (w1, _) ← drive ["flags 55 8"]
+  let _ ← drive ["focus 0"]
+  let _ ← drive ["focus 1"]
+  let (w2, _) ← drive ["flags 55 8", "flags 55 0"]
+  ck "key: after the focus went and came back, Command goes down again"
+    (same (w1 ++ w2) #[343 ||| keyMods 8, 343 ||| keyMods 8]) s!"{w1} {w2}"
   let (w, _) ← drive ["keyup 0 0"]
   ck "key: a release gives no word" (w.isEmpty) s!"{w}"
   let (w, _) ← drive ["key 0 0 0 a", "key 0 1 0 A", "key 14 0 0 é"]
@@ -188,7 +206,7 @@ def stamps (ck : String → Bool → String → IO Unit) (n : Nat) : IO (Array N
   let mut bad : Array String := #[]
   for _ in [0:n] do
     let t0 ← IO.monoNanosNow
-    let _ ← NativeView.inject "key 0 0 0 a"
+    let _ ← inject "key 0 0 0 a"
     NativeView.poll
     let w ← NativeView.keyWords
     let st ← NativeView.stamps
@@ -229,6 +247,12 @@ def images (ck : String → Bool → String → IO Unit) : IO Unit := do
         (ext == ".jpg" && w == 2 && h == 3 && p.size == 24 && grey)
         s!"{w}x{h} {p.toList.take 8}"
     | _, _ => ck s!"image: {f} decodes with both" false s!"{a.isSome} {b.isSome}"
+  -- a valid PNG whose header names 8193 x 8193 pixels, one row and column over the cap of 2^26
+  let big ← IO.FS.readBinFile "tests/fixtures/img/over-pixel-cap.png"
+  let a ← NativeView.decodeImage big
+  let b ← decodeRaylib ".png" big
+  ck "image: an image over the decoders' pixel cap is refused by both" (a.isNone && b.isNone)
+    s!"{a.isSome} {b.isSome}"
 
 end NativeViewTest
 

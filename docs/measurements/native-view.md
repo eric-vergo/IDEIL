@@ -11,7 +11,7 @@ runs, under the machine-wide timing lock, on the M2 Ultra, 2 December 2026, one-
 
 For each of 200 key presses, one at a time, the Lean thread:
 
-1. reads `IO.monoNanosNow` (`t0`), posts one key-down `NSEvent` (`NativeView.inject`, which stamps the
+1. reads `IO.monoNanosNow` (`t0`), posts one key-down `NSEvent` (the test program's `inject`, which stamps the
    event with `systemUptime` as it makes it);
 2. polls (`NativeView.poll`: the main thread dispatches the event, and the view packs and stamps it with
    the event's own timestamp on the trace clock);

@@ -102,9 +102,11 @@ Two backends implement the record:
 * {name}`IdeilGui.Raylib.backend` is the window of the app. It is Lean bindings (`@[extern]`) to the
   C and Objective-C files under {file}`c/`, each documented with its exports in
   {ref "non-lean-surface"}[Non-Lean Surface]. These files draw through one native interface,
-  {file}`c/ideil_r.h`, and only its backend calls raylib to draw
+  {file}`c/ideil_r.h`, and only its backend draws
   ({ref "arch-gui-render-native"}[The Drawing Interface]). The window, the input and the timing are
-  raylib and GLFW calls in other files.
+  raylib and GLFW calls in other files. The executable `ideil-gui-metal` links other files under the
+  same bindings: the native view of AppKit and the Metal backend
+  ({ref "arch-gui-native-view"}[The Native View]).
 * {name}`IdeilGui.Stub.backend` is the backend of the tests. It has no window and no native code.
   It appends each drawing call to a log as a line of text. Each input call reads what the test put
   in its refs ({ref "arch-gui-testing"}[Testing the GUI]).
@@ -232,8 +234,8 @@ Before a frame, `present` does these steps:
 
 The frame ends in {file}`c/ideil_gui_trace.c`. This file does the `EndDrawing` of raylib in its
 steps, without the event poll, which is the first call of the next step. It flushes and presents
-the frame through the drawing interface ({cfun}`ideil_r_flush`, {cfun}`ideil_r_present`), and then
-waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
+the frame through the flush and the present of the drawing interface ({file}`c/ideil_r.h`), and
+then waits to the pace of the display ({file}`c/ideil_gui_pace.c`).
 
 Frames that follow each other end on a grid with one refresh interval between them. The interval is
 the refresh rate of the display on which the window is, from GLFW. It is 120 Hz on a 120 Hz or
@@ -343,7 +345,7 @@ flicker: text that jumped, stretched and sharpened, and pane edges that moved, i
 five.
 
 Instead, {file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface (the readback
-{cfun}`ideil_r_readback_surface` of the drawing interface). It makes the
+into a surface of the drawing interface, {file}`c/ideil_r.h`). It makes the
 surface the contents of a layer over the own contents of the GL view and under the web views. It
 does this in the transaction that holds the new size of the window. Thus the frame and the size get
 to the screen together. The layer is fixed to the top left. Thus a mismatch can only crop, never
@@ -470,8 +472,10 @@ tag := "arch-gui-native-view"
 %%%
 
 The app gets its window and its input from GLFW, which raylib bundles. A native view of AppKit is
-the replacement. It is built and tested beside the app, and the app does not use it yet. Only the
-test program `ideil-native-test` links it. The design note is {file}`docs/design/native-view.md`.
+the replacement. The executable `ideil-gui-metal` uses it with the Metal backend of the drawing
+interface ({ref "arch-gui-render-native"}[The Drawing Interface]), and the product does not use it
+yet. The test program `ideil-native-test` checks the view alone. The design note is
+{file}`docs/design/native-view.md`.
 
 : The window and the view
 
@@ -479,8 +483,10 @@ test program `ideil-native-test` links it. The design note is {file}`docs/design
   title. Its content view is the view of {file}`c/ideil_native_view.m`. The view has a layer, and
   its origin is at the top-left corner. Its size in device pixels is its size in points times the
   backing scale of the window. A change of the size or of the scale calls one hook, which will
-  draw the live frame of a resize ({ref "arch-gui-resize"}[Live Resize]). A drawing backend can
-  give the layer of the view (a `CAMetalLayer`). The event code does not change for it. The
+  draw the live frame of a resize ({ref "arch-gui-resize"}[Live Resize]). The Metal backend gives
+  the layer of the view (a `CAMetalLayer`) before the window opens. The event code does not change
+  for it. When the window loses the focus, the view forgets the modifier keys that are held. A
+  close resets the state of the window and the queue of events. The
   close button does not close the window: the view records the request, and Lean decides. Web
   views and the title bar are subviews, as today: AppKit sends a click in a subview to that
   subview.
@@ -495,7 +501,8 @@ test program `ideil-native-test` links it. The design note is {file}`docs/design
   ({name}`IdeilGui.NativeKeys.encode`). The Objective-C side does only a lookup. The rows are the
   rows of the GLFW that raylib bundles. Text comes through `NSTextInputClient`: the view takes the
   committed text, so a dead key and an Option sequence give the composed character. The view
-  keeps the marked text of an input method, but does not draw it yet.
+  keeps the marked text of an input method, but does not draw it yet. A modifier key gives a press
+  when that key goes down, also the right key while the left key is held, as in GLFW.
 
 : The arrival stamps
 
@@ -507,7 +514,17 @@ test program `ideil-native-test` links it. The design note is {file}`docs/design
 
   {file}`c/ideil_native_image.m` decodes PNG, JPEG, GIF and BMP files with ImageIO to RGBA8 with
   straight alpha. It reads the samples of the file without a color conversion, as raylib's decoder
-  does. For the test images, the bytes are the same as the bytes of raylib's decoder.
+  does. For the test images, the bytes are the same as the bytes of raylib's decoder. An image
+  that has more than 2^26 pixels in its header is not decoded.
+
+: The GUI on the native view
+
+  `ideil-gui-metal` has the same Lean code as `ideil-gui` (its root is {api}`IdeilGui.MetalMain`).
+  The link selects the C files: {file}`c/ideil_gui_nwin.m` and {file}`c/ideil_gui_ninput.m` give
+  the window, the keys, the mouse, the clipboard and the pointer on the native view, and the Metal
+  archive is the drawing backend. Thus {api}`IdeilGui.Raylib` and {api}`IdeilGui.Loop` do not
+  change. The pace stays the kqueue timer, with the refresh rate from `NSScreen`. The GUI suites
+  run on it with `IDEIL_GUI_EXE=metal` ({ref "arch-gui-testing"}[Testing the GUI]).
 
 # Modules
 %%%
@@ -518,6 +535,10 @@ tag := "arch-gui-modules"
 
   The root of the library. The body of the executable. Its roots in the test build (`ideil-gui`)
   and in the product (`ideil-gui-product`).
+
+: {api}`IdeilGui.MetalMain`
+
+  The root of `ideil-gui-metal`, the test build on the native view and Metal.
 
 : {api}`IdeilGui.Backend`
 

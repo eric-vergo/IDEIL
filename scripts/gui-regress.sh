@@ -178,7 +178,7 @@ exit $fail
 
 if [ -n "$one" ]; then flow "$one"; fi
 # the GUI and the pictures it shows from the build folder (the Welcome mark, the drawn file icons)
-"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$IDEIL_GUI_TARGET" ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
 all="golden dark2026_reference ctrl_b_one_tab glyphs_cjk glyphs_script_capitals glyphs_modifier_letters infoview_click math_parity dialog_shot"; [ "$idle" = 1 ] && all="$all idle_cpu"
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"

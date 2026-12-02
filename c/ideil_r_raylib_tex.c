@@ -1,13 +1,15 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The textures, targets and readbacks of c/ideil_r.h over raylib, and the images in memory (raylib's
- * image functions: stb_image decodes, stb_image_write writes PNG). A handle is malloc'd here and freed
+ * The textures, targets and readbacks of c/ideil_r.h over raylib, and the decoder of images in memory
+ * (raylib's LoadImageFromMemory: stb_image; the PNG writer is c/ideil_r_raylib_png.c). An image whose
+ * header names more than IDEIL_R_MAX_PIXELS pixels is not decoded. A handle is malloc'd here and freed
  * with its texture. Decoded pictures become RGBA8 by copying bytes (grey g gives g, g, g; no alpha gives
  * 255), which samples as raylib's own grey and RGB textures do. Textures and readbacks: the main thread;
  * the images in memory: any thread. C: raylib's Texture2D and Image pass by value. */
 #ifdef __APPLE__
 #include "ideil_r_raylib.h"
 #include <stdlib.h>
+#include <string.h>
 #define RGBA PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
 /* LoadTextureFromImage of `px` (zeros for NULL), point-sampled and repeated (raylib's defaults). */
 IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px) {
@@ -64,23 +66,21 @@ int ideil_r_readback(IdeilRTex *t, IdeilRImage *out) {
   if (t && t->target && im.data) ImageFlipVertical(&im);
   return take(im, out);
 }
-int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out) {  /* decoded by LoadImageFromMemory */
+/* The width and height a PNG, GIF, BMP or QOI header names (stb_image allocates them before it decodes);
+ * 0 for any other header. */
+static int dims(const unsigned char *b, int n, double *w, double *h) {
+#define BE(i) ((double)((unsigned)b[i] << 24 | (unsigned)b[i + 1] << 16 | (unsigned)b[i + 2] << 8 | b[i + 3]))
+  if (n >= 24 && b[0] == 0x89 && b[1] == 'P') { *w = BE(16); *h = BE(20); return 1; }
+  if (n >= 12 && !memcmp(b, "qoif", 4)) { *w = BE(4); *h = BE(8); return 1; }
+  if (n >= 10 && !memcmp(b, "GIF8", 4)) { *w = b[6] | b[7] << 8; *h = b[8] | b[9] << 8; return 1; }
+  if (n >= 26 && b[0] == 'B' && b[1] == 'M') { int32_t x, y; memcpy(&x, b + 18, 4); memcpy(&y, b + 22, 4);
+    *w = x < 0 ? -(double)x : x; *h = y < 0 ? -(double)y : y; return 1; }
+  return 0;
+}
+/* Decoded by LoadImageFromMemory, unless the header names more than IDEIL_R_MAX_PIXELS pixels. */
+int ideil_r_decode(const char *ext, const void *bytes, int n, IdeilRImage *out) {
+  double w, h;
+  if (dims(bytes, n, &w, &h) && w * h > IDEIL_R_MAX_PIXELS) return 0;
   return take(LoadImageFromMemory(ext, bytes, n), out);
 }
-int ideil_r_png_save(const char *path, const IdeilRImage *im, int rgb) {  /* ExportImage (RGB: a converted copy) */
-  Image a = {im->px, im->w, im->h, 1, RGBA};
-  if (!rgb) return ExportImage(a, path);
-  Image c = ImageCopy(a); ImageFormat(&c, PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-  int ok = ExportImage(c, path); UnloadImage(c); return ok;
-}
-int ideil_r_png_overlay(const char *base, const char *over, int same, int x, int y, int w, int h) {  /* LoadImage, ImageDrawImagePro, ExportImage */
-  Image b = LoadImage(base), o = LoadImage(over); int ok = b.data && o.data;
-  Rectangle d = {x, y, w, h};
-  if (ok) { ImageDrawImagePro(&b, o, same ? d : (Rectangle){0, 0, o.width, o.height}, d, (Vector2){0, 0}, 0, WHITE);
-    ok = ExportImage(b, base); }
-  if (b.data) UnloadImage(b);
-  if (o.data) UnloadImage(o);
-  return ok;
-}
-void ideil_r_image_free(IdeilRImage *im) { free(im->px); im->px = NULL; }  /* the pixels freed */
 #endif

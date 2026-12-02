@@ -1,10 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The host view of each tab's WKWebView (c/ideil_gui_webview.m): it keeps the keys, clicks and scrolls the
- * page leaves from the GLFW view (its next responder: letters would type into the editor), reports a click in
+ * page leaves from the editor's view (its next responder: letters would type into the editor), reports a click in
  * the page ("focus id"), and with the page holding the keys sends Cmd-C/V/X/A/Z/Shift-Z to the page (Cmd-F:
  * the find bar), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for IDEiL ("key id
- * <packed>": WebKit would keep them, GLFW never sees them). Main thread. Objective-C (ARC): NSView
+ * <packed>": WebKit would keep them, the editor's view never sees them). Main thread. Objective-C (ARC): NSView
  * subclassing and the responder chain are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
@@ -27,13 +27,13 @@ static uint32_t packed(NSEvent *e) {
 @interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @end
 @implementation IdeilWebHost
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
-  if (k && [self.window.contentView.className hasPrefix:@"GLFW"]) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
+  if (k && ideil_gui_editor_view(self.window.contentView)) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
 - (void)keyDown:(NSEvent *)e { [self forward:e]; }  /* WebKit passes on what the page did not take */
 - (BOOL)performKeyEquivalent:(NSEvent *)e {  /* before WebKit, which keeps every Cmd key the page leaves */
   NSResponder *f = self.window.firstResponder; NSString *k = e.charactersIgnoringModifiers.lowercaseString;
   if (![f isKindOfClass:NSView.class] || ![(NSView *)f isDescendantOf:self] || [@[@"q", @"h", @"m", @","] containsObject:k]) return NO;
   if (ideil_webview_edit(e.charactersIgnoringModifiers, e.modifierFlags)) return YES;
-  if (![self.window.contentView.className hasPrefix:@"GLFW"]) {  /* a detached / viewer window: Cmd-W closes it */
+  if (!ideil_gui_editor_view(self.window.contentView)) {  /* a detached / viewer window: Cmd-W closes it */
     if ([k isEqualToString:@"w"] && (e.modifierFlags & NSEventModifierFlagCommand)) { [self.window performClose:nil]; return YES; }
     return NO;
   }

@@ -1,13 +1,13 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's frame: window, cell canvas, composition onto the window, the keys' drain. The window and its
- * input are raylib's; the canvas and the frame are drawn through c/ideil_r.h. Every call runs on the main
- * thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render (device) pixels; the window's
- * coordinates are points. C: raylib's window calls are C API. */
+ * The GUI's window on raylib and GLFW: its opening, the keys' drain, the close button, its closing, the
+ * event poll, the display's refresh rate, the live-resize hook and the window as an NSWindow. The native
+ * build (ideil-gui-metal) has c/ideil_gui_nwin.m in its place; the frame itself is c/ideil_gui_frame.c's,
+ * drawn through c/ideil_r.h. Every call runs on the main thread via MAIN (c/ideil_gui_main.c). The
+ * window's coordinates are points. C: raylib's window calls are C API. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <raylib.h>
-void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
 /* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale.
  * Lean then reads the font's numbers and sets the real cell size (c/ideil_gui_monotext.c, c/ideil_gui_win.c). */
 LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t cw, uint32_t ch,
@@ -20,46 +20,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     ideil_r_init();  /* the drawing backend (c/ideil_r.h) */
     ideil_gui_cocoa_activate();  /* Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
-    float k = ideil_gui_dpi();
-    g_cw = (int)(cw * k); g_ch = (int)(ch * k);
-    ideil_gui_mono_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
-  return lean_io_result_mk_ok(lean_box(0));
-}
-/* The frame's start: the canvas made at the render size when that changed. The result is the words
- * lost (1: the canvas was (re)created, the caller repaints everything), the window's width in points, the
- * canvas's width and height and the cell's width and height in canvas pixels: the geometry Lean lowers the
- * frame for (IdeilGui.Lower.Geom). */
-LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
-  uint32_t v[6] = {0}; uint32_t *pv = v;  /* written through pv: a block cannot capture an array */
-  MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
-    if (ideil_gui_live_taken()) pv[0] = 1;  /* a live frame drew */
-    if (sw != g_w || sh != g_h) {
-      if (g_w) ideil_r_texture_free(g_canvas);
-      g_canvas = ideil_r_target_new(sw, sh); g_w = sw; g_h = sh; pv[0] = 1;
-    }
-    ideil_r_target(g_canvas, 1); if (pv[0]) ideil_r_clear(g_clear);
-    int pw, ph; ideil_r_window_points(&pw, &ph); pv[1] = (uint32_t)pw; pv[2] = (uint32_t)g_w; pv[3] = (uint32_t)g_h;
-    pv[4] = (uint32_t)g_cw; pv[5] = (uint32_t)g_ch;);
-  lean_object *a = lean_mk_empty_array();
-  for (int i = 0; i < 6; i++) a = lean_array_push(a, lean_box_uint32(v[i]));
-  return lean_io_result_mk_ok(a);
-}
-/* The cell runs (ideil_gui_run): c/ideil_gui_runq.c. */
-/* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet): the frame's
- * primitives (c/ideil_gui_pxplay.c); also the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */
-void ideil_gui_compose(void) {
-  ideil_r_frame_begin(); ideil_r_clear(g_clear); ideil_gui_target_begin();  /* the 2x target, if any */
-  ideil_gui_replay_frame();  /* the chrome, the tiles, the decorations, the images, the cursor */
-  ideil_gui_live_mark();  /* the size probe (IDEIL_GUI_LIVE_MARK=1) */
-  if (!ideil_gui_target_end() && g_shot[0]) {  /* the whole window as drawn, before the swap */
-    ideil_r_flush(); IdeilRImage im;
-    if (ideil_r_readback(NULL, &im)) { ideil_r_png_save(g_shot, &im, 0); ideil_r_image_free(&im); }
-    g_shot[0] = 0; }
-}
-/* Compose, swap and wait to the display's pace (EndDrawing's steps less the event poll, stamped:
- * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */
-LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
-  MAIN(ideil_gui_compose(); ideil_gui_end_frame(););
+    ideil_gui_cells_init(cw, ch, fs, lean_string_cstr(font)););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Events packed as in IdeilGui.Keys: bit 30 char, bit 24 ctrl/cmd, bit 25 shift, 26 alt, 27 cmd. */
@@ -76,8 +37,30 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {  /* the window
   __block int c = 0; MAIN(c = WindowShouldClose();); return lean_io_result_mk_ok(lean_box(c ? 1 : 0));
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {  /* every texture unloaded, the window closed */
-  MAIN(if (g_w) ideil_r_texture_free(g_canvas);
-    ideil_gui_images_unload(); ideil_r_shutdown(); ideil_gui_target_unload(); CloseWindow(););
+  MAIN(ideil_gui_unload(); CloseWindow(););
   return lean_io_result_mk_ok(lean_box(0));
+}
+/* The window's display's refresh rate in Hz (raylib's GetMonitorRefreshRate; 0 when unknown). */
+int ideil_gui_display_hz(void) { return GetMonitorRefreshRate(GetCurrentMonitor()); }
+/* The event poll (GLFW's, through raylib's PollInputEvents): the callbacks fill the input queues the
+ * step then drains (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c); AppKit dispatches every queued event, a live
+ * resize among them (c/ideil_gui_live.m). */
+LEAN_EXPORT lean_obj_res ideil_gui_poll_events(lean_obj_arg w) {
+  MAIN(ideil_gui_stamp_poll(); ideil_gui_in_poll = 1; PollInputEvents(); ideil_gui_in_poll = 0;);
+  return lean_io_result_mk_ok(lean_box(0));
+}
+void *ideil_gui_nswindow(void) { return GetWindowHandle(); }  /* the editor window (an NSWindow) */
+typedef struct GLFWwindow GLFWwindow;  /* GLFW (bundled in libraylib.a; no glfw3.h installed) */
+typedef void (*SizeFn)(GLFWwindow *, int, int); typedef void (*ScaleFn)(GLFWwindow *, float, float);
+GLFWwindow *glfwGetCurrentContext(void);
+SizeFn glfwSetWindowSizeCallback(GLFWwindow *, SizeFn); ScaleFn glfwSetWindowContentScaleCallback(GLFWwindow *, ScaleFn);
+static SizeFn g_size; static ScaleFn g_scale; static void (*g_live)(void);
+static void on_size(GLFWwindow *w, int a, int b) { if (g_size) g_size(w, a, b); g_live(); }  /* raylib's, then fn */
+static void on_scale(GLFWwindow *w, float a, float b) { if (g_scale) g_scale(w, a, b); g_live(); }  /* the same */
+/* After InitWindow (main thread): `fn` after each size or backing-scale change, chained after raylib's. */
+void ideil_gui_live_attach(void (*fn)(void)) {
+  GLFWwindow *w = glfwGetCurrentContext();
+  if (!w || !fn) return;
+  g_live = fn; g_size = glfwSetWindowSizeCallback(w, on_size); g_scale = glfwSetWindowContentScaleCallback(w, on_scale);
 }
 #endif

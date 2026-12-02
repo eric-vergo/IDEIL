@@ -1,26 +1,21 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The frame's pace and the loop's event poll. ideil_gui_pace_wait runs after each frame's swap
- * (c/ideil_gui_trace.c): frames that follow each other are spaced by one refresh interval of the display
- * the window is on (120 Hz on this Mac's display, 60 on a 60 Hz one, a ProMotion display's top rate), and the
- * loop draws no frame at all while nothing changes (IdeilGui.Loop). The rate is GLFW's (raylib's
- * GetMonitorRefreshRate of GetCurrentMonitor), queried on the first frame and again on the first frame
+ * The frame's pace. ideil_gui_pace_wait runs after each frame's swap (c/ideil_gui_trace.c): frames that
+ * follow each other are spaced by one refresh interval of the display the window is on (120 Hz on this
+ * Mac's display, 60 on a 60 Hz one, a ProMotion display's top rate), and the loop draws no frame at all
+ * while nothing changes (IdeilGui.Loop). The rate is the window's display's (ideil_gui_display_hz: GLFW's
+ * on raylib, NSScreen's on the native view), queried on the first frame and again on the first frame
  * half a second after the last query, so a window moved to another display takes that display's rate
  * within half a second of drawing; IDEIL_GUI_REFRESH=<hz> (24..480) fixes it (tests: a 60 Hz display on a
- * 120 Hz Mac). ideil_gui_poll_events is the event poll at the start of every loop step, before the step
- * reads its input, so an event that woke the idle wait is handled in that step's frame and an event for a
- * native view (a web page's scroll) is dispatched at once; a window resize inside it draws live frames
- * (c/ideil_gui_live.m). Main thread. ideil_gui_wake_loop (any thread) ends the loop's running idle wait, so
- * an engine answer that arrives while the loop idles is drawn at once. C: raylib's and GLFW's calls are C
- * API, the wait is Mach's. */
+ * 120 Hz Mac). The event poll at the start of every loop step is the window's (ideil_gui_poll_events).
+ * Main thread. ideil_gui_wake_loop (any thread) ends the loop's running idle wait, so an engine answer that
+ * arrives while the loop idles is drawn at once. C: the wait is the kernel's and Mach's. */
 #ifdef __APPLE__
 #include <mach/mach_time.h>
 #include <sys/event.h>
 #include <stdlib.h>
 #include <time.h>
 #include "ideil_gui.h"
-#include <raylib.h>
-void ideil_gui_stamp_poll(void);  /* c/ideil_gui_trace.c: the poll's start, for the frame trace */
 void ideil_gui_wake(void);  /* c/ideil_gui_idle.m: end a running idle wait (any thread) */
 #define FALLBACK_HZ 60
 #define QUERY_NS 500000000ull  /* the rate is asked again at most every half second of drawing */
@@ -35,7 +30,7 @@ static int refresh_hz(void) {
     g_fixed = v >= 24 && v <= 480 ? v : 0;
   }
   if (g_fixed) return g_fixed;
-  int hz = GetMonitorRefreshRate(GetCurrentMonitor());
+  int hz = ideil_gui_display_hz();
   return hz >= 24 && hz <= 480 ? hz : FALLBACK_HZ;
 }
 /* The pace's interval in ns (asked again when the last query is older than QUERY_NS). */
@@ -66,13 +61,6 @@ void ideil_gui_pace_wait(void) {
   if (!g_next || t > g_next + iv) { g_next = t; return; }
   g_next += iv;
   wait_until(g_next);
-}
-/* The event poll (GLFW's, through raylib's PollInputEvents): the callbacks fill the input queues the
- * step then drains (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c); AppKit dispatches every queued event, a live
- * resize among them. */
-LEAN_EXPORT lean_obj_res ideil_gui_poll_events(lean_obj_arg w) {
-  MAIN(ideil_gui_stamp_poll(); ideil_gui_in_poll = 1; PollInputEvents(); ideil_gui_in_poll = 0;);
-  return lean_io_result_mk_ok(lean_box(0));
 }
 /* The frame loop's wake from Lean (any thread, IdeilGui.Raylib.rlWake): the idle wait (c/ideil_gui_idle.m)
  * returns at once, and the loop's next step polls and draws what changed. */

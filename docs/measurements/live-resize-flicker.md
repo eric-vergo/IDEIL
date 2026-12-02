@@ -111,6 +111,14 @@ While a drag runs the app holds up to three surfaces of the window's backing siz
 for a 1500 × 1000 point window at 2×, 59 MB for a window filling this display); all go 50 ms after the
 drag's first ordinary frame, so the layer holds no image at rest.
 
+### The Metal executable
+
+`bash tests/gui/flicker_check.sh .lake/build/bin/ideil-gui-metal`, the same set on the native view and
+the Metal backend (the live frame copied into the live layer's IOSurface from the Metal window
+texture), 2 December 2026, the built-in display reported at 2560 × 1440 points, 2×: 25 drags, 2,191
+frames, 0 affected; the control (`IDEIL_GUI_LIVE=swap`, live frames presented through the drawable)
+2 of 2 drags affected (38 of 40 and 185 of 187 frames). PASS.
+
 ## Design alternatives measured
 
 Test builds of the alternatives, the same display, six drags per alternative (the six kinds once;

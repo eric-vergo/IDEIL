@@ -3,7 +3,8 @@
  * The native view's keys and text. A key press or repeat goes to the queue by its macOS key code (the map
  * from Lean turns it into GLFW's), then to AppKit's text input (interpretKeyEvents:), as in GLFW's view. A
  * release gives no word (the editor reads presses only), only an arrival stamp; a modifier key gives a press
- * when its flag goes on. Text comes through NSTextInputClient: committed text (insertText:replacementRange:)
+ * when it goes down (its flag on, that key not held: GLFW's rule), and the keys held are forgotten when the
+ * window loses the focus, so the first press after Cmd-Tab away and back is not lost. Text comes through NSTextInputClient: committed text (insertText:replacementRange:)
  * goes to the queue as code points, so a dead key and the key after it, or an Option sequence, give the
  * character the input source composed. Marked text (an input method's text being composed) is kept, so the
  * input method sees a consistent client, but it is not drawn and sends nothing: Lean will draw it at the
@@ -14,7 +15,7 @@
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 static NSString *g_marked = nil;  /* the marked text of the one view (nil: none) */
-static NSEventModifierFlags g_flags = 0;  /* the modifier flags at the last flagsChanged: */
+static unsigned g_held;  /* the modifier keys held: bit k for macOS key code 54 + k (54 right Command .. 63 Fn) */
 @implementation IdeilView (Text)
 /* A press or repeat to the queue, then to the text input; the arrival stamps it either way. */
 - (void)keyDown:(NSEvent *)e {
@@ -22,11 +23,16 @@ static NSEventModifierFlags g_flags = 0;  /* the modifier flags at the last flag
   [self interpretKeyEvents:@[e]];
 }
 - (void)keyUp:(NSEvent *)e { ideil_native_note(e.timestamp, 0, ideil_native_mods(e.modifierFlags)); }  /* a release: stamped only */
-/* A modifier key: a press when a flag went on (GLFW's press of that key), a release otherwise. */
+/* A modifier key, as GLFW's view decides it: a press when its flag is on and that key was not held (so a
+ * right Shift goes down while the left is held), a release otherwise. */
 - (void)flagsChanged:(NSEvent *)e {
-  NSEventModifierFlags m = NSEventModifierFlagDeviceIndependentFlagsMask, f = e.modifierFlags & m, on = f & ~g_flags;
-  g_flags = f;
-  if (on) ideil_native_key(e.keyCode, 0, ideil_native_mods(f), e.timestamp);
+  static const NSEventModifierFlags of[10] = {NSEventModifierFlagCommand, NSEventModifierFlagCommand,
+    NSEventModifierFlagShift, NSEventModifierFlagCapsLock, NSEventModifierFlagOption, NSEventModifierFlagControl,
+    NSEventModifierFlagShift, NSEventModifierFlagOption, NSEventModifierFlagControl, NSEventModifierFlagFunction};
+  unsigned k = e.keyCode - 54u; NSEventModifierFlags f = e.modifierFlags;
+  int down = k < 10 && (f & of[k]) && !(g_held >> k & 1);
+  if (k < 10) g_held = down ? g_held | 1u << k : g_held & ~(1u << k);
+  if (down) ideil_native_key(e.keyCode, 0, ideil_native_mods(f), e.timestamp);
   else ideil_native_note(e.timestamp, 0, ideil_native_mods(f));
 }
 /* Committed text: its code points to the queue with the modifiers of the event that brought it. */
@@ -60,4 +66,5 @@ static NSEventModifierFlags g_flags = 0;  /* the modifier flags at the last flag
 }
 - (NSUInteger)characterIndexForPoint:(NSPoint)p { return NSNotFound; }  /* no text under the pointer */
 @end
+void ideil_native_keys_reset(void) { g_held = 0; g_marked = nil; }  /* no key held, no marked text (focus lost, closed) */
 #endif

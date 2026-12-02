@@ -6,13 +6,16 @@
  * stb_image), 16-bit samples cut to their high byte (stb_image's conversion), grey widened to (g, g, g),
  * no alpha read as 255. Only an image whose samples are not 8 or 16-bit integers in RGB or grey (an
  * indexed, CMYK or floating-point one) is drawn into an sRGB bitmap instead; its partly transparent pixels
- * may then differ by the rounding of premultiplied alpha. Any thread. Objective-C (ARC): ImageIO and Core
- * Graphics are C API, the Objective-C here is only the files' common build. */
+ * may then differ by the rounding of premultiplied alpha. An image whose header names more than
+ * IDEIL_R_MAX_PIXELS pixels is not decoded (the size is read before any pixel is). Any thread.
+ * Objective-C (ARC): ImageIO and Core Graphics are C API, the Objective-C here is only the files' common
+ * build. */
 #ifdef __APPLE__
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
 #include <stdlib.h>
 #include "ideil_native.h"
+#include "ideil_r.h"
 /* Sample c (0..nc-1) of pixel i of a raw image with bc bytes a sample, big- or little-endian, high byte. */
 static unsigned sample(const uint8_t *row, size_t i, int c, int nc, int bc, int little) {
   const uint8_t *p = row + (i * nc + c) * bc; return bc == 2 && little ? p[1] : p[0]; }
@@ -62,7 +65,7 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
   CGImageSourceRef s = d ? CGImageSourceCreateWithData(d, NULL) : NULL;
   CGImageRef im = s ? CGImageSourceCreateImageAtIndex(s, 0, NULL) : NULL;
   size_t iw = im ? CGImageGetWidth(im) : 0, ih = im ? CGImageGetHeight(im) : 0;
-  unsigned char *out = iw && ih && iw < 65536 && ih < 65536 ? malloc(iw * ih * 4) : NULL;
+  unsigned char *out = iw && ih && (double)iw * ih <= IDEIL_R_MAX_PIXELS ? malloc(iw * ih * 4) : NULL;  /* c/ideil_r.h */
   int ok = out && (raw(im, out, iw, ih) || drawn(im, out, iw, ih));
   if (ok) { *px = out; *w = (int)iw; *h = (int)ih; } else free(out);
   if (im) CGImageRelease(im);
