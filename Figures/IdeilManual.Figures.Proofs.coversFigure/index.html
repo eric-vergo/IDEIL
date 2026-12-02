@@ -55,172 +55,6 @@
     }
 })();
 </script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>IdeilManual.Figures.Proofs.coversFigure</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
-:root {
-  --pilean-muted: var(--bp-color-text-muted, #5b6170);
-  --pilean-faint: var(--bp-color-text-faint, #7b8190);
-  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
-  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
-  --pilean-focus: #1d4ed8;
-}
-html[data-theme="dark"] {
-  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-  --pilean-rule: var(--bp-color-border-panel, #353a45);
-  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-  --pilean-focus: #7cb4ff;
-}
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
-    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-    --pilean-rule: var(--bp-color-border-panel, #353a45);
-    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-    --pilean-focus: #7cb4ff;
-  }
-}
-.pilean-figure {
-  margin: 1.75rem 0;
-  padding: 0;
-  max-width: 100%;
-}
-.pilean-figure-frame {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
-}
-.pilean-figure-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-motion { display: block; max-width: 100%; }
-.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
-.pilean-backdrop-img {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
-.pilean-figure-over .pilean-figure-img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  border-radius: 6px;
-}
-.pilean-figure-dark { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-}
-.pilean-figure-caption {
-  margin: 0.7rem auto 0;
-  max-width: 44rem;
-  font-size: 0.95em;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-caption p { display: inline; margin: 0; }
-.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
-.pilean-figure-source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.1rem;
-  margin-top: 0.45rem;
-  font-size: 0.82em;
-  color: var(--pilean-muted);
-}
-.pilean-source-item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.35em;
-  min-width: 0;
-  max-width: 100%;
-}
-.pilean-source-key {
-  font-size: 0.85em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pilean-faint);
-}
-.pilean-figure-source code, .pilean-figure-index code {
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
-}
-.pilean-lean-link { display: none; }
-html[data-lean-links] .pilean-lean-link { display: inline; }
-html[data-lean-links] .pilean-lean-text { display: none; }
-.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
-.pilean-fingerprint {
-  display: inline-block;
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  cursor: text;
-}
-.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
-.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
-.pilean-figure-index-intro { max-width: 44rem; }
-.pilean-figure-index {
-  list-style: none;
-  margin: 1.5rem 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-index > li {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 0.4rem 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--pilean-rule);
-  border-radius: 8px;
-  background: var(--pilean-surface);
-}
-.pilean-index-thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-.pilean-index-stack { position: relative; display: block; }
-.pilean-index-over { position: absolute; inset: 0; }
-.pilean-index-over img { width: 100%; height: 100%; }
-.pilean-index-body { min-width: 0; }
-.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
-.pilean-index-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
-  margin: 0;
-  font-size: 0.88em;
-}
-.pilean-index-facts dt { color: var(--pilean-faint); }
-.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pilean-index-files a { margin-right: 0.7em; }
-@media (max-width: 600px) {
-  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-thumb { max-width: 14rem; }
-  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-facts dd { margin-bottom: 0.3rem; }
-}
-@media print {
-  .pilean-figure-dark { display: none !important; }
-  .pilean-figure-light { display: block !important; }
-}
-</style><style>
 .pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
 .pilean-figure-page-anchor, .pilean-figure-page-anchor:target {
   position: absolute; width: 0; height: 0; overflow: hidden; scroll-margin-top: 12rem;
@@ -2043,6 +1877,172 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
 .namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
   opacity: 0.5;
 }
+</style><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #676d7c);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+  --pilean-focus: #1d4ed8;
+}
+html[data-theme="dark"] {
+  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+  --pilean-rule: var(--bp-color-border-panel, #353a45);
+  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+  --pilean-focus: #7cb4ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+    --pilean-rule: var(--bp-color-border-panel, #353a45);
+    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+    --pilean-focus: #7cb4ff;
+  }
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
 </style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
   const m = document.querySelector('meta[name="ideil-source-url"]');
   if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
@@ -2340,7 +2340,7 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="current unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-The-IDEiL-Manual--Figures" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-The-IDEiL-Manual--Figures" checked="checked"/></label><span class="unnumbered"></span><span class><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></span></div><table><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.windowTour/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___windowTour">IdeilManual.Figures.Shots.windowTour</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.palette/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___palette">IdeilManual.Figures.Shots.palette</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.trustPrompt/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___trustPrompt">IdeilManual.Figures.Shots.trustPrompt</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.restrictedBanner/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___restrictedBanner">IdeilManual.Figures.Shots.restrictedBanner</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.findWidget/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___findWidget">IdeilManual.Figures.Shots.findWidget</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.searchFiles/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___searchFiles">IdeilManual.Figures.Shots.searchFiles</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.hover/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___hover">IdeilManual.Figures.Shots.hover</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.completion/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___completion">IdeilManual.Figures.Shots.completion</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.library/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___library">IdeilManual.Figures.Shots.library</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.mathPreview/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___mathPreview">IdeilManual.Figures.Shots.mathPreview</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.blueprintTab/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___blueprintTab">IdeilManual.Figures.Shots.blueprintTab</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.markdownPreview/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___markdownPreview">IdeilManual.Figures.Shots.markdownPreview</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.themeDesigner/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___themeDesigner">IdeilManual.Figures.Shots.themeDesigner</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.processPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___processPicture">IdeilManual.Figures.Arch.processPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.layerGraph/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___layerGraph">IdeilManual.Figures.Arch.layerGraph</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.trustPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___trustPicture">IdeilManual.Figures.Arch.trustPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.verdictPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___verdictPicture">IdeilManual.Figures.Arch.verdictPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.framePicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___framePicture">IdeilManual.Figures.Arch.framePicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.backspaceFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___backspaceFigure">IdeilManual.Figures.Proofs.backspaceFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.deleteRangeFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___deleteRangeFigure">IdeilManual.Figures.Proofs.deleteRangeFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.splitFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___splitFigure">IdeilManual.Figures.Proofs.splitFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.cellsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___cellsFigure">IdeilManual.Figures.Proofs.cellsFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.wheelFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___wheelFigure">IdeilManual.Figures.Proofs.wheelFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure">IdeilManual.Figures.Proofs.permitsFigure</a></td></tr><tr class="current unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.coversFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure</a></td></tr></table></div><div class="split-toc"><div class="title"><span class="no-toggle"></span><span class="unnumbered"></span><span class="current"><a href="Figures/IdeilManual.Figures.Proofs.coversFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure</a></span></div></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure" rel="prev" title="IdeilManual.Figures.Proofs.permitsFigure"><span class="arrow">←</span><span class="where">IdeilManual.Figures.Proofs.permitsFigure</span></a><a class="local-button active" href="This-Build/#this-build" rel="next" title="7. This Build"><span class="where">7. This Build</span><span class="arrow">→</span></a></nav><section><h1 id="The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure" title="Permalink">🔗</a></span></h1><div class="pilean-figure-page pilean-figure-has-dark" data-pilean-page="IdeilManual.Figures.Proofs.coversFigure" data-pilean-standing="linked" data-pilean-theorems="IdeilManual.Figures.Proofs.coversFigure_spec" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure"><span class="pilean-figure-page-anchor" aria-hidden="true" id="figure-page-IdeilManual___Figures___Proofs___coversFigure"></span><div class="pilean-page-picture"><div class="pilean-figure-frame"><img class="pilean-figure-img pilean-figure-light" src="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg" alt="Paths and whether the trust record /a/b covers them: /a not covered, /a/b covered, /a/b/c covered, /a/b/c/d covered, /a/bc not covered, /a/b.txt not covered." title="Generated by IdeilManual.Figures.Proofs.coversFigure (Manual/Figures/Proofs.lean:243)" width="354" height="230" decoding="async"/><img class="pilean-figure-img pilean-figure-dark" src="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg" alt="Paths and whether the trust record /a/b covers them: /a not covered, /a/b covered, /a/b/c covered, /a/b/c/d covered, /a/bc not covered, /a/b.txt not covered." title="Generated by IdeilManual.Figures.Proofs.coversFigure (Manual/Figures/Proofs.lean:243)" width="354" height="230" decoding="async"/></div></div><h2 class="pilean-page-h">Files</h2><ul class="pilean-page-files"><li><a href="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg" download class="pilean-page-download" data-sha256="89fa6ddbb462636866bd3120ebf30e9f008fa3be9d52cc45c0766414fec2fc55" data-bytes="4512">SVG</a>, 4,512 bytes</li><li><a href="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg" download class="pilean-page-download" data-sha256="5a26a612db42c92a0f9252f6f66945dc90031c87d77d0cf517a43dbdb514460c" data-bytes="4512">SVG (dark)</a>, 4,512 bytes</li></ul><section class="pilean-page-caption"><p class="pilean-page-number">Figure 25</p><p class="pilean-page-caption-text">The paths that a trust record covers, by Ideil.UI.TrustStore.coversOne (coversOne_iff, workspace trust). </p><h2 class="pilean-page-h">Where it is shown</h2><ul class="pilean-page-uses"><li><a href="Proved-Properties-in-Pictures/Workspace-Trust/#fig-coversFigure" class="pilean-page-use">Figure 25</a></li></ul></section><section class="pilean-page-standing pilean-standing-linked" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-standing"><h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words">Linked theorem: <code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure_spec</code></p><section class="pilean-page-decl pilean-page-theorem" data-lean-decl="IdeilManual.Figures.Proofs.coversFigure_spec"><h3 class="pilean-page-decl-title"><span class="pilean-page-kind">theorem</span> <code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure_spec</code> <span class="pilean-place">Manual/Figures/Proofs.lean:249–255</span></h3><p class="pilean-page-axioms">Axioms: Classical.choice, Quot.sound, propext.</p><div class="pilean-page-code"><code class="hl lean block" data-lean-context="pilean-figure-page"><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.open-13112" data-verso-hover="13">open</span><span class="inter-text"> </span><span class="unknown token" data-binding>IdeilProofs.UI.TrustPolicy</span><span class="inter-text"> </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.in-13112">in</span><span class="inter-text">
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="current unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-The-IDEiL-Manual--Figures" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-The-IDEiL-Manual--Figures" checked="checked"/></label><span class="unnumbered"></span><span class><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></span></div><table><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.windowTour/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___windowTour">IdeilManual.Figures.Shots.windowTour</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.palette/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___palette">IdeilManual.Figures.Shots.palette</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.trustPrompt/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___trustPrompt">IdeilManual.Figures.Shots.trustPrompt</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.restrictedBanner/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___restrictedBanner">IdeilManual.Figures.Shots.restrictedBanner</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.findWidget/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___findWidget">IdeilManual.Figures.Shots.findWidget</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.searchFiles/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___searchFiles">IdeilManual.Figures.Shots.searchFiles</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.hover/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___hover">IdeilManual.Figures.Shots.hover</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.completion/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___completion">IdeilManual.Figures.Shots.completion</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.library/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___library">IdeilManual.Figures.Shots.library</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.mathPreview/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___mathPreview">IdeilManual.Figures.Shots.mathPreview</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.blueprintTab/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___blueprintTab">IdeilManual.Figures.Shots.blueprintTab</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.markdownPreview/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___markdownPreview">IdeilManual.Figures.Shots.markdownPreview</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Shots.themeDesigner/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Shots___themeDesigner">IdeilManual.Figures.Shots.themeDesigner</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.processPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___processPicture">IdeilManual.Figures.Arch.processPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.layerGraph/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___layerGraph">IdeilManual.Figures.Arch.layerGraph</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.trustPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___trustPicture">IdeilManual.Figures.Arch.trustPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.verdictPicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___verdictPicture">IdeilManual.Figures.Arch.verdictPicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Arch.framePicture/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Arch___framePicture">IdeilManual.Figures.Arch.framePicture</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.backspaceFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___backspaceFigure">IdeilManual.Figures.Proofs.backspaceFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.deleteRangeFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___deleteRangeFigure">IdeilManual.Figures.Proofs.deleteRangeFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.splitFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___splitFigure">IdeilManual.Figures.Proofs.splitFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.cellsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___cellsFigure">IdeilManual.Figures.Proofs.cellsFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.wheelFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___wheelFigure">IdeilManual.Figures.Proofs.wheelFigure</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure">IdeilManual.Figures.Proofs.permitsFigure</a></td></tr><tr class="current unnumbered"><td class="num"></td><td><a href="Figures/IdeilManual.Figures.Proofs.coversFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure</a></td></tr></table></div><div class="split-toc"><div class="title"><span class="no-toggle"></span><span class="unnumbered"></span><span class="current"><a href="Figures/IdeilManual.Figures.Proofs.coversFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure</a></span></div></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure" rel="prev" title="IdeilManual.Figures.Proofs.permitsFigure"><span class="arrow">←</span><span class="where">IdeilManual.Figures.Proofs.permitsFigure</span></a><a class="local-button active" href="This-Build/#this-build" rel="next" title="7. This Build"><span class="where">7. This Build</span><span class="arrow">→</span></a></nav><section><h1 id="The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure">IdeilManual.Figures.Proofs.coversFigure<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___coversFigure" title="Permalink">🔗</a></span></h1><div class="pilean-figure-page pilean-figure-has-dark" data-pilean-page="IdeilManual.Figures.Proofs.coversFigure" data-pilean-standing="linked" data-pilean-theorems="IdeilManual.Figures.Proofs.coversFigure_spec" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure"><span class="pilean-figure-page-anchor" aria-hidden="true" id="figure-page-IdeilManual___Figures___Proofs___coversFigure"></span><div class="pilean-page-picture"><div class="pilean-figure-frame"><img class="pilean-figure-img pilean-figure-light" src="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg" alt="Paths and whether the trust record /a/b covers them: /a not covered, /a/b covered, /a/b/c covered, /a/b/c/d covered, /a/bc not covered, /a/b.txt not covered." title="Generated by IdeilManual.Figures.Proofs.coversFigure (Manual/Figures/Proofs.lean:243)" width="354" height="230" decoding="async"/><img class="pilean-figure-img pilean-figure-dark" src="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg" alt="Paths and whether the trust record /a/b covers them: /a not covered, /a/b covered, /a/b/c covered, /a/b/c/d covered, /a/bc not covered, /a/b.txt not covered." title="Generated by IdeilManual.Figures.Proofs.coversFigure (Manual/Figures/Proofs.lean:243)" width="354" height="230" decoding="async"/></div></div><h2 class="pilean-page-h">Files</h2><ul class="pilean-page-files"><li><a href="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg" download class="pilean-page-download" data-sha256="89fa6ddbb462636866bd3120ebf30e9f008fa3be9d52cc45c0766414fec2fc55" data-bytes="4512">SVG</a>, 4,512 bytes</li><li><a href="-verso-data/pilean-figures/Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg" download class="pilean-page-download" data-sha256="5a26a612db42c92a0f9252f6f66945dc90031c87d77d0cf517a43dbdb514460c" data-bytes="4512">SVG (dark)</a>, 4,512 bytes</li></ul><section class="pilean-page-caption"><p class="pilean-page-number">Figure 25</p><p class="pilean-page-caption-text">The paths that a trust record covers, by Ideil.UI.TrustStore.coversOne (coversOne_iff, workspace trust). </p><h2 class="pilean-page-h">Where it is shown</h2><ul class="pilean-page-uses"><li><a href="Proved-Properties-in-Pictures/Workspace-Trust/#fig-coversFigure" class="pilean-page-use">Figure 25</a></li></ul></section><section class="pilean-page-standing pilean-standing-linked" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-standing"><h2 class="pilean-page-h">Standing</h2><p class="pilean-standing-words">Linked theorem: <code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure_spec</code></p><section class="pilean-page-decl pilean-page-theorem" data-lean-decl="IdeilManual.Figures.Proofs.coversFigure_spec"><h3 class="pilean-page-decl-title"><span class="pilean-page-kind">theorem</span> <code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure_spec</code> <span class="pilean-place">Manual/Figures/Proofs.lean:249–255</span></h3><p class="pilean-page-axioms">Axioms: Classical.choice, Quot.sound, propext.</p><div class="pilean-page-code"><code class="hl lean block" data-lean-context="pilean-figure-page"><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.open-13112" data-verso-hover="13">open</span><span class="inter-text"> </span><span class="unknown token" data-binding>IdeilProofs.UI.TrustPolicy</span><span class="inter-text"> </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.in-13112">in</span><span class="inter-text">
 </span><span class="doc-comment token" data-binding>/-- The figure draws the paths `coverPaths` against the record `/a/b`, and each of them is covered
 by `/a/b` exactly when it is `/a/b` or continues it after a `/` (`coversOne_iff`). -/</span><span class="inter-text">
 </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.theorem-13332">theorem</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.Proofs.coversFigure_spec" data-verso-hover="17299">coversFigure_spec</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.typeSpec-13358">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.Proofs.coversFigure" data-verso-hover="17300">coversFigure</span><span class="inter-text"> </span><span class="punctuation operator token" data-binding="kw-occ-«term_=_»-13360">=</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.Proofs.coversPic" data-verso-hover="17301">coversPic</span><span class="inter-text"> </span><span class="literal string token" data-binding data-verso-hover="17302">"/a/b"</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.Proofs.coverPaths" data-verso-hover="17303">coverPaths</span><span class="inter-text"> </span><span class="punctuation operator token" data-binding="kw-occ-«term_∧_»-13360">∧</span><span class="inter-text">
@@ -2443,8 +2443,8 @@ the paths below it; `/a/bc` and `/a/b.txt` only start with the same letters. -/<
 </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.definition-2344">def</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.box" data-verso-hover="16919">box</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2352">(</span><span class="var token" data-binding="var-_uniq.708" data-verso-hover="2244">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.710" data-verso-hover="2244">y</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.712" data-verso-hover="2244">w</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.714" data-verso-hover="2244">h</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2352">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Float" data-verso-hover="2218">Float</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2352">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2370">(</span><span class="var token" data-binding="var-_uniq.717" data-verso-hover="16998">fill</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2370">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2370">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2391">(</span><span class="var token" data-binding="var-_uniq.720" data-verso-hover="16998">line</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2391">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Option" data-verso-hover="506">Option</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2391">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2412">(</span><span class="var token" data-binding="var-_uniq.723" data-verso-hover="16999">r</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2412">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Float" data-verso-hover="2218">Float</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.binderDefault-2423">:=</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.sizes" data-verso-hover="16871">sizes</span><span class="built-in delim token" data-binding>.</span><span class="const token" data-binding="const-IdeilManual.Figures.Sizes.radius" data-verso-hover="16922">radius</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2412">)</span><span class="inter-text">
     </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2444">(</span><span class="var token" data-binding="var-_uniq.726" data-verso-hover="17000">width</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2444">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Float" data-verso-hover="2218">Float</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.binderDefault-2459">:=</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.sizes" data-verso-hover="16871">sizes</span><span class="built-in delim token" data-binding>.</span><span class="const token" data-binding="const-IdeilManual.Figures.Sizes.stroke" data-verso-hover="16941">stroke</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2444">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2476">(</span><span class="var token" data-binding="var-_uniq.734" data-verso-hover="17001">dash</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2476">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-Float" data-verso-hover="2218">Float</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.binderDefault-2496">:=</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-«term#[_,]»-2499">#[</span><span class="punctuation bracket token" data-binding="kw-occ-«term#[_,]»-2499">]</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-2476">)</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.typeSpec-2504">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Canvas.Shape" data-verso-hover="16949">Shape</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Command.declValSimple-2512">:=</span><span class="inter-text">
   </span><span class="const token" data-binding="const-PILean.Canvas.Shape.path" data-verso-hover="17002">.path</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.hygienicLParen-2523">(</span><span class="const token" data-binding="const-PILean.Path.roundedRect" data-verso-hover="17003">Path.roundedRect</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.708" data-verso-hover="2244">x</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.710" data-verso-hover="2244">y</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.712" data-verso-hover="2244">w</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.714" data-verso-hover="2244">h</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.723" data-verso-hover="2244">r</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.paren-2523">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.hygienicLParen-2552">(</span><span class="var token" data-binding="var-_uniq.717" data-verso-hover="16998">fill</span><span class="built-in delim token" data-binding>.</span><span class="const token" data-binding="const-Option.map" data-verso-hover="813">map</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Canvas.Fill.solid" data-verso-hover="17004">.solid</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.paren-2552">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.hygienicLParen-2570">(</span><span class="var token" data-binding="var-_uniq.720" data-verso-hover="16998">line</span><span class="built-in delim token" data-binding>.</span><span class="const token" data-binding="const-Option.map" data-verso-hover="813">map</span><span class="inter-text"> </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Term.fun-2580">fun</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.768" data-verso-hover="16933">c</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.basicFun-2584">=&gt;</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-2589">{</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Canvas.Line.ink" data-verso-hover="17005">ink</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.structInstFieldDef-2595">:=</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.768" data-verso-hover="16933">c</span><span class="punctuation separator token" data-binding="kw-occ-Lean.Parser.Term.structInstFields-2591">,</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Canvas.Line.width" data-verso-hover="16898">width</span><span class="punctuation separator token" data-binding="kw-occ-Lean.Parser.Term.structInstFields-2591">,</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Canvas.Line.dash" data-verso-hover="17006">dash</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-2589">}</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.paren-2570">)</span></code></div></section><section class="pilean-page-decl" data-lean-decl="IdeilManual.Figures.alpha"><h3 class="pilean-page-decl-title"><span class="pilean-page-kind">def</span> <code class="pilean-decl">IdeilManual.Figures.alpha</code> <span class="pilean-place">Manual/Figures/Style.lean:36–37</span></h3><p class="pilean-page-via">Used by <code class="pilean-decl">IdeilManual.Figures.Proofs.coversPic</code>.</p><div class="pilean-page-code"><code class="hl lean block" data-lean-context="pilean-figure-page"><span class="doc-comment token" data-binding>/-- `c` at opacity `a` (0 to 255). -/</span><span class="inter-text">
-</span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.definition-1472">def</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.alpha" data-verso-hover="17128">alpha</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">(</span><span class="var token" data-binding="var-_uniq.274" data-verso-hover="16933">c</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">(</span><span class="var token" data-binding="var-_uniq.276" data-verso-hover="2954">a</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-UInt8" data-verso-hover="2221">UInt8</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">)</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.typeSpec-1505">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Command.declValSimple-1512">:=</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515">{</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.274" data-verso-hover="16933">c</span><span class="inter-text"> </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515" data-verso-hover="631">with</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba.a" data-verso-hover="17143">a</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515">}</span></code></div></section><section class="pilean-page-external"><h3 class="pilean-page-decl-title">From other packages</h3><ul class="pilean-page-external-list"><li><code>Ideil.UI.TrustStore.coversOne</code> <span class="pilean-page-module">(Ideil.UI.TrustPolicy)</span></li></ul></section></details></section><section class="pilean-page-provenance" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-provenance"><h2 class="pilean-page-h">Provenance</h2><dl class="pilean-page-facts"><dt>Declaration</dt><dd><code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure</code> <span class="pilean-place">Manual/Figures/Proofs.lean:243–246</span></dd><dt>Lean</dt><dd><code>4.36.0</code></dd><dt>PILean</dt><dd><code>0.1.0</code></dd><dt>Packages</dt><dd><code>leantex</code> at 7af03d4b823b284c2cbb115bc57452b8f3ef139f; <code>pilean</code> at a6434d6036800bd7229f92327b0b06fee85d7eb5</dd><dt>Commit</dt><dd><code>a1acf3412d23e4aae22562d615bf585167025f3f</code></dd><dt>Build</dt><dd>not built in continuous integration</dd><dt>Manifest</dt><dd><a href="-verso-data/pilean-figures/manifest.json">manifest.json</a></dd></dl><p class="pilean-page-note">Each file of the figure, with what pilean-verify says of it against the site's manifest (the file's size, SHA-256, format and source record) and the standing the file records:</p><ul class="pilean-page-prov-files"><li class="pilean-page-prov-file"><code>Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg</code><dl class="pilean-page-facts"><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="3dbcf472fa10c0906cde7b19441a0df0ea7b63fc52d608943d79b3f71e030fc7">3dbcf472fa10c0906cde7b19441a0df0ea7b63fc52d608943d79b3f71e030fc7</code></dd><dt>SHA-256</dt><dd><code>89fa6ddbb462636866bd3120ebf30e9f008fa3be9d52cc45c0766414fec2fc55</code></dd><dt>Renderer</dt><dd><code>e6e3a220d5af705d4478f4e876c05586b497db55ffdec1c1b2f35c1d45e5265e</code></dd><dt>Text engine</dt><dd>PILean's built-in lettering</dd><dt>pilean-verify</dt><dd><span class="pilean-page-verdict" data-verdict="ok">ok [recorded: linked to IdeilManual.Figures.Proofs.coversFigure_spec]</span></dd></dl></li><li class="pilean-page-prov-file"><code>Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg</code><dl class="pilean-page-facts"><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="82e57599ce67809943d31fdb939a566c27fdce8206fd22e88f6f6ae9d0e2e290">82e57599ce67809943d31fdb939a566c27fdce8206fd22e88f6f6ae9d0e2e290</code></dd><dt>SHA-256</dt><dd><code>5a26a612db42c92a0f9252f6f66945dc90031c87d77d0cf517a43dbdb514460c</code></dd><dt>Renderer</dt><dd><code>e6e3a220d5af705d4478f4e876c05586b497db55ffdec1c1b2f35c1d45e5265e</code></dd><dt>Text engine</dt><dd>PILean's built-in lettering</dd><dt>pilean-verify</dt><dd><span class="pilean-page-verdict" data-verdict="ok">ok [recorded: linked to IdeilManual.Figures.Proofs.coversFigure_spec]</span></dd></dl></li></ul></section><section class="pilean-page-reproduce" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-reproduce"><h2 class="pilean-page-h">How to reproduce</h2><p class="pilean-page-note">From the repository's checkout of the site's project: build the site again, check the folder against its manifest, and check that it holds exactly what the build draws now.</p><pre class="pilean-page-plain"><code>git checkout a1acf3412d23e4aae22562d615bf585167025f3f
+</span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Command.definition-1472">def</span><span class="inter-text"> </span><span class="const token" data-binding="const-IdeilManual.Figures.alpha" data-verso-hover="17128">alpha</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">(</span><span class="var token" data-binding="var-_uniq.274" data-verso-hover="16933">c</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1482">)</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">(</span><span class="var token" data-binding="var-_uniq.276" data-verso-hover="2954">a</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-UInt8" data-verso-hover="2221">UInt8</span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.explicitBinder-1493">)</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Term.typeSpec-1505">:</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba" data-verso-hover="16913">Rgba</span><span class="inter-text"> </span><span class="built-in delim token" data-binding="kw-occ-Lean.Parser.Command.declValSimple-1512">:=</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515">{</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.274" data-verso-hover="16933">c</span><span class="inter-text"> </span><span class="keyword token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515" data-verso-hover="631">with</span><span class="inter-text"> </span><span class="const token" data-binding="const-PILean.Rgba.a" data-verso-hover="17143">a</span><span class="inter-text"> </span><span class="punctuation bracket token" data-binding="kw-occ-Lean.Parser.Term.structInst-1515">}</span></code></div></section><section class="pilean-page-external"><h3 class="pilean-page-decl-title">From other packages</h3><ul class="pilean-page-external-list"><li><code>Ideil.UI.TrustStore.coversOne</code> <span class="pilean-page-module">(Ideil.UI.TrustPolicy)</span></li></ul></section></details></section><section class="pilean-page-provenance" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-provenance"><h2 class="pilean-page-h">Provenance</h2><dl class="pilean-page-facts"><dt>Declaration</dt><dd><code class="pilean-decl">IdeilManual.Figures.Proofs.coversFigure</code> <span class="pilean-place">Manual/Figures/Proofs.lean:243–246</span></dd><dt>Lean</dt><dd><code>4.36.0</code></dd><dt>PILean</dt><dd><code>0.1.0</code></dd><dt>Packages</dt><dd><code>leantex</code> at 7af03d4b823b284c2cbb115bc57452b8f3ef139f; <code>pilean</code> at bfdf2147beb43873fb5e458cb93686e3435e1af0</dd><dt>Commit</dt><dd><code>f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7</code></dd><dt>Build</dt><dd>not built in continuous integration</dd><dt>Manifest</dt><dd><a href="-verso-data/pilean-figures/manifest.json">manifest.json</a></dd></dl><p class="pilean-page-note">Each file of the figure, with what pilean-verify says of it against the site's manifest (the file's size, SHA-256, format and source record) and the standing the file records:</p><ul class="pilean-page-prov-files"><li class="pilean-page-prov-file"><code>Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure.svg</code><dl class="pilean-page-facts"><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="3dbcf472fa10c0906cde7b19441a0df0ea7b63fc52d608943d79b3f71e030fc7">3dbcf472fa10c0906cde7b19441a0df0ea7b63fc52d608943d79b3f71e030fc7</code></dd><dt>SHA-256</dt><dd><code>89fa6ddbb462636866bd3120ebf30e9f008fa3be9d52cc45c0766414fec2fc55</code></dd><dt>Renderer</dt><dd><code>e6e3a220d5af705d4478f4e876c05586b497db55ffdec1c1b2f35c1d45e5265e</code></dd><dt>Text engine</dt><dd>PILean's built-in lettering</dd><dt>pilean-verify</dt><dd><span class="pilean-page-verdict" data-verdict="ok">ok [recorded: linked to IdeilManual.Figures.Proofs.coversFigure_spec]</span></dd></dl></li><li class="pilean-page-prov-file"><code>Manual/Figures/Proofs/IdeilManual.Figures.Proofs.coversFigure-dark.svg</code><dl class="pilean-page-facts"><dt>Fingerprint</dt><dd><code class="pilean-fingerprint" title="82e57599ce67809943d31fdb939a566c27fdce8206fd22e88f6f6ae9d0e2e290">82e57599ce67809943d31fdb939a566c27fdce8206fd22e88f6f6ae9d0e2e290</code></dd><dt>SHA-256</dt><dd><code>5a26a612db42c92a0f9252f6f66945dc90031c87d77d0cf517a43dbdb514460c</code></dd><dt>Renderer</dt><dd><code>e6e3a220d5af705d4478f4e876c05586b497db55ffdec1c1b2f35c1d45e5265e</code></dd><dt>Text engine</dt><dd>PILean's built-in lettering</dd><dt>pilean-verify</dt><dd><span class="pilean-page-verdict" data-verdict="ok">ok [recorded: linked to IdeilManual.Figures.Proofs.coversFigure_spec]</span></dd></dl></li></ul></section><section class="pilean-page-reproduce" id="pilean-page-IdeilManual.Figures.Proofs.coversFigure-reproduce"><h2 class="pilean-page-h">How to reproduce</h2><p class="pilean-page-note">From the repository's checkout of the site's project: build the site again, check the folder against its manifest, and check that it holds exactly what the build draws now.</p><pre class="pilean-page-plain"><code>git checkout f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7
 lake build ideil-manual
 lake exe ideil-manual --output _out
 lake exe pilean-verify _out/html-multi/-verso-data/pilean-figures
-lake exe ideil-manual --check-figures _out/html-multi/-verso-data/pilean-figures</code></pre></section></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit a1acf3412d23, source 9db1ed67dbad, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure" rel="prev" title="IdeilManual.Figures.Proofs.permitsFigure"><span class="arrow">←</span><span class="where">IdeilManual.Figures.Proofs.permitsFigure</span></a><a class="local-button active" href="This-Build/#this-build" rel="next" title="7. This Build"><span class="where">7. This Build</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
+lake exe ideil-manual --check-figures _out/html-multi/-verso-data/pilean-figures</code></pre></section></div></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit f7f08cdcd53b, source 471248d34174, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Figures/IdeilManual.Figures.Proofs.permitsFigure/#The-IDEiL-Manual--Figures--IdeilManual___Figures___Proofs___permitsFigure" rel="prev" title="IdeilManual.Figures.Proofs.permitsFigure"><span class="arrow">←</span><span class="where">IdeilManual.Figures.Proofs.permitsFigure</span></a><a class="local-button active" href="This-Build/#this-build" rel="next" title="7. This Build"><span class="where">7. This Build</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

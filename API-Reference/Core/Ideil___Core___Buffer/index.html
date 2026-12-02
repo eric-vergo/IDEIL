@@ -55,172 +55,6 @@
     }
 })();
 </script><base href="./../../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Ideil.Core.Buffer</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
-:root {
-  --pilean-muted: var(--bp-color-text-muted, #5b6170);
-  --pilean-faint: var(--bp-color-text-faint, #7b8190);
-  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
-  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
-  --pilean-focus: #1d4ed8;
-}
-html[data-theme="dark"] {
-  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-  --pilean-rule: var(--bp-color-border-panel, #353a45);
-  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-  --pilean-focus: #7cb4ff;
-}
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
-    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-    --pilean-rule: var(--bp-color-border-panel, #353a45);
-    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-    --pilean-focus: #7cb4ff;
-  }
-}
-.pilean-figure {
-  margin: 1.75rem 0;
-  padding: 0;
-  max-width: 100%;
-}
-.pilean-figure-frame {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
-}
-.pilean-figure-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-motion { display: block; max-width: 100%; }
-.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
-.pilean-backdrop-img {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
-.pilean-figure-over .pilean-figure-img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  border-radius: 6px;
-}
-.pilean-figure-dark { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-}
-.pilean-figure-caption {
-  margin: 0.7rem auto 0;
-  max-width: 44rem;
-  font-size: 0.95em;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-caption p { display: inline; margin: 0; }
-.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
-.pilean-figure-source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.1rem;
-  margin-top: 0.45rem;
-  font-size: 0.82em;
-  color: var(--pilean-muted);
-}
-.pilean-source-item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.35em;
-  min-width: 0;
-  max-width: 100%;
-}
-.pilean-source-key {
-  font-size: 0.85em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pilean-faint);
-}
-.pilean-figure-source code, .pilean-figure-index code {
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
-}
-.pilean-lean-link { display: none; }
-html[data-lean-links] .pilean-lean-link { display: inline; }
-html[data-lean-links] .pilean-lean-text { display: none; }
-.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
-.pilean-fingerprint {
-  display: inline-block;
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  cursor: text;
-}
-.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
-.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
-.pilean-figure-index-intro { max-width: 44rem; }
-.pilean-figure-index {
-  list-style: none;
-  margin: 1.5rem 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-index > li {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 0.4rem 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--pilean-rule);
-  border-radius: 8px;
-  background: var(--pilean-surface);
-}
-.pilean-index-thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-.pilean-index-stack { position: relative; display: block; }
-.pilean-index-over { position: absolute; inset: 0; }
-.pilean-index-over img { width: 100%; height: 100%; }
-.pilean-index-body { min-width: 0; }
-.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
-.pilean-index-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
-  margin: 0;
-  font-size: 0.88em;
-}
-.pilean-index-facts dt { color: var(--pilean-faint); }
-.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pilean-index-files a { margin-right: 0.7em; }
-@media (max-width: 600px) {
-  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-thumb { max-width: 14rem; }
-  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-facts dd { margin-bottom: 0.3rem; }
-}
-@media print {
-  .pilean-figure-dark { display: none !important; }
-  .pilean-figure-light { display: block !important; }
-}
-</style><style>
 .pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
 .pilean-figure-page-anchor, .pilean-figure-page-anchor:target {
   position: absolute; width: 0; height: 0; overflow: hidden; scroll-margin-top: 12rem;
@@ -2043,6 +1877,172 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
 .namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
   opacity: 0.5;
 }
+</style><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #676d7c);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+  --pilean-focus: #1d4ed8;
+}
+html[data-theme="dark"] {
+  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+  --pilean-rule: var(--bp-color-border-panel, #353a45);
+  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+  --pilean-focus: #7cb4ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+    --pilean-rule: var(--bp-color-border-panel, #353a45);
+    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+    --pilean-focus: #7cb4ff;
+  }
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
 </style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
   const m = document.querySelector('meta[name="ideil-source-url"]');
   if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
@@ -2340,7 +2340,7 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference"/></label><span class="number">3.</span> <span class><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="current numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-layer-core" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-layer-core" checked="checked"/></label><span class="number">3.1.</span> <span class><a href="API-Reference/Core/#api-layer-core">Core</a></span></div><table><tr class="current numbered"><td class="num">3.1.1.</td><td><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer">Core.Buffer</a></td></tr><tr class="numbered"><td class="num">3.1.2.</td><td><a href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold">Core.CaseFold</a></td></tr><tr class="numbered"><td class="num">3.1.3.</td><td><a href="API-Reference/Core/Ideil___Core___Color/#api-Ideil___Core___Color">Core.Color</a></td></tr><tr class="numbered"><td class="num">3.1.4.</td><td><a href="API-Reference/Core/Ideil___Core___CssColor/#api-Ideil___Core___CssColor">Core.CssColor</a></td></tr><tr class="numbered"><td class="num">3.1.5.</td><td><a href="API-Reference/Core/Ideil___Core___Document/#api-Ideil___Core___Document">Core.Document</a></td></tr><tr class="numbered"><td class="num">3.1.6.</td><td><a href="API-Reference/Core/Ideil___Core___Hex/#api-Ideil___Core___Hex">Core.Hex</a></td></tr><tr class="numbered"><td class="num">3.1.7.</td><td><a href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident">Core.Ident</a></td></tr><tr class="numbered"><td class="num">3.1.8.</td><td><a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible">Core.Invisible</a></td></tr><tr class="numbered"><td class="num">3.1.9.</td><td><a href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth">Core.JsonDepth</a></td></tr><tr class="numbered"><td class="num">3.1.10.</td><td><a href="API-Reference/Core/Ideil___Core___KeyValue/#api-Ideil___Core___KeyValue">Core.KeyValue</a></td></tr><tr class="numbered"><td class="num">3.1.11.</td><td><a href="API-Reference/Core/Ideil___Core___LineDiff/#api-Ideil___Core___LineDiff">Core.LineDiff</a></td></tr><tr class="numbered"><td class="num">3.1.12.</td><td><a href="API-Reference/Core/Ideil___Core___Num/#api-Ideil___Core___Num">Core.Num</a></td></tr><tr class="numbered"><td class="num">3.1.13.</td><td><a href="API-Reference/Core/Ideil___Core___Path/#api-Ideil___Core___Path">Core.Path</a></td></tr><tr class="numbered"><td class="num">3.1.14.</td><td><a href="API-Reference/Core/Ideil___Core___PathFill/#api-Ideil___Core___PathFill">Core.PathFill</a></td></tr><tr class="numbered"><td class="num">3.1.15.</td><td><a href="API-Reference/Core/Ideil___Core___Regex/#api-Ideil___Core___Regex">Core.Regex</a></td></tr><tr class="numbered"><td class="num">3.1.16.</td><td><a href="API-Reference/Core/Ideil___Core___SaveCheck/#api-Ideil___Core___SaveCheck">Core.SaveCheck</a></td></tr><tr class="numbered"><td class="num">3.1.17.</td><td><a href="API-Reference/Core/Ideil___Core___Text/#api-Ideil___Core___Text">Core.Text</a></td></tr><tr class="numbered"><td class="num">3.1.18.</td><td><a href="API-Reference/Core/Ideil___Core___Undo/#api-Ideil___Core___Undo">Core.Undo</a></td></tr><tr class="numbered"><td class="num">3.1.19.</td><td><a href="API-Reference/Core/Ideil___Core___Url/#api-Ideil___Core___Url">Core.Url</a></td></tr><tr class="numbered"><td class="num">3.1.20.</td><td><a href="API-Reference/Core/Ideil___Core___Version/#api-Ideil___Core___Version">Core.Version</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-Ideil___Core___Buffer" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-Ideil___Core___Buffer" checked="checked"/></label><span class="number">3.1.1.</span> <span class="current"><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer">Core.Buffer</a></span></div><ol><li><span class="header head-1"><span class="level-num">1.</span> <a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer-types">Types</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Pos___mk"><code>Pos</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk"><code>Buffer</code></a></li><li><span class="header head-1"><span class="level-num">2.</span> <a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer-defs">Definitions</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___lineLen"><code>lineLen</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___lineCount"><code>lineCount</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___getLine"><code>getLine</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ofLines"><code>ofLines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___splitLines"><code>splitLines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___newlines"><code>newlines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ofString"><code>ofString</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___toString"><code>toString</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___clamp"><code>clamp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___setCursor"><code>setCursor</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___cur"><code>cur</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveLeft"><code>moveLeft</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveRight"><code>moveRight</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveUp"><code>moveUp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDown"><code>moveDown</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveHome"><code>moveHome</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveEnd"><code>moveEnd</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___pageUp"><code>pageUp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___pageDown"><code>pageDown</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDocStart"><code>moveDocStart</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDocEnd"><code>moveDocEnd</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertInline"><code>insertInline</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertChar"><code>insertChar</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertNewline"><code>insertNewline</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertText"><code>insertText</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___backspace"><code>backspace</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___delete"><code>delete</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ordered"><code>ordered</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___textRange"><code>textRange</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___deleteRange"><code>deleteRange</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___isWordChar"><code>isWordChar</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordLeft"><code>wordLeft</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordRight"><code>wordRight</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordWindow"><code>wordWindow</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordAt"><code>wordAt</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___selectAll"><code>selectAll</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="prev" title="3.1. Core"><span class="arrow">←</span><span class="where">3.1. Core</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold" rel="next" title="3.1.2. Ideil.Core.CaseFold"><span class="where">3.1.2. Ideil.Core.CaseFold</span><span class="arrow">→</span></a></nav><section><h1 id="api-Ideil___Core___Buffer">3.1.1. Ideil.Core.Buffer<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Core.Buffer" title="Permalink">🔗</a></span></h1><p><strong>Layer:</strong> <a href="API-Reference/Core/#api-layer-core">Core</a> · <strong>Architecture:</strong> <a href="Architecture/The-Text-Core/#arch-core">The Text Core</a>,
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference"/></label><span class="number">3.</span> <span class><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="current numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-layer-core" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-layer-core" checked="checked"/></label><span class="number">3.1.</span> <span class><a href="API-Reference/Core/#api-layer-core">Core</a></span></div><table><tr class="current numbered"><td class="num">3.1.1.</td><td><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer">Core.Buffer</a></td></tr><tr class="numbered"><td class="num">3.1.2.</td><td><a href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold">Core.CaseFold</a></td></tr><tr class="numbered"><td class="num">3.1.3.</td><td><a href="API-Reference/Core/Ideil___Core___Color/#api-Ideil___Core___Color">Core.Color</a></td></tr><tr class="numbered"><td class="num">3.1.4.</td><td><a href="API-Reference/Core/Ideil___Core___CssColor/#api-Ideil___Core___CssColor">Core.CssColor</a></td></tr><tr class="numbered"><td class="num">3.1.5.</td><td><a href="API-Reference/Core/Ideil___Core___Document/#api-Ideil___Core___Document">Core.Document</a></td></tr><tr class="numbered"><td class="num">3.1.6.</td><td><a href="API-Reference/Core/Ideil___Core___Hex/#api-Ideil___Core___Hex">Core.Hex</a></td></tr><tr class="numbered"><td class="num">3.1.7.</td><td><a href="API-Reference/Core/Ideil___Core___Ident/#api-Ideil___Core___Ident">Core.Ident</a></td></tr><tr class="numbered"><td class="num">3.1.8.</td><td><a href="API-Reference/Core/Ideil___Core___Invisible/#api-Ideil___Core___Invisible">Core.Invisible</a></td></tr><tr class="numbered"><td class="num">3.1.9.</td><td><a href="API-Reference/Core/Ideil___Core___JsonDepth/#api-Ideil___Core___JsonDepth">Core.JsonDepth</a></td></tr><tr class="numbered"><td class="num">3.1.10.</td><td><a href="API-Reference/Core/Ideil___Core___KeyValue/#api-Ideil___Core___KeyValue">Core.KeyValue</a></td></tr><tr class="numbered"><td class="num">3.1.11.</td><td><a href="API-Reference/Core/Ideil___Core___LineDiff/#api-Ideil___Core___LineDiff">Core.LineDiff</a></td></tr><tr class="numbered"><td class="num">3.1.12.</td><td><a href="API-Reference/Core/Ideil___Core___Num/#api-Ideil___Core___Num">Core.Num</a></td></tr><tr class="numbered"><td class="num">3.1.13.</td><td><a href="API-Reference/Core/Ideil___Core___Path/#api-Ideil___Core___Path">Core.Path</a></td></tr><tr class="numbered"><td class="num">3.1.14.</td><td><a href="API-Reference/Core/Ideil___Core___PathFill/#api-Ideil___Core___PathFill">Core.PathFill</a></td></tr><tr class="numbered"><td class="num">3.1.15.</td><td><a href="API-Reference/Core/Ideil___Core___Regex/#api-Ideil___Core___Regex">Core.Regex</a></td></tr><tr class="numbered"><td class="num">3.1.16.</td><td><a href="API-Reference/Core/Ideil___Core___SaveCheck/#api-Ideil___Core___SaveCheck">Core.SaveCheck</a></td></tr><tr class="numbered"><td class="num">3.1.17.</td><td><a href="API-Reference/Core/Ideil___Core___Text/#api-Ideil___Core___Text">Core.Text</a></td></tr><tr class="numbered"><td class="num">3.1.18.</td><td><a href="API-Reference/Core/Ideil___Core___Undo/#api-Ideil___Core___Undo">Core.Undo</a></td></tr><tr class="numbered"><td class="num">3.1.19.</td><td><a href="API-Reference/Core/Ideil___Core___Url/#api-Ideil___Core___Url">Core.Url</a></td></tr><tr class="numbered"><td class="num">3.1.20.</td><td><a href="API-Reference/Core/Ideil___Core___Version/#api-Ideil___Core___Version">Core.Version</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-Ideil___Core___Buffer" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-Ideil___Core___Buffer" checked="checked"/></label><span class="number">3.1.1.</span> <span class="current"><a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer">Core.Buffer</a></span></div><ol><li><span class="header head-1"><span class="level-num">1.</span> <a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer-types">Types</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Pos___mk"><code>Pos</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk"><code>Buffer</code></a></li><li><span class="header head-1"><span class="level-num">2.</span> <a href="API-Reference/Core/Ideil___Core___Buffer/#api-Ideil___Core___Buffer-defs">Definitions</a></span></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___lineLen"><code>lineLen</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___lineCount"><code>lineCount</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___getLine"><code>getLine</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ofLines"><code>ofLines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___splitLines"><code>splitLines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___newlines"><code>newlines</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ofString"><code>ofString</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___toString"><code>toString</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___clamp"><code>clamp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___setCursor"><code>setCursor</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___cur"><code>cur</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveLeft"><code>moveLeft</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveRight"><code>moveRight</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveUp"><code>moveUp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDown"><code>moveDown</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveHome"><code>moveHome</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveEnd"><code>moveEnd</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___pageUp"><code>pageUp</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___pageDown"><code>pageDown</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDocStart"><code>moveDocStart</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___moveDocEnd"><code>moveDocEnd</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertInline"><code>insertInline</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertChar"><code>insertChar</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertNewline"><code>insertNewline</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___insertText"><code>insertText</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___backspace"><code>backspace</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___delete"><code>delete</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___ordered"><code>ordered</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___textRange"><code>textRange</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___deleteRange"><code>deleteRange</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___isWordChar"><code>isWordChar</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordLeft"><code>wordLeft</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordRight"><code>wordRight</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordWindow"><code>wordWindow</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___wordAt"><code>wordAt</code></a></li><li><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___selectAll"><code>selectAll</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="prev" title="3.1. Core"><span class="arrow">←</span><span class="where">3.1. Core</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold" rel="next" title="3.1.2. Ideil.Core.CaseFold"><span class="where">3.1.2. Ideil.Core.CaseFold</span><span class="arrow">→</span></a></nav><section><h1 id="api-Ideil___Core___Buffer">3.1.1. Ideil.Core.Buffer<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Core.Buffer" title="Permalink">🔗</a></span></h1><p><strong>Layer:</strong> <a href="API-Reference/Core/#api-layer-core">Core</a> · <strong>Architecture:</strong> <a href="Architecture/The-Text-Core/#arch-core">The Text Core</a>,
 <a href="Architecture/The-Manual-and-Its-Checks/#arch-docs">The Manual and Its Checks</a>, <a href="Architecture/State-and-Events/#arch-ui-state">State and Events</a></p><p><strong>Proved properties:</strong> <a href="Proved-Properties/The-text-buffer/#proved-IdeilProofs___Core___Buffer">The text buffer</a>: <code>backspace_def</code>,
 <code>backspace_split</code>, <code>clamp_clamp</code>, <code>clamp_line_lt</code>, <code>clamp_of_le</code>, <code>cur_bounds</code>, <code>cur_insertChar</code>,
 <code>deleteRange_def</code>, <code>delete_def</code>, <code>getLine_insertChar</code>, <code>insertChar_backspace</code>, <code>insertInline_def</code>,
@@ -2461,4 +2461,4 @@ walk at all on an ASCII line (<code class="hl lean inline" data-lean-context="do
 word on a short line.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Core/Buffer.lean:351:1" title="Open the source in IDEiL (read-only)">Ideil/Core/Buffer.lean:351</a><span class="ideil-src-text" data-path="Ideil/Core/Buffer.lean" data-line="351">Ideil/Core/Buffer.lean:351</span></div><div class="namedocs" id="Ideil___Core___Buffer___selectAll"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Core.Buffer.selectAll" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___selectAll" title="Documentation for Ideil.Core.Buffer.selectAll"><span class="const token" data-binding="const-Ideil.Core.Buffer.selectAll" data-verso-hover="2210">Ideil.Core.Buffer.selectAll</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.7113" data-verso-hover="2183">b</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk" title="Documentation for Ideil.Core.Buffer"><span class="const token" data-binding="const-Ideil.Core.Buffer" data-verso-hover="40">Ideil.Core.Buffer</span></a><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
   </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Pos___mk" title="Documentation for Ideil.Core.Pos"><span class="const token" data-binding="const-Ideil.Core.Pos" data-verso-hover="39">Ideil.Core.Pos</span></a><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk" title="Documentation for Ideil.Core.Buffer"><span class="const token" data-binding="const-Ideil.Core.Buffer" data-verso-hover="40">Ideil.Core.Buffer</span></a></div><div class="narrow-only"><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___selectAll" title="Documentation for Ideil.Core.Buffer.selectAll"><span class="const token" data-binding="const-Ideil.Core.Buffer.selectAll" data-verso-hover="2210">Ideil.Core.Buffer.selectAll</span></a><span class="inter-text">
   </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.7113" data-verso-hover="2183">b</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk" title="Documentation for Ideil.Core.Buffer"><span class="const token" data-binding="const-Ideil.Core.Buffer" data-verso-hover="40">Ideil.Core.Buffer</span></a><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
-  </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Pos___mk" title="Documentation for Ideil.Core.Pos"><span class="const token" data-binding="const-Ideil.Core.Pos" data-verso-hover="39">Ideil.Core.Pos</span></a><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk" title="Documentation for Ideil.Core.Buffer"><span class="const token" data-binding="const-Ideil.Core.Buffer" data-verso-hover="40">Ideil.Core.Buffer</span></a></div></pre><div class="text"><p>Select-all: the anchor is the document start, the cursor the document end.</p></div></div></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit a1acf3412d23, source 9db1ed67dbad, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="prev" title="3.1. Core"><span class="arrow">←</span><span class="where">3.1. Core</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold" rel="next" title="3.1.2. Ideil.Core.CaseFold"><span class="where">3.1.2. Ideil.Core.CaseFold</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
+  </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Pos___mk" title="Documentation for Ideil.Core.Pos"><span class="const token" data-binding="const-Ideil.Core.Pos" data-verso-hover="39">Ideil.Core.Pos</span></a><span class="inter-text"> </span><span class="const token" data-binding="const-Prod" data-verso-hover="2206">×</span><span class="inter-text"> </span><a href="API-Reference/Core/Ideil___Core___Buffer/#Ideil___Core___Buffer___mk" title="Documentation for Ideil.Core.Buffer"><span class="const token" data-binding="const-Ideil.Core.Buffer" data-verso-hover="40">Ideil.Core.Buffer</span></a></div></pre><div class="text"><p>Select-all: the anchor is the document start, the cursor the document end.</p></div></div></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit f7f08cdcd53b, source 471248d34174, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Core/#api-layer-core" rel="prev" title="3.1. Core"><span class="arrow">←</span><span class="where">3.1. Core</span></a><a class="local-button active" href="API-Reference/Core/Ideil___Core___CaseFold/#api-Ideil___Core___CaseFold" rel="next" title="3.1.2. Ideil.Core.CaseFold"><span class="where">3.1.2. Ideil.Core.CaseFold</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

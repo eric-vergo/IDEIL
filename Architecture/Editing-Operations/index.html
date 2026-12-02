@@ -55,172 +55,6 @@
     }
 })();
 </script><base href="./../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Editing Operations</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
-:root {
-  --pilean-muted: var(--bp-color-text-muted, #5b6170);
-  --pilean-faint: var(--bp-color-text-faint, #7b8190);
-  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
-  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
-  --pilean-focus: #1d4ed8;
-}
-html[data-theme="dark"] {
-  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-  --pilean-rule: var(--bp-color-border-panel, #353a45);
-  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-  --pilean-focus: #7cb4ff;
-}
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
-    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-    --pilean-rule: var(--bp-color-border-panel, #353a45);
-    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-    --pilean-focus: #7cb4ff;
-  }
-}
-.pilean-figure {
-  margin: 1.75rem 0;
-  padding: 0;
-  max-width: 100%;
-}
-.pilean-figure-frame {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
-}
-.pilean-figure-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-motion { display: block; max-width: 100%; }
-.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
-.pilean-backdrop-img {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
-.pilean-figure-over .pilean-figure-img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  border-radius: 6px;
-}
-.pilean-figure-dark { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-}
-.pilean-figure-caption {
-  margin: 0.7rem auto 0;
-  max-width: 44rem;
-  font-size: 0.95em;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-caption p { display: inline; margin: 0; }
-.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
-.pilean-figure-source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.1rem;
-  margin-top: 0.45rem;
-  font-size: 0.82em;
-  color: var(--pilean-muted);
-}
-.pilean-source-item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.35em;
-  min-width: 0;
-  max-width: 100%;
-}
-.pilean-source-key {
-  font-size: 0.85em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pilean-faint);
-}
-.pilean-figure-source code, .pilean-figure-index code {
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
-}
-.pilean-lean-link { display: none; }
-html[data-lean-links] .pilean-lean-link { display: inline; }
-html[data-lean-links] .pilean-lean-text { display: none; }
-.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
-.pilean-fingerprint {
-  display: inline-block;
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  cursor: text;
-}
-.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
-.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
-.pilean-figure-index-intro { max-width: 44rem; }
-.pilean-figure-index {
-  list-style: none;
-  margin: 1.5rem 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-index > li {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 0.4rem 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--pilean-rule);
-  border-radius: 8px;
-  background: var(--pilean-surface);
-}
-.pilean-index-thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-.pilean-index-stack { position: relative; display: block; }
-.pilean-index-over { position: absolute; inset: 0; }
-.pilean-index-over img { width: 100%; height: 100%; }
-.pilean-index-body { min-width: 0; }
-.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
-.pilean-index-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
-  margin: 0;
-  font-size: 0.88em;
-}
-.pilean-index-facts dt { color: var(--pilean-faint); }
-.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pilean-index-files a { margin-right: 0.7em; }
-@media (max-width: 600px) {
-  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-thumb { max-width: 14rem; }
-  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-facts dd { margin-bottom: 0.3rem; }
-}
-@media print {
-  .pilean-figure-dark { display: none !important; }
-  .pilean-figure-light { display: block !important; }
-}
-</style><style>
 .pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
 .pilean-figure-page-anchor, .pilean-figure-page-anchor:target {
   position: absolute; width: 0; height: 0; overflow: hidden; scroll-margin-top: 12rem;
@@ -2043,6 +1877,172 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
 .namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
   opacity: 0.5;
 }
+</style><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #676d7c);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+  --pilean-focus: #1d4ed8;
+}
+html[data-theme="dark"] {
+  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+  --pilean-rule: var(--bp-color-border-panel, #353a45);
+  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+  --pilean-focus: #7cb4ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+    --pilean-rule: var(--bp-color-border-panel, #353a45);
+    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+    --pilean-focus: #7cb4ff;
+  }
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
 </style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
   const m = document.querySelector('meta[name="ideil-source-url"]');
   if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
@@ -2340,7 +2340,7 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="current numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-architecture" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-architecture" checked="checked"/></label><span class="number">2.</span> <span class><a href="Architecture/#architecture">Architecture</a></span></div><table><tr class="numbered"><td class="num">2.1.</td><td><a href="Architecture/The-Overall-Picture/#arch-overview">The Overall Picture</a></td></tr><tr class="numbered"><td class="num">2.2.</td><td><a href="Architecture/The-Text-Core/#arch-core">The Text Core</a></td></tr><tr class="numbered"><td class="num">2.3.</td><td><a href="Architecture/Regular-Expressions/#arch-regex">Regular Expressions</a></td></tr><tr class="current numbered"><td class="num">2.4.</td><td><a href="Architecture/Editing-Operations/#arch-edit">Editing Operations</a></td></tr><tr class="numbered"><td class="num">2.5.</td><td><a href="Architecture/Languages-and-Lexers/#arch-lang">Languages and Lexers</a></td></tr><tr class="numbered"><td class="num">2.6.</td><td><a href="Architecture/The-Terminal-Layer/#arch-term">The Terminal Layer</a></td></tr><tr class="numbered"><td class="num">2.7.</td><td><a href="Architecture/The-Runtime-Layer/#arch-rt">The Runtime Layer</a></td></tr><tr class="numbered"><td class="num">2.8.</td><td><a href="Architecture/The-Engines/#arch-engine">The Engines</a></td></tr><tr class="numbered"><td class="num">2.9.</td><td><a href="Architecture/Kernel-Checks/#arch-kernel">Kernel Checks</a></td></tr><tr class="numbered"><td class="num">2.10.</td><td><a href="Architecture/Project-Services/#arch-project">Project Services</a></td></tr><tr class="numbered"><td class="num">2.11.</td><td><a href="Architecture/Blueprints-and-Sites/#arch-sites">Blueprints and Sites</a></td></tr><tr class="numbered"><td class="num">2.12.</td><td><a href="Architecture/The-User-Interface/#arch-ui">The User Interface</a></td></tr><tr class="numbered"><td class="num">2.13.</td><td><a href="Architecture/State-and-Events/#arch-ui-state">State and Events</a></td></tr><tr class="numbered"><td class="num">2.14.</td><td><a href="Architecture/The-Reducer-and-Commands/#arch-ui-reducer">The Reducer and Commands</a></td></tr><tr class="numbered"><td class="num">2.15.</td><td><a href="Architecture/Editing-and-Navigation/#arch-ui-editing">Editing and Navigation</a></td></tr><tr class="numbered"><td class="num">2.16.</td><td><a href="Architecture/Around-the-Editor/#arch-ui-workspace">Around the Editor</a></td></tr><tr class="numbered"><td class="num">2.17.</td><td><a href="Architecture/Layout-and-Cell-Views/#arch-ui-views">Layout and Cell Views</a></td></tr><tr class="numbered"><td class="num">2.18.</td><td><a href="Architecture/Pixel-Chrome-and-Hit-Testing/#arch-ui-chrome">Pixel Chrome and Hit Testing</a></td></tr><tr class="numbered"><td class="num">2.19.</td><td><a href="Architecture/Themes/#arch-ui-themes">Themes</a></td></tr><tr class="numbered"><td class="num">2.20.</td><td><a href="Architecture/Math-Preview/#arch-ui-math">Math Preview</a></td></tr><tr class="numbered"><td class="num">2.21.</td><td><a href="Architecture/The-Shell-Loop-and-the-Engine-Bridge/#arch-ui-shell">The Shell Loop and the Engine Bridge</a></td></tr><tr class="numbered"><td class="num">2.22.</td><td><a href="Architecture/The-GUI-Shell/#arch-gui">The GUI Shell</a></td></tr><tr class="numbered"><td class="num">2.23.</td><td><a href="Architecture/GUI-Rendering-and-Input/#arch-gui-render">GUI Rendering and Input</a></td></tr><tr class="numbered"><td class="num">2.24.</td><td><a href="Architecture/Web-Tabs-and-Native-Integration/#arch-gui-native">Web Tabs and Native Integration</a></td></tr><tr class="numbered"><td class="num">2.25.</td><td><a href="Architecture/Testing-the-GUI/#arch-gui-testing">Testing the GUI</a></td></tr><tr class="numbered"><td class="num">2.26.</td><td><a href="Architecture/The-Test-System/#arch-testing">The Test System</a></td></tr><tr class="numbered"><td class="num">2.27.</td><td><a href="Architecture/The-Manual-and-Its-Checks/#arch-docs">The Manual and Its Checks</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-arch-edit" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-arch-edit" checked="checked"/></label><span class="number">2.4.</span> <span class="current"><a href="Architecture/Editing-Operations/#arch-edit">Editing Operations</a></span></div><table><tr class="numbered"><td class="num">2.4.1.</td><td><a href="Architecture/Editing-Operations/#arch-edit-abbrev">Unicode Abbreviations</a></td></tr><tr class="numbered"><td class="num">2.4.2.</td><td><a href="Architecture/Editing-Operations/#arch-edit-lines">Indentation, Comments and Lines</a></td></tr><tr class="numbered"><td class="num">2.4.3.</td><td><a href="Architecture/Editing-Operations/#arch-edit-brackets">Matching Brackets</a></td></tr><tr class="numbered"><td class="num">2.4.4.</td><td><a href="Architecture/Editing-Operations/#arch-edit-diff">Line Diff</a></td></tr><tr class="numbered"><td class="num">2.4.5.</td><td><a href="Architecture/Editing-Operations/#arch-edit-run">Binding Operations to Commands</a></td></tr><tr class="numbered"><td class="num">2.4.6.</td><td><a href="Architecture/Editing-Operations/#arch-edit-tests">Testing</a></td></tr><tr class="numbered"><td class="num">2.4.7.</td><td><a href="Architecture/Editing-Operations/#arch-edit-modules">Modules</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/Regular-Expressions/#arch-regex" rel="prev" title="2.3. Regular Expressions"><span class="arrow">←</span><span class="where">2.3. Regular Expressions</span></a><a class="local-button active" href="Architecture/Languages-and-Lexers/#arch-lang" rel="next" title="2.5. Languages and Lexers"><span class="where">2.5. Languages and Lexers</span><span class="arrow">→</span></a></nav><section><h1 id="arch-edit">2.4. Editing Operations<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=arch-edit" title="Permalink">🔗</a></span></h1><p><code>Ideil.Edit</code> holds the editing operations that are more than one buffer primitive:</p><ul><li><p>the Unicode abbreviations of Lean</p></li><li><p>auto-indent and line comments</p></li><li><p>line duplication and line moves, and word deletion</p></li><li><p>bracket matching</p></li><li><p>the line diff of the side-by-side diff view.</p></li></ul><p>Each operation is a pure function on <a href="Architecture/The-Text-Core/#arch-core-buffer">buffers</a>, or on arrays of lines for
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="current numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-architecture" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-architecture" checked="checked"/></label><span class="number">2.</span> <span class><a href="Architecture/#architecture">Architecture</a></span></div><table><tr class="numbered"><td class="num">2.1.</td><td><a href="Architecture/The-Overall-Picture/#arch-overview">The Overall Picture</a></td></tr><tr class="numbered"><td class="num">2.2.</td><td><a href="Architecture/The-Text-Core/#arch-core">The Text Core</a></td></tr><tr class="numbered"><td class="num">2.3.</td><td><a href="Architecture/Regular-Expressions/#arch-regex">Regular Expressions</a></td></tr><tr class="current numbered"><td class="num">2.4.</td><td><a href="Architecture/Editing-Operations/#arch-edit">Editing Operations</a></td></tr><tr class="numbered"><td class="num">2.5.</td><td><a href="Architecture/Languages-and-Lexers/#arch-lang">Languages and Lexers</a></td></tr><tr class="numbered"><td class="num">2.6.</td><td><a href="Architecture/The-Terminal-Layer/#arch-term">The Terminal Layer</a></td></tr><tr class="numbered"><td class="num">2.7.</td><td><a href="Architecture/The-Runtime-Layer/#arch-rt">The Runtime Layer</a></td></tr><tr class="numbered"><td class="num">2.8.</td><td><a href="Architecture/The-Engines/#arch-engine">The Engines</a></td></tr><tr class="numbered"><td class="num">2.9.</td><td><a href="Architecture/Kernel-Checks/#arch-kernel">Kernel Checks</a></td></tr><tr class="numbered"><td class="num">2.10.</td><td><a href="Architecture/Project-Services/#arch-project">Project Services</a></td></tr><tr class="numbered"><td class="num">2.11.</td><td><a href="Architecture/Blueprints-and-Sites/#arch-sites">Blueprints and Sites</a></td></tr><tr class="numbered"><td class="num">2.12.</td><td><a href="Architecture/The-User-Interface/#arch-ui">The User Interface</a></td></tr><tr class="numbered"><td class="num">2.13.</td><td><a href="Architecture/State-and-Events/#arch-ui-state">State and Events</a></td></tr><tr class="numbered"><td class="num">2.14.</td><td><a href="Architecture/The-Reducer-and-Commands/#arch-ui-reducer">The Reducer and Commands</a></td></tr><tr class="numbered"><td class="num">2.15.</td><td><a href="Architecture/Editing-and-Navigation/#arch-ui-editing">Editing and Navigation</a></td></tr><tr class="numbered"><td class="num">2.16.</td><td><a href="Architecture/Around-the-Editor/#arch-ui-workspace">Around the Editor</a></td></tr><tr class="numbered"><td class="num">2.17.</td><td><a href="Architecture/Layout-and-Cell-Views/#arch-ui-views">Layout and Cell Views</a></td></tr><tr class="numbered"><td class="num">2.18.</td><td><a href="Architecture/Pixel-Chrome-and-Hit-Testing/#arch-ui-chrome">Pixel Chrome and Hit Testing</a></td></tr><tr class="numbered"><td class="num">2.19.</td><td><a href="Architecture/Themes/#arch-ui-themes">Themes</a></td></tr><tr class="numbered"><td class="num">2.20.</td><td><a href="Architecture/Math-Preview/#arch-ui-math">Math Preview</a></td></tr><tr class="numbered"><td class="num">2.21.</td><td><a href="Architecture/The-Shell-Loop-and-the-Engine-Bridge/#arch-ui-shell">The Shell Loop and the Engine Bridge</a></td></tr><tr class="numbered"><td class="num">2.22.</td><td><a href="Architecture/The-GUI-Shell/#arch-gui">The GUI Shell</a></td></tr><tr class="numbered"><td class="num">2.23.</td><td><a href="Architecture/GUI-Rendering-and-Input/#arch-gui-render">GUI Rendering and Input</a></td></tr><tr class="numbered"><td class="num">2.24.</td><td><a href="Architecture/Web-Tabs-and-Native-Integration/#arch-gui-native">Web Tabs and Native Integration</a></td></tr><tr class="numbered"><td class="num">2.25.</td><td><a href="Architecture/Testing-the-GUI/#arch-gui-testing">Testing the GUI</a></td></tr><tr class="numbered"><td class="num">2.26.</td><td><a href="Architecture/The-Test-System/#arch-testing">The Test System</a></td></tr><tr class="numbered"><td class="num">2.27.</td><td><a href="Architecture/The-Manual-and-Its-Checks/#arch-docs">The Manual and Its Checks</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-arch-edit" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-arch-edit" checked="checked"/></label><span class="number">2.4.</span> <span class="current"><a href="Architecture/Editing-Operations/#arch-edit">Editing Operations</a></span></div><table><tr class="numbered"><td class="num">2.4.1.</td><td><a href="Architecture/Editing-Operations/#arch-edit-abbrev">Unicode Abbreviations</a></td></tr><tr class="numbered"><td class="num">2.4.2.</td><td><a href="Architecture/Editing-Operations/#arch-edit-lines">Indentation, Comments and Lines</a></td></tr><tr class="numbered"><td class="num">2.4.3.</td><td><a href="Architecture/Editing-Operations/#arch-edit-brackets">Matching Brackets</a></td></tr><tr class="numbered"><td class="num">2.4.4.</td><td><a href="Architecture/Editing-Operations/#arch-edit-diff">Line Diff</a></td></tr><tr class="numbered"><td class="num">2.4.5.</td><td><a href="Architecture/Editing-Operations/#arch-edit-run">Binding Operations to Commands</a></td></tr><tr class="numbered"><td class="num">2.4.6.</td><td><a href="Architecture/Editing-Operations/#arch-edit-tests">Testing</a></td></tr><tr class="numbered"><td class="num">2.4.7.</td><td><a href="Architecture/Editing-Operations/#arch-edit-modules">Modules</a></td></tr></table></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/Regular-Expressions/#arch-regex" rel="prev" title="2.3. Regular Expressions"><span class="arrow">←</span><span class="where">2.3. Regular Expressions</span></a><a class="local-button active" href="Architecture/Languages-and-Lexers/#arch-lang" rel="next" title="2.5. Languages and Lexers"><span class="where">2.5. Languages and Lexers</span><span class="arrow">→</span></a></nav><section><h1 id="arch-edit">2.4. Editing Operations<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=arch-edit" title="Permalink">🔗</a></span></h1><p><code>Ideil.Edit</code> holds the editing operations that are more than one buffer primitive:</p><ul><li><p>the Unicode abbreviations of Lean</p></li><li><p>auto-indent and line comments</p></li><li><p>line duplication and line moves, and word deletion</p></li><li><p>bracket matching</p></li><li><p>the line diff of the side-by-side diff view.</p></li></ul><p>Each operation is a pure function on <a href="Architecture/The-Text-Core/#arch-core-buffer">buffers</a>, or on arrays of lines for
 the diff. Thus the reducer of the editor only decides <strong>when</strong> to apply it. No operation knows the
 state of the editor. <a href="API-Reference/The-UI-Core/Ideil___UI___RunEdit/#api-Ideil___UI___RunEdit"><code>Ideil.UI.RunEdit</code></a> is the small adapter that connects some operations to
 editor commands. It is part of the <a href="Architecture/The-User-Interface/#arch-ui">user interface</a>, one layer up.</p><p>The module has two conventions:</p><ul><li><p>An operation that changes more than one line returns the new buffer <strong>and</strong> a function
@@ -2454,4 +2454,4 @@ with the brackets in strings and comments skipped.</p></li><li><p>The scripted-G
 fallback to positions past the cap.</p></li><li><p>The stage <code>abbrev-sync</code> of <code>scripts/qa.sh</code> generates the abbreviation table again from the
 vendored JSON. It fails when the table in the repository is different.</p></li></ul></section><section><h2 id="arch-edit-modules">2.4.7. Modules<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=arch-edit-modules" title="Permalink">🔗</a></span></h2><dl><dt><a href="API-Reference/Edit/Ideil___Edit___Abbrev/#api-Ideil___Edit___Abbrev"><code>Ideil.Edit.Abbrev</code></a></dt><dd><p>The abbreviation lookup and the input state machine. The generated table is
 <a href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable"><code>Ideil.Lang.AbbrevTable</code></a> in the languages layer.</p></dd><dt><a href="API-Reference/Edit/Ideil___Edit___Indent/#api-Ideil___Edit___Indent"><code>Ideil.Edit.Indent</code></a>, <a href="API-Reference/Edit/Ideil___Edit___Comment/#api-Ideil___Edit___Comment"><code>Ideil.Edit.Comment</code></a>, <a href="API-Reference/Edit/Ideil___Edit___LineOps/#api-Ideil___Edit___LineOps"><code>Ideil.Edit.LineOps</code></a>,
-<a href="API-Reference/Edit/Ideil___Edit___Words/#api-Ideil___Edit___Words"><code>Ideil.Edit.Words</code></a></dt><dd><p>Auto-indent, line comments, line duplication and moves with the Home toggle, word deletion.</p></dd><dt><a href="API-Reference/Edit/Ideil___Edit___Brackets/#api-Ideil___Edit___Brackets"><code>Ideil.Edit.Brackets</code></a></dt><dd><p>The bracket pair at the cursor. It skips comments and strings with the help of the lexer.</p></dd><dt><a href="API-Reference/Edit/Ideil___Edit___Diff/#api-Ideil___Edit___Diff"><code>Ideil.Edit.Diff</code></a></dt><dd><p>The side-by-side line alignment: prefix and suffix, bounded LCS, fallback to positions, pairs.</p></dd><dt><a href="API-Reference/The-UI-Core/Ideil___UI___RunEdit/#api-Ideil___UI___RunEdit"><code>Ideil.UI.RunEdit</code></a> (a module of the user interface)</dt><dd><p>The command handler that connects the line and word operations to editor commands.</p></dd></dl></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit a1acf3412d23, source 9db1ed67dbad, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/Regular-Expressions/#arch-regex" rel="prev" title="2.3. Regular Expressions"><span class="arrow">←</span><span class="where">2.3. Regular Expressions</span></a><a class="local-button active" href="Architecture/Languages-and-Lexers/#arch-lang" rel="next" title="2.5. Languages and Lexers"><span class="where">2.5. Languages and Lexers</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
+<a href="API-Reference/Edit/Ideil___Edit___Words/#api-Ideil___Edit___Words"><code>Ideil.Edit.Words</code></a></dt><dd><p>Auto-indent, line comments, line duplication and moves with the Home toggle, word deletion.</p></dd><dt><a href="API-Reference/Edit/Ideil___Edit___Brackets/#api-Ideil___Edit___Brackets"><code>Ideil.Edit.Brackets</code></a></dt><dd><p>The bracket pair at the cursor. It skips comments and strings with the help of the lexer.</p></dd><dt><a href="API-Reference/Edit/Ideil___Edit___Diff/#api-Ideil___Edit___Diff"><code>Ideil.Edit.Diff</code></a></dt><dd><p>The side-by-side line alignment: prefix and suffix, bounded LCS, fallback to positions, pairs.</p></dd><dt><a href="API-Reference/The-UI-Core/Ideil___UI___RunEdit/#api-Ideil___UI___RunEdit"><code>Ideil.UI.RunEdit</code></a> (a module of the user interface)</dt><dd><p>The command handler that connects the line and word operations to editor commands.</p></dd></dl></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit f7f08cdcd53b, source 471248d34174, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="Architecture/Regular-Expressions/#arch-regex" rel="prev" title="2.3. Regular Expressions"><span class="arrow">←</span><span class="where">2.3. Regular Expressions</span></a><a class="local-button active" href="Architecture/Languages-and-Lexers/#arch-lang" rel="next" title="2.5. Languages and Lexers"><span class="where">2.5. Languages and Lexers</span><span class="arrow">→</span></a></nav></div></main></div></body></html>

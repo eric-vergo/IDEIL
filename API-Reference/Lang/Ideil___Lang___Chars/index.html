@@ -55,172 +55,6 @@
     }
 })();
 </script><base href="./../../../"/><meta charset="utf-8"/><meta name="viewport" content="height=device-height, width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"/><title>Ideil.Lang.Chars</title><link rel="stylesheet" href="book.css"/><link rel="stylesheet" href="verso-vars.css"/><script defer="defer" src="-verso-search/elasticlunr.min.js"></script><script defer="defer" src="-verso-search/fuzzysort.min.js"></script><script defer="defer" src="-verso-search/searchIndex.js"></script><script defer="defer" src="-verso-search/search-config.js"></script><script type="module" src="-verso-search/search-init.js"></script><link rel="stylesheet" href="-verso-search/search-box.css"/><link rel="stylesheet" href="-verso-search/search-page.css"/><link rel="stylesheet" href="-verso-search/search-highlight.css"/><link rel="stylesheet" href="-verso-search/domain-display.css"/><script src="-verso-search/search-highlight.js" defer="defer"></script><script src="toc-resize.js" defer="defer"></script><script src="theme-toggle.js" defer="defer"></script><script src="-verso-data/katex/katex.js" defer="defer"></script><script src="-verso-data/katex/math.js" defer="defer"></script><script src="-verso-data/popper.min.js"></script><script src="-verso-data/tippy-bundle.umd.min.js"></script><link rel="stylesheet" href="-verso-data/tippy-border.css"/><link rel="stylesheet" href="-verso-data/katex/katex.css"/><style>
-:root {
-  --pilean-muted: var(--bp-color-text-muted, #5b6170);
-  --pilean-faint: var(--bp-color-text-faint, #7b8190);
-  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
-  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
-  --pilean-focus: #1d4ed8;
-}
-html[data-theme="dark"] {
-  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-  --pilean-rule: var(--bp-color-border-panel, #353a45);
-  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-  --pilean-focus: #7cb4ff;
-}
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
-    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
-    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
-    --pilean-rule: var(--bp-color-border-panel, #353a45);
-    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
-    --pilean-focus: #7cb4ff;
-  }
-}
-.pilean-figure {
-  margin: 1.75rem 0;
-  padding: 0;
-  max-width: 100%;
-}
-.pilean-figure-frame {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
-}
-.pilean-figure-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-motion { display: block; max-width: 100%; }
-.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
-.pilean-backdrop-img {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
-.pilean-figure-over .pilean-figure-img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  border-radius: 6px;
-}
-.pilean-figure-dark { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
-html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
-  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
-}
-.pilean-figure-caption {
-  margin: 0.7rem auto 0;
-  max-width: 44rem;
-  font-size: 0.95em;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-caption p { display: inline; margin: 0; }
-.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
-.pilean-figure-source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.1rem;
-  margin-top: 0.45rem;
-  font-size: 0.82em;
-  color: var(--pilean-muted);
-}
-.pilean-source-item {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.35em;
-  min-width: 0;
-  max-width: 100%;
-}
-.pilean-source-key {
-  font-size: 0.85em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pilean-faint);
-}
-.pilean-figure-source code, .pilean-figure-index code {
-  font-size: 0.95em;
-  overflow-wrap: anywhere;
-}
-.pilean-lean-link { display: none; }
-html[data-lean-links] .pilean-lean-link { display: inline; }
-html[data-lean-links] .pilean-lean-text { display: none; }
-.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
-.pilean-fingerprint {
-  display: inline-block;
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  cursor: text;
-}
-.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
-.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
-.pilean-figure-index-intro { max-width: 44rem; }
-.pilean-figure-index {
-  list-style: none;
-  margin: 1.5rem 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  overflow-wrap: anywhere;
-}
-.pilean-figure-index > li {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 0.4rem 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--pilean-rule);
-  border-radius: 8px;
-  background: var(--pilean-surface);
-}
-.pilean-index-thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-.pilean-index-stack { position: relative; display: block; }
-.pilean-index-over { position: absolute; inset: 0; }
-.pilean-index-over img { width: 100%; height: 100%; }
-.pilean-index-body { min-width: 0; }
-.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
-.pilean-index-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.2rem 0.9rem;
-  margin: 0;
-  font-size: 0.88em;
-}
-.pilean-index-facts dt { color: var(--pilean-faint); }
-.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pilean-index-files a { margin-right: 0.7em; }
-@media (max-width: 600px) {
-  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-thumb { max-width: 14rem; }
-  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
-  .pilean-index-facts dd { margin-bottom: 0.3rem; }
-}
-@media print {
-  .pilean-figure-dark { display: none !important; }
-  .pilean-figure-light { display: block !important; }
-}
-</style><style>
 .pilean-figure-page { max-width: 100%; overflow-wrap: anywhere; }
 .pilean-figure-page-anchor, .pilean-figure-page-anchor:target {
   position: absolute; width: 0; height: 0; overflow: hidden; scroll-margin-top: 12rem;
@@ -2043,6 +1877,172 @@ a.pilean-decl-link:focus-visible > * { stroke: var(--pilean-focus, #2563eb); }
 .namedocs:has(input[data-parent-idx="49"]:checked):has(.inheritance[data-inherited-from="49"]:hover) [data-inherited-from]:not([data-inherited-from="49"]) {
   opacity: 0.5;
 }
+</style><style>
+:root {
+  --pilean-muted: var(--bp-color-text-muted, #5b6170);
+  --pilean-faint: var(--bp-color-text-faint, #676d7c);
+  --pilean-rule: var(--bp-color-border-panel, #d9dce3);
+  --pilean-surface: var(--bp-color-surface-muted, #f6f7f9);
+  --pilean-focus: #1d4ed8;
+}
+html[data-theme="dark"] {
+  --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+  --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+  --pilean-rule: var(--bp-color-border-panel, #353a45);
+  --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+  --pilean-focus: #7cb4ff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --pilean-muted: var(--bp-color-text-muted, #a3a9b6);
+    --pilean-faint: var(--bp-color-text-faint, #8b92a1);
+    --pilean-rule: var(--bp-color-border-panel, #353a45);
+    --pilean-surface: var(--bp-color-surface-muted, #1f2228);
+    --pilean-focus: #7cb4ff;
+  }
+}
+.pilean-figure {
+  margin: 1.75rem 0;
+  padding: 0;
+  max-width: 100%;
+}
+.pilean-figure-frame {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.pilean-figure-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-motion { display: block; max-width: 100%; }
+.pilean-figure-stack { position: relative; display: inline-block; max-width: 100%; }
+.pilean-backdrop-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pilean-figure-over { position: absolute; inset: 0; pointer-events: none; }
+.pilean-figure-over .pilean-figure-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 6px;
+}
+.pilean-figure-dark { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-light { display: none; }
+html[data-theme="dark"] .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-light { display: none; }
+  html:not([data-theme="light"]) .pilean-figure-has-dark .pilean-figure-dark { display: block; }
+}
+.pilean-figure-caption {
+  margin: 0.7rem auto 0;
+  max-width: 44rem;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-caption p { display: inline; margin: 0; }
+.pilean-figure-number { font-weight: 600; margin-right: 0.45em; }
+.pilean-figure-source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin-top: 0.45rem;
+  font-size: 0.82em;
+  color: var(--pilean-muted);
+}
+.pilean-source-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.pilean-source-key {
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pilean-faint);
+}
+.pilean-figure-source code, .pilean-figure-index code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.pilean-lean-link { display: none; }
+html[data-lean-links] .pilean-lean-link { display: inline; }
+html[data-lean-links] .pilean-lean-text { display: none; }
+.pilean-repo-link, .pilean-lean-link { color: inherit; text-underline-offset: 0.15em; }
+.pilean-fingerprint {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: text;
+}
+.pilean-fingerprint:hover, .pilean-fingerprint:focus { max-width: 100%; white-space: normal; }
+.pilean-figure-missing { color: var(--pilean-muted); font-style: italic; }
+.pilean-figure-index-intro { max-width: 44rem; }
+.pilean-figure-index {
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.pilean-figure-index > li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.4rem 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--pilean-rule);
+  border-radius: 8px;
+  background: var(--pilean-surface);
+}
+.pilean-index-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.pilean-index-stack { position: relative; display: block; }
+.pilean-index-over { position: absolute; inset: 0; }
+.pilean-index-over img { width: 100%; height: 100%; }
+.pilean-index-body { min-width: 0; }
+.pilean-index-title { margin: 0 0 0.35rem; font-weight: 600; }
+.pilean-index-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  font-size: 0.88em;
+}
+.pilean-index-facts dt { color: var(--pilean-faint); }
+.pilean-index-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pilean-index-files a { margin-right: 0.7em; }
+@media (max-width: 600px) {
+  .pilean-figure-index > li { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-thumb { max-width: 14rem; }
+  .pilean-index-facts { grid-template-columns: minmax(0, 1fr); }
+  .pilean-index-facts dd { margin-bottom: 0.3rem; }
+}
+@media print {
+  .pilean-figure-dark { display: none !important; }
+  .pilean-figure-light { display: block !important; }
+}
 </style><style>.pilean-motion{position:relative;width:100%;max-width:100%;min-width:0}.pilean-motion-stage{position:relative;width:fit-content;max-width:100%;margin:0 auto;border-radius:6px}.pilean-motion-stage:focus{outline:3px solid var(--pilean-focus);outline-offset:4px}.pilean-motion svg.pilean-motion-live{display:block;max-width:100%;height:auto;margin:0 auto}.pilean-motion-sized svg.pilean-motion-live{width:100%}@media not all and (max-width: 560px){.pilean-motion svg.pilean-motion-narrow{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}@media (max-width: 560px){.pilean-motion-has-narrow svg.pilean-motion-wide{visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}}.pilean-motion-still{position:absolute;inset:0;opacity:0;pointer-events:none}.pilean-motion-still img{position:absolute;inset:0;display:block;width:100%;height:100%}@media (hover: hover){.pilean-motion-stage:hover svg.pilean-motion-live{opacity:0}.pilean-motion-stage:hover .pilean-motion-still{opacity:1}}.pilean-motion-stage:focus svg.pilean-motion-live{opacity:0}.pilean-motion-stage:focus .pilean-motion-still{opacity:1}.pilean-motion-keys{list-style:none;padding:0;position:absolute;width:1px;height:1px;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.pilean-motion-key{margin:0;min-width:0;max-width:100%;text-align:center}.pilean-motion-key-pic{display:none}.pilean-motion-key-pic img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:4px}.pilean-motion-key-caption{margin:0.2rem 0 0;font-size:0.85em;overflow-wrap:anywhere}.pilean-motion-note{display:block;font-size:0.85em;color:var(--pilean-muted, inherit)}.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-w,14rem)}@media (max-width: 560px){.pilean-motion-keys,.pilean-page-motion-keys{--pilean-still-col:var(--pilean-still-n,var(--pilean-still-w,14rem))}}html[data-motion="reduce"] .pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}html[data-motion="reduce"] .pilean-motion-bare svg.pilean-motion-live {opacity:0}html[data-motion="reduce"] .pilean-motion-bare .pilean-motion-still {opacity:1}html[data-motion="reduce"] .pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}html[data-motion="reduce"] .pilean-motion-key-pic {display:block}html[data-motion="reduce"] .pilean-motion-hint {display:none}@media (prefers-reduced-motion: reduce){.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}@media print{.pilean-motion:not(.pilean-motion-bare) .pilean-motion-stage {visibility:hidden;position:absolute;top:0;left:0;pointer-events:none}.pilean-motion-bare svg.pilean-motion-live {opacity:0}.pilean-motion-bare .pilean-motion-still {opacity:1}.pilean-motion-keys {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--pilean-still-col),100%),1fr));gap:0.75rem;justify-items:center;align-items:start}.pilean-motion-key-pic {display:block}.pilean-motion-hint {display:none}}</style><script>document.addEventListener('DOMContentLoaded', () => {
   const m = document.querySelector('meta[name="ideil-source-url"]');
   if (!m || document.documentElement.hasAttribute('data-lean-links')) return;
@@ -2340,7 +2340,7 @@ window.onload = async () => {
     for (const a of document.querySelectorAll('a[href="' + u + '"]'))
       a.setAttribute('href', p);
 });
-</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference"/></label><span class="number">3.</span> <span class><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="current numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-layer-lang" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-layer-lang" checked="checked"/></label><span class="number">3.2.</span> <span class><a href="API-Reference/Lang/#api-layer-lang">Lang</a></span></div><table><tr class="numbered"><td class="num">3.2.1.</td><td><a href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable">Lang.AbbrevTable</a></td></tr><tr class="current numbered"><td class="num">3.2.2.</td><td><a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars">Lang.Chars</a></td></tr><tr class="numbered"><td class="num">3.2.3.</td><td><a href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex">Lang.JsonLex</a></td></tr><tr class="numbered"><td class="num">3.2.4.</td><td><a href="API-Reference/Lang/Ideil___Lang___Lang/#api-Ideil___Lang___Lang">Lang.Lang</a></td></tr><tr class="numbered"><td class="num">3.2.5.</td><td><a href="API-Reference/Lang/Ideil___Lang___LeanDecl/#api-Ideil___Lang___LeanDecl">Lang.LeanDecl</a></td></tr><tr class="numbered"><td class="num">3.2.6.</td><td><a href="API-Reference/Lang/Ideil___Lang___Lex/#api-Ideil___Lang___Lex">Lang.Lex</a></td></tr><tr class="numbered"><td class="num">3.2.7.</td><td><a href="API-Reference/Lang/Ideil___Lang___MarkdownLex/#api-Ideil___Lang___MarkdownLex">Lang.MarkdownLex</a></td></tr><tr class="numbered"><td class="num">3.2.8.</td><td><a href="API-Reference/Lang/Ideil___Lang___MathScan/#api-Ideil___Lang___MathScan">Lang.MathScan</a></td></tr><tr class="numbered"><td class="num">3.2.9.</td><td><a href="API-Reference/Lang/Ideil___Lang___PythonLex/#api-Ideil___Lang___PythonLex">Lang.PythonLex</a></td></tr><tr class="numbered"><td class="num">3.2.10.</td><td><a href="API-Reference/Lang/Ideil___Lang___Scan/#api-Ideil___Lang___Scan">Lang.Scan</a></td></tr><tr class="numbered"><td class="num">3.2.11.</td><td><a href="API-Reference/Lang/Ideil___Lang___ScanUtil/#api-Ideil___Lang___ScanUtil">Lang.ScanUtil</a></td></tr><tr class="numbered"><td class="num">3.2.12.</td><td><a href="API-Reference/Lang/Ideil___Lang___ShellLex/#api-Ideil___Lang___ShellLex">Lang.ShellLex</a></td></tr><tr class="numbered"><td class="num">3.2.13.</td><td><a href="API-Reference/Lang/Ideil___Lang___TexUnicode/#api-Ideil___Lang___TexUnicode">Lang.TexUnicode</a></td></tr><tr class="numbered"><td class="num">3.2.14.</td><td><a href="API-Reference/Lang/Ideil___Lang___TomlLex/#api-Ideil___Lang___TomlLex">Lang.TomlLex</a></td></tr><tr class="numbered"><td class="num">3.2.15.</td><td><a href="API-Reference/Lang/Ideil___Lang___YamlLex/#api-Ideil___Lang___YamlLex">Lang.YamlLex</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-Ideil___Lang___Chars" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-Ideil___Lang___Chars" checked="checked"/></label><span class="number">3.2.2.</span> <span class="current"><a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars">Lang.Chars</a></span></div><ol><li><span class="header head-1"><span class="level-num">1.</span> <a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars-defs">Definitions</a></span></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___at___"><code>at?</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___isWs"><code>isWs</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___chars"><code>chars</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___strOf"><code>strOf</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___skipWs"><code>skipWs</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___matchAt"><code>matchAt</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___insertAfter"><code>insertAfter</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___deleteAt"><code>deleteAt</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/a1acf3412d23e4aae22562d615bf585167025f3f">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable" rel="prev" title="3.2.1. Ideil.Lang.AbbrevTable"><span class="arrow">←</span><span class="where">3.2.1. Ideil.Lang.AbbrevTable</span></a><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex" rel="next" title="3.2.3. Ideil.Lang.JsonLex"><span class="where">3.2.3. Ideil.Lang.JsonLex</span><span class="arrow">→</span></a></nav><section><h1 id="api-Ideil___Lang___Chars">3.2.2. Ideil.Lang.Chars<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Lang.Chars" title="Permalink">🔗</a></span></h1><p><strong>Layer:</strong> <a href="API-Reference/Lang/#api-layer-lang">Lang</a> · <strong>Architecture:</strong> <a href="Architecture/Languages-and-Lexers/#arch-lang">Languages and Lexers</a></p><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Lang/Chars.lean:1:1" title="Open the source in IDEiL (read-only)">Ideil/Lang/Chars.lean:1</a><span class="ideil-src-text" data-path="Ideil/Lang/Chars.lean" data-line="1">Ideil/Lang/Chars.lean:1</span></div><p><strong>Character-array helpers for the line scanners</strong></p><p>This module holds the helpers that the Lean lexer (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Lex.lean</span></code>) and the other scanners
+</script><meta name="ideil-source-url" content="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7"/></head><body><header><div class="header-logo-wrapper"><a href id="logo"><img src="-verso-data/ideil-logo.png"/></a></div><div class="header-title-wrapper"><a href class="header-title"><h1>IDEiL</h1></a></div></header><label for="toggle-toc" id="toggle-toc-click"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></label><div class="with-toc"><div class="toc-backdrop" onclick="document.getElementById('toggle-toc-click')?.click()"></div><nav id="toc"><input type="checkbox" id="toggle-toc"/><div class="first"><a href class="toc-title"><h1>IDEiL</h1></a><div class="split-tocs"><div class="split-toc book"><div class="title"><label for="--verso-manual-toc-----bookRoot" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-----bookRoot"/></label><span class>Table of Contents</span></div><table><tr class="numbered"><td class="num">1.</td><td><a href="User-Guide/#user-guide">User Guide</a></td></tr><tr class="numbered"><td class="num">2.</td><td><a href="Architecture/#architecture">Architecture</a></td></tr><tr class="current numbered"><td class="num">3.</td><td><a href="API-Reference/#api-reference">API Reference</a></td></tr><tr class="numbered"><td class="num">4.</td><td><a href="Proved-Properties/#proved-properties">Proved Properties</a></td></tr><tr class="numbered"><td class="num">5.</td><td><a href="Proved-Properties-in-Pictures/#proved-pictures">Proved Properties in Pictures</a></td></tr><tr class="numbered"><td class="num">6.</td><td><a href="Non-Lean-Surface/#non-lean-surface">Non-Lean Surface</a></td></tr><tr class="unnumbered"><td class="num"></td><td><a href="Figures/#The-IDEiL-Manual--Figures">Figures</a></td></tr><tr class="numbered"><td class="num">7.</td><td><a href="This-Build/#this-build">This Build</a></td></tr><tr class="numbered"><td class="num">8.</td><td><a href="Licences/#licences">Licenses</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-reference" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-reference"/></label><span class="number">3.</span> <span class><a href="API-Reference/#api-reference">API Reference</a></span></div><table><tr class="numbered"><td class="num">3.1.</td><td><a href="API-Reference/Core/#api-layer-core">Core</a></td></tr><tr class="current numbered"><td class="num">3.2.</td><td><a href="API-Reference/Lang/#api-layer-lang">Lang</a></td></tr><tr class="numbered"><td class="num">3.3.</td><td><a href="API-Reference/Term/#api-layer-term">Term</a></td></tr><tr class="numbered"><td class="num">3.4.</td><td><a href="API-Reference/Edit/#api-layer-edit">Edit</a></td></tr><tr class="numbered"><td class="num">3.5.</td><td><a href="API-Reference/The-UI-Core/#api-layer-ui">UI</a></td></tr><tr class="numbered"><td class="num">3.6.</td><td><a href="API-Reference/Runtime/#api-layer-rt">Rt</a></td></tr><tr class="numbered"><td class="num">3.7.</td><td><a href="API-Reference/Kernel/#api-layer-kernel">Kernel</a></td></tr><tr class="numbered"><td class="num">3.8.</td><td><a href="API-Reference/Engine/#api-layer-engine">Engine</a></td></tr><tr class="numbered"><td class="num">3.9.</td><td><a href="API-Reference/Project/#api-layer-project">Project</a></td></tr><tr class="numbered"><td class="num">3.10.</td><td><a href="API-Reference/Shell/#api-layer-shell">Shell</a></td></tr><tr class="numbered"><td class="num">3.11.</td><td><a href="API-Reference/Gui/#api-layer-gui">Gui</a></td></tr><tr class="numbered"><td class="num">3.12.</td><td><a href="API-Reference/Programs-and-Umbrella-Modules/#api-layer-app">App</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-layer-lang" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-layer-lang" checked="checked"/></label><span class="number">3.2.</span> <span class><a href="API-Reference/Lang/#api-layer-lang">Lang</a></span></div><table><tr class="numbered"><td class="num">3.2.1.</td><td><a href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable">Lang.AbbrevTable</a></td></tr><tr class="current numbered"><td class="num">3.2.2.</td><td><a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars">Lang.Chars</a></td></tr><tr class="numbered"><td class="num">3.2.3.</td><td><a href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex">Lang.JsonLex</a></td></tr><tr class="numbered"><td class="num">3.2.4.</td><td><a href="API-Reference/Lang/Ideil___Lang___Lang/#api-Ideil___Lang___Lang">Lang.Lang</a></td></tr><tr class="numbered"><td class="num">3.2.5.</td><td><a href="API-Reference/Lang/Ideil___Lang___LeanDecl/#api-Ideil___Lang___LeanDecl">Lang.LeanDecl</a></td></tr><tr class="numbered"><td class="num">3.2.6.</td><td><a href="API-Reference/Lang/Ideil___Lang___Lex/#api-Ideil___Lang___Lex">Lang.Lex</a></td></tr><tr class="numbered"><td class="num">3.2.7.</td><td><a href="API-Reference/Lang/Ideil___Lang___MarkdownLex/#api-Ideil___Lang___MarkdownLex">Lang.MarkdownLex</a></td></tr><tr class="numbered"><td class="num">3.2.8.</td><td><a href="API-Reference/Lang/Ideil___Lang___MathScan/#api-Ideil___Lang___MathScan">Lang.MathScan</a></td></tr><tr class="numbered"><td class="num">3.2.9.</td><td><a href="API-Reference/Lang/Ideil___Lang___PythonLex/#api-Ideil___Lang___PythonLex">Lang.PythonLex</a></td></tr><tr class="numbered"><td class="num">3.2.10.</td><td><a href="API-Reference/Lang/Ideil___Lang___Scan/#api-Ideil___Lang___Scan">Lang.Scan</a></td></tr><tr class="numbered"><td class="num">3.2.11.</td><td><a href="API-Reference/Lang/Ideil___Lang___ScanUtil/#api-Ideil___Lang___ScanUtil">Lang.ScanUtil</a></td></tr><tr class="numbered"><td class="num">3.2.12.</td><td><a href="API-Reference/Lang/Ideil___Lang___ShellLex/#api-Ideil___Lang___ShellLex">Lang.ShellLex</a></td></tr><tr class="numbered"><td class="num">3.2.13.</td><td><a href="API-Reference/Lang/Ideil___Lang___TexUnicode/#api-Ideil___Lang___TexUnicode">Lang.TexUnicode</a></td></tr><tr class="numbered"><td class="num">3.2.14.</td><td><a href="API-Reference/Lang/Ideil___Lang___TomlLex/#api-Ideil___Lang___TomlLex">Lang.TomlLex</a></td></tr><tr class="numbered"><td class="num">3.2.15.</td><td><a href="API-Reference/Lang/Ideil___Lang___YamlLex/#api-Ideil___Lang___YamlLex">Lang.YamlLex</a></td></tr></table></div><div class="split-toc"><div class="title"><label for="--verso-manual-toc-api-Ideil___Lang___Chars" class="toggle-split-toc"><input type="checkbox" class="toggle-split-toc" id="--verso-manual-toc-api-Ideil___Lang___Chars" checked="checked"/></label><span class="number">3.2.2.</span> <span class="current"><a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars">Lang.Chars</a></span></div><ol><li><span class="header head-1"><span class="level-num">1.</span> <a href="API-Reference/Lang/Ideil___Lang___Chars/#api-Ideil___Lang___Chars-defs">Definitions</a></span></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___at___"><code>at?</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___isWs"><code>isWs</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___chars"><code>chars</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___strOf"><code>strOf</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___skipWs"><code>skipWs</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___matchAt"><code>matchAt</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___insertAfter"><code>insertAfter</code></a></li><li><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___deleteAt"><code>deleteAt</code></a></li></ol></div></div></div><div class="last"><ul id="meta-links"><li><a href="https://github.com/eric-vergo/IDEIL/blob/f7f08cdcd53bc65c5eba1395b396fa4e4e6a9ef7">Source Code</a></li></ul><div class="theme-toggle" role="radiogroup" aria-label="Color theme" data-verso-theme-toggle hidden="hidden"><button type="button" role="radio" aria-checked="false" data-theme-choice="light" title="Light theme">☀ Light</button><button type="button" role="radio" aria-checked="false" data-theme-choice="dark" title="Dark theme">☾ Dark</button><button type="button" role="radio" aria-checked="false" data-theme-choice="auto" title="Follow the system's color scheme">Auto</button></div></div></nav><div class="toc-resize-handle"></div><main><div class="content-wrapper"><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable" rel="prev" title="3.2.1. Ideil.Lang.AbbrevTable"><span class="arrow">←</span><span class="where">3.2.1. Ideil.Lang.AbbrevTable</span></a><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex" rel="next" title="3.2.3. Ideil.Lang.JsonLex"><span class="where">3.2.3. Ideil.Lang.JsonLex</span><span class="arrow">→</span></a></nav><section><h1 id="api-Ideil___Lang___Chars">3.2.2. Ideil.Lang.Chars<span class="permalink-widget inline"><a href="find/?domain=Verso.Genre.Manual.section&amp;name=api-Ideil.Lang.Chars" title="Permalink">🔗</a></span></h1><p><strong>Layer:</strong> <a href="API-Reference/Lang/#api-layer-lang">Lang</a> · <strong>Architecture:</strong> <a href="Architecture/Languages-and-Lexers/#arch-lang">Languages and Lexers</a></p><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Lang/Chars.lean:1:1" title="Open the source in IDEiL (read-only)">Ideil/Lang/Chars.lean:1</a><span class="ideil-src-text" data-path="Ideil/Lang/Chars.lean" data-line="1">Ideil/Lang/Chars.lean:1</span></div><p><strong>Character-array helpers for the line scanners</strong></p><p>This module holds the helpers that the Lean lexer (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Lex.lean</span></code>) and the other scanners
 (<code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>ScanUtil.lean</span></code>, which exports them again) both use. This module imports nothing. Thus, <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Lex</span></code> can
 use it, although <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>ScanUtil</span></code> imports <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>Lex</span></code>. Each scanner takes its line as an <code class="hl lean inline" data-lean-context="docstring-examples"><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="const token" data-binding="const-Char" data-verso-hover="2203">Char</span></code>, and the
 columns are codepoints.</p><p><code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>insertAfter</span></code> and <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>deleteAt</span></code> are the line splices of the caches of start states for each line in the
@@ -2358,4 +2358,4 @@ line starts with.</p><section><h2 id="api-Ideil___Lang___Chars-defs">3.2.2.1. D
 is the state that line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="unknown token" data-binding>i</span></code> starts in. The new entries are <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.1357" data-verso-hover="2388">fill</span></code>.</p></div></div><div class="ideil-src">source <a class="ideil-src-app" href="ideil:source/Ideil/Lang/Chars.lean:64:1" title="Open the source in IDEiL (read-only)">Ideil/Lang/Chars.lean:64</a><span class="ideil-src-text" data-path="Ideil/Lang/Chars.lean" data-line="64">Ideil/Lang/Chars.lean:64</span></div><div class="namedocs" id="Ideil___Lang___Chars___deleteAt"><span class="permalink-widget block"><a href="find/?domain=Verso.Genre.Manual.doc&amp;name=Ideil.Lang.Chars.deleteAt" title="Permalink">🔗</a></span><span class="label">def</span><pre class="signature hl lean block"><div class="wide-only"><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___deleteAt" title="Documentation for Ideil.Lang.Chars.deleteAt"><span class="const token" data-binding="const-Ideil.Lang.Chars.deleteAt" data-verso-hover="2619">Ideil.Lang.Chars.deleteAt</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>{</span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span><span class="unknown token" data-binding>}</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.11303" data-verso-hover="2618">starts</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.11304" data-verso-hover="63">ln</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11305" data-verso-hover="63">k</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
   </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span></div><div class="narrow-only"><a href="API-Reference/Lang/Ideil___Lang___Chars/#Ideil___Lang___Chars___deleteAt" title="Documentation for Ideil.Lang.Chars.deleteAt"><span class="const token" data-binding="const-Ideil.Lang.Chars.deleteAt" data-verso-hover="2619">Ideil.Lang.Chars.deleteAt</span></a><span class="inter-text"> </span><span class="unknown token" data-binding>{</span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="sort token" data-binding="sort-4270320377459421588" data-verso-hover="2171">Type</span><span class="unknown token" data-binding>}</span><span class="inter-text">
   </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.11303" data-verso-hover="2618">starts</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>(</span><span class="var token" data-binding="var-_uniq.11304" data-verso-hover="63">ln</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11305" data-verso-hover="63">k</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text"> </span><span class="const token" data-binding="const-Nat" data-verso-hover="740">Nat</span><span class="unknown token" data-binding>)</span><span class="inter-text"> </span><span class="unknown token" data-binding>:</span><span class="inter-text">
-  </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span></div></pre><div class="text"><p>A cache with one entry for each line, after <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.11301" data-verso-hover="63">k</span></code> lines were deleted from line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.11300" data-verso-hover="63">ln</span></code>.</p></div></div></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit a1acf3412d23, source 9db1ed67dbad, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable" rel="prev" title="3.2.1. Ideil.Lang.AbbrevTable"><span class="arrow">←</span><span class="where">3.2.1. Ideil.Lang.AbbrevTable</span></a><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex" rel="next" title="3.2.3. Ideil.Lang.JsonLex"><span class="where">3.2.3. Ideil.Lang.JsonLex</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
+  </span><span class="const token" data-binding="const-Array" data-verso-hover="325">Array</span><span class="inter-text"> </span><span class="var token" data-binding="var-_uniq.11302" data-verso-hover="2386">α</span></div></pre><div class="text"><p>A cache with one entry for each line, after <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.11301" data-verso-hover="63">k</span></code> lines were deleted from line <code class="hl lean inline" data-lean-context="docstring-examples"><span class="var token" data-binding="var-_uniq.11300" data-verso-hover="63">ln</span></code>.</p></div></div></section></section><footer class="ideil-build">IDEiL <span class="ideil-identity"><!--ideil-identity-->0.0.1 (commit f7f08cdcd53b, source 471248d34174, Lean 4.36.0, 2026-12-02)<!--/ideil-identity--></span> · <a href="This-Build/">This build</a> · <a href="https://github.com/eric-vergo/IDEIL">Source</a> · <a href="https://github.com/eric-vergo/IDEIL/issues">Issues</a></footer><nav class="prev-next-buttons"><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___AbbrevTable/#api-Ideil___Lang___AbbrevTable" rel="prev" title="3.2.1. Ideil.Lang.AbbrevTable"><span class="arrow">←</span><span class="where">3.2.1. Ideil.Lang.AbbrevTable</span></a><a class="local-button active" href="API-Reference/Lang/Ideil___Lang___JsonLex/#api-Ideil___Lang___JsonLex" rel="next" title="3.2.3. Ideil.Lang.JsonLex"><span class="where">3.2.3. Ideil.Lang.JsonLex</span><span class="arrow">→</span></a></nav></div></main></div></body></html>
