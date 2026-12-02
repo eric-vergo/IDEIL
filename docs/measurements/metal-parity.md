@@ -25,8 +25,11 @@ The design is in [`docs/design/native-view.md`](../design/native-view.md).
 | M6 declarations, key work p95 (start, middle, end) | 8.38, 6.75, 6.74 ms | 8.9, 6.82, 6.88 ms |
 | M9 idle CPU inside an idle step (no script) | 0.4 % (0.4 %) | 0.6 % (0.8 %) |
 
-The M1 live-frame rate is bounded by the display's refresh in both (one refresh apart 100 %); the
-raylib figure of 177/s at c5 counts frames that GL presented faster than the display shows them.
+The M1 live-frame rate in this table depends on the resize hook (`anim` in `c/ideil_gui_inject3.m`),
+which waited the step's 8 ms after each live frame: an event the OpenGL window's run loop took ended
+that wait early, the Metal window's run loop took none, so the Metal steps were a live frame plus
+8 ms apart. With the steps on a grid of absolute times both give one live frame per step, 125.4 to
+126.0 a second, and Metal's live frame is the shorter (`docs/design/live-resize.md`, "Measurements").
 The declarations row at the start misses its 8 ms bound on both executables alike (a row of the
 lowering, not of the backend). Under the GUI lock, with the window visible and in front:
 `IDEIL_GUI_EXE=metal bash tests/gui/idle_cpu.sh` 30 ms of CPU in 10 s, editor and web tab (0 %).
