@@ -101,8 +101,9 @@ def fontSymbols : Array String := #[
   "LoadFont", "LoadFontEx", "LoadFontFromImage", "LoadFontFromMemory", "LoadFontData",
   "GenImageFontAtlas", "UnloadFont", "UnloadFontData", "GetFontDefault", "IsFontValid",
   "ExportFontAsCode", "DrawFPS", "DrawText", "DrawTextEx", "DrawTextPro", "DrawTextCodepoint",
-  "DrawTextCodepoints", "SetTextLineSpacing", "MeasureText", "MeasureTextEx", "GetGlyphIndex",
-  "GetGlyphInfo", "GetGlyphAtlasRec"]
+  "DrawTextCodepoints", "SetTextLineSpacing", "MeasureText", "MeasureTextEx",
+  "MeasureTextCodepoints", "GetGlyphIndex", "GetGlyphInfo", "GetGlyphAtlasRec", "ImageText",
+  "ImageTextEx", "ImageDrawText", "ImageDrawTextEx", "ImageDrawTextPro"]
 
 /-- The class of an imported symbol that needs a reason (`start`, `lookup`, `read`, `list`), by
 its name without the leading underscore; a message's class by its selector. -/

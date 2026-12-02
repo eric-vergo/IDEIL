@@ -288,15 +288,17 @@ int planted_image(const char *p) { return LoadImage(p).width; }
 /-- What the report on the image plant must hold. -/
 def imageExpected : List String := ["ideil_gui_image.o imports _LoadImage (read)"]
 
-/-- A second text renderer in the text atlas's object: raylib's TrueType loader and glyph drawing,
-chosen by a variable. -/
+/-- A second text renderer in the text atlas's object: raylib's TrueType loader, its glyph drawing
+and its text drawn into an image, chosen by variables. -/
 def font : String := r#"
 #include <stdlib.h>
 void *LoadFontData(const unsigned char *d, int sz, int px, int *cps, int n, int type, int *count);
 void DrawTextCodepoint(void);
+void ImageDrawTextEx(void);
 int planted_font(const unsigned char *d, int sz) {
   int n = 0; void *g = LoadFontData(d, sz, 16, 0, 0, 0, &n);
   if (getenv("IDEIL_TEXT_RENDERER")) DrawTextCodepoint();
+  if (getenv("IDEIL_TEXT_IMAGE")) ImageDrawTextEx();
   return g != 0;
 }
 "#
@@ -304,6 +306,7 @@ int planted_font(const unsigned char *d, int sz) {
 /-- What the report on the font plant must hold. -/
 def fontExpected : List String := [
   "ideil_gui_uitext.o imports _LoadFontData, one of raylib's font",
-  "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font"]
+  "ideil_gui_uitext.o imports _DrawTextCodepoint, one of raylib's font",
+  "ideil_gui_uitext.o imports _ImageDrawTextEx, one of raylib's font"]
 
 end LeanTests.Reach.Plants
