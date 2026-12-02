@@ -2297,6 +2297,7 @@ ideil_native_view.o	D	_ideil_native_set_resized
 ideil_native_view.o	D	_ideil_native_view_new
 ideil_native_window.o	U	_NSApp
 ideil_native_window.o	U	_NSDefaultRunLoopMode
+ideil_native_window.o	U	_NSZeroSize
 ideil_native_window.o	U	_OBJC_CLASS_$_NSApplication
 ideil_native_window.o	U	_OBJC_CLASS_$_NSDate
 ideil_native_window.o	U	_OBJC_CLASS_$_NSObject
