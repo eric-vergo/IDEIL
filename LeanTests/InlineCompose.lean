@@ -199,6 +199,12 @@ def replace (check : Check) : IO Unit := do
   let (b3, _) := Composition.beforeMemo s1 l m2
   check "compose: the memo of the text before the caret gives what before gives"
     (b1 == "édef a := 1" && b2 == b1 && m2.isSome && b3 == "é") s!"{b1} {b2} {b3}"
+  -- the line changes under a caret at the same place (Home, then `z`): the memo is not used
+  let (_, m4) := Composition.beforeMemo s1 l none
+  let s4 := #[Event.key .home {}, .key (.char 'z') {}].foldl (fun s e => (s.update e).1) s1
+  let (b4, _) := Composition.beforeMemo s4 l m4
+  check "compose: the memo of the text before the caret follows a change of its line"
+    (s4.buf.cur.col == s1.buf.cur.col && b4 == "z") s!"{b4}"
   check "compose: no text before the caret where the editor does not have it"
     (Composition.before { s2 with focus := .sidebar } l == "") ""
   -- the terminal panel: the candidate window at its cursor, on the panel's rows
