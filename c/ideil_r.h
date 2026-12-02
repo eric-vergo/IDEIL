@@ -18,6 +18,15 @@
  *   to whole units toward zero. `ideil_r_clip_reset` drops them all.
  * C: raylib is a C API taking structs by value; the Objective-C files include this header too (it
  * names no raylib type). */
+/* Order, the rules every caller keeps (IdeilGui.Prim states them for a frame's primitives):
+ * - The clip stack is one for all targets, and a change of target neither saves nor clears it: it is
+ *   empty at each `ideil_r_target` and `ideil_r_frame_begin` (every push popped before).
+ * - Targets do not nest: from a target, the next target is the window (`ideil_r_target(NULL, 1)`).
+ * - Between `ideil_r_sdf` and `ideil_r_sdf_end`: rectangles, quads, lines, boxes and clips only; never
+ *   a change of target, a readback or a present.
+ * - `ideil_r_present` does not flush: it shows what `ideil_r_flush` sent before it.
+ * - `ideil_r_target_new` fails as a handle to a target that draws nowhere (NULL only when memory runs
+ *   out). */
 #ifndef IDEIL_R_H
 #define IDEIL_R_H
 #ifdef __APPLE__

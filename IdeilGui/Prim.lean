@@ -63,7 +63,15 @@ def Box.ofFloats (x y w h : Float32) : Box := ⟨x.toBits, y.toBits, w.toBits, h
 def texCanvas : UInt32 := 1
 
 /-- One drawing primitive. A field named as a coordinate, a size or a scale holds the bits of a
-32-bit float. A color is `0xRRGGBBAA`. `kp` is device pixels per unit. -/
+32-bit float. A color is `0xRRGGBBAA`. `kp` is device pixels per unit.
+
+A list of primitives that the GUI sends obeys the rules of order of `c/ideil_r.h`:
+
+* it pops each clip that it pushes (`balanced`), because the clip stack is one for all targets
+  and must be empty at each change of target;
+* it changes no target (targets do not nest, and the C side owns them);
+* it closes each run of `sdf` boxes with `sdfEnd`, and holds no readback or present in the run;
+* it does not present: the C side flushes the list, then presents. -/
 inductive Prim where
   /-- `ideil_r_rect`: the box filled. -/
   | rect (r : Box) (rgba : UInt32)
