@@ -276,8 +276,9 @@ program opens the native view ({ref "arch-gui-native-view"}[The Native View]) as
 in a background instance (`IDEIL_GUI_BACKGROUND=1`, the same mode as the scripted GUI runs): it
 is transparent, it is on no screen, and the app is never active. It does not need the GUI lock.
 The program posts real `NSEvent`s into the event queue of its own process (the `inject` call of
-the test program, {file}`c/ideil_native_inject.m`). AppKit sends them to the view as it sends the events of the
-window server. The program then reads the words that the view packed. It checks these items:
+the test program, {file}`c/ideil_native_inject.m`). AppKit sends them to the view as it sends the
+events of the window server. The program then reads the words that the view packed. It checks
+these items:
 
 * a press of each key of the map gives the GLFW code of that key, and the modifiers give their bits;
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
@@ -299,7 +300,8 @@ tag := "arch-gui-testing-metal"
 
 The GUI suites run on `ideil-gui` by default. With `IDEIL_GUI_EXE=metal`, the drivers
 ({file}`scripts/gui-drive.sh`, {file}`scripts/gui-regress.sh`, {file}`scripts/gui-smoke.sh`,
-{file}`tests/gui/golden.sh`, {file}`tests/gui/app-flows.sh`, {file}`tests/gui/idle_cpu.sh`) build and run
+{file}`tests/gui/golden.sh`, {file}`tests/gui/app-flows.sh`,
+{file}`tests/gui/idle_cpu.sh`) build and run
 `ideil-gui-metal` ({file}`scripts/env.sh` sets `IDEIL_GUI_TARGET`). The gate passes the variable
 to its commands with `--exe metal`. {file}`scripts/parity.sh` and {file}`tests/gui/flicker_check.sh`
 take the binary as an argument. The goldens use the usual tolerance on both executables.

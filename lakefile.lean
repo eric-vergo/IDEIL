@@ -521,7 +521,8 @@ target ideil_r_raylib_a pkg : System.FilePath := do
     ← ideil_r_raylib_sdf_o.fetch, ← ideil_r_raylib_surf_o.fetch, ← ideil_r_raylib_png_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_r_raylib.a") os
 
--- The drawing interface `c/ideil_r.h` over Metal (`docs/design/native-view.md`, "The Metal backend"):
+-- The drawing interface `c/ideil_r.h` over Metal (`docs/design/native-view.md`, "The Metal
+-- backend"):
 -- the calls recorded as vertices and passes in C, encoded into one command buffer at each flush.
 c_objects leanInc
   -- the clip stack, the passes, the frame's vertex array
@@ -545,7 +546,8 @@ c_objects objcLean
 Metal, with the raylib backend's PNG files (`c/ideil_r_raylib_png.c`, raylib's image functions on
 the CPU), so a shot is the same file whichever backend draws. -/
 target ideil_r_metal_a pkg : System.FilePath := do
-  let os := #[← ideil_r_metal_rec_o.fetch, ← ideil_r_metal_prim_o.fetch, ← ideil_r_metal_msl_o.fetch,
+  let os := #[← ideil_r_metal_rec_o.fetch, ← ideil_r_metal_prim_o.fetch,
+    ← ideil_r_metal_msl_o.fetch,
     ← ideil_r_metal_o.fetch, ← ideil_r_metal_enc_o.fetch, ← ideil_r_metal_read_o.fetch,
     ← ideil_r_metal_tex_o.fetch, ← ideil_r_raylib_png_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_r_metal.a") os
@@ -796,10 +798,10 @@ def metalLinkArgs : IO (Array String) :=
   return (← nativeLinkArgs) ++ #["-framework", "Metal"]
 
 /-- The macOS GUI on the native view and Metal, the test build (`IdeilGui/MetalMain.lean`): the
-Lean code and the test hooks of `ideil-gui`, and the window, input and drawing of `c/ideil_gui_nwin.m`,
-`c/ideil_gui_ninput.m`, the native view (`ideil_native_a`) and the Metal backend (`ideil_r_metal_a`)
-in place of raylib's and GLFW's. The suites run it with `IDEIL_GUI_EXE=metal`. It is not a default
-target, because it must have macOS. -/
+Lean code and the test hooks of `ideil-gui`, and the window, input and drawing of
+`c/ideil_gui_nwin.m`, `c/ideil_gui_ninput.m`, the native view (`ideil_native_a`) and the Metal
+backend (`ideil_r_metal_a`) in place of raylib's and GLFW's. The suites run it with
+`IDEIL_GUI_EXE=metal`. It is not a default target, because it must have macOS. -/
 lean_exe «ideil-gui-metal» where
   root := `IdeilGui.MetalMain
   supportInterpreter := true

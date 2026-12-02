@@ -199,7 +199,8 @@ The C and Objective-C files of the GUI draw through one header, {file}`c/ideil_r
 backend calls the drawing functions. There are two backends, each linked as one archive:
 
 * raylib and rlgl: {file}`c/ideil_r_raylib.c`, {file}`c/ideil_r_raylib_tex.c`,
-  {file}`c/ideil_r_raylib_sdf.c` and {file}`c/ideil_r_raylib_surf.c`, in `ideil-gui` and the product.
+  {file}`c/ideil_r_raylib_sdf.c` and {file}`c/ideil_r_raylib_surf.c`, in `ideil-gui` and the
+  product.
 * Metal: {file}`c/ideil_r_metal.m`, {file}`c/ideil_r_metal_enc.m`, {file}`c/ideil_r_metal_read.m`,
   {file}`c/ideil_r_metal_tex.m`, {file}`c/ideil_r_metal_rec.c`, {file}`c/ideil_r_metal_prim.c` and
   {file}`c/ideil_r_metal_msl.c`, in `ideil-gui-metal`.
