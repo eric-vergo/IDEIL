@@ -18,7 +18,8 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 1. keys: a press of every key of the map gives its key number (GLFW's numbering); the modifiers
    give bits 24 to 27; a repeat gives a word only for a key that repeats; a modifier key gives a
    press when it goes down, also the right one while the left is held, and again after the focus
-   went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model states;
+   went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
+   states;
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
