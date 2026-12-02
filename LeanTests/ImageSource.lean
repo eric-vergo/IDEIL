@@ -65,6 +65,82 @@ def svgWith (attrs : String) : ByteArray :=
 /-- The namespace declaration of the source element. -/
 def ns : String := s!"xmlns:pilean=\"{ImageSource.svgNamespace}\""
 
+/-- The checks of PILean's manifest format with motions (`ImageManifest.currentFormat`). `entry` is
+the fixture's entry of the PNG at `rel`, whose bytes hash to `sha` and hold the record `src`. -/
+def formatWithMotions (check : Check) (entry rel sha : String) (src : ImageSource) : IO Unit := do
+  let ck (name : String) (ok : Bool) (detail : String := "") : IO Unit := check name ok detail
+  let fmt := ImageManifest.currentFormat
+  let doc (es : List String) : String :=
+    s!"\{\"format\":\"{fmt}\",\"files\":[{",".intercalate es}]}"
+  let verdict (es : List String) : ManifestVerdict :=
+    ImageSource.manifestVerdict (doc es).toUTF8 rel sha src
+  -- a file of the motion `Example.m` at `path`, its record `fields`
+  let stem := "Example/Figures/Example.m"
+  let file (path format fields : String) : String :=
+    ((entry.replace s!"\"path\":\"{rel}\"" s!"\"path\":\"{path}\"").replace
+      "\"format\":\"png\"" s!"\"format\":\"{format}\"").replace
+      "\"decl\":\"Example.divisorGraph\"" s!"\"decl\":\"Example.m\",{fields}"
+  let record := "\"kind\":\"motion\",\"keys\":2,\"cycle\":\"3/2\",\"captions\":2," ++
+    "\"checks\":\"warn\",\"errorsLeft\":1,\"narrow\":false"
+  let motion (fields : String) : List String :=
+    [file s!"{stem}-key-0.png" "png" fields, file s!"{stem}-key-0.svg" "svg" fields,
+      file s!"{stem}-key-1.png" "png" fields, file s!"{stem}-key-1.svg" "svg" fields,
+      file s!"{stem}.svg" "svg" fields]
+  let good := entry :: motion record
+  ck "manifest with motions: the format PILean writes is read (verified)"
+    ((doc good).startsWith "{\"format\":\"pilean-manifest-4\"" &&
+      ((ImageManifest.parse (doc good).toUTF8).toOption.map (·.size)) == some 6 &&
+      verdict good == .verified) (doc good)
+  ck "manifest with motions: the record of the motion is read with its entries"
+    (match ImageManifest.parse (doc good).toUTF8 with
+      | .ok es => (es.filter (·.motion.isSome)).size == 5 &&
+          (es.find? (·.path == rel)).map (·.motion.isNone) == some true &&
+          (es.findSome? (·.motion)).map (·.cycle) == some "3/2"
+      | .error _ => false)
+  let dark := "\"darkColours\":[[\"#ffffff\",\"#16181c\"]],\"version\":"
+  ck "manifest with motions: a linked figure with its theorems and dark colour pairs is read"
+    (verdict [(entry.replace "\"version\":" dark).replace "\"version\":"
+        "\"standing\":\"linked\",\"theorems\":[\"X\"],\"version\":"] == .differs &&
+      verdict [entry.replace "\"version\":" dark] == .verified)
+  -- refused as a whole: the verdict for the PNG, which is listed correctly, is `invalid`
+  let refused (name : String) (es : List String) : IO Unit :=
+    ck s!"manifest with motions: {name} is invalid" (verdict es == .invalid) (doc es)
+  refused "a key that is not one of the format"
+    [entry.replace "\"version\":" "\"note\":1,\"version\":"]
+  refused "a string of theorems"
+    [entry.replace "\"version\":" "\"standing\":\"linked\",\"theorems\":\"X\",\"version\":"]
+  refused "a kind other than motion" (entry :: motion (record.replace "\"motion\"" "\"film\""))
+  refused "a motion without its narrow key"
+    (entry :: motion (record.replace ",\"narrow\":false" ""))
+  refused "a narrow key that is null" (entry :: motion (record.replace "false" "null"))
+  refused "a cycle not in lowest terms" (entry :: motion (record.replace "3/2" "6/4"))
+  refused "a cycle with a denominator of one" (entry :: motion (record.replace "3/2" "3/1"))
+  refused "an error left at the check level fail"
+    (entry :: motion (record.replace "\"warn\"" "\"fail\""))
+  refused "a motion without a key" (entry :: motion (record.replace "\"keys\":2" "\"keys\":0"))
+  refused "the keys of a motion without its kind"
+    [entry.replace "\"version\":" "\"keys\":2,\"version\":"]
+  refused "stills that list every key" (entry :: motion (record ++ ",\"stills\":[0,1]"))
+  refused "a missing key still" (entry :: (motion record).drop 1)
+  refused "a key still the motion does not have"
+    (good ++ [file s!"{stem}-key-2.png" "png" record])
+  refused "a narrow motion without its narrow files"
+    (entry :: motion (record.replace "false" "true"))
+  refused "files of one declaration with two motions"
+    (entry :: (motion record).set 4 (file s!"{stem}.svg" "svg" (record.replace "3/2" "2")))
+  refused "a motion of a huge number of keys"
+    (entry :: motion (record.replace "\"keys\":2" "\"keys\":999999999999999"))
+  -- some keys stills: only those have files
+  let some3 := (record.replace "\"keys\":2" "\"keys\":3") ++ ",\"stills\":[0,1]"
+  ck "manifest with motions: stills that are some of the keys, each with its files"
+    (verdict (entry :: motion some3) == .verified)
+  -- the format before motions reads as before: other keys ignored, no motion
+  let three := (doc (entry :: motion record)).replace fmt "pilean-manifest-3"
+  ck "manifest with motions: the format before motions ignores their keys (verified)"
+    (ImageSource.manifestVerdict three.toUTF8 rel sha src == .verified &&
+      (ImageManifest.parse three.toUTF8).toOption.map (·.all (·.motion.isNone)) == some true)
+    three
+
 /-- The image tab checks. -/
 def run (check : Check) : IO Unit := do
   let ck (name : String) (ok : Bool) (detail : String := "") : IO Unit := check name ok detail
@@ -136,6 +212,7 @@ def run (check : Check) : IO Unit := do
       v3 (three "\"standing\":\"linked\",\"theorems\":[]") == .invalid &&
       v3 (three "\"standing\":\"linked\",\"theorems\":[\"A.b\",\"A.b\"]") == .invalid)
     ""
+  formatWithMotions check entry rel sha pngSrc
   ck "manifest: a path listed twice is invalid" (verdict (only [entry, entry]) rel sha == .invalid)
   ck "manifest: a repeated key is invalid"
     (verdict (only [entry.replace "{\"path\"" s!"\{\"sha256\":\"{sha}\",\"path\""]) rel sha
