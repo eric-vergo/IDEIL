@@ -66,7 +66,7 @@ void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mir
 float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t c, int draw, float kp);
 typedef struct { int cp, key, page, x, y, w, h, ox, oy; float adv; } IdeilGlyph;  /* an atlas entry */
-IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Texture2D ideil_gui_glyph_page(int page);
+IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); IdeilRTex *ideil_gui_glyph_page(int page);
 int ideil_gui_mono_draw(int cp, float x, float y, uint32_t c, int cells, int bold);  /* c/ideil_gui_monotext.c */
 void ideil_gui_mono_font(const char *path, int em);
 /* c/ideil_gui_scale.c: the 2x offscreen frame of IDEIL_GUI_SCALE=2 on a 1x display (a test hook).
@@ -78,5 +78,20 @@ void ideil_gui_target_unload(void);
 static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
   if (e && e[0] == '2' && !e[1]) return 2.0f;
   float k = GetWindowScaleDPI().x; return k > 0 ? k : 1.0f; }
+/* The next code point of the UTF-8 text `s` and its length in bytes (`*sz`); an ill-formed sequence gives
+ * '?' and 1, as raylib's GetCodepointNext does. */
+static inline int ideil_utf8_next(const char *s, int *sz) {
+  const unsigned char *p = (const unsigned char *)s; *sz = 1;
+  if ((p[0] & 0xf8) == 0xf0) {
+    if ((p[1] & 0xc0) != 0x80 || (p[2] & 0xc0) != 0x80 || (p[3] & 0xc0) != 0x80) return 0x3f;
+    *sz = 4; return (p[0] & 7) << 18 | (p[1] & 0x3f) << 12 | (p[2] & 0x3f) << 6 | (p[3] & 0x3f); }
+  if ((p[0] & 0xf0) == 0xe0) {
+    if ((p[1] & 0xc0) != 0x80 || (p[2] & 0xc0) != 0x80) return 0x3f;
+    *sz = 3; return (p[0] & 0xf) << 12 | (p[1] & 0x3f) << 6 | (p[2] & 0x3f); }
+  if ((p[0] & 0xe0) == 0xc0) {
+    if ((p[1] & 0xc0) != 0x80) return 0x3f;
+    *sz = 2; return (p[0] & 0x1f) << 6 | (p[1] & 0x3f); }
+  return p[0] & 0x80 ? 0x3f : p[0];
+}
 #endif
 #endif

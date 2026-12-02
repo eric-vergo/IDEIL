@@ -4,12 +4,12 @@
  * into 1024² white-with-alpha atlas pages (shelf packing; all dropped and refilled when full), drawn glyph by
  * glyph on whole device pixels with the same advances measurement uses (Lean's `UiMetrics` is exact). The
  * editor's cells (c/ideil_gui_monotext.c) and the icons (c/ideil_gui_icons.c) share the pages. Main thread
- * only. C: raylib textures pass by value. */
+ * only. The pages are textures of the drawing interface (c/ideil_r.h). C: the atlas is C memory shared with
+ * c/ideil_gui_ct.m's masks. */
 #ifdef __APPLE__
 #include <stdlib.h>
 #include <string.h>
 #include "ideil_gui.h"
-#include <rlgl.h>
 typedef struct { float adv, asc, desc; int w, h, ox, oy; unsigned char *mask; } IdeilCtGlyph;
 int ideil_ct_glyph(int cp, float pt, float k, int weight, int fid, IdeilCtGlyph *g);
 void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);
@@ -18,17 +18,16 @@ typedef IdeilGlyph Ent;
 #define NPAGE 4
 #define PW 1024
 static Ent g_ent[NENT]; static int g_used[NENT];
-static Texture2D g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0;
+static IdeilRTex *g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0;
 static void reset(void) {  /* every page and entry dropped */
-  rlDrawRenderBatchActive();  /* glyphs already queued use the pages */
-  for (int i = 0; i < g_npage; i++) UnloadTexture(g_page[i]);
+  ideil_r_flush();  /* glyphs already queued use the pages */
+  for (int i = 0; i < g_npage; i++) ideil_r_texture_free(g_page[i]);
   g_npage = 0; g_sx = g_sy = g_sh = 0; memset(g_used, 0, sizeof g_used);
 }
 static int newpage(void) {  /* a new empty page; 0 when all four are in use */
   if (g_npage == NPAGE) return 0;
-  Image im = GenImageColor(PW, PW, BLANK); ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA);
-  g_page[g_npage] = LoadTextureFromImage(im); UnloadImage(im);
-  SetTextureFilter(g_page[g_npage], TEXTURE_FILTER_POINT);
+  g_page[g_npage] = ideil_r_texture_new(PW, PW, IDEIL_R_GA8, NULL);  /* all clear */
+  ideil_r_texture_filter(g_page[g_npage], IDEIL_R_POINT);
   g_npage++; g_sx = g_sy = g_sh = 0; return 1;
 }
 /* The entry of `cp` in font `fid` (0 the UI font, 1 the editor's, 2 the Codicons, 3-31 glyph faces) at `size` device pixels per em
@@ -51,7 +50,7 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
       unsigned char *ga = malloc((size_t)c.w * c.h * 2);
       if (ga) {
         for (int i = 0; i < c.w * c.h; i++) { ga[2 * i] = 255; ga[2 * i + 1] = c.mask[i]; }
-        UpdateTextureRec(g_page[g_npage - 1], (Rectangle){g_sx, g_sy, c.w, c.h}, ga); free(ga);
+        ideil_r_texture_update(g_page[g_npage - 1], g_sx, g_sy, c.w, c.h, ga); free(ga);
         e.page = g_npage - 1; e.x = g_sx; e.y = g_sy;
       }
       g_sx += c.w + 1; if (c.h + 1 > g_sh) g_sh = c.h + 1;
@@ -69,8 +68,7 @@ static void metrics(int size, int weight, float *box, float *asc) {
   ideil_ct_metrics((float)size, weight % 1000, weight >= 1000, box, asc);
   int i = n < 8 ? n++ : (size + weight) % 8; ks[i] = size; kw[i] = weight; kb[i] = *box; ka[i] = *asc;
 }
-float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t rgba, int draw, float kp) {
-  Color c = GetColor(rgba);
+float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, uint32_t c, int draw, float kp) {
   float box, asc; metrics(size, weight, &box, &asc);
   /* weight + 1000 is the editor font (font 1) on a fixed advance (its `M`), the line box centred in a
    * line of round(1.5 em) from y, as in the cells; a glyph no font has advances by that (UI font: 0) */
@@ -78,12 +76,12 @@ float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, ui
   float x0 = x, base = fid ? y + ((int)(size * 1.5f + 0.5f) - box) / 2 + asc : y + asc;
   float m = fid ? ideil_gui_glyph('M', px, 1, wt, 1)->adv / kp : 0;  /* font 1's entries: the cells' (k 1) */
   for (; *s; s += sz) {
-    int cp = GetCodepointNext(s, &sz); Ent *e = ideil_gui_glyph(cp, px, fid ? 1 : kp, wt, fid);
+    int cp = ideil_utf8_next(s, &sz); Ent *e = ideil_gui_glyph(cp, px, fid ? 1 : kp, wt, fid);
     if (e->adv < 0) { x += m; continue; }
     if (draw && e->page >= 0) {
       float gx = (float)(int)((x + (fid ? (m - e->adv / kp) / 2 : 0)) * kp + 0.5f) + e->ox, gy = (float)(int)(base * kp + 0.5f) - e->oy;
-      DrawTexturePro(g_page[e->page], (Rectangle){e->x, e->y, e->w, e->h},
-        (Rectangle){gx / kp, gy / kp, e->w / kp, e->h / kp}, (Vector2){0, 0}, 0, c);
+      ideil_r_quad(g_page[e->page], (IdeilRRect){e->x, e->y, e->w, e->h},
+        (IdeilRRect){gx / kp, gy / kp, e->w / kp, e->h / kp}, c);
     }
     x += fid ? m : e->adv;
   }
@@ -91,5 +89,5 @@ float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, ui
 }
 float ideil_gui_uitext_box(int size, int weight) { float box, asc; metrics(size, weight, &box, &asc); return box; }  /* the line box in points */
 void ideil_gui_uitext_unload(void) { reset(); }  /* the atlas pages freed */
-Texture2D ideil_gui_glyph_page(int page) { return g_page[page]; }  /* an atlas page's texture */
+IdeilRTex *ideil_gui_glyph_page(int page) { return g_page[page]; }  /* an atlas page's texture */
 #endif

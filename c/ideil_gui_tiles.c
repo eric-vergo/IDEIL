@@ -65,15 +65,14 @@ void ideil_gui_rule_sub(float x, float y, float w, float h, uint32_t rgba, float
 /* Glyph `cp` (kind 11) of `face` at an em of `size` points from the CoreText atlas (c/ideil_gui_uitext.c), the em
  * rounded to whole device pixels (a quarter of one for a font-file face), its baseline origin at (x, y) points on the nearest device pixel; `mirror`: reflected in the
  * vertical through the origin. A face without a font file draws in the UI font (face 0). */
-void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, uint32_t rgba, float kp) {
-  Color c = GetColor(rgba);
+void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, uint32_t c, float kp) {
   int fid = face < 3 ? face : face < 32 && g_face[face] ? face : 0, px = (int)(size * kp * (fid >= 3 ? 4 : 1) + 0.5f);
   if (fid < 0 || px <= 0) return;
   IdeilGlyph *e = ideil_gui_glyph(cp, px, fid == 1 ? 1 : kp, 400, fid);  /* font 1's entries: k 1 */
   if (e->adv < 0 || e->page < 0) return;
   float o = roundf(x * kp), gx = mirror ? o - e->ox - e->w : o + e->ox, gy = roundf(y * kp) - e->oy;
-  DrawTexturePro(ideil_gui_glyph_page(e->page), (Rectangle){e->x, e->y, mirror ? -e->w : e->w, e->h},
-    (Rectangle){gx / kp, gy / kp, e->w / kp, e->h / kp}, (Vector2){0, 0}, 0, c);
+  ideil_r_quad(ideil_gui_glyph_page(e->page), (IdeilRRect){e->x, e->y, mirror ? -e->w : e->w, e->h},
+    (IdeilRRect){gx / kp, gy / kp, e->w / kp, e->h / kp}, c);
 }
 /* Glyph face `face` (3-31) is the font file at `path` ("": none); the atlas is refilled. */
 LEAN_EXPORT lean_obj_res ideil_gui_glyph_face(uint32_t face, b_lean_obj_arg path, lean_obj_arg w) {
