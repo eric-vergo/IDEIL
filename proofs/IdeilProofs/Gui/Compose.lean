@@ -144,13 +144,22 @@ theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bo
 composition `c`. -/
 private theorem scan_plain (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0)
     (ks : Array UInt32) (c : Option Composition) : scan ws ks c = (ks ++ ws.toArray, c) := by
-  sorry
+  induction ws generalizing ks with
+  | nil => simp [scan]
+  | cons w rest ih =>
+    rw [scan]
+    have h : (w &&& msgBit == 0) = true := by simp [hw w (by simp)]
+    simp only [h, ite_true]
+    rw [ih (fun x hx => hw x (by simp [hx]))]
+    simp
 
 /-- Take words of which none has bit 31 (`msgBit`). `IdeilGui.Compose.decode` gives the same events
 as `IdeilGui.Keys.decodeEvents`. -/
 theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
     IdeilGui.Compose.decode ws = IdeilGui.Keys.decodeEvents ws := by
-  sorry
+  simp only [IdeilGui.Compose.decode]
+  rw [scan_plain ws.toList (by simpa using hw)]
+  simp
 
 -- The statements are not vacuous: a composition of two code points with its second selected, and
 -- Return taken by the input method (evaluated), and a key word and a character word that meet the
