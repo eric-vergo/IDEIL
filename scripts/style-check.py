@@ -83,6 +83,7 @@ GENERATED = {
     "Ideil/Lang/AbbrevTable.lean": "scripts/gen-abbrev.py",
     "Ideil/UI/ThemeVsCode.lean": "scripts/gen-theme-vscode.py",
     "Ideil/UI/Codicon.lean": "scripts/gen-codicons.py",
+    "Ideil/Core/CaseFold.lean": "scripts/gen-casefold.py",
     "manual/Manual/NonLean.lean": "scripts/purity-doc.py chapter",
 }
 # The groups of paths a run can be limited to (`--group NAME`); the first group whose entry
@@ -115,7 +116,7 @@ EXPLAIN = {
   -/
 followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
 and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
-Codicon, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
+Codicon, CaseFold, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
 There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites a
 header with a copyright line ("Copyright (c) 2026 Eric Vergo. All rights reserved.") into it; any
 other block that differs (another name, a stray line) is reported as malformed and must be

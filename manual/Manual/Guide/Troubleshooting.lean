@@ -224,5 +224,5 @@ tag := "trouble-math"
   IDEiL shows the source while the cursor or the selection is in the formula. It also shows the
   source when the formula has an error. Hover over the formula to see the message of KaTeX. Also
   make sure that the formula is in a place where IDEiL recognizes math
-  ({ref "math-syntax"}[Where Math Is Recognised]). Math is not recognized in code, and in Verso text
+  ({ref "math-syntax"}[Where Math Is Recognized]). Math is not recognized in code, and in Verso text
   only as `` $`…` ``. If the preview is off, {cmd}[Lean: Toggle Math Preview] sets it to on.

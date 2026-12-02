@@ -25,7 +25,7 @@ The app typesets each formula itself, with the fonts and the layout of KaTeX, in
 that shows it. Thus you do not wait, and IDEiL does not use the network. The terminal editor
 shows a Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by default.
 
-# Where Math Is Recognised
+# Where Math Is Recognized
 %%%
 tag := "math-syntax"
 %%%
