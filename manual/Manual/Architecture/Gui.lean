@@ -257,10 +257,10 @@ the waits again. The wait sets that count before it reads the stop flag. Thus, w
 while a tick stops the link, one of the two sees the other. The tick lets the link continue, or the
 wait starts it again.
 
-The numbers of these rules are Lean data ({name}`IdeilGui.Pace.Rules`): the two refreshes
-(`pause`), the four refreshes (`window`) and the one and a half refreshes (`capPermille`, 1500
-thousandths). {name IdeilGui.Native.rlPaceLink}`rlPaceLink` gives them to the C before the link
-starts. The C only applies them.
+The numbers of these rules are Lean data ({api}`IdeilGui.Pace`, {name}`IdeilGui.Pace.Rules`): the
+two refreshes (`pause`), the four refreshes (`window`) and the one and a half refreshes
+(`capPermille`, 1500 thousandths). {name IdeilGui.Native.rlPaceLink}`rlPaceLink` gives them to the C
+before the link starts. The C only applies them.
 
 The link and its thread stay until the process stops, because the process stops with its window.
 When the window closes, the next tick stops the link and writes no trace line. No wait starts the
