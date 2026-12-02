@@ -23,6 +23,7 @@ void *ideil_r_metal_layer(void); void ideil_r_metal_view(void *view, int hidpi);
 extern char **environ;
 @interface UncoverView : NSView @end
 @implementation UncoverView
+/* makeBackingLayer: the backend's CAMetalLayer, as the GUI's native view takes it. */
 - (CALayer *)makeBackingLayer { return (__bridge_transfer CALayer *)ideil_r_metal_layer(); }
 @end
 /* pump(s): the event queue served for `s` seconds (notifications are delivered from it). */
@@ -58,8 +59,11 @@ static int centre(NSWindow *w, const char *path, int rgb[3]) {
   rgb[0] = (int)(c.redComponent * 255 + 0.5); rgb[1] = (int)(c.greenComponent * 255 + 0.5);
   rgb[2] = (int)(c.blueComponent * 255 + 0.5); return 1;
 }
+/* isRed(c): whether the colour is plainly red (its red over green and blue by more than 100). */
 static int isRed(const int c[3]) { return c[0] > c[1] + 100 && c[0] > c[2] + 100; }
+/* isGreen(c): whether the colour is plainly green (its green over red and blue by more than 100). */
 static int isGreen(const int c[3]) { return c[1] > c[0] + 100 && c[1] > c[2] + 100; }
+/* main(argc, argv): the checks in order; argv[1] is the folder for the captures (default /tmp). */
 int main(int argc, char **argv) { @autoreleasepool {
   const char *dir = argc > 1 ? argv[1] : "/tmp";
   char cap1[1024], cap2[1024]; snprintf(cap1, sizeof cap1, "%s/shown.png", dir); snprintf(cap2, sizeof cap2, "%s/uncovered.png", dir);

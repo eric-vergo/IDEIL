@@ -26,7 +26,7 @@ def kept (w h drop : UInt32) (px : List UInt8) : ByteArray :=
     (n >>> 24).toUInt8]
   ⟨(le w ++ le h ++ le drop ++ px).toArray⟩
 
-/-- The checks of `ofKept` and `le32`. -/
+/-- The checks of `ofKept` and of the reader of the numbers of its header. -/
 def run (check : Check) : IO Unit := do
   check "kept shot: an empty readback gives no image" (ofKept ByteArray.empty).isNone ""
   check "kept shot: a readback shorter than its header gives no image"

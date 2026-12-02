@@ -18,7 +18,7 @@ set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 tmp="$(mktemp -d /tmp/ideil-native-keys.XXXXXX)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/work"; inj="$tmp/work/inject.txt"; : >"$inj"
-cat >"$tmp/keys.txt" <<'EOF2'
+cat >"$tmp/keys.txt" <<'STEPS'
 wait 2500
 key C-Home
 expect cursor = 1:1
@@ -34,7 +34,7 @@ key C-S-p
 expect 5000 overlay ~ pick
 expect 8000 overlay = none
 quit
-EOF2
+STEPS
 # after_ok <text> [n]: wait (at most 30 s) until the script's log says `expect ok: <text>` n times (1).
 after_ok() {
   for _ in $(seq 1 300); do
