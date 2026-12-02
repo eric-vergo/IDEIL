@@ -6,6 +6,7 @@
  * coordinates are points. C: raylib's window calls are C API. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
+#include <raylib.h>
 static int g_cx = -1, g_cy = -1;
 void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
 /* Window of cols x rows cells of cw x ch points; the editor font `font` at fs points x the DPI scale.

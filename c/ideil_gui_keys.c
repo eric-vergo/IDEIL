@@ -7,6 +7,7 @@
  * callbacks are C function pointers. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
+#include <raylib.h>
 typedef struct GLFWwindow GLFWwindow;
 typedef void (*CharFn)(GLFWwindow *, unsigned int);
 typedef void (*KeyFn)(GLFWwindow *, int, int, int, int);

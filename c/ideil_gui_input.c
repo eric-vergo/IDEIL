@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "ideil_gui.h"
+#include <raylib.h>
 void ideil_gui_stamp_take(void);  /* c/ideil_gui_trace.c: the drained input's arrival goes to this frame */
 lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {  /* one event's 3 words */
   a = lean_array_push(a, lean_box_uint32(hdr));

@@ -1,14 +1,14 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * Declarations shared by the raylib C files of ideil-gui (c/ideil_gui*.c); the Objective-C files use
- * c/ideil_gui_mac.h, since raylib.h clashes with AppKit. The main-thread macro, the globals of the canvas
- * and the cross-file functions (each documented where it is defined); no code but `ideil_gui_dpi`. C
- * because raylib is a C API taking structs by value. Every raylib call belongs on the main thread. */
+ * Declarations shared by the C files of ideil-gui (c/ideil_gui*.c); the Objective-C files use
+ * c/ideil_gui_mac.h. The main-thread macro, the globals of the canvas and the cross-file functions (each
+ * documented where it is defined); no code but `ideil_gui_dpi` and `ideil_utf8_next`. The files draw through
+ * c/ideil_r.h only; the window's and the input's raylib calls are in the files that include raylib's header
+ * themselves. Every drawing and window call belongs on the main thread. C: the files it serves are C. */
 #ifndef IDEIL_GUI_H
 #define IDEIL_GUI_H
 #ifdef __APPLE__
 #include <lean/lean.h>
-#include <raylib.h>
 #include "ideil_r.h"
 #include <stdlib.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the main thread, wait for it */
@@ -73,13 +73,13 @@ int ideil_gui_mono_draw(int cp, float x, float y, uint32_t c, int cells, int bol
 void ideil_gui_mono_font(const char *path, int em);
 /* c/ideil_gui_scale.c: the 2x offscreen frame of IDEIL_GUI_SCALE=2 on a 1x display (a test hook).
  * ideil_gui_dpi: the backing scale, pixels per point; IDEIL_GUI_SCALE=1 forces 1 (no FLAG_WINDOW_HIGHDPI,
- * so 1x rendering can be captured on a Retina display), =2 forces 2; else raylib's DPI scale. */
+ * so 1x rendering can be captured on a Retina display), =2 forces 2; else the window's (c/ideil_r.h). */
 int ideil_gui_offscreen(void); int ideil_gui_render_w(void); int ideil_gui_render_h(void);
 void ideil_gui_target_begin(void); int ideil_gui_target_end(void);
 void ideil_gui_target_unload(void);
 static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
   if (e && e[0] == '2' && !e[1]) return 2.0f;
-  float k = GetWindowScaleDPI().x; return k > 0 ? k : 1.0f; }
+  return ideil_r_dpi(); }
 /* The next code point of the UTF-8 text `s` and its length in bytes (`*sz`); an ill-formed sequence gives
  * '?' and 1, as raylib's GetCodepointNext does. */
 static inline int ideil_utf8_next(const char *s, int *sz) {
