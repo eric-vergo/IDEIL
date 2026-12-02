@@ -150,6 +150,11 @@ inductive PxOp where
   | mask (key : String) (x y : Int) (rgba : UInt32)
 deriving Repr, BEq, Inhabited
 
+/-- True for the tiles' marker. -/
+def PxOp.isTiles : PxOp → Bool
+  | .tiles => true
+  | _ => false
+
 /-- The bytes of the store's text pool that an op takes: its string and a zero, or 0. -/
 def PxOp.poolBytes : PxOp → Nat
   | .text _ _ s .. | .image s .. | .mask s .. => (cstr s).size
@@ -306,7 +311,7 @@ deriving Inhabited
 under the tiles (only when an op came before it). A `shift` moves the op after it, whatever that
 op is; a shift that is moved draws nothing. -/
 def chromeStep (g : Geom) (faces : UInt32) (a : ChromeAcc) (op : PxOp) : ChromeAcc :=
-  if !a.marked && op matches .tiles then
+  if !a.marked && op.isTiles then
     let under := if a.before > 0 then a.cur.close else #[]
     { a with under, cur := {}, pending := none, marked := true }
   else
