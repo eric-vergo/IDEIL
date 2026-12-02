@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ImageManifest-types"
 
 {apiDecl Ideil.UI.ImageManifest.Value}
 
+{apiDecl Ideil.UI.ImageManifest.Motion}
+
 {apiDecl Ideil.UI.ImageManifest.Entry}
 
 # Definitions
@@ -43,7 +45,13 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 
 {apiDecl Ideil.UI.ImageManifest.maxFiles}
 
+{apiDecl Ideil.UI.ImageManifest.currentFormat}
+
 {apiDecl Ideil.UI.ImageManifest.formatNames}
+
+{apiDecl Ideil.UI.ImageManifest.arrayFormats}
+
+{apiDecl Ideil.UI.ImageManifest.entryKeys}
 
 {apiDecl Ideil.UI.ImageManifest.readValue}
 
@@ -52,6 +60,18 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 {apiDecl Ideil.UI.ImageManifest.safePath}
 
 {apiDecl Ideil.UI.ImageManifest.field?}
+
+{apiDecl Ideil.UI.ImageManifest.cycleDigits}
+
+{apiDecl Ideil.UI.ImageManifest.cycleOk}
+
+{apiDecl Ideil.UI.ImageManifest.stillsOk}
+
+{apiDecl Ideil.UI.ImageManifest.motionOf}
+
+{apiDecl Ideil.UI.ImageManifest.keyStillOf?}
+
+{apiDecl Ideil.UI.ImageManifest.keyStillsOk}
 
 {apiDecl Ideil.UI.ImageManifest.Entry.ofFields}
 
