@@ -242,6 +242,14 @@ Two checks keep this result:
   transaction of the window. It also checks that the layer goes after the drag. It also checks that
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
   frames.
+* {file}`tests/gui/pace_check.sh` (hidden, under the machine-wide timing lock). A stream of wheel
+  notches goes into the scroll input of the window of a background instance. The check reads the
+  frame trace ({file}`scripts/trace-stats.py`). The display link must pace the frames, and at
+  least 98.9 % of the pairs of frames must be on refresh: the second frame is presented in the
+  refresh in which the wait of the first frame stopped, and its own wait stops at the next tick.
+  After the last frame, at most 3 ticks can come, and no tick in the next second. The same run with
+  `IDEIL_GUI_PACE=timer` must be paced by the timer, with no tick. Above the load limit
+  (`IDEIL_TIMING_MAX_LOAD`), the result is not comparable and the check is skipped.
 
 # Measuring Against VS Code
 %%%
@@ -290,6 +298,8 @@ these items:
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;
 * a subview takes its own clicks;
+* 200,000 times of the uptime clock, changed to the clock of the trace, are each within 1 µs of
+  the reads of the trace clock around them;
 * the time of each event is between its post and the poll that read it;
 * the ImageIO decoder gives the sizes and fingerprints of the bytes that `stb_image` gives for the
   test images (recorded);
