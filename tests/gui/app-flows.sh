@@ -35,6 +35,10 @@ case "$out" in
 esac
 flows="${*:-$(echo $(grep -v '^#' tests/gui/app-flows.list))}"
 fail=0; summary=""
+# fig_tmp: the folder of the figures flow that runs (a clone of the PILean fixture and its built site); a run
+# stopped by a signal removes it
+fig_tmp=""
+trap '[ -n "$fig_tmp" ] && rm -rf "$fig_tmp"; exit 130' INT TERM HUP
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
   local name="$1" work="$2" env="$3"; shift 3
@@ -87,7 +91,7 @@ figures_site() {
   cp -c -R "$src" "$w/pilean"
   if ! (cd "$w/pilean/verso/example" && "./${gen#verso/example/}" --output _out/site --omit-build-time \
       --omit-git-metadata --relative-source-paths >"$w/site-build.log" 2>&1); then
-    echo "app-flows: FAIL ($2: the example site did not build; $w/site-build.log)"; fail=1; return 1; fi
+    rm -rf "$w/pilean"; echo "app-flows: FAIL ($2: the example site did not build; $w/site-build.log)"; fail=1; return 1; fi
   bash tests/gui/site-copy.sh "$w/pilean/verso/example" "$w"
   bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
   # the policy recorder, first in each page's head (the server's policy admits the head's scripts by hash);
@@ -294,9 +298,9 @@ PY
       # tests/gui/pilean-example.sh) is copied (APFS), the copy's site built by that generator (no Lake, nothing
       # fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
       src="$(pilean_fixture figures)" || { fail=1; continue; }
-      w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-      figures_site "$src" figures "$w" || continue
-      run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
+      w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
+      figures_site "$src" figures "$w" || { fig_tmp=""; continue; }
+      run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
     figurepage)  # a figure's own page on a blueprint site (WebKit): from the figure's source line ("Page") to its page,
       # the standing in its words (tied by the theorem, or an illustration) beside the page's own standing attribute,
       # the picture and its files, the code section with the figure's declaration, the content policy refusing
@@ -304,9 +308,9 @@ PY
       # records (the file's own claim, not checked by IDEiL), offers the page, and `p` opens it (web_figurepage).
       # The site as for the figures flow (pilean_fixture, figures_site).
       src="$(pilean_fixture figurepage)" || { fail=1; continue; }
-      w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-      figures_site "$src" figurepage "$w" || continue
-      run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
+      w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
+      figures_site "$src" figurepage "$w" || { fig_tmp=""; continue; }
+      run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
     replay)  # the kernel replay behind a generated site's "proved" (WebKit): copies of tests/fixtures/replay-states,
       # built here with IDEiL's toolchain's own Lake, each trusted, its site generated from its code. "Proved" and
       # a check mark need both of the project toolchain's checkers, con-leche and con-ron, to accept an export of
