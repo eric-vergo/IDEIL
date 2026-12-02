@@ -98,10 +98,9 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 called from the Lean thread only, and the bytes are read inside the main-thread jobs for which that
 thread waits. -/
 @[extern "ideil_gui_frame_set"] opaque rlFrameSet (b : ByteArray) : IO Unit
-/-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the window,
-and swaps. Then it
-waits until one refresh interval of the display of the window passed after the previous frame
-(`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its event poll. Main thread. -/
+/-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the
+window, and swaps. Then it waits until one refresh interval of the display of the window passed
+after the previous frame (`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its event poll. Main thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 /-- The event poll of the window (the `PollInputEvents` of raylib, `c/ideil_gui_pace.c`). The GLFW
 callbacks fill the key, button and scroll queues. AppKit dispatches the queued events (also to the

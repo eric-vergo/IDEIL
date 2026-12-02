@@ -426,7 +426,8 @@ deriving Inhabited
 def Memo.get {κ α : Type} [BEq κ] (m : Memo κ α) (key : κ) (make : Unit → α) :
     α × Memo κ α × Bool :=
   match m.entry with
-  | some (k, v) => if k == key then (v, m, true) else let v := make (); (v, ⟨some (key, v)⟩, false)
+  | some (k, v) =>
+    if k == key then (v, m, true) else let v := make (); (v, ⟨some (key, v)⟩, false)
   | none => let v := make (); (v, ⟨some (key, v)⟩, false)
 
 /-- The stored layers of the frame and the lowered parts kept from the last frame. -/
@@ -470,7 +471,8 @@ namespace Store
 
 /-- The chrome ops forgotten (`Backend.chromeClear`). -/
 def chromeClear (s : Store) : Store :=
-  { s with ops := Array.mkEmpty Ideil.UI.Draw.opStore, pool := 0, dropped := 0, opsGen := s.opsGen + 1 }
+  let ops := Array.mkEmpty Ideil.UI.Draw.opStore
+  { s with ops, pool := 0, dropped := 0, opsGen := s.opsGen + 1 }
 
 /-- One chrome op stored, or dropped and counted when the store is full. -/
 def push (s : Store) (op : PxOp) : Store :=
@@ -501,7 +503,8 @@ def frame (s : Store) (g : Geom) : ByteArray × Store :=
     encode (lowerTiles g s.tiles s.shift.1 s.shift.2)
   let b := ch.1 ++ tl ++ dc ++ encode #[.images g.k.toBits] ++ ch.2
   let b := b ++ encode (lowerCursor g s.cell s.point s.cursorColor)
-  (b, { s with chromeMemo, decoMemo, tileMemo, lowered := if hit then s.lowered else s.lowered + 1 })
+  let lowered := if hit then s.lowered else s.lowered + 1
+  (b, { s with chromeMemo, decoMemo, tileMemo, lowered })
 
 end Store
 
