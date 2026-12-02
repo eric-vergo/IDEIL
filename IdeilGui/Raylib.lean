@@ -12,6 +12,7 @@ import IdeilGui.Probe
 import Ideil.Core.Path
 import Ideil.Rt.TestHooks
 import Ideil.UI.App.ImageStore
+import IdeilGui.Caches
 
 /-!
 # The raylib backend
@@ -232,15 +233,6 @@ opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) :
 Main thread. -/
 @[extern "ideil_gui_px_image"]
 opaque rlPxImage (path : @& String) (x y w h kind color : UInt32) : IO Unit
-/-- Stores the RGBA pixels `px` (`w × h`) under `key`, at `pct / 100` device pixels a point
-(`c/ideil_gui_imgmem.c`). -/
-@[extern "ideil_gui_image_mem_put"]
-opaque rlImageMemPut (key : @& String) (px : @& ByteArray) (w h pct : UInt32) : IO Unit
-/-- True if the image store holds `key`. -/
-@[extern "ideil_gui_image_mem_has"] opaque rlImageMemHas (key : @& String) : IO Bool
-/-- The masks that the image store holds, their bytes, and the masks evicted and refused after the
-start (four numbers). -/
-@[extern "ideil_gui_image_mem_stats"] opaque rlImageMemStats : IO (Array UInt32)
 /-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
 (`c/ideil_gui_monotext.c`). Main thread. -/
 @[extern "ideil_gui_mono_base_x100"] opaque rlMonoBase : IO UInt32
@@ -358,16 +350,11 @@ opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : 
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 /-- Empties the frame's image list (image tabs, replayed after the decorations). Main thread. -/
 @[extern "ideil_gui_image_clear"] opaque rlImageClear : IO Unit
-/-- Adds one image of the frame (at most 64). It is the picture stored as `key` (`rlImagePut`) in
-the rectangle `x y w h`, at `scale` percent (bits 0–14). The rectangle is in cells, or in points
-with `scale` bit 15. The result is `true` when that key is stored. Else nothing is drawn for it
-until it is. Main thread. -/
-@[extern "ideil_gui_image"] opaque rlImage (key : @& String) (x y w h scale : UInt32) : IO Bool
-/-- Decodes `bytes` (the bytes of an image file as the shell read them and calculated their hash) as
-the format of extension `ext`. It stores the picture as `key`, unless that key is already stored.
-Bytes that do not decode store no picture. Main thread. -/
-@[extern "ideil_gui_image_put"]
-opaque rlImagePut (key ext : @& String) (bytes : @& ByteArray) : IO Unit
+/-- Adds one image of the frame (at most 64). It is the picture stored as `key`
+(`IdeilGui.Caches.picturePutBytes`) in the rectangle `x y w h`, at `scale` percent (bits 0–14). The
+rectangle is in cells, or in points with `scale` bit 15. Nothing is drawn for a key that is not
+stored. Main thread. -/
+@[extern "ideil_gui_image"] opaque rlImage (key : @& String) (x y w h scale : UInt32) : IO Unit
 
 /-! ### The backend's state -/
 
@@ -600,6 +587,8 @@ Menlo), with the built-in fallback fonts after it. `chrome` turns on the pixel c
 def backend (font : String := "") (chrome : Bool := true) : Backend where
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
+    -- the drawing code asks this thread for the glyphs and pictures it does not hold
+    Caches.serve
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
     let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
@@ -719,13 +708,14 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   pollOpen := rlOpenPoll
   imageClear := rlImageClear
   drawImage d := do
-    let stored ← rlImage d.key d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
+    let stored ← Caches.pictureHas d.key
+    rlImage d.key d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
       (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
     -- the picture is decoded from the bytes the probe hashed (`ImageStore`), never read again
     unless stored do
       if let some b ← Ideil.UI.ImageStore.find? d.key then
         let ext := "." ++ ((d.key.splitOn ".").getLast?.getD "png")
-        rlImagePut d.key ext b
+        Caches.picturePutBytes d.key ext b
   mathFonts := mathFontsDir
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
@@ -774,12 +764,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   iconsAvailable := return !(← codiconPath).isEmpty
   drawImagePx p x y w h := rlPxImage p x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 9 0
   drawBitmapSub k x y col := rlPxImage k (subWord x) (subWord y) 0 0 14 col
-  memPut k px w h dpi := rlImageMemPut k px w.toUInt32 h.toUInt32 dpi.toUInt32
-  memHas k := rlImageMemHas k
-  memStats := do
-    let v ← rlImageMemStats
-    let n (i : Nat) : Nat := (v[i]?.getD 0).toNat
-    return (n 0, n 1, n 2, n 3)
+  memPut k px w h _ := Caches.memPut k px w h
+  memHas k := Caches.memHas k
+  memStats := Caches.memStats
   monoBase := return (← rlMonoBase).toNat
   drawRuleSub x y w h col := rlPxOp 10 (subWord x) (subWord y) w.toUInt32 h.toUInt32 0 0 col 0
   drawGlyphSub x y ch face size m col :=

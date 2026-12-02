@@ -15,10 +15,9 @@ hovers and the infoview, so merely looking at one must cost a bounded amount of 
 These checks (`IDEIL_MATH_COST_ONLY=1`) feed the formulas of the review of the math preview to
 every place a formula is drawn and check the bounds:
 
-1. **store**: the mask store's model (`IdeilGui.MaskStore`, the sizes checked against
-   `c/ideil_gui_imgmem.c`) through the eviction scenarios that hung the C store: every put
-   returns, the store stays within its caps, and the counts are the ones the C store's own
-   `put` gave on the same scenarios. The real C store runs the same scenarios in the GUI flow
+1. **store**: the mask store (`IdeilGui.MaskStore`, the store the app keeps its masks in) through
+   the review's eviction scenarios: every put returns, the store stays within its caps, and the
+   counts are the recorded ones of each scenario. The app runs the same scenarios in the GUI flow
    `math_masks` (`scripts/gui-smoke.sh`). A frame after an eviction fills the masks it draws
    again, and so does the first frame on a backend made after another one drew the same masks
    (`Render.masksShown`).
@@ -90,15 +89,11 @@ def sixThousand : String :=
 
 /-! ## 1. The mask store -/
 
-/-- The C store's sizes. -/
-private def cFile : String := "c/ideil_gui_imgmem.c"
-
 /-- `n` puts of `bytes` each under keys `p<k>` from `k0`. -/
 private def puts (st : MaskStore.Store) (k0 n bytes : Nat) : MaskStore.Store :=
   (List.range n).foldl (fun st j => st.put s!"p{k0 + j}" bytes) st
 
-/-- The review's scenarios on the store's model, by number, as the scratch driver of the C store
-ran them (`put` of `c/ideil_gui_imgmem.c` with raylib stubbed): the store after them. -/
+/-- The review's scenarios on the store, by number: the store after them. -/
 private def scenario : Nat → MaskStore.Store
   | 1 => puts {} 0 3 (2800 * 2804 * 4)
   | 2 => puts {} 0 2000 40000
@@ -110,15 +105,14 @@ private def scenario : Nat → MaskStore.Store
   | 8 => (puts {} 0 2048 32000).put "p2048" 1640000
   | _ => puts {} 0 10 16000000
 
-/-- What the C store's own `put` left after each scenario (masks, bytes, evicted, refused), from
-the scratch driver over the C source. -/
+/-- The recorded result of each scenario (masks, bytes, evicted, refused). -/
 private def cResults : Array (Nat × Nat × Nat × Nat × Nat) :=
   #[(1, 0, 0, 0, 3), (2, 1677, 67080000, 323, 0), (3, 2048, 56940000, 1, 1),
     (4, 2048, 40960000, 2952, 0), (5, 1, 6912, 0, 1), (6, 1000, 40000000, 0, 0),
     (7, 2048, 67104000, 1, 0), (8, 2046, 67080000, 3, 0), (9, 4, 64000000, 6, 0)]
 
-/-- The eviction scenarios of `rs` (`cResults`) whose stats differ from the C store's or that leave
-the store past its caps. -/
+/-- The eviction scenarios of `rs` (`cResults`) whose stats differ from the recorded ones or that
+leave the store past its caps. -/
 private def storeBad (rs : Array (Nat × Nat × Nat × Nat × Nat)) : Array String := Id.run do
   let mut bad : Array String := #[]
   for (n, ents, bytes, ev, refused) in rs do
@@ -130,16 +124,12 @@ private def storeBad (rs : Array (Nat × Nat × Nat × Nat × Nat)) : Array Stri
   return bad
 
 private def storeChecks (check : Check) : IO Unit := do
-  let defs := (← ThCompose.cDefine cFile "NENT", ← ThCompose.cDefine cFile "CAP",
-    ← ThCompose.cDefine cFile "MASKMAX")
-  check "store: the model's sizes are the C store's (NENT, CAP, MASKMAX), a mask's cap 4 bytes \
-      a pixel"
-    (defs == (some MaskStore.entries, some MaskStore.capBytes, some MaskStore.maskMaxBytes) &&
-      TexMath.maskMaxPx * 4 == MaskStore.maskMaxBytes &&
-      MaskStore.maskMaxBytes < MaskStore.capBytes) s!"{defs}"
+  check "store: a mask's cap is 4 bytes a pixel of the largest mask, below the store's cap"
+    (TexMath.maskMaxPx * 4 == MaskStore.maskMaxBytes &&
+      MaskStore.maskMaxBytes < MaskStore.capBytes) s!"{MaskStore.maskMaxBytes}"
   let bad := storeBad cResults
   check "store: the review's nine eviction scenarios return, the store within its caps, the counts \
-      the C store's own put gave (their time: `costTiming`)"
+      recorded for each (their time: `costTiming`)"
     bad.isEmpty s!"{bad}"
   -- a refused mask changes nothing but the count; a put over an old key replaces it
   let st := (({} : MaskStore.Store).put "a" 100).put "b" 0 (px := false)
