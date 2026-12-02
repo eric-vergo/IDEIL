@@ -151,6 +151,7 @@ import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
 import LeanTests.TexMacros
+import LeanTests.TextureCaches
 import LeanTests.ThBudget
 import LeanTests.ThCheck
 import LeanTests.ThColor
@@ -382,6 +383,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
   LeanTests.MathEdges.run ck  -- the math preview at its edges (formulas where they meet the window)
   LeanTests.MathCost.run ck  -- what looking at a formula may cost
+  LeanTests.TextureCaches.run ck  -- the glyph atlas's packer and the texture stores' LRU
   LeanTests.MathCost.linearTiming ck  -- a timing unit: work linear in its input
   LeanTests.MathCost.costTiming ck  -- a timing unit: what looking at a formula costs in wall time
   DocsButton.run ck  -- the activity bar's Documentation item

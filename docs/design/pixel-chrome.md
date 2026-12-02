@@ -17,7 +17,10 @@ Where it lives: `Ideil/Term/Screen.lean` (`ChromeOp`, `Screen.chrome`, `Screen.t
 and the frame's painters), `Ideil/UI/PxFrame.lean` (the composed frame), `Ideil/UI/Codicon.lean`
 (icon names), `Ideil/UI/TexMath.lean` (formulas as ops), and in C `c/ideil_gui_px.c` (the op store and
 its replay), `c/ideil_gui_tiles.c` (the canvas's tiles, rules, glyphs and canvas blocks),
-`c/ideil_gui_ct.m` (CoreText glyphs), `c/ideil_gui_uitext.c` (the glyph atlas),
+`c/ideil_gui_ct.m` (CoreText glyphs), `IdeilGui/Atlas.lean`, `IdeilGui/MaskStore.lean`,
+`IdeilGui/CacheState.lean`, `IdeilGui/Caches.lean` and `IdeilGui/TexCmd.lean` (the glyph atlas and the
+texture stores, decided in Lean), `c/ideil_gui_uitext.c` (the glyph table the drawing code reads),
+`c/ideil_gui_imgmem.c` (the texture table and the executor of Lean's texture commands),
 `c/ideil_gui_monotext.c` (the editor's cell glyphs), `c/ideil_gui_scale.c` (the 2× offscreen frame),
 `c/ideil_gui.h` (`ideil_gui_dpi`), and the drawing interface `c/ideil_r.h` with its raylib backend
 `c/ideil_r_raylib.c` (frame, targets, quads, rectangles, lines, clips), `c/ideil_r_raylib_tex.c`
@@ -149,7 +152,7 @@ text stand-ins.
 ### Text through CoreText
 
 All text and the Codicons are rasterised by CoreText (`c/ideil_gui_ct.m`) one glyph at a time into a
-shared atlas (`c/ideil_gui_uitext.c`) and drawn from it. The system font at the em size lets CoreText
+shared atlas that Lean keeps (`IdeilGui.Atlas`, below) and drawn from it. The system font at the em size lets CoreText
 pick the optical size and the size's tracking, as a browser's `-apple-system` does. Each glyph is drawn
 black on white with font smoothing in an RGB bitmap, and its coverage is 255 minus the green channel; the
 atlas holds white with that alpha, and text is tinted when drawn. This keeps the smoothed stems' weight
@@ -172,6 +175,50 @@ The alternative, CoreText's advance rounded up (`ceil(em × advance / upm)`), gi
 wider grid that would move every cell of every golden and every recorded frame, for no gain in the
 glyphs, which are centred in their cells either way. The quantised width is the grid the goldens and
 the frame digests record; `LeanTests/GuiFeatures.lean` pins it for Menlo and SF Mono at seven ems.
+
+
+### The atlas and the texture caches in Lean
+
+The caches decide in Lean; the native side rasterises, decodes and carries out commands.
+
+- **The packer** (`IdeilGui.Atlas.Shelf.place`): a shelf packer per 1024 × 1024 gray-and-alpha page. A
+  page fills shelf by shelf from its top and each shelf from its left, one texel clear to the right of and
+  below each glyph; a glyph past the shelf's end starts a shelf below its tallest glyph, one past the
+  page's end starts a page, and one past the fourth page, or past 8,192 glyphs in the table, drops every
+  page and glyph (the queued draws flushed first). The goldens hold its pixels (14 of 14 at 0 differing
+  pixels). Proved (`IdeilProofs.Gui.Atlas`): a placed rectangle lies inside
+  the page, and placing keeps the page's rectangles pairwise without overlap.
+- **The glyph table** (`IdeilGui.Atlas.Cache`): code point and key (font, size, weight, packed as the C
+  side packs them) to the page's texture id, the rectangle, the bitmap's offsets and the advance, with
+  hit, miss and reset counts. The advance stays the bits of CoreText's 32-bit float, so Lean passes it
+  through unchanged.
+- **The stores** (`IdeilGui.MaskStore.Store`): least-recently-used stores by key, one for the formulas'
+  masks (2,048 masks, 64 MiB, a mask at most 16 MiB) and one for pictures (8 pictures: the image tabs and
+  the chrome's picture files). A put, a test and a draw are uses. Proved (`IdeilProofs.Gui.MaskStore`): a
+  put keeps a store within its byte cap and its count cap.
+- **Texture ids and commands** (`IdeilGui.TexCmd`): Lean names every texture with a 32-bit id (1 to
+  4,095, freed ids reused) and writes each decision as a command: make, fill a rectangle, free, sample,
+  clamp, flush, a glyph-table entry, the table emptied, a name for a mask or a picture. The executor
+  (`ideil_gui_tex_exec`, `c/ideil_gui_imgmem.c`) carries them out in order and keeps the table from an id
+  to its texture of `c/ideil_r.h` and the name index the drawing code finds masks and pictures by.
+
+Two routes reach the caches. From the Lean thread, a mask or a picture put runs its commands on the main
+thread (`rlTexRun`); the pictures of image tabs are decoded on the Lean thread from the bytes it read and
+hashed. From the drawing code: the op replay draws on the main thread while the Lean thread waits for that
+job, so a glyph or a picture file that the drawing code's table does not hold is asked of the Lean thread
+(`ideil_gui_ask` in `c/ideil_gui_main.c`, the same hand-over the live-resize frame uses): CoreText
+rasterises the glyph on the main thread as before, the Lean thread places it (`Caches.answer`) and
+returns the commands, and the main thread carries them out and draws. Lean objects stay on the Lean
+thread. An ask that the Lean thread does not take within 250 ms (it was busy outside a job) draws that
+glyph as missing for that frame only; nothing is cached for it. The drawing code numbers every draw of a
+mask or a picture, and Lean reads the numbers before each use of a store and notes them as uses in their
+order: a texture drawn since the last put counts as used at its draw.
+
+**The seam for a primitive stream.** The drawing code still finds a glyph through the C table that Lean's
+commands fill (`ideil_gui_glyph`), and a mask or a picture through the name index (`ideil_gui_tex_find`),
+because the op replay is C. A primitive stream lowered in Lean refers to a texture by its Lean id, and
+`ideil_gui_tex(id)` is the id-to-texture table such a stream needs; when the lowering moves to Lean, it
+reads `IdeilGui.Atlas.Cache.table` directly and the C glyph table and name index go.
 
 ### The sub-point primitive
 
@@ -301,6 +348,17 @@ contrast ratios are computed once per frame, not per pill or row.
   second backend must copy pixel for pixel. The interface has the primitives the frame needs; a square
   outline is four rectangles in its caller, and the one shape no primitive draws, the cells-only
   window's hard-edged rounded box, is the anti-aliased box that the pixel chrome draws.
+- **The caches in C** (the atlas, the glyph table, the mask store and the picture cache): the policy a
+  second backend would have to copy, out of reach of the proofs. A native backend carries out commands
+  and holds two lookup tables.
+- **Glyphs resolved before the frame**: Lean would have to compute every glyph key the C replay asks for
+  (the sizes are 32-bit float arithmetic of the replay, the wide-glyph fallback depends on an advance),
+  and a page drop in the middle of a frame would lose the glyphs of ops already sent. The ask keeps the
+  replay's own keys exact.
+- **Lean called on the main thread**: the main thread is not a Lean thread, and Lean objects would be
+  touched by two threads; the ask runs the answer on the waiting Lean thread instead.
+- **Masks uploaded on their first draw**: each mask's pixels would stay in memory until it is drawn; the
+  commands make the texture at the put, and the store counts the same bytes.
 - **Images in memory outside the interface**: the PNG shots and the decoding of pictures are raylib's
   image functions today, so they sit in the backend with the textures, where the port replaces them.
 - **The theme designer in its own point geometry** with a point-to-cell map: every press and wheel rule
@@ -323,6 +381,10 @@ Where a figure below names no machine or no date, it was not recorded.
 - **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
   with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of
   their pixels, all of them glyph pixels (text rasterised at one pixel a point).
+- **The caches in Lean** ([`docs/measurements/texture-caches.md`](../measurements/texture-caches.md)): the
+  typing and scrolling frames as before within the spread of runs; an ask of the Lean thread for a glyph
+  7.7 µs, about 20 ms over the 2,600 glyphs of a launch; about 2 MB more peak resident set on a math
+  document.
 - **The theme designer's pixel ops**: 0.20 ms per pointer move (median, load average 12) with the counts
   and ratios computed once a frame (0.52 ms when they are recomputed for every pill and row).
 

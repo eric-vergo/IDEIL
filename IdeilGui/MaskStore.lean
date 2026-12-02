@@ -5,110 +5,165 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Std.Data.HashMap
 
 /-!
-# The mask store, modeled
+# The texture stores
 
-Pure (other than `last`). The GUI keeps the path masks of the formulas in a store in C
-(`c/ideil_gui_imgmem.c`). These are the rules of that store:
+Pure (other than `last`). The GUI keeps the path masks of the formulas, and the pictures of the
+image tabs and of the chrome, as native textures. A store of this module decides which of them are
+kept. It holds the bytes and the last use of each texture by key, and the id of its texture
+(`IdeilGui.TexCmd`). These are its rules:
 
-* a mask is put under its key;
-* the least recently used masks are evicted when the store holds more than `capBytes` bytes or
-  `entries` masks;
-* a mask larger than `maskMaxBytes` is refused, and so is a mask without pixels or with a key
-  longer than `keyMax` bytes.
+* a texture is put under its key; an older texture under the same key is dropped;
+* the least recently used textures are evicted when the store would hold more than `maxBytes`
+  bytes or `maxEntries` textures;
+* a texture larger than `maxOne` bytes is refused, and so is one without pixels or with a key
+  longer than `maxKey` bytes.
 
-This module is that store as a Lean model, read off the C source. The stub backend keeps its masks
-in it, so the suites see eviction as the app does. The sizes are checked against the `#define`s of
-the C file (`NENT`, `CAP`, `MASKMAX`).
+The store of the masks has the sizes `entries`, `capBytes`, `maskMaxBytes` and `keyMax`. The store
+of the pictures (`pictures`) holds at most `pictureEntries` pictures and does not count their
+bytes. A put, a test (`has`) and a draw (`touch`) are uses. The ids of the textures of the dropped
+entries collect in `freed`, and the code that keeps the store frees them (`IdeilGui.Caches`). The
+stub backend keeps its masks in a store of this module too, so the suites see eviction as the app
+does.
 
 ## Main definitions
 
-* `Store`, `Store.put`, `Store.has`: the store and its two operations.
-* `entries`, `capBytes`, `maskMaxBytes`, `keyMax`: its sizes.
-* `last`: the store of the backend as last read (the `masks` of the probe).
+* `Store`, `Store.put`, `Store.has`, `Store.touch`: a store and its operations.
+* `entries`, `capBytes`, `maskMaxBytes`, `keyMax`, `pictures`: the sizes.
+* `last`: the mask store of the backend as last read (the `masks` of the probe).
 
 ## Implementation notes
 
-Each put returns. A refused mask changes nothing other than the count. The eviction loop drops one
-used mask in each round. Thus it runs at most as many rounds as there are masks. After that, the
-store is empty, and any mask in `maskMaxBytes` (below `capBytes`) fits.
+Each put returns. A refused texture changes nothing other than the count. The eviction loop drops
+the least recently used texture in each round, and it has one round more than there are textures.
+A store without textures holds no bytes. Thus, when a texture fits the byte cap of the store, the
+store holds at most `maxBytes` bytes after its put (`IdeilProofs.Gui.MaskStore`).
 -/
 
 namespace IdeilGui.MaskStore
 
-/-- The most masks the store holds (`NENT`). -/
+/-- The most masks the store holds. -/
 def entries : Nat := 2048
 
-/-- The most bytes the store holds (`CAP`, 64 MiB). -/
+/-- The most bytes the mask store holds (64 MiB). -/
 def capBytes : Nat := 67108864
 
-/-- The largest mask the store takes, in bytes (`MASKMAX`, 16 MiB: 4 bytes a pixel). -/
+/-- The largest mask the store takes, in bytes (16 MiB: 4 bytes a pixel). -/
 def maskMaxBytes : Nat := 16777216
 
-/-- The longest key the store takes, in bytes (an entry's key field holds 63 and the end). -/
+/-- The longest key of a mask, in bytes. -/
 def keyMax : Nat := 63
 
-/-- The store: the bytes and last use of each mask, the bytes in total and the use clock. It also
-has the masks evicted and refused after the start. -/
+/-- The most pictures the picture store holds. -/
+def pictureEntries : Nat := 8
+
+/-- One texture of a store: its bytes, the clock at its last use, and its texture id (0: none). -/
+structure Ent where
+  /-- The bytes that the texture counts. -/
+  bytes : Nat
+  /-- The clock at its last put, test or draw. -/
+  tick : Nat
+  /-- The texture id (`IdeilGui.TexCmd.Ids`); 0 when it has none. -/
+  tex : UInt32 := 0
+deriving Inhabited
+
+/-- A store: its sizes, its textures by key, the bytes in total and the use clock. It also has the
+textures evicted and refused after the start, and the ids of the dropped textures that are not
+freed yet. -/
 structure Store where
-  /-- Key ↦ (bytes, the clock at its last put, test or draw). -/
-  ents : Std.HashMap String (Nat × Nat) := {}
-  /-- The bytes of the masks held. -/
+  /-- The most textures. -/
+  maxEntries : Nat := entries
+  /-- The most bytes. -/
+  maxBytes : Nat := capBytes
+  /-- The largest texture, in bytes. -/
+  maxOne : Nat := maskMaxBytes
+  /-- The longest key, in bytes. -/
+  maxKey : Nat := keyMax
+  /-- Key ↦ its texture. -/
+  ents : Std.HashMap String Ent := {}
+  /-- The bytes of the textures held. -/
   bytes : Nat := 0
   /-- The use clock. -/
   tick : Nat := 0
-  /-- Masks evicted to make room. -/
+  /-- Textures evicted to make room. -/
   evicted : Nat := 0
-  /-- Masks refused. -/
+  /-- Textures refused. -/
   refused : Nat := 0
+  /-- The ids of the dropped textures, which the code that keeps the store frees. -/
+  freed : Array UInt32 := #[]
 deriving Inhabited
+
+/-- The empty store of pictures: at most `pictureEntries` pictures, their bytes not counted, any
+size, a key of at most 1023 bytes. -/
+def pictures : Store :=
+  { maxEntries := pictureEntries, maxBytes := 2 ^ 63, maxOne := 2 ^ 63, maxKey := 1023 }
 
 namespace Store
 
-/-- The least recently used mask, if any. -/
-def lru? (st : Store) : Option String :=
-  (st.ents.fold (init := none) fun best k (_, t) => match best with
-    | some (_, tb) => if t < tb then some (k, t) else best
-    | none => some (k, t)).map (·.1)
+/-- The least recently used key of `ents`, if any. -/
+def lruOf (ents : Std.HashMap String Ent) : Option String :=
+  (ents.fold (init := none) fun best k e => match best with
+    | some (_, tb) => if e.tick < tb then some (k, e.tick) else best
+    | none => some (k, e.tick)).map (·.1)
 
-/-- `st` without mask `k`. -/
+/-- The least recently used texture, if any. -/
+def lru? (st : Store) : Option String := lruOf st.ents
+
+/-- `st` without texture `k` (its id added to `freed`). -/
 def drop (st : Store) (k : String) : Store :=
   match st.ents[k]? with
-  | some (n, _) => { st with ents := st.ents.erase k, bytes := st.bytes - n }
+  | some e =>
+    { st with ents := st.ents.erase k, bytes := st.bytes - e.bytes,
+              freed := if e.tex == 0 then st.freed else st.freed.push e.tex }
   | none => st
 
-/-- The least recently used masks that are evicted when `n` more bytes go past `capBytes`, at most
-`fuel` of them. -/
+/-- `st` after the least recently used texture is evicted. A store without textures holds no
+bytes. -/
+def evictOne (st : Store) : Store :=
+  match st.lru? with
+  | some k => { st.drop k with evicted := st.evicted + 1 }
+  | none => { st with bytes := 0 }
+
+/-- The least recently used textures evicted until `n` more bytes fit `maxBytes`, in at most `fuel`
+rounds. -/
 def evictFor (st : Store) (n : Nat) : (fuel : Nat) → Store
   | 0 => st
-  | fuel + 1 =>
-    if st.bytes + n ≤ capBytes then st else
-    match st.lru? with
-    | some k => evictFor { st.drop k with evicted := st.evicted + 1 } n fuel
-    | none => st
+  | fuel + 1 => if st.bytes + n ≤ st.maxBytes then st else evictFor st.evictOne n fuel
 
-/-- `st` after a put of `n` bytes under `key` (`px`: it has pixels). The put is refused (and
-counted) without pixels, over `maskMaxBytes`, or with a key over `keyMax` bytes. Else the old mask
-of that key is dropped. Then the least recently used masks are evicted until the mask fits both
-caps, and the mask is stored. -/
-def put (st : Store) (key : String) (n : Nat) (px : Bool := true) : Store :=
-  if !px || n > maskMaxBytes || key.utf8ByteSize > keyMax then { st with refused := st.refused + 1 }
+/-- `st` after a put of `n` bytes under `key`, with texture id `tex` (`px`: it has pixels). The
+put is refused (and counted) without pixels, over `maxOne`, or with a key over `maxKey` bytes.
+Else the old texture of that key is dropped. Then the least recently used textures are evicted
+until the new one fits both caps, and it is stored. -/
+def put (st : Store) (key : String) (n : Nat) (px : Bool := true) (tex : UInt32 := 0) : Store :=
+  if !px || n > st.maxOne || key.utf8ByteSize > st.maxKey then
+    { st with refused := st.refused + 1 }
   else
-    let st := (st.drop key).evictFor n st.ents.size
-    let st := if st.ents.size < entries then st else
-      match st.lru? with
-      | some k => { st.drop k with evicted := st.evicted + 1 }
-      | none => st
-    { st with ents := st.ents.insert key (n, st.tick + 1), bytes := st.bytes + n,
+    let st := st.drop key
+    let st := st.evictFor n (st.ents.size + 1)
+    let st := if st.ents.size < st.maxEntries then st else st.evictOne
+    { st with ents := st.ents.insert key ⟨n, st.tick + 1, tex⟩, bytes := st.bytes + n,
               tick := st.tick + 1 }
 
-/-- A flag that is true if mask `key` is held, and the store with its use noted when it is. -/
+/-- A flag that is true if texture `key` is held, and the store with its use noted when it is. -/
 def has (st : Store) (key : String) : Bool × Store :=
   match st.ents[key]? with
-  | some (n, _) =>
-    (true, { st with ents := st.ents.insert key (n, st.tick + 1), tick := st.tick + 1 })
+  | some e => (true, { st with ents := st.ents.insert key { e with tick := st.tick + 1 },
+                               tick := st.tick + 1 })
   | none => (false, st)
 
-/-- The masks held, their bytes, and the masks evicted and refused (`Backend.memStats`). -/
+/-- The store with a use of texture `key` noted (a draw), when it is held. -/
+def touch (st : Store) (key : String) : Store := (st.has key).2
+
+/-- The store with the bytes of `key` no longer counted: its texture could not be made. -/
+def noBytes (st : Store) (key : String) : Store :=
+  match st.ents[key]? with
+  | some e =>
+    { st with ents := st.ents.insert key { e with bytes := 0 }, bytes := st.bytes - e.bytes }
+  | none => st
+
+/-- The store with `freed` emptied, and the ids that were in it. -/
+def takeFreed (st : Store) : Array UInt32 × Store := (st.freed, { st with freed := #[] })
+
+/-- The textures held, their bytes, and the textures evicted and refused (`Backend.memStats`). -/
 def stats (st : Store) : Nat × Nat × Nat × Nat := (st.ents.size, st.bytes, st.evicted, st.refused)
 
 end Store

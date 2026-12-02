@@ -57,7 +57,8 @@ void ideil_r_sdf(IdeilRRect r, float rad, float thick, uint32_t rgba, float kp);
 void ideil_r_clip_push(IdeilRRect r); void ideil_r_clip_pop(void); void ideil_r_clip_reset(void);
 
 /* A w x h texture of `format` from `px` (rows from the top; NULL: all zero), sampled by points, its
- * edges repeated; NULL on a failure. A w x h RGBA8 target, cleared by its first `ideil_r_clear`. */
+ * edges repeated; NULL on a failure. A w x h RGBA8 target, cleared by its first `ideil_r_clear`; NULL on
+ * a failure too (a caller that draws into NULL draws into the window). */
 IdeilRTex *ideil_r_texture_new(int w, int h, int format, const void *px);
 IdeilRTex *ideil_r_target_new(int w, int h);
 /* The texels (x, y, w, h) of `t` replaced by `px` (its format, rows from the top). */
