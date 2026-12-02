@@ -22,7 +22,7 @@ shortTitle := "IdeilGui.Compose"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
 
 *Proved properties:* {ref "proved-IdeilProofs.Gui.Compose"}[The input method's messages]:
-`decode_marked`, `decode_taken`
+`decode_marked`, `decode_plain`, `decode_taken`
 
 {apiModule IdeilGui.Compose}
 
