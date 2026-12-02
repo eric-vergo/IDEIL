@@ -2374,8 +2374,9 @@ it).</p><p>It needs no network and no settings folder. The check runs next to th
 many files and megabytes it read, and <span class="ideil-kbd"><kbd class="ideil-chord"><kbd>Esc</kbd></kbd></span> or <strong>Cancel</strong> stops it. An app with the Language
 Reference and the manual (about 2,200 files and 900 MB with the terminal editor) takes one or two
 seconds.</p><p>The report has one line for each group of files. Each line says <strong>matches</strong>, <strong>differs</strong> or <strong>absent</strong>.
-Under a group that differs, the report gives the first file that differs and what is wrong with it
-(<strong>changed</strong>, <strong>missing from the app</strong>, <strong>not in BUILD-OUTPUTS.json</strong>, <strong>a symbolic link (not followed)</strong>):</p><ul><li><p><strong>Source</strong>: the source that the app includes (<code>Contents/Resources/src</code>). The hash of its list,
+Under a group that differs, the report gives the first file that differs. It also gives what is
+wrong with that file (<strong>changed</strong>, <strong>missing from the app</strong>, <strong>not in BUILD-OUTPUTS.json</strong>, <strong>a symbolic
+link (not followed)</strong>):</p><ul><li><p><strong>Source</strong>: the source that the app includes (<code>Contents/Resources/src</code>). The hash of its list,
 <code>src/MANIFEST</code>, is the hash that <code>BUILD-INPUTS.json</code> records and the <strong>source</strong> of the identity.
 Each file that the list names has its recorded hash and size.</p></li><li><p><strong>Build record</strong>: the hash of <code>BUILD-INPUTS.json</code> is the hash that <code>BUILD-OUTPUTS.json</code> records and
 the <strong>inputs</strong> of the identity. The line tells if it is the product or the test build, and gives
@@ -2402,9 +2403,9 @@ matches, 1 otherwise. The terminal editor checks the app next to it, or the app 
 in the app, or a symbolic link to the app. The app checked is its real path, named on the <code>App:</code>
 line of the report. The terminal editor is looked for next to it.</p><p>The terminal editor prints each character of the report as it shows it (control characters as their
 pictures). Thus a file name in the app cannot move the cursor or change the title of the terminal. A
-failure during the read, for example a folder that cannot be listed, shows as "This build could not
-be verified: &lt;reason&gt;" with exit status 1, and in the same way in the dialog. The check reads the
-records as untrusted input:</p><ul><li><p>It reports a damaged record as damaged, with the rule that it breaks.</p></li><li><p>It refuses a path in a record that goes out of the app.</p></li><li><p>It follows no symbolic link in the app.</p></li></ul><p>From a checkout, <code>python3 -I scripts/build-manifest.py check IDEiL.app</code> (the script that writes the
+failure during the read shows as "This build could not be verified: &lt;reason&gt;" with exit status 1,
+and in the same way in the dialog. An example of such a failure is a folder that cannot be listed.
+The check reads the records as untrusted input:</p><ul><li><p>It reports a damaged record as damaged, with the rule that it breaks.</p></li><li><p>It refuses a path in a record that goes out of the app.</p></li><li><p>It follows no symbolic link in the app.</p></li></ul><p>From a checkout, <code>python3 -I scripts/build-manifest.py check IDEiL.app</code> (the script that writes the
 records) checks an app in the same way, with the three checks of the terminal editor.
 <code>bash scripts/identity.sh verify IDEiL.app/Contents/Resources/src</code> checks only the included source.
 <code>bash tests/build/rebuild-compare.sh</code> builds each included program from the same commit in a second
