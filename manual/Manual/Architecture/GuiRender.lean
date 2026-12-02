@@ -239,8 +239,11 @@ outline as four rectangles, in 32-bit floats. The window in cells only
 chrome does.
 
 The reach gate ({ref "arch-testing-gates"}[Gates]) refuses an import of a Metal symbol by an object
-outside the backend, and an import of raylib, GLFW or OpenGL by any object. A Metal plant in the
-object that draws the frame's primitives must be refused. The same plant in the object of the
+outside the backend, and an import of raylib, GLFW or OpenGL by any object. The functions of the
+backend that give its Metal objects (`ideil_m_device` and the other `ideil_m_` functions) are Metal
+symbols for this rule. A Metal plant in the
+object that draws the frame's primitives must be refused. A plant that gets the device with
+`ideil_m_device` and sends it a message must also be refused. The same plant in the object of the
 backend must not be refused. A plant of raylib, GLFW and OpenGL must be refused in both objects.
 
 The Metal backend records each call as vertices in one array. It groups them in draws (one texture,

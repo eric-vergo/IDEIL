@@ -2,8 +2,7 @@
 
 What a person checks by hand on the product build of the GUI, `ideil-gui-product`, which draws with
 the Metal backend in AppKit's native view (`docs/design/native-view.md`) and links no library outside
-the macOS SDK. For comparison, the installed `IDEiL.app` (an older build, drawn with raylib and
-OpenGL) can run beside it. The scripted suites cover the pixels of the shots and the event words;
+the macOS SDK. For comparison, the installed `IDEiL.app` can run beside it, whatever build it is. The scripted suites cover the pixels of the shots and the event words;
 these checks cover what only eyes and real hands see.
 
 ## Set-up
@@ -48,7 +47,7 @@ says what to do, what to look for, and what "pass" means. Answer by number.
    no stutter and no tearing.
 9. **Colour.** Compare a coloured element (a keyword, the status bar, a selection) in both windows.
    Pass: the colours are the same in both: the Metal layer is untagged, so macOS shows the theme's
-   values as they are, as on the OpenGL surface of the installed app
+   values as they are, with no colour matching, as an OpenGL surface shows them
    (`docs/measurements/metal-colour.md`).
 10. **Dark and light appearance.** With the theme following the system, switch System Settings >
     Appearance between Light and Dark while the window is open. Pass: the window changes theme at
