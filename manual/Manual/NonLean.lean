@@ -2432,7 +2432,7 @@ file := "Test-suites-and-harness"
   An input method's composition through the GUI's own window, on a hidden instance: the `mark`,
   `commit`, `unmark` and `keych` lines of `IDEIL_GUI_INJECT` make an input method's calls on the
   native view; the script's probes check the marked text in the line, the commit, the cancel, a
-  taken Escape and the candidate window's rectangle.
+  taken Escape and the candidate window's rectangle. A flow of `scripts/gui-smoke.sh`.
 
   Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
   inject file from outside.

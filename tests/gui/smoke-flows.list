@@ -17,6 +17,7 @@ tex_macros
 window_resize
 live_present
 native_keys
+inline_ime
 welcome
 palette_mru
 markdown
