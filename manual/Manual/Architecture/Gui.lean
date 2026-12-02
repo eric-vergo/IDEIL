@@ -249,7 +249,8 @@ refresh after it. Thus each frame is presented one time in a refresh at most. Wh
 the last four refreshes, the wait is a critical kqueue timer at the time of the next refresh, from
 the time of that tick. This wakes the main thread directly. Else the wait stops at the next tick.
 If neither comes in one and a half refresh intervals, the wait stops. A tick for which no frame
-waited in the last two refreshes stops the link. The next wait starts it again. Thus an idle window gets no ticks.
+waited in the last two refreshes stops the link. The next wait starts it again. Thus an idle
+window gets no ticks.
 
 One switch selects the clock. {api}`IdeilGui.Native` starts the link one time, after the window
 opens ({name IdeilGui.Native.rlPaceLink}`rlPaceLink`). With `IDEIL_GUI_PACE=timer`, or when there
@@ -285,8 +286,8 @@ The C side writes an `ftc` line. It holds the end of the work, the present, the 
 the poll before it. It also holds the arrival of the first input of the frame at the native view
 (the time of the event itself), the pace, and the refresh of the display link at which the wait
 stopped (`k`). It also writes an `fwh` line for each scroll event, and an `ftk` line for each tick
-of the display link. The Lean side writes an `ft-pace` line one time: it tells if the link or the timer
-paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and of
+of the display link. The Lean side writes an `ft-pace` line one time: it tells if the link or the
+timer paces the frames. C and Lean read the same monotonic clock. The times of AppKit's events and of
 the ticks are on the uptime clock, which stops while the computer sleeps.
 {file}`c/ideil_native_clock.c` adds the difference between the two clocks. It reads the difference
 between two reads of the uptime clock, and keeps the try with the shortest gap of four. Thus a
