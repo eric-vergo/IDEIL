@@ -15,6 +15,7 @@
  *   focus <0|1>                      the window resigns or becomes key, as when another app comes in front
  *   close                            the close button pressed (performClose:)
  *   host <x> <y> <w> <h>             a subview over that rect that takes its own clicks (a web view's host)
+ *   mark <a> <n> <text> | unmark     an input method's marked text (UTF-16 units a..a+n selected), its commit
  * Any thread. Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -67,6 +68,9 @@ int ideil_native_inject_line(const char *line) {
   if (!strncmp(line, "close", 5)) { ideil_gui_on_main(^{ [w performClose:nil]; }); return 1; }
   if (sscanf(line, "focus %d", &on) == 1) {
     ideil_gui_on_main(^{ if (on) [w becomeKeyWindow]; else [w resignKeyWindow]; }); return 1; }
+  unsigned ua, un; if (sscanf(line, "mark %u %u %255s", &ua, &un, text) == 3 || !strncmp(line, "unmark", 6)) { int mk = line[0] == 'm';
+    NSString *t = @(text) ?: @""; ideil_gui_on_main(^{ id v = w.contentView; if (mk) [v setMarkedText:t selectedRange:NSMakeRange(ua, un)
+      replacementRange:NSMakeRange(NSNotFound, 0)]; else [v unmarkText]; }); return 1; }
   if (sscanf(line, "host %lf %lf %lf %lf", &x, &y, &dx, &dy) == 4) {
     ideil_gui_on_main(^{ NSButton *h = [NSButton buttonWithTitle:@"" target:nil action:nil];
       h.frame = NSMakeRect(x, y, dx, dy); [w.contentView addSubview:h]; }); return 1; }

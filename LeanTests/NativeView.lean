@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Keys
+import IdeilGui.Compose
 import IdeilGui.Mouse
 import IdeilGui.NativeView
 import LeanTests.Support.Check
@@ -123,10 +124,31 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   unless us do
     IO.println s!"native view: layout {← NativeView.layout}: the grave dead key's è posted"
   let (w, _) ← drive ["key 50 4 0", if us then "key 14 0 0" else "key 14 0 0 è"]
-  let (_, evs) := Keys.undoDeadGrave none 0 (Keys.decodeEvents w)
+  let (_, evs) := Keys.undoDeadGrave none 0 (Compose.decode w)
+  -- the key and text words are as they are without an input method; the input method's messages
+  -- among them (a pending dead key that AppKit shows as marked text) change no event but the
+  -- composition's
+  let plain := w.filter (· &&& Compose.msgBit == 0)
   ck "text: Option-` then E gives the toggle and a plain e"
-    (same w #[96 ||| keyMods 4, 69, 0x40000000 ||| 0xE8] &&
-      evs == #[.key (.char '`') { alt := true }, .key (.char 'e') {}]) s!"{w} {repr evs}"
+    (same plain #[96 ||| keyMods 4, 69, 0x40000000 ||| 0xE8] &&
+      evs.filter (!· matches .compose _) ==
+        #[.key (.char '`') { alt := true }, .key (.char 'e') {}]) s!"{w} {repr evs}"
+  -- marked text: the header, the code points, the selected part in code points (an emoji is two
+  -- UTF-16 units), then its commit: the composition's end and the text
+  let (w, _) ← drive ["mark 1 3 a😀b"]
+  ck "marked text: the view's message"
+    (same w #[0x80000003, 0x61, 0x1F600, 0x62, 1, 2] &&
+      Compose.decode w == #[.compose { text := "a😀b", start := 1, len := 2 }]) s!"{w}"
+  let (w, _) ← drive ["unmark"]
+  ck "marked text: unmarkText commits it"
+    (same w #[0x80000000, 0, 0, 0x40000061, 0x40000000 ||| 0x1F600, 0x40000062]) s!"{w}"
+  let (w, _) ← drive ["mark 0 0 x", "key 0 0 0 a"]
+  -- without an input method, AppKit commits the marked text before the key's text, and the key's
+  -- word is withdrawn (it was pressed while text was marked)
+  ck "marked text: a key while text is marked commits it, its word withdrawn"
+    (same w #[0x80000001, 0x78, 0, 0, 65, 0x80000000, 0, 0, 0x40000078, 0x40000061,
+        Compose.takenWord] &&
+      Compose.decode w == #[.key (.char 'x') {}, .key (.char 'a') {}, .compose {}]) s!"{w}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
