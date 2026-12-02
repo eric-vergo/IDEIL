@@ -125,6 +125,8 @@ tag docs/design/vscode-parity.md ^M\d{1,2}$
 tag docs/design/lean-features.md ^M7$
 tag docs/design/scrolling.md ^M2$
 tag docs/design/split-view-layout.md ^M1$
+# The live-resize note names the parity metric of its live frames' rate (M1).
+tag docs/design/live-resize.md ^M1$
 tag docs/PURITY.md ^([Mm]\d{1,2}|tp60)$
 tag scripts/parity.sh ^([Mm]\d{1,2}|c5)$
 tag scripts/accept.sh ^M\d$

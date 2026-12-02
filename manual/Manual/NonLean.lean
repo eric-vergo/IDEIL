@@ -486,7 +486,7 @@ file := "GUI-shims-C"
   (`IDEIL_GUI_SCRIPT`) controls the run. The second hook is the flood of the web queue by the step
   script (`web <id> flood`). The flood is bulk lines, then a press and a jump in one call.
 
-  Why not Lean: C: `c/ideil_gui_input.c` asks for the first hook from C. The second hook pushes
+  Why not Lean: C: `c/ideil_gui_ninput.m` asks for the first hook from C. The second hook pushes
   onto the queue of `c/ideil_gui_webq.c`, whose lines are CoreFoundation strings.
 
   License: Apache-2.0. The file defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.

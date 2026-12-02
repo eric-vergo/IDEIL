@@ -5,7 +5,7 @@
 # of target (a tree folder row: it expands / collapses; the Explorer activity item: the side bar
 # hides / shows; a tab: the window title follows), each checked after the tap. The taps are
 # in-process NSEvents (IDEIL_GUI_INJECT, c/ideil_gui_inject.m): AppKit's and the native view's real event path
-# into c/ideil_gui_mbtn.c, with nothing posted to the system (docs/QA-GUI.md "Safety").
+# into c/ideil_native_queue.c, with nothing posted to the system (docs/QA-GUI.md "Safety").
 #   bash tests/gui/mac_tap_check.sh <project dir> <folder> <fileA> <fileB> [n]
 # (<folder>: a top-level folder near the tree's top whose first child row then shows / goes)
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Prints the rates; exit 0 iff 100 %.
