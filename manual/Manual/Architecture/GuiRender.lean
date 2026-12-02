@@ -281,6 +281,11 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   edge after it.
 * `IdeilProofs.Gui.Lower.parts_balanced`: the primitives of a lowered frame pop each clip
   that they push.
+* `IdeilProofs.Gui.Lower.frame_bytes`: the bytes that the store sends are the bytes of the parts
+  of its layers, also when the store takes some parts from its cache. The theorem is true for each
+  store that the backend can make (`IdeilProofs.Gui.Lower.Valid`).
+* `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
+  bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
   the encoder wrote.
 
