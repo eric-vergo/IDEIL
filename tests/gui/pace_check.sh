@@ -21,6 +21,8 @@
 # Exit status: 0 on PASS or SKIP, 1 on a failed check, 2 when the binary is missing.
 # Shell, not Lean: it runs the built app as a black box through the feel runner and reads its trace.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory, trust set
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "pace-check: SKIP (not macOS)"; exit 0; }

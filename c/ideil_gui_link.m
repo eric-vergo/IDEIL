@@ -13,7 +13,7 @@
 #include <stdatomic.h>
 #include <lean/lean.h>
 #include "ideil_native.h"
-int ideil_gui_pace_tick(uint64_t t, uint64_t p); void ideil_gui_pace_use_link(int on);  /* c/ideil_gui_pace.c */
+int ideil_gui_pace_tick(uint64_t up, uint64_t t, uint64_t p); void ideil_gui_pace_use_link(int on);  /* c/ideil_gui_pace.c */
 int ideil_gui_refresh_fixed(void); void ideil_gui_on_main(void (^b)(void));  /* pace.c, c/ideil_gui_main.c */
 static CADisplayLink *g_link; static CFRunLoopRef g_loop; static _Atomic int g_stopped;
 @interface IdeilLinkTarget : NSObject
@@ -22,7 +22,8 @@ static CADisplayLink *g_link; static CFRunLoopRef g_loop; static _Atomic int g_s
 /* The link's thread, at each refresh: the tick to the pace, which says whether the link goes on. */
 - (void)tick:(CADisplayLink *)l {
   double p = l.targetTimestamp - l.timestamp;
-  if (!ideil_gui_pace_tick(ideil_native_trace_ns(l.timestamp), (uint64_t)(p * 1e9))) { l.paused = YES; g_stopped = 1; }
+  uint64_t up = (uint64_t)(l.timestamp * 1e9);
+  if (!ideil_gui_pace_tick(up, ideil_native_trace_ns(l.timestamp), (uint64_t)(p * 1e9))) { l.paused = YES; g_stopped = 1; }
 }
 @end
 /* Any thread: a stopped link starts again (on its own thread). */

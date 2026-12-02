@@ -11,7 +11,7 @@ frame pace, the scroll rate, typing latency, live resize and idle CPU, against t
   screen, so the main display's link paces them); the frame trace read by `scripts/trace-stats.py`.
 - Apple M2 Ultra, one external display at 60 Hz (5120 × 2880, the only display connected), macOS 26;
   2 December 2026; one-minute load average 5.2 to 7.6 throughout.
-- `scripts/parity.sh --gate` (the quick set: M1 to M4, M6, M9) with the link, then `scripts/parity.sh
+- `scripts/parity.sh --gate` (the quick set: live resize, scrolling, typing, launch, the large file, idle) with the link, then `scripts/parity.sh
   --only feel` with `IDEIL_GUI_PACE=timer`; `tests/parity/ideil/feel.sh` `type` and `wheel-stream`
   with `FEEL_REFRESH=120` for the timer at 120 Hz; `tests/gui/pace_check.sh`; `tests/gui/idle_cpu.sh`
   under the GUI lock (a visible window, which its view's link paces).
@@ -31,20 +31,20 @@ says whether presents fall on refresh boundaries; the timer has no ticks and onl
 | Typing pace (`type`): frames/s | 59.4, 59.6 | 59.9 | 120.1 | 117.6 |
 | Typing pace: on refresh | 99.6 %, 99.6 % | — | — | — |
 | Typing pace: one refresh apart | 99.6 %, 99.6 % | 99.6 % | 99.8 % | 98.9 % (load 3 to 11) |
-| Notch stream (`wheel-stream`, M2), four runs: frames/s while moving | 60.0 to 60.3 | 60.4 | 120.1 | 118.7 to 119.2 (panes) |
+| Notch stream (`wheel-stream`), four runs: frames/s while moving | 60.0 to 60.3 | 60.4 | 120.1 | 118.7 to 119.2 (panes) |
 | Notch stream: on refresh | 100 %, 100 %, 100 %, 99.2 % | — | — | — |
 | Notch stream: one refresh apart | 98.3 %, 99.2 %, 100 %, 100 % | 100 % | 99.6 % | — |
-| Keystroke to swap (M3), median / p95 | 3.03 / 3.65 ms | 3.34 / 4.03 ms | — | 7.99 / 9.19 ms (60 Hz) |
-| Input to swap, woken from idle (M3), median / p95 | 3.40 / 3.81 ms | 3.63 / 3.98 ms | — | 10.88 / 12.72 ms (60 Hz) |
-| Live resize (M1), live frames/s, caret c5 / c200 | 125.7 / 125.6, 100 % one refresh apart | 125.7 / 125.8, 100 % | — | — |
-| Idle CPU inside an idle step (M9) | 0.9 % | 0.7 % | — | 1.9 to 3 % |
+| Keystroke to swap, median / p95 | 3.03 / 3.65 ms | 3.34 / 4.03 ms | — | 7.99 / 9.19 ms (60 Hz) |
+| Input to swap, woken from idle, median / p95 | 3.40 / 3.81 ms | 3.63 / 3.98 ms | — | 10.88 / 12.72 ms (60 Hz) |
+| Live resize, live frames/s, caret c5 / c200 | 125.7 / 125.6, 100 % one refresh apart | 125.7 / 125.8, 100 % | — | — |
+| Idle CPU inside an idle step | 0.9 % | 0.7 % | — | 1.9 to 3 % |
 | Idle CPU, no script / a plain wait | 0.4 % / 7.4 % | — | — | — |
 | Idle CPU, a visible window (`idle_cpu.sh`), editor / web tab | 0.5 % / 0.5 % | — | — | 1.3 to 2.7 % |
-| Launch, exec to the first swap (M4), median | 249.2 ms | — | — | 337 to 386 ms |
-| The 500,001-line file, key work p95 (M6) | 4.99 ms | — | — | 5.89 ms |
+| Launch, exec to the first swap, median | 249.2 ms | — | — | 337 to 386 ms |
+| The 500,001-line file, key work p95 | 4.99 ms | — | — | 5.89 ms |
 
-The R4 figures of the same Metal build before the link (the switched build): typing woken from idle
-3.78 / 4.02 ms, idle 0.8 %, M1 125.7 / s, notch stream 60.4 / s at 60 Hz. The link changes none of
+The figures recorded for the same Metal build paced by the timer alone: typing woken from idle
+3.78 / 4.02 ms, idle 0.8 %, live resize 125.7 / s, notch stream 60.4 / s at 60 Hz. The link changes none of
 them beyond the spread of these runs.
 
 The link: after the last frame of every run, exactly 3 ticks came and then none (`pace_check.sh`: 6.1

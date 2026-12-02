@@ -48,7 +48,7 @@ frame, the launch's, is left out):
                   step, is 1); travel per step = travel / the scroll offsets' sum (or / steps without fwh):
                   50 for notches, 10 for precise deltas (0.1 a point, as the native view scales them).
   link            the pace's source (ft-pace: link or timer) and the display link's ticks (ftk). on refresh: of
-                  the pairs of main frames in a burst, the share where the second frame's swap lies in the
+                  the pairs of main frames in a burst whose second frame drew input (ft.ev > 0), the share where the second frame's swap lies in the
                   refresh that the first frame's wait ended on (ftc.k < ftc.s < ftc.k + ftc.r) and the second
                   wait ended on the next refresh (its ftc.k one period later, within a quarter); a wait the link
                   did not end (k = 0) is a miss; none without ticks (the timer). quiet: the ticks after the last frame's swap, and the time from
@@ -154,10 +154,11 @@ def link(recs, main):
     """The display link's figures (see the module docstring): source, ticks, on-refresh share, quiet after."""
     src = next((d.get("src") for tag, d in recs if tag == "ft-pace"), None)
     ticks = [num(d, "t") for tag, d in recs if tag == "ftk"]
-    cs = [f["c"] for f in main if "c" in f]
+    fs = [f for f in main if "c" in f]
+    cs = [f["c"] for f in fs]
     on = n = 0
-    for a, b in zip(cs, cs[1:]):
-        if num(b, "s") - num(a, "s") >= 100e6:  # a pause: not a burst
+    for fb, a, b in zip(fs[1:], cs, cs[1:]):
+        if num(b, "s") - num(a, "s") >= 100e6 or not num(fb, "ev"):  # a pause, or a frame no input asked for
             continue
         ka, kb, period = num(a, "k"), num(b, "k"), num(b, "r")
         n += 1
