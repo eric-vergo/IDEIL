@@ -17,7 +17,8 @@ PILean, its section "The manifest"). It is one JSON object `{"format":"pilean-ma
   and `version`;
 * as an option, `repo`, `commit`, `standing` and `theorems` (`proves` in the earlier releases of
   PILean). These give the standing of the figure (`ImageSource.standingOf?`);
-* as an option, the color pairs `darkColours` and `darkOpacities`, which IDEiL does not read;
+* as an option, the color pairs `darkColours` and `darkOpacities`: arrays of pairs of strings
+  (`pairsOk`), which IDEiL does not use;
 * for a file of a motion, its record: `kind`, `keys`, `cycle`, `captions`, `checks`, `errorsLeft`,
   `narrow` and, as an option, `stills` (`motionOf`).
 
@@ -71,7 +72,7 @@ def maxFiles : Nat := 65536
 
 /-- The format that PILean writes (`currentFormat`). It records the standing as `linked`, with
 `theorems` as a JSON array of names. For a file that a page can put inline, it also has the color
-pairs of its theme (`darkColours` and `darkOpacities`). IDEiL does not read them. Each file of a
+pairs of its theme (`darkColours` and `darkOpacities`). IDEiL does not use them. Each file of a
 motion records the motion. An entry with a key that is not in `entryKeys` is refused. -/
 def currentFormat : String := "pilean-manifest-4"
 
@@ -428,6 +429,13 @@ def keyStillsOk (mo : Motion) (es : Array Entry) : Bool := Id.run do
       let keys := match mo.stills with | some ks => ks.toList | none => List.range mo.keys
       keys.all fun k => got.contains (k, "svg") && got.contains (k, "png")
 
+/-- True if the value `v` of the key `darkColours` or `darkOpacities` is an array of pairs of
+strings, as PILean's reader requires in every format. -/
+def pairsOk (v : Value) : Bool :=
+  match v with
+  | .arr xs => xs.all fun | .arr #[.str _, .str _] => true | _ => false
+  | _ => false
+
 /-- The entry that an object describes in the manifest format `format` (see the module docstring),
 or why there is none. -/
 def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFormat) :
@@ -435,6 +443,9 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := currentFor
   if format == currentFormat then
     if let some (k, _) := fs.find? (!entryKeys.contains ·.1) then
       throw s!"the key {k} is not one of this format"
+  for k in ["darkColours", "darkOpacities"] do
+    if let some v := field? fs k then
+      if !pairsOk v then throw s!"the key {k} must be an array of pairs of strings"
   let str (k : String) : Except String String := match field? fs k with
     | some (.str s) => pure s
     | _ => throw s!"the key {k} must be a string"

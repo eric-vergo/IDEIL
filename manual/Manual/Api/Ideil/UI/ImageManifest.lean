@@ -73,6 +73,8 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 
 {apiDecl Ideil.UI.ImageManifest.keyStillsOk}
 
+{apiDecl Ideil.UI.ImageManifest.pairsOk}
+
 {apiDecl Ideil.UI.ImageManifest.Entry.ofFields}
 
 {apiDecl Ideil.UI.ImageManifest.parse}

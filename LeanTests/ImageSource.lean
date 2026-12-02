@@ -107,6 +107,10 @@ def formatWithMotions (check : Check) (entry rel sha : String) (src : ImageSourc
     ck s!"manifest with motions: {name} is invalid" (verdict es == .invalid) (doc es)
   refused "a key that is not one of the format"
     [entry.replace "\"version\":" "\"note\":1,\"version\":"]
+  refused "dark colour pairs that are not an array"
+    [entry.replace "\"version\":" "\"darkColours\":5,\"version\":"]
+  refused "dark opacity pairs that are not pairs of strings"
+    [entry.replace "\"version\":" "\"darkOpacities\":[[\"a\"]],\"version\":"]
   refused "a string of theorems"
     [entry.replace "\"version\":" "\"standing\":\"linked\",\"theorems\":\"X\",\"version\":"]
   refused "a kind other than motion" (entry :: motion (record.replace "\"motion\"" "\"film\""))
