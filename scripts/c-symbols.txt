@@ -1975,7 +1975,6 @@ ideil_native_inject.o	U	___assert_rtn
 ideil_native_inject.o	U	___objc_personality_v0
 ideil_native_inject.o	U	___stack_chk_fail
 ideil_native_inject.o	U	___stack_chk_guard
-ideil_native_inject.o	U	_getenv
 ideil_native_inject.o	U	_ideil_gui_on_main
 ideil_native_inject.o	U	_ideil_native_hidden
 ideil_native_inject.o	U	_ideil_native_window
