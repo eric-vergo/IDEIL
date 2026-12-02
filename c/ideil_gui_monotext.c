@@ -12,7 +12,8 @@ void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);  /
 void ideil_ct_set_font(int fid, const char *path);
 int ideil_ct_units(int fid, int *upm, int *height, int *adv);
 static int g_em = 0; static float g_box = 0, g_asc = 0;
-static void set_em(int em) { g_em = em; ideil_ct_metrics((float)em, 400, 1, &g_box, &g_asc); }  /* canvas pixels */
+/* The editor font's em in canvas pixels, with its line box and ascent. */
+static void set_em(int em) { g_em = em; ideil_ct_metrics((float)em, 400, 1, &g_box, &g_asc); }
 /* The editor font's file and em in canvas pixels (the window's start, c/ideil_gui.c). */
 void ideil_gui_mono_font(const char *path, int em) { ideil_ct_set_font(1, path); set_em(em); }
 /* The editor font at an em of `px` canvas pixels (zoom); Lean then reads `ideil_gui_font_units`. */
