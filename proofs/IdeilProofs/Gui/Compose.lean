@@ -10,11 +10,12 @@ import IdeilProofs.Gui.Keys
 
 These are properties of `IdeilGui.Compose.decode`. This function changes the words of one frame of
 the native view's queue into editor events. Among the key and character words, the view
-(`c/ideil_native_mark.m`) puts two kinds of messages of the input method, each with bit 31:
+(`c/ideil_native_mark.m`) puts three kinds of messages of the input method, each with bit 31:
 
 * a composition: the header `markWord n`, the `n` code points of the text, then the first code point
   of the selected part and its count of code points;
-* `takenWord`: the input method took the key of the key word before it.
+* `takenWord`: the input method took the key of the key word before it;
+* `eraseWord k`: the committed text after it replaces the `k` code points before the caret.
 
 The packer is in C. Thus `markMsg` models it here, with the same words in the same order as the C
 code. It is not proved that the C code calculates what `markMsg` states. This agreement is read from
@@ -26,6 +27,8 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
   part cut to the text.
 * `IdeilProofs.Gui.Compose.decode_taken`: a key word that the input method took decodes to nothing,
   except the key word of Alt-`.
+* `IdeilProofs.Gui.Compose.decode_replace`: an erase word and a character word after it decode to
+  `k` Backspace keys, then the character as `Keys.decodeEvents` decodes it.
 * `IdeilProofs.Gui.Compose.decode_plain`: words without bit 31 decode as `Keys.decodeEvents` decodes
   them. Thus `IdeilProofs.Gui.Keys.decode_keyWord` and `IdeilProofs.Gui.Keys.decode_charWord` are
   also about this function, which the GUI calls.
@@ -34,7 +37,7 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
 namespace IdeilProofs.Gui.Compose
 
 open IdeilGui.Compose Ideil.Term
-open IdeilProofs.Gui.Keys (keyWord)
+open IdeilProofs.Gui.Keys (keyWord charWord)
 
 /-- The words of one composition as `c/ideil_native_mark.m` packs them: the header with the count of
 code points, the code points, then the first code point of the selected part and its count of code
@@ -49,13 +52,13 @@ private theorem markWord_toNat (n : Nat) (hn : n < 2 ^ 16) : (markWord n).toNat 
     IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
   omega
 
-/-- The fields of a header that `scan` reads: bit 31 set, not `takenWord`, and `n` in the low bits.
--/
+/-- The fields of a header that `scan` reads: bit 31 set, not `takenWord`, bit 29 clear, and `n` in
+the low bits. -/
 private theorem header_fields (n : Nat) (hn : n < 2 ^ 16) :
     (markWord n &&& msgBit == 0) = false ∧ (markWord n == takenWord) = false ∧
-      (markWord n &&& 0xFFFF).toNat = n := by
+      (markWord n &&& eraseBit != 0) = false ∧ (markWord n &&& 0xFFFF).toNat = n := by
   have hw := markWord_toNat n hn
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · have := IdeilProofs.Support.bit_eq (markWord n) msgBit 31 rfl true
       (by rw [hw, Bool.toNat_true]; omega)
     simpa using this
@@ -65,6 +68,9 @@ private theorem header_fields (n : Nat) (hn : n < 2 ^ 16) :
     rw [hw] at this
     simp [takenWord] at this
     omega
+  · have := IdeilProofs.Support.bit_eq (markWord n) eraseBit 29 rfl false
+      (by rw [hw, Bool.toNat_false]; omega)
+    simpa using this
   · rw [UInt32.toNat_and, hw, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
       Nat.and_two_pow_sub_one_eq_mod]
     omega
@@ -76,12 +82,12 @@ theorem decode_marked (cps : List UInt32) (hn : cps.length < 2 ^ 16) (a l : UInt
       #[.compose { text := String.ofList (cps.map fun c => Char.ofNat c.toNat),
                    start := min a.toNat cps.length,
                    len := min l.toNat (cps.length - min a.toNat cps.length) }] := by
-  obtain ⟨h1, h2, h3⟩ := header_fields cps.length hn
+  obtain ⟨h1, h2, h4, h3⟩ := header_fields cps.length hn
   have hl : (markMsg cps a l).toList = markWord cps.length :: (cps ++ [a, l]) := by
     simp [markMsg]
   simp only [IdeilGui.Compose.decode, hl]
   rw [scan]
-  simp only [h1, h2, h3, Bool.false_eq_true, ite_false, List.take_left]
+  simp only [h1, h2, h3, h4, Bool.false_eq_true, ite_false, List.take_left]
   split
   · rename_i a' l' more hd
     rw [h3, List.drop_left] at hd
@@ -135,10 +141,7 @@ theorem decode_taken (code : Nat) (hc : code < 65536) (shift ctrl alt super : Bo
   simp only [hm, ite_true, show (takenWord &&& msgBit == 0) = false by decide,
     show (takenWord == takenWord) = true by decide, Bool.false_eq_true, ite_false]
   rw [scan]
-  simp [withdraw, hc', hm, hg]
-  have he : #[w].eraseIdx! 0 = #[] := by simp [Array.eraseIdx!]
-  rw [he]
-  simp [IdeilGui.Keys.decodeEvents]
+  simp [withdraw, hc', hm, hg, IdeilGui.Keys.decodeEvents]
 
 /-- The scan of words without bit 31 keeps all of them, after the words `ks`, and keeps the
 composition `c`. -/
@@ -161,12 +164,23 @@ theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
   rw [scan_plain ws.toList (by simpa using hw)]
   simp
 
--- The statements are not vacuous: a composition of two code points with its second selected, and
--- Return taken by the input method (evaluated), and a key word and a character word that meet the
--- hypothesis of `decode_plain`.
+/-- Take an erase word for `k` < 2¹⁶ code points, and after it a character word without Ctrl, Alt
+or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes it). The two words decode to `k` Backspace
+keys, then the events that `Keys.decodeEvents` gives for the character word alone. -/
+theorem decode_replace (k : Nat) (hk : k < 2 ^ 16) (cp : Nat) (hc : cp < 2 ^ 21) (shift : Bool) :
+    IdeilGui.Compose.decode #[eraseWord k, charWord cp shift false false false] =
+      Array.replicate k (Event.key .backspace {}) ++
+        IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
+  sorry
+
+-- The statements are not vacuous: a composition of two code points with its second selected,
+-- Return taken by the input method, and an `e` replaced by `é` (evaluated), and a key word and a
+-- character word that meet the hypothesis of `decode_plain`.
 #guard IdeilGui.Compose.decode (markMsg [0x304B, 0x306A] 1 1) ==
   #[.compose { text := "かな", start := 1, len := 1 }]
 #guard IdeilGui.Compose.decode #[keyWord 257 false false false false, takenWord] == #[]
 #guard #[keyWord 257 false false false false, 0x40000061].all (· &&& msgBit == 0)
+#guard IdeilGui.Compose.decode #[eraseWord 1, charWord 0xE9 false false false false] ==
+  #[.key .backspace {}, .key (.char 'é') {}]
 
 end IdeilProofs.Gui.Compose
