@@ -576,8 +576,8 @@ c_objects objcLean
   -- the GUI's mouse, clipboard, pointer shape and wheel injection on the native view
   | ideil_gui_ninput_o "ideil_gui_ninput.m"
 
-/-- The native view's window, view, keys, queue, clock and image decoder in one static archive, linked
-into both GUI builds. -/
+/-- The native view's window, view, keys, queue, clock and image decoder in one static archive,
+linked into both GUI builds. -/
 target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_clock_o.fetch,
     ← ideil_native_window_o.fetch, ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch,
@@ -669,8 +669,8 @@ lean_exe «ideil-native-test» where
   root := `LeanTests.NativeView
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_native_queue_o, ideil_native_clock_o, ideil_native_window_o, ideil_native_view_o,
-    ideil_native_keys_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_alone_o,
-    ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
+    ideil_native_keys_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o,
+    ideil_native_alone_o, ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
   moreLinkArgs := run_io nativeLinkArgs
 
 /-- The feature registry dump (commands, menu entries, key bindings, config keys) that
