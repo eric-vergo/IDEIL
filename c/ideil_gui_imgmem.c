@@ -34,7 +34,8 @@ static void unname(int i) {  /* id i's index slot emptied, the probe run after i
     if (j <= k ? (j < h && h <= k) : (j < h || h <= k)) continue;  /* home in (j, k]: it stays */
     g_ix[j] = g_ix[k]; g_ix[k] = 0; j = k; }
   free(g_t[i].key); g_t[i].key = NULL; }
-static void drop(int i) { unname(i); ideil_r_texture_free(g_t[i].t); memset(&g_t[i], 0, sizeof g_t[i]); }  /* id i freed */
+/* id i freed: its name, its texture */
+static void drop(int i) { unname(i); ideil_r_texture_free(g_t[i].t); memset(&g_t[i], 0, sizeof g_t[i]); }
 static uint32_t word(const unsigned char **p, const unsigned char *e) {  /* the next word, least significant byte first; 0 past e */
   const unsigned char *q = *p; if (q + 4 > e) { *p = e; return 0; }
   *p = q + 4; return (uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24; }

@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Std.Data.HashMap
+import Std.Data.TreeMap
 import IdeilGui.TexCmd
 
 /-!
@@ -113,11 +113,16 @@ structure Glyph where
   adv : UInt32 := noFont
 deriving Inhabited
 
+/-- The key of the glyph table for code point `cp` under `key`. -/
+def keyOf (cp key : UInt32) : UInt64 := cp.toUInt64 <<< 32 ||| key.toUInt64
+
 /-- The atlas: the glyph table by code point and key, the textures of the pages in order (the last
 one fills), the packer of the last page, and the counts after the start. -/
 structure Cache where
-  /-- (code point, key) ↦ its glyph. -/
-  table : Std.HashMap (UInt32 × UInt32) Glyph := {}
+  /-- `keyOf` code point key ↦ its glyph. A balanced tree: the caches live in a reference that
+  threads share, where every change copies what it changes, so a change copies one path, not the
+  whole table. -/
+  table : Std.TreeMap UInt64 Glyph := {}
   /-- The texture ids of the pages, in the order they were made. -/
   pages : Array UInt32 := #[]
   /-- The packer of the last page. -/
@@ -197,13 +202,13 @@ drawing code gets its entry again. Else it is a miss: when the table is full, ev
 is dropped first; then the glyph is placed (`place`) and put in the table. A code point that no font
 has is kept as such, with no place. -/
 def add (c : Cache) (cp key : UInt32) (r : Raster) (ids : Ids) : Cache × Ids × Cmds :=
-  match c.table[(cp, key)]? with
+  match c.table[keyOf cp key]? with
   | some g => ({ c with hits := c.hits + 1 }, ids, glyphCmd {} cp key g)
   | none =>
     let (c, ids, cmds) := if c.table.size ≥ maxGlyphs then c.reset ids {} else (c, ids, {})
     let (c, ids, g, cmds) :=
       if r.ok then c.place r ids cmds else (c, ids, ({} : Glyph), cmds)
-    ({ c with table := c.table.insert (cp, key) g, misses := c.misses + 1 }, ids,
+    ({ c with table := c.table.insert (keyOf cp key) g, misses := c.misses + 1 }, ids,
       glyphCmd cmds cp key g)
 
 /-- The atlas emptied on a request of the drawing code (a glyph face changed, or the window

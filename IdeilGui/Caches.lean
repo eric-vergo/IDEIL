@@ -35,8 +35,10 @@ recently used texture is the same as when the stores were C.
 
 **Threads.** Only the Lean thread runs this code. An answer runs while that thread waits for a job
 of the main thread. So the caches are read and written in turn, never at the same time. A function
-here writes `state` before it calls the main thread (`rlTexRun`), because an answer can run during
-that call.
+here changes `state` in one step (`modifyGet`) before it calls the main thread (`rlTexRun`), because
+an answer can run during that call. The values of a reference that threads share are copied on
+each change (the runtime never treats them as unshared), so the glyph table is a balanced tree,
+where a change copies one path.
 -/
 
 namespace IdeilGui.Caches
@@ -81,26 +83,18 @@ it carries out. The kinds are 1, a glyph that it did not find (`State.glyph`); 2
 find. -/
 def answer (kind : UInt32) (req : ByteArray) : IO ByteArray := do
   match kind with
-  | 1 =>
-    let (s, cmds) := (← state.get).glyph req
-    state.set s
-    return cmds.bytes
+  | 1 => state.modifyGet fun s => let (s, cmds) := s.glyph req; (cmds.bytes, s)
   | 2 =>
-    let s ← state.get
-    let (atlas, ids, cmds) := s.atlas.clear s.ids
-    state.set { s with atlas, ids }
-    return cmds.bytes
+    state.modifyGet fun s =>
+      let (atlas, ids, cmds) := s.atlas.clear s.ids
+      (cmds.bytes, { s with atlas, ids })
   | 3 =>
     noteDraws
     let path := String.fromUTF8! req
-    let s ← state.get
-    if let some id := s.pictures.ents[path]?.map (·.tex) then
+    if let some id := (← state.get).pictures.ents[path]?.map (·.tex) then
       return ((({} : Cmds)).key id pictureKind path).bytes
     let img ← rlImageLoad path
-    let s ← state.get
-    let (s, cmds) := s.picturePut path img
-    state.set s
-    return cmds.bytes
+    state.modifyGet fun s => let (s, cmds) := s.picturePut path img; (cmds.bytes, s)
   | _ => return ByteArray.empty
 
 /-- Registers `answer` with the drawing code, and the calling thread as the one that runs it. -/
@@ -110,8 +104,9 @@ def serve : IO Unit := rlCacheServe answer
 rules (`MaskStore.Store.put`). -/
 def memPut (key : String) (px : ByteArray) (w h : Nat) : IO Unit := do
   noteDraws
-  let (s, cmds, id) := (← state.get).maskPut key px w h
-  state.set s
+  let (cmds, id) ← state.modifyGet fun s =>
+    let (s, cmds, id) := s.maskPut key px w h
+    ((cmds, id), s)
   let failed ← rlTexRun cmds.bytes
   if id != 0 && failed.contains id then
     state.modify fun s => { s with masks := s.masks.noBytes key }
@@ -136,9 +131,7 @@ not decode store a picture without a texture. -/
 def picturePutBytes (key ext : String) (bytes : ByteArray) : IO Unit := do
   if bytes.size == 0 || bytes.size > 67108864 then return
   let img ← rlImageDecode ext bytes
-  let s ← state.get
-  let (s, cmds) := s.picturePut key img
-  state.set s
+  let cmds ← state.modifyGet fun s => let (s, cmds) := s.picturePut key img; (cmds, s)
   discard <| rlTexRun cmds.bytes
 
 end IdeilGui.Caches

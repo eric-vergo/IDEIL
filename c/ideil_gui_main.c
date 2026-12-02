@@ -57,11 +57,11 @@ void ideil_gui_on_main(void (^b)(void)) {
   g_job = b; unsigned long ticket = g_done; pthread_cond_broadcast(&g_cv);
   while (g_done == ticket) if (!take_live(1)) pthread_cond_wait(&g_cv, &g_mu);
   pthread_mutex_unlock(&g_mu); }
-/* Main thread, inside a job: ask for the live frame, run its jobs until it is drawn; 0 when the
- * Lean thread did not take it within `ms` (it was busy outside ideil_gui_on_main). */
 static struct timespec after(int ms) {  /* the clock time `ms` from now */
   struct timeval now; gettimeofday(&now, NULL); long ns = now.tv_usec * 1000L + (ms % 1000) * 1000000L;
   return (struct timespec){now.tv_sec + ms / 1000 + ns / 1000000000L, ns % 1000000000L}; }
+/* Main thread, inside a job: ask for the live frame, run its jobs until it is drawn; 0 when the
+ * Lean thread did not take it within `ms` (it was busy outside ideil_gui_on_main). */
 int ideil_gui_live_serve(int ms) {
   struct timespec dl = after(ms); pthread_mutex_lock(&g_mu); int r = g_live_fn && !g_live;
   if (r) { g_live = 1; pthread_cond_broadcast(&g_cv); }

@@ -111,7 +111,7 @@ def packerChecks (check : Check) : IO Unit := do
   -- 500 × 500 glyphs: four on a page, the fifth on a new page, the seventeenth drops every page
   let (c, _, cmds) := addAll {} {} (List.replicate 5 (500, 500))
   let news := cmds.filter (·.op == 1)
-  let fifth := c.table[((1004 : UInt32), (7 : UInt32))]?
+  let fifth := c.table[keyOf 1004 7]?
   check "atlas: a glyph past the page's end goes to a new page"
     (c.pages == #[1, 2] && news.size == 2 &&
       (fifth.map fun g => (g.tex, g.rect.x, g.rect.y)) == some (2, 0, 0))
