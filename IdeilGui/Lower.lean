@@ -35,8 +35,8 @@ that finds no clip of the part is dropped. A part that ends with clips pushed po
 exact: a coordinate is an integer number of hundredths of a point, and the device pixels per
 point are the ratio of the canvas width to the window width (`Geom.num`, `Geom.den`). These
 coordinates are snapped: the edges of a rule, the origin of a glyph, the top-left of a canvas
-block. The other floats are calculated as the C side calculated them before, in 32-bit floats in
-the same order, so that the pixels stay the same.
+block. The other numbers are 32-bit floats, calculated in the order that each formula here gives;
+the golden images (`tests/gui/golden/`) pin the pixels that result.
 
 ## Cache
 

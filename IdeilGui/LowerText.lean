@@ -14,9 +14,9 @@ a Codicon, the cells of the editor, with the device-pixel rules of each. It also
 that a text needs (`Req`), so that the caches can rasterize and place the glyphs that they do not
 hold before the lowering reads the table.
 
-The numbers are 32-bit floats, calculated in the order in which the native drawing code
-calculated them, so that each glyph stays on the same pixels. `trunc` is the conversion of a float
-to an integer and back, toward zero.
+The numbers are 32-bit floats, calculated in the order that each formula here gives. That order is
+part of what puts a glyph on its pixels: the golden images (`tests/gui/golden/`) pin the result.
+`trunc` is the conversion of a float to an integer and back, toward zero.
 
 ## Main definitions
 

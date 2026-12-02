@@ -21,7 +21,7 @@ the missing glyphs in one call of the main thread, places them, and runs the tex
 second call. The drawing code on the main thread thus never asks the Lean thread for anything.
 
 Each frame notes the masks and pictures that it draws as uses, in their order of draw
-(`touchDrawn`), as the drawing code noted them when the stores were C.
+(`touchDrawn`), so that the stores evict the texture drawn least recently first.
 
 ## Main definitions
 
