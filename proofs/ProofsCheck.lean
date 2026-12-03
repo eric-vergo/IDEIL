@@ -44,11 +44,13 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
 * Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
   the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition there
   whose type, after its arguments, mentions the type of the caches' state
-  (`IdeilGui.CacheState.State`) must be the subject of the theorem named for it
-  (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement mentions it and the
-  state's view; a starting value is exempt with its reason. The type's constructor must be
-  private, and so must each reference that holds a state (`IdeilGui.Caches.state`): outside their
-  modules, the operations are then the only changes of the caches.
+  (`IdeilGui.CacheState.State`), directly or through a type alias, must be the subject of the
+  theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement
+  mentions it and the state's view; a starting value is exempt with its reason, which must not be
+  blank. The type's constructor must be private, and so must each reference that holds a state
+  (`IdeilGui.Caches.state`): outside their modules, the operations are then the only changes of
+  the caches. What a theorem states is not checked beyond these mentions, and neither are the
+  writes of a reference inside its own module.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -485,11 +487,28 @@ def guarded : Array Guarded :=
 product `ideil-gui-product`. -/
 def productGuiRoot : Name := `IdeilGui.ProductMain
 
+/-- The constants of the type `e`, with those of the values of the definitions it names whose type
+is a sort (a type alias, `abbrev Op := State → State`), and so on through their values. -/
+partial def typeConsts (env : Environment) (e : Expr) : NameSet :=
+  let rec go (todo : List Name) (seen : NameSet) : NameSet :=
+    match todo with
+    | [] => seen
+    | c :: rest =>
+      if seen.contains c then go rest seen else
+      let next := match env.find? c with
+        | some (.defnInfo d) =>
+          if d.type.getForallBody.isSort then d.value.getUsedConstants.toList else []
+        | _ => []
+      go (next ++ rest) (seen.insert c)
+  go e.getUsedConstants.toList {}
+
 /-- The declarations of `env`, in modules under the roots `own`, that make or hold a value of type
 `t`: the definitions and opaque constants whose type, after its arguments, mentions `t` (`t`,
-`t × α`, `Option t`, `IO.Ref t`, an instance of a class on `t`). Left out: the names that a
+`t × α`, `Option t`, `IO.Ref t`, an instance of a class on `t`), also through a type alias
+(`typeConsts`: `def forget : Op` with `abbrev Op := State → State`). Left out: the names that a
 macro made (the action of an `initialize`), and the private declarations that Lean generates
-(an internal name: the flat form of a private constructor), which no other module can use. A
+(an internal name: the flat form of a private constructor), which no other module can use, and
+the eliminators Lean generates for a type (`casesOn`, `noConfusion`), which take a value apart. A
 private declaration written in the source is kept. Sorted. -/
 def makersOf (env : Environment) (own : Array Name) (t : Name) : Array Name :=
   let found := env.constants.fold (init := #[]) fun acc n ci =>
@@ -500,20 +519,28 @@ def makersOf (env : Environment) (own : Array Name) (t : Name) : Array Name :=
       | .defnInfo _ | .opaqueInfo _ => true
       | _ => false
     let user := privateToUserName n
-    let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal)
-    if isOwn && isDef && !generated && ci.type.getForallBody.getUsedConstants.contains t then
+    let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal) ||
+      isAuxRecursor env n || isNoConfusion env n
+    if isOwn && isDef && !generated && (typeConsts env ci.type.getForallBody).contains t then
       acc.push n
     else acc
   found.qsort Name.lt
 
-/-- The faults of the types `gs` in `env` (declarations of the roots `own`): a public constructor;
+/-- The exemptions of the types `gs` whose reason is blank: an exemption states why the
+declaration needs no theorem. -/
+def blankReasons (gs : Array Guarded) : Array String :=
+  gs.flatMap fun g => (g.exempt.filter (·.2.trimAscii.isEmpty)).map fun (e, _) =>
+    s!"{e}: exempt from a theorem without a reason"
+
+/-- The faults of the types `gs` in `env` (declarations of the roots `own`): an exemption without a
+reason (`blankReasons`); a public constructor;
 a reference that is not private; a declaration that makes a value of the type (`makersOf`) and is
 neither a reference, nor exempt, nor the subject of its theorem (named by `Guarded.suffix`, its
 statement mentioning both the declaration and `Guarded.about`). With `required`, a type missing
 from `env` is a fault, and so is a reference or an exemption that names nothing (stale). -/
 def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (required : Bool) :
     Array String := Id.run do
-  let mut out := #[]
+  let mut out := blankReasons gs
   for g in gs do
     let some (.inductInfo ti) := env.find? g.type
       | if required then out := out.push s!"{g.type}: not found, so its operations are not checked"
@@ -735,11 +762,14 @@ def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
 
 /-- The faults of the types `guarded` in the environment of the shipped GUI's root
 (`productGuiRoot`) with the modules `mods` of theorems: every declaration a shipped GUI can run
-that makes a value of such a type has its theorem (`coverFaults`, each type required). The import
-runs no initializer. -/
+that makes a value of such a type has its theorem (`coverFaults`, each type required). Every
+module the root imports is walked, whatever its root (`Ideil`, `IdeilGui` or another library of
+the build), except the theorems' own (`IdeilProofs`). The import runs no initializer. -/
 def coverProduct (mods : Array Name) : IO (Array String) := do
   let env ← importModules ((#[productGuiRoot] ++ mods).map fun m => { module := m }) {}
-  return coverFaults env ownRoots guarded true
+  let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>
+    if m.getRoot == `IdeilProofs || acc.contains m.getRoot then acc else acc.push m.getRoot
+  return coverFaults env roots guarded true
 
 /-- Where the planted faults' sources are, from `proofs/` (the library `ProofsPlanted`'s
 `srcDir`). -/
@@ -765,6 +795,8 @@ def planted : List (Name × Option String) :=
    (`ProofsPlanted.CtorIdx, none),
    (`ProofsPlanted.OpWithoutTheorem,
      some "IdeilGui.CacheState.State.forget: makes a IdeilGui.CacheState.State and has no theorem"),
+   (`ProofsPlanted.OpThroughAlias,
+     some "IdeilGui.CacheState.State.forgetAll: makes a IdeilGui.CacheState.State and has no"),
    (`ProofsPlanted.TheoremOffTopic, some "its statement does not mention both"),
    (`ProofsPlanted.PublicCtor, some "its constructor ProofsPlanted.PublicCtor.Box.mk is public")]
 
@@ -795,8 +827,8 @@ def scanCases : List (Bool × String × List Nat) :=
      "@[simp] private theorem u : True := trivial", [5])]
 
 /-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
-`plantedListed` names, the scan reports the lines `scanCases` gives, and `sorryAx` is refused even
-when it is on the allow-list. -/
+`plantedListed` names, the scan reports the lines `scanCases` gives, an exemption without a reason
+is refused, and `sorryAx` is refused even when it is on the allow-list. -/
 def selftest : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
@@ -821,6 +853,10 @@ def selftest : IO Bool := do
     let pass := got == want
     IO.println s!"{if pass then "ok  " else "FAIL"} scan reports lines {got} of {repr src}"
     ok := ok && pass
+  let blank := blankReasons <| plantedGuarded.map ({ · with exempt := #[(`ProofsPlanted.x, " ")] })
+  let pass := blank.size == 1 && (blankReasons guarded).isEmpty
+  IO.println s!"{if pass then "ok  " else "FAIL"} an exemption without a reason is refused"
+  ok := ok && pass
   let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
