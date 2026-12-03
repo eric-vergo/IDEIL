@@ -452,11 +452,35 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
     if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
   if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
 
+/-- True if a typed key goes to the text of the editor: no dialog, key reference, overlay, pending
+chord, focused find widget or inline name input takes it, the editor has the focus, and the active
+tab shows text with a caret (not the theme editor, the welcome page, an image, a Markdown preview,
+a web page or the library). -/
+def editorTakesText (s : State) : Bool :=
+  s.dialog?.isNone && s.mode != .help && s.overlay.isNone && s.chord?.isNone &&
+    s.focus == .editor && !(s.find?.any (·.focused)) && s.treeInline?.isNone &&
+    !(s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
+      s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library)
+
 /-- The `n` code points before the caret replaced by the text that the input method commits next
-(`Event.replace`): `n` Backspace keys go to the text box that has the caret, as typed ones do. In
-the editor, the deletes start a new undo step, and the typed text that follows joins it
-(`Undo.replacing`): one undo step gives back the text before the replacement. -/
+(`Event.replace`).
+
+* Where the editor takes the keys (`editorTakesText`), the selection goes, and one delete removes
+  exactly the code points from `col - min n col` to the caret on the caret's line (a Backspace
+  key would delete to an indent stop or join lines). The delete starts a new undo step, and the
+  typed text that follows joins it (`Undo.replacing`): one undo step gives back the text before
+  the replacement.
+* Elsewhere (the inputs of the pixel chrome, the terminal), `n` Backspace keys go to the text box
+  that has the caret, as typed ones do. -/
 def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
+  if s.editorTakesText then
+    let s0 := { s with mode := .normal, centerJump := false, completion? := none,
+                       hover? := none }.clearMessage.setOverwriteArmed false
+    let s1 := (s0.modifyDoc fun d => { d with undo := d.undo.breakGroup }).setAnchor none
+    let p := s1.buf.cur
+    let (s2, cmds) := s1.editDelete fun b => b.deleteRange ⟨p.line, p.col - min n p.col⟩ p
+    let s2 := s2.modifyDoc fun d => { d with undo := d.undo.replacing }
+    return (s2.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
   let mut s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   let mut cmds : Array Cmd := #[]
   for _ in [0:n] do

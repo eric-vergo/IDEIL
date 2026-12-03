@@ -31,6 +31,9 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
    and typed text stay two). A composition over the text before the caret is shown in its place,
    and the text stays when the composition ends without a commit. The text before the caret that
    the view gets for the input method's questions. The candidate window at the terminal's cursor.
+6. The replacement in the editor deletes exactly its code points before the caret (not to an indent
+   stop, not the selection, not past the line's start, two code points of one glyph), in one undo
+   step; the quick pick's query takes Backspace keys.
 -/
 
 namespace InlineCompose
@@ -266,11 +269,56 @@ def replace (check : Check) : IO Unit := do
         |>.getD 0)) c r && c == body.x + 2) s!"{x} {y} cell {r} {c}"
   | r, _, cur => check "compose: the terminal has a cursor and a rectangle" false s!"{r} {cur}"
 
+/-- The events of `t` typed, one character key each. -/
+def typeText (t : String) : Array Event := t.toList.toArray.map fun c => .key (.char c) {}
+
+/-- `s` after the events `es`. -/
+def after (s : State) (es : Array Event) : State := es.foldl (fun s e => (s.update e).1) s
+
+/-- Checks of the replacement in the editor: exactly the code points before the caret go, whatever
+a Backspace key would delete there (an indent stop, the selection, the line break). -/
+def replaceExact (check : Check) : IO Unit := do
+  let s0 := withComposition {}
+  let undo (s : State) : State := (s.update (.key (.ctrl 'z') {})).1
+  let line (s : State) (n : Nat) : String := s.cur.buf.lines[n]?.getD ""
+  -- in the leading spaces a Backspace key deletes back to a 2-column stop
+  let si := after s0 (typeText "    ab" ++ #[.replace 3, .key (.char 'Q') {}])
+  check "compose: a replacement in the indent deletes only its code points"
+    (line si 0 == "   Qdef a := 1" && si.buf.cur == ⟨0, 4⟩) s!"{line si 0} {reprStr si.buf.cur}"
+  check "compose: one undo step gives back the text before a replacement in the indent"
+    (line (undo si) 0 == "    abdef a := 1" && line (undo (undo si)) 0 == "def a := 1")
+    s!"{line (undo si) 0} {line (undo (undo si)) 0}"
+  -- `y` selected from its end: the replacement takes the code point before the caret, not the
+  -- selection
+  let ss := after s0 (typeText "xy" ++ #[.key .left { shift := true }, .replace 1,
+    .key (.char 'Q') {}])
+  check "compose: a replacement with a selection deletes the code points before the caret"
+    (line ss 0 == "Qydef a := 1" && ss.selection?.isNone) s!"{line ss 0}"
+  -- more code points than the caret's column: the line break stays
+  let sk := after s0 (#[.key .down {}] ++ typeText "z" ++ #[.replace 3, .key (.char 'Q') {}])
+  check "compose: a replacement longer than the caret's column stays on its line"
+    (sk.cur.buf.lines.size == s0.cur.buf.lines.size && line sk 0 == "def a := 1" &&
+      line sk 1 == "Qdef b := 2")
+    s!"{sk.cur.buf.lines}"
+  -- a glyph of two code points (a thumb and its skin tone), and one space of the indent
+  let se := after s0 (typeText "    👍🏽" ++ #[.replace 3, .key (.char 'é') {}])
+  check "compose: a replacement over a glyph of two code points deletes three code points"
+    (line se 0 == "   édef a := 1" && line (undo se) 0 == "    👍🏽def a := 1")
+    s!"{line se 0} {line (undo se) 0}"
+  -- the inputs of the pixel chrome take Backspace keys: the quick pick's query
+  let (sq, _) := s0.update (.key (.ctrl 'p') {})
+  let sq := after sq (typeText "ab" ++ #[.replace 1, .key (.char 'c') {}])
+  check "compose: in the quick pick, the replacement is Backspace keys"
+    (match sq.overlay with
+      | some (.quickPick q) => q.query == "ac" && line sq 0 == "def a := 1"
+      | _ => false) ""
+
 /-- The checks of the module. -/
 def run (check : Check) : IO Unit := do
   decoder check
   frames check
   events check
   replace check
+  replaceExact check
 
 end InlineCompose
