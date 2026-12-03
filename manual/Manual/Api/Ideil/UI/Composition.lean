@@ -21,6 +21,10 @@ shortTitle := "UI.Composition"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.Composition"}[What the native view receives for the input method]:
+`push?_none_due`, `push?_unchanged`
+
 {apiModule Ideil.UI.Composition}
 
 # Definitions

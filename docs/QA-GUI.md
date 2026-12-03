@@ -559,6 +559,10 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
 - **Modifier chords need the modifiers on the key event.** The native view reads each key event's own
   modifier flags; `mac-drive.sh key` posts Quartz events that hold the modifiers for 60 ms around the
   key, so the key event carries them.
+- **The native suite depends on the keyboard layout.** Posted key events carry no characters, so
+  AppKit fills them from the machine's current input source. `bash tests/gui/native_view.sh` checks
+  with that layout (the check that no key of the map is withdrawn gives `§` for key code 10 on
+  some layouts), so a failure on another machine can be the layout.
 - **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
   machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
   instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take

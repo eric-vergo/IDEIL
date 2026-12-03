@@ -129,7 +129,9 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
       let (w, _) ← drive [s!"key {mac} {m} 0"]
       if w.contains Compose.takenWord then withdrawn := withdrawn.push (1000 * m + mac)
   -- AppKit's own text input gives each key back as a command or as its text: none is withdrawn
-  -- (a failure names the key code, plus 1000 times the modifier bits)
+  -- (a failure names the key code, plus 1000 times the modifier bits). Posted key events carry no
+  -- characters: AppKit fills them from the current input source, so this checks whatever layout
+  -- the test machine has (key 10 gives `§` on some).
   ck "key: no key of the map is withdrawn when the input method passes it on" withdrawn.isEmpty
     s!"{withdrawn}"
   for m in [1, 2, 4, 8, 3, 13] do

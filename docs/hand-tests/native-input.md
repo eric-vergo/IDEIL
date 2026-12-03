@@ -85,7 +85,10 @@ reference: when unsure, try the same keys in VS Code and compare.
    switch back to Hiragana and type `nihon` in it. Pass: in each, the candidate
    window opens at that input's caret (in the terminal: at the terminal's cursor). The composed text
    is not drawn inline there (only in the editor): it appears in the input when you commit it with
-   Return. A fail: the candidate window opens at the editor's caret or at a corner.
+   Return. A fail: the candidate window opens at the editor's caret or at a corner. Press and hold E
+   in the quick pick, the find widget or the terminal: Lean's text there is empty, so the accent
+   menu's range erases nothing and the letter goes in beside the `e` (`eé`) when the menu opens at
+   all; that is the known cost, not a fail.
 15. **A reconversion, then Escape.** This needs an input source that converts committed text again
    (Japanese does: with Hiragana on, type `nihon`, press Space and Return to commit 日本). Press
    Command-S first, so that the title shows no unsaved-changes dot. With the caret still right
@@ -120,7 +123,8 @@ reference: when unsure, try the same keys in VS Code and compare.
 18. **The accent menu's keys.** Switch to ABC or U.S. On a new line, type two spaces and `ab`, then
    press and hold the E key until the accent menu opens. Press Return. Pass: the line is `  abé` (the
    letter the menu had selected, often the first, in place of the `e`), the caret stays on that line
-   after the `é`, and no new line was made. Hold E again, press the Right arrow twice in the menu,
+   after the `é`, and no new line was made. If no letter is highlighted when you press Return, compare
+   with TextEdit: a new line there is a new line here. Hold E again, press the Right arrow twice in the menu,
    then Return. Pass: the letter you moved to replaces the `e`, the caret stays at the end of the
    line, and nothing else changes. Hold E once more and press a digit (3). Pass: the third letter
    replaces the `e`. A fail in any of the three: a new line, a caret that moved (left or right, or

@@ -171,6 +171,8 @@ IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
 IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate
 IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.valid
+IdeilProofs.UI.Composition.push?_none_due	Ideil.UI.Composition.push?
+IdeilProofs.UI.Composition.push?_unchanged	Ideil.UI.Composition.push?
 IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
 IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains

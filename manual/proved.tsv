@@ -150,6 +150,8 @@ Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeCh
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Terminal cells and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
+Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_none_due
+Ideil.UI.Composition	IdeilProofs.UI.Composition	What the native view receives for the input method	push?_unchanged
 Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.Draw.Frame	IdeilProofs.Gui.Lower	Device pixels and the clips of a lowered frame	valid_empty
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns

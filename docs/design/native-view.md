@@ -307,7 +307,9 @@ goes. VS Code is the reference for what is shown.
   (`tests/gui/inline_ime_check.sh` step 13). After the quick pick, the find widget or the terminal had
   the keys, a reconversion is refused until the next plain commit. This cost is
   chosen: an erase over text that is not in the document, or at another caret, would delete a real
-  code point.
+  code point. Press-and-hold in the quick pick, the find widget or the terminal costs the same:
+  Lean's text is empty there, so the accent menu's range erases nothing and the input gets `eé`, if
+  the menu opens at all.
 
   With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
   `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
