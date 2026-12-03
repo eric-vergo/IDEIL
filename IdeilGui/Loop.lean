@@ -716,14 +716,15 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
   -- a move of the caret since the last event (a reload, an engine's edit) counts before the push
   sh := { noteCaret sh none with imeBefore }
-  let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) => (x, y, w, hh, before)
-  -- (when they change, and after typed text, a replacement or a composition: `Shell.imeDue`),
-  -- with the count of the view's text messages that the editor took, less the other caret moves
-  if let some (x, y, w, hh, t) := ime then
-    if ime != sh.shownIme || sh.imeDue then
-      b.setImeRect x y w hh t (Composition.count sh.imeTaken sh.imeMoved)
-  sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme,
-                  imeDue := sh.imeDue && ime.isNone }
+  -- (when they change, and after typed text, a replacement, a composition or a move:
+  -- `Shell.imeDue`; without a place, the last place and no text), with the count of the view's
+  -- text messages that the editor took, less the other caret moves
+  let push := Composition.push? (Composition.rect? sh.st h.l scr) before
+    (Composition.beforeShown sh.st h.l) sh.shownIme sh.imeDue
+  if let some (v@(x, y, w, hh, t), moved) := push then
+    sh := { sh with imeMoved := sh.imeMoved + (if moved then 1 else 0), shownIme := some v }
+    b.setImeRect x y w hh t (Composition.count sh.imeTaken sh.imeMoved)
+  sh := { sh with imeDue := false }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)
   -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
   if ← Probe.wanted then Probe.record sh.st scr

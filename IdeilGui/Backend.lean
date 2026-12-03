@@ -260,7 +260,8 @@ structure Backend where
   reads (`Ideil.UI.Composition.before`), with the number of the view's text messages whose text
   the editor took less the other moves of the caret (`Ideil.UI.Composition.count`). The loop calls
   it when the place or the text changes, and after a step with typed text, a replacement, a
-  composition or a move of the caret (`Shell.imeDue`). -/
+  composition or a move of the caret (`Shell.imeDue`); in a frame without a place for the candidate
+  window, with the last place and the empty text (`Ideil.UI.Composition.push?`). -/
   setImeRect : (x y w h : Nat) → (before : String) → (taken : Nat) → IO Unit :=
     fun _ _ _ _ _ _ => pure ()
   /-- The grid that the point layout derives for the window, and the points that the window has

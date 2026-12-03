@@ -34,7 +34,8 @@ not change. With them goes the number of the view's text messages that the edito
 start (`tookText`), less one for each move of the caret, or change of its line, that none of them
 made (`movedCaret`, `count`): the view compares it with the number that it sent, so it knows when
 the editor dropped text that the view added to its copy, or when a replacement range that the input
-method took at the old caret would name other text at the new one.
+method took at the old caret would name other text at the new one. A frame without a place for the
+candidate window gives the last place and the empty text, and that counts as a move (`push?`).
 
 The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
 predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
@@ -54,6 +55,7 @@ only when there is a composition.
 * `tookText`: whether the editor took the text of one of the view's text messages.
 * `movedCaret`: whether the caret moved, or its line changed, between two states (`caretOf`).
 * `count`: the count that the GUI sends the view with the text before the caret.
+* `push?`: what the GUI gives the view after a frame.
 -/
 
 namespace Ideil.UI.Composition
@@ -257,6 +259,35 @@ difference of its own count and this one; when it grew since Lean's last text, t
 replacement range until a plain commit (`c/ideil_native_doc.m`). So a range that the input method
 took at one caret erases nothing at another. -/
 def count (taken moved : Nat) : Nat := (taken.toUInt32 - moved.toUInt32).toNat
+
+/-- What the GUI gives the native view after a frame, from the candidate window's place `rect`
+(`rect?`), the text before the caret `before`, whether the editor has that text `shown`
+(`beforeShown`), what it gave last `last` (`Shell.shownIme`) and whether a push is due `due`
+(`Shell.imeDue`): the place and the text to give, and whether this counts as a move of the caret
+(`Shell.imeMoved`). It is `none` when the GUI gives nothing.
+
+* With a place: the place and `before`, when they changed or a push is due. Where the editor does
+  not have the caret (`shown` false, so `before` is empty), it counts as a move.
+* Without a place (the caret out of the view, on a row shown in part, under a menu): when a push
+  is due, the last place and the empty text, counted as a move. Thus the view gets the count at
+  once, and its copy names no text, so a range erases nothing.
+
+So the view's copy is either Lean's text before the caret, with the caret moved since the last
+plain commit by the view's own taken messages alone, or the empty text. A copy that comes back from
+the empty text grows at its start; the move counted with the empty text makes the view refuse
+ranges until a plain commit, so a range that the input method took before covers less, never more.
+The work is constant. -/
+def push? (rect : Option (Nat × Nat × Nat × Nat)) (before : String) (shown : Bool)
+    (last : Option (Nat × Nat × Nat × Nat × String)) (due : Bool) :
+    Option ((Nat × Nat × Nat × Nat × String) × Bool) :=
+  match rect with
+  | some (x, y, w, h) =>
+    let v := (x, y, w, h, before)
+    if some v != last || due then some (v, !shown) else none
+  | none =>
+    if !due then none else
+    let (x, y, w, h, _) := last.getD (0, 0, 1, 1, "")
+    some ((x, y, w, h, ""), true)
 
 /-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of
 that line, and the text before the caret. Where `beforeShown` holds, the caret is at the memo's

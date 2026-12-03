@@ -202,9 +202,10 @@ structure Shell where
   /-- GUI: the memo of `Ideil.UI.Composition.beforeMemo` (the caret's line and column, that line,
   the text before the caret). -/
   imeBefore : Option (Nat × Nat × String × String) := none
-  /-- GUI: the next frame with a place for the candidate window gives the backend the text before
-  the caret, also when it did not change (after typed text, a replacement or a composition:
-  `Ideil.UI.Composition.refreshes`; after a move of the caret: `Ideil.UI.noteCaret`). -/
+  /-- GUI: the next frame gives the backend the text before the caret, also when it did not change
+  (after typed text, a replacement or a composition: `Ideil.UI.Composition.refreshes`; after a move
+  of the caret: `Ideil.UI.noteCaret`); a frame without a place for the candidate window gives the
+  last place and the empty text (`Ideil.UI.Composition.push?`). -/
   imeDue : Bool := false
   /-- The number of events from the native view's text messages (`Composition.isTextMessage`)
   whose text the editor took (`Composition.tookText`), since the start. The GUI gives it to the
@@ -212,7 +213,9 @@ structure Shell where
   imeTaken : Nat := 0
   /-- The number of the moves of the caret, or changes of its line, that no text message of the
   native view whose text the editor took made (`Composition.movedCaret`), since the start: a click,
-  a key that moves the caret, a tab switch, a reload. -/
+  a key that moves the caret, a tab switch, a reload. Each time the GUI gives the backend the empty
+  text because the editor does not have the caret or the frame has no place for the candidate
+  window, it counts one more (`Ideil.UI.Composition.push?`). -/
   imeMoved : Nat := 0
   /-- The caret when the moves were last counted (`Composition.caretOf`; none before the first
   event). -/
