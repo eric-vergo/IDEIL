@@ -124,15 +124,17 @@ downloaded):
    (`OpWithoutTheorem`), one typed through an alias (`OpThroughAlias`), a theorem of the right name about
    something else (`TheoremOffTopic`), theorems of the right name and subject but of the wrong form (one
    that holds for every operation, `TheoremTautology`; one about the empty state only,
-   `TheoremAboutConstant`; one for a fixed argument and one under a hypothesis, `TheoremNarrowed`), a
+   `TheoremAboutConstant`; one for a fixed argument and one under a hypothesis, `TheoremNarrowed`; one
+   about one state of a pair of states and one that gives the same state twice, `TheoremShapes`), a
    guarded type with a public constructor (`PublicCtor`), and an exemption or a listed user of a reference
    without a reason. For the writes of a reference it uses a guarded type of its own (`Cell`, with its
    operations, theorems and reference): it must pass `Cell`, whose writers use the operations directly,
    through a projection, a `match`, an `if` and left folds, and refuse a reference set and swapped
    (`RefSet`), rolled back to an older state (`RefRollback`), reset to `default` or `{}` (`RefDefault`),
    written by a public function that takes a state (`RefSetRaw`), written by a declaration that is not
-   listed (`RefUnlisted`), passed to another function (`RefPassed`) and a starting value named outside
-   the initializer (`RefStartValue`).
+   listed (`RefUnlisted`), passed to another function (`RefPassed`), a starting value named outside
+   the initializer (`RefStartValue`), and an older state in the step of a fold, the second branch of an
+   `if` and a pattern of a `match` (`RefBranches`).
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -161,10 +163,12 @@ downloaded):
      (`templateFault?`): after its binders, `view X = view s` or `view X = view s ∨ gen (view s) < gen (view
      X)` with the `<` of `Nat`, where `s` is a binder of the state's type and `X` is the operation applied to
      binders only, each once, `s` among them, possibly projected out of the pair it gives (`.1`, `.2`), and
-     every binder is an argument of the operation. A statement that holds for every operation (`(op s).view
-     = (op s).view`), one about a constant state, one with a fixed argument (`op s true`) and one with a
-     hypothesis are refused, with what did not match. The twelve theorems of `IdeilProofs.Gui.Caches` have
-     these forms as written;
+     every binder is an argument of the operation. The operation's result holds one state (`statesIn`): a
+     theorem about one state of a pair of states says nothing of the other, which a write may keep. A
+     statement that holds for every operation (`(op s).view = (op s).view`), one about a constant state, one
+     with a fixed argument (`op s true`), one with a hypothesis, one about one state of a pair of states and
+     one that gives the same state twice are refused, with what did not match. The twelve theorems of
+     `IdeilProofs.Gui.Caches` have these forms as written;
    - the writes of each guarded reference (`refFaults`). The checker walks the values, not only the types,
      of every declaration of the walked environment. Each one whose value names the reference (other than
      the reference and its initializer, found by its `init` attribute) must be listed in

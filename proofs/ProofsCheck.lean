@@ -48,10 +48,10 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement
   has one of two forms (`templateFault?`): for every state `s` and every value of the other
   arguments, `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the
-  state of a pair the operation gives). A starting value is exempt with its reason, which must
-  not be blank. The type's constructor must be private, and so must each reference that holds a
-  state (`IdeilGui.Caches.state`): outside their modules, the operations are then the only
-  changes of the caches.
+  state of a pair the operation gives, when that pair holds no other state). A starting value is
+  exempt with its reason, which must not be blank. The type's constructor must be private, and so
+  must each reference that holds a state (`IdeilGui.Caches.state`): outside their modules, the
+  operations are then the only changes of the caches.
 * Inside the module of such a reference, every declaration whose value names it is listed with
   its reason (`Guarded.users`), and uses it only to read it with `ST.Ref.get` or to write it with
   `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
@@ -600,6 +600,16 @@ partial def peelProd (e : Expr) : Expr :=
     if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then peelProd e.appArg!
     else e
 
+/-- How many values of `g.type` the type `t` holds: one for `g.type` itself, the sum of the
+components for a pair (`State × Cmds` one, `State × State` two), one for any other type that
+mentions `g.type` (also through an alias), none otherwise. -/
+partial def statesIn (g : Guarded) (t : Expr) : MetaM Nat := do
+  let t ← whnf t
+  if t.isConstOf g.type then return 1
+  if t.isAppOfArity ``Prod 2 then
+    return (← statesIn g t.appFn!.appArg!) + (← statesIn g t.appArg!)
+  return if (typeConsts (← getEnv) (← instantiateMVars t)).contains g.type then 1 else 0
+
 /-- Why the statement `type` of the theorem of the operation `op` of `g` does not have one of the
 two forms that `g`'s theorems take, or `none`. With `view := g.about` and `gen := g.gen`, after
 the binders `∀ x₁ … xₙ` of the statement, its conclusion is
@@ -610,7 +620,9 @@ the binders `∀ x₁ … xₙ` of the statement, its conclusion is
 where `s` is one of the binders, of type `g.type`, and `X` is `op` applied to binders only, each
 once, `s` among them, possibly followed by the projections of a pair (`(s.glyphs rs out).1`)
 and of type `g.type`. Every binder is an argument of `op`: a statement with a hypothesis, or
-about chosen values of the other arguments, does not hold for every call of the operation. -/
+about chosen values of the other arguments, does not hold for every call of the operation. The
+result of `op` holds one value of `g.type` (`statesIn`): a theorem about one state of a pair says
+nothing of the other, which a write may keep. -/
 def templateFault? (g : Guarded) (op : Name) (type : Expr) : MetaM (Option String) :=
   forallTelescope type fun xs body => do
     let isState (e : Expr) : MetaM Bool := do
@@ -661,6 +673,10 @@ def templateFault? (g : Guarded) (op : Name) (type : Expr) : MetaM (Option Strin
           extra variable)"
     unless ← isState x do
       return some s!"its `X`, `{← ppExpr x}`, is not a {g.type}"
+    let n ← forallTelescopeReducing (← getConstInfo op).type fun _ r => statesIn g r
+    unless n == 1 do
+      return some s!"the result of {op} holds {n} values of {g.type}, and the statement is \
+        about one of them"
     return none
 
 /-! ### The writes of a reference -/
@@ -1175,6 +1191,9 @@ def planted : List (Name × List String) :=
    (`ProofsPlanted.TheoremNarrowed,
      ["forgetF_view: its statement is not of the form", "is applied to `true`, which is not a \
        binder", "forgetH_view: its statement is not of the form", "is not an argument of"]),
+   (`ProofsPlanted.TheoremShapes,
+     ["forgetP_view: its statement is not of the form", "holds 2 values of",
+      "forgetD_view: its statement is not of the form", "is applied to one binder twice"]),
    (`ProofsPlanted.PublicCtor, ["its constructor ProofsPlanted.PublicCtor.Box.mk is public"]),
    (`ProofsPlanted.Cell, []),
    (`ProofsPlanted.RefSet,
@@ -1197,6 +1216,10 @@ def planted : List (Name × List String) :=
    (`ProofsPlanted.RefPassed,
      ["RefPassed.leak: writes or passes ProofsPlanted.RefPassed.cell with \
        ProofsPlanted.RefPassed.put"]),
+   (`ProofsPlanted.RefBranches,
+     ["RefBranches.foldOld: writes ProofsPlanted.RefBranches.cell with",
+      "RefBranches.elseOld: writes ProofsPlanted.RefBranches.cell with",
+      "RefBranches.matchOld: writes ProofsPlanted.RefBranches.cell with"]),
    (`ProofsPlanted.RefStartValue,
      ["RefStartValue.hitFresh: names the starting value \
        ProofsPlanted.Cell.instEmptyCollectionCell"])]
@@ -1205,7 +1228,7 @@ def planted : List (Name × List String) :=
 each holding a reference `cell` of its own. -/
 def plantedCellMods : Array Name :=
   #[`Cell, `RefSet, `RefRollback, `RefDefault, `RefSetRaw, `RefUnlisted, `RefPassed,
-    `RefStartValue]
+    `RefStartValue, `RefBranches]
 
 /-- The planted types the self-test adds to `guarded`: one whose constructor is public, and
 `ProofsPlanted.Cell.Cell`, whose references the planted modules write. Every planted user of a
@@ -1227,7 +1250,10 @@ def plantedGuarded : Array Guarded :=
         (`ProofsPlanted.RefDefault.resetDefault, "planted"),
         (`ProofsPlanted.RefDefault.resetEmpty, "planted"),
         (`ProofsPlanted.RefSetRaw.setRaw, "planted"), (`ProofsPlanted.RefPassed.leak, "planted"),
-        (`ProofsPlanted.RefStartValue.hitFresh, "planted")],
+        (`ProofsPlanted.RefStartValue.hitFresh, "planted"),
+        (`ProofsPlanted.RefBranches.foldOld, "planted"),
+        (`ProofsPlanted.RefBranches.elseOld, "planted"),
+        (`ProofsPlanted.RefBranches.matchOld, "planted")],
       starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
         cell `instEmptyCollectionCell],
       exempt := #[(cell `instInhabitedCell, "a starting value"),
