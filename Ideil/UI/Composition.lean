@@ -28,7 +28,9 @@ empty text, and the line then shows the document again, with the replaced code p
 editor's caret, at the caret of an input of the pixel chrome, or at the terminal's cursor. `before`
 gives the text before the editor's caret, at most `beforeMax` code points of its line. The GUI
 sends both to the native view (`Backend.setImeRect`), which gives them to macOS
-(`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`).
+(`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`):
+when they change, and after each step with an event that `refreshes` holds for, also when they did
+not change.
 
 The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
 predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
@@ -44,6 +46,7 @@ only when there is a composition.
 * `apply`: the frame with the composition shown at the caret.
 * `rect?`: the place of the candidate window.
 * `before`: the text before the editor's caret, for the input method.
+* `refreshes`: the events after which the view gets that text again.
 -/
 
 namespace Ideil.UI.Composition
@@ -179,6 +182,15 @@ def before (s : State) (l : Layout) : String :=
   let p := s.buf.cur
   let n := min p.col beforeMax
   Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint
+
+/-- True for an event after which the native view's copy of the text before the caret is replaced
+with Lean's (`before`), also when Lean's text did not change: typed text (the view adds it to its
+copy, also when the editor drops it, as a key that ends a chord unbound does), a replacement and a
+composition (its end included). The view erases only text that Lean sent, so its copy holds only
+text that is in the document. -/
+def refreshes : Event → Bool
+  | .key (.char _) _ | .replace _ | .compose _ => true
+  | _ => false
 
 /-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of
 that line, and the text before the caret. Where `beforeShown` holds, the caret is at the memo's

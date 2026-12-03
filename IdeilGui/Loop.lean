@@ -716,9 +716,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
   sh := { sh with imeBefore }
   let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) => (x, y, w, hh, before)
+  -- (when they change, and after typed text, a replacement or a composition: `Shell.imeDue`)
   if let some (x, y, w, hh, t) := ime then
-    if ime != sh.shownIme then b.setImeRect x y w hh t
-  sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme }
+    if ime != sh.shownIme || sh.imeDue then b.setImeRect x y w hh t
+  sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme,
+                  imeDue := sh.imeDue && ime.isNone }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)
   -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
   if ← Probe.wanted then Probe.record sh.st scr
@@ -851,6 +853,9 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
     | none => pure sh
   let (sh, evs) ← readInput b sh
   FrameTrace.noteStep t0 evs
+  -- typed text (also text the editor drops), a replacement or a composition: this step's frame
+  -- gives the view Lean's text before the caret, which replaces the view's copy
+  let sh := if evs.any Composition.refreshes then { sh with imeDue := true } else sh
   -- the time of the last input, for the idle waits
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs

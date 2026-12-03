@@ -38,6 +38,9 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
 7. One predicate decides where the editor takes the text (`State.editorTakesText`): a replacement
    while a chord is pending cancels the chord and keeps the committed text, and on a sample of
    states the input method reads the text before the caret only where the editor takes it.
+8. The GUI's loop gives the view Lean's text before the caret after each step with typed text,
+   also when the editor dropped the text (a key that ends a chord unbound) and the text did not
+   change; steps without input give the view nothing.
 -/
 
 namespace InlineCompose
@@ -354,6 +357,38 @@ def takesText (check : Check) : IO Unit := do
     (samples.any (fun (_, s) => Composition.beforeShown s (layout s)) &&
       samples.any (fun (_, s) => !Composition.beforeShown s (layout s))) ""
 
+/-- Checks of the text before the caret that the GUI's loop gives the native view
+(`Backend.setImeRect`, through the stub backend): after a step with typed text the view gets Lean's
+text, also when the editor dropped the text (`e` after Cmd-K ends the chord unbound, as in VS Code)
+and Lean's text did not change, so the view's copy holds only text in the document; a step without
+such an event gives the view nothing when nothing changed. -/
+def beforePush (check : Check) : IO Unit := do
+  let (r, b) ← PixelChrome.pxShell 1440 900
+  let line (sh : Shell) : String := sh.st.cur.buf.lines[0]?.getD ""
+  let pushes : IO (Array String) := return (← Stub.take r).filter (·.startsWith "ime-rect ")
+  -- one step with the events `es`
+  let stepWith (sh : Shell) (es : Array Event) : IO (Option Shell) := do
+    r.events.set es
+    IdeilGui.step b {} sh
+  let some sh ← stepWith { st := withComposition {} } #[] | check "push: first frame" false ""
+  let some sh ← stepWith sh (typeText "ab") | check "push: typed text" false ""
+  let typed ← pushes
+  check "push: after typed text the view gets the text before the caret"
+    (typed.back?.any (·.endsWith " ab")) s!"{typed}"
+  let some sh ← stepWith sh #[.key (.ctrl 'k') { ctrl := true, cmd := true }]
+    | check "push: Cmd-K" false ""
+  let _ ← pushes
+  let some sh ← stepWith sh (typeText "e") | check "push: the dropped key" false ""
+  let dropped ← pushes
+  check "push: a key that ends the chord unbound is dropped"
+    (line sh == "abdef a := 1" && sh.st.chord?.isNone) s!"{line sh}"
+  check "push: after the dropped key the view gets Lean's text again, without the key's text"
+    (dropped.size == 1 && dropped.all (·.endsWith " ab")) s!"{dropped}"
+  let some sh ← stepWith sh #[] | check "push: a step without input" false ""
+  let some _ ← stepWith sh #[] | check "push: a second step without input" false ""
+  let idle ← pushes
+  check "push: steps without input give the view nothing" idle.isEmpty s!"{idle}"
+
 /-- Checks of the cells that a composition over the text before the caret hides: those that the
 editor draws for that text (a tab, a concealed formula), not one per code point. -/
 def hiddenCells (check : Check) : IO Unit := do
@@ -396,6 +431,7 @@ def run (check : Check) : IO Unit := do
   replace check
   replaceExact check
   takesText check
+  beforePush check
   hiddenCells check
 
 end InlineCompose

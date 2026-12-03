@@ -202,6 +202,10 @@ structure Shell where
   /-- GUI: the memo of `Ideil.UI.Composition.beforeMemo` (the caret's line and column, that line,
   the text before the caret). -/
   imeBefore : Option (Nat × Nat × String × String) := none
+  /-- GUI: the next frame with a place for the candidate window gives the backend the text before
+  the caret, also when it did not change (after typed text, a replacement or a composition:
+  `Ideil.UI.Composition.refreshes`). -/
+  imeDue : Bool := false
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
