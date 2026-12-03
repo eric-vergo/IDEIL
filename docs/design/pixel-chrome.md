@@ -496,9 +496,10 @@ check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of th
 its arguments, mentions `CacheState.State` must be the subject of the theorem `IdeilProofs.Gui.Caches.<op>_view`,
 whose statement mentions it and `State.view`, or be a starting value exempt with its reason; the constructor
 and the reference must be private. The check reads the built environment, not a list kept by hand, which a new
-operation without a theorem would pass. Its self-test plants an operation without a theorem, a
-theorem of the right name about something else and a guarded type with a public constructor
-(`tests/fixtures/proofs/ProofsPlanted/`). `LeanTests/TextureCaches.lean` also checks the generation on scripted
+operation without a theorem would pass. Its self-test plants an operation without a theorem, one typed through
+an alias, a theorem of the right name about something else and a guarded type with a public constructor
+(`tests/fixtures/proofs/ProofsPlanted/`). It does not check what a theorem states beyond those mentions, nor
+the writes of `Caches.state` inside `IdeilGui.Caches` (`docs/design/proofs-package.md`, limit 7). `LeanTests/TextureCaches.lean` also checks the generation on scripted
 runs.
 Nothing about the pixels drawn is proved.
 

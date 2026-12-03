@@ -121,8 +121,9 @@ downloaded):
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
    and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
    theorems of all three; it must also refuse an operation of the caches' state without a theorem
-   (`OpWithoutTheorem`), a theorem of the right name about something else (`TheoremOffTopic`) and a guarded
-   type with a public constructor (`PublicCtor`).
+   (`OpWithoutTheorem`), one typed through an alias (`OpThroughAlias`), a theorem of the right name about
+   something else (`TheoremOffTopic`), a guarded type with a public constructor (`PublicCtor`) and an
+   exemption without a reason.
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -137,14 +138,16 @@ downloaded):
    - every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The guarded type is the
      state of the texture caches, `IdeilGui.CacheState.State`, whose operations each keep the view or make a
      larger generation. The checker imports the shipped GUI's root (`IdeilGui.ProductMain`, no initializer
-     run) with the theorems, and takes every definition or opaque constant of IDEiL whose type, after its
-     arguments, mentions the state (`State`, `State × α`, `IO.Ref State`, an instance on it). Each must be
+     run) with the theorems, and takes every definition or opaque constant of the modules it imports (the
+     theorems' own left out) whose type, after its arguments, mentions the state (`State`, `State × α`,
+     `IO.Ref State`, an instance on it), also through a type alias (`abbrev Op := State → State`). Each must be
      the subject of the theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose
      statement mentions it and `State.view`, or be exempt with its reason (the starting values: the
-     `Inhabited` and `EmptyCollection` instances; the derived `SizeOf` instance). The constructor of the
-     state must be private, and so must each reference that holds one (`IdeilGui.Caches.state`). Left out
-     are only names a macro made (an `initialize`'s action) and private declarations Lean generates (the
-     flat form of the private constructor). An exemption or a reference that names nothing fails as stale;
+     `Inhabited` and `EmptyCollection` instances; the derived `SizeOf` instance; a blank reason fails). The
+     constructor of the state must be private, and so must each reference that holds one (`IdeilGui.Caches.state`). Left out
+     are only names a macro made (an `initialize`'s action), private declarations Lean generates (the
+     flat form of the private constructor) and the eliminators Lean generates (`casesOn`, `noConfusion`). An
+     exemption or a reference that names nothing fails as stale;
    - every theorem written in the source has a docstring and every module a module docstring opening with a
      `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
      with declaration ranges of its own, which the elaborator records only for a declaration written in the
@@ -217,7 +220,7 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `OpWithoutTheorem.lean`,
-  `TheoremOffTopic.lean`, `PublicCtor.lean`, and `SkipKernel.lean` for the second check)
+  `OpThroughAlias.lean`, `TheoremOffTopic.lean`, `PublicCtor.lean`, and `SkipKernel.lean` for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
@@ -257,7 +260,11 @@ root's toolchain and the git packages they share with the root's manifest to be 
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.
 7. **`private` is the boundary of the guarded types.** The check holds the constructor of the caches' state and
    the reference that holds the caches to being private, and every declaration of the shipped GUI that makes a
-   state to its theorem. Lean's `open private … from` and `unsafe` code can still reach a private declaration;
-   no product module does either, and the check does not look for them. A change inside a lambda (the fold of
-   `Caches.touchDrawn` over `State.touch`) is a composition of operations that each have their theorem, not a
-   declaration of its own.
+   state to its theorem. A metaprogram that names a private declaration, and `unsafe` code, can still reach
+   it; no product module does either, and the check does not look for them. **The writes of the reference
+   inside its own module are not checked.** `IdeilGui.Caches` writes `Caches.state` only with the operations
+   (`touchDrawn` folds `State.touch` in a lambda, a composition of operations that each have their theorem),
+   but a write there of a starting value or of an older state, or a public function there that writes a state
+   it is given, would pass the check; that module is read in review. **What a theorem states is not checked**
+   beyond its name and the two constants it must mention: a statement that holds for any operation (the view
+   after the operation equal to itself) would pass, so each new `_view` theorem is read in review.
