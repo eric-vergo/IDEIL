@@ -226,9 +226,10 @@ goes. VS Code is the reference for what is shown.
     text, until a commit without a range and without marked text in a range's place; a press-and-hold
     starts with such a commit (the held letter), so the next one replaces again. Other pushes that do
     not show the additions (the caret moved in the same poll as typed text) also stop ranges until
-    that commit: a replacement is then an insert, which erases nothing. On a long line whose last 64
-    code points end the copy by chance (the line ends in a run of the dropped letter), the view
-    cannot see the drop; Lean sends no more than these 64 code points;
+    that commit: a replacement is then an insert, which erases nothing. When the 64 code points
+    before the caret are all the dropped letter (64 `e`s, Cmd-K, then `e` held), Lean's 64 code
+    points end the copy and the view cannot see the drop, since Lean sends no more than these: the
+    range then takes the last of those letters, which is real text, and the chosen `é` replaces it;
   - the view's additions never move the start of its copy (they go at its end, up to 512 UTF-16
     units; text past them is not added), so a range that the input method took before Lean's next
     text keeps its place. Lean's text can move the start (the copy is at most 64 code points before
