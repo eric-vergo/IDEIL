@@ -491,6 +491,9 @@ def cSites : Array CEntry := #[
   ⟨"ideil_native_inject_ime.o", "_class_addMethod",
     "the native view's test input: a scripted interpretKeyEvents: added to the view's class, over \
     NSResponder's, inherited by the view (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_activewatch.o", "_OBJC_CLASS_$_NSWorkspace",
+    "the native test program's activation watch: it reads which app is frontmost and observes \
+    activations, and starts nothing (a test object, linked into ideil-native-test only)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getInstanceMethod",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getClassMethod",
