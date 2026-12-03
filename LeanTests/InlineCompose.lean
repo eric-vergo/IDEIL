@@ -34,7 +34,7 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
 6. The replacement in the editor deletes exactly its code points before the caret (not to an indent
    stop, not the selection, not past the line's start, two code points of one glyph), in one undo
    step; the quick pick's query takes Backspace keys. A composition over the text before the caret
-   hides the cells that the editor draws for it (a tab, a concealed formula).
+   hides the cells that the editor draws for it (a tab, a concealed formula, a wide glyph).
 -/
 
 namespace InlineCompose
@@ -344,6 +344,10 @@ def hiddenCells (check : Check) : IO Unit := do
   check "compose: a composition over a concealed formula hides the cells that the editor draws"
     (Composition.cutCells sm == 5 && (shown sm true).startsWith "-- Z")
     s!"{Composition.cutCells sm} {shown sm true}"
+  -- two full-width glyphs before the caret: two code points, four cells
+  let sw := onLine "ab漢字" 4 2
+  check "compose: a composition over wide glyphs hides their cells"
+    (Composition.cutCells sw == 4 && (shown sw true).startsWith "abZ") s!"{Composition.cutCells sw}"
   let st := onLine "a\tb" 3 2
   check "compose: a composition over a tab hides the tab's cells"
     ((shown st true).startsWith "aZ") (shown st true)
