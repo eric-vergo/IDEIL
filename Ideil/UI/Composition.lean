@@ -32,9 +32,9 @@ sends both to the native view (`Backend.setImeRect`), which gives them to macOS
 when they change, and after each step with an event that `refreshes` holds for, also when they did
 not change. With them goes the number of the view's text messages that the editor took since the
 start (`tookText`), less one for each move of the caret, or change of its line, that none of them
-made (`movedCaret`, `count`): the view compares it with the number that it sent, so it knows when the editor dropped
-text that the view added to its copy, or when a replacement range that the input method took at
-the old caret would name other text at the new one.
+made (`movedCaret`, `count`): the view compares it with the number that it sent, so it knows when
+the editor dropped text that the view added to its copy, or when a replacement range that the input
+method took at the old caret would name other text at the new one.
 
 The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
 predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
@@ -252,10 +252,10 @@ def movedCaret (c c' : Caret) : Bool :=
 
 /-- The count that the GUI sends the native view with the text before the caret: the view's text
 messages that the editor took (`taken`, `Shell.imeTaken`) less the moves of the caret, or changes of
-its line, that no such message made (`moved`, `Shell.imeMoved`), modulo 2³². The view takes the difference of its own count
-and this one; when it grew since Lean's last text, the view takes no replacement range until a
-plain commit (`c/ideil_native_doc.m`). So a range that the input method took at one caret is never
-applied at another. -/
+its line, that no such message made (`moved`, `Shell.imeMoved`), modulo 2³². The view takes the
+difference of its own count and this one; when it grew since Lean's last text, the view takes no
+replacement range until a plain commit (`c/ideil_native_doc.m`). So a range that the input method
+took at one caret erases nothing at another. -/
 def count (taken moved : Nat) : Nat := (taken.toUInt32 - moved.toUInt32).toNat
 
 /-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of

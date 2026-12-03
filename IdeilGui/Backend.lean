@@ -258,8 +258,8 @@ structure Backend where
   /-- Where the candidate window of the input method goes: `x y w h` in window points
   (`Ideil.UI.Composition.rect?`), and the text before the editor's caret that the input method
   reads (`Ideil.UI.Composition.before`), with the number of the view's text messages whose text
-  the editor took less the other moves of the caret (`Ideil.UI.Composition.count`). The loop calls it when the place or the text
-  changes, and after a step with typed text, a replacement or a composition (`Shell.imeDue`). -/
+  the editor took less the other moves of the caret (`Ideil.UI.Composition.count`). The loop calls
+  it when the place or the text changes, and after a step with typed text, a replacement or a composition (`Shell.imeDue`). -/
   setImeRect : (x y w h : Nat) → (before : String) → (taken : Nat) → IO Unit :=
     fun _ _ _ _ _ _ => pure ()
   /-- The grid that the point layout derives for the window, and the points that the window has

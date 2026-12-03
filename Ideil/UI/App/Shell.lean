@@ -214,7 +214,8 @@ structure Shell where
   native view whose text the editor took made (`Composition.movedCaret`), since the start: a click,
   a key that moves the caret, a tab switch, a reload. -/
   imeMoved : Nat := 0
-  /-- The caret when the last move was counted (`Composition.caretOf`; none before the first event). -/
+  /-- The caret when the moves were last counted (`Composition.caretOf`; none before the first
+  event). -/
   imeCaret : Option (Nat × Ideil.Core.Pos × String) := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
