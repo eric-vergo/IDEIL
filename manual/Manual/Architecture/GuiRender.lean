@@ -313,9 +313,15 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   view or makes a larger generation (`IdeilProofs.Gui.Caches`). The constructor of the state of
   the caches and the reference that holds the caches are private. Thus the other modules cannot
   change the caches without these operations. The proofs check makes sure that each operation has
-  a theorem with its name, and that the constructor and the reference are private. The check does
-  not examine what each theorem states, or how {api}`IdeilGui.Caches` writes the reference. A
-  review examines these.
+  a theorem with its name, and that the constructor and the reference are private. The check also
+  makes sure that each theorem is about each state and each value of the other arguments, and
+  says that the view stays the same or gets a larger generation. In {api}`IdeilGui.Caches`, each
+  definition that uses the reference must be on a list, with its reason. Such a definition can
+  read the reference. It can write the reference only with a function that makes the new state
+  from the old state with the operations. The check fails when a definition writes the starting
+  state, a constant state or an older state. The check does not find a metaprogram or `unsafe`
+  code that uses a private name. The check follows a composition of operations only as far as the
+  names of the operations. A review examines these limits.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that

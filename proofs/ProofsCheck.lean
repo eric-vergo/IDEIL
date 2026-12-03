@@ -46,11 +46,21 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   whose type, after its arguments, mentions the type of the caches' state
   (`IdeilGui.CacheState.State`), directly or through a type alias, must be the subject of the
   theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement
-  mentions it and the state's view; a starting value is exempt with its reason, which must not be
-  blank. The type's constructor must be private, and so must each reference that holds a state
-  (`IdeilGui.Caches.state`): outside their modules, the operations are then the only changes of
-  the caches. What a theorem states is not checked beyond these mentions, and neither are the
-  writes of a reference inside its own module.
+  has one of two forms (`templateFault?`): for every state `s` and every value of the other
+  arguments, `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the
+  state of a pair the operation gives). A starting value is exempt with its reason, which must
+  not be blank. The type's constructor must be private, and so must each reference that holds a
+  state (`IdeilGui.Caches.state`): outside their modules, the operations are then the only
+  changes of the caches.
+* Inside the module of such a reference, every declaration whose value names it is listed with
+  its reason (`Guarded.users`), and uses it only to read it with `ST.Ref.get` or to write it with
+  `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
+  by the operations, also through a projection, a `match`, an `if` or a left fold
+  (`refFaults`, `notMadeFrom?`): not with `set` or `swap`, not passed to another function, not
+  with a constant, a starting or an older state. No such declaration that is public takes a state,
+  and the starting values (`{}`, `default`) are named only by the reference's initializer. A
+  composition is followed only as far as these forms: an operation counts by its head constant,
+  and any other function between the reference and the operations is refused.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -998,9 +1008,18 @@ each run:
   declarations. It also fails on a theorem without a docstring.
 * Some types change only through their operations. The stage fails when an operation of the state
   of the texture caches of the GUI (`IdeilGui.CacheState.State`) has no theorem. The theorem of an
-  operation `op` is `IdeilProofs.Gui.Caches.op_view`, and its statement must mention the operation
-  and the view of the state. The stage also fails when the constructor of the state is not
-  private, or the reference that holds the caches (`IdeilGui.Caches.state`) is not private.
+  operation `op` is `IdeilProofs.Gui.Caches.op_view`. Its statement must be about each state `s`
+  and each value of the other arguments. It must say that the view after `op` is the view of `s`,
+  or that it is the view of `s` or has a larger generation. The stage also fails when the
+  constructor of the state is not private, or the reference that holds the caches
+  (`IdeilGui.Caches.state`) is not private.
+* The stage also examines each use of that reference. Each definition that uses it must be on a
+  list, with its reason. A definition can read the reference. It can write the reference only
+  with a function that makes the new state from the state that it gets, with the operations. The
+  stage fails on a write of a constant state, of the starting state or of an older state, and on
+  a reference that is given to a different function. It also fails when a public definition that
+  uses the reference takes a state, and when a definition other than the initializer of the
+  reference uses the starting state.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,

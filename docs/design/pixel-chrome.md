@@ -494,12 +494,20 @@ the caches (`Caches.state`) is private too, so only `IdeilGui.Caches` writes it,
 modules read the view through `Caches.view`. A new operation of the state needs its own theorem, and the proofs
 check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of the shipped GUI whose type, after
 its arguments, mentions `CacheState.State` must be the subject of the theorem `IdeilProofs.Gui.Caches.<op>_view`,
-whose statement mentions it and `State.view`, or be a starting value exempt with its reason; the constructor
-and the reference must be private. The check reads the built environment, not a list kept by hand, which a new
-operation without a theorem would pass. Its self-test plants an operation without a theorem, one typed through
-an alias, a theorem of the right name about something else and a guarded type with a public constructor
-(`tests/fixtures/proofs/ProofsPlanted/`). It does not check what a theorem states beyond those mentions, nor
-the writes of `Caches.state` inside `IdeilGui.Caches` (`docs/design/proofs-package.md`, limit 7). `LeanTests/TextureCaches.lean` also checks the generation on scripted
+whose statement, read as a term, is `(op s …).view = s.view` or that or `s.view.gen < (op s …).view.gen` for
+every state `s` and every value of the other arguments (`templateFault?`), or be a starting value exempt with
+its reason; the constructor and the reference must be private. The writes are checked too (`refFaults`): every
+declaration whose value names `Caches.state` is listed with its reason (`ProofsCheck.cachesUsers`), reads it with
+`get` or writes it with `modify` or `modifyGet` and a function that makes the new state from the state it gets
+by the operations (through a projection, a `match`, an `if` or a left fold, as `touchDrawn` folds
+`State.touch`), never with `set`, a starting value, an older state or by passing the reference on; no public one
+takes a state, and only the initializer names `{}` or `default`. The check reads the built environment, not a
+list kept by hand, which a new operation without a theorem would pass. Its self-test plants an operation without
+a theorem, one typed through an alias, a theorem of the right name about something else, theorems of the wrong
+form, a guarded type with a public constructor, and a guarded type with a reference of its own that it writes
+correctly and in each refused way (`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a
+metaprogram or `unsafe` code that reaches a private name; a composition checked only as far as its head
+constants; the reasons of the listed users) is in `docs/design/proofs-package.md`, limit 7. `LeanTests/TextureCaches.lean` also checks the generation on scripted
 runs.
 Nothing about the pixels drawn is proved.
 
