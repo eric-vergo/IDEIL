@@ -22,9 +22,18 @@
 #   9. marked text over the code unit before the caret (a reconversion of the `é`) shows in its place, the
 #      document unchanged; Escape ends it, and the line still has the `é`;
 #  10. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000;
-#  11. `ab` typed, Command-K, then press-and-hold over a key that ends the chord unbound (Lean drops the
-#      `e`, as VS Code does; the input method took the range of the `e` that the view added): the `é` chosen
-#      goes in after the `b`, which stays (`abé`), on a line longer than the view's copy.
+#  11. a key that ends a chord unbound (Command-K, then press-and-hold over `e`: Lean drops the `e`, as VS
+#      Code does), on a line longer than the view's copy (Lean sends its last 64 code points); nothing real is
+#      erased in each order of the calls:
+#      a. `ab` typed, `hold e`, Lean's text (without the `e`), then `é` over the range of the character
+#         before the caret that the view gives then (the `b`): `abé`. It needs the rule that no range is
+#         taken after Lean's text dropped the view's addition (c/ideil_native_doc.m);
+#      b. `c` typed, `holdpick e é` (the `é` chosen over the `e`'s range before Lean's text): `abécé`. It
+#         needs the rule that a range over text that the view added after Lean's last text erases nothing;
+#      c. `d` typed, the chord's `e` dropped, Lean's text, then a usual press-and-hold (`hold e`, Lean's
+#         text, `é` over the `e`): `é` replaces the `e`, `abécédé`. It needs Lean's text after each step with
+#         typed text, also when it is the same (Shell.imeDue): without it the view's copy keeps the dropped
+#         `e`, and the `é` goes in after the `e`.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -92,6 +101,13 @@ type ab
 expect line ~ aabxy
 expect 8000 line ~ aabéxy
 expect line !~ aaéxy
+type c
+expect line ~ aabécxy
+expect 8000 line ~ aabécéxy
+type d
+expect line ~ aabécédxy
+expect 8000 line ~ aabécédexy
+expect 8000 line ~ aabécédéxy
 key C-s
 wait 300
 quit
@@ -119,7 +135,10 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_ok 'line ~ zexy'; sleep 1.2; add 'replace 1 é'
   after_ok 'line !~ zeé'; add 'markover 1 ê'; after_ok 'composition = ê|1|0|1'; add 'keych 53 1b'
   after_ok 'screen ~ zéxy'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark
-  after_ok 'line ~ aabxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'chosen é' ) &
+  after_ok 'line ~ aabxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'replace 1 é'
+  after_ok 'line ~ aabécxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'holdpick e é'
+  after_ok 'line ~ aabécédxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'hold e'
+  after_ok 'line ~ aabécédexy'; sleep 1.2; add 'replace 1 é' ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -133,17 +152,19 @@ import sys
 l, v, c = (list(map(int, a.split())) if a and a != "none" else None for a in sys.argv[1:4])
 ok = l and v and c and all(abs(a - b) <= 1 for a, b in zip(l, v)) and l[1] == c[1] and abs(l[0] + l[2] - c[0]) <= 1 and l[2] > 1
 print("ok" if ok else "bad")' "$lean" "$view" "$cur")"
-# the view answered the input method with the `e` before the caret; the saved file has the commits
-knew="$(grep -ac "^inject ime 5 replaced 'e'" "$log")"
+# the view answered the input method with the character before the caret: the `e` (step 8), the `b` that
+# is real text after the dropped `e` (11a), the `e` of the usual press-and-hold (11c); the saved file has
+# the commits
+knew="$(sed -n "s/^inject ime 5 replaced '\(.*\)'$/\1/p" "$log" | tr -d '\n')"
 saved="$(python3 -I -c '
 import sys
 t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
-print("ok" if t.startswith("zé" + "a" * 5000 + "abéxy") else "bad: " + t[:4] + "..." + t[5000:5012])' \
+print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") else "bad: " + t[:4] + "..." + t[5000:5016])' \
   "$tmp/work/ok.lean" 2>&1)"
-if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = 1 ] && [ "$saved" = ok ]; then
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebe ] && [ "$saved" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
-    "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped;"\
+    "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders;"\
     "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5
-  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view knew e: $knew;"\
+  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebe);"\
     "file: $saved)"; exit 1; fi

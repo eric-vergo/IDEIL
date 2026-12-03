@@ -299,7 +299,15 @@ these items:
 * marked text over text before the caret deletes nothing: Escape keeps the text, and a commit
   deletes it before the committed text;
 * a replacement range that starts on the second half of a surrogate pair replaces the full
-  character, and the copy of the text before the caret keeps a maximum of 64 code points.
+  character, and the copy of the text before the caret keeps a maximum of 512 UTF-16 units;
+* a replacement range over text that the view added after the last text from Lean deletes
+  nothing;
+* after text from Lean that does not show the added text, a replacement range deletes nothing,
+  also for marked text, until a commit without a range. On a long line, the last 64 code points
+  from Lean that are the end of the copy show the added text;
+* the app of the program never becomes the active or the frontmost app
+  ({file}`c/ideil_native_activewatch.m`). If it does, the program fails and names the focus
+  steal, because keys from another app then go to the hidden window.
 
 The lines `mark`, `unmark`, `markover`, `commit`, `before` and `script` of the test program
 ({file}`c/ideil_native_inject_ime.m`) call the text input of the view as an input method does. The
@@ -312,14 +320,20 @@ of the messages, the frame and the rectangle of the candidate window
 ({file}`LeanTests/InlineCompose.lean`).
 
 {file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
-app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `keych` and `tap` lines of
-{env}`IDEIL_GUI_INJECT`). It checks that the marked text shows in the line and the document does
+app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold`, `chosen`,
+`holdpick`, `keych` and `tap` lines of {env}`IDEIL_GUI_INJECT`). It checks that the marked text shows in the line and the document does
 not change, that a commit puts the text in one time, that Escape ends the composition, that an
 Escape which the input method takes does not close the find widget, and that the rectangle which
 the view gives to macOS is the rectangle of Lean, at the caret. It also checks that a click and
 Command-S commit the marked text first, that a replacement range (press-and-hold) replaces the `e`
 before the caret, that marked text over the text before the caret shows in its place and Escape
 keeps that text, and that a composition of 5000 code points shows 4096 and commits all of them.
+It checks a key that ends a chord with no command (Command-K, then `e`) in three orders of the
+calls. The editor does not use the `e`. In each order, the chosen `é` goes in and no text before
+the `e` is deleted. If the `é` comes after the text from Lean, over the `b` before the caret, the
+view takes no range. If the `é` comes before the text from Lean, over the range of the `e`, the
+view deletes nothing. After the text from Lean, a usual press-and-hold replaces its `e`, because
+Lean sends its text also when the text did not change.
 The program `ideil-native-test` checks the words of these messages, and that a loss of the focus
 commits the marked text. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
 shows the underlines. The golden `ime_composition_over`

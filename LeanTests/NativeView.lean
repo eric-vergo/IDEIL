@@ -43,7 +43,11 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 6. images: ImageIO's decoder gives, for each test image of the repository, the size and the
    fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
    gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
-   pixels than its cap (`IDEIL_R_MAX_PIXELS`).
+   pixels than its cap (`IDEIL_R_MAX_PIXELS`);
+7. the focus: after each check, the program's app has never become the active or the frontmost
+   app (`activations`); the first time it has, the run fails with a line that names the focus
+   steal, so a key typed in another app that reached the hidden window is not taken for a defect
+   of the view.
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.

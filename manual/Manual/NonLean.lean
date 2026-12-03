@@ -1705,12 +1705,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   this process, at the bottom right of the screen, the key window. Thus the main window is not key,
   as when another app is in front. `key <code>` (and `keych <code> <cp> [cmd]`, with the key's
   character and optionally Command) makes the main window key and posts a press and a release of
-  that key to it. `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold` and `chosen`
-  call the view's text input as an input method does (`replace` over the code units before the
-  caret that the view's selectedRange gives, as press-and-hold does; `markover` marked text over
-  them, as a reconversion does; `hold` commits text and takes the range of its code units at once,
-  `chosen` commits text over that range later); each, and `rect`, logs the candidate window's
-  rectangle, and `replace` the text it replaced.
+  that key to it. `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold`, `chosen`
+  and `holdpick` call the view's text input as an input method does (`replace` over the code units
+  before the caret that the view's selectedRange gives, as press-and-hold does; `markover` marked
+  text over them, as a reconversion does; `hold` commits text and takes the range of its code units
+  at once, `chosen` commits text over that range later, `holdpick` does both in one call, before
+  Lean's next text); each, and `rect`, logs the candidate window's rectangle, and `replace` the
+  text it replaced.
 
   Why not Lean: Objective-C (ARC): AppKit windows and NSTextInputClient have no C or Lean API.
 
@@ -2041,6 +2042,17 @@ file := "Test-only-native-code-Objective-C"
 
   License: Apache-2.0. The file defines `scripted`, `view`, `ideil_native_inject_ime`,
   `ideil_native_test_doc`.
+
+: `c/ideil_native_activewatch.m` (code)
+
+  The activation watch of ideil-native-test, linked into it only: the count of the times the test
+  program's app became the active or the frontmost app (an observer of each), plus one when it is
+  so now. The test program fails the run, named as a focus steal, when the count is not 0, because
+  keys typed in another app would then reach its hidden window.
+
+  Why not Lean: Objective-C (ARC): NSApplication's and NSWorkspace's notifications are AppKit's.
+
+  License: Apache-2.0. The file defines `ideil_native_test_activations`.
 
 : `tests/tools/uncover/uncover.m` (code)
 

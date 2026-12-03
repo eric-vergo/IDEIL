@@ -204,18 +204,31 @@ goes. VS Code is the reference for what is shown.
   the text. But the editor does not take all committed text: a plain key that ends a pending chord
   unbound (Cmd-K, then `e`) is dropped, as VS Code drops it. So the copy can hold text that is not in
   the document, and an erase over it would delete a real code point instead (`ab`, Cmd-K, hold `e`,
-  choose `é`: the range of the `e` became an erase of 1, and the `b` went). Three rules keep the
-  erase to text in the document:
+  choose `é`: an erase of 1 over the range of the `e` deletes the `b`). Four rules keep the erase to
+  text in the document:
   - the view erases only text that Lean sent: while its copy holds text that it added after Lean's
     last text, a replacement range erases nothing (`k` is 0) and a composition takes the place of
     nothing;
   - Lean sends its text after each step that had typed text, a replacement or a composition (its end
     included), also when the text did not change (`Composition.refreshes`, `Shell.imeDue`), and that
-    ends the view's additions. Lean sends it only then and when the text or the rectangle changes, so
-    a frame without such input sends nothing. The view dispatches AppKit's events only in the poll at
-    the start of a step (`ideil_native_pump`), and the frame of that step sends the text, so the
-    input method's questions on a later event (press-and-hold asks on the key's repeats) see Lean's
-    text; only questions in the same poll see the view's additions;
+    ends the view's additions. Lean sends it in the first frame that has a candidate rectangle
+    (`Composition.rect?`); while there is none, `imeDue` stays set, the additions stay, and a range
+    erases nothing. Lean sends its text only then and when the text or the rectangle changes, so a
+    frame without such input sends nothing. The view dispatches AppKit's events in the poll at the
+    start of a step (`ideil_native_pump`); the input method's calls can also come in the idle wait
+    (`c/ideil_gui_idle.m` runs the run loop), which follows the frame and so Lean's text. So the
+    input method's questions on a later poll see Lean's text when a frame with a candidate rectangle
+    came between; questions in the same poll see the view's additions;
+  - when Lean's text does not show the view's additions (it is not the copy, and not, at Lean's 64
+    code points, the copy's end), Lean dropped text. The input method can then take the range of the
+    character before the caret as the view gives it now (in the dropped-key case: the `b`, which is
+    real text). So after such text the view takes no replacement range, for committed or marked
+    text, until a commit without a range and without marked text in a range's place; a press-and-hold
+    starts with such a commit (the held letter), so the next one replaces again. Other pushes that do
+    not show the additions (the caret moved in the same poll as typed text) also stop ranges until
+    that commit: a replacement is then an insert, which erases nothing. On a long line whose last 64
+    code points end the copy by chance (the line ends in a run of the dropped letter), the view
+    cannot see the drop; Lean sends no more than these 64 code points;
   - the view's additions never move the start of its copy (they go at its end, up to 512 UTF-16
     units; text past them is not added), so a range that the input method took before Lean's next
     text keeps its place. Lean's text can move the start (the copy is at most 64 code points before
@@ -223,15 +236,18 @@ goes. VS Code is the reference for what is shown.
     after it, so it covers less, never more.
 
   With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
-  `b` stays: `abé`. The `e` that the chord swallowed is not put back: the chord took the key, as in
-  VS Code, and the user chose `é`, which is inserted. When Lean's text reached the view before the
-  input method asked (the usual order), the character before the caret is the `b`; the input method
-  can then decline to show its accent menu (the held letter is not before the caret), or mark the `b`
-  and replace it with what the user chooses, which is text in the document that the user sees marked.
+  `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
+  suite's checks). The `e` that the chord took is not put back: the chord took the key, as in VS Code,
+  and the user chose `é`, which is inserted. `aé` (the `b` erased) is a defect. Whether macOS shows its
+  accent menu after Lean's text without the `e` is not known from tests; `docs/hand-tests/native-input.md`
+  checks it by hand (`abé`, or `ab` when no menu opens).
   Alternatives not taken: no additions in the view (the input method's questions in the same poll
   would then not see the typed letter, and with Lean slow, press-and-hold would read the letter
   before it); additions that keep the copy's last 64 code points (each addition moves the start, so a
-  range taken before Lean's text named, after it, the code point before the dropped one).
+  range taken before Lean's text names, after it, the code point before the dropped one); a suffix
+  test alone for Lean's text (a dropped letter on a line that ends in that letter would go unseen on
+  short lines too); taking ranges again on Lean's next text instead of the next plain commit (a second
+  push without the letter, after a rectangle change, would let the range over the `b` erase it).
 
   Alternatives not taken for the replacement itself: a message
   with the line's absolute code-point index (the view needs only the text up to the caret, and its own

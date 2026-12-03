@@ -594,9 +594,18 @@ Code is the reference for what the editor shows. The design note is
   Thus, the view deletes only text that Lean sent: while the copy has text that the view added
   after the last text from Lean, a replacement range deletes nothing. After each step with typed
   text, a replacement or a composition, Lean sends its text again, also when the text did not change
-  ({name}`Ideil.UI.Composition.refreshes`). The view then has no added text. The view sends the
-  events of AppKit to its window only in the poll at the start of a step, and the frame of that step
-  sends the text. Thus, the input method uses the text from Lean for its questions on a later event.
+  ({name}`Ideil.UI.Composition.refreshes`). Lean sends it in the first frame that has a rectangle
+  for the candidate window ({name}`Ideil.UI.Composition.rect?`). If a frame has no rectangle, the
+  text waits, the added text stays, and a replacement range deletes nothing. The text from Lean
+  replaces the copy, and the view then has no added text. If the text from Lean does not show the
+  added text, Lean did not use some typed text. The text from Lean is not the copy, and it is not
+  the end of the copy with 64 code points. Then the input method can ask for a range over text that
+  is in the document, for example the `b` before a dropped `e`. Thus, the view does not use a
+  replacement range for committed or marked text until the next commit without a range. A
+  press-and-hold starts with such a commit, the held letter. The view sends the events of AppKit to
+  its window in the poll at the start of a step. The input method can also call the view in the idle
+  wait, after the frame that sent the text. Thus, the input method uses the text from Lean for its
+  questions on a later event, when a frame with a rectangle came before the event.
 
 : The decoder
 

@@ -14,7 +14,8 @@
  * does: the range from the view's selectedRange), `markover <k> <text>` (marked text, its end selected, over
  * the k code units before the caret, as a reconversion does), `hold <text>` (text committed, and the range of
  * its code units taken from the view at once, as press-and-hold takes the held letter's), `chosen <text>` (text
- * committed over that range, the letter chosen later); each, and `rect`, logs where the candidate window goes
+ * committed over that range, the letter chosen later), `holdpick <text> <chosen>` (both in one call on the main
+ * thread, so the letter is chosen before Lean's next text); each, and `rect`, logs where the candidate window goes
  * (content points from the top-left), and `replace` the text it replaced. Nothing leaves the process.
  * Objective-C (ARC): AppKit windows have no C or Lean API. */
 #ifdef __APPLE__
@@ -54,7 +55,7 @@ static void keych(int code, NSString *ch, NSEventModifierFlags f) {  /* a press 
 void ideil_gui_inject_key(int code) { keych(code, @"", 0); }  /* a press and a release of key `code`, into the queue */
 /* One of the lines above other than `key`; 1 when the line was one. */
 int ideil_gui_inject_text(const char *line) {
-  unsigned a = 0, n = 0, cp = 0; int k = 0; char t[200] = "", cmd[4] = "";
+  unsigned a = 0, n = 0, cp = 0; int k = 0; char t[200] = "", u[200] = "", cmd[4] = "";
   if (sscanf(line, "keych %u %x %3s", &n, &cp, cmd) >= 2) { unichar c = (unichar)cp; NSString *ch;
     ch = [NSString stringWithCharacters:&c length:1]; keych((int)n, ch, cmd[0] ? NSEventModifierFlagCommand : 0);
     return 1; }
@@ -63,9 +64,11 @@ int ideil_gui_inject_text(const char *line) {
   else if (!strncmp(line, "unmark", 6)) k = 3; else if (!strncmp(line, "rect", 4)) k = 4;
   else if (sscanf(line, "markrep %u", &n) == 1) k = 1; else if (sscanf(line, "replace %u %199[^\n]", &a, t) == 2) k = 5;
   else if (sscanf(line, "markover %u %199[^\n]", &a, t) == 2) k = 6;
+  else if (sscanf(line, "holdpick %199s %199[^\n]", t, u) == 2) k = 9;
   else if (sscanf(line, "hold %199[^\n]", t) == 1) k = 7; else if (sscanf(line, "chosen %199[^\n]", t) == 1) k = 8;
   else return 0;
   NSString *s = k == 1 && !t[0] ? [@"" stringByPaddingToLength:n withString:@"a" startingAtIndex:0] : @(t) ?: @"";
+  NSString *c2 = @(u) ?: @"";  /* the letter that `holdpick` chooses */
   ideil_gui_on_main(^{
     NSWindow *m = IDEIL_NSWINDOW(); NSView<NSTextInputClient> *v = (id)m.contentView;
     if (k == 1) [v setMarkedText:s selectedRange:NSMakeRange(a, n) replacementRange:NSMakeRange(NSNotFound, 0)];
@@ -76,9 +79,9 @@ int ideil_gui_inject_text(const char *line) {
       fprintf(stderr, "inject ime 5 replaced '%s'\n", was.UTF8String ?: ""); [v insertText:s replacementRange:r]; }
     if (k == 6) { NSUInteger c = v.selectedRange.location, u = MIN(a, c);
       [v setMarkedText:s selectedRange:NSMakeRange(s.length, 0) replacementRange:NSMakeRange(c - u, u)]; }
-    if (k == 7) { [v insertText:s replacementRange:NSMakeRange(NSNotFound, 0)];
+    if (k == 7 || k == 9) { [v insertText:s replacementRange:NSMakeRange(NSNotFound, 0)];
       NSUInteger c = v.selectedRange.location, u = MIN(s.length, c); g_held = NSMakeRange(c - u, u); }
-    if (k == 8) [v insertText:s replacementRange:g_held];
+    if (k == 8 || k == 9) [v insertText:k == 9 ? c2 : s replacementRange:g_held];
     NSRect r = [v firstRectForCharacterRange:NSMakeRange(0, 0) actualRange:NULL];
     r = [v convertRect:[m convertRectFromScreen:r] fromView:nil];
     fprintf(stderr, "inject ime %d rect %.0f %.0f %.0f %.0f marked %d\n", k, r.origin.x, r.origin.y, r.size.width,
