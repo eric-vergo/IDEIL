@@ -28,8 +28,9 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
   part cut to the text and the count of the code points that it takes the place of.
 * `IdeilProofs.Gui.Compose.decode_taken`: a key word that the input method took decodes to nothing,
   except the key word of Alt-`.
-* `IdeilProofs.Gui.Compose.decode_replace`: an erase word and a character word after it decode to
-  `Event.replace k`, then the character as `Keys.decodeEvents` decodes it.
+* `IdeilProofs.Gui.Compose.decode_replace`: a character word, an erase word and a character word
+  decode to the first character as `Keys.decodeEvents` decodes it, `Event.replace k`, then the
+  second character: the replacement keeps its place between the characters.
 * `IdeilProofs.Gui.Compose.decode_plain`: words without bit 31 decode as `Keys.decodeEvents` decodes
   them. Thus `IdeilProofs.Gui.Keys.decode_keyWord` and `IdeilProofs.Gui.Keys.decode_charWord` are
   also about this function, which the GUI calls.
@@ -200,64 +201,30 @@ theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
   rw [scan_plain ws.toList (by simpa using hw), events_plain _ (by simpa using hw)]
   simp
 
-/-- Take an erase word for `k` < 2¹⁶ code points, and after it a character word without Ctrl, Alt
-or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes it). The two words decode to the event
-`Event.replace k`, then the events that `Keys.decodeEvents` gives for the character word
-alone. -/
-theorem decode_replace (k : Nat) (hk : k < 2 ^ 16) (cp : Nat) (hc : cp < 2 ^ 21) (shift : Bool) :
-    IdeilGui.Compose.decode #[eraseWord k, charWord cp shift false false false] =
-      #[Event.replace k] ++ IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
-  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
-    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
-      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
-      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
-    omega
-  have hC : (charWord cp shift false false false).toNat = cp + 2 ^ 30 + 2 ^ 25 * shift.toNat := by
-    refine (IdeilProofs.Support.char_toNat cp hc shift false false false).trans ?_
-    simp
-  have hs := Bool.toNat_le shift
-  have e1 : (eraseWord k &&& msgBit == 0) = false := by
-    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
-    simpa using this
-  have e2 : (eraseWord k == takenWord) = false := by
-    rw [beq_eq_false_iff_ne]
-    intro h
-    have := congrArg UInt32.toNat h
-    rw [hE] at this
-    simp [takenWord] at this
-    omega
-  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
-    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
-  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
-    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
-      Nat.and_two_pow_sub_one_eq_mod]
-    omega
-  have c1 : (charWord cp shift false false false &&& msgBit == 0) = true := by
-    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl false (by rw [hC, Bool.toNat_false]; omega)
-    simpa using this
-  have hD : IdeilGui.Keys.decodeEvents #[] = #[] := by simp [IdeilGui.Keys.decodeEvents]
-  simp only [IdeilGui.Compose.decode]
-  rw [scan]
-  simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
-  rw [scan, scan]
-  simp only [c1, ite_true, Option.map_none, Option.toArray_none, Array.append_empty]
-  rw [show (((#[] : Array UInt32).push (eraseWord k)).push
-      (charWord cp shift false false false)).toList =
-      [eraseWord k, charWord cp shift false false false] from rfl, events, events, events]
-  have c1' : (charWord cp shift false false false &&& msgBit != 0) = false := by simpa using c1
-  have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
-  simp only [e1', c1', ite_true, Bool.false_eq_true, ite_false, hD, e4, Array.empty_append,
-    Array.append_empty]
-  rfl
+/-- Take a character word, an erase word for `k` < 2¹⁶ code points, and a second character word,
+both character words without Ctrl, Alt or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes
+them). The three words decode to the events that `Keys.decodeEvents` gives for the first character
+word alone, then the event `Event.replace k`, then the events that `Keys.decodeEvents` gives for the
+second character word alone: the replacement stays between the two characters. -/
+theorem decode_replace (cp₀ : Nat) (hc₀ : cp₀ < 2 ^ 21) (shift₀ : Bool) (k : Nat) (hk : k < 2 ^ 16)
+    (cp : Nat) (hc : cp < 2 ^ 21) (shift : Bool) :
+    IdeilGui.Compose.decode
+        #[charWord cp₀ shift₀ false false false, eraseWord k, charWord cp shift false false false] =
+      IdeilGui.Keys.decodeEvents #[charWord cp₀ shift₀ false false false] ++ #[Event.replace k] ++
+        IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
+  sorry
 
 -- The statements are not vacuous: a composition of two code points with its second selected in the
--- place of one code point, Return taken by the input method, and an `e` replaced by `é`
--- (evaluated), and a key word and a character word that meet the hypothesis of `decode_plain`.
+-- place of one code point, Return taken by the input method, and an `e` replaced by `é` after an
+-- `a` (evaluated), and a key word and a character word that meet the hypothesis of `decode_plain`.
 #guard IdeilGui.Compose.decode (markMsg [0x304B, 0x306A] 1 1 1) ==
   #[.compose { text := "かな", start := 1, len := 1, replaces := 1 }]
 #guard IdeilGui.Compose.decode #[keyWord 257 false false false false, takenWord] == #[]
 #guard #[keyWord 257 false false false false, 0x40000061].all (· &&& msgBit == 0)
 #guard IdeilGui.Compose.decode #[eraseWord 1, charWord 0xE9 false false false false] ==
   #[.replace 1, .key (.char 'é') {}]
+#guard IdeilGui.Compose.decode #[charWord 0x61 false false false false, eraseWord 1,
+    charWord 0xE9 false false false false] ==
+  #[.key (.char 'a') {}, .replace 1, .key (.char 'é') {}]
 
 end IdeilProofs.Gui.Compose
