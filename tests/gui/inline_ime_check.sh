@@ -35,6 +35,13 @@
 #         text, `é` over the `e`): `é` replaces the `e`, `abécédé`. It needs Lean's text after each step with
 #         typed text, also when it is the same (Shell.imeDue): without it the view's copy keeps the dropped
 #         `e`, and the `é` goes in after the `e`.
+#  12. a range that press-and-hold took at one caret erases nothing at another (lines 3 and 4 hold the same
+#      text before the column used):
+#      a. `hold e` on line 3, Lean's text, a click at the same column of line 4, Lean's text, `é` chosen over
+#         the held range: line 4 gets `é` at its caret and keeps its `q`, line 3 keeps its `e` (the view
+#         refuses ranges after a press, c/ideil_native_view.m);
+#      b. the same with the Up key in place of the click: line 3 keeps its `p` (Lean counts a caret move that
+#         no text message made as a message not taken, Ideil.UI.Composition.count).
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -109,6 +116,29 @@ type d
 expect line ~ aabécédxy
 expect 8000 line ~ aabécédexy
 expect 8000 line ~ aabécédéxy
+key C-Home
+key Down
+key Down
+key End
+key Left
+expect cursor = 3:12
+expect 8000 line ~ exact hep
+wait 1500
+probe imerect
+expect 8000 cursor = 4:13
+expect 8000 line ~ exact hqé
+key Up
+expect line ~ exact hep
+key Down
+key Left
+expect cursor = 4:13
+expect 8000 line ~ exact hqeé
+wait 1500
+key Up
+expect cursor = 3:14
+expect 8000 line ~ exact hepé
+key Down
+expect line ~ exact hqeé
 key C-s
 wait 300
 quit
@@ -139,7 +169,11 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_ok 'line ~ aabxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'replace 1 é'
   after_ok 'line ~ aabécxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'holdpick e é'
   after_ok 'line ~ aabécédxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'hold e'
-  after_ok 'line ~ aabécédexy'; sleep 1.2; add 'replace 1 é' ) &
+  after_ok 'line ~ aabécédexy'; sleep 1.2; add 'replace 1 é'
+  after_ok 'cursor = 3:12'; sleep 0.3; add 'hold e'; after_count 'probe imerect' 3; sleep 0.3; tap_below
+  after_ok 'cursor = 4:13'; sleep 1.2; add 'chosen é'
+  after_count 'expect ok: cursor = 4:13' 2; sleep 0.3; add 'hold e'
+  after_ok 'cursor = 3:14'; sleep 1.2; add 'chosen é' ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -164,7 +198,8 @@ print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") else "bad: " + t
   "$tmp/work/ok.lean" 2>&1)"
 if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebe ] && [ "$saved" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
-    "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders;"\
+    "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders,"\
+    "a held range after a click and after a key;"\
     "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5
   echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebe);"\

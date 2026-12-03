@@ -9,6 +9,8 @@
  *   before [<text>]               the text before the caret that Lean sends (ideil_native_set_caret), the
  *                                 editor having taken each text message of the view
  *   took <n> [<text>]             the same, the editor having taken n text messages since Lean's last text
+ *   moved [<text>]                the same as `before`, the caret having moved by other input (Lean counts
+ *                                 the move as one message not taken: Ideil.UI.Composition.count)
  *   script <text>                 the next key's input method commits text, then sends insertNewline: back,
  *                                 as a dead key's accent then Return does (not AppKit's own handling)
  * The document that the input method sees goes back to Lean (`doc`). Nothing leaves the process.
@@ -39,6 +41,7 @@ int ideil_native_inject_ime(const char *line) {
   else if (sscanf(line, "commit %d %u %255s", &s, &n, t) >= 2) k = 4;
   else if (!strncmp(line, "before", 6)) { sscanf(line, "before %255s", t); k = 5; }
   else if (sscanf(line, "took %u %255s", &n, t) >= 1) k = 7;
+  else if (!strncmp(line, "moved", 5)) { sscanf(line, "moved %255s", t); k = 8; }
   else if (sscanf(line, "script %255s", t) == 1) k = 6; else return 0;
   NSString *x = @(t) ?: @"";
   ideil_gui_on_main(^{
@@ -47,8 +50,9 @@ int ideil_native_inject_ime(const char *line) {
     if (k == 2) [v unmarkText];
     if (k == 3) [v setMarkedText:x selectedRange:NSMakeRange(x.length, 0) replacementRange:NSMakeRange(c - u, u)];
     if (k == 4) [v insertText:x replacementRange:s < 0 ? NSMakeRange(NSNotFound, 0) : NSMakeRange((NSUInteger)s, n)];
-    if (k == 5 || k == 7) g_taken = k == 5 ? ideil_native_owed() : g_taken + n;
-    if (k == 5 || k == 7) ideil_native_set_caret(0, 0, 1, 16, x.UTF8String, g_taken);
+    if (k == 5 || k == 8) g_taken = ideil_native_owed() - (k == 8);
+    if (k == 7) g_taken += n;
+    if (k == 5 || k == 7 || k == 8) ideil_native_set_caret(0, 0, 1, 16, x.UTF8String, g_taken);
     if (k == 6 && !g_appkit) {
       Method m = class_getInstanceMethod(IdeilView.class, @selector(interpretKeyEvents:));
       g_appkit = method_getImplementation(m);

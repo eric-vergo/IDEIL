@@ -424,6 +424,16 @@ def beforePush (check : Check) : IO Unit := do
   let replaced ← pushes
   check "push: a replacement and its code point that went in count two"
     (replaced.back?.any (·.endsWith " 4 aé") && sh.imeTaken == 4) s!"{replaced}"
+  -- a caret move that no text message made counts as one message not taken: a range that the input
+  -- method took at the old caret names other text at the new one
+  let some sh ← stepWith sh #[.key .left {}] | check "push: a caret move" false ""
+  let moved ← pushes
+  check "push: a caret move by a key counts as one message not taken"
+    (moved.back?.any (·.endsWith " 3 a")) s!"{moved}"
+  let some sh ← stepWith sh #[.key .right {}, .key (.char 'x') {}] | check "push: move, x" false ""
+  let typed2 ← pushes
+  check "push: a caret move and a typed code point in one step: one not taken, one taken"
+    (typed2.back?.any (·.endsWith " 3 aéx")) s!"{typed2}"
   let some sh ← stepWith sh #[] | check "push: a step without input" false ""
   let some _ ← stepWith sh #[] | check "push: a second step without input" false ""
   let idle ← pushes
