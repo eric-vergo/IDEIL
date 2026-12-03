@@ -76,7 +76,7 @@ expect line ~ zexy
 wait 800
 expect 8000 line ~ zéxy
 expect line !~ zeé
-expect 8000 composition = ê|1|0
+expect 8000 composition = ê|1|0|1
 expect screen ~ zêxy
 expect line ~ zéxy
 expect 8000 composition = |0|0

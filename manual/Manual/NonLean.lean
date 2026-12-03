@@ -2541,7 +2541,7 @@ file := "Test-suites-and-harness"
   Python probes.
 
   License: Apache-2.0. The file defines `base`, `run`, `math`, `half`, `theme`, `panes`, `status`,
-  `compose`, `cmp1`.
+  `compose`, `over`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
