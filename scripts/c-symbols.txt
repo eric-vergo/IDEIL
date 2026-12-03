@@ -1883,7 +1883,6 @@ ideil_native_doc.o	U	_objc_msgSend$isEqualToString:
 ideil_native_doc.o	U	_objc_msgSend$length
 ideil_native_doc.o	U	_objc_msgSend$stringByAppendingString:
 ideil_native_doc.o	U	_objc_msgSend$stringWithUTF8String:
-ideil_native_doc.o	U	_objc_msgSend$substringFromIndex:
 ideil_native_doc.o	U	_objc_msgSend$substringToIndex:
 ideil_native_doc.o	U	_objc_msgSend$substringWithRange:
 ideil_native_doc.o	U	_objc_msgSend$window
