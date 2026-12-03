@@ -314,9 +314,9 @@ composition commits it (as VS Code does), and does not move a clause.
 ## The hidden window and test input
 
 A hidden window is opened only in a background instance (`IDEIL_GUI_BACKGROUND=1`): `c/ideil_gui_bg.m`
-keeps the app an accessory that never activates (its activation calls do nothing), parks every window
-transparent, click-through and at x, y < -20000 as it is ordered in, gives the app a private pasteboard
-and holds App Nap off. The native window itself only marks the window hidden, which is what lets test
+keeps the app from ever activating (its activation calls do nothing, its policy is Prohibited), parks
+every window transparent, click-through and at x, y < -20000 as it is ordered in, gives the app a private
+pasteboard and holds App Nap off. The native window itself only marks the window hidden, which is what lets test
 input reach it; the GUI's scripted runs and `ideil-native-test` (which `tests/gui/native_view.sh`
 starts as a background instance) share the one mode, and the test checks that the window is on no
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module

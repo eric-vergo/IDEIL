@@ -110,7 +110,7 @@ table: "Reading accept.sh" below).
   runner's idle-CPU row then fail with that reason.
 - **Scripted runs need no lock.** `gui-drive.sh`, `reference-shots.sh`, `golden.sh` and `docs-shots.sh` start
   the app with `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost
-  application (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no
+  application (NSApplication's activation methods do nothing, the policy is Prohibited: no Dock tile, no
   menu bar), every window is transparent, click-through and parked at x, y < -20000 before it is
   ordered in, the general pasteboard is a private one, App Nap is held off. The scripted steps, shots
   (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers work as in a
