@@ -55,7 +55,4 @@ theorem push?_unchanged (before : String) (shown : Bool)
 #guard push? none "ab" true none true == some ((0, 0, 1, 1, ""), true)
 #guard push? (some (3, 4, 5, 6)) "ab" true (some (3, 4, 5, 6, "ab")) false == none
 
-#print axioms push?_none_due
-#print axioms push?_unchanged
-
 end IdeilProofs.UI.Composition
