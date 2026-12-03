@@ -101,6 +101,6 @@ reference: when unsure, try the same keys in VS Code and compare.
    second key), then press and hold the E key. The E ends the two-key command with no command bound
    to it, so the editor drops the `e`, as VS Code does. If the accent menu opens, choose `é`. Pass:
    the `b` stays: the line shows `abé` (accent menu opened and `é` chosen) or `ab` (no accent menu:
-   macOS can decline to open it when the letter before the caret is not the held one). A fail: the
+   macOS can decline to open it when the letter before the caret is not the E). A fail: the
    line shows `aé`, or the `a` or the `b` is gone; if the accent menu showed the `b` marked (boxed)
    before you chose, say so.
