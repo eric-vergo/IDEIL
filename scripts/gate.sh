@@ -143,7 +143,7 @@ proofs_touched() {
   base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
   changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
   echo "$changed" | grep -q '^proofs/' && return 0
-  for f in $(echo "$changed" | grep -E '^(Ideil|IdeilGui)/.*\.lean$'); do
+  for f in $(echo "$changed" | grep -E '\.lean$'); do
     [ -f "$f" ] && grep -q 'CacheState' "$f" && return 0
   done
   # every module the proofs import, as a path (a module outside the checkout matches no change)
