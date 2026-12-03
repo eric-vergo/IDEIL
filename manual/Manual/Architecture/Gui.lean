@@ -586,7 +586,8 @@ Code is the reference for what the editor shows. The design note is
   `k`: the text after it replaces the `k` code points before the caret. For marked text, the view
   does not delete the text: the composition replaces it on the screen, and the document keeps it
   until the commit. A commit sends the word with bits 31 and 29 before the text. If the composition
-  ends without a commit (Escape), the text stays. The view adds the committed text to its copy of
+  ends without a commit (Escape, or empty marked text at the end of a reconversion), the text stays.
+  The view adds the committed text to its copy of
   the text before the caret, and keeps a maximum of 64 code points.
 
 : The decoder
@@ -594,14 +595,18 @@ Code is the reference for what the editor shows. The design note is
   {name}`IdeilGui.Compose.decode` gives the events of the key words and the character words, with
   one {name}`Ideil.Term.Event.replace` for each word with bits 31 and 29, then the last composition
   of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps the composition in
-  {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement, the reducer gives
-  `k` Backspace keys to the text box that has the caret ({name}`Ideil.UI.State.replaceBefore`). In
-  the editor, the deletes and the text after them are one undo step
-  ({name}`Ideil.Core.Undo.replacing`). The theorems `IdeilProofs.Gui.Compose.decode_marked`,
+  {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement
+  ({name}`Ideil.UI.State.replaceBefore`), the editor removes the selection, then deletes exactly
+  the `k` code points before the caret on the line of the caret (a maximum of the column of the
+  caret) with one delete. A Backspace key does not always delete one code point: in the indent, it
+  goes back to a stop of 2 columns, and with a selection, it deletes the selection. The delete and
+  the text after it are one undo step ({name}`Ideil.Core.Undo.replacing`). The inputs of the pixel
+  chrome and the terminal get `k` Backspace keys, because they do not have code-point positions in
+  a buffer. The theorems `IdeilProofs.Gui.Compose.decode_marked`,
   `IdeilProofs.Gui.Compose.decode_taken` and `IdeilProofs.Gui.Compose.decode_replace` are about this
   function: a composition gives its event, with the selected part cut to the text and the number of
-  code points that it replaces; a replacement gives its {name}`Ideil.Term.Event.replace`, then the
-  events of the character; and a key word that the input method took gives nothing, but the key word
+  code points that it replaces; a replacement after a character gives the events of that
+  character, its {name}`Ideil.Term.Event.replace`, then the events of the next character; and a key word that the input method took gives nothing, but the key word
   of Alt with the grave accent key stays.
 
 : The frame
@@ -610,7 +615,9 @@ Code is the reference for what the editor shows. The design note is
   moves the rest of the row to the right, up to the right edge of the text area. A thin underline is
   under the text, and a thick underline is under the selected part. The caret is at the end of the
   selected part. A composition that replaces code points before the caret starts at the cell of the
-  first of them, and these cells do not show. The document does not change. The text shows only when
+  first of them, and these cells do not show. The number of cells comes from the display map of the
+  line ({name}`Ideil.UI.Composition.cutCells`), thus a tab and a formula that the preview shows count
+  as the editor draws them. The document does not change. The text shows only when
   the editor has the caret: the editor has the focus, no overlay is open, and no input of the pixel
   chrome has the caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
 

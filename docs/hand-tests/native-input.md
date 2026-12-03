@@ -87,11 +87,12 @@ reference: when unsure, try the same keys in VS Code and compare.
    is not drawn inline there (only in the editor): it appears in the input when you commit it with
    Return. A fail: the candidate window opens at the editor's caret or at a corner.
 15. **A reconversion, then Escape.** This needs an input source that converts committed text again
-   (Japanese does: with Hiragana on, type `nihon`, press Space and Return to commit 日本; with the
-   caret still right after 日本, press Control-Shift-R, the Japanese input source's Reconvert key
-   (再変換; on a Japanese keyboard the 変換 key does the same); if nothing happens, select 日本 with
-   Shift-Left Arrow twice and press it again). If the input source starts a reconversion, the 日本 shows underlined as composed text and the
-   candidate window opens. Press Escape until the underline is gone. Pass: the line shows 日本 as
-   before, nothing was deleted, and the title has no unsaved-changes dot from this alone. A fail: 日本
-   (or a part of it) is gone. If no reconversion starts (the input source or IDEiL does not offer it
-   on the selection), write "no reconversion" for this check.
+   (Japanese does: with Hiragana on, type `nihon`, press Space and Return to commit 日本). Press
+   Command-S first, so that the title shows no unsaved-changes dot. With the caret still right
+   after 日本, press Control-Shift-R, the Japanese input source's Reconvert key (再変換; on a Japanese
+   keyboard the 変換 key does the same); if nothing happens, select 日本 with Shift-Left Arrow twice
+   and press it again. If the input source starts a reconversion, the 日本 shows underlined as
+   composed text and the candidate window opens. Press Escape until the underline is gone. Pass:
+   the line shows 日本 as before, nothing was deleted, and the title has no unsaved-changes dot. A
+   fail: 日本 (or a part of it) is gone, or the dot shows. If no reconversion starts (the input
+   source or IDEiL does not offer it on the selection), write "no reconversion" for this check.

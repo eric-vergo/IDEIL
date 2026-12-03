@@ -192,7 +192,10 @@ goes. VS Code is the reference for what is shown.
     over them. The input method's document is then the text before them, then the marked text. When
     the composition is committed (by the input method, a click, a key with Command, the focus going),
     the erase message for them comes before the committed text; when it ends without a commit
-    (Escape, the empty text), nothing was erased, and the line shows them again.
+    (Escape, the empty text), nothing was erased, and the line shows them again. Thus a reconversion
+    that ends with empty marked text gives back the original text. NSTextView differs: there the
+    marked text is in the document, so the empty marked text deletes the reconverted text. IDEiL
+    keeps the text, because the user did not commit a replacement.
 
   A range that ends before the caret is not taken: the text goes in at the caret. The view adds what
   it commits to its copy until Lean sends the next, and keeps the copy's last 64 code points, so a
@@ -207,17 +210,27 @@ goes. VS Code is the reference for what is shown.
   (`Keys.decodeEvents`) with an `Event.replace k` in the place of each erase word (`Compose.events`),
   then one `Event.compose` with the last composition of the frame: the composition is shown, not
   applied, so only the last one counts. The reducer keeps it in `State.composition` and changes
-  nothing else. `Event.replace k` gives the text box that has the caret (the editor, an input of the
-  pixel chrome, the terminal) `k` Backspace keys through the path a typed Backspace takes
-  (`State.replaceBefore`); in the editor the deletes start a new undo step and the typed text after
-  them joins it (`Undo.replacing`), so one undo gives back the text before the replacement (press-and-
-  hold: `e`), as the composition's commit, typed text, is one step. A typed Backspace then typed text
-  stay two steps (`Undo.continues` is unchanged). Alternative not taken: `k` Backspace key words in
-  the erase word's place (the reducer cannot tell them from typed ones, so the replacement was two
-  undo steps). Theorems: `decode_marked` (a composition decodes to its event, the selection cut to the
+  nothing else. `Event.replace k` (`State.replaceBefore`) works in one of two ways:
+  - where the editor takes the keys (`State.editorTakesText`), the selection goes and one delete
+    removes exactly the code points from `col - min k col` to the caret on the caret's line
+    (`editDelete` of that range). An editor Backspace is not one code point: in the leading spaces it
+    deletes back to a 2-column stop, with a selection it deletes the selection, and at column 0 it
+    joins the line to the one above; `k` of them could delete text that the input method did not
+    name. The delete starts a new undo step and the typed text after it joins it
+    (`Undo.replacing`), so one undo gives back the text before the replacement (press-and-hold: `e`),
+    as the composition's commit, typed text, is one step. A typed Backspace then typed text stay two
+    steps (`Undo.continues` is unchanged);
+  - the inputs of the pixel chrome (the quick pick, the find widget, the inline name input) and the
+    terminal get `k` Backspace keys through the path a typed Backspace takes: they hold no buffer
+    with code-point positions (the terminal's text is the shell's), and their Backspace deletes one
+    character.
+
+  Alternative not taken: `k` Backspace key words in the erase word's place (the reducer cannot tell
+  them from typed ones, so the replacement would be two undo steps). Theorems: `decode_marked` (a composition decodes to its event, the selection cut to the
   text, with the count of the code points it takes the place of) and `decode_taken` (a taken key word
-  decodes to nothing, except Alt-`), `decode_replace` (an erase word and a character word decode to
-  `Event.replace k`, then the character's events) and `decode_plain` (words without bit 31 decode as
+  decodes to nothing, except Alt-`), `decode_replace` (a character word, an erase word and a
+  character word decode to the first character's events, `Event.replace k`, then the second
+  character's events: the replacement keeps its place) and `decode_plain` (words without bit 31 decode as
   `Keys.decodeEvents` decodes them), in `proofs/IdeilProofs/Gui/Compose.lean`.
 - **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
   (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
@@ -225,8 +238,10 @@ goes. VS Code is the reference for what is shown.
   cut there is a blank). A thin underline is under the text and a thick one under the selected part
   (`Deco.hline`, drawn as chrome), and the caret is at the end of the selected part. A composition
   that takes the place of code points before the caret starts at their first cell, over them
-  (`Composition.cutCells`, the cells of those code points as `Composition.width` counts them; blanks
-  fill the row when the composition is shorter). The document does not change. It shows only where the editor has the caret: the editor has the focus, no overlay is
+  (`Composition.cutCells`, the cells of those code points as the editor draws them: the difference of
+  two columns in the display map of the caret's line, so a tab and a concealed formula count as their
+  cells; blanks fill the row when the composition is shorter). The document does not change. It
+  shows only where the editor has the caret: the editor has the focus, no overlay is
   open, and no input of the pixel chrome (the quick pick, the find widget, the inline name input) has
   the caret. The work is linear in one row and in the composition, and only while there is one.
 - **The candidate window.** `Composition.rect?` gives a rectangle in window points: the selected part
