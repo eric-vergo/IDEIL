@@ -322,8 +322,9 @@ of the messages, the frame and the rectangle of the candidate window
 {file}`tests/gui/inline_ime_check.sh` does the calls of an input method on the window of a hidden
 app (the `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold`, `chosen`,
 `holdpick`, `keych` and `tap` lines of {env}`IDEIL_GUI_INJECT`). It checks that the marked text
-shows in the line and the document does not change, that a commit puts the text in one time, that Escape ends the composition, that an
-Escape which the input method takes does not close the find widget, and that the rectangle which
+shows in the line and the document does not change, that a commit puts the text in one time,
+that Escape ends the composition, that an Escape which the input method takes does not close the
+find widget, and that the rectangle which
 the view gives to macOS is the rectangle of Lean, at the caret. It also checks that a click and
 Command-S commit the marked text first, that a replacement range (press-and-hold) replaces the `e`
 before the caret, that marked text over the text before the caret shows in its place and Escape
