@@ -215,9 +215,9 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     (same w #[0x80000001, 0xB4, 1, 0, 0x80000000, 0, 0, 0x400000B4, 257] &&
       Compose.decode w == #[.key (.char '´') {}, .key .enter {}, .compose {}]) s!"{w}"
   -- press-and-hold's accent menu is open, no text is marked: the input method takes the keys. An
-  -- arrow moves in the menu and sends nothing; Return or a digit picks a letter over the held one.
-  -- The key's word is withdrawn, so the editor neither moves its caret nor breaks the line before
-  -- the erase
+  -- arrow moves in the menu and sends nothing; Return or a digit picks a letter over the held
+  -- letter. The key's word is withdrawn, so the editor neither moves its caret nor breaks the line
+  -- before the erase
   settle
   let (w, _) ← drive ["before abe", "taken", "key 124 0 0"]
   ck "taken key: an arrow that the input method takes without marked text gives no event"

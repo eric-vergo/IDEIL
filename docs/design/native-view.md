@@ -136,7 +136,7 @@ goes. VS Code is the reference for what is shown.
   key when no command came back and
   - text was marked before the key (a key that composes, converts or commits), or
   - no text was marked, the key has characters, and no text came without a range: press-and-hold's
-    accent menu takes Return and a digit, which pick a letter over the held one (`insertText:` with
+    accent menu takes Return and a digit, which pick a letter over the held letter (`insertText:` with
     the held letter's range), and the arrows, for which it sends nothing. AppKit's own key bindings
     give every key with characters back as a command or as its text (`tests/gui/native_view.sh`
     checks each key of the map), so silence or text with a range is the input method's. A key

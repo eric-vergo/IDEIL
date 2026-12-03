@@ -11,7 +11,7 @@
  * most CAP code points of it; the commit is whole. A key goes to the input method after its key word; the
  * input method took the key when no command came back and, without marked text before the key, the key has
  * characters and no text came without a replacement range (AppKit gives such a key back as a command or as
- * its text; press-and-hold's accent menu takes Return or a digit to pick a letter over the held one, and an
+ * its text; press-and-hold's accent menu takes Return or a digit to pick a letter over the held letter, and an
  * arrow, for which it sends nothing); then the word bit 31 + bit 30 follows the key word and Lean removes it
  * (IdeilGui.Compose.withdraw); when a command came back after the input method sent words (a
  * dead key's accent, then Return), the key word moves after them, so the text goes in before the command
