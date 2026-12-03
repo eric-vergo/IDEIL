@@ -8,9 +8,11 @@
  * points before the caret that it takes the place of), the code points, then the selected part's first code
  * point and its count of code points; the empty text ends the composition. Text that marked text takes the
  * place of is erased only at the commit, so a composition that ends without one leaves it. Lean gets at
- * most CAP code points of it; the commit is whole. A key goes to the input method after its key word; when
- * text was marked and the input method took the key (no command came back), the word bit 31 + bit 30
- * follows the key word and Lean removes it; when a command came back after the input method sent words (a
+ * most CAP code points of it; the commit is whole. A key goes to the input method after its key word; the
+ * input method took the key when no command came back and, without marked text before the key, no text came
+ * without a replacement range (press-and-hold's accent menu: Return or a digit picks a letter over the held
+ * one, an arrow sends nothing); then the word bit 31 + bit 30 follows the key word and Lean removes it
+ * (IdeilGui.Compose.withdraw); when a command came back after the input method sent words (a
  * dead key's accent, then Return), the key word moves after them, so the text goes in before the command
  * acts. Escape (cancelOperation:) that comes back while text is marked ends the composition without text;
  * unmarkText commits the marked text, as NSTextView does. A click, the focus going and a key with Command
@@ -24,7 +26,7 @@
 enum { CAP = 4096 };  /* the most code points of a composition that Lean shows */
 static NSString *g_marked;  /* the marked text (nil: none) */
 static NSRange g_sel;  /* its selected part in UTF-16 units */
-static int g_back, g_ending;  /* a command came back for the key; this view ends the composition */
+static int g_back, g_plain, g_ending;  /* for the key: a command came back, text without a range; ending */
 NSString *ideil_native_marked(NSRange *sel) { if (sel) *sel = g_sel; return g_marked; }  /* nil: none */
 /* The marked text is now t (nil or empty: none), with the UTF-16 range sel of it selected, in the place of
  * the k code points before the caret; Lean gets it. */
@@ -57,18 +59,19 @@ void ideil_native_mark_commit(void) {
 }
 static NSString *plain(id s) {  /* the characters of a string or an attributed string */
   return [s isKindOfClass:NSAttributedString.class] ? [(NSAttributedString *)s string] : s; }
-/* A key press after its key word (k: one was queued) to the input method; a taken key's word withdrawn, a
- * command's key word after the input method's words. */
+/* A key press after its key word (k: one was queued) to the input method; a taken key's word withdrawn (the
+ * header says when), a command's key word after the input method's words. */
 void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
-  int was = g_marked != nil; g_back = 0;
+  int was = g_marked != nil; g_back = g_plain = 0;
   ideil_native_hold(); [v interpretKeyEvents:@[e]];
-  ideil_native_release(was && k && !g_back ? 0xc0000000u : 0, k && g_back);
+  ideil_native_release(k && !g_back && (was || !g_plain) ? 0xc0000000u : 0, k && g_back);
 }
 @implementation IdeilView (Compose)
 /* Committed text, with its event's modifiers; a replacement range before the caret is erased first. */
 - (void)insertText:(id)s replacementRange:(NSRange)r {
   if (g_ending) return;
   NSEvent *e = NSApp.currentEvent; unsigned k = ideil_native_replaced(r, plain(s));
+  g_plain |= r.location == NSNotFound && plain(s).length;  /* the key's own text: passed through */
   commit(plain(s), k, e ? ideil_native_mods(e.modifierFlags) : 0, e ? e.timestamp : 0);
 }
 /* A command back from the input method: the key's word stays, but Escape while text is marked cancels. */
