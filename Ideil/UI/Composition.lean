@@ -95,14 +95,16 @@ def splice (scr : Screen) (row col right : Nat) (c : Composition) (fg : Color) (
              cursor := some (row, at0 + b) }
 
 /-- The cells of the code points before the editor's caret that the composition of `s` takes the
-place of (`Composition.replaces`), as `width` counts them; 0 without such code points. The work is
-linear in their number (at most 2¹³; the view sends at most 64) and in the walk of `Text.window`,
-and only while a composition replaces text. -/
+place of (`Composition.replaces`), as the editor draws them: the cells between the two columns in
+the display map of the caret's line (`State.lineMap`), so a tab and a concealed formula count as
+drawn. It is 0 without such code points. The work is that of the line's map (linear in the drawn
+part of the line, at most `Ideil.Core.Text.renderLimit` code points), and only while a composition
+replaces text. -/
 def cutCells (s : State) : Nat :=
   if s.composition.replaces == 0 then 0 else
   let p := s.buf.cur
-  let n := min s.composition.replaces p.col
-  width (Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint).toList
+  let m := s.lineMap p.line
+  m.toDisplay p.col - m.toDisplay (p.col - min s.composition.replaces p.col)
 
 /-- The caret cell of the editor when the composition shows there: the editor has the focus, no
 overlay is open, no input of the pixel chrome has the caret, and the frame's caret is the editor's.

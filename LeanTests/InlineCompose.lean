@@ -33,7 +33,8 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
    the view gets for the input method's questions. The candidate window at the terminal's cursor.
 6. The replacement in the editor deletes exactly its code points before the caret (not to an indent
    stop, not the selection, not past the line's start, two code points of one glyph), in one undo
-   step; the quick pick's query takes Backspace keys.
+   step; the quick pick's query takes Backspace keys. A composition over the text before the caret
+   hides the cells that the editor draws for it (a tab, a concealed formula).
 -/
 
 namespace InlineCompose
@@ -313,6 +314,36 @@ def replaceExact (check : Check) : IO Unit := do
       | some (.quickPick q) => q.query == "ac" && line sq 0 == "def a := 1"
       | _ => false) ""
 
+/-- Checks of the cells that a composition over the text before the caret hides: those that the
+editor draws for that text (a tab, a concealed formula), not one per code point. -/
+def hiddenCells (check : Check) : IO Unit := do
+  -- one line `txt` of a Lean file with the math preview on, the caret at `col`, and the
+  -- composition `Z` in the place of the `k` code points before it
+  let onLine (txt : String) (col k : Nat) : State :=
+    let d : EditorDoc :=
+      ({ buf := Ideil.Core.Buffer.ofString txt, doc := { path := "/w/m.lean" } } : EditorDoc).withLang
+    let s := { State.ofDoc d 80 24 with mathPreview := true }
+    let s := (s.setBuf (s.buf.setCursor ⟨0, col⟩)).prepareFrame
+    { s with composition := { text := "Z", start := 1, replaces := k } }
+  let shown (s : State) (withIt : Bool) : String :=
+    let l := layout s
+    let scr := render s s.cols s.rows
+    let scr := if withIt then Composition.apply s l scr else scr
+    match editorCaret? s l with
+    | some (row, _) => ((rowText scr row).drop l.text.x).toString
+    | none => ""
+  -- `$x^2$` drawn as `x²` (two cells), the caret after `ab`: the composition takes the place of
+  -- the formula, the space and `ab`, which the editor draws in five cells
+  let sm := onLine "-- $x^2$ ab" 11 8
+  check "compose: the formula before the caret is concealed"
+    ((shown sm false).startsWith "-- x² ab") (shown sm false)
+  check "compose: a composition over a concealed formula hides the cells that the editor draws"
+    (Composition.cutCells sm == 5 && (shown sm true).startsWith "-- Z")
+    s!"{Composition.cutCells sm} {shown sm true}"
+  let st := onLine "a\tb" 3 2
+  check "compose: a composition over a tab hides the tab's cells"
+    ((shown st true).startsWith "aZ") (shown st true)
+
 /-- The checks of the module. -/
 def run (check : Check) : IO Unit := do
   decoder check
@@ -320,5 +351,6 @@ def run (check : Check) : IO Unit := do
   events check
   replace check
   replaceExact check
+  hiddenCells check
 
 end InlineCompose
