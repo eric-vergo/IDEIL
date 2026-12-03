@@ -25,7 +25,7 @@ Each frame notes the masks and pictures that it draws as uses, in their order of
 
 ## Main definitions
 
-* `state`: the caches.
+* `state` (private): the caches; `view`, their view.
 * `ensure`, `runBytes`: the glyphs, metrics and pictures that a lowering needs.
 * `uiMeasure`, `uiAdvances`, `glyphAdvance`, `warm`: text measured from the atlas.
 * `memPut`, `memHas`, `memStats`: the mask store of `Backend`.
@@ -73,8 +73,13 @@ opaque rlImageDecode (ext : @& String) (bytes : @& ByteArray) : IO ByteArray
 regular file of at most 64 MiB, opened without a wait (`c/ideil_gui_image.c`). Any thread. -/
 @[extern "ideil_gui_image_load"] opaque rlImageLoad (path : @& String) : IO ByteArray
 
-/-- The caches of the window. -/
-initialize state : IO.Ref State ← IO.mkRef {}
+/-- The caches of the window. It is private: only the definitions of this module change it, each
+with the operations of `CacheState.State` that `IdeilProofs.Gui.Caches` proves keep or advance the
+generation of the view. Other modules read the view with `view`. -/
+private initialize state : IO.Ref State ← IO.mkRef {}
+
+/-- The caches' view (`CacheState.View`): what a lowering reads. -/
+def view : IO View := return (← state.get).view
 
 /-- The commands carried out, when there are some. -/
 def run (cmds : Cmds) : IO Unit := unless cmds.bytes.isEmpty do discard <| rlTexRun cmds.bytes
