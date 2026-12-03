@@ -212,8 +212,8 @@ goes. VS Code is the reference for what is shown.
   applied, so only the last one counts. The reducer keeps it in `State.composition` and changes
   nothing else. `Event.replace k` (`State.replaceBefore`) is text input, so it first cancels a
   pending chord (Cmd-K): VS Code's text input cancels a chord in progress, and the committed text
-  that follows then goes into the text, not to the chord (a chord that took the replacement's
-  Backspace keys left `eé`). It then works in one of two ways:
+  that follows then goes into the text, not to the chord (a pending chord would take the
+  replacement's Backspace keys and leave `eé`). It then works in one of two ways:
   - where the editor takes the text (`State.editorTakesText`), the selection goes and one delete
     removes exactly the code points from `col - min k col` to the caret on the caret's line
     (`editDelete` of that range). An editor Backspace is not one code point: in the leading spaces it
@@ -253,8 +253,8 @@ goes. VS Code is the reference for what is shown.
   that the input method reads, the composition shown in the line and the candidate window's place at
   it. So the text that the input method reads is the text that a replacement deletes. A pending chord
   does not count, because a replacement cancels it. Alternative not taken: two predicates, one per
-  use (they disagreed on a pending chord and on the key reference, and the input method then
-  replaced text that the editor did not delete). The work is linear in one row and in the composition, and only while there is one.
+  use (they can disagree, on a pending chord or the key reference, and the input method then
+  replaces text that the editor does not delete). The work is linear in one row and in the composition, and only while there is one.
 - **The candidate window.** `Composition.rect?` gives a rectangle in window points: the selected part
   of the composition, or all of it when no part is selected, or the caret's cell without a
   composition, one line high at the caret's point of the frame; the caret box of a pixel input when one
