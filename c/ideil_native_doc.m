@@ -33,12 +33,6 @@ static int g_added, g_dropped;  /* the view added text after Lean's last text; L
 static uint32_t g_sent, g_gap;  /* the view's text messages; of them, not taken at Lean's last text */
 enum { ROOM = 512 };  /* the most UTF-16 units of the copy */
 static NSRect g_caret = {{0, 0}, {1, 16}};  /* Lean's caret rectangle in view points */
-/* The code points in the UTF-16 units a..b of t (b past the end: to the end). */
-uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
-  uint32_t n = 0;
-  for (NSUInteger i = a; i < b && i < t.length; i++) n += !CFStringIsSurrogateLowCharacter([t characterAtIndex:i]);
-  return n;
-}
 uint32_t ideil_native_owed(void) { return g_sent - g_gap; }  /* Lean's count if it took them all (tests) */
 /* From Lean: the candidate window's rectangle (view points from the top-left, at least 1 x 1), the text
  * before the caret (UTF-8) and the count of the view's text messages that the editor took (modulo 2^32). */

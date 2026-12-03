@@ -79,7 +79,7 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
 uint32_t ideil_native_mods(NSEventModifierFlags f);
 void ideil_native_interpret(NSView *v, NSEvent *e, int k);  /* c/ideil_native_mark.m: a key to the input method */
 NSString *ideil_native_marked(NSRange *sel);  /* c/ideil_native_mark.m: the marked text and its selection */
-uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_doc.m */
+uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_answers.m */
 unsigned ideil_native_replaced(NSRange r, NSString *s);
 void ideil_native_uncut(void);
 /* c/ideil_native_doc.m, for c/ideil_native_answers.m: where the marked text starts, the text before the caret,

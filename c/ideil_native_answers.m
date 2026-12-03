@@ -4,10 +4,18 @@
  * the caret that Lean sent (c/ideil_native_doc.m, without the text that the marked text takes the place of), then
  * the marked text (c/ideil_native_mark.m). The caret is at the end of the first part, or in the marked text; the
  * candidate window goes at Lean's caret rectangle, whatever range is asked; a screen point in that rectangle is at
- * the caret and no other point is known. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * the caret and no other point is known. Its code point count is used by c/ideil_native_doc.m and
+ * c/ideil_native_mark.m, which also makes the linker keep this object (it holds only the protocol's methods
+ * otherwise). Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
+/* The code points in the UTF-16 units a..b of t (b past the end: to the end). */
+uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
+  uint32_t n = 0;
+  for (NSUInteger i = a; i < b && i < t.length; i++) n += !CFStringIsSurrogateLowCharacter([t characterAtIndex:i]);
+  return n;
+}
 @implementation IdeilView (Document)
 - (NSRange)markedRange {  /* the marked text, after the text before the caret */
   NSString *m = ideil_native_marked(NULL);

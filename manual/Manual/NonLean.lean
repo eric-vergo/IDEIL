@@ -1869,20 +1869,21 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
-  License: Apache-2.0. The file defines `ideil_native_cps`, `ideil_native_owed`,
-  `ideil_native_set_caret`, `ideil_native_replaced`, `ideil_native_uncut`, `ideil_native_base`,
-  `ideil_native_before`, `ideil_native_caret`.
+  License: Apache-2.0. The file defines `ideil_native_owed`, `ideil_native_set_caret`,
+  `ideil_native_replaced`, `ideil_native_uncut`, `ideil_native_base`, `ideil_native_before`,
+  `ideil_native_caret`.
 
 : `c/ideil_native_answers.m` (code)
 
   The native view's answers to the input method's questions (NSTextInputClient): a document made of
   the text before the caret (without what the marked text takes the place of) and the marked text;
   the selected and marked ranges, the text of a range, the caret's index for a point in its
-  rectangle, the candidate window at Lean's rectangle whatever the range.
+  rectangle, the candidate window at Lean's rectangle whatever the range; the count of code points
+  in a range of a text, which the other two files use.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
-  License: Apache-2.0. The file defines `IdeilView`.
+  License: Apache-2.0. The file defines `ideil_native_cps`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 

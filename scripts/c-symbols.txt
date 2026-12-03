@@ -1906,6 +1906,7 @@ ideil_native_answers.o	U	_ideil_native_marked
 ideil_native_answers.o	U	_objc_alloc
 ideil_native_answers.o	U	_objc_autoreleaseReturnValue
 ideil_native_answers.o	U	_objc_claimAutoreleasedReturnValue
+ideil_native_answers.o	U	_objc_msgSend$characterAtIndex:
 ideil_native_answers.o	U	_objc_msgSend$convertRect:toView:
 ideil_native_answers.o	U	_objc_msgSend$convertRectToScreen:
 ideil_native_answers.o	U	_objc_msgSend$firstRectForCharacterRange:actualRange:
@@ -1916,9 +1917,12 @@ ideil_native_answers.o	U	_objc_msgSend$substringToIndex:
 ideil_native_answers.o	U	_objc_msgSend$substringWithRange:
 ideil_native_answers.o	U	_objc_msgSend$window
 ideil_native_answers.o	U	_objc_release
+ideil_native_answers.o	U	_objc_retain
+ideil_native_answers.o	D	_ideil_native_cps
 ideil_native_doc.o	U	_NSEqualRects
 ideil_native_doc.o	U	_OBJC_CLASS_$_NSString
 ideil_native_doc.o	U	___CFConstantStringClassReference
+ideil_native_doc.o	U	_ideil_native_cps
 ideil_native_doc.o	U	_ideil_native_window
 ideil_native_doc.o	U	_objc_claimAutoreleasedReturnValue
 ideil_native_doc.o	U	_objc_msgSend$characterAtIndex:
@@ -1937,7 +1941,6 @@ ideil_native_doc.o	U	_objc_storeStrong
 ideil_native_doc.o	D	_ideil_native_base
 ideil_native_doc.o	D	_ideil_native_before
 ideil_native_doc.o	D	_ideil_native_caret
-ideil_native_doc.o	D	_ideil_native_cps
 ideil_native_doc.o	D	_ideil_native_owed
 ideil_native_doc.o	D	_ideil_native_replaced
 ideil_native_doc.o	D	_ideil_native_set_caret
