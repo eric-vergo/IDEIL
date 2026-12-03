@@ -1153,6 +1153,9 @@ def planted : List (Name × List String) :=
    (`ProofsPlanted.TheoremAboutConstant,
      ["forgetK_view: its statement is not of the form", "the right side of its `=` is the view \
        of `∅`"]),
+   (`ProofsPlanted.TheoremNarrowed,
+     ["forgetF_view: its statement is not of the form", "is applied to `true`, which is not a \
+       binder", "forgetH_view: its statement is not of the form", "is not an argument of"]),
    (`ProofsPlanted.PublicCtor, ["its constructor ProofsPlanted.PublicCtor.Box.mk is public"]),
    (`ProofsPlanted.Cell, []),
    (`ProofsPlanted.RefSet,
