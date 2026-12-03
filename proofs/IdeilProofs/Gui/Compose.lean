@@ -212,7 +212,55 @@ theorem decode_replace (cp₀ : Nat) (hc₀ : cp₀ < 2 ^ 21) (shift₀ : Bool) 
         #[charWord cp₀ shift₀ false false false, eraseWord k, charWord cp shift false false false] =
       IdeilGui.Keys.decodeEvents #[charWord cp₀ shift₀ false false false] ++ #[Event.replace k] ++
         IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
-  sorry
+  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
+    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
+      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
+      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
+    omega
+  -- a character word without Ctrl, Alt or Cmd has no bit 31
+  have plain (c : Nat) (hc : c < 2 ^ 21) (sh : Bool) :
+      (charWord c sh false false false &&& msgBit == 0) = true := by
+    have hC : (charWord c sh false false false).toNat = c + 2 ^ 30 + 2 ^ 25 * sh.toNat := by
+      refine (IdeilProofs.Support.char_toNat c hc sh false false false).trans ?_
+      simp
+    have hs := Bool.toNat_le sh
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl false (by rw [hC, Bool.toNat_false]; omega)
+    simpa using this
+  have e1 : (eraseWord k &&& msgBit == 0) = false := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
+    simpa using this
+  have e2 : (eraseWord k == takenWord) = false := by
+    rw [beq_eq_false_iff_ne]
+    intro h
+    have := congrArg UInt32.toNat h
+    rw [hE] at this
+    simp [takenWord] at this
+    omega
+  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
+    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
+  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
+    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have c0 := plain cp₀ hc₀ shift₀
+  have c1 := plain cp hc shift
+  have hD : IdeilGui.Keys.decodeEvents #[] = #[] := by simp [IdeilGui.Keys.decodeEvents]
+  simp only [IdeilGui.Compose.decode]
+  rw [scan]
+  simp only [c0, ite_true]
+  rw [scan]
+  simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
+  rw [scan, scan]
+  simp only [c1, ite_true, Option.map_none, Option.toArray_none, Array.append_empty]
+  rw [show ((((#[] : Array UInt32).push (charWord cp₀ shift₀ false false false)).push
+      (eraseWord k)).push (charWord cp shift false false false)).toList =
+      [charWord cp₀ shift₀ false false false, eraseWord k, charWord cp shift false false false]
+      from rfl]
+  have c0' : (charWord cp₀ shift₀ false false false &&& msgBit != 0) = false := by simpa using c0
+  have c1' : (charWord cp shift false false false &&& msgBit != 0) = false := by simpa using c1
+  have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
+  simp only [events, e1', c0', c1', ite_true, Bool.false_eq_true, ite_false, hD, e4,
+    Array.empty_append, Array.append_empty, Array.push_eq_append]
 
 -- The statements are not vacuous: a composition of two code points with its second selected in the
 -- place of one code point, Return taken by the input method, and an `e` replaced by `é` after an
