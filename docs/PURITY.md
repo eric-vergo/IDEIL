@@ -59,7 +59,7 @@ line counts change with every edit). Lines are total lines of IDEiL's own `code`
 | GUI shims (C) | c | 21 | 1152 |
 | Build, bundle and gate scripts | sh | 47 | 8828 |
 | GUI shims (C, CoreFoundation) | c | 1 | 25 |
-| GUI shims (Objective-C, AppKit and WebKit) | c | 32 | 2406 |
+| GUI shims (Objective-C, AppKit and WebKit) | c | 32 | 2411 |
 | Test-only native code (Objective-C) | c | 3 | 263 |
 | macOS app shell | markup | 2 | 134 |
 | Generators | py | 6 | 2543 |
@@ -75,8 +75,8 @@ line counts change with every edit). Lines are total lines of IDEiL's own `code`
 | Test suites and harness | markup | 1 | 72 |
 | QA and review tools | py | 3 | 681 |
 
-The product (what the executables and the app are built from): Lean 132879 lines, non-Lean 5522 lines (83 files): 96.0 % Lean.
-Everything IDEiL wrote: non-Lean 52205 lines, Lean 304647 lines (incl. tests and the manual): 85.4 % Lean.
+The product (what the executables and the app are built from): Lean 132879 lines, non-Lean 5527 lines (83 files): 96.0 % Lean.
+Everything IDEiL wrote: non-Lean 52210 lines, Lean 304647 lines (incl. tests and the manual): 85.4 % Lean.
 
 ## The ledger
 
