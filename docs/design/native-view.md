@@ -197,9 +197,43 @@ goes. VS Code is the reference for what is shown.
     marked text is in the document, so the empty marked text deletes the reconverted text. IDEiL
     keeps the text, because the user did not commit a replacement.
 
-  A range that ends before the caret is not taken: the text goes in at the caret. The view adds what
-  it commits to its copy until Lean sends the next, and keeps the copy's last 64 code points, so a
-  long run of commits without a new text from Lean does not grow it. Alternatives not taken: a message
+  A range that ends before the caret is not taken: the text goes in at the caret.
+
+  **The view's copy is refreshed after every text message.** The view adds what it commits to the
+  end of its copy, because the input method can ask in the same event poll, before Lean has read
+  the text. But the editor does not take all committed text: a plain key that ends a pending chord
+  unbound (Cmd-K, then `e`) is dropped, as VS Code drops it. So the copy can hold text that is not in
+  the document, and an erase over it would delete a real code point instead (`ab`, Cmd-K, hold `e`,
+  choose `é`: the range of the `e` became an erase of 1, and the `b` went). Three rules keep the
+  erase to text in the document:
+  - the view erases only text that Lean sent: while its copy holds text that it added after Lean's
+    last text, a replacement range erases nothing (`k` is 0) and a composition takes the place of
+    nothing;
+  - Lean sends its text after each step that had typed text, a replacement or a composition (its end
+    included), also when the text did not change (`Composition.refreshes`, `Shell.imeDue`), and that
+    ends the view's additions. Lean sends it only then and when the text or the rectangle changes, so
+    a frame without such input sends nothing. The view dispatches AppKit's events only in the poll at
+    the start of a step (`ideil_native_pump`), and the frame of that step sends the text, so the
+    input method's questions on a later event (press-and-hold asks on the key's repeats) see Lean's
+    text; only questions in the same poll see the view's additions;
+  - the view's additions never move the start of its copy (they go at its end, up to 512 UTF-16
+    units; text past them is not added), so a range that the input method took before Lean's next
+    text keeps its place. Lean's text can move the start (the copy is at most 64 code points before
+    the caret): after the caret moved right, a range taken before names the text it named or text
+    after it, so it covers less, never more.
+
+  With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
+  `b` stays: `abé`. The `e` that the chord swallowed is not put back: the chord took the key, as in
+  VS Code, and the user chose `é`, which is inserted. When Lean's text reached the view before the
+  input method asked (the usual order), the character before the caret is the `b`; the input method
+  can then decline to show its accent menu (the held letter is not before the caret), or mark the `b`
+  and replace it with what the user chooses, which is text in the document that the user sees marked.
+  Alternatives not taken: no additions in the view (the input method's questions in the same poll
+  would then not see the typed letter, and with Lean slow, press-and-hold would read the letter
+  before it); additions that keep the copy's last 64 code points (each addition moves the start, so a
+  range taken before Lean's text named, after it, the code point before the dropped one).
+
+  Alternatives not taken for the replacement itself: a message
   with the line's absolute code-point index (the view needs only the text up to the caret, and its own
   index is consistent for the input method's questions); for a composition over text, the erase at
   once and the replaced text sent back as a commit on a cancel (the view would hold the replaced text
@@ -259,7 +293,8 @@ goes. VS Code is the reference for what is shown.
   of the composition, or all of it when no part is selected, or the caret's cell without a
   composition, one line high at the caret's point of the frame; the caret box of a pixel input when one
   has the caret; the terminal's cursor cell when the terminal panel has the focus. The loop sends it,
-  with the text before the caret, to the view when either changes (`Backend.setImeRect`,
+  with the text before the caret, to the view when either changes and after typed text, a
+  replacement or a composition (`Backend.setImeRect`,
   `ideil_gui_set_ime_rect`), and `firstRectForCharacterRange:actualRange:` gives it to macOS for any
   range, converted to screen coordinates. The rectangle is pushed, not asked for: macOS asks on the
   main thread, and an answer from Lean there would be a call from the main thread into the Lean thread,

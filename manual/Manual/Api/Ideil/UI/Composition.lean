@@ -48,4 +48,6 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.before}
 
+{apiDecl Ideil.UI.Composition.refreshes}
+
 {apiDecl Ideil.UI.Composition.beforeMemo}

@@ -587,8 +587,16 @@ Code is the reference for what the editor shows. The design note is
   does not delete the text: the composition replaces it on the screen, and the document keeps it
   until the commit. A commit sends the word with bits 31 and 29 before the text. If the composition
   ends without a commit (Escape, or empty marked text at the end of a reconversion), the text stays.
-  The view adds the committed text to its copy of
-  the text before the caret, and keeps a maximum of 64 code points.
+  The view adds the committed text to the end of its copy of the text before the caret, because
+  the input method can ask before Lean reads the text. The view does not move the start of the copy
+  for its own text, and the copy has a maximum of 512 UTF-16 units. The editor does not use all
+  committed text: a key that ends a pending chord without a command is not used, as in VS Code.
+  Thus, the view deletes only text that Lean sent: while the copy has text that the view added
+  after the last text from Lean, a replacement range deletes nothing. After each step with typed
+  text, a replacement or a composition, Lean sends its text again, also when the text did not change
+  ({name}`Ideil.UI.Composition.refreshes`). The view then has no added text. The view sends the
+  events of AppKit to its window only in the poll at the start of a step, and the frame of that step
+  sends the text. Thus, the input method uses the text from Lean for its questions on a later event.
 
 : The decoder
 
@@ -641,7 +649,8 @@ Code is the reference for what the editor shows. The design note is
   {name}`Ideil.UI.Composition.rect?` gives a rectangle in window points: the selected part, or all
   of the text when no part is selected, or the cell of the caret when no text is marked. In an input
   of the pixel chrome, it is the caret of the input. In the terminal panel, it is the cursor of the
-  terminal. The loop sends it and the text before the caret to the view when one of them changes
+  terminal. The loop sends it and the text before the caret to the view when one of them changes,
+  and after typed text, a replacement or a composition
   ({name}`IdeilGui.Backend.setImeRect`). The view gives the rectangle to macOS
   (`firstRectForCharacterRange:actualRange:`). Lean sends the rectangle, and the view does not ask
   for it. macOS asks on the main thread, and the GUI never calls from the main thread into the

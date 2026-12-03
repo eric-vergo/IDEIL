@@ -1705,11 +1705,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   this process, at the bottom right of the screen, the key window. Thus the main window is not key,
   as when another app is in front. `key <code>` (and `keych <code> <cp> [cmd]`, with the key's
   character and optionally Command) makes the main window key and posts a press and a release of
-  that key to it. `mark`, `markrep`, `commit`, `unmark`, `replace` and `markover` call the view's
-  text input as an input method does (`replace` over the code units before the caret that the
-  view's selectedRange gives, as press-and-hold does; `markover` marked text over them, as a
-  reconversion does); each, and `rect`, logs the candidate window's rectangle, and `replace` the
-  text it replaced.
+  that key to it. `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold` and `chosen`
+  call the view's text input as an input method does (`replace` over the code units before the
+  caret that the view's selectedRange gives, as press-and-hold does; `markover` marked text over
+  them, as a reconversion does; `hold` commits text and takes the range of its code units at once,
+  `chosen` commits text over that range later); each, and `rect`, logs the candidate window's
+  rectangle, and `replace` the text it replaced.
 
   Why not Lean: Objective-C (ARC): AppKit windows and NSTextInputClient have no C or Lean API.
 
@@ -1859,7 +1860,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   selected and marked ranges, the text of a range, the caret's index for a point in its rectangle,
   the candidate window at Lean's rectangle (the input method asked again when it changes); a
   replacement range that reaches the caret as the count of code points to erase (from the first
-  half of a surrogate pair), at the commit for marked text; the copy keeps its last 64 code points.
+  half of a surrogate pair), at the commit for marked text; nothing erased while the copy has text
+  that the view added after Lean's last text (Lean can drop typed text); the view's additions go at
+  the end of the copy and never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 

@@ -183,11 +183,12 @@ def before (s : State) (l : Layout) : String :=
   let n := min p.col beforeMax
   Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint
 
-/-- True for an event after which the native view's copy of the text before the caret is replaced
-with Lean's (`before`), also when Lean's text did not change: typed text (the view adds it to its
-copy, also when the editor drops it, as a key that ends a chord unbound does), a replacement and a
-composition (its end included). The view erases only text that Lean sent, so its copy holds only
-text that is in the document. -/
+/-- True for an event after which the GUI sends the text before the caret (`before`) to the native
+view again, also when the text did not change: typed text, a replacement and a composition (also
+its end). The view adds typed text to its copy of the text before the caret, also text that the
+editor does not use (a key that ends a pending chord without a command). The text from Lean
+replaces that copy. The view deletes only text that Lean sent, so it deletes only text that is in
+the document. -/
 def refreshes : Event → Bool
   | .key (.char _) _ | .replace _ | .compose _ => true
   | _ => false
