@@ -378,6 +378,16 @@ def tookText (check : Check) : IO Unit := do
     ((after ss #[x]).cur.buf.lines[0]? == some "axdef a := 1" && !took ss x)
     s!"{repr (after ss #[x]).cur.buf.lines[0]?}"
   check "taken: other events are not" (!took s0 (.key .left {}) && !took s0 (.compose {})) ""
+  -- the text went in, but in `s'` another tab is active, a copy of this one (the same caret and
+  -- line text): only the tab clause says that the text is not in the tab where it was typed
+  let other (t : State) : State := { t with docs := t.docs.push t.cur, active := t.docs.size }
+  let sx := (s0.update x).1
+  let sr := (se.update (.replace 1)).1
+  check "taken: typed text that also switches the active tab is not"
+    (Composition.tookText s0 sx x && !Composition.tookText s0 (other sx) x)
+    s!"{Composition.tookText s0 sx x} {Composition.tookText s0 (other sx) x}"
+  check "taken: a replacement that also switches the active tab is not"
+    (Composition.tookText se sr (.replace 1) && !Composition.tookText se (other sr) (.replace 1)) ""
 
 /-- Checks of the text before the caret that the GUI's loop gives the native view
 (`Backend.setImeRect`, through the stub backend): after a step with typed text the view gets Lean's

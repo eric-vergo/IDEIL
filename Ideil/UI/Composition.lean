@@ -206,7 +206,7 @@ def isTextMessage : Event → Bool
 
 /-- True when the editor took the text of event `e`, which changed the state `s` to `s'`. The
 editor takes typed text in `s` (`State.editorTakesText`), the same tab is active in `s'`, and the
-caret (`Buffer.cursor`) stays on its line:
+caret (`Buffer.cur`, as `State.replaceBefore` reads it) stays on its line:
 
 * for the typed code point `c`, the caret is one code point further, and the line has the bytes of
   `c` more;
@@ -220,13 +220,13 @@ false result for text that went in costs only that refusal. The work is constant
 caret and the byte size of one line. -/
 def tookText (s s' : State) : Event → Bool
   | .key (.char c) _ =>
-    let p := s.buf.cursor
-    let q := s'.buf.cursor
+    let p := s.buf.cur
+    let q := s'.buf.cur
     s.editorTakesText && s'.active == s.active && q.line == p.line && q.col == p.col + 1 &&
       (s'.buf.getLine p.line).utf8ByteSize == (s.buf.getLine p.line).utf8ByteSize + c.utf8Size
   | .replace k =>
-    let p := s.buf.cursor
-    let q := s'.buf.cursor
+    let p := s.buf.cur
+    let q := s'.buf.cur
     s.editorTakesText && s'.active == s.active && q.line == p.line && q.col + k == p.col
   | _ => false
 
