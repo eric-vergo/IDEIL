@@ -222,6 +222,13 @@ def replace (check : Check) : IO Unit := do
   check "compose: a typed Backspace, then typed text, are two undo steps"
     ((undo sb).cur.buf.lines[0]? == some "adef a := 1" &&
       (undo (undo sb)).cur.buf.lines[0]? == some "abdef a := 1") s!"{(undo sb).cur.buf.lines[0]?}"
+  -- text typed just before the press-and-hold keeps its own step: the replacement starts a new one
+  let st := #[Event.key (.char 'a') {}, .key (.char 'b') {}, .key (.char 'e') {}, .replace 1,
+      .key (.char 'é') {}] |>.foldl (fun s e => (s.update e).1) s0
+  check "compose: typed text, then a replacement at once, are two undo steps"
+    (st.cur.buf.lines[0]? == some "abédef a := 1" &&
+      (undo st).cur.buf.lines[0]? == some "abedef a := 1" &&
+      (undo (undo st)).cur.buf.lines[0]? == some "def a := 1") s!"{(undo st).cur.buf.lines[0]?}"
   let l := layout s1
   check "compose: the text before the caret goes to the view"
     (Composition.before s1 l == "é") s!"{Composition.before s1 l}"
