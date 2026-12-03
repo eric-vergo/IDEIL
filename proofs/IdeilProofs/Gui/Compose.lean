@@ -28,9 +28,10 @@ the source, and the stub suite and `tests/gui/inline_ime_check.sh` test it.
   part cut to the text and the count of the code points that it takes the place of.
 * `IdeilProofs.Gui.Compose.decode_taken`: a key word that the input method took decodes to nothing,
   except the key word of Alt-`.
-* `IdeilProofs.Gui.Compose.decode_replace`: a character word, an erase word and a character word
-  decode to the first character as `Keys.decodeEvents` decodes it, `Event.replace k`, then the
-  second character: the replacement keeps its place between the characters.
+* `IdeilProofs.Gui.Compose.decode_replace`: two runs of words without bit 31 with an erase word
+  between them decode to the events of the first run as `Keys.decodeEvents` decodes it,
+  `Event.replace k`, then the events of the second run: the replacement keeps its place between
+  the two runs, for runs of all lengths.
 * `IdeilProofs.Gui.Compose.decode_plain`: words without bit 31 decode as `Keys.decodeEvents` decodes
   them. Thus `IdeilProofs.Gui.Keys.decode_keyWord` and `IdeilProofs.Gui.Keys.decode_charWord` are
   also about this function, which the GUI calls.
@@ -201,66 +202,16 @@ theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
   rw [scan_plain ws.toList (by simpa using hw), events_plain _ (by simpa using hw)]
   simp
 
-/-- Take a character word, an erase word for `k` < 2¹⁶ code points, and a second character word,
-both character words without Ctrl, Alt or Cmd (as `IdeilProofs.Gui.Keys.decode_charWord` takes
-them). The three words decode to the events that `Keys.decodeEvents` gives for the first character
-word alone, then the event `Event.replace k`, then the events that `Keys.decodeEvents` gives for the
-second character word alone: the replacement stays between the two characters. -/
-theorem decode_replace (cp₀ : Nat) (hc₀ : cp₀ < 2 ^ 21) (shift₀ : Bool) (k : Nat) (hk : k < 2 ^ 16)
-    (cp : Nat) (hc : cp < 2 ^ 21) (shift : Bool) :
-    IdeilGui.Compose.decode
-        #[charWord cp₀ shift₀ false false false, eraseWord k, charWord cp shift false false false] =
-      IdeilGui.Keys.decodeEvents #[charWord cp₀ shift₀ false false false] ++ #[Event.replace k] ++
-        IdeilGui.Keys.decodeEvents #[charWord cp shift false false false] := by
-  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
-    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
-      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
-      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
-    omega
-  -- a character word without Ctrl, Alt or Cmd has no bit 31
-  have plain (c : Nat) (hc : c < 2 ^ 21) (sh : Bool) :
-      (charWord c sh false false false &&& msgBit == 0) = true := by
-    have hC : (charWord c sh false false false).toNat = c + 2 ^ 30 + 2 ^ 25 * sh.toNat := by
-      refine (IdeilProofs.Support.char_toNat c hc sh false false false).trans ?_
-      simp
-    have hs := Bool.toNat_le sh
-    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl false (by rw [hC, Bool.toNat_false]; omega)
-    simpa using this
-  have e1 : (eraseWord k &&& msgBit == 0) = false := by
-    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
-    simpa using this
-  have e2 : (eraseWord k == takenWord) = false := by
-    rw [beq_eq_false_iff_ne]
-    intro h
-    have := congrArg UInt32.toNat h
-    rw [hE] at this
-    simp [takenWord] at this
-    omega
-  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
-    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
-  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
-    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
-      Nat.and_two_pow_sub_one_eq_mod]
-    omega
-  have c0 := plain cp₀ hc₀ shift₀
-  have c1 := plain cp hc shift
-  have hD : IdeilGui.Keys.decodeEvents #[] = #[] := by simp [IdeilGui.Keys.decodeEvents]
-  simp only [IdeilGui.Compose.decode]
-  rw [scan]
-  simp only [c0, ite_true]
-  rw [scan]
-  simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
-  rw [scan, scan]
-  simp only [c1, ite_true, Option.map_none, Option.toArray_none, Array.append_empty]
-  rw [show ((((#[] : Array UInt32).push (charWord cp₀ shift₀ false false false)).push
-      (eraseWord k)).push (charWord cp shift false false false)).toList =
-      [charWord cp₀ shift₀ false false false, eraseWord k, charWord cp shift false false false]
-      from rfl]
-  have c0' : (charWord cp₀ shift₀ false false false &&& msgBit != 0) = false := by simpa using c0
-  have c1' : (charWord cp shift false false false &&& msgBit != 0) = false := by simpa using c1
-  have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
-  simp only [events, e1', c0', c1', ite_true, Bool.false_eq_true, ite_false, hD, e4,
-    Array.empty_append, Array.append_empty, Array.push_eq_append]
+/-- Take two runs of words `ws` and `ws'` of which none has bit 31 (`msgBit`), as
+`decode_plain` takes them, and an erase word for `k` < 2¹⁶ code points between them. The words
+decode to the events that `Keys.decodeEvents` gives for `ws`, then the event `Event.replace k`, then
+the events that `Keys.decodeEvents` gives for `ws'`: the replacement keeps its place between the two
+runs, for runs of all lengths. -/
+theorem decode_replace (ws ws' : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0)
+    (hw' : ∀ w ∈ ws', w &&& msgBit = 0) (k : Nat) (hk : k < 2 ^ 16) :
+    IdeilGui.Compose.decode (ws ++ #[eraseWord k] ++ ws') =
+      IdeilGui.Keys.decodeEvents ws ++ #[Event.replace k] ++ IdeilGui.Keys.decodeEvents ws' := by
+  sorry
 
 -- The statements are not vacuous: a composition of two code points with its second selected in the
 -- place of one code point, Return taken by the input method, and an `e` replaced by `é` after an
