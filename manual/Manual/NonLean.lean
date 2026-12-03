@@ -1857,22 +1857,32 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_native_doc.m` (code)
 
-  The native view's answers to the input method's questions (NSTextInputClient): a document made of
-  the text before the caret that Lean sends (at most 64 code points) and the marked text; the
-  selected and marked ranges, the text of a range, the caret's index for a point in its rectangle,
-  the candidate window at Lean's rectangle (the input method asked again when it changes); a
-  replacement range that reaches the caret as the count of code points to erase (from the first
-  half of a surrogate pair), at the commit for marked text; nothing erased while the copy has text
-  that the view added after Lean's last text (Lean can drop typed text); the view counts its text
-  messages (committed code points, erase messages), Lean sends with its text the count of them that
-  the editor took, and when the messages not taken grew since Lean's last text no range is taken
-  until a non-empty commit without a range; the view's additions go at the end of the copy and
-  never move its start, at most 512 UTF-16 units.
+  The native view's copy of the text before the caret that Lean sends (at most 64 code points) and
+  Lean's caret rectangle (the input method asked again when either changes); a replacement range
+  that reaches the caret as the count of code points to erase (from the first half of a surrogate
+  pair), at the commit for marked text; nothing erased while the copy has text that the view added
+  after Lean's last text (Lean can drop typed text); the view counts its text messages (committed
+  code points, erase messages), Lean sends with its text the count of them that the editor took,
+  and when the messages not taken grew since Lean's last text no range is taken until a non-empty
+  commit without a range; the view's additions go at the end of the copy and never move its start,
+  at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
   License: Apache-2.0. The file defines `ideil_native_cps`, `ideil_native_owed`,
-  `ideil_native_set_caret`, `ideil_native_replaced`, `ideil_native_uncut`, `base`, `IdeilView`.
+  `ideil_native_set_caret`, `ideil_native_replaced`, `ideil_native_uncut`, `ideil_native_base`,
+  `ideil_native_before`, `ideil_native_caret`.
+
+: `c/ideil_native_answers.m` (code)
+
+  The native view's answers to the input method's questions (NSTextInputClient): a document made of
+  the text before the caret (without what the marked text takes the place of) and the marked text;
+  the selected and marked ranges, the text of a range, the caret's index for a point in its
+  rectangle, the candidate window at Lean's rectangle whatever the range.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
+
+  License: Apache-2.0. The file defines `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 

@@ -57,7 +57,7 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
 /* c/ideil_native_view.m: the view and AppKit's modifiers in those bits; c/ideil_native_keys.m: its keys;
- * c/ideil_native_mark.m and c/ideil_native_doc.m: its text input (the protocol's methods in the two). */
+ * c/ideil_native_mark.m and c/ideil_native_answers.m: its text input (the protocol's methods in the two). */
 @interface IdeilView : NSView
 - (void)pixels:(uint32_t *)w height:(uint32_t *)h scale:(double *)s;  /* its size in device pixels */
 @end
@@ -66,7 +66,7 @@ int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w,
 @interface IdeilView (Compose) <NSTextInputClient>
 @end
 @interface IdeilView (Document)
-/* The input method's questions, answered in c/ideil_native_doc.m: markedRange, selectedRange,
+/* The input method's questions, answered in c/ideil_native_answers.m: markedRange, selectedRange,
  * validAttributesForMarkedText, attributedSubstringForProposedRange, firstRectForCharacterRange,
  * characterIndexForPoint. */
 - (NSRange)markedRange;
@@ -82,6 +82,11 @@ NSString *ideil_native_marked(NSRange *sel);  /* c/ideil_native_mark.m: the mark
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_doc.m */
 unsigned ideil_native_replaced(NSRange r, NSString *s);
 void ideil_native_uncut(void);
+/* c/ideil_native_doc.m, for c/ideil_native_answers.m: where the marked text starts, the text before the caret,
+ * Lean's caret rectangle. */
+NSUInteger ideil_native_base(void);
+NSString *ideil_native_before(void);
+NSRect ideil_native_caret(void);
 #endif
 #endif
 #endif

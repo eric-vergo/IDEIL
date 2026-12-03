@@ -1,6 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The native view's document for the input method's questions (NSTextInputClient). The view holds no document; Lean
+ * The native view's copy of the text before the caret, its count rule and the candidate rectangle; the input method's
+ * answers from it are in c/ideil_native_answers.m. The view holds no document; Lean
  * sends, with the candidate window's rectangle, the caret line's text before the caret (at most 64 code points;
  * empty where the caret is not the editor's). The input method sees a document made of that text, then the marked
  * text (c/ideil_native_mark.m): the caret is at its end, the marked range after it. A replacement range that starts
@@ -65,35 +66,7 @@ unsigned ideil_native_replaced(NSRange r, NSString *s) {
   g_before = [t substringToIndex:i]; g_cut = 0; g_added |= s.length > 0; return k;
 }
 void ideil_native_uncut(void) { g_cut = 0; }  /* the marked text ended: it takes the place of nothing */
-static NSUInteger base(void) { return g_before.length - g_cut; }  /* where the marked text starts */
-@implementation IdeilView (Document)
-- (NSRange)markedRange {  /* the marked text, after the text before the caret */
-  NSString *m = ideil_native_marked(NULL);
-  return m ? NSMakeRange(base(), m.length) : NSMakeRange(NSNotFound, 0);
-}
-- (NSRange)selectedRange {  /* the caret, or the marked text's selected part */
-  NSRange s; NSString *m = ideil_native_marked(&s);
-  return m ? NSMakeRange(base() + s.location, s.length) : NSMakeRange(g_before.length, 0);
-}
-- (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText { return @[]; }  /* no text attributes */
-/* The text of a range of the document: the text before the caret (without what the marked text takes the
- * place of), then the marked text. */
-- (NSAttributedString *)attributedSubstringForProposedRange:(NSRange)r actualRange:(NSRangePointer)a {
-  NSString *d = [[g_before substringToIndex:base()] stringByAppendingString:ideil_native_marked(NULL) ?: @""];
-  NSRange k = NSIntersectionRange(r, NSMakeRange(0, d.length));
-  if (r.location >= d.length || !k.length) return nil;
-  if (a) *a = k;
-  return [[NSAttributedString alloc] initWithString:[d substringWithRange:k]];
-}
-/* Where the candidate window goes, in screen coordinates: Lean's caret rectangle, whatever range. */
-- (NSRect)firstRectForCharacterRange:(NSRange)r actualRange:(NSRangePointer)a {
-  if (a) *a = r;
-  return self.window ? [self.window convertRectToScreen:[self convertRect:g_caret toView:nil]] : NSZeroRect;
-}
-/* A screen point in the caret's rectangle is at the caret; no other point is known. */
-- (NSUInteger)characterIndexForPoint:(NSPoint)p {
-  NSRect c = [self firstRectForCharacterRange:NSMakeRange(0, 0) actualRange:NULL];
-  return NSPointInRect(p, c) ? base() : NSNotFound;
-}
-@end
+NSUInteger ideil_native_base(void) { return g_before.length - g_cut; }  /* where the marked text starts */
+NSString *ideil_native_before(void) { return g_before; }  /* Lean's text before the caret, with the additions */
+NSRect ideil_native_caret(void) { return g_caret; }  /* Lean's caret rectangle in view points */
 #endif

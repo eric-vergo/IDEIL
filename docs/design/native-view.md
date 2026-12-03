@@ -8,7 +8,8 @@ build, and `ideil-gui-product`) link them; no library outside the macOS SDK is l
 Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event poll),
 `c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys),
 `c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text), `c/ideil_native_doc.m` (the
-text before the caret and the candidate window's place for the input method's questions),
+copy of the text before the caret, the count rule and the candidate window's place) and
+`c/ideil_native_answers.m` (the input method's questions),
 `c/ideil_native_text.c` (committed text, the erase message, the hold), `c/ideil_native_queue.c` (the
 packing into words, the arrival stamps),
 `c/ideil_native_lean.m` (the calls from Lean, for the test program), `c/ideil_native_image.m`
