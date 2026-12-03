@@ -13,6 +13,9 @@
  *                                 the move as one message not taken: Ideil.UI.Composition.count)
  *   script <text>                 the next key's input method commits text, then sends insertNewline: back,
  *                                 as a dead key's accent then Return does (not AppKit's own handling)
+ *   taken [<u> <text>]            the next key's input method takes it and sends no command back: with text,
+ *                                 it commits text over the u UTF-16 units before the caret, as press-and-hold's
+ *                                 accent menu does on Return or a digit; without, it sends nothing (an arrow)
  * The document that the input method sees goes back to Lean (`doc`). Nothing leaves the process.
  * Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's. */
 #ifdef __APPLE__
@@ -23,14 +26,16 @@
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 uint32_t ideil_native_owed(void);  /* c/ideil_native_doc.m */
-static NSString *g_script;  /* what the next key's input method commits before insertNewline: (nil: none) */
+static NSString *g_script;  /* what the next key's input method commits (nil: AppKit's own handling) */
+static long g_over = -1;  /* -1: then insertNewline: back; else the units before the caret that it replaces */
 static uint32_t g_taken;  /* the count of taken text messages in Lean's last text */
 static IMP g_appkit;  /* the interpretKeyEvents: that the view inherits (AppKit's) */
 /* The view's interpretKeyEvents: once a script was set: the script, else AppKit's. */
 static void scripted(id v, SEL c, NSArray *es) {
-  NSString *t = g_script; g_script = nil;
+  NSString *t = g_script; long u = g_over; NSUInteger at = [v selectedRange].location; g_script = nil;
   if (!t) { ((void (*)(id, SEL, NSArray *))g_appkit)(v, c, es); return; }
-  [v insertText:t replacementRange:NSMakeRange(NSNotFound, 0)]; [v doCommandBySelector:@selector(insertNewline:)];
+  if (u < 0) { [v insertText:t replacementRange:NSMakeRange(NSNotFound, 0)]; [v doCommandBySelector:@selector(insertNewline:)]; }
+  else if (t.length) [v insertText:t replacementRange:NSMakeRange(at - MIN((NSUInteger)u, at), MIN((NSUInteger)u, at))];
 }
 static id view(void) { return ((__bridge NSWindow *)ideil_native_window()).contentView; }  /* the native view */
 /* One line (see the header); 1 when it was one. */
@@ -42,7 +47,8 @@ int ideil_native_inject_ime(const char *line) {
   else if (!strncmp(line, "before", 6)) { sscanf(line, "before %255s", t); k = 5; }
   else if (sscanf(line, "took %u %255s", &n, t) >= 1) k = 7;
   else if (!strncmp(line, "moved", 5)) { sscanf(line, "moved %255s", t); k = 8; }
-  else if (sscanf(line, "script %255s", t) == 1) k = 6; else return 0;
+  else if (sscanf(line, "script %255s", t) == 1) k = 6;
+  else if (!strncmp(line, "taken", 5)) { sscanf(line, "taken %u %255s", &a, t); k = 9; } else return 0;
   NSString *x = @(t) ?: @"";
   ideil_gui_on_main(^{
     NSView<NSTextInputClient> *v = view(); NSUInteger c = v.selectedRange.location, u = MIN(a, c);
@@ -53,12 +59,12 @@ int ideil_native_inject_ime(const char *line) {
     if (k == 5 || k == 8) g_taken = ideil_native_owed() - (k == 8);
     if (k == 7) g_taken += n;
     if (k == 5 || k == 7 || k == 8) ideil_native_set_caret(0, 0, 1, 16, x.UTF8String, g_taken);
-    if (k == 6 && !g_appkit) {
+    if ((k == 6 || k == 9) && !g_appkit) {
       Method m = class_getInstanceMethod(IdeilView.class, @selector(interpretKeyEvents:));
       g_appkit = method_getImplementation(m);
       class_addMethod(IdeilView.class, @selector(interpretKeyEvents:), (IMP)scripted, method_getTypeEncoding(m));
     }
-    if (k == 6) g_script = x;
+    if (k == 6 || k == 9) { g_script = x; g_over = k == 9 ? (long)a : -1; }
   });
   return 1;
 }

@@ -8,6 +8,7 @@ import Ideil.UI.Composition
 import Ideil.UI.Draw.Frame
 import LeanTests.PixelChrome
 import LeanTests.Support.Check
+import LeanTests.Support.TempDir
 
 /-!
 # The input method's composition
@@ -41,6 +42,9 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
 8. The GUI's loop gives the view Lean's text before the caret after each step with typed text,
    also when the editor dropped the text (a key that ends a chord unbound) and the text did not
    change; steps without input give the view nothing.
+9. The GUI counts a move of the caret that came after the last event (a reload by the disk poll)
+   before it gives the view its text; with no place for the candidate window
+   (the caret out of the view), a move gives the view the empty text and the lower count at once.
 -/
 
 namespace InlineCompose
@@ -439,6 +443,67 @@ def beforePush (check : Check) : IO Unit := do
   let idle ← pushes
   check "push: steps without input give the view nothing" idle.isEmpty s!"{idle}"
 
+/-- The stub shell's state on the file `path` as `Document.load` reads it, the caret at the end of
+its first line. -/
+def onFile (path : System.FilePath) : IO Shell := do
+  let (doc, buf) ← Ideil.Core.Document.load path
+  let s := { withComposition {} with docs := #[{ buf, doc }], active := 0 }
+  return { st := s.setBuf (s.buf.setCursor ⟨0, (s.buf.getLine 0).length⟩) }
+
+/-- Checks of the moves of the caret that the GUI counts before it gives the view its text
+(`noteCaret` before `Backend.setImeRect`), and of the text that it gives while the frame has no
+place for the candidate window:
+
+* a reload of the file by the disk poll after the step's events (`afterTick`, after their own
+  counts) changes the caret's line: the count that the view gets is one lower;
+* with the caret scrolled out of the view (no candidate rectangle), File: Revert File changes the
+  caret's line: the view gets the empty text and the lower count at once, so a range that the input
+  method holds from the old line erases nothing; the caret back in view gives the view the text,
+  and the count does not go back up. -/
+def movedPush (check : Check) : IO Unit := LeanTests.Support.withTempDir fun dir => do
+  let (r, b) ← PixelChrome.pxShell 1440 900
+  let pushes : IO (Array String) := return (← Stub.take r).filter (·.startsWith "ime-rect ")
+  let stepWith (sh : Shell) (es : Array Event) : IO (Option Shell) := do
+    r.events.set es
+    IdeilGui.step b {} sh
+  let line (sh : Shell) : String := sh.st.cur.buf.lines[0]?.getD ""
+  let one := Composition.count 0 1
+  -- a reload by the disk poll after the events (`afterTick`): only the count before the push sees
+  -- it (the step's events were counted before it)
+  let f := dir / "reload.lean"
+  IO.FS.writeFile f "abc\n"
+  let some sh ← stepWith (← onFile f) #[] | check "moved: first frame" false ""
+  let first ← pushes
+  IO.FS.writeFile f "abcd\n"
+  let some sh ← stepWith { sh with diskCheckAt := 0 } #[] | check "moved: the poll" false ""
+  let reload ← pushes
+  check "moved: a reload by the disk poll counts one move before the view gets its text"
+    (line sh == "abcd" && first.back?.any (·.endsWith " 0 abc") &&
+      reload.back?.any (·.endsWith s!" {one} abc")) s!"{first} {reload} {line sh}"
+  -- the caret out of the view, then File: Revert File
+  let g := dir / "long.lean"
+  IO.FS.writeFile g ("abc\n" ++ String.join ((List.range 299).map (s!"line {·}\n")))
+  let some sh ← stepWith (← onFile g) #[] | check "moved: first frame" false ""
+  let some sh ← stepWith sh (typeText "e") | check "moved: typed text" false ""
+  let held ← pushes
+  let some sh ← stepWith { sh with st := sh.st.setScrollLine 100 } #[]
+    | check "moved: the scroll" false ""
+  let scrolled ← pushes
+  check "moved: the typed letter goes to the view; a scroll alone gives it nothing"
+    (line sh == "abce" && held.back?.any (·.endsWith " 1 abce") && scrolled.isEmpty)
+    s!"{held} {scrolled}"
+  let some sh ← stepWith sh #[.app (.command .revertFile)] | check "moved: revert" false ""
+  let reverted ← pushes
+  let two := Composition.count 1 2
+  check "moved: a revert with the caret out of the view gives the view no text and the lower count"
+    (line sh == "abc" && reverted.size == 1 && reverted.all (·.endsWith s!" {two} "))
+    s!"{reverted} {line sh}"
+  let some _ ← stepWith { sh with st := sh.st.setScrollLine 0 } #[]
+    | check "moved: the scroll back" false ""
+  let back ← pushes
+  check "moved: the caret back in the view gives the view its text, the count not higher"
+    (back.size == 1 && back.all (·.endsWith s!" {two} abc")) s!"{back}"
+
 /-- Checks of the cells that a composition over the text before the caret hides: those that the
 editor draws for that text (a tab, a concealed formula), not one per code point. -/
 def hiddenCells (check : Check) : IO Unit := do
@@ -483,6 +548,7 @@ def run (check : Check) : IO Unit := do
   takesText check
   tookText check
   beforePush check
+  movedPush check
   hiddenCells check
 
 end InlineCompose

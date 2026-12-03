@@ -111,11 +111,16 @@ def evMods (m : Nat) : Mods :=
 
 /-- The key and text checks. -/
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
+  let mut withdrawn : Array Nat := #[]
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
     -- AppKit keeps the context-menu key (110) from `keyDown:`: the view never sees it
     let want := if mac == 110 then #[] else #[g.toUInt32]
     ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
+    if w.contains Compose.takenWord then withdrawn := withdrawn.push mac
+  -- AppKit's own text input gives each key back as a command or as its text: none is withdrawn
+  ck "key: no key of the map is withdrawn when the input method passes it on" withdrawn.isEmpty
+    s!"{withdrawn}"
   for m in [1, 2, 4, 8, 3, 13] do
     let (w, _) ← drive [s!"key 123 {m} 0"]
     let want := 263 ||| keyMods m
@@ -206,6 +211,24 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "marked text: text committed for a key that comes back as a command goes in before it"
     (same w #[0x80000001, 0xB4, 1, 0, 0x80000000, 0, 0, 0x400000B4, 257] &&
       Compose.decode w == #[.key (.char '´') {}, .key .enter {}, .compose {}]) s!"{w}"
+  -- press-and-hold's accent menu is open, no text is marked: the input method takes the keys. An
+  -- arrow moves in the menu and sends nothing; Return or a digit picks a letter over the held one.
+  -- The key's word is withdrawn, so the editor neither moves its caret nor breaks the line before
+  -- the erase
+  settle
+  let (w, _) ← drive ["before abe", "taken", "key 124 0 0"]
+  ck "taken key: an arrow that the input method takes without marked text gives no event"
+    (same w #[262, Compose.takenWord] && (Compose.decode w).isEmpty) s!"{w}"
+  let (w, _) ← drive ["taken 1 é", "key 36 0 0 \r"]
+  let d ← doc
+  ck "taken key: Return that picks a letter gives the replacement and no line break"
+    (same w #[257, Compose.takenWord, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  settle
+  let (w, _) ← drive ["before abe", "taken 1 é", "key 18 0 0 1"]
+  ck "taken key: a digit that picks a letter gives the replacement alone"
+    (same w #[49, Compose.takenWord, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}]) s!"{w}"
   -- marked text in the place of text before the caret (a reconversion, press-and-hold): the text
   -- stays until the commit, so Escape leaves it, and a commit erases it before its text
   settle

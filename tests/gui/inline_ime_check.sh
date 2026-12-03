@@ -42,6 +42,11 @@
 #         refuses ranges after a press, c/ideil_native_view.m);
 #      b. the same with the Up key in place of the click: line 3 keeps its `p` (Lean counts a caret move that
 #         no text message made as a message not taken, Ideil.UI.Composition.count).
+#  13. a caret move while the frame has no place for the candidate window (a second run, on a file of 300
+#      lines): `hold e` at the end of `abc`, the wheel scrolls the caret out of the view (no rectangle), File:
+#      Revert File gives back `abc` (the caret's line changes), then `é` chosen over the held range: `abcé`,
+#      the `c` kept. It needs Lean's empty text and lower count at once, without a rectangle (IdeilGui.Loop,
+#      Ideil.UI.Composition.push?): without them the view keeps `abce` and erases the `c`.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -196,11 +201,48 @@ import sys
 t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
 print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") else "bad: " + t[:4] + "..." + t[5000:5016])' \
   "$tmp/work/ok.lean" 2>&1)"
-if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebe ] && [ "$saved" = ok ]; then
+# 13: the reviewer's order of the calls on a long file, in a second run of the app
+mkdir -p "$tmp/long/work" "$tmp/long/src"; inj2="$tmp/long/work/inject.txt"; : >"$inj2"
+{ echo abc; for i in $(seq 1 299); do echo "line $i"; done; } >"$tmp/long/src/long.lean"
+cat >"$tmp/long/steps.txt" <<STEPS
+wait 2500
+key C-Home
+key End
+expect cursor = 1:4
+expect 8000 line = abce
+wait 1500
+mouse wheel 40 10 200
+wait 500
+probe imerect
+menu File Revert File
+expect 8000 line = abc
+wait 1500
+probe imerect
+expect 8000 line ~ é
+wait 300
+probe line
+quit
+STEPS
+( for _ in $(seq 1 300); do grep -aq '^expect ok: cursor = 1:4' "$tmp/long/work/gui.log" 2>/dev/null && break; sleep 0.1; done
+  sleep 0.3; printf 'hold e\n' >>"$inj2"
+  for _ in $(seq 1 300); do [ "$(grep -ac '^probe imerect' "$tmp/long/work/gui.log" 2>/dev/null)" -ge 2 ] && break
+    sleep 0.1; done
+  sleep 0.3; printf 'chosen é\n' >>"$inj2" ) &
+out2="$(GUI_DRIVE_NOBUILD=1 GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_WORK="$tmp/long/work" \
+  GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj2 IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/long/steps.txt" \
+  "$tmp/long/src/long.lean" 2>&1)"
+st2=$?; wait
+log2="$tmp/long/work/gui.log"
+grep -a '^inject ime\|^probe ' "$log2" 2>/dev/null | sed 's/^/  /'
+rects="$(sed -n 's/^probe imerect	//p' "$log2" | tr '\n' ',')"
+moved="$(sed -n 's/^probe line	//p' "$log2" | tail -1)"
+if [ "$st2" = 0 ] && [ "$rects" = none,none, ] && [ "$moved" = abcé ]; then moved_ok=ok; else moved_ok=bad; fi
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebe ] && [ "$saved" = ok ] && [ "$moved_ok" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
     "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders,"\
-    "a held range after a click and after a key;"\
+    "a held range after a click and after a key, and after a revert with the caret out of the view;"\
     "candidate rectangle $view at the caret $cur)"
-else echo "$out" | tail -5
+else echo "$out" | tail -5; echo "$out2" | tail -5
   echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebe);"\
-    "file: $saved)"; exit 1; fi
+    "file: $saved; after the revert out of the view: exit $st2, rectangles '$rects' (want none,none,),"\
+    "line '$moved' (want abcé))"; exit 1; fi

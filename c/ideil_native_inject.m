@@ -15,7 +15,8 @@
  *   focus <0|1>                      the window resigns or becomes key, as when another app comes in front
  *   close                            the close button pressed (performClose:)
  *   host <x> <y> <w> <h>             a subview over that rect that takes its own clicks (a web view's host)
- *   mark, unmark, markover, commit, before, script  an input method's calls (c/ideil_native_inject_ime.m)
+ *   mark, unmark, markover, commit, before, took, moved, script, taken  an input method's calls
+ *                                    (c/ideil_native_inject_ime.m)
  * Any thread. Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
