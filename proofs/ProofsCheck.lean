@@ -41,6 +41,14 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
 * No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
   (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
+* Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
+  the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition there
+  whose type, after its arguments, mentions the type of the caches' state
+  (`IdeilGui.CacheState.State`) must be the subject of the theorem named for it
+  (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement mentions it and the
+  state's view; a starting value is exempt with its reason. The type's constructor must be
+  private, and so must each reference that holds a state (`IdeilGui.Caches.state`): outside their
+  modules, the operations are then the only changes of the caches.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -436,6 +444,117 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
       r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
   return r
 
+/-! ## Operations and their theorems -/
+
+/-- A type whose values only its own operations make, each operation with a theorem about it. -/
+structure Guarded where
+  /-- The type. Its constructors must be private: outside its module, a value of it is then made
+  only by the definitions of that module. -/
+  type : Name
+  /-- The namespace of the theorems. -/
+  thms : Name
+  /-- The theorem of an operation `op` is `thms` with `op`'s last name component and this suffix
+  appended: `State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`. -/
+  suffix : String
+  /-- A constant that each theorem's statement must mention besides its operation: what the
+  theorems state of the operations. -/
+  about : Name
+  /-- The references that hold a value of the type. Each must be private, so that only the
+  definitions of its own module write it. -/
+  refs : Array Name := #[]
+  /-- The other declarations that make a value of the type without a theorem, each with its
+  reason. -/
+  exempt : Array (Name × String) := #[]
+
+/-- The types whose operations the check holds to their theorems. The texture caches of the window
+(`IdeilGui.CacheState.State`): each operation leaves the view as it is or makes its generation
+larger (`IdeilProofs.Gui.Caches`), so a frame lowered from an older view is lowered again. -/
+def guarded : Array Guarded :=
+  #[{ type := `IdeilGui.CacheState.State, thms := `IdeilProofs.Gui.Caches, suffix := "_view",
+      about := `IdeilGui.CacheState.State.view, refs := #[`IdeilGui.Caches.state],
+      exempt := #[
+        (`IdeilGui.CacheState.instInhabitedState, "a starting state: no state comes before it"),
+        (`IdeilGui.CacheState.instInhabitedState.default,
+          "the value of that instance, a starting state"),
+        (`IdeilGui.CacheState.instEmptyCollectionState,
+          "the empty caches, a starting state: no state comes before it"),
+        (`IdeilGui.CacheState.State._sizeOf_inst,
+          "the size Lean derives for each structure: it gives a number, not a state")] }]
+
+/-- The module whose environment holds every declaration a shipped GUI runs: the root of the
+product `ideil-gui-product`. -/
+def productGuiRoot : Name := `IdeilGui.ProductMain
+
+/-- The declarations of `env`, in modules under the roots `own`, that make or hold a value of type
+`t`: the definitions and opaque constants whose type, after its arguments, mentions `t` (`t`,
+`t × α`, `Option t`, `IO.Ref t`, an instance of a class on `t`). Left out: the names that a
+macro made (the action of an `initialize`), and the private declarations that Lean generates
+(an internal name: the flat form of a private constructor), which no other module can use. A
+private declaration written in the source is kept. Sorted. -/
+def makersOf (env : Environment) (own : Array Name) (t : Name) : Array Name :=
+  let found := env.constants.fold (init := #[]) fun acc n ci =>
+    let isOwn := match env.getModuleIdxFor? n with
+      | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+      | none => false
+    let isDef := match ci with
+      | .defnInfo _ | .opaqueInfo _ => true
+      | _ => false
+    let user := privateToUserName n
+    let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal)
+    if isOwn && isDef && !generated && ci.type.getForallBody.getUsedConstants.contains t then
+      acc.push n
+    else acc
+  found.qsort Name.lt
+
+/-- The faults of the types `gs` in `env` (declarations of the roots `own`): a public constructor;
+a reference that is not private; a declaration that makes a value of the type (`makersOf`) and is
+neither a reference, nor exempt, nor the subject of its theorem (named by `Guarded.suffix`, its
+statement mentioning both the declaration and `Guarded.about`). With `required`, a type missing
+from `env` is a fault, and so is a reference or an exemption that names nothing (stale). -/
+def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (required : Bool) :
+    Array String := Id.run do
+  let mut out := #[]
+  for g in gs do
+    let some (.inductInfo ti) := env.find? g.type
+      | if required then out := out.push s!"{g.type}: not found, so its operations are not checked"
+        continue
+    for c in ti.ctors do
+      unless isPrivateName c do
+        out := out.push s!"{g.type}: its constructor {c} is public, so code outside its module \
+          can make a value that no operation made"
+    let mut refsSeen : Array Name := #[]
+    let mut exemptSeen : Array Name := #[]
+    for n in makersOf env own g.type do
+      let user := privateToUserName n
+      if g.refs.contains user then
+        refsSeen := refsSeen.push user
+        unless isPrivateName n do
+          out := out.push s!"{user}: a reference to a {g.type} that is not private, so code \
+            outside its module can write it past the operations"
+        continue
+      if g.exempt.any (·.1 == user) then
+        exemptSeen := exemptSeen.push user
+        continue
+      let thm := g.thms.str ((user.componentsRev.headD .anonymous).toString ++ g.suffix)
+      match env.find? thm with
+      | some (.thmInfo t) =>
+        let used := t.type.getUsedConstants
+        unless used.contains n && used.contains g.about do
+          out := out.push s!"{thm}: its statement does not mention both {user} and {g.about}"
+      | _ =>
+        out := out.push s!"{user}: makes a {g.type} and has no theorem {thm} (nor a reason in \
+          ProofsCheck.guarded)"
+    if required then
+      for r in g.refs do
+        unless refsSeen.contains r do
+          out := out.push s!"{r}: listed as a reference to a {g.type}, but no declaration of \
+            that name holds one (stale)"
+      for (e, _) in g.exempt do
+        unless exemptSeen.contains e do
+          out := out.push s!"{e}: exempt from a theorem, but no declaration of that name makes \
+            a {g.type} (stale)"
+  return out
+
 /-! ## Writing the chapter and the index -/
 
 /-- The repository path of a module of the package: `proofs/IdeilProofs/Core/Undo.lean`. -/
@@ -501,6 +620,11 @@ each run:
 * The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,
   `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add
   declarations. It also fails on a theorem without a docstring.
+* Some types change only through their operations. The stage fails when an operation of the state
+  of the texture caches of the GUI (`IdeilGui.CacheState.State`) has no theorem. The theorem of an
+  operation `op` is `IdeilProofs.Gui.Caches.op_view`, and its statement must mention the operation
+  and the view of the state. The stage also fails when the constructor of the state is not
+  private, or the reference that holds the caches (`IdeilGui.Caches.state`) is not private.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
@@ -599,12 +723,23 @@ opaque enableInits : IO Unit
 def ownRoots : Array Name := #[`Ideil, `IdeilGui]
 
 /-- Imports `mods` and checks them against `allowed`, their sources read from below `root`, with
-`own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test). -/
+`own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test),
+and the operations of the types `cover` that the imports hold (`coverFaults`, a missing type
+skipped). -/
 def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
-    (own : Array Name := ownRoots) : IO Report := do
+    (own : Array Name := ownRoots) (cover : Array Guarded := #[]) : IO Report := do
   enableInits  -- each import switches initializers off again when it ends
   let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := true)
-  check env allowed mods root own
+  let r ← check env allowed mods root own
+  return { r with faults := r.faults ++ coverFaults env own cover false }
+
+/-- The faults of the types `guarded` in the environment of the shipped GUI's root
+(`productGuiRoot`) with the modules `mods` of theorems: every declaration a shipped GUI can run
+that makes a value of such a type has its theorem (`coverFaults`, each type required). The import
+runs no initializer. -/
+def coverProduct (mods : Array Name) : IO (Array String) := do
+  let env ← importModules ((#[productGuiRoot] ++ mods).map fun m => { module := m }) {}
+  return coverFaults env ownRoots guarded true
 
 /-- Where the planted faults' sources are, from `proofs/` (the library `ProofsPlanted`'s
 `srcDir`). -/
@@ -627,7 +762,16 @@ def planted : List (Name × Option String) :=
    (`ProofsPlanted.EqName, some "eq_two: a theorem without a docstring"),
    (`ProofsPlanted.PropInstance, none),
    (`ProofsPlanted.Replaced, some "ProofsPlanted.Replaced.nice, which compiled code replaces"),
-   (`ProofsPlanted.CtorIdx, none)]
+   (`ProofsPlanted.CtorIdx, none),
+   (`ProofsPlanted.OpWithoutTheorem,
+     some "IdeilGui.CacheState.State.forget: makes a IdeilGui.CacheState.State and has no theorem"),
+   (`ProofsPlanted.TheoremOffTopic, some "its statement does not mention both"),
+   (`ProofsPlanted.PublicCtor, some "its constructor ProofsPlanted.PublicCtor.Box.mk is public")]
+
+/-- The planted types the self-test adds to `guarded`: one whose constructor is public. -/
+def plantedGuarded : Array Guarded :=
+  #[{ type := `ProofsPlanted.PublicCtor.Box, thms := `ProofsPlanted.PublicCtor, suffix := "_box",
+      about := `ProofsPlanted.PublicCtor.Box.n }]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
 order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
@@ -657,6 +801,7 @@ def selftest : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
     let r ← load #[m] allowedAxioms plantedRoot (ownRoots.push `ProofsPlanted)
+      (guarded ++ plantedGuarded)
     let got := "; ".intercalate r.faults.toList
     let pass := match want with
       | none => r.faults.isEmpty && r.mods.all (·.thms.size > 0)
@@ -726,7 +871,7 @@ def main (args : List String) : IO UInt32 := do
         let file := sourceFile ".." m
         for hit in scanSource productRefusal? (← IO.FS.readFile file) do
           faults := faults.push s!"{file}: {hit}"
-    let r := { r with faults }
+    let r := { r with faults := faults ++ (← coverProduct mods) }
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)

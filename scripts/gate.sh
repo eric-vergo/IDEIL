@@ -25,8 +25,8 @@
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
 #    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, con-leche's check
-#    and the generated manual page) run when the branch changed `proofs/` or a module the proofs
-#    import, or with --proofs.
+#    and the generated manual page) run when the branch changed `proofs/`, a module the proofs
+#    import or a module that names the caches' state (`CacheState`), or with --proofs.
 # 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests
 #    (tests/digests/hit-digests.txt, tests/digests/frame-digests.txt, tests/digests/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails.
@@ -134,12 +134,16 @@ main_branch() {
 }
 
 # proofs_touched: exit 0 when the branch (commits since main and the working tree) changed
-# `proofs/` or an IDEiL module a proofs module imports
+# `proofs/`, an IDEiL module a proofs module imports, or a module that names the caches' state
+# (`CacheState`: the proofs check holds every operation on it to its theorem)
 proofs_touched() {
-  local base changed imp
+  local base changed imp f
   base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
   changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
   echo "$changed" | grep -q '^proofs/' && return 0
+  for f in $(echo "$changed" | grep -E '^(Ideil|IdeilGui)/.*\.lean$'); do
+    [ -f "$f" ] && grep -q 'CacheState' "$f" && return 0
+  done
   # every module the proofs import, as a path (a module outside the checkout matches no change)
   for imp in $(grep -rhoE '^import [A-Za-z0-9.]+' proofs/IdeilProofs --include='*.lean' |
       sed 's/^import //' | sort -u); do
