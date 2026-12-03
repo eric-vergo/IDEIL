@@ -236,7 +236,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let (w, _) ← drive ["before ab", "commit -1 0 e", "commit 2 1 é"]
   ck "committed text: a range over text that the view added after Lean's last text erases nothing"
     (same w #[0x40000065, 0x400000E9]) s!"{w}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 2 1 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 2 1 é"]
   let d ← doc
   ck "committed text: after Lean's text without the dropped key, the range erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
@@ -253,23 +253,23 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- Lean's text without the key's text (Lean dropped it) comes first: the input method may then ask
   -- for the range of the character before the caret, the `b`, which is real text; no range is
   -- taken, also for marked text, until a commit without a range
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 1 1 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 1 1 é"]
   let d ← doc
   ck "committed text: after Lean's text that dropped the view's addition, a range erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "markover 1 e", "commit -1 0 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "markover 1 e", "commit -1 0 é"]
   let d ← doc
   ck "marked text: after Lean's text that dropped the view's addition, it takes no text's place"
     (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
       d == "abé|3,0|-1,0") s!"{w} {d}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 1 1 é", "commit -1 0 x",
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 1 1 é", "commit -1 0 x",
     "before abéx", "commit 3 1 y"]
   let d ← doc
   ck "committed text: after dropped text, a commit without a range lets the next range erase"
     (same w #[0x40000065, 0x400000E9, 0x40000078, Compose.eraseWord 1, 0x40000079] &&
       d == "abéy|4,0|-1,0") s!"{w} {d}"
   -- an empty commit is not a plain commit: after it no range is taken still
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit -1 0", "before ab",
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit -1 0", "before ab",
     "commit 1 1 é"]
   let d ← doc
   ck "committed text: after dropped text, an empty commit leaves ranges refused"
@@ -277,10 +277,19 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- the text cannot hide a drop: Lean's 64 code points before the caret are all the dropped
   -- letter, so its text is the end of the copy, but the count says the editor dropped one
   let a64 := String.ofList (List.replicate 64 'a')
-  let (w, _) ← drive [s!"before {a64}", "commit -1 0 a", s!"drop 1 {a64}", "commit 63 1 á"]
+  let (w, _) ← drive [s!"before {a64}", "commit -1 0 a", s!"took 0 {a64}", "commit 63 1 á"]
   let d ← doc
   ck "committed text: a dropped letter after 64 of it: the range erases nothing"
     (same w #[0x40000061, 0x400000E1] && d == s!"{a64}á|65,0|-1,0") s!"{w} {d}"
+  -- the view counts an erase message too: a replacement (an erase message and its code point) and
+  -- a dropped key in one step, the editor took two of the three messages
+  let _ ← drive ["commit -1 0 z"]
+  let (w, _) ← drive ["before ab", "commit 1 1 é", "commit -1 0 x", "took 2 aé", "commit 1 1 y"]
+  let d ← doc
+  ck "committed text: a replacement and a dropped key in one step: the next range erases nothing"
+    (same w #[Compose.eraseWord 1, 0x400000E9, 0x40000078, 0x40000079] && d == "aéy|3,0|-1,0")
+    s!"{w} {d}"
+  let _ ← drive ["commit -1 0 z"]
   -- on a long line Lean sends the last 64 code points: Lean's text with the count that says the
   -- editor took the addition lets the range erase
   let x64 := String.ofList (List.replicate 64 'x')
