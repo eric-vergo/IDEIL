@@ -104,9 +104,10 @@ reference: when unsure, try the same keys in VS Code and compare.
    macOS can decline to open it when the letter before the caret is not the E). A fail: the
    line shows `aé`, or the `a` or the `b` is gone; if the accent menu showed the `b` marked (boxed)
    before you chose, say so.
-17. **Pressing and holding, then a click.** Switch to ABC or U.S. Type two lines with the same text
-   (for example `abc` and `abc`). Put the caret at the end of the first line, then press and hold the
-   E key until the accent menu opens. Keep the menu open and click at the end of the second line. If
-   the menu is still open, choose `é`. Pass: the second line has `é` at the new caret and nothing is
-   erased on either line (`abce` and `abcé`), or the menu is gone after the click. A fail: a letter
-   of either line is gone (`abé` on the second line), or the `é` went in at the old caret.
+17. **Pressing and holding, then a click.** Switch to ABC or U.S. Type two lines, `abc` and `abcd`.
+   Put the caret at the end of the first line, then press and hold the E key until the accent menu
+   opens. The first line is now `abce`: as many letters before the caret as the second line has.
+   Keep the menu open and click at the end of the second line. If the menu is still open, choose
+   `é`. Pass: the second line has `é` at the new caret and nothing is erased on either line (`abce`
+   and `abcdé`), or the menu is gone after the click. A fail: a letter of either line is gone
+   (`abcé` on the second line: the `d` is gone), or the `é` went in at the old caret.

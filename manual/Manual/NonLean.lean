@@ -1820,7 +1820,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   The native view: layer-backed, flipped, Retina aware (its size in device pixels, a hook on a size
   or scale change), a layer that a drawing backend can give; mouse buttons, drags, motion and the
   wheel to the queue with the numbering and scaling of the mouse words; a button press commits
-  marked text first.
+  marked text first, then goes to the input method, then stops replacement ranges until a plain
+  commit (`c/ideil_native_doc.m`).
 
   Why not Lean: Objective-C (ARC): NSView, NSEvent and CALayer are AppKit and Core Animation API.
 

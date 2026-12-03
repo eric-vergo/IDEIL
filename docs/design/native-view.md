@@ -387,8 +387,9 @@ input reach it; the GUI's scripted runs and `ideil-native-test` (which `tests/gu
 starts as a background instance) share the one mode, and the test checks that the window is on no
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module
 of the product holds the hook; `c/ideil_native_inject_ime.m` takes its `mark`, `unmark`, `markover`,
-`commit`, `before` and `script` lines, which call the view's text input as an input method does, set
-the text before the caret that Lean sends, and make the next key's input method commit text and give
+`commit`, `before`, `took`, `moved` and `script` lines, which call the view's text input as an input
+method does, set the text before the caret that Lean sends (with the count of a step that took every
+text message, took some of them, or moved the caret by other input), and make the next key's input method commit text and give
 `insertNewline:` back, as a dead key's accent then Return does: AppKit gives posted events no dead
 key's commit; `doc` reads the document the input method sees) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
 poll dispatches them through AppKit as the window server's: key, flags and mouse events from `NSEvent`'s
