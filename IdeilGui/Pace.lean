@@ -21,7 +21,9 @@ namespace IdeilGui.Pace
 structure Rules where
   /-- The link stops at a tick when no frame waited for a refresh in the last `pause` refreshes,
   and the next wait of a frame starts it again. A loop that draws a frame at each refresh waits at
-  each refresh, so two refreshes without a wait mean that the loop stopped drawing. -/
+  each refresh, so two refreshes without a wait mean that the loop stopped drawing. The count is
+  at least 1: with 0 the tick's two looks (at the last wait, then at the stop flag) would not cover
+  a wait that runs between them, so `Rules.words` raises 0 to 1. -/
   pause : Nat := 2
   /-- A frame's wait ends at the phase of the last tick when that tick came in the last `window`
   refreshes: a critical timer at the tick's time plus whole periods. When the last tick is older
@@ -35,9 +37,10 @@ structure Rules where
   deriving Repr, Inhabited
 
 /-- The three numbers in the order of the native call (`pause`, `window`, `capPermille`), each
-clamped to a `UInt32`. -/
+clamped to a `UInt32`; `pause` is at least 1, so `{ pause := 0 }` gives the words of
+`{ pause := 1 }`. -/
 def Rules.words (r : Rules) : UInt32 × UInt32 × UInt32 :=
   let w (n : Nat) : UInt32 := (min n UInt32.size.pred).toUInt32
-  (w r.pause, w r.window, w r.capPermille)
+  (w (max 1 r.pause), w r.window, w r.capPermille)
 
 end IdeilGui.Pace

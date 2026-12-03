@@ -150,8 +150,15 @@ def closing (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "close: a tick stops the link without a trace, and a wait does not start it" (k == 0 && w == 0)
     s!"tick {k}, wait {w}"
 
-/-- The five checks in order (the close last). -/
+/-- The pause is at least 1: `pause := 0` gives the words of `pause := 1`. -/
+def pauseFloor (ck : String → Bool → String → IO Unit) : IO Unit :=
+  ck "pause 0: the words are those of pause 1"
+    (({ pause := 0 } : Pace.Rules).words == ({ pause := 1 } : Pace.Rules).words)
+    s!"{({ pause := 0 } : Pace.Rules).words} against {({ pause := 1 } : Pace.Rules).words}"
+
+/-- The five checks in order (the close last), after the pause's floor. -/
 def run (ck : String → Bool → String → IO Unit) : IO Unit := do
+  pauseFloor ck
   pauseCount ck ({} : Pace.Rules).pause
   pauseCount ck 5
   lateWait ck

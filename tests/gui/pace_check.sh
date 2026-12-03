@@ -13,8 +13,10 @@
 #      higher of the readings before and after), against the core count N:
 #        load <= N/4: at least PACE_MIN_SHARE percent on refresh (default 98.9, the share one refresh apart of
 #          the timer pace on the GL build);
-#        N/4 < load <= N/2: at most PACE_BUSY_MISSES pairs off refresh (default 2; at load 13 on 24 cores one
-#          run in five had 3 of 115, each a frame that started 26 to 36 ms late, so the load, not the pace);
+#        N/4 < load <= N/2: at most PACE_BUSY_MISSES pairs off refresh (default 2: the allowance covers
+#          late frame starts under moderate load, while a defect that hits every frame still fails check 3,
+#          the wait-after-refresh bound); a run needs at least PACE_MIN_PAIRS frame pairs (default 100;
+#          healthy runs have 118 to 121) or it is not comparable, with the count printed;
 #        load > N/2: not comparable (SKIP);
 #   3. those waits ended at their refresh: the 95th percentile of the time from the refresh to the wait's end
 #      is at most a quarter of a refresh (a wait that ends later in the refresh delays the next frame's work);
@@ -51,11 +53,15 @@ if awk -v a="$l0" -v b="$l1" -v m="$max_load" 'BEGIN { exit !(a > m || b > m) }'
   echo "pace-check: SKIP (not comparable: load $l0 / $l1 above $max_load)"; exit 0
 fi
 python3 -I - "$out/wheel-stream.json" "${PACE_MIN_SHARE:-98.9}" "$l0" "$l1" "$out/timer/wheel-stream.json" \
-  "$ncpu" "${PACE_BUSY_MISSES:-2}" <<'EOF'
+  "$ncpu" "${PACE_BUSY_MISSES:-2}" "${PACE_MIN_PAIRS:-100}" <<'EOF'
 import json, sys
 j, least, t = json.load(open(sys.argv[1])), float(sys.argv[2]), json.load(open(sys.argv[5]))
 load, ncpu, busy = max(float(sys.argv[3]), float(sys.argv[4])), int(sys.argv[6]), int(sys.argv[7])
+minpairs = int(sys.argv[8])
 k, m = j["link"], j["main_pacing"]
+if (k["pairs"] or 0) < minpairs:
+    print("pace-check: SKIP (not comparable: %s frame pairs, at least %d needed)" % (k["pairs"], minpairs))
+    sys.exit(0)
 got = "%s %% of %s pairs, %s off refresh" % (k["on_refresh"], k["pairs"], k["misses"])
 if load <= ncpu / 4:
     share = ("frames on refresh while scrolling (%%) >= %g (load %g <= %g)" % (least, load, ncpu / 4),

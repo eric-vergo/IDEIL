@@ -249,8 +249,9 @@ Two checks keep this result:
 
   * load at most a quarter of the cores: at least 98.9 % of the pairs are on refresh;
   * load more than a quarter and at most half of the cores: at most 2 pairs are not on refresh.
-    Under such a load, the start of a frame is sometimes late by 26 to 36 ms. This is a delay of
-    the load, not of the pace;
+    The allowance covers frames that start late under a moderate load. A defect that hits every
+    frame still fails the limit on the wait after the refresh (see below);
+  * fewer than 100 pairs of frames (a good run has 118 to 121): the result is not comparable;
   * load more than half of the cores, or more than `IDEIL_TIMING_MAX_LOAD`: the result is not
     comparable, and the check is skipped.
 

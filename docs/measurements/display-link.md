@@ -57,9 +57,10 @@ refresh with the link (96.4 % of presents one refresh apart) and 97.5 % one refr
 off refresh up to 12, not comparable above): ten runs in a row at load 3.65 to 10.26 (eight in the
 quiet band, two in the busy band) all passed with 100.0 % of 120 or 121 pairs on refresh and none off
 refresh; three more with six busy loops beside them passed twice at load 9.67 to 10.36 (100.0 %, none
-off refresh) and were not comparable once (load 12.84). The busy band's allowance comes from a
-series of five runs at load 13 on the same machine, where one run had 3 of 115 pairs off refresh,
-each a frame whose work started 26 to 36 ms late.
+off refresh) and were not comparable once (load 12.84). The busy band's allowance of two pairs
+covers late frame starts under moderate load; a defect that hits every frame still fails the bound on
+the wait after the refresh. A run with fewer than 100 frame pairs (healthy runs have 118 to 121) is
+not comparable.
 
 The link: after the last frame of every run, exactly 3 ticks came and then none (`pace_check.sh`: 6.1
 to 7.5 s with no tick while the app idled), so an idle window gets no ticks. `IDEIL_GUI_PACE=timer`
