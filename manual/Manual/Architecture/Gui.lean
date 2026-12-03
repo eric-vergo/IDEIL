@@ -596,7 +596,9 @@ Code is the reference for what the editor shows. The design note is
   one {name}`Ideil.Term.Event.replace` for each word with bits 31 and 29, then the last composition
   of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps the composition in
   {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement
-  ({name}`Ideil.UI.State.replaceBefore`), the editor removes the selection, then deletes exactly
+  ({name}`Ideil.UI.State.replaceBefore`), a pending chord is cancelled first, because the
+  replacement is text input. Where the editor takes the text ({name}`Ideil.UI.State.editorTakesText`),
+  the editor removes the selection, then deletes exactly
   the `k` code points before the caret on the line of the caret (a maximum of the column of the
   caret) with one delete. A Backspace key does not always delete one code point: in the indent, it
   goes back to a stop of 2 columns, and with a selection, it deletes the selection. The delete and
@@ -605,8 +607,9 @@ Code is the reference for what the editor shows. The design note is
   a buffer. The theorems `IdeilProofs.Gui.Compose.decode_marked`,
   `IdeilProofs.Gui.Compose.decode_taken` and `IdeilProofs.Gui.Compose.decode_replace` are about this
   function: a composition gives its event, with the selected part cut to the text and the number of
-  code points that it replaces; a replacement after a character gives the events of that
-  character, its {name}`Ideil.Term.Event.replace`, then the events of the next character; and a
+  code points that it replaces; a replacement between two runs of key and character words (each
+  run of a length) gives the events of the first run, its {name}`Ideil.Term.Event.replace`, then
+  the events of the second run; and a
   key word that the input method took gives nothing, but the key word of Alt with the grave accent
   key stays.
 
@@ -619,8 +622,19 @@ Code is the reference for what the editor shows. The design note is
   first of them, and these cells do not show. The number of cells comes from the display map of the
   line ({name}`Ideil.UI.Composition.cutCells`), thus a tab and a formula that the preview shows
   count as the editor draws them. The document does not change. The text shows only when
-  the editor has the caret: the editor has the focus, no overlay is open, and no input of the pixel
-  chrome has the caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
+  {name}`Ideil.UI.Composition.beforeShown` is true
+  ({ref "arch-gui-render-native"}[The Drawing Interface]).
+
+: One condition for the text of the editor
+
+  {name}`Ideil.UI.State.editorTakesText` is true when the editor has the focus, no overlay is open,
+  the key reference does not show, the find widget does not have the focus, and the tab shows text
+  with a caret ({name}`Ideil.UI.DocKind.hasTextCaret`). This condition sets the exact delete of a
+  replacement. {name}`Ideil.UI.Composition.beforeShown` adds two checks to it: no input of the pixel
+  chrome has the caret, and the editor shows its caret. It sets the text before the caret that the
+  input method reads, the composition in the line, and the candidate window at the composition.
+  Thus, the text that the input method reads is the text that a replacement deletes. A pending
+  chord does not change the condition, because the replacement cancels the chord.
 
 : The candidate window
 

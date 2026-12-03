@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.cutCells}
 
+{apiDecl Ideil.UI.Composition.beforeShown}
+
 {apiDecl Ideil.UI.Composition.caret?}
 
 {apiDecl Ideil.UI.Composition.apply}
@@ -43,8 +45,6 @@ tag := "api-Ideil.UI.Composition-defs"
 {apiDecl Ideil.UI.Composition.rect?}
 
 {apiDecl Ideil.UI.Composition.beforeMax}
-
-{apiDecl Ideil.UI.Composition.beforeShown}
 
 {apiDecl Ideil.UI.Composition.before}
 

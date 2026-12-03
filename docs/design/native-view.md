@@ -210,8 +210,11 @@ goes. VS Code is the reference for what is shown.
   (`Keys.decodeEvents`) with an `Event.replace k` in the place of each erase word (`Compose.events`),
   then one `Event.compose` with the last composition of the frame: the composition is shown, not
   applied, so only the last one counts. The reducer keeps it in `State.composition` and changes
-  nothing else. `Event.replace k` (`State.replaceBefore`) works in one of two ways:
-  - where the editor takes the keys (`State.editorTakesText`), the selection goes and one delete
+  nothing else. `Event.replace k` (`State.replaceBefore`) is text input, so it first cancels a
+  pending chord (Cmd-K): VS Code's text input cancels a chord in progress, and the committed text
+  that follows then goes into the text, not to the chord (a chord that took the replacement's
+  Backspace keys left `eé`). It then works in one of two ways:
+  - where the editor takes the text (`State.editorTakesText`), the selection goes and one delete
     removes exactly the code points from `col - min k col` to the caret on the caret's line
     (`editDelete` of that range). An editor Backspace is not one code point: in the leading spaces it
     deletes back to a 2-column stop, with a selection it deletes the selection, and at column 0 it
@@ -228,9 +231,9 @@ goes. VS Code is the reference for what is shown.
   Alternative not taken: `k` Backspace key words in the erase word's place (the reducer cannot tell
   them from typed ones, so the replacement would be two undo steps). Theorems: `decode_marked` (a composition decodes to its event, the selection cut to the
   text, with the count of the code points it takes the place of) and `decode_taken` (a taken key word
-  decodes to nothing, except Alt-`), `decode_replace` (a character word, an erase word and a
-  character word decode to the first character's events, `Event.replace k`, then the second
-  character's events: the replacement keeps its place) and `decode_plain` (words without bit 31 decode as
+  decodes to nothing, except Alt-`), `decode_replace` (two runs of words without bit 31, of any
+  length, with an erase word between them decode to the first run's events, `Event.replace k`, then
+  the second run's events: the replacement keeps its place) and `decode_plain` (words without bit 31 decode as
   `Keys.decodeEvents` decodes them), in `proofs/IdeilProofs/Gui/Compose.lean`.
 - **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
   (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
@@ -240,10 +243,18 @@ goes. VS Code is the reference for what is shown.
   that takes the place of code points before the caret starts at their first cell, over them
   (`Composition.cutCells`, the cells of those code points as the editor draws them: the difference of
   two columns in the display map of the caret's line, so a tab and a concealed formula count as their
-  cells; blanks fill the row when the composition is shorter). The document does not change. It
-  shows only where the editor has the caret: the editor has the focus, no overlay is
-  open, and no input of the pixel chrome (the quick pick, the find widget, the inline name input) has
-  the caret. The work is linear in one row and in the composition, and only while there is one.
+  cells; blanks fill the row when the composition is shorter). The document does not change.
+- **One predicate for "the editor has the text".** `State.editorTakesText` holds when the editor
+  has the focus, no overlay (a dialog, the quick pick, the inline name input) is open, the key
+  reference is not shown, the find widget does not have the focus, and the active tab shows text
+  with a caret (`DocKind.hasTextCaret`, which `editorCaret?` also reads). It decides the exact
+  delete of a replacement, and with the caret checks (no input of the pixel chrome has the caret, the
+  editor shows its caret) it is `Composition.beforeShown`, which decides the text before the caret
+  that the input method reads, the composition shown in the line and the candidate window's place at
+  it. So the text that the input method reads is the text that a replacement deletes. A pending chord
+  does not count, because a replacement cancels it. Alternative not taken: two predicates, one per
+  use (they disagreed on a pending chord and on the key reference, and the input method then
+  replaced text that the editor did not delete). The work is linear in one row and in the composition, and only while there is one.
 - **The candidate window.** `Composition.rect?` gives a rectangle in window points: the selected part
   of the composition, or all of it when no part is selected, or the caret's cell without a
   composition, one line high at the caret's point of the frame; the caret box of a pixel input when one
