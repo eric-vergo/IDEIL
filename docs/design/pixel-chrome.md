@@ -489,8 +489,17 @@ generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): the constructor of 
 private, so its operations are the only changes of the caches, and each of them (`glyphs_view`,
 `clearAtlas_view`, `freeDropped_view`, `picturePut_view`, `maskPut_view`, `metricsPut_view`, `setMono_view`,
 `setIcons_view`; `touch_view` and the other uses leave the view as it is) gives back the same view or one of
-a larger generation; `valid_of_change` carries a valid store across such a change. A new operation of the
-state needs its own theorem; `LeanTests/TextureCaches.lean` also checks the generation on scripted runs.
+a larger generation; `valid_of_change` carries a valid store across such a change. The reference that holds
+the caches (`Caches.state`) is private too, so only `IdeilGui.Caches` writes it, with those operations; other
+modules read the view through `Caches.view`. A new operation of the state needs its own theorem, and the proofs
+check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of the shipped GUI whose type, after
+its arguments, mentions `CacheState.State` must be the subject of the theorem `IdeilProofs.Gui.Caches.<op>_view`,
+whose statement mentions it and `State.view`, or be a starting value exempt with its reason; the constructor
+and the reference must be private. The check reads the built environment, not a list kept by hand, which a new
+operation without a theorem would pass. Its self-test plants an operation without a theorem, a
+theorem of the right name about something else and a guarded type with a public constructor
+(`tests/fixtures/proofs/ProofsPlanted/`). `LeanTests/TextureCaches.lean` also checks the generation on scripted
+runs.
 Nothing about the pixels drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at

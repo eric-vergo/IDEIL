@@ -105,7 +105,8 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 `scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
 downloaded):
 
-1. **Build** the library and the checker with warnings as errors (`lake build --wfail`).
+1. **Build** the library and the checker with warnings as errors (`lake build --wfail`), then the modules of
+   the shipped GUI (`lake build +IdeilGui.ProductMain`), which step 4 reads.
 2. **Second check**: every constant the package declares (the names come from `ideil-proofs-check
    --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
    `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
@@ -119,7 +120,9 @@ downloaded):
    a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
    and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
-   theorems of all three.
+   theorems of all three; it must also refuse an operation of the caches' state without a theorem
+   (`OpWithoutTheorem`), a theorem of the right name about something else (`TheoremOffTopic`) and a guarded
+   type with a public constructor (`PublicCtor`).
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -131,6 +134,17 @@ downloaded):
      `example`, which is elaborated and then dropped, so its axioms never reach the built environment. IDEiL's
      own modules are scanned for `theorem` declarations (`productRefusal?`);
    - no theorem reaches a definition with a compiled replacement;
+   - every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The guarded type is the
+     state of the texture caches, `IdeilGui.CacheState.State`, whose operations each keep the view or make a
+     larger generation. The checker imports the shipped GUI's root (`IdeilGui.ProductMain`, no initializer
+     run) with the theorems, and takes every definition or opaque constant of IDEiL whose type, after its
+     arguments, mentions the state (`State`, `State × α`, `IO.Ref State`, an instance on it). Each must be
+     the subject of the theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose
+     statement mentions it and `State.view`, or be exempt with its reason (the starting values: the
+     `Inhabited` and `EmptyCollection` instances; the derived `SizeOf` instance). The constructor of the
+     state must be private, and so must each reference that holds one (`IdeilGui.Caches.state`). Left out
+     are only names a macro made (an `initialize`'s action) and private declarations Lean generates (the
+     flat form of the private constructor). An exemption or a reference that names nothing fails as stale;
    - every theorem written in the source has a docstring and every module a module docstring opening with a
      `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
      with declaration ranges of its own, which the elaborator records only for a declaration written in the
@@ -188,6 +202,12 @@ root's toolchain and the git packages they share with the root's manifest to be 
   kernel does not finish. **`bv_decide`** is refused by the package's rule (below). Rejected for proofs by hand:
   the word as a number with disjoint bit fields, masks as `%`, shifts as `/`, one-bit masks through
   `Nat.testBit`, and `omega`.
+- **Operations kept on a hand-made list**, in the module docstring of `IdeilProofs.Gui.Caches` or a table
+  of the checker. A new operation that nobody adds to the list passes. Rejected for the walk over the built
+  environment of the shipped GUI. **A `run_cmd` in the proofs module** that does the same walk is refused
+  by the source scan (no metaprogram runs in a proofs file), and **the reach gate**
+  (`LeanTests/Reach/Theorems.lean`) has the product's environment but not the theorems' statements, only the
+  names in `manual/proved-subjects.tsv`; the checker has both and a self-test with planted modules.
 - **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
   standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
   widening the allow-list is.
@@ -196,7 +216,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
-  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the second check)
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `OpWithoutTheorem.lean`,
+  `TheoremOffTopic.lean`, `PublicCtor.lean`, and `SkipKernel.lean` for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
@@ -234,3 +255,9 @@ root's toolchain and the git packages they share with the root's manifest to be 
    (`layout_layout_proportional`), and sash drags and the rule that a window resize changes only the High view
    are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.
+7. **`private` is the boundary of the guarded types.** The check holds the constructor of the caches' state and
+   the reference that holds the caches to being private, and every declaration of the shipped GUI that makes a
+   state to its theorem. Lean's `open private … from` and `unsafe` code can still reach a private declaration;
+   no product module does either, and the check does not look for them. A change inside a lambda (the fold of
+   `Caches.touchDrawn` over `State.touch`) is a composition of operations that each have their theorem, not a
+   declaration of its own.

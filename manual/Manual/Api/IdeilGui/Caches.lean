@@ -43,7 +43,7 @@ tag := "api-IdeilGui.Caches-defs"
 
 {apiDecl IdeilGui.Caches.rlImageLoad}
 
-{apiDecl IdeilGui.Caches.state}
+{apiDecl IdeilGui.Caches.view}
 
 {apiDecl IdeilGui.Caches.run}
 

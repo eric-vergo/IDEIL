@@ -310,7 +310,10 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
   generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each operation of the caches keeps the
-  view or makes a larger generation (`IdeilProofs.Gui.Caches`).
+  view or makes a larger generation (`IdeilProofs.Gui.Caches`). The constructor of the state of
+  the caches and the reference that holds the caches are private. Thus the other modules cannot
+  change the caches without these operations. The proofs check makes sure that each operation has
+  its theorem, and that the constructor and the reference are private.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that
