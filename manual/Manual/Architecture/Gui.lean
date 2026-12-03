@@ -597,8 +597,8 @@ Code is the reference for what the editor shows. The design note is
   of the frame as one {name}`Ideil.Term.Event.compose`. The reducer keeps the composition in
   {name}`Ideil.UI.State.composition` and changes nothing else. For a replacement
   ({name}`Ideil.UI.State.replaceBefore`), a pending chord is cancelled first, because the
-  replacement is text input. Where the editor takes the text ({name}`Ideil.UI.State.editorTakesText`),
-  the editor removes the selection, then deletes exactly
+  replacement is text input. Where the editor takes the text
+  ({name}`Ideil.UI.State.editorTakesText`), the editor removes the selection, then deletes exactly
   the `k` code points before the caret on the line of the caret (a maximum of the column of the
   caret) with one delete. A Backspace key does not always delete one code point: in the indent, it
   goes back to a stop of 2 columns, and with a selection, it deletes the selection. The delete and
