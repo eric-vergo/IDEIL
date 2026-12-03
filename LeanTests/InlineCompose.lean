@@ -24,7 +24,7 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
    right edge of the text area.
 3. The candidate window's rectangle: on the caret's row, from the selected part to the caret, one
    line high; the caret's cell without a composition.
-4. The reducer keeps the event, and the script step `compose` makes it.
+4. The reducer keeps the event, and the script steps `compose` and `compose-over` make it.
 5. A replacement (macOS press-and-hold: `e` held, `é` chosen): the erase message decodes to the
    replacement before the text, a taken key's word is withdrawn when the view's words follow it,
    the editor shows `é`, not `eé`, and one undo step takes the replacement back (a typed Backspace
@@ -190,6 +190,10 @@ def events (check : Check) : IO Unit := do
     (match Script.parse "compose 2 2 かなカナ\ncompose 0 0\n" with
       | .ok #[.input #[.compose a], .input #[.compose b]] =>
         a == { text := "かなカナ", start := 2, len := 2 } && b == {}
+      | _ => false) ""
+  check "compose: the script step of a composition in the place of the code points before the caret"
+    (match Script.parse "compose-over 1 1 0 ê\n" with
+      | .ok #[.input #[.compose a]] => a == { text := "ê", start := 1, replaces := 1 }
       | _ => false) ""
 
 /-- Checks of the erase message and the text before the caret. -/

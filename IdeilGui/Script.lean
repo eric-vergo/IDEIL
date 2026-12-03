@@ -25,6 +25,8 @@ key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
 compose <start> <len> [<text>]   the input method's composition is now the rest of the line, with
                       code points start..start+len selected (no text: the composition ends)
+compose-over <k> <start> <len> [<text>]   as `compose`, in the place of the k code points
+                      before the caret (press-and-hold, a reconversion)
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   at a named chrome target's centre (points)
 mouse <kind> @!<name>  at the target, without the hover a press otherwise gets first
@@ -255,6 +257,12 @@ def parseLine (line : String) : Except String (Option Step) := do
       |>.reverse
     return some
       (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l }])
+  | "compose-over" :: k :: a :: l :: _ =>
+    let skip := 13 + k.length + 1 + a.length + 1 + l.length + 1
+    let text := (line.trimAsciiStart.toString.toList.drop skip).reverse.dropWhile (· == '\r')
+      |>.reverse
+    return some (.input #[.compose { text := String.ofList text, start := ← nat a, len := ← nat l,
+                                      replaces := ← nat k }])
   | "type" :: _ =>
     let text :=
       (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse

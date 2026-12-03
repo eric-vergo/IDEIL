@@ -35,8 +35,8 @@ and the named targets.
 * `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the text of the cursor line, the line
   count, and the first line that the focused editor shows (1-based).
 * `composition`, `imerect`: the input method's composition as `text|start|len` (`|0|0` without
-  one), and where its candidate window goes (`x y w h` in window points, `Composition.rect?`), or
-  `none`.
+  one), with `|k` after it when it takes the place of `k` code points before the caret, and where
+  its candidate window goes (`x y w h` in window points, `Composition.rect?`), or `none`.
 * `dirty`, `readonly`, `diags`: `true` or `false`, and the diagnostics count.
 * `marks`: the declaration marks of the gutter in the first 200 lines of the active document
   (`Chrome.declMark`), as `line:glyph` (1-based) joined by spaces. `none` without one.
@@ -312,7 +312,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     s!"ready {r} failed {f} drawn {scr.formulas.size}"
   | ["composition"] =>
     let c := s.composition
-    s!"{c.text}|{c.start}|{c.len}"
+    s!"{c.text}|{c.start}|{c.len}" ++ if c.replaces == 0 then "" else s!"|{c.replaces}"
   | ["imerect"] => match Composition.rect? s (layout s) scr with
     | some (x, y, w, h) => s!"{x} {y} {w} {h}"
     | none => "none"

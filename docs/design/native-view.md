@@ -20,7 +20,7 @@ packing into words, the arrival stamps),
 `IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` and `LeanTests/InlineCompose.lean` (stub suite),
 `LeanTests/NativeView.lean` with `c/ideil_native_inject.m` and `c/ideil_native_alone.c` (the program
 `ideil-native-test`, run by `tests/gui/native_view.sh`), `tests/gui/inline_ime_check.sh` (marked text
-through the app's window), the golden `ime_composition` (`tests/gui/golden.sh`), and every GUI suite;
+through the app's window), the goldens `ime_composition` and `ime_composition_over` (`tests/gui/golden.sh`), and every GUI suite;
 `docs/hand-tests/native-input.md` for a real input source.
 
 ## What the view does

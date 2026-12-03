@@ -468,6 +468,12 @@ key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter,
                              and s- is Cmd, so C-- is Go Back and C-2 tab 2 on macOS, s-- zooms out,
                              s-2 focuses the second group
 type <text>                  the rest of the line as character events (\alpha stays literal)
+compose <start> <len> [<text>]
+                             the input method's composition is the rest of the line, code points
+                             start..start+len selected (no text: the composition ends)
+compose-over <k> <start> <len> [<text>]
+                             as compose, in the place of the k code points before the caret (the
+                             letter that press-and-hold marks, the text that a reconversion marks)
 mouse press|release|click|drag|wheel|hwheel @<target> [by <dx> <dy>] [left|right|middle] [count]
                              at a named target (below), optionally an offset in points from its
                              centre; press with count n is n presses with releases between (double /

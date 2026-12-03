@@ -321,8 +321,9 @@ Command-S commit the marked text first, that a replacement range (press-and-hold
 before the caret, that marked text over the text before the caret shows in its place and Escape
 keeps that text, and that a composition of 5000 code points shows 4096 and commits all of them.
 The program `ideil-native-test` checks the words of these messages, and that a loss of the focus
-commits the marked text. The golden `ime_composition` ({file}`tests/gui/golden_compose_mouse.txt`)
-shows the underlines. A real input source and its candidate window need a person:
+commits the marked text. The goldens `ime_composition` and `ime_composition_over`
+({file}`tests/gui/golden_compose_mouse.txt`) show the underlines, and marked text in the place of
+the letter before the caret. A real input source and its candidate window need a person:
 {file}`docs/hand-tests/native-input.md`.
 
 {file}`tests/gui/uncover_check.sh` checks the Metal layer on a window that is on the screen. It

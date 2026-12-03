@@ -4,8 +4,9 @@ What a person checks by hand on the product build of the GUI, `ideil-gui-product
 method composes (macOS calls it marked text), shown in the editor at the caret, and the input method's
 candidate window placed there (`docs/design/native-view.md`, "Marked text"). The scripted checks
 (`tests/gui/inline_ime_check.sh`, `tests/gui/native_view.sh`, the stub unit
-`LeanTests/InlineCompose.lean` and the golden `ime_composition`) make the calls an input method makes;
-only a real input source shows its own candidate window and conversion, so these checks need one.
+`LeanTests/InlineCompose.lean` and the goldens `ime_composition` and `ime_composition_over`) make the
+calls an input method makes; only a real input source shows its own candidate window and conversion,
+so these checks need one.
 
 ## Set-up
 

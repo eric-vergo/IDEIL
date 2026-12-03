@@ -13,7 +13,8 @@
 # its composed preview) and tests/gui/golden_pane_math.txt (formulas in the hover and the infoview, on
 # tests/fixtures/math/Panes.lean with the embedded engine) and tests/gui/golden_status_mouse.txt (the status bar
 # hidden, the product's default, and shown again) and tests/gui/golden_compose_mouse.txt (an input method's
-# composition at the caret, underlined); then compares each shot with tests/gui/golden/<name>.png
+# composition at the caret, underlined; then one in the place of the letter before the caret); then compares
+# each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
 # with the preview on.
@@ -131,6 +132,8 @@ cmp1 reference_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and
 for m in "math_golden_doc golden_math" "math_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math" "ime_composition golden_compose"; do  # the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done
+curC=(); while IFS= read -r l; do curC+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_compose.log")
+cmp1 ime_composition_over "$out/golden_compose.log" "${curC[1]:-none}"  # over the letter before the caret
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi
 [ "$fail" = 0 ] && echo "golden: PASS" || echo "golden: FAIL (diff images in $out)"
 exit "$fail"

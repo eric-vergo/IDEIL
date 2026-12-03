@@ -1,7 +1,9 @@
 # The golden state of the input method's composition (tests/gui/golden.sh): the reference project with
 # Basic.lean just opened (the caret at the start of the file), and the composition かなカナ with カナ selected (the
 # script step `compose`, the event the native view's message gives): the text at the caret, the line moved
-# right, a thin underline under the text and a thick one under the selected part.
+# right, a thin underline under the text and a thick one under the selected part. Then `zexy` typed, the caret
+# moved after `ze`, and ê composed in the place of the `e` before the caret (the script step `compose-over`,
+# press-and-hold): ê shown over the `e`, the `e` not shown, a thin underline under ê and the caret after it.
 resize 1440 900 pt
 wait 2500
 expect 10000 targets ~ tree:Basic.lean
@@ -11,4 +13,14 @@ wait 300
 probe cursorpt
 probe targetrects
 shot ime_composition.png
+compose 0 0
+type zexy
+key Left
+key Left
+compose-over 1 1 0 ê
+expect composition = ê|1|0|1
+expect line = zexy/-! # Basic definitions for the reference shots -/
+wait 300
+probe cursorpt
+shot ime_composition_over.png
 quit
