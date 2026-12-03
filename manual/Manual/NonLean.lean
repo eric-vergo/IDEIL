@@ -1862,12 +1862,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   the candidate window at Lean's rectangle (the input method asked again when it changes); a
   replacement range that reaches the caret as the count of code points to erase (from the first
   half of a surrogate pair), at the commit for marked text; nothing erased while the copy has text
-  that the view added after Lean's last text (Lean can drop typed text); the view's additions go at
-  the end of the copy and never move its start, at most 512 UTF-16 units.
+  that the view added after Lean's last text (Lean can drop typed text), and no range taken after
+  Lean's text that does not show the additions until a commit without a range; the view's additions
+  go at the end of the copy and never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
-  License: Apache-2.0. The file defines `ideil_native_cps`, `ideil_native_set_caret`,
+  License: Apache-2.0. The file defines `ideil_native_cps`, `shows`, `ideil_native_set_caret`,
   `ideil_native_replaced`, `ideil_native_uncut`, `base`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)

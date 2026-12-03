@@ -240,8 +240,8 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "committed text: after Lean's text with the key's text, the same as the copy, the range erases"
     (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
   -- Lean's text without the key's text (Lean dropped it) comes first: the input method may then ask
-  -- for the range of the character before the caret, the `b`, which is real text; no range is taken,
-  -- also for marked text, until a commit without a range
+  -- for the range of the character before the caret, the `b`, which is real text; no range is
+  -- taken, also for marked text, until a commit without a range
   let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 1 1 é"]
   let d ← doc
   ck "committed text: after Lean's text that dropped the view's addition, a range erases nothing"
