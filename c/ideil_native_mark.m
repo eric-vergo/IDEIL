@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The native view's text input (NSTextInputClient), its changes; c/ideil_native_doc.m answers the input
+ * The native view's text input (NSTextInputClient), its changes; c/ideil_native_answers.m answers the input
  * method's questions. Committed text (insertText:replacementRange:) goes to the queue as code points
  * (c/ideil_native_text.c), after an erase message when it replaces text before the caret. Marked text, the
  * text an input method composes, is drawn by Lean (IdeilGui.Compose, Ideil.UI.Composition): each change of
