@@ -10,9 +10,10 @@
  * place of is erased only at the commit, so a composition that ends without one leaves it. Lean gets at
  * most CAP code points of it; the commit is whole. A key goes to the input method after its key word; the
  * input method took the key when no command came back and, without marked text before the key, the key has
- * characters and no text came without a replacement range (AppKit gives such a key back as a command or as
- * its text; press-and-hold's accent menu takes Return or a digit to pick a letter over the held letter, and an
- * arrow, for which it sends nothing); then the word bit 31 + bit 30 follows the key word and Lean removes it
+ * characters, no modifier but Shift, and no text came without a replacement range (AppKit gives such a key
+ * back as a command or as its text, but some keys with Control or Option get no answer; press-and-hold's accent menu
+ * takes Return or a digit to pick a letter over the held letter, and an arrow, for which it sends nothing);
+ * then the word bit 31 + bit 30 follows the key word and Lean removes it
  * (IdeilGui.Compose.withdraw); when a command came back after the input method sent words (a
  * dead key's accent, then Return), the key word moves after them, so the text goes in before the command
  * acts. Escape (cancelOperation:) that comes back while text is marked ends the composition without text;
@@ -65,7 +66,9 @@ static NSString *plain(id s) {  /* the characters of a string or an attributed s
 void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
   int was = g_marked != nil; g_back = g_plain = 0;
   ideil_native_hold(); [v interpretKeyEvents:@[e]];
-  ideil_native_release(k && !g_back && (was || (!g_plain && e.characters.length)) ? 0xc0000000u : 0, k && g_back);
+  int bare = e.characters.length && !(e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
+    NSEventModifierFlagOption));
+  ideil_native_release(k && !g_back && (was || (!g_plain && bare)) ? 0xc0000000u : 0, k && g_back);
 }
 @implementation IdeilView (Compose)
 /* Committed text, with its event's modifiers; a replacement range before the caret is erased first. */

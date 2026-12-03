@@ -551,12 +551,12 @@ Code is the reference for what the editor shows. The design note is
 
   A key gives its key word before the input method gets the key. If text was marked and the input
   method takes the key (no command comes back), the view adds the word with bits 31 and 30. If no
-  text was marked, the view adds this word only for a key with characters. Also, no command and no
-  text without a replacement range must come back for the key. For example, the press-and-hold menu
-  of macOS takes Return, the digits and the arrow keys. Thus, Return does not start a new line
-  before the menu replaces the letter. Then
-  Lean removes the key word before the word ({name}`IdeilGui.Compose.withdraw`), so the key does not
-  go to the key map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
+  text was marked, the view adds this word only for a key with characters and with no modifier
+  other than Shift. Also, no command and no text without a replacement range must come back for the
+  key. For example, the press-and-hold menu of macOS takes Return, the digits and the arrow keys.
+  Thus, Return does not start a new line before the menu replaces the letter. Then Lean removes the
+  key word before the word ({name}`IdeilGui.Compose.withdraw`), so the key does not go to the key
+  map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
   and on a US layout also the grave dead key. Escape that comes back as `cancelOperation:` while
   text is marked ends the composition. `unmarkText` commits the marked text, as `NSTextView` does.
   While the input method has a key, the view holds the words that the input method sends. Then it

@@ -135,13 +135,15 @@ goes. VS Code is the reference for what is shown.
   range (`insertText:` with `NSNotFound`, the key's own text), or neither. The input method took the
   key when no command came back and
   - text was marked before the key (a key that composes, converts or commits), or
-  - no text was marked, the key has characters, and no text came without a range: press-and-hold's
+  - no text was marked, the key has characters and no modifier but Shift, and no text came without
+    a range: press-and-hold's
     accent menu takes Return and a digit, which pick a letter over the held letter (`insertText:` with
     the held letter's range), and the arrows, for which it sends nothing. AppKit's own key bindings
-    give every key with characters back as a command or as its text (`tests/gui/native_view.sh`
-    checks each key of the map), so silence or text with a range is the input method's. A key
-    without characters (a modifier key's code in a key event) gets no answer from the key bindings
-    either, so it is never taken.
+    give every such key back as a command or as its text (`tests/gui/native_view.sh` checks each
+    key of the map, bare and with each modifier), so silence or text with a range is the input
+    method's. They give some keys with Control or Option no answer at all (Control-Q, Control-/,
+    Option-Backspace, measured), and a key without characters (a modifier key's code in a key event)
+    none either, so such keys are never taken without marked text.
 
   Then the view adds the word `bits 31 | 30`, and Lean removes the key word before it
   (`IdeilGui.Compose.withdraw`): the key goes to the input method, not to the key map. Without that,

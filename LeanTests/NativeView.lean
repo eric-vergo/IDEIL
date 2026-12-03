@@ -121,7 +121,15 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     let want := if mac == 110 then #[] else #[g.toUInt32]
     ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
     if w.contains Compose.takenWord then withdrawn := withdrawn.push mac
+  -- with each modifier too: AppKit gives a key with Shift back; a key with Command, Control or
+  -- Option is never taken without marked text (AppKit gives Control-Q, Control-/ and
+  -- Option-Backspace no answer)
+  for m in [1, 4, 8, 2] do
+    for (mac, _) in NativeKeys.table do
+      let (w, _) ← drive [s!"key {mac} {m} 0"]
+      if w.contains Compose.takenWord then withdrawn := withdrawn.push (1000 * m + mac)
   -- AppKit's own text input gives each key back as a command or as its text: none is withdrawn
+  -- (a failure names the key code, plus 1000 times the modifier bits)
   ck "key: no key of the map is withdrawn when the input method passes it on" withdrawn.isEmpty
     s!"{withdrawn}"
   for m in [1, 2, 4, 8, 3, 13] do

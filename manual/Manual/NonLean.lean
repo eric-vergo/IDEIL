@@ -1847,11 +1847,11 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   the code points before the caret that it takes the place of, which stay until the commit) to the
   queue as one message for Lean (IdeilGui.Compose), which draws it; a key that the input method
   takes followed directly by the word that withdraws its key word (taken: no command came back and,
-  without marked text before the key, the key has characters and no text came without a replacement
-  range, as in press-and-hold's accent menu); a key that comes back as a command after the words
-  the input method sent for it; Escape while text is marked cancels; unmarkText, a click, a key
-  with Command (`c/ideil_native_keys.m`) and the focus going commit the marked text, without
-  Command.
+  without marked text before the key, the key has characters and no modifier but Shift and no text
+  came without a replacement range, as in press-and-hold's accent menu); a key that comes back as a
+  command after the words the input method sent for it; Escape while text is marked cancels;
+  unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the focus going commit the
+  marked text, without Command.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
