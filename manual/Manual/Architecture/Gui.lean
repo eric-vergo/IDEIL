@@ -608,7 +608,9 @@ Code is the reference for what the editor shows. The design note is
   method can ask for a range over text that is in the document, for example the `b` before a
   dropped `e`. Thus, the view does not use a replacement range for committed or marked text until
   the next commit without a range that is not empty. A press-and-hold starts with such a commit,
-  the held letter. The view sends the events of AppKit to
+  the held letter. When the view refuses a range, the chosen letter goes in beside the base letter and
+  the view deletes nothing. For example, if text typed over a selection and the held key come in one
+  poll, the line shows `axeé` and not `axé`. The view sends the events of AppKit to
   its window in the poll at the start of a step. The input method can also call the view in the idle
   wait, after the frame that sent the text. Thus, the input method uses the text from Lean for its
   questions on a later event, when a frame with a rectangle came before the event.

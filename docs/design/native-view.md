@@ -247,6 +247,12 @@ goes. VS Code is the reference for what is shown.
     the caret): after the caret moved right, a range taken before names the text it named or text
     after it, so it covers less, never more.
 
+  **What a refusal costs the user.** A refused range does not erase: the chosen letter goes in beside
+  the base letter. For example, when text typed over a selection and the held key fall in one poll,
+  the count says that the editor did not take the typed text, and the line reads `axeé` and not
+  `axé`. Nothing else is erased; the user deletes the extra `e` by hand. This cost is chosen: an erase
+  over text that is not in the document would delete a real code point.
+
   With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
   `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
   suite's checks). The `e` that the chord took is not put back: the chord took the key, as in VS Code,
