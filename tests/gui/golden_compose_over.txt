@@ -1,0 +1,18 @@
+# The golden state of a composition over the letter before the caret (tests/gui/golden.sh): the reference
+# project with Basic.lean just opened, `zexy` typed at the start of the file, the caret moved after `ze`, and ê
+# composed in the place of the `e` before the caret (the script step `compose-over`, as press-and-hold marks
+# the letter): ê shown over the `e`, the `e` not shown, a thin underline under ê and the caret after it.
+resize 1440 900 pt
+wait 2500
+expect 10000 targets ~ tree:Basic.lean
+type zexy
+key Left
+key Left
+compose-over 1 1 0 ê
+expect composition = ê|1|0|1
+expect line = zexy/-! # Basic definitions for the reference shots -/
+wait 300
+probe cursorpt
+probe targetrects
+shot ime_composition_over.png
+quit

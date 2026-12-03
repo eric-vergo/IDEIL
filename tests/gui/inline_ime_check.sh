@@ -110,7 +110,7 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_count 'expect ok: cursor = 1:1' 2; add 'mark 2 0 xy'; after_count 'probe imerect' 2; sleep 0.3; tap_below
   after_ok 'line ~ xy'; add 'mark 1 0 z'; after_ok 'composition = z|1|0'; add 'keych 1 73 cmd'
   after_ok 'line ~ zexy'; sleep 1.2; add 'replace 1 é'
-  after_ok 'line !~ zeé'; add 'markover 1 ê'; after_ok 'composition = ê|1|0'; add 'keych 53 1b'
+  after_ok 'line !~ zeé'; add 'markover 1 ê'; after_ok 'composition = ê|1|0|1'; add 'keych 53 1b'
   after_ok 'screen ~ zéxy'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"

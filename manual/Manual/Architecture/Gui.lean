@@ -606,8 +606,9 @@ Code is the reference for what the editor shows. The design note is
   `IdeilProofs.Gui.Compose.decode_taken` and `IdeilProofs.Gui.Compose.decode_replace` are about this
   function: a composition gives its event, with the selected part cut to the text and the number of
   code points that it replaces; a replacement after a character gives the events of that
-  character, its {name}`Ideil.Term.Event.replace`, then the events of the next character; and a key word that the input method took gives nothing, but the key word
-  of Alt with the grave accent key stays.
+  character, its {name}`Ideil.Term.Event.replace`, then the events of the next character; and a
+  key word that the input method took gives nothing, but the key word of Alt with the grave accent
+  key stays.
 
 : The frame
 
@@ -616,8 +617,8 @@ Code is the reference for what the editor shows. The design note is
   under the text, and a thick underline is under the selected part. The caret is at the end of the
   selected part. A composition that replaces code points before the caret starts at the cell of the
   first of them, and these cells do not show. The number of cells comes from the display map of the
-  line ({name}`Ideil.UI.Composition.cutCells`), thus a tab and a formula that the preview shows count
-  as the editor draws them. The document does not change. The text shows only when
+  line ({name}`Ideil.UI.Composition.cutCells`), thus a tab and a formula that the preview shows
+  count as the editor draws them. The document does not change. The text shows only when
   the editor has the caret: the editor has the focus, no overlay is open, and no input of the pixel
   chrome has the caret ({ref "arch-gui-render-native"}[The Drawing Interface]).
 

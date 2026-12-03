@@ -324,8 +324,8 @@ def hiddenCells (check : Check) : IO Unit := do
   -- one line `txt` of a Lean file with the math preview on, the caret at `col`, and the
   -- composition `Z` in the place of the `k` code points before it
   let onLine (txt : String) (col k : Nat) : State :=
-    let d : EditorDoc :=
-      ({ buf := Ideil.Core.Buffer.ofString txt, doc := { path := "/w/m.lean" } } : EditorDoc).withLang
+    let d : EditorDoc := ({ buf := Ideil.Core.Buffer.ofString txt,
+                            doc := { path := "/w/m.lean" } } : EditorDoc).withLang
     let s := { State.ofDoc d 80 24 with mathPreview := true }
     let s := (s.setBuf (s.buf.setCursor ⟨0, col⟩)).prepareFrame
     { s with composition := { text := "Z", start := 1, replaces := k } }
