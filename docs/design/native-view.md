@@ -226,8 +226,10 @@ goes. VS Code is the reference for what is shown.
     caret moved `k` back on its line (`Composition.tookText`). The view counts the messages that it
     sends in the same unit, also text that never reaches Lean (a commit with Command, a control
     character). Lean reads every message of a step before it sends its text: the view gets AppKit's
-    events only in the poll at the start of a step and in the idle wait after the frame. So the
-    difference of the two counts is the number of messages that the editor did not take. When it
+    events in the poll at the start of a step and in the idle wait after the frame. (A run loop
+    that a command runs inside the step, such as the Open panel's, can bring a message after Lean
+    read the queue; Lean's text then reads as a drop, which costs a refused range and erases
+    nothing.) So the difference of the two counts is the number of messages that the editor did not take. When it
     grew since Lean's last text, Lean dropped text. The input method can then take the range of the
     character before the caret as the view gives it now (in the dropped-key case: the `b`, which is
     real text). So after such text the view takes no replacement range, for committed or marked
