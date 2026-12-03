@@ -28,7 +28,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    before the caret leaves it on Escape and erases it at the commit; a replacement range from the
    second half of a surrogate pair takes the pair; a replacement range over text that the view
    added after Lean's last text erases nothing (Lean may have dropped that text), and Lean's text,
-   also the same text, ends the view's additions; the view adds text at the end of its copy of the
+   also the same text, ends the view's additions; after Lean's text that does not show them (it is
+   not the copy, nor at 64 code points its end), no range is taken, also for marked text, until a
+   commit without a range; the view adds text at the end of its copy of the
    text before the caret and never moves its start, and the copy holds at most 512 UTF-16 units; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
@@ -62,12 +64,23 @@ text, its selected range and its marked range, as `text|location,length|location
 text: `-1,0`). -/
 @[extern "ideil_native_test_doc"] opaque doc : IO String
 
+/-- The times the program's app became the active or the frontmost app since the first call, plus
+one when it is so now (`c/ideil_native_activewatch.m`, a test object); 0 while it stays behind. A
+background instance never comes in front: when it does, keys typed in another app reach the hidden
+window, and the key checks after it are no evidence about the view. -/
+@[extern "ideil_native_test_activations"] opaque activations : IO UInt32
+
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
   for l in lines do
     unless ← inject l do throw (IO.userError s!"inject refused: {l}")
   NativeView.poll
   return (← NativeView.keyWords, ← NativeView.mouseWords)
+
+/-- Leaves the view with Lean's text `z` and no text that it added or that Lean dropped: a commit
+without a range, then Lean's text that shows it. A check of a replacement range starts so, as the
+user's press-and-hold starts with the held letter's commit. -/
+def settle : IO Unit := discard <| drive ["before", "commit -1 0 z", "before z"]
 
 /-- The words `a` are exactly `b`. -/
 def same (a b : Array UInt32) : Bool := a == b
@@ -185,6 +198,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
       Compose.decode w == #[.key (.char '´') {}, .key .enter {}, .compose {}]) s!"{w}"
   -- marked text in the place of text before the caret (a reconversion, press-and-hold): the text
   -- stays until the commit, so Escape leaves it, and a commit erases it before its text
+  settle
   let (w, _) ← drive ["before abe", "markover 1 e"]
   let d ← doc
   ck "marked text over the text before the caret: no erase, the header counts it"
@@ -202,6 +216,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
       Compose.decode w == #[.replace 1, .key (.char 'é') {}, .compose {}] && d == "abé|3,0|-1,0")
     s!"{w} {d}"
   -- a replacement range that starts on the second half of a surrogate pair takes the pair
+  settle
   let (w, _) ← drive ["before x😀", "commit 2 1 é"]
   let d ← doc
   ck "committed text: a range from the second half of a surrogate pair replaces the character"
@@ -220,6 +235,31 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let d ← doc
   ck "committed text: after Lean's text with the key's text, the same as the copy, the range erases"
     (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- Lean's text without the key's text (Lean dropped it) comes first: the input method may then ask
+  -- for the range of the character before the caret, the `b`, which is real text; no range is taken,
+  -- also for marked text, until a commit without a range
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: after Lean's text that dropped the view's addition, a range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "markover 1 e", "commit -1 0 é"]
+  let d ← doc
+  ck "marked text: after Lean's text that dropped the view's addition, it takes no text's place"
+    (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
+      d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 1 1 é", "commit -1 0 x",
+    "before abéx", "commit 3 1 y"]
+  let d ← doc
+  ck "committed text: after dropped text, a commit without a range lets the next range erase"
+    (same w #[0x40000065, 0x400000E9, 0x40000078, Compose.eraseWord 1, 0x40000079] &&
+      d == "abéy|4,0|-1,0") s!"{w} {d}"
+  -- on a long line Lean sends the last 64 code points: Lean's text that is the end of the copy
+  -- shows the addition, and the range erases
+  let x64 := String.ofList (List.replicate 64 'x')
+  let x63 := String.ofList (List.replicate 63 'x')
+  let (w, _) ← drive [s!"before {x64}", "commit -1 0 e", s!"before {x63}e", "commit 63 1 é"]
+  ck "committed text: Lean's last 64 code points that end the copy let the range erase"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9]) s!"{w}"
   -- the view's additions go at the end of its copy and never move its start (a range that the input
   -- method took keeps its place); the copy holds at most 512 UTF-16 units, a surrogate pair whole
   let xs := String.ofList (List.replicate 64 'x')
@@ -373,11 +413,21 @@ open NativeViewTest LeanTests.Support in
 /-- Opens the hidden window, runs the checks, prints the arrival-to-poll times and the count. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
-  let ck (name : String) (ok : Bool) (detail : String) : IO Unit :=
+  let front ← IO.mkRef false
+  -- after each check: the first time the app came in front fails the run, named as a focus steal
+  let ck (name : String) (ok : Bool) (detail : String) : IO Unit := do
     count r name ok fun _ => failIndented name detail
+    let n ← activations
+    if n != 0 && !(← front.get) then
+      front.set true
+      count r "focus: the test program never becomes the active or the frontmost app" false fun _ =>
+        failIndented "focus: the test program became the active or the frontmost app (a focus \
+          steal: keys typed in another app reach the hidden window)" s!"seen {n} times, at \
+          the check '{name}'"
   unless ← IdeilGui.NativeView.open? 800 600 "IDEiL native view test" true do
     IO.eprintln "FAIL: the native window did not open"
     return 1
+  let _ ← activations
   IdeilGui.NativeView.poll
   let st ← IdeilGui.NativeView.state
   ck "window: the hidden window is on no screen" (!st.onScreen) s!"{repr st}"
@@ -394,6 +444,7 @@ def main : IO UInt32 := do
   IO.println s!"arrival to poll (ns, {sorted.size} key presses): median {pct 50} p95 {pct 95} \
     max {pct 100}"
   images ck
+  ck "focus: the test program stayed behind for the whole run" ((← activations) == 0) ""
   IdeilGui.NativeView.close
   let res ← r.get
   IO.println s!"native view: {res.passed} passed, {res.failed} failed"
