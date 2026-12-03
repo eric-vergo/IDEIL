@@ -21,7 +21,10 @@
 #      view's own selectedRange gives): the line shows `é`, not `eé`, and the view knew the `e`;
 #   9. marked text over the code unit before the caret (a reconversion of the `é`) shows in its place, the
 #      document unchanged; Escape ends it, and the line still has the `é`;
-#  10. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000.
+#  10. a composition of 5000 code points shows its first 4096, and its commit puts in all 5000;
+#  11. `ab` typed, Command-K, then press-and-hold over a key that ends the chord unbound (Lean drops the
+#      `e`, as VS Code does; the input method took the range of the `e` that the view added): the `é` chosen
+#      goes in after the `b`, which stays (`abé`), on a line longer than the view's copy.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -85,6 +88,10 @@ expect line ~ zéxy
 expect 8000 composition ~ |0|4096
 expect 8000 composition = |0|0
 expect line ~ zé
+type ab
+expect line ~ aabxy
+expect 8000 line ~ aabéxy
+expect line !~ aaéxy
 key C-s
 wait 300
 quit
@@ -111,7 +118,8 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_ok 'line ~ xy'; add 'mark 1 0 z'; after_ok 'composition = z|1|0'; add 'keych 1 73 cmd'
   after_ok 'line ~ zexy'; sleep 1.2; add 'replace 1 é'
   after_ok 'line !~ zeé'; add 'markover 1 ê'; after_ok 'composition = ê|1|0|1'; add 'keych 53 1b'
-  after_ok 'screen ~ zéxy'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark ) &
+  after_ok 'screen ~ zéxy'; add 'markrep 5000'; after_ok 'composition ~ |0|4096'; add unmark
+  after_ok 'line ~ aabxy'; add 'keych 40 6b cmd'; sleep 0.3; add 'hold e'; sleep 1.2; add 'chosen é' ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -130,11 +138,12 @@ knew="$(grep -ac "^inject ime 5 replaced 'e'" "$log")"
 saved="$(python3 -I -c '
 import sys
 t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
-print("ok" if t.startswith("zé" + "a" * 5000 + "xy") else "bad: " + t[:40])' \
+print("ok" if t.startswith("zé" + "a" * 5000 + "abéxy") else "bad: " + t[:4] + "..." + t[5000:5012])' \
   "$tmp/work/ok.lean" 2>&1)"
 if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = 1 ] && [ "$saved" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
-    "press-and-hold, a cancelled reconversion, 5000 code points; candidate rectangle $view at the caret $cur)"
+    "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped;"\
+    "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5
   echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view knew e: $knew;"\
     "file: $saved)"; exit 1; fi
