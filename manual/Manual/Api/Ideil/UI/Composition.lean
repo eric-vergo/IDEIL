@@ -50,4 +50,8 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.refreshes}
 
+{apiDecl Ideil.UI.Composition.isTextMessage}
+
+{apiDecl Ideil.UI.Composition.tookText}
+
 {apiDecl Ideil.UI.Composition.beforeMemo}

@@ -27,7 +27,8 @@
 #      erased in each order of the calls:
 #      a. `ab` typed, `hold e`, Lean's text (without the `e`), then `é` over the range of the character
 #         before the caret that the view gives then (the `b`): `abé`. It needs the rule that no range is
-#         taken after Lean's text dropped the view's addition (c/ideil_native_doc.m);
+#         taken after Lean's count of taken text messages says the editor dropped one
+#         (c/ideil_native_doc.m, Ideil.UI.Composition.tookText);
 #      b. `c` typed, `holdpick e é` (the `é` chosen over the `e`'s range before Lean's text): `abécé`. It
 #         needs the rule that a range over text that the view added after Lean's last text erases nothing;
 #      c. `d` typed, the chord's `e` dropped, Lean's text, then a usual press-and-hold (`hold e`, Lean's

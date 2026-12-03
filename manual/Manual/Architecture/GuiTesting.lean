@@ -302,15 +302,19 @@ these items:
   character, and the copy of the text before the caret keeps a maximum of 512 UTF-16 units;
 * a replacement range over text that the view added after the last text from Lean deletes
   nothing;
-* after text from Lean that does not show the added text, a replacement range deletes nothing,
-  also for marked text, until a commit without a range. On a long line, the last 64 code points
-  from Lean that are the end of the copy show the added text;
+* after text from Lean with a count that shows a dropped commit, a replacement range deletes
+  nothing, also for marked text, until a commit without a range that is not empty. This is also
+  true when the 64 code points before the caret are the dropped letter. Text from Lean with a count
+  that shows no dropped commit replaces the copy, also when it is different from the copy;
 * the app of the program never becomes the active or the frontmost app
   ({file}`c/ideil_native_activewatch.m`). If it does, the program fails and names the focus
-  steal, because keys from another app then go to the hidden window.
+  steal, because keys from another app then go to the hidden window. The watch starts before the
+  window opens. It cannot see a time in front that ended before the watch started.
 
-The lines `mark`, `unmark`, `markover`, `commit`, `before` and `script` of the test program
+The lines `mark`, `unmark`, `markover`, `commit`, `before`, `took` and `script` of the test program
 ({file}`c/ideil_native_inject_ime.m`) call the text input of the view as an input method does. The
+`before` line gives the text from Lean with a count that shows that the editor used all the text
+messages; the `took` line gives the number of messages that the editor used since the last text. The
 `script` line makes the next key commit text and send `insertNewline:` back, because AppKit does not
 commit a dead key for posted events.
 

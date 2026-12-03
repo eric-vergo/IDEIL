@@ -219,17 +219,25 @@ goes. VS Code is the reference for what is shown.
     (`c/ideil_gui_idle.m` runs the run loop), which follows the frame and so Lean's text. So the
     input method's questions on a later poll see Lean's text when a frame with a candidate rectangle
     came between; questions in the same poll see the view's additions;
-  - when Lean's text does not show the view's additions (it is not the copy, and not, at Lean's 64
-    code points, the copy's end), Lean dropped text. The input method can then take the range of the
+  - with its text Lean sends a count: the number of the view's text messages whose text the editor
+    took, since the start (`Shell.imeTaken`). A message is one committed code point (a character
+    word) or one erase message; the editor took a code point when the caret moved one code point
+    along its line and the line grew by that code point's bytes, and a replacement of `k` when the
+    caret moved `k` back on its line (`Composition.tookText`). The view counts the messages that it
+    sends in the same unit, also text that never reaches Lean (a commit with Command, a control
+    character). Lean reads every message of a step before it sends its text: the view gets AppKit's
+    events only in the poll at the start of a step and in the idle wait after the frame. So the
+    difference of the two counts is the number of messages that the editor did not take. When it
+    grew since Lean's last text, Lean dropped text. The input method can then take the range of the
     character before the caret as the view gives it now (in the dropped-key case: the `b`, which is
     real text). So after such text the view takes no replacement range, for committed or marked
-    text, until a commit without a range and without marked text in a range's place; a press-and-hold
-    starts with such a commit (the held letter), so the next one replaces again. Other pushes that do
-    not show the additions (the caret moved in the same poll as typed text) also stop ranges until
-    that commit: a replacement is then an insert, which erases nothing. When the 64 code points
-    before the caret are all the dropped letter (64 `e`s, Cmd-K, then `e` held), Lean's 64 code
-    points end the copy and the view cannot see the drop, since Lean sends no more than these: the
-    range then takes the last of those letters, which is real text, and the chosen `é` replaces it;
+    text, until a non-empty commit without a range; a press-and-hold starts with such a commit (the
+    held letter), so the next one replaces again. The count does not read the text: a dropped
+    letter after 64 of that letter before the caret (where Lean's 64 code points end the copy) stops
+    ranges too. Text that the editor took, but not as one code point at the caret (typed text over a
+    selection), counts as not taken and also stops ranges until that commit: a replacement is then
+    an insert, which erases nothing. A difference that gets smaller (text that came to Lean from a
+    test script, not from the view) says nothing;
   - the view's additions never move the start of its copy (they go at its end, up to 512 UTF-16
     units; text past them is not added), so a range that the input method took before Lean's next
     text keeps its place. Lean's text can move the start (the copy is at most 64 code points before
@@ -245,9 +253,13 @@ goes. VS Code is the reference for what is shown.
   Alternatives not taken: no additions in the view (the input method's questions in the same poll
   would then not see the typed letter, and with Lean slow, press-and-hold would read the letter
   before it); additions that keep the copy's last 64 code points (each addition moves the start, so a
-  range taken before Lean's text names, after it, the code point before the dropped one); a suffix
-  test alone for Lean's text (a dropped letter on a line that ends in that letter would go unseen on
-  short lines too); taking ranges again on Lean's next text instead of the next plain commit (a second
+  range taken before Lean's text names, after it, the code point before the dropped one); a
+  comparison of Lean's text with the copy (the copy, or at 64 code points its end, means nothing
+  dropped: a dropped letter after 64 of that letter goes unseen, because Lean sends no more than 64
+  code points, and a suffix test alone misses it on short lines too; a caret moved in the same poll
+  as typed text reads as a drop); two counts from Lean, the messages that it read and those that it
+  dropped (Lean reads every message that the view sent before its text, so the view's own count and
+  one count from Lean say the same); taking ranges again on Lean's next text instead of the next plain commit (a second
   push without the letter, after a rectangle change, would let the range over the `b` erase it).
 
   Alternatives not taken for the replacement itself: a message

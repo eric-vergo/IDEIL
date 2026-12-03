@@ -597,12 +597,18 @@ Code is the reference for what the editor shows. The design note is
   ({name}`Ideil.UI.Composition.refreshes`). Lean sends it in the first frame that has a rectangle
   for the candidate window ({name}`Ideil.UI.Composition.rect?`). If a frame has no rectangle, the
   text waits, the added text stays, and a replacement range deletes nothing. The text from Lean
-  replaces the copy, and the view then has no added text. If the text from Lean does not show the
-  added text, Lean did not use some typed text. The text from Lean is not the copy, and it is not
-  the end of the copy with 64 code points. Then the input method can ask for a range over text that
-  is in the document, for example the `b` before a dropped `e`. Thus, the view does not use a
-  replacement range for committed or marked text until the next commit without a range. A
-  press-and-hold starts with such a commit, the held letter. The view sends the events of AppKit to
+  replaces the copy, and the view then has no added text. With the text, Lean sends a count: the
+  number of text messages of the view that the editor used ({name}`Ideil.UI.Shell.imeTaken`). A text
+  message is one committed code point or one word with bits 31 and 29. The editor used the text of
+  a message when the caret moved by that text on its line ({name}`Ideil.UI.Composition.tookText`).
+  The view counts the text messages that it sends. Lean reads all the messages of a step before it
+  sends its text. Thus, the view sent a dropped commit when its count minus the count from Lean
+  becomes larger than at the last text from Lean. The count does not use the text, so a dropped
+  letter after 64 of the same letter is a dropped commit too. After a dropped commit, the input
+  method can ask for a range over text that is in the document, for example the `b` before a
+  dropped `e`. Thus, the view does not use a replacement range for committed or marked text until
+  the next commit without a range that is not empty. A press-and-hold starts with such a commit,
+  the held letter. The view sends the events of AppKit to
   its window in the poll at the start of a step. The input method can also call the view in the idle
   wait, after the frame that sent the text. Thus, the input method uses the text from Lean for its
   questions on a later event, when a frame with a rectangle came before the event.

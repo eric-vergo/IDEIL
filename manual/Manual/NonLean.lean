@@ -1805,8 +1805,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   The GUI's mouse, clipboard and pointer on the native view: the mouse words from the view's queue
   in canvas pixels, the arrival stamps to the frame trace, the pointer after the window moved, the
-  general pasteboard, the pointer shape (NSCursor), the candidate window's rectangle from Lean, and
-  the delivery of the wheel injection into the queue.
+  general pasteboard, the pointer shape (NSCursor), the candidate window's rectangle from Lean with
+  the text before the caret and the count of the view's text messages that the editor took, and the
+  delivery of the wheel injection into the queue.
 
   Why not Lean: Objective-C (ARC): NSPasteboard, NSCursor and NSWindow are AppKit API.
 
@@ -1862,14 +1863,16 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   the candidate window at Lean's rectangle (the input method asked again when it changes); a
   replacement range that reaches the caret as the count of code points to erase (from the first
   half of a surrogate pair), at the commit for marked text; nothing erased while the copy has text
-  that the view added after Lean's last text (Lean can drop typed text), and no range taken after
-  Lean's text that does not show the additions until a commit without a range; the view's additions
-  go at the end of the copy and never move its start, at most 512 UTF-16 units.
+  that the view added after Lean's last text (Lean can drop typed text); the view counts its text
+  messages (committed code points, erase messages), Lean sends with its text the count of them that
+  the editor took, and when the messages not taken grew since Lean's last text no range is taken
+  until a non-empty commit without a range; the view's additions go at the end of the copy and
+  never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
-  License: Apache-2.0. The file defines `ideil_native_cps`, `shows`, `ideil_native_set_caret`,
-  `ideil_native_replaced`, `ideil_native_uncut`, `base`, `IdeilView`.
+  License: Apache-2.0. The file defines `ideil_native_cps`, `ideil_native_owed`,
+  `ideil_native_set_caret`, `ideil_native_replaced`, `ideil_native_uncut`, `base`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 
@@ -2034,10 +2037,11 @@ file := "Test-only-native-code-Objective-C"
 
   Test input for the native view's text input, linked into ideil-native-test only: the calls an
   input method makes on the view (marked text, marked text over the text before the caret,
-  committed text over a range, unmarkText), the text before the caret that Lean sends, and a key
-  whose input method commits text and gives insertNewline: back (as a dead key and Return do;
-  AppKit gives posted events no dead key's commit); the document the input method sees goes back to
-  Lean.
+  committed text over a range, empty committed text, unmarkText), the text before the caret that
+  Lean sends with its count of the view's text messages that the editor took (all of them, or a
+  given number since Lean's last text), and a key whose input method commits text and gives
+  insertNewline: back (as a dead key and Return do; AppKit gives posted events no dead key's
+  commit); the document the input method sees goes back to Lean.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
 

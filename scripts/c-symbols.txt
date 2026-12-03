@@ -826,7 +826,7 @@ ideil_gui_ninput.o	U	_objc_storeStrong
 ideil_gui_ninput.o	D	___block_descriptor_36_e5_v8?0l
 ideil_gui_ninput.o	D	___block_descriptor_40_e8_32r_e5_v8?0l
 ideil_gui_ninput.o	D	___block_descriptor_40_e8_32s_e5_v8?0l
-ideil_gui_ninput.o	D	___block_descriptor_56_e5_v8?0l
+ideil_gui_ninput.o	D	___block_descriptor_60_e5_v8?0l
 ideil_gui_ninput.o	D	___copy_helper_block_e8_32r
 ideil_gui_ninput.o	D	___copy_helper_block_e8_32s
 ideil_gui_ninput.o	D	___destroy_helper_block_e8_32r
@@ -1911,7 +1911,6 @@ ideil_native_doc.o	U	_objc_msgSend$contentView
 ideil_native_doc.o	U	_objc_msgSend$convertRect:toView:
 ideil_native_doc.o	U	_objc_msgSend$convertRectToScreen:
 ideil_native_doc.o	U	_objc_msgSend$firstRectForCharacterRange:actualRange:
-ideil_native_doc.o	U	_objc_msgSend$hasSuffix:
 ideil_native_doc.o	U	_objc_msgSend$initWithString:
 ideil_native_doc.o	U	_objc_msgSend$inputContext
 ideil_native_doc.o	U	_objc_msgSend$invalidateCharacterCoordinates
@@ -1926,6 +1925,7 @@ ideil_native_doc.o	U	_objc_release
 ideil_native_doc.o	U	_objc_retain
 ideil_native_doc.o	U	_objc_storeStrong
 ideil_native_doc.o	D	_ideil_native_cps
+ideil_native_doc.o	D	_ideil_native_owed
 ideil_native_doc.o	D	_ideil_native_replaced
 ideil_native_doc.o	D	_ideil_native_set_caret
 ideil_native_doc.o	D	_ideil_native_uncut
@@ -2032,6 +2032,7 @@ ideil_native_inject_ime.o	U	___stack_chk_guard
 ideil_native_inject_ime.o	U	_class_addMethod
 ideil_native_inject_ime.o	U	_class_getInstanceMethod
 ideil_native_inject_ime.o	U	_ideil_gui_on_main
+ideil_native_inject_ime.o	U	_ideil_native_owed
 ideil_native_inject_ime.o	U	_ideil_native_set_caret
 ideil_native_inject_ime.o	U	_ideil_native_window
 ideil_native_inject_ime.o	U	_lean_alloc_small_object_core
