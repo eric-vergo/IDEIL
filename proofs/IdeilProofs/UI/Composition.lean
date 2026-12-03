@@ -36,7 +36,7 @@ theorem push?_none_due (before : String) (shown : Bool)
     push? none before shown last true =
       some (((last.getD (0, 0, 1, 1, "")).1, (last.getD (0, 0, 1, 1, "")).2.1,
         (last.getD (0, 0, 1, 1, "")).2.2.1, (last.getD (0, 0, 1, 1, "")).2.2.2.1, ""), true) := by
-  sorry
+  rcases last with _ | ⟨x, y, w, h, t⟩ <;> simp [push?]
 
 /-- Take a frame in which no push is due and nothing changed: without a place, and with a place and
 the text before the caret that the view was given last. Nothing is given to the view. The property
@@ -45,7 +45,8 @@ theorem push?_unchanged (before : String) (shown : Bool)
     (last : Option (Nat × Nat × Nat × Nat × String)) (x y w h : Nat) :
     push? none before shown last false = none ∧
       push? (some (x, y, w, h)) before shown (some (x, y, w, h, before)) false = none := by
-  sorry
+  refine ⟨by simp [push?], ?_⟩
+  simp [push?]
 
 -- The statements are not vacuous: a due push without a place after a push at `(3, 4, 5, 6)` with
 -- the text `"ab"` gives the empty text at that place, and an unchanged frame gives nothing
@@ -53,5 +54,8 @@ theorem push?_unchanged (before : String) (shown : Bool)
 #guard push? none "ab" true (some (3, 4, 5, 6, "ab")) true == some ((3, 4, 5, 6, ""), true)
 #guard push? none "ab" true none true == some ((0, 0, 1, 1, ""), true)
 #guard push? (some (3, 4, 5, 6)) "ab" true (some (3, 4, 5, 6, "ab")) false == none
+
+#print axioms push?_none_due
+#print axioms push?_unchanged
 
 end IdeilProofs.UI.Composition
