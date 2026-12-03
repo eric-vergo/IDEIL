@@ -1942,6 +1942,7 @@ ideil_native_doc.o	D	_ideil_native_base
 ideil_native_doc.o	D	_ideil_native_before
 ideil_native_doc.o	D	_ideil_native_caret
 ideil_native_doc.o	D	_ideil_native_owed
+ideil_native_doc.o	D	_ideil_native_pressed
 ideil_native_doc.o	D	_ideil_native_replaced
 ideil_native_doc.o	D	_ideil_native_set_caret
 ideil_native_doc.o	D	_ideil_native_uncut
@@ -2250,6 +2251,7 @@ ideil_native_view.o	U	__objc_empty_cache
 ideil_native_view.o	U	_ideil_native_button
 ideil_native_view.o	U	_ideil_native_mark_commit
 ideil_native_view.o	U	_ideil_native_motion
+ideil_native_view.o	U	_ideil_native_pressed
 ideil_native_view.o	U	_ideil_native_scroll
 ideil_native_view.o	U	_objc_alloc
 ideil_native_view.o	U	_objc_autoreleaseReturnValue
@@ -2261,8 +2263,10 @@ ideil_native_view.o	U	_objc_msgSend$buttonNumber
 ideil_native_view.o	U	_objc_msgSend$convertPoint:fromView:
 ideil_native_view.o	U	_objc_msgSend$convertRectToBacking:
 ideil_native_view.o	U	_objc_msgSend$edge:button:down:
+ideil_native_view.o	U	_objc_msgSend$handleEvent:
 ideil_native_view.o	U	_objc_msgSend$hasPreciseScrollingDeltas
 ideil_native_view.o	U	_objc_msgSend$initWithFrame:
+ideil_native_view.o	U	_objc_msgSend$inputContext
 ideil_native_view.o	U	_objc_msgSend$layer
 ideil_native_view.o	U	_objc_msgSend$locationInWindow
 ideil_native_view.o	U	_objc_msgSend$modifierFlags
