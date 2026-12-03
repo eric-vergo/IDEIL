@@ -2184,6 +2184,7 @@ ideil_native_mark.o	U	_objc_autoreleaseReturnValue
 ideil_native_mark.o	U	_objc_claimAutoreleasedReturnValue
 ideil_native_mark.o	U	_objc_msgSend$arrayWithObjects:count:
 ideil_native_mark.o	U	_objc_msgSend$bytes
+ideil_native_mark.o	U	_objc_msgSend$characters
 ideil_native_mark.o	U	_objc_msgSend$contentView
 ideil_native_mark.o	U	_objc_msgSend$copy
 ideil_native_mark.o	U	_objc_msgSend$currentEvent
