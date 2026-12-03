@@ -214,9 +214,10 @@ caret (`Buffer.cursor`) stays on its line:
 
 A key that ends a pending chord without a command, and text that goes to the find widget, to an
 input of the pixel chrome or to the terminal, give false. So do typed text over a selection (more
-than its own code point changes) and a replacement that also removes a selection. After a false result the view takes no replacement
-range until the next plain commit (`c/ideil_native_doc.m`): a false result for text that went in
-costs only that refusal. The work is constant: it reads the caret and the byte size of one line. -/
+than its own code point changes) and a replacement that also removes a selection. After a false
+result the view takes no replacement range until the next plain commit (`c/ideil_native_doc.m`): a
+false result for text that went in costs only that refusal. The work is constant: it reads the
+caret and the byte size of one line. -/
 def tookText (s s' : State) : Event → Bool
   | .key (.char c) _ =>
     let p := s.buf.cursor
