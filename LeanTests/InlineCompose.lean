@@ -35,6 +35,9 @@ A stub-suite unit (`docs/design/native-view.md`, "Marked text").
    stop, not the selection, not past the line's start, two code points of one glyph), in one undo
    step; the quick pick's query takes Backspace keys. A composition over the text before the caret
    hides the cells that the editor draws for it (a tab, a concealed formula, a wide glyph).
+7. One predicate decides where the editor takes the text (`State.editorTakesText`): a replacement
+   while a chord is pending cancels the chord and keeps the committed text, and on a sample of
+   states the input method reads the text before the caret only where the editor takes it.
 -/
 
 namespace InlineCompose
@@ -318,6 +321,39 @@ def replaceExact (check : Check) : IO Unit := do
       | some (.quickPick q) => q.query == "ac" && line sq 0 == "def a := 1"
       | _ => false) ""
 
+/-- Checks of the one predicate for "the editor takes the text" (`State.editorTakesText`): a
+replacement while a chord is pending cancels the chord and keeps the committed text, and where the
+input method reads the text before the caret (`Composition.beforeShown`), the replacement deletes
+it exactly. -/
+def takesText (check : Check) : IO Unit := do
+  let s0 := withComposition {}
+  let line (s : State) : String := s.cur.buf.lines[0]?.getD ""
+  -- `e` typed, then Cmd-K, then the input method replaces the `e` with `é`
+  let se := after s0 (typeText "e")
+  let sc := after se #[.key (.ctrl 'k') { ctrl := true, cmd := true }]
+  check "compose: Cmd-K leaves a chord pending" sc.chord?.isSome ""
+  check "compose: with a chord pending, the input method reads the text before the caret"
+    (Composition.beforeShown sc (layout sc) && Composition.before sc (layout sc) == "e")
+    (Composition.before sc (layout sc))
+  let sr := after sc #[.replace 1, .key (.char 'é') {}]
+  check "compose: a replacement cancels a pending chord and keeps the committed text"
+    (line sr == "édef a := 1" && sr.chord?.isNone) s!"{line sr}"
+  -- a sample of states: where `beforeShown` holds, `editorTakesText` holds
+  let onKind (k : DocKind) : State := s0.modifyDoc fun d => { d with kind := k }
+  let samples : Array (String × State) := #[
+    ("editor", s0), ("chord", sc), ("help", { s0 with mode := .help }),
+    ("panel", { s0 with focus := .panel }),
+    ("quick pick", (s0.update (.key (.ctrl 'p') {})).1),
+    ("find", (s0.update (.key (.ctrl 'f') { ctrl := true, cmd := true })).1),
+    ("welcome", onKind .welcome), ("library", onKind .library),
+    ("theme editor", onKind .themeEditor), ("markdown", onKind (.markdown "/w/a.md"))]
+  for (name, s) in samples do
+    check s!"compose: the input method reads the text only where the editor takes it ({name})"
+      (!Composition.beforeShown s (layout s) || s.editorTakesText) ""
+  check "compose: the sample has states with and without the text before the caret"
+    (samples.any (fun (_, s) => Composition.beforeShown s (layout s)) &&
+      samples.any (fun (_, s) => !Composition.beforeShown s (layout s))) ""
+
 /-- Checks of the cells that a composition over the text before the caret hides: those that the
 editor draws for that text (a tab, a concealed formula), not one per code point. -/
 def hiddenCells (check : Check) : IO Unit := do
@@ -359,6 +395,7 @@ def run (check : Check) : IO Unit := do
   events check
   replace check
   replaceExact check
+  takesText check
   hiddenCells check
 
 end InlineCompose

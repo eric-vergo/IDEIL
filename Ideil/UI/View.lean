@@ -230,8 +230,18 @@ def editorCaret? (s : State) (l : Layout) : Option (Nat × Nat) :=
     | none => none
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
-    s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library then none else cursor
+  if s.cur.kind.hasTextCaret then cursor else none
+
+/-- True if typed text goes to the text of the editor: the editor has the focus, no overlay (a
+dialog, the quick pick, the inline name input of the Explorer) is open, the key reference is not
+shown, the find widget does not have the focus, and the active tab shows text with a caret
+(`DocKind.hasTextCaret`). A pending chord does not count: text input cancels it
+(`State.replaceBefore`). This predicate decides the exact delete of a replacement
+(`State.replaceBefore`) and, with the caret checks, the text that the input method reads and the
+composition shown in the line (`Composition.beforeShown`). -/
+def State.editorTakesText (s : State) : Bool :=
+  s.mode != .help && s.overlay.isNone && s.focus == .editor && !(s.find?.any (·.focused)) &&
+    s.cur.kind.hasTextCaret
 
 /-- The cells of `render` (`s` already has `cols`/`rows`). -/
 private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do

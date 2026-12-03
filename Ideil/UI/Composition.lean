@@ -30,8 +30,9 @@ gives the text before the editor's caret, at most `beforeMax` code points of its
 sends both to the native view (`Backend.setImeRect`), which gives them to macOS
 (`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`).
 
-The composition is shown only in the editor that has the focus, when no overlay is open and no
-input of the pixel chrome (the quick pick, the find widget, the inline name input) has the caret.
+The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
+predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
+(the quick pick, the find widget, the inline name input) has the caret (`beforeShown`).
 In those inputs and in the terminal, the candidate window is at their caret, but the composed text
 is not shown inline.
 
@@ -106,11 +107,16 @@ def cutCells (s : State) : Nat :=
   let m := s.lineMap p.line
   m.toDisplay p.col - m.toDisplay (p.col - min s.composition.replaces p.col)
 
-/-- The caret cell of the editor when the composition shows there: the editor has the focus, no
-overlay is open, no input of the pixel chrome has the caret, and the frame's caret is the editor's.
--/
+/-- True when the editor takes typed text (`State.editorTakesText`, the same predicate that decides
+the exact delete of a replacement), no input of the pixel chrome has the caret and the editor shows
+its caret: then `before` gives the text before the caret, and the composition shows in the line. -/
+def beforeShown (s : State) (l : Layout) : Bool :=
+  s.editorTakesText && (PxChrome.cursor? s l).isNone && (editorCaret? s l).isSome
+
+/-- The caret cell of the editor when the composition shows there: `beforeShown` holds and the
+frame's caret is the editor's. -/
 def caret? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat) := do
-  if s.focus != .editor || s.overlay.isSome || (PxChrome.cursor? s l).isSome then none
+  if !beforeShown s l then none
   let rc ← editorCaret? s l
   if scr.cursor != some rc then none
   return rc
@@ -149,7 +155,7 @@ def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat ×
   let right := l.text.x + l.text.w
   -- the spans of the composition when `apply` showed it (the frame's caret is then at its end)
   let shown : Option (Nat × Nat × Nat) := do
-    if s.composition.text.isEmpty || s.focus != .editor || s.overlay.isSome then none
+    if s.composition.text.isEmpty || !beforeShown s l then none
     let (row, col) ← editorCaret? s l
     let at0 := col - min (cutCells s) (col - min col l.text.x)
     let sp := spans s.composition (right - min right at0)
@@ -162,12 +168,6 @@ def rect? (s : State) (l : Layout) (scr : Screen) : Option (Nat × Nat × Nat ×
 
 /-- The most code points before the caret that `before` gives. -/
 def beforeMax : Nat := 64
-
-/-- True when the editor has the focus and shows its caret, no overlay is open and no input of
-the pixel chrome has the caret: then `before` gives the text before the caret. -/
-def beforeShown (s : State) (l : Layout) : Bool :=
-  s.focus == .editor && s.overlay.isNone && (PxChrome.cursor? s l).isNone &&
-    (editorCaret? s l).isSome
 
 /-- The text of the editor's caret line before the caret, at most `beforeMax` code points, where
 `beforeShown` holds; else the empty text. The input method reads it (macOS press-and-hold replaces

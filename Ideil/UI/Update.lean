@@ -452,20 +452,11 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
     if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
   if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
 
-/-- True if a typed key goes to the text of the editor: no dialog, key reference, overlay, pending
-chord, focused find widget or inline name input takes it, the editor has the focus, and the active
-tab shows text with a caret (not the theme editor, the welcome page, an image, a Markdown preview,
-a web page or the library). -/
-def editorTakesText (s : State) : Bool :=
-  s.dialog?.isNone && s.mode != .help && s.overlay.isNone && s.chord?.isNone &&
-    s.focus == .editor && !(s.find?.any (·.focused)) && s.treeInline?.isNone &&
-    !(s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
-      s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library)
-
 /-- The `n` code points before the caret replaced by the text that the input method commits next
-(`Event.replace`).
+(`Event.replace`). The replacement is text input, so it first cancels a pending chord (as VS Code's
+text input does): the committed text that follows goes into the text, not to the chord.
 
-* Where the editor takes the keys (`editorTakesText`), the selection goes, and one delete removes
+* Where the editor takes the text (`editorTakesText`), the selection goes, and one delete removes
   exactly the code points from `col - min n col` to the caret on the caret's line (a Backspace
   key would delete to an indent stop or join lines). The delete starts a new undo step, and the
   typed text that follows joins it (`Undo.replacing`): one undo step gives back the text before
@@ -473,6 +464,7 @@ def editorTakesText (s : State) : Bool :=
 * Elsewhere (the inputs of the pixel chrome, the terminal), `n` Backspace keys go to the text box
   that has the caret, as typed ones do. -/
 def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
+  let s := { s with chord? := none }
   if s.editorTakesText then
     let s0 := { s with mode := .normal, centerJump := false, completion? := none,
                        hover? := none }.clearMessage.setOverwriteArmed false
