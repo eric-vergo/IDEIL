@@ -78,11 +78,13 @@ dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current), and the
 # umbrella modules that no executable imports
 DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features ideil-reach
-ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product
+ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-native-test
 +Ideil.UI.Layout +IdeilGui +LeanTests.Support"
 
-# what the reach gate reads: every program of both builds (their modules' environments, every object of c/)
-REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks"
+# what the reach gate reads: every program of both builds and the native view's test program (their modules'
+# environments, every object of c/)
+REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks
+ideil-native-test"
 
 names=(); results=(); logs=""; covered=""
 

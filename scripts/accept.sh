@@ -254,7 +254,7 @@ watchnote() {
 
 # ------------------------------------------------------------------ 1. build
 ta=$(now)
-if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >"$L/build.log" 2>&1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-engine-hooks ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product >>"$L/build.log" 2>&1; then
+if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >"$L/build.log" 2>&1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-engine-hooks ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-native-test >>"$L/build.log" 2>&1; then
   row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
 else
   row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0
