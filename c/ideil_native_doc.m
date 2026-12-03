@@ -19,8 +19,8 @@
  * input method can then ask for a range over the text before the dropped key, or hold one that it took at the
  * old caret. A press in the view stops ranges so at once (ideil_native_pressed): a click can move the caret
  * before Lean's next text says so. Lean sends its text after each step with typed text, a
- * replacement or a composition, also when it is the same (IdeilGui.Loop), in the first frame that has a candidate
- * rectangle, so the calls of a later poll see it (without one the additions stay, and a range erases nothing). The
+ * replacement, a composition or a move, also when it is the same (IdeilGui.Loop), so the calls of a later poll see
+ * it; a frame without a candidate rectangle sends the empty text with a move counted (Ideil.UI.Composition.push?). The
  * view gets events in the poll at the start of a step (c/ideil_native_window.m), and Lean reads them all before it
  * sends its text; input method calls also come in the idle wait (c/ideil_gui_idle.m runs the run loop), after
  * Lean's text, for the next step. So a range is taken only at the caret where the input method took it, the

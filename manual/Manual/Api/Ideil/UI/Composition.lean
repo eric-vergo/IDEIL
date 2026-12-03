@@ -62,4 +62,6 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.count}
 
+{apiDecl Ideil.UI.Composition.push?}
+
 {apiDecl Ideil.UI.Composition.beforeMemo}

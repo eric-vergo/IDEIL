@@ -24,7 +24,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; marked
    text gives the composition's message, and a key, a click, a key with Command and the focus going
    commit it first (a commit keeps its text when Command is held); text that the input method
-   commits for a key that comes back as a command goes in before the key; marked text over text
+   commits for a key that comes back as a command goes in before the key; a key that the input
+   method takes without marked text (press-and-hold's accent menu: an arrow, Return or a digit
+   that picks a letter) is withdrawn, and no key of the map that AppKit's text input gives back
+   is; marked text over text
    before the caret leaves it on Escape and erases it at the commit; a replacement range from the
    second half of a surrogate pair takes the pair; a replacement range over text that the view
    added after Lean's last text erases nothing (Lean may have dropped that text), and Lean's text,

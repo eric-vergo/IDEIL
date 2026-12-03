@@ -1846,10 +1846,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   marked text (an input method's composition, at most 4096 code points to Lean, with the count of
   the code points before the caret that it takes the place of, which stay until the commit) to the
   queue as one message for Lean (IdeilGui.Compose), which draws it; a key that the input method
-  takes while text is marked followed directly by the word that withdraws its key word; a key that
-  comes back as a command after the words the input method sent for it; Escape while text is marked
-  cancels; unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the focus going
-  commit the marked text, without Command.
+  takes followed directly by the word that withdraws its key word (taken: no command came back and,
+  without marked text before the key, the key has characters and no text came without a replacement
+  range, as in press-and-hold's accent menu); a key that comes back as a command after the words
+  the input method sent for it; Escape while text is marked cancels; unmarkText, a click, a key
+  with Command (`c/ideil_native_keys.m`) and the focus going commit the marked text, without
+  Command.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
@@ -1866,8 +1868,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   code points, erase messages), Lean sends with its text the count of them that the editor took,
   and when the messages not taken grew since Lean's last text no range is taken until a non-empty
   commit without a range (Lean also counts a move of the caret that no taken message made as a
-  message not taken, and a press in the view stops ranges so at once); the view's additions go at
-  the end of the copy and never move its start, at most 512 UTF-16 units.
+  message not taken, and a press in the view stops ranges so at once; a frame without a candidate
+  rectangle gives the empty text, counted as a move); the view's additions go at the end of the
+  copy and never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
@@ -2052,9 +2055,11 @@ file := "Test-only-native-code-Objective-C"
   input method makes on the view (marked text, marked text over the text before the caret,
   committed text over a range, empty committed text, unmarkText), the text before the caret that
   Lean sends with its count of the view's text messages that the editor took (all of them, or a
-  given number since Lean's last text), and a key whose input method commits text and gives
+  given number since Lean's last text), a key whose input method commits text and gives
   insertNewline: back (as a dead key and Return do; AppKit gives posted events no dead key's
-  commit); the document the input method sees goes back to Lean.
+  commit), and a key whose input method takes it and sends no command back, with text over the code
+  units before the caret or nothing (as press-and-hold's accent menu does); the document the input
+  method sees goes back to Lean.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
 

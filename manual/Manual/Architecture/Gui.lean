@@ -550,9 +550,13 @@ Code is the reference for what the editor shows. The design note is
 : The keys during a composition
 
   A key gives its key word before the input method gets the key. If text was marked and the input
-  method takes the key (no command comes back), the view adds the word with bits 31 and 30. Then
-  Lean removes the key word before it ({name}`IdeilGui.Compose.withdraw`), so the key does not go to
-  the key map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
+  method takes the key (no command comes back), the view adds the word with bits 31 and 30. If no
+  text was marked, the view adds this word only for a key with characters. Also, no command and no
+  text without a replacement range must come back for the key. For example, the press-and-hold menu
+  of macOS takes Return, the digits and the arrow keys. Thus, Return does not start a new line
+  before the menu replaces the letter. Then
+  Lean removes the key word before the word ({name}`IdeilGui.Compose.withdraw`), so the key does not
+  go to the key map. Alt with the grave accent key keeps its key word, because it is the terminal toggle,
   and on a US layout also the grave dead key. Escape that comes back as `cancelOperation:` while
   text is marked ends the composition. `unmarkText` commits the marked text, as `NSTextView` does.
   While the input method has a key, the view holds the words that the input method sends. Then it
@@ -594,9 +598,11 @@ Code is the reference for what the editor shows. The design note is
   Thus, the view deletes only text that Lean sent: while the copy has text that the view added
   after the last text from Lean, a replacement range deletes nothing. After each step with typed
   text, a replacement or a composition, Lean sends its text again, also when the text did not change
-  ({name}`Ideil.UI.Composition.refreshes`). Lean sends it in the first frame that has a rectangle
-  for the candidate window ({name}`Ideil.UI.Composition.rect?`). If a frame has no rectangle, the
-  text waits, the added text stays, and a replacement range deletes nothing. The text from Lean
+  ({name}`Ideil.UI.Composition.refreshes`). After a move of the caret, Lean also sends its text. If
+  a frame has no rectangle for the candidate window ({name}`Ideil.UI.Composition.rect?`), Lean sends
+  the last rectangle and empty text ({name}`Ideil.UI.Composition.push?`). Lean counts this as a
+  move of the caret. Thus, the view gets the count immediately, and a replacement range deletes
+  nothing. The text from Lean
   replaces the copy, and the view then has no added text. With the text, Lean sends a count: the
   number of text messages of the view that the editor used ({name}`Ideil.UI.Shell.imeTaken`). A text
   message is one committed code point or one word with bits 31 and 29. The editor used the text of

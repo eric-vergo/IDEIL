@@ -111,3 +111,19 @@ reference: when unsure, try the same keys in VS Code and compare.
    `é`. Pass: the second line has `é` at the new caret and nothing is erased on either line (`abce`
    and `abcdé`), or the menu is gone after the click. A fail: a letter of either line is gone
    (`abcé` on the second line: the `d` is gone), or the `é` went in at the old caret.
+   Then the same with the caret out of view: make a file of more than a screen of lines whose first
+   line is `abc` (or use a long file of the copy and type `abc` on its first line), save it, put the
+   caret at the end of `abc`, hold E until the menu opens, scroll down with the trackpad or the wheel
+   until the first line is out of view, and choose File > Revert File. If the menu is still open,
+   choose `é`. Pass: the first line is `abcé` or `abc` (nothing erased). A fail: `abé` (the `c` is
+   gone).
+18. **The accent menu's keys.** Switch to ABC or U.S. On a new line, type two spaces and `ab`, then
+   press and hold the E key until the accent menu opens. Press Return. Pass: the line is `  abé` (the
+   letter the menu had selected, often the first, in place of the `e`), the caret stays on that line
+   after the `é`, and no new line was made. Hold E again, press the Right arrow twice in the menu,
+   then Return. Pass: the letter you moved to replaces the `e`, the caret stays at the end of the
+   line, and nothing else changes. Hold E once more and press a digit (3). Pass: the third letter
+   replaces the `e`. A fail in any of the three: a new line, a caret that moved (left or right, or
+   to another line), a space of the indent or another letter gone, or the chosen letter beside the
+   `e` (`eé`). If an IDEiL completion list was open when you pressed Return, say whether it took the
+   Return.
