@@ -5,8 +5,10 @@
  *   mark <a> <n> <text> | unmark  marked text (UTF-16 units a..a+n selected), its commit
  *   markover <u> <text>           marked text, its end selected, in the place of the u UTF-16 units before
  *                                 the caret (a reconversion; press-and-hold marks the held letter so)
- *   commit <a> <n> <text>         committed text over the document's UTF-16 units a..a+n (a -1: no range)
- *   before [<text>]               the text before the caret that Lean sends (ideil_native_set_caret)
+ *   commit <a> <n> [<text>]       committed text over the document's UTF-16 units a..a+n (a -1: no range)
+ *   before [<text>]               the text before the caret that Lean sends (ideil_native_set_caret), the
+ *                                 editor having taken each text message of the view
+ *   drop <d> [<text>]             the same, the editor having dropped d of the view's text messages
  *   script <text>                 the next key's input method commits text, then sends insertNewline: back,
  *                                 as a dead key's accent then Return does (not AppKit's own handling)
  * The document that the input method sees goes back to Lean (`doc`). Nothing leaves the process.
@@ -18,6 +20,7 @@
 #include <string.h>
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
+uint32_t ideil_native_owed(void);  /* c/ideil_native_doc.m */
 static NSString *g_script;  /* what the next key's input method commits before insertNewline: (nil: none) */
 static IMP g_appkit;  /* the interpretKeyEvents: that the view inherits (AppKit's) */
 /* The view's interpretKeyEvents: once a script was set: the script, else AppKit's. */
@@ -32,8 +35,9 @@ int ideil_native_inject_ime(const char *line) {
   unsigned a = 0, n = 0; int s = 0, k = 0; char t[256] = "";
   if (sscanf(line, "mark %u %u %255s", &a, &n, t) == 3) k = 1; else if (!strncmp(line, "unmark", 6)) k = 2;
   else if (sscanf(line, "markover %u %255s", &a, t) == 2) k = 3;
-  else if (sscanf(line, "commit %d %u %255s", &s, &n, t) == 3) k = 4;
+  else if (sscanf(line, "commit %d %u %255s", &s, &n, t) >= 2) k = 4;
   else if (!strncmp(line, "before", 6)) { sscanf(line, "before %255s", t); k = 5; }
+  else if (sscanf(line, "drop %u %255s", &n, t) >= 1) k = 7;
   else if (sscanf(line, "script %255s", t) == 1) k = 6; else return 0;
   NSString *x = @(t) ?: @"";
   ideil_gui_on_main(^{
@@ -42,7 +46,7 @@ int ideil_native_inject_ime(const char *line) {
     if (k == 2) [v unmarkText];
     if (k == 3) [v setMarkedText:x selectedRange:NSMakeRange(x.length, 0) replacementRange:NSMakeRange(c - u, u)];
     if (k == 4) [v insertText:x replacementRange:s < 0 ? NSMakeRange(NSNotFound, 0) : NSMakeRange((NSUInteger)s, n)];
-    if (k == 5) ideil_native_set_caret(0, 0, 1, 16, x.UTF8String);
+    if (k == 5 || k == 7) ideil_native_set_caret(0, 0, 1, 16, x.UTF8String, ideil_native_owed() - (k == 7 ? n : 0));
     if (k == 6 && !g_appkit) {
       Method m = class_getInstanceMethod(IdeilView.class, @selector(interpretKeyEvents:));
       g_appkit = method_getImplementation(m);

@@ -716,9 +716,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
   sh := { sh with imeBefore }
   let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) => (x, y, w, hh, before)
-  -- (when they change, and after typed text, a replacement or a composition: `Shell.imeDue`)
+  -- (when they change, and after typed text, a replacement or a composition: `Shell.imeDue`),
+  -- with the count of the view's text messages that the editor took
   if let some (x, y, w, hh, t) := ime then
-    if ime != sh.shownIme || sh.imeDue then b.setImeRect x y w hh t
+    if ime != sh.shownIme || sh.imeDue then b.setImeRect x y w hh t sh.imeTaken
   sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme,
                   imeDue := sh.imeDue && ime.isNone }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)

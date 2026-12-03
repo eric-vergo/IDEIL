@@ -30,7 +30,9 @@ gives the text before the editor's caret, at most `beforeMax` code points of its
 sends both to the native view (`Backend.setImeRect`), which gives them to macOS
 (`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`):
 when they change, and after each step with an event that `refreshes` holds for, also when they did
-not change.
+not change. With them goes the number of the view's text messages that the editor took since the
+start (`tookText`): the view compares it with the number that it sent, so it knows when the editor
+dropped text that the view added to its copy.
 
 The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
 predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
@@ -47,6 +49,8 @@ only when there is a composition.
 * `rect?`: the place of the candidate window.
 * `before`: the text before the editor's caret, for the input method.
 * `refreshes`: the events after which the view gets that text again.
+* `tookText`: whether the editor took the text of one of the view's text messages; the GUI sends
+  the view the count of those messages, with the text before the caret.
 -/
 
 namespace Ideil.UI.Composition
@@ -191,6 +195,38 @@ replaces that copy. The view deletes only text that Lean sent, so it deletes onl
 the document. -/
 def refreshes : Event → Bool
   | .key (.char _) _ | .replace _ | .compose _ => true
+  | _ => false
+
+/-- True for an event that one of the native view's text messages gives: a typed code point (one
+character word) and a replacement (one erase word). The view counts the messages that it sends in
+the same unit (`c/ideil_native_doc.m`). -/
+def isTextMessage : Event → Bool
+  | .key (.char _) _ | .replace _ => true
+  | _ => false
+
+/-- True when the editor took the text of event `e`, which changed the state `s` to `s'`. The
+editor takes typed text in `s` (`State.editorTakesText`), the same tab is active in `s'`, and the
+caret (`Buffer.cursor`) stays on its line:
+
+* for the typed code point `c`, the caret is one code point further, and the line has the bytes of
+  `c` more;
+* for a replacement of `k` code points, the caret is `k` code points back.
+
+A key that ends a pending chord without a command, and text that goes to the find widget, to an
+input of the pixel chrome or to the terminal, give false. So do typed text over a selection (more
+than its own code point changes) and a replacement that also removes a selection. After a false result the view takes no replacement
+range until the next plain commit (`c/ideil_native_doc.m`): a false result for text that went in
+costs only that refusal. The work is constant: it reads the caret and the byte size of one line. -/
+def tookText (s s' : State) : Event → Bool
+  | .key (.char c) _ =>
+    let p := s.buf.cursor
+    let q := s'.buf.cursor
+    s.editorTakesText && s'.active == s.active && q.line == p.line && q.col == p.col + 1 &&
+      (s'.buf.getLine p.line).utf8ByteSize == (s.buf.getLine p.line).utf8ByteSize + c.utf8Size
+  | .replace k =>
+    let p := s.buf.cursor
+    let q := s'.buf.cursor
+    s.editorTakesText && s'.active == s.active && q.line == p.line && q.col + k == p.col
   | _ => false
 
 /-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of

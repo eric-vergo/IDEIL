@@ -357,10 +357,34 @@ def takesText (check : Check) : IO Unit := do
     (samples.any (fun (_, s) => Composition.beforeShown s (layout s)) &&
       samples.any (fun (_, s) => !Composition.beforeShown s (layout s))) ""
 
+/-- Checks of `Composition.tookText`, the rule by which the count that the native view gets says
+whether the editor took the text of a typed code point or of a replacement: typed text and a
+replacement that went in count; a key that ends a pending chord unbound, text in the find widget,
+and typed text over a selection (more than the code point changes) do not. -/
+def tookText (check : Check) : IO Unit := do
+  let s0 := withComposition {}
+  let took (s : State) (e : Event) : Bool := Composition.tookText s (s.update e).1 e
+  let x : Event := .key (.char 'x') {}
+  check "taken: a typed code point in the editor" (took s0 x) ""
+  let se := after s0 (typeText "ab")
+  check "taken: a replacement of the code point before the caret" (took se (.replace 1)) ""
+  let sc := after s0 #[.key (.ctrl 'k') { ctrl := true, cmd := true }]
+  check "taken: a key that ends a chord unbound is not" (!took sc x && sc.chord?.isSome) ""
+  let sf := (s0.update (.key (.ctrl 'f') { ctrl := true, cmd := true })).1
+  check "taken: text in the find widget is not" (!took sf x) ""
+  -- `b` selected, then `x` typed over it: the line has `x` in the place of `b`
+  let ss := after se #[.key .left { shift := true }]
+  check "taken: typed text over a selection is not"
+    ((after ss #[x]).cur.buf.lines[0]? == some "axdef a := 1" && !took ss x)
+    s!"{repr (after ss #[x]).cur.buf.lines[0]?}"
+  check "taken: other events are not" (!took s0 (.key .left {}) && !took s0 (.compose {})) ""
+
 /-- Checks of the text before the caret that the GUI's loop gives the native view
 (`Backend.setImeRect`, through the stub backend): after a step with typed text the view gets Lean's
 text, also when the editor dropped the text (`e` after Cmd-K ends the chord unbound, as in VS Code)
-and Lean's text did not change, so the view's copy holds only text in the document; a step without
+and Lean's text did not change, so the view's copy holds only text in the document; with it goes
+the count of the view's text messages that the editor took, which does not grow for the dropped
+key and grows by one for each typed code point and each replacement that went in; a step without
 such an event gives the view nothing when nothing changed. -/
 def beforePush (check : Check) : IO Unit := do
   let (r, b) ← PixelChrome.pxShell 1440 900
@@ -373,8 +397,8 @@ def beforePush (check : Check) : IO Unit := do
   let some sh ← stepWith { st := withComposition {} } #[] | check "push: first frame" false ""
   let some sh ← stepWith sh (typeText "ab") | check "push: typed text" false ""
   let typed ← pushes
-  check "push: after typed text the view gets the text before the caret"
-    (typed.back?.any (·.endsWith " ab")) s!"{typed}"
+  check "push: after typed text the view gets the text before the caret and the count taken"
+    (typed.back?.any (·.endsWith " 2 ab")) s!"{typed}"
   let some sh ← stepWith sh #[.key (.ctrl 'k') { ctrl := true, cmd := true }]
     | check "push: Cmd-K" false ""
   let _ ← pushes
@@ -384,6 +408,12 @@ def beforePush (check : Check) : IO Unit := do
     (line sh == "abdef a := 1" && sh.st.chord?.isNone) s!"{line sh}"
   check "push: after the dropped key the view gets Lean's text again, without the key's text"
     (dropped.size == 1 && dropped.all (·.endsWith " ab")) s!"{dropped}"
+  check "push: the count of taken messages does not grow for the dropped key"
+    (dropped.all (·.endsWith " 2 ab") && sh.imeTaken == 2) s!"{dropped} {sh.imeTaken}"
+  let some sh ← stepWith sh #[.replace 1, .key (.char 'é') {}] | check "push: replacement" false ""
+  let replaced ← pushes
+  check "push: a replacement and its code point that went in count two"
+    (replaced.back?.any (·.endsWith " 4 aé") && sh.imeTaken == 4) s!"{replaced}"
   let some sh ← stepWith sh #[] | check "push: a step without input" false ""
   let some _ ← stepWith sh #[] | check "push: a second step without input" false ""
   let idle ← pushes
@@ -431,6 +461,7 @@ def run (check : Check) : IO Unit := do
   replace check
   replaceExact check
   takesText check
+  tookText check
   beforePush check
   hiddenCells check
 

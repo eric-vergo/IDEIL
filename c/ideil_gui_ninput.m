@@ -58,11 +58,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
     g_cursor = c[kind < 5 ? kind : 0]; [g_cursor set];);
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Where the input method's candidate window goes: x y w h in window points from the top-left, and the text
- * before the caret (Lean's Ideil.UI.Composition.rect? and before, c/ideil_native_doc.m). */
+/* Where the input method's candidate window goes: x y w h in window points from the top-left, the text
+ * before the caret, and the count of the view's text messages whose text the editor took (Lean's
+ * Ideil.UI.Composition.rect?, before and tookText; c/ideil_native_doc.m). */
 LEAN_EXPORT lean_obj_res ideil_gui_set_ime_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-    b_lean_obj_arg before, lean_obj_arg o) {
-  MAIN(ideil_native_set_caret(x, y, w, h, lean_string_cstr(before)););
+    b_lean_obj_arg before, uint32_t taken, lean_obj_arg o) {
+  MAIN(ideil_native_set_caret(x, y, w, h, lean_string_cstr(before), taken););
   return lean_io_result_mk_ok(lean_box(0)); }
 /* The wheel injection (test build, main thread): the pointer to content point (x, y); one scroll event's
  * offsets (lines, or 0.1 x points), as the view's scrollWheel: hands them to the queue. */

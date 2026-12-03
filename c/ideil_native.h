@@ -47,9 +47,10 @@ void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));
 void ideil_native_resized(void);
 void ideil_native_keys_reset(void);  /* c/ideil_native_keys.m: no key held, no marked text (the focus went) */
-/* c/ideil_native_mark.m: the marked text committed; c/ideil_native_doc.m: Lean's caret rectangle and text. */
+/* c/ideil_native_mark.m: the marked text committed; c/ideil_native_doc.m: Lean's caret rectangle, its text
+ * and its count of the view's text messages that the editor took. */
 void ideil_native_mark_commit(void);
-void ideil_native_set_caret(double x, double y, double w, double h, const char *before);
+void ideil_native_set_caret(double x, double y, double w, double h, const char *before, uint32_t taken);
 void *ideil_native_view_new(double w, double h);
 /* c/ideil_native_image.m: an image file's bytes decoded to RGBA8 with straight alpha (malloc'd). */
 int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);

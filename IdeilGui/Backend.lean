@@ -257,8 +257,11 @@ structure Backend where
   drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
   /-- Where the candidate window of the input method goes: `x y w h` in window points
   (`Ideil.UI.Composition.rect?`), and the text before the editor's caret that the input method
-  reads (`Ideil.UI.Composition.before`). The loop calls it only when one of them changes. -/
-  setImeRect : (x y w h : Nat) → (before : String) → IO Unit := fun _ _ _ _ _ => pure ()
+  reads (`Ideil.UI.Composition.before`), with the number of the view's text messages whose text
+  the editor took (`Ideil.UI.Shell.imeTaken`). The loop calls it when the place or the text
+  changes, and after a step with typed text, a replacement or a composition (`Shell.imeDue`). -/
+  setImeRect : (x y w h : Nat) → (before : String) → (taken : Nat) → IO Unit :=
+    fun _ _ _ _ _ _ => pure ()
   /-- The grid that the point layout derives for the window, and the points that the window has
   other than those `cols × rows` cells. A scripted `resize` in cells sizes the window from the
   extras. It sizes the window again when the layout derives a different grid (a pane opened), so

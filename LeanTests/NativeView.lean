@@ -28,12 +28,15 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    before the caret leaves it on Escape and erases it at the commit; a replacement range from the
    second half of a surrogate pair takes the pair; a replacement range over text that the view
    added after Lean's last text erases nothing (Lean may have dropped that text), and Lean's text,
-   also the same text, ends the view's additions; after Lean's text that does not show them (it is
-   not the copy, nor at 64 code points its end), no range is taken, also for marked text, until a
-   commit without a range; the view adds text at the end of its copy of the
-   text before the caret and never moves its start, and the copy holds at most 512 UTF-16 units; the
-   grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
-   composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
+   also the same text, ends the view's additions; after Lean's text with a count that says the
+   editor dropped some of the view's text messages, no range is taken, also for marked text, until a
+   commit without a range (an empty commit is not one), also when Lean's text is the end of the copy
+   (64 of the dropped letter before the caret); Lean's text with a count that says the editor took
+   every message is the truth, also when it is unlike the copy; the view adds text at the end of
+   its copy of the text before the caret and never moves its start, and the copy holds at most 512
+   UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
+   layout; on another the composed text is posted), which gives the toggle and a plain `e`
+   (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
@@ -44,10 +47,11 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
    gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
    pixels than its cap (`IDEIL_R_MAX_PIXELS`);
-7. the focus: after each check, the program's app has never become the active or the frontmost
-   app (`activations`); the first time it has, the run fails with a line that names the focus
-   steal, so a key typed in another app that reached the hidden window is not taken for a defect
-   of the view.
+7. the focus: from before the window opens and after each check, the program's app has never
+   become the active or the frontmost app (`activations`); the first time it has, the run fails
+   with a line that names the focus steal, so a key typed in another app that reached the hidden
+   window is not taken for a defect of the view. The watch cannot see a time in front that ended
+   before it started (at the process start, before Lean's `main`).
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -227,42 +231,62 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     (same w #[Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
   -- a key that Lean drops (one that ends a chord unbound) still adds its text to the view's copy:
   -- until Lean sends its text, a replacement range over that text erases nothing; Lean's text
-  -- without it gives the same, and Lean's text with it (the same as the copy) lets the range erase
+  -- with the count that says the editor dropped it gives the same, and Lean's text with the count
+  -- that says the editor took it lets the range erase
   let (w, _) ← drive ["before ab", "commit -1 0 e", "commit 2 1 é"]
   ck "committed text: a range over text that the view added after Lean's last text erases nothing"
     (same w #[0x40000065, 0x400000E9]) s!"{w}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 2 1 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 2 1 é"]
   let d ← doc
   ck "committed text: after Lean's text without the dropped key, the range erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
   let (w, _) ← drive ["before ab", "commit -1 0 e", "before abe", "commit 2 1 é"]
   let d ← doc
-  ck "committed text: after Lean's text with the key's text, the same as the copy, the range erases"
+  ck "committed text: after Lean's text that took the key's text, the range erases"
     (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- the count decides, not the text: Lean's text that differs from the copy, with the count that
+  -- says the editor took every message, is the truth, and a range over it erases
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before xy", "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: Lean's text unlike the copy, all messages taken, lets the range erase"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
   -- Lean's text without the key's text (Lean dropped it) comes first: the input method may then ask
   -- for the range of the character before the caret, the `b`, which is real text; no range is
   -- taken, also for marked text, until a commit without a range
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 1 1 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 1 1 é"]
   let d ← doc
   ck "committed text: after Lean's text that dropped the view's addition, a range erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "markover 1 e", "commit -1 0 é"]
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "markover 1 e", "commit -1 0 é"]
   let d ← doc
   ck "marked text: after Lean's text that dropped the view's addition, it takes no text's place"
     (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
       d == "abé|3,0|-1,0") s!"{w} {d}"
-  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 1 1 é", "commit -1 0 x",
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit 1 1 é", "commit -1 0 x",
     "before abéx", "commit 3 1 y"]
   let d ← doc
   ck "committed text: after dropped text, a commit without a range lets the next range erase"
     (same w #[0x40000065, 0x400000E9, 0x40000078, Compose.eraseWord 1, 0x40000079] &&
       d == "abéy|4,0|-1,0") s!"{w} {d}"
-  -- on a long line Lean sends the last 64 code points: Lean's text that is the end of the copy
-  -- shows the addition, and the range erases
+  -- an empty commit is not a plain commit: after it no range is taken still
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "drop 1 ab", "commit -1 0", "before ab",
+    "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: after dropped text, an empty commit leaves ranges refused"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- the text cannot hide a drop: Lean's 64 code points before the caret are all the dropped
+  -- letter, so its text is the end of the copy, but the count says the editor dropped one
+  let a64 := String.ofList (List.replicate 64 'a')
+  let (w, _) ← drive [s!"before {a64}", "commit -1 0 a", s!"drop 1 {a64}", "commit 63 1 á"]
+  let d ← doc
+  ck "committed text: a dropped letter after 64 of it: the range erases nothing"
+    (same w #[0x40000061, 0x400000E1] && d == s!"{a64}á|65,0|-1,0") s!"{w} {d}"
+  -- on a long line Lean sends the last 64 code points: Lean's text with the count that says the
+  -- editor took the addition lets the range erase
   let x64 := String.ofList (List.replicate 64 'x')
   let x63 := String.ofList (List.replicate 63 'x')
   let (w, _) ← drive [s!"before {x64}", "commit -1 0 e", s!"before {x63}e", "commit 63 1 é"]
-  ck "committed text: Lean's last 64 code points that end the copy let the range erase"
+  ck "committed text: Lean's last 64 code points with the addition taken let the range erase"
     (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9]) s!"{w}"
   -- the view's additions go at the end of its copy and never move its start (a range that the input
   -- method took keeps its place); the copy holds at most 512 UTF-16 units, a surrogate pair whole
@@ -428,10 +452,14 @@ def main : IO UInt32 := do
         failIndented "focus: the test program became the active or the frontmost app (a focus \
           steal: keys typed in another app reach the hidden window)" s!"seen {n} times, at \
           the check '{name}'"
+  -- the watch starts before the window opens: it sees the app come in front from here on, and the
+  -- first call also sees the app in front now. It cannot see a time in front that started and ended
+  -- before this call (the process start, before Lean's `main`)
+  let early ← activations
   unless ← IdeilGui.NativeView.open? 800 600 "IDEiL native view test" true do
     IO.eprintln "FAIL: the native window did not open"
     return 1
-  let _ ← activations
+  ck "focus: the test program is behind when the watch starts" (early == 0) s!"seen {early} times"
   IdeilGui.NativeView.poll
   let st ← IdeilGui.NativeView.state
   ck "window: the hidden window is on no screen" (!st.onScreen) s!"{repr st}"

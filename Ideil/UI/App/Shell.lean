@@ -206,6 +206,10 @@ structure Shell where
   the caret, also when it did not change (after typed text, a replacement or a composition:
   `Ideil.UI.Composition.refreshes`). -/
   imeDue : Bool := false
+  /-- The number of events from the native view's text messages (`Composition.isTextMessage`)
+  whose text the editor took (`Composition.tookText`), since the start. The GUI gives it to the
+  backend with the text before the caret. -/
+  imeTaken : Nat := 0
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)

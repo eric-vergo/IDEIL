@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App.Commands
+import Ideil.UI.Composition
 
 /-!
 # Shell loop
@@ -127,7 +128,8 @@ def pointerFirst (evs : Array Event) : Array Event := Id.run do
 3. the step after the batch (`State.afterEvents`: the eases advanced to the tick).
 
 It stops at quit (`sh.quit`). If the commands of one event cause an exception, `reportFault` reports
-it, and the next event continues. -/
+it, and the next event continues. Each event of the native view's text messages whose text the
+editor took (`Composition.tookText`) adds one to `Shell.imeTaken`. -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
@@ -150,8 +152,12 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     -- a smooth scroll moves the view on every tick while it eases (`RunSmooth`), and its last one
     if e matches .tick _ && (sh.st.smooth.active || st.smooth.active) then
       sh := { sh with needFrame := true }
+    let before := sh.st
     sh ← try runCmds hooks pf { sh with st } cmds
       catch err => reportFault { sh with st } (eventWhat e) err
+    -- the count of the native view's text messages that the editor took
+    if UI.Composition.isTextMessage e && UI.Composition.tookText before sh.st e then
+      sh := { sh with imeTaken := sh.imeTaken + 1 }
     if sh.quit then break
     -- the window came back to the front: every tab is compared with the disk
     if e matches .focus true then
