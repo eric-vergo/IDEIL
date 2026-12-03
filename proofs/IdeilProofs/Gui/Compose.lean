@@ -194,6 +194,34 @@ private theorem events_plain (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit
     rw [ih (fun x hx => hw x (by simp [hx]))]
     simp
 
+/-- The scan of words without bit 31 followed by any words `rest` puts the first words after the
+words `ks` and goes on with `rest`. -/
+private theorem scan_plain_append (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0)
+    (rest : List UInt32) (ks : Array UInt32) (c : Option Composition) :
+    scan (ws ++ rest) ks c = scan rest (ks ++ ws.toArray) c := by
+  induction ws generalizing ks with
+  | nil => simp
+  | cons w ws ih =>
+    rw [List.cons_append, scan]
+    have h : (w &&& msgBit == 0) = true := by simp [hw w (by simp)]
+    simp only [h, ite_true]
+    rw [ih (fun x hx => hw x (by simp [hx]))]
+    simp
+
+/-- The events of words without bit 31 followed by any words `rest` are the events of `rest` after
+the words `run` and the first words. -/
+private theorem events_plain_append (ws : List UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0)
+    (rest : List UInt32) (run : Array UInt32) :
+    events (ws ++ rest) run = events rest (run ++ ws.toArray) := by
+  induction ws generalizing run with
+  | nil => simp
+  | cons w ws ih =>
+    rw [List.cons_append, events]
+    have h : (w &&& msgBit != 0) = false := by simp [hw w (by simp)]
+    simp only [h, Bool.false_eq_true, ite_false]
+    rw [ih (fun x hx => hw x (by simp [hx]))]
+    simp
+
 /-- Take words of which none has bit 31 (`msgBit`). `IdeilGui.Compose.decode` gives the same events
 as `IdeilGui.Keys.decodeEvents`. -/
 theorem decode_plain (ws : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit = 0) :
@@ -211,11 +239,50 @@ theorem decode_replace (ws ws' : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit 
     (hw' : ∀ w ∈ ws', w &&& msgBit = 0) (k : Nat) (hk : k < 2 ^ 16) :
     IdeilGui.Compose.decode (ws ++ #[eraseWord k] ++ ws') =
       IdeilGui.Keys.decodeEvents ws ++ #[Event.replace k] ++ IdeilGui.Keys.decodeEvents ws' := by
-  sorry
+  have hE : (eraseWord k).toNat = 2 ^ 31 + 2 ^ 29 + k := by
+    rw [eraseWord, UInt32.toNat_or, Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega),
+      show (msgBit ||| eraseBit).toNat = 2 ^ 31 + 2 ^ 29 from rfl, Nat.or_comm,
+      IdeilProofs.Support.or_eq_add (n := 16) (by omega) (by omega)]
+    omega
+  have e1 : (eraseWord k &&& msgBit == 0) = false := by
+    have := IdeilProofs.Support.bit_eq _ msgBit 31 rfl true (by rw [hE, Bool.toNat_true]; omega)
+    simpa using this
+  have e2 : (eraseWord k == takenWord) = false := by
+    rw [beq_eq_false_iff_ne]
+    intro h
+    have := congrArg UInt32.toNat h
+    rw [hE] at this
+    simp [takenWord] at this
+    omega
+  have e3 : (eraseWord k &&& eraseBit != 0) = true :=
+    IdeilProofs.Support.bit_eq _ eraseBit 29 rfl true (by rw [hE, Bool.toNat_true]; omega)
+  have e4 : (eraseWord k &&& 0xFFFF).toNat = k := by
+    rw [UInt32.toNat_and, hE, show (0xFFFF : UInt32).toNat = 2 ^ 16 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have e1' : (eraseWord k &&& msgBit != 0) = true := by simpa using e1
+  have hl : (ws ++ #[eraseWord k] ++ ws').toList = ws.toList ++ eraseWord k :: ws'.toList := by
+    simp
+  have hs : scan (ws.toList ++ eraseWord k :: ws'.toList) #[] none =
+      ((ws.push (eraseWord k)) ++ ws', none) := by
+    rw [scan_plain_append _ (by simpa using hw)]
+    rw [scan]
+    simp only [e1, e2, e3, Bool.false_eq_true, ite_false, ite_true]
+    rw [scan_plain _ (by simpa using hw')]
+    simp
+  simp only [IdeilGui.Compose.decode, hl, hs, Option.map_none, Option.toArray_none,
+    Array.append_empty]
+  have hl' : (ws.push (eraseWord k) ++ ws').toList = ws.toList ++ eraseWord k :: ws'.toList := by
+    simp
+  rw [hl', events_plain_append _ (by simpa using hw), events]
+  simp only [e1', ite_true, e4]
+  rw [events_plain _ (by simpa using hw')]
+  simp
 
 -- The statements are not vacuous: a composition of two code points with its second selected in the
--- place of one code point, Return taken by the input method, and an `e` replaced by `é` after an
--- `a` (evaluated), and a key word and a character word that meet the hypothesis of `decode_plain`.
+-- place of one code point, Return taken by the input method, an `e` replaced by `é` after one and
+-- after two characters (evaluated), and a key word and character words that meet the hypotheses of
+-- `decode_plain` and `decode_replace`.
 #guard IdeilGui.Compose.decode (markMsg [0x304B, 0x306A] 1 1 1) ==
   #[.compose { text := "かな", start := 1, len := 1, replaces := 1 }]
 #guard IdeilGui.Compose.decode #[keyWord 257 false false false false, takenWord] == #[]
@@ -225,5 +292,17 @@ theorem decode_replace (ws ws' : Array UInt32) (hw : ∀ w ∈ ws, w &&& msgBit 
 #guard IdeilGui.Compose.decode #[charWord 0x61 false false false false, eraseWord 1,
     charWord 0xE9 false false false false] ==
   #[.key (.char 'a') {}, .replace 1, .key (.char 'é') {}]
+#guard IdeilGui.Compose.decode #[charWord 0x61 false false false false,
+    charWord 0x62 false false false false, eraseWord 1, charWord 0xE9 false false false false] ==
+  #[.key (.char 'a') {}, .key (.char 'b') {}, .replace 1, .key (.char 'é') {}]
+
+example : IdeilGui.Compose.decode (#[charWord 0x61 false false false false,
+      charWord 0x62 false false false false] ++ #[eraseWord 1] ++
+      #[charWord 0xE9 false false false false]) =
+    IdeilGui.Keys.decodeEvents #[charWord 0x61 false false false false,
+      charWord 0x62 false false false false] ++ #[Event.replace 1] ++
+      IdeilGui.Keys.decodeEvents #[charWord 0xE9 false false false false] :=
+  decode_replace _ _ (fun w h => by simp at h; rcases h with rfl | rfl <;> decide)
+    (fun w h => by simp at h; subst h; decide) 1 (by decide)
 
 end IdeilProofs.Gui.Compose
