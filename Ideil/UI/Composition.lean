@@ -31,8 +31,10 @@ sends both to the native view (`Backend.setImeRect`), which gives them to macOS
 (`firstRectForCharacterRange:actualRange:`, `attributedSubstringForProposedRange:actualRange:`):
 when they change, and after each step with an event that `refreshes` holds for, also when they did
 not change. With them goes the number of the view's text messages that the editor took since the
-start (`tookText`): the view compares it with the number that it sent, so it knows when the editor
-dropped text that the view added to its copy.
+start (`tookText`), less one for each move of the caret, or change of its line, that none of them
+made (`movedCaret`, `count`): the view compares it with the number that it sent, so it knows when the editor dropped
+text that the view added to its copy, or when a replacement range that the input method took at
+the old caret would name other text at the new one.
 
 The composition is shown only where the editor takes typed text (`State.editorTakesText`: the
 predicate that also decides the exact delete of a replacement) and no input of the pixel chrome
@@ -49,8 +51,9 @@ only when there is a composition.
 * `rect?`: the place of the candidate window.
 * `before`: the text before the editor's caret, for the input method.
 * `refreshes`: the events after which the view gets that text again.
-* `tookText`: whether the editor took the text of one of the view's text messages; the GUI sends
-  the view the count of those messages, with the text before the caret.
+* `tookText`: whether the editor took the text of one of the view's text messages.
+* `movedCaret`: whether the caret moved, or its line changed, between two states (`caretOf`).
+* `count`: the count that the GUI sends the view with the text before the caret.
 -/
 
 namespace Ideil.UI.Composition
@@ -229,6 +232,31 @@ def tookText (s s' : State) : Event → Bool
     let q := s'.buf.cur
     s.editorTakesText && s'.active == s.active && q.line == p.line && q.col + k == p.col
   | _ => false
+
+/-- The caret as the native view's count sees it: the active tab, the cursor (`Buffer.cursor`, not
+clamped) and the cursor's line. -/
+abbrev Caret := Nat × Ideil.Core.Pos × String
+
+/-- The caret of `s` (`Caret`). The work is constant. -/
+def caretOf (s : State) : Caret :=
+  let p := s.buf.cursor
+  (s.active, p, s.buf.getLine p.line)
+
+/-- True when the caret `c'` is not the caret `c`: another active tab, another cursor, or the
+cursor's line is not the same object (`Ideil.Core.samePtr`: an edit of that line, a reload, another
+editor group; a copy of the same text counts as another line). A false result says that the text
+before the caret did not change; a true result where it did not costs only a refused range. The
+work is constant. -/
+def movedCaret (c c' : Caret) : Bool :=
+  c'.1 != c.1 || c'.2.1 != c.2.1 || !Ideil.Core.samePtr c.2.2 c'.2.2
+
+/-- The count that the GUI sends the native view with the text before the caret: the view's text
+messages that the editor took (`taken`, `Shell.imeTaken`) less the moves of the caret, or changes of
+its line, that no such message made (`moved`, `Shell.imeMoved`), modulo 2³². The view takes the difference of its own count
+and this one; when it grew since Lean's last text, the view takes no replacement range until a
+plain commit (`c/ideil_native_doc.m`). So a range that the input method took at one caret is never
+applied at another. -/
+def count (taken moved : Nat) : Nat := (taken.toUInt32 - moved.toUInt32).toNat
 
 /-- `before`, with the memo `memo` of an earlier call: the caret's line and column, the text of
 that line, and the text before the caret. Where `beforeShown` holds, the caret is at the memo's

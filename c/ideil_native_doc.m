@@ -13,16 +13,21 @@
  * text that Lean sent is erased: while the copy holds text that the view added after Lean's last text, a range
  * erases nothing (Lean can drop typed text: a key that ends a chord unbound). The view counts its text messages
  * (each committed code point, each erase message); with its text Lean sends how many of them the editor took
- * (Ideil.UI.Composition.tookText). Lean's text replaces the copy; when the messages not taken grew since Lean's
- * last text, Lean dropped text, and no range is taken until a commit without a range: the input method can then
- * ask for a range over the text before the dropped key. Lean sends its text after each step with typed text, a
+ * (Ideil.UI.Composition.tookText), less one for each move of the caret that none of them made
+ * (Ideil.UI.Composition.count). Lean's text replaces the copy; when the messages not taken grew since Lean's
+ * last text, Lean dropped text or the caret moved, and no range is taken until a commit without a range: the
+ * input method can then ask for a range over the text before the dropped key, or hold one that it took at the
+ * old caret. A press in the view stops ranges so at once (ideil_native_pressed): a click can move the caret
+ * before Lean's next text says so. Lean sends its text after each step with typed text, a
  * replacement or a composition, also when it is the same (IdeilGui.Loop), in the first frame that has a candidate
  * rectangle, so the calls of a later poll see it (without one the additions stay, and a range erases nothing). The
  * view gets events in the poll at the start of a step (c/ideil_native_window.m), and Lean reads them all before it
  * sends its text; input method calls also come in the idle wait (c/ideil_gui_idle.m runs the run loop), after
- * Lean's text, for the next step. The view's additions never move the start of the copy, so a range keeps its
- * place or, after Lean's text moved the start, covers less. The copy holds at most ROOM UTF-16 units: text past
- * them is not added. When the rectangle or the text changes, the input method is told to ask again, so the
+ * Lean's text, for the next step. So a range is taken only at the caret where the input method took it, the
+ * caret moved since the last plain commit by the view's own messages alone: the view's additions never move the
+ * start of the copy, and Lean's text then moves it only right, so a range keeps its place or covers less (a
+ * change of the text before the caret that moves no caret is not seen). The copy holds at most ROOM UTF-16
+ * units: text past them is not added. When the rectangle or the text changes, the input method is told to ask again, so the
  * candidate window follows the frame Lean drew. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -59,6 +64,7 @@ unsigned ideil_native_replaced(NSRange r, NSString *s) {
   if (i < t.length && CFStringIsSurrogateHighCharacter([t characterAtIndex:i - 1])) i--;
   g_before = [t substringToIndex:i]; g_cut = 0; g_added |= s.length > 0; return k;
 }
+void ideil_native_pressed(void) { g_dropped = 1; }  /* a press in the view: no range until a plain commit */
 void ideil_native_uncut(void) { g_cut = 0; }  /* the marked text ended: it takes the place of nothing */
 NSUInteger ideil_native_base(void) { return g_before.length - g_cut; }  /* where the marked text starts */
 NSString *ideil_native_before(void) { return g_before; }  /* Lean's text before the caret, with the additions */

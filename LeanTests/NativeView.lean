@@ -255,9 +255,12 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- end of `abc` (the range of the `e`), then the caret put at the same column of `wxyz`, then `é`
   -- chosen. A press in the view refuses ranges at once; a caret move by other input reaches the
   -- view as Lean's count, one message not taken. Either way nothing is erased, until a plain commit
-  let click := ["down 10 10 0 0", "up 10 10 0 0"]
-  let (w, m) ← drive (["before abc", "commit -1 0 e", "before abce"] ++ click ++
-    ["before wxyz", "commit 3 1 é"])
+  -- (a posted click acts at the poll, the input method's lines at once: a click is its own drive)
+  let click : IO (Array UInt32) := return (← drive ["down 10 10 0 0", "up 10 10 0 0"]).2
+  let (w0, _) ← drive ["before abc", "commit -1 0 e", "before abce"]
+  let m ← click
+  let (w, _) ← drive ["before wxyz", "commit 3 1 é"]
+  let w := w0 ++ w
   let d ← doc
   ck "committed text: after a click, a range taken at the old caret erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == "wxyzé|5,0|-1,0" &&
@@ -269,8 +272,10 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- the same with 64 code points before both carets, where both copies are 64 long
   let p63 := String.ofList (List.replicate 63 'x')
   let y64 := String.ofList (List.replicate 64 'y')
-  let (w, _) ← drive ([s!"before {p63}", "commit -1 0 e", s!"before {p63}e"] ++ click ++
-    [s!"before {y64}", "commit 63 1 é"])
+  let (w0, _) ← drive [s!"before {p63}", "commit -1 0 e", s!"before {p63}e"]
+  let _ ← click
+  let (w, _) ← drive [s!"before {y64}", "commit 63 1 é"]
+  let w := w0 ++ w
   let d ← doc
   ck "committed text: after a click, 64 code points before both carets: the range erases nothing"
     (same w #[0x40000065, 0x400000E9] && d == s!"{y64}é|65,0|-1,0") s!"{w} {d}"
@@ -280,14 +285,17 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "committed text: after a caret move, 64 code points before both carets: no erase"
     (same w #[0x40000065, 0x400000E9] && d == s!"{y64}é|65,0|-1,0") s!"{w} {d}"
   -- marked text after a click takes the place of nothing, and its commit erases nothing
-  let (w, _) ← drive (["before abc", "commit -1 0 e", "before abce"] ++ click ++
-    ["before abce", "markover 1 e", "commit -1 0 é"])
+  let (w0, _) ← drive ["before abc", "commit -1 0 e", "before abce"]
+  let _ ← click
+  let (w, _) ← drive ["before abce", "markover 1 e", "commit -1 0 é"]
+  let w := w0 ++ w
   let d ← doc
   ck "marked text: after a click, it takes no text's place"
     (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
       d == "abceé|5,0|-1,0") s!"{w} {d}"
   -- a press-and-hold at the new caret starts with a plain commit, and its range erases
-  let (w, _) ← drive (click ++ ["before wxyz", "commit -1 0 e", "before wxyze", "commit 4 1 é"])
+  let _ ← click
+  let (w, _) ← drive ["before wxyz", "commit -1 0 e", "before wxyze", "commit 4 1 é"]
   let d ← doc
   ck "committed text: after a click, a plain commit lets the next range erase"
     (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "wxyzé|5,0|-1,0") s!"{w} {d}"

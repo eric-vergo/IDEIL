@@ -121,6 +121,24 @@ def pointerFirst (evs : Array Event) : Array Event := Id.run do
       held := #[]
   return out ++ held
 
+/-- `sh` with the caret's moves counted for the native view (`Composition.count`). With `took`
+the state before an event that is a text message whose text the editor took
+(`Composition.tookText`): one more taken message (`Shell.imeTaken`), and a move when the caret moved
+between the last count and that state. Without it: a move when the caret moved between the last
+count and `sh.st`. A move adds one to `Shell.imeMoved` and makes the next frame send the view the
+text before the caret (`Shell.imeDue`); `Shell.imeCaret` becomes the caret of `sh.st`. The loop
+calls it after each event, and the GUI before it sends the text, so a move between events (a
+reload, an engine's edit) counts too. The work is constant. -/
+def noteCaret (sh : Shell) (took : Option State) : Shell :=
+  let now := UI.Composition.caretOf sh.st
+  let moved := match sh.imeCaret, took with
+    | some c, some s => UI.Composition.movedCaret c (UI.Composition.caretOf s)
+    | some c, none => UI.Composition.movedCaret c now
+    | none, _ => false
+  { sh with imeTaken := sh.imeTaken + (if took.isSome then 1 else 0),
+            imeMoved := sh.imeMoved + (if moved then 1 else 0),
+            imeDue := sh.imeDue || moved, imeCaret := some now }
+
 /-- Feeds the events of one tick through the reducer and runs their commands, in this order:
 
 1. a `.tick` with the shell clock;
@@ -129,7 +147,8 @@ def pointerFirst (evs : Array Event) : Array Event := Id.run do
 
 It stops at quit (`sh.quit`). If the commands of one event cause an exception, `reportFault` reports
 it, and the next event continues. Each event of the native view's text messages whose text the
-editor took (`Composition.tookText`) adds one to `Shell.imeTaken`. -/
+editor took (`Composition.tookText`) adds one to `Shell.imeTaken`, and every other move of the
+caret adds one to `Shell.imeMoved` (`noteCaret`). -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
@@ -155,9 +174,9 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     let before := sh.st
     sh ← try runCmds hooks pf { sh with st } cmds
       catch err => reportFault { sh with st } (eventWhat e) err
-    -- the count of the native view's text messages that the editor took
-    if UI.Composition.isTextMessage e && UI.Composition.tookText before sh.st e then
-      sh := { sh with imeTaken := sh.imeTaken + 1 }
+    -- the count of the native view's text messages that the editor took, and of the other moves
+    let took := UI.Composition.isTextMessage e && UI.Composition.tookText before sh.st e
+    sh := noteCaret sh (if took then some before else none)
     if sh.quit then break
     -- the window came back to the front: every tab is compared with the disk
     if e matches .focus true then

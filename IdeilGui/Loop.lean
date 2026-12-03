@@ -714,12 +714,14 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   -- the input method's candidate window at the caret (or at the composition)
   -- and the text before the caret, which the input method reads
   let (before, imeBefore) := Composition.beforeMemo sh.st h.l sh.imeBefore
-  sh := { sh with imeBefore }
+  -- a move of the caret since the last event (a reload, an engine's edit) counts before the push
+  sh := { noteCaret sh none with imeBefore }
   let ime := (Composition.rect? sh.st h.l scr).map fun (x, y, w, hh) => (x, y, w, hh, before)
   -- (when they change, and after typed text, a replacement or a composition: `Shell.imeDue`),
-  -- with the count of the view's text messages that the editor took
+  -- with the count of the view's text messages that the editor took, less the other caret moves
   if let some (x, y, w, hh, t) := ime then
-    if ime != sh.shownIme || sh.imeDue then b.setImeRect x y w hh t sh.imeTaken
+    if ime != sh.shownIme || sh.imeDue then
+      b.setImeRect x y w hh t (Composition.count sh.imeTaken sh.imeMoved)
   sh := { sh with shownIme := ime.orElse fun _ => sh.shownIme,
                   imeDue := sh.imeDue && ime.isNone }
   unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)

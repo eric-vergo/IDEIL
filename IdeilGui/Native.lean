@@ -147,7 +147,8 @@ decodes them, each with the modifiers of its event, and the input method's messa
 /-- Where the input method's candidate window goes: `x y w h` in window points from the top-left
 (`c/ideil_gui_ninput.m`, `Ideil.UI.Composition.rect?`), and the text before the editor's caret that
 the input method reads (`Ideil.UI.Composition.before`), and the number of the view's text messages
-whose text the editor took (`Ideil.UI.Shell.imeTaken`, modulo 2³²). Main thread. -/
+whose text the editor took less the other moves of the caret (`Ideil.UI.Composition.count`, modulo
+2³²). Main thread. -/
 @[extern "ideil_gui_set_ime_rect"]
 opaque rlSetImeRect (x y w h : UInt32) (before : @& String) (taken : UInt32) : IO Unit
 /-- True if the close button of the window was pressed after the last call (the window does not

@@ -208,8 +208,14 @@ structure Shell where
   imeDue : Bool := false
   /-- The number of events from the native view's text messages (`Composition.isTextMessage`)
   whose text the editor took (`Composition.tookText`), since the start. The GUI gives it to the
-  backend with the text before the caret. -/
+  backend with the text before the caret, less `imeMoved` (`Ideil.UI.Composition.count`). -/
   imeTaken : Nat := 0
+  /-- The number of the moves of the caret, or changes of its line, that no text message of the
+  native view whose text the editor took made (`Composition.movedCaret`), since the start: a click,
+  a key that moves the caret, a tab switch, a reload. -/
+  imeMoved : Nat := 0
+  /-- The caret when the last move was counted (`Composition.caretOf`; none before the first event). -/
+  imeCaret : Option (Nat × Ideil.Core.Pos × String) := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
