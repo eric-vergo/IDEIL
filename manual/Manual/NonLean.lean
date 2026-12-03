@@ -1864,14 +1864,15 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   after Lean's last text (Lean can drop typed text); the view counts its text messages (committed
   code points, erase messages), Lean sends with its text the count of them that the editor took,
   and when the messages not taken grew since Lean's last text no range is taken until a non-empty
-  commit without a range; the view's additions go at the end of the copy and never move its start,
-  at most 512 UTF-16 units.
+  commit without a range (Lean also counts a move of the caret that no taken message made as a
+  message not taken, and a press in the view stops ranges so at once); the view's additions go at
+  the end of the copy and never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
   License: Apache-2.0. The file defines `ideil_native_owed`, `ideil_native_set_caret`,
-  `ideil_native_replaced`, `ideil_native_uncut`, `ideil_native_base`, `ideil_native_before`,
-  `ideil_native_caret`.
+  `ideil_native_replaced`, `ideil_native_pressed`, `ideil_native_uncut`, `ideil_native_base`,
+  `ideil_native_before`, `ideil_native_caret`.
 
 : `c/ideil_native_answers.m` (code)
 
