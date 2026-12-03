@@ -40,7 +40,7 @@ theorem push?_none_due (before : String) (shown : Bool)
 
 /-- Take a frame in which no push is due and nothing changed: without a place, and with a place and
 the text before the caret that the view was given last. Nothing is given to the view. The property
-does not cover a frame with a place that differs from the last one, or one in which a push is due. -/
+does not cover a frame with a place that differs from the last one, or one with a push due. -/
 theorem push?_unchanged (before : String) (shown : Bool)
     (last : Option (Nat × Nat × Nat × Nat × String)) (x y w h : Nat) :
     push? none before shown last false = none ∧
