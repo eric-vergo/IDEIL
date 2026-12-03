@@ -26,8 +26,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    commit it first (a commit keeps its text when Command is held); text that the input method
    commits for a key that comes back as a command goes in before the key; marked text over text
    before the caret leaves it on Escape and erases it at the commit; a replacement range from the
-   second half of a surrogate pair takes the pair; the view's copy of the text before the caret
-   keeps 64 code points; the
+   second half of a surrogate pair takes the pair; a replacement range over text that the view
+   added after Lean's last text erases nothing (Lean may have dropped that text), and Lean's text,
+   also the same text, ends the view's additions; the view adds text at the end of its copy of the
+   text before the caret and never moves its start, and the copy holds at most 512 UTF-16 units; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
@@ -204,14 +206,34 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let d ← doc
   ck "committed text: a range from the second half of a surrogate pair replaces the character"
     (same w #[Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
-  -- without a new text from Lean, the view's copy keeps the last 64 code points of its commits
-  -- (65 code points in 254 bytes: an inject line takes at most 255)
-  let long := String.ofList ('b' :: 'c' :: List.replicate 63 '😀')
-  let (w, _) ← drive ["before", s!"commit -1 0 {long}"]
+  -- a key that Lean drops (one that ends a chord unbound) still adds its text to the view's copy:
+  -- until Lean sends its text, a replacement range over that text erases nothing; Lean's text
+  -- without it gives the same, and Lean's text with it (the same as the copy) lets the range erase
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "commit 2 1 é"]
+  ck "committed text: a range over text that the view added after Lean's last text erases nothing"
+    (same w #[0x40000065, 0x400000E9]) s!"{w}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before ab", "commit 2 1 é"]
   let d ← doc
-  ck "committed text: the copy of the text before the caret keeps its last 64 code points"
-    (w.size == 65 && d == s!"{String.ofList ('c' :: List.replicate 63 '😀')}|127,0|-1,0")
-    s!"{w.size} {d.length}"
+  ck "committed text: after Lean's text without the dropped key, the range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before abe", "commit 2 1 é"]
+  let d ← doc
+  ck "committed text: after Lean's text with the key's text, the same as the copy, the range erases"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- the view's additions go at the end of its copy and never move its start (a range that the input
+  -- method took keeps its place); the copy holds at most 512 UTF-16 units, a surrogate pair whole
+  let xs := String.ofList (List.replicate 64 'x')
+  let _ ← drive [s!"before {xs}", "commit -1 0 e"]
+  let d ← doc
+  ck "committed text: the view's addition does not move the start of its copy"
+    (d == s!"{xs}e|65,0|-1,0") d
+  let as := String.ofList (List.replicate 240 'a')
+  let tail := String.ofList ('b' :: List.replicate 20 '😀')
+  let (w, _) ← drive ["before", s!"commit -1 0 {as}", s!"commit -1 0 {as}", s!"commit -1 0 {tail}"]
+  let d ← doc
+  let kept := String.ofList (List.replicate 480 'a' ++ 'b' :: List.replicate 15 '😀')
+  ck "committed text: the copy holds at most 512 UTF-16 units, a surrogate pair whole"
+    (w.size == 501 && d == s!"{kept}|511,0|-1,0") s!"{w.size} {d.length}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do

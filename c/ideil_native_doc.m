@@ -9,15 +9,24 @@
  * replaces them ("erase k code points before the caret", press-and-hold: `e` held, then `é` chosen);
  * marked text takes their place until it is committed (then they are erased) or ends (then they stay):
  * they stay in Lean's document, which shows the marked text over them. A range that ends before the caret
- * is not taken, and the text goes in at the caret. Committed text is added to the copy here until Lean
- * sends the next; the copy keeps its last 64 code points. When the rectangle or the text changes, the input
- * method is told to ask again, so the candidate window follows the frame Lean drew. Main thread.
+ * is not taken, and the text goes in at the caret. Committed text is added to the end of the copy, so a
+ * question in the same event poll sees it, but only text that Lean sent is erased: while the copy holds
+ * text that the view added after Lean's last text, a range erases nothing (Lean can drop typed text: a
+ * key that ends a chord unbound). Lean sends its text after each step with typed text, a replacement or
+ * a composition, also when it is the same (IdeilGui.Loop); the view dispatches events only in the poll at
+ * the start of a step (c/ideil_native_window.m), so the questions of a later event see Lean's text. The
+ * view's additions never move the start of the copy, so a range that the input method took before Lean's
+ * next text keeps its place or, after Lean's text moved the start, covers less, never more. The copy
+ * holds at most ROOM UTF-16 units: text past them is not added. When the rectangle or the text changes,
+ * the input method is told to ask again, so the candidate window follows the frame Lean drew. Main thread.
  * Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 static NSString *g_before = @"";  /* the caret line's text before the caret (Lean's) */
 static NSUInteger g_cut;  /* its last UTF-16 units that the marked text takes the place of */
+static int g_added;  /* the view added text to it after Lean's last text */
+enum { ROOM = 512 };  /* the most UTF-16 units of the copy: Lean's text (128 at most) and additions */
 static NSRect g_caret = {{0, 0}, {1, 16}};  /* Lean's caret rectangle in view points */
 /* The code points in the UTF-16 units a..b of t (b past the end: to the end). */
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
@@ -28,23 +37,24 @@ uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b) {
 /* From Lean: the candidate window's rectangle (view points from the top-left, at least 1 x 1) and the
  * text before the caret (UTF-8). */
 void ideil_native_set_caret(double x, double y, double w, double h, const char *before) {
-  NSRect r = NSMakeRect(x, y, MAX(w, 1), MAX(h, 1)); NSString *b = @(before ?: "") ?: @"";
+  NSRect r = NSMakeRect(x, y, MAX(w, 1), MAX(h, 1)); NSString *b = @(before ?: "") ?: @""; g_added = 0;
   if (NSEqualRects(r, g_caret) && [b isEqualToString:g_before]) return;
   g_caret = r; g_before = b; g_cut = MIN(g_cut, b.length);
   [((__bridge NSWindow *)ideil_native_window()).contentView.inputContext invalidateCharacterCoordinates];
 }
-/* The code points before the caret that a replacement range r covers (none: the marked text's own). With
- * committed text s, the copy has s in their place; with s nil (marked text), the copy keeps them. */
+/* The code points before the caret that a replacement range r covers (none: the marked text's own, or
+ * while the copy holds text that the view added). With committed text s, the copy has s in their place;
+ * with s nil (marked text), the copy keeps them. */
 unsigned ideil_native_replaced(NSRange r, NSString *s) {
   NSUInteger n = g_before.length, b = n - g_cut, a = r.location;
-  int in = a < b && NSMaxRange(r) >= b;
+  int in = !g_added && a < b && NSMaxRange(r) >= b;
   if (in && a && CFStringIsSurrogateLowCharacter([g_before characterAtIndex:a])) a--;
   NSUInteger cut = in ? n - a : g_cut; unsigned k = ideil_native_cps(g_before, n - cut, n);
   if (!s) { g_cut = cut; return k; }
-  NSString *t = [[g_before substringToIndex:n - cut] stringByAppendingString:s]; NSUInteger i = t.length;
-  for (unsigned c = 0; c < 64 && i > 0; c++)  /* the copy keeps its last 64 code points */
-    i -= i > 1 && CFStringIsSurrogateLowCharacter([t characterAtIndex:i - 1]) ? 2 : 1;
-  g_before = [t substringFromIndex:i]; g_cut = 0; return k;
+  NSString *t = [[g_before substringToIndex:n - cut] stringByAppendingString:s];
+  NSUInteger i = MIN(t.length, ROOM);  /* a surrogate pair at the end stays whole or goes */
+  if (i < t.length && CFStringIsSurrogateHighCharacter([t characterAtIndex:i - 1])) i--;
+  g_before = [t substringToIndex:i]; g_cut = 0; g_added |= s.length > 0; return k;
 }
 void ideil_native_uncut(void) { g_cut = 0; }  /* the marked text ended: it takes the place of nothing */
 static NSUInteger base(void) { return g_before.length - g_cut; }  /* where the marked text starts */
