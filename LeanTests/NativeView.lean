@@ -31,8 +31,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    also the same text, ends the view's additions; after Lean's text with a count that says the
    editor dropped some of the view's text messages, no range is taken, also for marked text, until a
    commit without a range (an empty commit is not one), also when Lean's text is the end of the copy
-   (64 of the dropped letter before the caret); Lean's text with a count that says the editor took
-   every message is the truth, also when it is unlike the copy; the view adds text at the end of
+   (64 of the dropped letter before the caret); a click, and Lean's count after a caret move by
+   other input, stop ranges the same way, also with 64 code points before both carets; Lean's text
+   with a count that says the editor took every message is the truth, also when it is unlike the
+   copy; the view adds text at the end of
    its copy of the text before the caret and never moves its start, and the copy holds at most 512
    UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
    layout; on another the composed text is posted), which gives the toggle and a plain `e`

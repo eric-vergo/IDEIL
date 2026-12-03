@@ -54,4 +54,12 @@ tag := "api-Ideil.UI.Composition-defs"
 
 {apiDecl Ideil.UI.Composition.tookText}
 
+{apiDecl Ideil.UI.Composition.Caret}
+
+{apiDecl Ideil.UI.Composition.caretOf}
+
+{apiDecl Ideil.UI.Composition.movedCaret}
+
+{apiDecl Ideil.UI.Composition.count}
+
 {apiDecl Ideil.UI.Composition.beforeMemo}

@@ -53,6 +53,8 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.pointerFirst}
 
+{apiDecl Ideil.UI.noteCaret}
+
 {apiDecl Ideil.UI.applyEvents}
 
 {apiDecl Ideil.UI.crashHead}

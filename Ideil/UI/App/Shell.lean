@@ -204,7 +204,7 @@ structure Shell where
   imeBefore : Option (Nat × Nat × String × String) := none
   /-- GUI: the next frame with a place for the candidate window gives the backend the text before
   the caret, also when it did not change (after typed text, a replacement or a composition:
-  `Ideil.UI.Composition.refreshes`). -/
+  `Ideil.UI.Composition.refreshes`; after a move of the caret: `Ideil.UI.noteCaret`). -/
   imeDue : Bool := false
   /-- The number of events from the native view's text messages (`Composition.isTextMessage`)
   whose text the editor took (`Composition.tookText`), since the start. The GUI gives it to the

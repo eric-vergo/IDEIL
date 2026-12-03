@@ -205,8 +205,10 @@ goes. VS Code is the reference for what is shown.
   the text. But the editor does not take all committed text: a plain key that ends a pending chord
   unbound (Cmd-K, then `e`) is dropped, as VS Code drops it. So the copy can hold text that is not in
   the document, and an erase over it would delete a real code point instead (`ab`, Cmd-K, hold `e`,
-  choose `é`: an erase of 1 over the range of the `e` deletes the `b`). Four rules keep the erase to
-  text in the document:
+  choose `é`: an erase of 1 over the range of the `e` deletes the `b`). And a range that the input
+  method took at one caret names other text once the caret is elsewhere (`e` held at the end of
+  `abc`, a click at the same column of `wxyz`, `é` chosen: an erase of 1 deletes the `z`). Five rules
+  keep the erase to the text that the input method saw:
   - the view erases only text that Lean sent: while its copy holds text that it added after Lean's
     last text, a replacement range erases nothing (`k` is 0) and a composition takes the place of
     nothing;
@@ -241,17 +243,38 @@ goes. VS Code is the reference for what is shown.
     selection), counts as not taken and also stops ranges until that commit: a replacement is then
     an insert, which erases nothing. A difference that gets smaller (text that came to Lean from a
     test script, not from the view) says nothing;
-  - the view's additions never move the start of its copy (they go at its end, up to 512 UTF-16
-    units; text past them is not added), so a range that the input method took before Lean's next
-    text keeps its place. Lean's text can move the start (the copy is at most 64 code points before
-    the caret): after the caret moved right, a range taken before names the text it named or text
-    after it, so it covers less, never more.
+  - **the caret moved by the view's own taken messages alone.** Lean's count is the messages taken
+    less the moves of the caret, or changes of its line, that no taken message made
+    (`Composition.count`, `Shell.imeMoved`): another active tab, another cursor, or the caret's line
+    not the same object (`Composition.movedCaret`: an edit of that line, a reload, another editor
+    group). The loop counts after each event and again before it sends its text, so a move between
+    events (a reload, an engine's edit) counts too, and a move makes the next frame send the text
+    (`Shell.imeDue`) also when the text and the rectangle are the same (a tab with the same text at
+    the same place). A move thus reads as a dropped message: no range until a plain commit. A press
+    in the view does the same at once (`ideil_native_pressed`), because the click moves the caret
+    before Lean's next text says so; the press first commits marked text at the old caret and goes to
+    the input method (`[inputContext handleEvent:]`, as NSTextView gives it, so press-and-hold's
+    accent menu closes), and the click acts in any case, as in VS Code. Nothing reads the text for
+    this, so two lines with the same text before the caret, or 64 code points or more before both
+    carets (where both copies are 64 long), are told apart;
+  - so a range is taken only on a copy that the caret's own text made. The view's additions never
+    move the start of its copy (they go at its end, up to 512 UTF-16 units; text past them is not
+    added), so a range that the input method took before Lean's next text keeps its place. Lean's
+    text, with the caret moved by the view's taken messages alone, moves the start only right (the
+    copy is at most 64 code points before the caret), so a range taken before names the text it
+    named or text after it: it covers less, never more.
 
   **What a refusal costs the user.** A refused range does not erase: the chosen letter goes in beside
   the base letter. For example, when text typed over a selection and the held key fall in one poll,
   the count says that the editor did not take the typed text, and the line reads `axeé` and not
-  `axé`. Nothing else is erased; the user deletes the extra `e` by hand. This cost is chosen: an erase
-  over text that is not in the document would delete a real code point.
+  `axé`. Nothing else is erased; the user deletes the extra `e` by hand. After a click, a key that
+  moves the caret or a tab switch, the same holds until the next plain commit: a press-and-hold
+  starts with one (the held letter), so it replaces as usual, but a reconversion or a held range
+  from before the move inserts beside the text instead of over it (a reconversion right after a
+  click leaves the original text before the converted one). A click and the held key in one poll,
+  or a move counted at the same frame as the held letter, refuse that hold's range too. This cost is
+  chosen: an erase over text that is not in the document, or at another caret, would delete a real
+  code point.
 
   With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
   `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
@@ -268,7 +291,12 @@ goes. VS Code is the reference for what is shown.
   code points, and a suffix test alone misses it on short lines too; a caret moved in the same poll
   as typed text reads as a drop); two counts from Lean, the messages that it read and those that it
   dropped (Lean reads every message that the view sent before its text, so the view's own count and
-  one count from Lean say the same); taking ranges again on Lean's next text instead of the next plain commit (a second
+  one count from Lean say the same); for the caret, a comparison of Lean's text with the copy (two
+  lines with the same text before the caret look the same, and text that a test script types
+  through Lean reads as a move), a separate caret number from Lean (one more value through the C
+  call, where the count already says "refuse"), and the press to the input method alone (a keyboard
+  move or a tab switch sends nothing to the input method, and whether the accent menu closes is not
+  testable here); taking ranges again on Lean's next text instead of the next plain commit (a second
   push without the letter, after a rectangle change, would let the range over the `b` erase it).
 
   Alternatives not taken for the replacement itself: a message
