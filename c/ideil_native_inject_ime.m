@@ -18,7 +18,8 @@
  *                                 accent menu does on Return or a digit; without, it sends nothing (an arrow)
  * A text `u:<hex>,<hex>,...` is those UTF-16 units (a lone surrogate among them); a count c > 0 repeats the
  * text to c UTF-16 units (a commit longer than a line).
- * The document that the input method sees goes back to Lean (`doc`). Nothing leaves the process.
+ * The document that the input method sees goes back to Lean (`doc`), and the count of the commits that the
+ * view refused (`refusals`). Nothing leaves the process.
  * Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -28,7 +29,7 @@
 #include <string.h>
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-uint32_t ideil_native_owed(void);  /* c/ideil_native_doc.m */
+uint32_t ideil_native_owed(void), ideil_native_refused(void);  /* c/ideil_native_doc.m, c/ideil_native_text.c */
 static NSString *g_script;  /* what the next key's input method commits (nil: AppKit's own handling) */
 static long g_over = -1;  /* -1: then insertNewline: back; else the units before the caret that it replaces */
 static uint32_t g_taken;  /* the count of taken text messages in Lean's last text */
@@ -92,4 +93,7 @@ LEAN_EXPORT lean_obj_res ideil_native_test_doc(lean_obj_arg world) {
   });
   return lean_io_result_mk_ok(lean_mk_string(d.UTF8String ?: "(not UTF-8)"));
 }
+/* From Lean (the test program's `refusals`): the count of the commits that the view refused. */
+LEAN_EXPORT lean_obj_res ideil_native_test_refused(lean_obj_arg world) {
+  __block uint32_t n = 0; ideil_gui_on_main(^{ n = ideil_native_refused(); }); return lean_io_result_mk_ok(lean_box_uint32(n)); }
 #endif

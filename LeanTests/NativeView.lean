@@ -88,6 +88,12 @@ background instance never comes in front: when it does, keys typed in another ap
 window, and the key checks after it are no evidence about the view. -/
 @[extern "ideil_native_test_activations"] opaque activations : IO UInt32
 
+/-- The count of the commits that the view refused since the program started
+(`c/ideil_native_inject_ime.m`, a test object, reads it from `c/ideil_native_text.c`): text that
+does not convert to UTF-32, non-empty text without Command of which no code point is kept, and a
+commit for which the queue or the hold has no room. Each such commit beeps in the product. -/
+@[extern "ideil_native_test_refused"] opaque refusals : IO UInt32
+
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
   for l in lines do
@@ -450,8 +456,10 @@ def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
     (same w #[Compose.eraseWord 1, 0x4001F7E2] &&
       Compose.decode w == #[.replace 1, .key (.char '🟢') {}] && d == "🟢|2,0|-1,0") s!"{w} {d}"
   -- a commit of which no code point reaches Lean erases nothing, and the view's copy keeps the A:
-  -- AppKit's function key U+F702, and text with a lone surrogate (it has no UTF-32 form)
+  -- AppKit's function key U+F702, and text with a lone surrogate (it has no UTF-32 form); each
+  -- such commit is refused, which beeps in the product
   settle
+  let r0 ← refusals
   let (w, _) ← drive ["before A", "commit 0 1 u:F702"]
   let d ← doc
   ck "committed text: a function key's code point over the A erases nothing"
@@ -461,9 +469,32 @@ def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
   let d ← doc
   ck "committed text: text with a lone surrogate queues nothing, with a range or without"
     (w.isEmpty && d == "A|1,0|-1,0") s!"{w} {d}"
+  let r1 ← refusals
+  ck "committed text: a function key's code point and two lone surrogates are three refusals"
+    (r1 - r0 == 3) s!"{r1 - r0}"
+  -- an empty commit over a range deletes, as in NSTextView: the erase goes alone, and is no
+  -- refusal; an empty commit without a range sends nothing
+  settle
+  let (w, _) ← drive ["before A", "commit 0 1"]
+  let d ← doc
+  ck "committed text: an empty commit over the A before the caret sends the erase alone"
+    (same w #[Compose.eraseWord 1] && Compose.decode w == #[.replace 1] && d == "|0,0|-1,0")
+    s!"{w} {d}"
+  settle
+  let (w, _) ← drive ["before A", "commit -1 0"]
+  let d ← doc
+  ck "committed text: an empty commit without a range sends nothing"
+    (w.isEmpty && d == "A|1,0|-1,0") s!"{w} {d}"
+  ck "committed text: an empty commit is no refusal" ((← refusals) == r1) s!"{(← refusals) - r1}"
+  -- the view counts what it sent: a commit of which a code point is filtered counts the code
+  -- point that went, so Lean's count that the editor took it lets the next range erase
+  settle
+  let (w, _) ← drive ["before A", "commit -1 0 u:62,F702", "took 1 Ab", "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: after text with a filtered code point, the next range erases"
+    (same w #[0x40000062, Compose.eraseWord 1, 0x400000E9] && d == "Aé|2,0|-1,0") s!"{w} {d}"
   -- a key that the input method takes, and its long commit: the key word, the taken word, then
-  -- the commit in its order, whether it has an erase or ends a composition (the hold's size is
-  -- the queue's)
+  -- the commit in its order, whether it has an erase or ends a composition
   let p := "一二三四五六七"
   for n in [16381, 16384, 16385, 20000] do
     settle
@@ -482,17 +513,46 @@ def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
       Compose.eraseWord 1] ++ cycled p n
     ck s!"taken key: the composition's end, an erase and {n} code points keep their order"
       (same w want) (firstDiff w want)
-  -- the queue holds 65536 words: a commit that fits goes in whole, a longer one is refused whole
-  -- (no erase, no part of its text), and the next commit goes in
+  -- the queue holds 65536 words and keeps 3 of them for a composition's end: a commit that
+  -- leaves them goes in whole, a longer one is refused whole (no erase, no part of its text, one
+  -- refusal), and the next commit goes in
   settle
-  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65535"]
-  let want := #[Compose.eraseWord 1] ++ cycled p 65535
-  ck "committed text: an erase and 65535 code points fill the queue, whole and in order"
+  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65532"]
+  let want := #[Compose.eraseWord 1] ++ cycled p 65532
+  ck "committed text: an erase and 65532 code points go in whole and in order"
     (same w want) (firstDiff w want)
   settle
-  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65536", "commit -1 0 b"]
-  ck "committed text: an erase and 65536 code points are refused whole, the next text goes in"
-    (same w #[0x40000062]) s!"{w.size} words, first {w.toList.take 3}"
+  let r2 ← refusals
+  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65533", "commit -1 0 b"]
+  ck "committed text: an erase and 65533 code points are refused whole, the next text goes in"
+    (same w #[0x40000062] && (← refusals) == r2 + 1) s!"{w.size} words, first {w.toList.take 3}"
+  -- a taken key: the hold takes only what the queue can take at the release, with the taken
+  -- word's place and a composition's end kept, so a message that the hold took always reaches
+  -- Lean; the key is withdrawn and the composition's end goes through when the commit is refused
+  settle
+  let (w, _) ← drive ["before abe", s!"taken 0 {p} 65531", "key 18 0 0 1"]
+  let want := #[49, Compose.takenWord] ++ cycled p 65531
+  ck "taken key: a commit of 65531 code points fills the hold and goes in whole"
+    (same w want) (firstDiff w want)
+  settle
+  let r3 ← refusals
+  let (w, _) ← drive ["before abe", s!"taken 0 {p} 65532", "key 18 0 0 1"]
+  ck "taken key: a commit of 65532 code points is refused whole, the key still withdrawn"
+    (same w #[49, Compose.takenWord] && (← refusals) == r3 + 1)
+    s!"{w.size} words, first {w.toList.take 3}"
+  settle
+  let (w, _) ← drive ["before abe", "mark 0 0 x", s!"taken 1 {p} 65523", "key 18 0 0 1"]
+  let want := #[0x80000001, 0x78, 0, 0, 49, Compose.takenWord, 0x80000000, 0, 0,
+    Compose.eraseWord 1] ++ cycled p 65523
+  ck "taken key: a composition's end, an erase and 65523 code points fill the hold in order"
+    (same w want) (firstDiff w want)
+  settle
+  let r4 ← refusals
+  let (w, _) ← drive ["before abe", "mark 0 0 x", s!"taken 1 {p} 65531", "key 18 0 0 1"]
+  ck "taken key: a refused commit of a composing key still ends the composition"
+    (same w #[0x80000001, 0x78, 0, 0, 49, Compose.takenWord, 0x80000000, 0, 0] &&
+      (Compose.decode w).back? == some (.compose {}) && (← refusals) == r4 + 1)
+    s!"{w.size} words, first {w.toList.take 10}"
   settle
   let (w, _) ← drive ["before abe", s!"taken 1 {p} 70000", "key 18 0 0 1"]
   ck "taken key: a commit longer than the queue is refused whole, the key still withdrawn"

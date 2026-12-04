@@ -18,6 +18,8 @@
 #include "ideil_native.h"
 enum { HN = 65536 };  /* the held words: as many as the queue holds (c/ideil_native_queue.c) */
 static uint32_t g_h[HN]; static size_t g_nh; static int g_holding;
+static uint32_t g_refused;  /* the commits refused */
+uint32_t ideil_native_refused(void) { return g_refused; }  /* the commits refused (tests) */
 /* n words to the queue, or to the hold while a key is with the input method: all (1) or none (0). */
 int ideil_native_put(const uint32_t *w, size_t n) {
   if (!g_holding) return ideil_native_push(w, n);
