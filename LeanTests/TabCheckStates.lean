@@ -297,7 +297,8 @@ def others (check : Check) : IO Unit := do
   check "tab states: the followed tab whose check IDEiL cannot watch every input of shows the \
       neutral dot in the dim colour, never a tick, with a hover that says why"
     (cov == some (.uncovered "lakefile.toml is over 1 MiB") &&
-      TabCheck.mark (.uncovered "x") == "·" && (TabCheck.style? base.theme (.uncovered "x")).isNone &&
+      TabCheck.mark (.uncovered "x") == "·" &&
+      (TabCheck.style? base.theme (.uncovered "x")).isNone &&
       has covText "not confirmed as current: lakefile.toml is over 1 MiB" &&
       !has covText "accepted" && !has covText "re-checked") covText
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }

@@ -663,8 +663,9 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
           loc := { loc with restartAt := some now, inputsEpoch? := none }
         -- (one of IDEiL's own engines that lists nothing for a check it states finished: what
         -- the check rests on is not watched)
-        else loc := { loc with inputsEpoch? := some a.epoch,
-                               inputsGap? := if loc.kind == .external then none else some noListWhy }
+        else
+          let gap? := if loc.kind == .external then none else some noListWhy
+          loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := gap? }
       | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := none }
       | .incomplete why => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := some why }
     else
