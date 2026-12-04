@@ -577,6 +577,8 @@ c_objects objcLean
   | ideil_native_inject_o "ideil_native_inject.m"
   -- a test hook: an input method's calls on the native view
   | ideil_native_inject_ime_o "ideil_native_inject_ime.m"
+  -- a test hook: the document the input method sees and the refused commits, read back
+  | ideil_native_inject_doc_o "ideil_native_inject_doc.m"
   -- a test hook: the test program's watch for its app coming in front
   | ideil_native_activewatch_o "ideil_native_activewatch.m"
   -- the GUI's window, keys, poll and close on the native view
@@ -680,7 +682,7 @@ lean_exe «ideil-native-test» where
     ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
     ideil_native_mark_o, ideil_native_text_o, ideil_native_doc_o, ideil_native_answers_o,
     ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_inject_ime_o,
-    ideil_native_activewatch_o, ideil_native_alone_o,
+    ideil_native_inject_doc_o, ideil_native_activewatch_o, ideil_native_alone_o,
     ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
   moreLinkArgs := run_io nativeLinkArgs
 

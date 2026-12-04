@@ -80,7 +80,7 @@ object). The result is `false` when the line is not known, or when the window is
 one. -/
 @[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
 
-/-- The document that the input method sees (`c/ideil_native_inject_ime.m`, a test object): its
+/-- The document that the input method sees (`c/ideil_native_inject_doc.m`, a test object): its
 text, its selected range and its marked range, as `text|location,length|location,length` (no marked
 text: `-1,0`). -/
 @[extern "ideil_native_test_doc"] opaque doc : IO String
@@ -92,7 +92,7 @@ window, and the key checks after it are no evidence about the view. -/
 @[extern "ideil_native_test_activations"] opaque activations : IO UInt32
 
 /-- The count of the commits that the view refused since the program started
-(`c/ideil_native_inject_ime.m`, a test object, reads it from `c/ideil_native_text.c`): text that
+(`c/ideil_native_inject_doc.m`, a test object, reads it from `c/ideil_native_text.c`): text that
 does not convert to UTF-32, non-empty text without Command of which no code point is kept, and a
 commit for which the queue or the hold has no room. Each such commit beeps in the product. -/
 @[extern "ideil_native_test_refused"] opaque refusals : IO UInt32
@@ -443,6 +443,31 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "committed text: the copy holds at most 512 UTF-16 units, a surrogate pair whole"
     (w.size == 501 && d == s!"{kept}|511,0|-1,0") s!"{w.size} {d.length}"
 
+/-- The checks of the empty marked text over a replacement range: it ends the composition with the
+plain end message and erases nothing. -/
+def emptyMarked (ck : String → Bool → String → IO Unit) : IO Unit := do
+  -- the empty marked text over a range ends the composition and erases nothing: its message is
+  -- the plain end, which needs only its own 3 words in a full queue; without marked text it
+  -- sends nothing
+  settle
+  let (w, _) ← drive ["before abe", "markover 1 e", "markover 1"]
+  let d ← doc
+  ck "marked text over the text before the caret: the empty marked text over it is the plain end"
+    (same w #[0x80010001, 0x65, 1, 0, 0x80000000, 0, 0] &&
+      (Compose.decode w).back? == some (.compose {}) && d == "abe|3,0|-1,0") s!"{w} {d}"
+  settle
+  let (w, _) ← drive ["before abe", "commit -1 0 b 65529", "before abe", "markover 1 e",
+    "markover 1"]
+  ck "marked text over the text before the caret: its empty end goes into the last 3 words"
+    (w.size == 65536 && w.toList.drop 65529 == [0x80010001, 0x65, 1, 0, 0x80000000, 0, 0] &&
+      (Compose.decode w).back? == some (.compose {}))
+    s!"{w.size} words, last {w.toList.drop 65529}"
+  settle
+  let (w, _) ← drive ["before abe", "markover 1"]
+  let d ← doc
+  ck "marked text: the empty marked text over a range without a composition sends nothing"
+    (w.isEmpty && d == "abe|3,0|-1,0") s!"{w} {d}"
+
 /-- The text words of the first `n` code points of `p` repeated (`p` of BMP characters, as the
 inject lines' count repeats it by UTF-16 units). -/
 def cycled (p : String) (n : Nat) : Array UInt32 :=
@@ -748,6 +773,7 @@ def main : IO UInt32 := do
       st.height == 600 * st.scalePct / 100)
     s!"{repr st}"
   keys ck
+  emptyMarked ck
   commits ck
   mouse ck st.scalePct
   window ck

@@ -2,9 +2,11 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Test input for the native view's text input (the test executables only; c/ideil_native_inject.m passes
  * the lines on): the calls an input method makes on the view (NSTextInputClient), one line each.
- *   mark <a> <n> <text> | unmark  marked text (UTF-16 units a..a+n selected), its commit
- *   markover <u> <text>           marked text, its end selected, in the place of the u UTF-16 units before
- *                                 the caret (a reconversion; press-and-hold marks the held letter so)
+ *   mark <a> <n> [<text>] | unmark  marked text (UTF-16 units a..a+n selected; none: the empty text), its
+ *                                 commit
+ *   markover <u> [<text>]         marked text, its end selected, in the place of the u UTF-16 units before
+ *                                 the caret (a reconversion; press-and-hold marks the held letter so); none:
+ *                                 the empty marked text over those units
  *   commit <a> <n> [<text> [<c>]] committed text over the document's UTF-16 units a..a+n (a -1: no range)
  *   before [<text>]               the text before the caret that Lean sends (ideil_native_set_caret), the
  *                                 editor having taken each text message of the view
@@ -18,8 +20,8 @@
  *                                 accent menu does on Return or a digit; without, it sends nothing (an arrow)
  * A text `u:<hex>,<hex>,...` is those UTF-16 units (a lone surrogate among them); a count c > 0 repeats the
  * text to c UTF-16 units (a commit longer than a line).
- * The document that the input method sees goes back to Lean (`doc`), and the count of the commits that the
- * view refused (`refusals`). Nothing leaves the process.
+ * The document that the input method sees and the count of refused commits go back to Lean from
+ * c/ideil_native_inject_doc.m. Nothing leaves the process.
  * Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -29,7 +31,7 @@
 #include <string.h>
 #include "ideil_native.h"
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-uint32_t ideil_native_owed(void), ideil_native_refused(void);  /* c/ideil_native_doc.m, c/ideil_native_text.c */
+uint32_t ideil_native_owed(void);  /* c/ideil_native_doc.m */
 static NSString *g_script;  /* what the next key's input method commits (nil: AppKit's own handling) */
 static long g_over = -1;  /* -1: then insertNewline: back; else the units before the caret that it replaces */
 static uint32_t g_taken;  /* the count of taken text messages in Lean's last text */
@@ -54,8 +56,8 @@ static id view(void) { return ((__bridge NSWindow *)ideil_native_window()).conte
 /* One line (see the header); 1 when it was one. */
 int ideil_native_inject_ime(const char *line) {
   unsigned a = 0, n = 0, c = 0; int s = 0, k = 0; char t[256] = "";
-  if (sscanf(line, "mark %u %u %255s", &a, &n, t) == 3) k = 1; else if (!strncmp(line, "unmark", 6)) k = 2;
-  else if (sscanf(line, "markover %u %255s", &a, t) == 2) k = 3;
+  if (sscanf(line, "mark %u %u %255s", &a, &n, t) >= 2) k = 1; else if (!strncmp(line, "unmark", 6)) k = 2;
+  else if (sscanf(line, "markover %u %255s", &a, t) >= 1) k = 3;
   else if (sscanf(line, "commit %d %u %255s %u", &s, &n, t, &c) >= 2) k = 4;
   else if (!strncmp(line, "before", 6)) { sscanf(line, "before %255s", t); k = 5; }
   else if (sscanf(line, "took %u %255s", &n, t) >= 1) k = 7;
@@ -81,19 +83,4 @@ int ideil_native_inject_ime(const char *line) {
   });
   return 1;
 }
-/* From Lean (the test program's `doc`): the document the input method sees, its selected range and its
- * marked range, as "<text>|<location>,<length>|<location>,<length>" (no marked text: -1,0). */
-LEAN_EXPORT lean_obj_res ideil_native_test_doc(lean_obj_arg world) {
-  __block NSString *d = @"";
-  ideil_gui_on_main(^{
-    NSView<NSTextInputClient> *v = view(); NSRange s = v.selectedRange, m = v.markedRange;
-    NSString *t = [v attributedSubstringForProposedRange:NSMakeRange(0, 1u << 20) actualRange:NULL].string ?: @"";
-    d = [NSString stringWithFormat:@"%@|%lu,%lu|%ld,%lu", t, (unsigned long)s.location, (unsigned long)s.length,
-      m.location == NSNotFound ? -1L : (long)m.location, (unsigned long)m.length];
-  });
-  return lean_io_result_mk_ok(lean_mk_string(d.UTF8String ?: "(not UTF-8)"));
-}
-/* From Lean (the test program's `refusals`): the count of the commits that the view refused. */
-LEAN_EXPORT lean_obj_res ideil_native_test_refused(lean_obj_arg world) {
-  __block uint32_t n = 0; ideil_gui_on_main(^{ n = ideil_native_refused(); }); return lean_io_result_mk_ok(lean_box_uint32(n)); }
 #endif
