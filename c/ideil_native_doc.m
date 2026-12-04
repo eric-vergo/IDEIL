@@ -27,8 +27,9 @@
  * caret moved since the last plain commit by the view's own messages alone: the view's additions never move the
  * start of the copy, and Lean's text then moves it only right, so a range keeps its place or covers less (a
  * change of the text before the caret that moves no caret is not seen). The copy holds at most ROOM UTF-16
- * units: text past them is not added. When the rectangle or the text changes, the input method is told to ask again, so the
- * candidate window follows the frame Lean drew. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * units: text past them is not added; after a commit that breaks the line (c/ideil_native_text.c), it holds
+ * the text after the break as the view's addition. When the rectangle or the text changes, the input method is
+ * told to ask again, so the candidate window follows the frame Lean drew. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
@@ -48,6 +49,11 @@ void ideil_native_set_caret(double x, double y, double w, double h, const char *
   g_caret = r; g_before = b; g_cut = MIN(g_cut, b.length);
   [((__bridge NSWindow *)ideil_native_window()).contentView.inputContext invalidateCharacterCoordinates];
 }
+static NSString *capped(NSString *t) {  /* t's first ROOM units at most; a surrogate pair at the end whole or gone */
+  NSUInteger i = MIN(t.length, ROOM);
+  if (i < t.length && CFStringIsSurrogateHighCharacter([t characterAtIndex:i - 1])) i--;
+  return [t substringToIndex:i];
+}
 /* The code points before the caret that a replacement range r covers (none: the marked text's own, or
  * while the copy holds text that the view added or Lean dropped). With committed text s, of which c code
  * points go to Lean, the copy has s in their place; with s nil (marked text), the copy keeps them. */
@@ -59,10 +65,16 @@ unsigned ideil_native_replaced(NSRange r, NSString *s, size_t c) {
   if (!s) { g_cut = cut; return k; }
   g_dropped &= r.location != NSNotFound || !s.length;  /* a plain commit takes ranges again */
   g_sent += (uint32_t)c + (k > 0);  /* the code points sent and its erase message */
-  NSString *t = [[g_before substringToIndex:n - cut] stringByAppendingString:s];
-  NSUInteger i = MIN(t.length, ROOM);  /* a surrogate pair at the end stays whole or goes */
-  if (i < t.length && CFStringIsSurrogateHighCharacter([t characterAtIndex:i - 1])) i--;
-  g_before = [t substringToIndex:i]; g_cut = 0; g_added |= s.length > 0; return k;
+  g_before = capped([[g_before substringToIndex:n - cut] stringByAppendingString:s]);
+  g_cut = 0; g_added |= s.length > 0; return k;
+}
+/* A commit s broke the line (outside a key event): the copy is s after its last line break, as the view's
+ * addition (the editor's indentation is not known here), so a range erases nothing until Lean's text. */
+void ideil_native_newline(NSString *s) {
+  NSRange b = [s rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\r\n"]
+    options:NSBackwardsSearch];
+  if (b.location == NSNotFound) return;
+  g_before = capped([s substringFromIndex:NSMaxRange(b)]); g_cut = 0; g_added = 1;
 }
 void ideil_native_pressed(void) { g_dropped = 1; }  /* a press in the view: no range until a plain commit */
 void ideil_native_uncut(void) { g_cut = 0; }  /* the marked text ended: it takes the place of nothing */

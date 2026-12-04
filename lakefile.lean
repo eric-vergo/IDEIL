@@ -567,6 +567,8 @@ c_objects objcLean
   | ideil_native_keys_o "ideil_native_keys.m"  -- keys and modifier keys
   -- committed and marked text, the candidate window's place (NSTextInputClient)
   | ideil_native_mark_o "ideil_native_mark.m"
+  -- committed text: converted, its erase, its breaks, or refused with a beep
+  | ideil_native_commit_o "ideil_native_commit.m"
   -- the text before the caret, the count rule and the rectangle the input method asks for
   | ideil_native_doc_o "ideil_native_doc.m"
   -- the input method's questions, answered from that text and the marked text
@@ -592,7 +594,7 @@ target ideil_native_a pkg : System.FilePath := do
   let os := #[← ideil_native_queue_o.fetch, ← ideil_native_window_o.fetch,
     ← ideil_native_view_o.fetch, ← ideil_native_keys_o.fetch, ← ideil_native_mark_o.fetch,
     ← ideil_native_text_o.fetch, ← ideil_native_doc_o.fetch, ← ideil_native_answers_o.fetch,
-    ← ideil_native_image_o.fetch]
+    ← ideil_native_image_o.fetch, ← ideil_native_commit_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_native.a") os
 
 /-- The link arguments of both GUI builds. `-e` starts at the trampoline in `c/ideil_gui_main.c`,
@@ -680,9 +682,10 @@ lean_exe «ideil-native-test» where
   root := `LeanTests.NativeView
   moreLinkObjs := #[ideil_gui_main_o, ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_native_queue_o, ideil_native_window_o, ideil_native_view_o, ideil_native_keys_o,
-    ideil_native_mark_o, ideil_native_text_o, ideil_native_doc_o, ideil_native_answers_o,
-    ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o, ideil_native_inject_ime_o,
-    ideil_native_inject_doc_o, ideil_native_activewatch_o, ideil_native_alone_o,
+    ideil_native_mark_o, ideil_native_commit_o, ideil_native_text_o, ideil_native_doc_o,
+    ideil_native_answers_o, ideil_native_lean_o, ideil_native_image_o, ideil_native_inject_o,
+    ideil_native_inject_ime_o, ideil_native_inject_doc_o, ideil_native_activewatch_o,
+    ideil_native_alone_o,
     ideil_gui_words_o, ideil_gui_bg_o, ideil_gui_watch_o]
   moreLinkArgs := run_io nativeLinkArgs
 

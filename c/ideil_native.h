@@ -20,7 +20,7 @@ void ideil_native_set_map(const uint8_t *bytes, size_t n);
 void ideil_native_note(double ts, int wheel, uint32_t mods);
 int ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
 int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_t *w); size_t ideil_native_room(void);
-uint32_t ideil_native_keymods(uint32_t mods);
+uint32_t ideil_native_keymods(uint32_t mods); uint32_t ideil_native_keyword(unsigned mac, uint32_t mods);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
 void ideil_native_scroll(double dx, double dy, uint32_t mods, int phase, double ts);
@@ -35,7 +35,8 @@ void ideil_native_hold(int k);
 void ideil_native_refuse(size_t u, unsigned k, const char *why);
 void ideil_native_release(uint32_t first, int late);
 size_t ideil_native_kept(const uint32_t *cps, size_t n, uint32_t mods);
-int ideil_native_text(const uint32_t *cps, size_t n, unsigned k, uint32_t mods, double ts);
+size_t ideil_native_breaks(const uint32_t *cps, size_t n, uint32_t mods);
+int ideil_native_text(const uint32_t *cps, size_t n, unsigned k, uint32_t mods, int brk, double ts);
 /* c/ideil_native_window.m: the window (one at a time), its state, the event poll. */
 int ideil_native_window_open(int w, int h, const char *title, int hidden);
 void *ideil_native_window(void);
@@ -49,9 +50,9 @@ void ideil_native_set_layer_maker(void *(*make)(void));
 void ideil_native_set_resized(void (*fn)(void));
 void ideil_native_resized(void);
 void ideil_native_keys_reset(void);  /* c/ideil_native_keys.m: no key held, no marked text (the focus went) */
-/* c/ideil_native_mark.m: the marked text committed; c/ideil_native_doc.m: Lean's caret rectangle, its text
+/* c/ideil_native_mark.m: the marked text committed, or ended; c/ideil_native_doc.m: Lean's caret rectangle, its text
  * and its count of the view's text messages that the editor took; a press in the view (ranges refused). */
-void ideil_native_mark_commit(void);
+void ideil_native_mark_commit(void); void ideil_native_mark_end(void);
 void ideil_native_set_caret(double x, double y, double w, double h, const char *before, uint32_t taken);
 void ideil_native_pressed(void);
 int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c, always 0) */
@@ -85,7 +86,9 @@ void ideil_native_interpret(NSView *v, NSEvent *e, int k);  /* c/ideil_native_ma
 NSString *ideil_native_marked(NSRange *sel);  /* c/ideil_native_mark.m: the marked text and its selection */
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_answers.m */
 unsigned ideil_native_replaced(NSRange r, NSString *s, size_t c);
-void ideil_native_uncut(void);
+void ideil_native_uncut(void); void ideil_native_newline(NSString *s);
+/* c/ideil_native_commit.m: committed text, with the modifiers and whether the view has a key event. */
+void ideil_native_commit(NSString *s, NSRange r, uint32_t m, double ts, int key);
 /* c/ideil_native_doc.m, for c/ideil_native_answers.m: where the marked text starts, the text before the caret,
  * Lean's caret rectangle. */
 NSUInteger ideil_native_base(void);

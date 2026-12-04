@@ -508,8 +508,15 @@ def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
   -- inside a key event the break is the key's: the input method's text keeps no break
   settle
   let (w, _) ← drive ["before abe", "taken 0 u:61,a,62", "key 18 0 0 1"]
+  let d ← doc
   ck "line break: inside a key event a line feed in committed text is left out"
-    (same w #[49, Compose.takenWord, 0x40000061, 0x40000062]) s!"{w}"
+    (same w #[49, Compose.takenWord, 0x40000061, 0x40000062] && d == "abea\nb|6,0|-1,0")
+    s!"{w} {d}"
+  settle
+  let r2 ← refusals
+  let (w, _) ← drive ["before abe", "taken 0 u:a", "key 18 0 0 1"]
+  ck "line break: inside a key event a line feed alone over a range is a refusal"
+    (same w #[49, Compose.takenWord] && (← refusals) == r2 + 1) s!"{w}"
   settle
   let (w, _) ← drive ["script u:61,a", "key 36 0 0 \r"]
   ck "line break: a key's own text with a line feed gives the key's Return only"

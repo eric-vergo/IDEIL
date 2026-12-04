@@ -1,12 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native view's text input (NSTextInputClient), its changes; c/ideil_native_answers.m answers the input method's
- * questions. Committed text (insertText:replacementRange:) goes to the queue as one message (c/ideil_native_text.c):
- * an erase message when it replaces text before the caret, then its code points (an empty text over a range sends
- * the erase alone, as NSTextView deletes). Text without a UTF-32 form (a lone surrogate) or with no code point that
- * Lean takes is refused: nothing sent or erased, the view's copy kept, a beep (also for a commit with no room in the
- * queue; not from a background instance, which no user sees). A key's own text (no range) and text with Command are
- * the key's: its word acts, nothing is refused. Marked text, the text an input method composes, is drawn by Lean
+ * questions. Committed text (insertText:replacementRange:) goes to the queue as one message, its erase and its
+ * text, or is refused with a beep (c/ideil_native_commit.m). Marked text, the text an input method composes, is drawn by Lean
  * (IdeilGui.Compose, Ideil.UI.Composition): each change of it goes to the queue as one message, the header (bit 31,
  * the count of code points, in bits 16-28 the code points before the caret that it takes the place of), the code
  * points, then the selected part's first code point and its count of code points; the empty text, over a
@@ -44,18 +40,10 @@ static void mark(NSString *t, NSRange sel, unsigned k) {
   w[n + 1] = ideil_native_cps(t, 0, a); w[n + 2] = ideil_native_cps(t, a, NSMaxRange(g_sel));
   ideil_native_put(w, n + 3);
 }
-/* Text s committed with modifiers m over the replacement range r: the composition ends, then one message,
- * the erase of the code points before the caret that r covers and the code points (without Command when text
- * was marked). The text is converted first; a refusal (see the header) is counted and beeps. */
-static void commit(NSString *s, NSRange r, uint32_t m, double ts) {
-  NSData *d = [s dataUsingEncoding:NSUTF32LittleEndianStringEncoding];  /* nil: a lone surrogate */
-  size_t n = d.length / 4; m = g_marked ? m & ~8u : m; size_t c = ideil_native_kept(d.bytes, n, m);
-  int bad = s.length && !c, own = g_key && r.location == NSNotFound;  /* own: the key's own text */
-  unsigned k = !bad && (c || r.location != NSNotFound) ? ideil_native_replaced(r, s, c) : 0;
-  mark(nil, NSMakeRange(0, 0), 0); int ok = ideil_native_text(d.bytes, n, k, m, ts);  /* bad: nothing to send */
-  if (bad ? d && (m & 8 || own) : ok) return;  /* sent, or the key's own text, or text with Command */
-  ideil_native_refuse(s.length, k, !bad ? "room" : d ? "filter" : "convert"); if (!ideil_gui_background()) NSBeep();
-}
+void ideil_native_mark_end(void) { mark(nil, NSMakeRange(0, 0), 0); }  /* the composition ends (if one is open) */
+/* Text s committed with modifiers m over the replacement range r (c/ideil_native_commit.m), without Command
+ * when text was marked. */
+static void commit(NSString *s, NSRange r, uint32_t m, double ts) { ideil_native_commit(s, r, g_marked ? m & ~8u : m, ts, g_key); }
 /* The marked text committed as typed text, and the input method told to forget it (its answers to that are
  * not taken: the text is in). Nothing without marked text. */
 void ideil_native_mark_commit(void) {

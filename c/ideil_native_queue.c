@@ -42,10 +42,11 @@ int ideil_native_pop(uint32_t *w) {  /* the newest word out of the ring into w (
  * so); 1 if its word is in the queue (0: no word, or the queue had no room). The word leaves 4 words of
  * room after it, for its taken word and a composition's end (c/ideil_native_text.c). */
 int ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
-  ideil_native_note(ts, 0, m); uint16_t e = mac < 128 ? g_map[mac] : 0;
-  uint32_t w = (e & 0x7fffu) | ideil_native_keymods(m);
-  return (e & 0x7fff) && (!repeat || (e & 0x8000)) && ideil_native_room() > 4 && ideil_native_push(&w, 1);
+  ideil_native_note(ts, 0, m); uint32_t w = ideil_native_keyword(mac, m);
+  return w && (!repeat || (g_map[mac] & 0x8000)) && ideil_native_room() > 4 && ideil_native_push(&w, 1);
 }
+uint32_t ideil_native_keyword(unsigned mac, uint32_t m) {  /* the key word of macOS key code mac (0: none) */
+  uint16_t e = mac < 128 ? g_map[mac] & 0x7fff : 0; return e ? e | ideil_native_keymods(m) : 0; }
 static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* the mouse words' bits 5-7 */
 /* A press or release of button b (0 left, 1 right, 2 middle; others ignored) at its event's point. */
 void ideil_native_button(int b, int down, double x, double y, uint32_t m, double ts) {
