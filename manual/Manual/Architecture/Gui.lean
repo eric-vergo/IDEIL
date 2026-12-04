@@ -565,7 +565,17 @@ Code is the reference for what the editor shows. The design note is
   puts the word with bits 31 and 30 immediately after the key word, and the held words after that
   word. When a command comes back for the key, the view puts the held words before the key word.
   For example, for a dead key and then Return, the accent goes into the line first, and then the
-  line breaks.
+  line breaks. The hold has the size of the queue (65536 words). Thus, no word goes past the held
+  words, and the words stay in the order of arrival.
+
+: A commit is one message
+
+  The view changes committed text into code points before it sends a word. Then it sends the word
+  with bits 31 and 29 (refer to "Replacement ranges") and the code points as one message
+  ({file}`c/ideil_native_text.c`): Lean gets all of the message or none of it. The view does not
+  send text that has no UTF-32 form (a lone surrogate) or that has no code point for Lean. It then
+  does not send the word with bits 31 and 29 either, because that word without its text deletes
+  characters of the user. The view refuses a commit that is longer than the queue.
 
 : The end of a composition with its text
 
