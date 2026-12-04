@@ -540,7 +540,7 @@ than US or ABC. A `focus` line acts at once; a posted event acts when the poll d
 The GUI's own test input: `IDEIL_GUI_INJECT`'s `tap` and other lines post to the editor window
 (`c/ideil_gui_inject*.m`; the visible window under the GUI lock too; `mark`, `markrep`, `commit`,
 `unmark`, `replace`, `markover` and `rect` call the view's text input as an input method does and log the
-candidate window's rectangle; `keych` can hold Command), and its `wheel` lines go into the
+candidate window's rectangle (a CR in a `commit` line stays in its text, a line break outside a key event); `keych` can hold Command), and its `wheel` lines go into the
 view's queue as `scrollWheel:` hands them over (`c/ideil_gui_ninput.m`).
 
 The test program links the GUI's main-thread loop (`c/ideil_gui_main.c`), its start-up and idle wait,

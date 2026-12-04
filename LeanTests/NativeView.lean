@@ -49,7 +49,11 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    is), text with a filtered code point keeps the next range, a long commit of a taken key keeps
    its order after the taken word (with an erase, after a composition's end), a commit without room
    in the queue or the hold is refused whole, and a composition's end and the taken word still go
-   through;
+   through (an end fills the queue's last 3 words, also through a key's hold); the empty marked
+   text over a range is that plain end and erases nothing; outside a key event a line break (LF,
+   CR, CR LF as one) or a tab in committed text gives the key word of Return or Tab in its place,
+   with no refusal, while U+2028 and U+2029 stay text, and inside a key event, and in a paste,
+   nothing changes;
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
