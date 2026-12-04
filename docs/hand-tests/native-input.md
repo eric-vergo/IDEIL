@@ -153,3 +153,14 @@ reference: when unsure, try the same keys in VS Code and compare.
    reconversion starts, write "no reconversion" for that half. If an input source you use offers a
    symbol as a candidate (some Japanese and Chinese sources offer emoji), convert a word to it.
    Pass: the symbol goes in and the text before the word stays.
+20. **Dictation: a spoken new line.** Turn on dictation (System Settings > Keyboard > Dictation) if it
+   is off. In the editor, put the caret at the end of an indented line, such as `  constructor` in
+   `Review/Basic.lean` or any line that starts with spaces. Start dictation (press the dictation key, or
+   Fn twice) and say "hello new line world", then stop dictation. Pass: the line ends with `hello`, the
+   next line holds `world`, and that line starts with the same indentation that Return gives on the
+   line (press Return at the end of the same line to compare, then undo). No beep. A fail: `helloworld`
+   on one line (the break was lost), a beep, `world` at column 1 where Return indents, or the two
+   words in the wrong order. Then, on an empty line, dictate "tab key" (macOS dictation's tab command). Pass: the
+   line gets the indentation that the Tab key gives. If dictation types the words instead, write "tab
+   typed as words". If dictation does not start or types nothing, write "no
+   dictation" for this check.

@@ -7,7 +7,8 @@ build, and `ideil-gui-product`) link them; no library outside the macOS SDK is l
 
 Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event poll),
 `c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys),
-`c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text), `c/ideil_native_doc.m` (the
+`c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text), `c/ideil_native_commit.m`
+(committed text: its conversion, its breaks, a refusal), `c/ideil_native_doc.m` (the
 copy of the text before the caret, the count rule and the candidate window's place) and
 `c/ideil_native_answers.m` (the input method's questions),
 `c/ideil_native_text.c` (committed text with its erase message as one message, the hold), `c/ideil_native_queue.c` (the
@@ -19,7 +20,8 @@ packing into words, the arrival stamps),
 `c/ideil_gui_ninput.m` (mouse, clipboard, pointer, the candidate window's rectangle), `c/ideil_r_metal*` (the Metal backend),
 `IdeilGui/Native.lean` (the backend module: the bindings and the `Backend` the loop draws on),
 `IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` and `LeanTests/InlineCompose.lean` (stub suite),
-`LeanTests/NativeView.lean` with `c/ideil_native_inject.m` and `c/ideil_native_alone.c` (the program
+`LeanTests/NativeView.lean` with `c/ideil_native_inject.m`, `c/ideil_native_inject_ime.m`,
+`c/ideil_native_inject_doc.m` and `c/ideil_native_alone.c` (the program
 `ideil-native-test`, run by `tests/gui/native_view.sh`), `tests/gui/inline_ime_check.sh` (marked text
 through the app's window), the goldens `ime_composition` and `ime_composition_over` (`tests/gui/golden.sh`), and every GUI suite;
 `docs/hand-tests/native-input.md` for a real input source.
@@ -123,6 +125,9 @@ goes. VS Code is the reference for what is shown.
   `k` (bits 16 to 28) counts the code points before the caret that the composition takes the place of
   (see "Replacement ranges"); it is 0 for an ordinary composition. The empty text (`n = 0`)
   ends the composition: on a commit (`insertText:`, before the committed code points) and on a cancel.
+  Every end is the same 3 words, `0x80000000, 0, 0`: the empty marked text that comes with a
+  replacement range ends the composition too, and its header carries no `k` (see "Replacement
+  ranges"), so every end fits the 3 words that the queue keeps for it.
   Lean gets at most the first 4096 code points of a composition (the header's count has 16 bits and
   the ring holds 65536 words: a message of that size always fits a ring that Lean drains); the commit
   puts in all of the text. An input method that composes more than that is not known; the cap keeps a
@@ -134,13 +139,16 @@ goes. VS Code is the reference for what is shown.
 - **A commit is one message.** `insertText:replacementRange:` converts its text to code points first
   (`dataUsingEncoding:` to UTF-32, which fails for a string with a lone surrogate) and keeps the code
   points Lean takes (`ideil_native_kept`: none with Command, no control, none of AppKit's function
-  keys). Then, as one message (`ideil_native_text`, `c/ideil_native_text.c`), the erase message for
-  the code points before the caret that the range covers and the kept code points go to the queue,
-  or to the hold, whole or not at all, in the order they came. So:
+  keys), and outside a key event its line breaks and tabs ("Line breaks and tabs" below). Then, as
+  one message (`ideil_native_commit`, `c/ideil_native_commit.m`; `ideil_native_text`,
+  `c/ideil_native_text.c`), the erase message for the code points before the caret that the range
+  covers, the kept code points and the key words of the breaks go to the queue, or to the hold,
+  whole or not at all, in the order they came. So:
   - an empty text over a range sends the erase message alone: `NSTextView` treats an empty
     replacement as a deletion, and some input methods delete so (`insertText:@""` over the `A`
     before the caret deletes the `A`). An empty text without a range sends nothing;
-  - non-empty text that does not convert whole, or of which no code point is kept, sends nothing: no
+  - non-empty text that does not convert whole, or of which nothing is sent (no kept code point and
+    no break or tab outside a key event), sends nothing: no
     erase, no text, and the view's copy of the text before the caret does not change (only the
     composition, if one was open, ends). An erase without its text would delete the user's character
     (`A` replaced by 🟢 would leave nothing);
@@ -151,13 +159,14 @@ goes. VS Code is the reference for what is shown.
     on one key; dictation and the Character Viewer insert outside a key event;
   - the view's copy and its count of text messages (`ideil_native_replaced`) change only for a commit
     that has something to send, and the count adds what the commit sends (the kept code points and
-    the erase message), so text with a filtered code point does not read as a drop; a commit that
+    the erase message; a break's key word is no text message, as in Lean's count), so text with a
+    filtered code point does not read as a drop; a commit that
     the queue refuses is still counted, so Lean's count then says that the editor dropped a message
     and no range is taken until a plain commit (see "Replacement ranges").
 
   **A refused commit is heard.** The view beeps (`NSBeep`, as AppKit's text views signal input
-  they do not take) for text that does not convert, for non-empty text of which no code point is
-  kept, and for a commit without room; with `IDEIL_GUI_TRACE=1` it also writes an `fcr` line
+  they do not take) for text that does not convert, for non-empty text of which nothing is sent,
+  and for a commit without room; with `IDEIL_GUI_TRACE=1` it also writes an `fcr` line
   (`IdeilGui.FrameTrace`). Not refused: a key's own text (the text that comes without a range while
   the view has the key, such as F20's function-key code point or Control-W's control character)
   and text with Command, because the key's word acts for them. A background instance does not beep:
@@ -168,6 +177,28 @@ goes. VS Code is the reference for what is shown.
   queue's end cut a commit at its capacity); an empty commit with a range refused like filtered text
   (an input method's deletion was then lost); no signal for a refusal (the input method's text was
   lost without a sign). The order of the hold (below) is the other half of the rule.
+- **Line breaks and tabs.** Text can reach `insertText:` outside a key event: dictation's spoken
+  commands ("new line", "tab"), some input methods, a service. A text view inserts the break. So
+  in a commit outside a key event each line break goes in as the key word of Return and each tab as
+  the key word of Tab, without a modifier, in its place among the code points
+  (`ideil_native_breaks`, `ideil_native_text`; the key numbers come from Lean's key map through the
+  macOS key codes 36 and 48, `ideil_native_keyword`). The editor then acts as for the key: dictating
+  "hello new line world" gives two lines, the second with the editor's indentation. A line break is
+  LF, CR, or CR LF (one break). U+2028 and U+2029 are text: VS Code keeps them as characters in the
+  line (it treats only CR and LF as line ends), and the editor does the same. Other control
+  characters are left out, and they are no refusal when other text is sent; a commit of breaks alone
+  is sent, with no beep. Inside a key event (`interpretKeyEvents:`) nothing changes: the key's own
+  word acts (Return's `insertNewline:` comes back as a command), and a break in the input method's
+  text is left out as before. A paste is Command-V: its key word goes to the key map and the text
+  input commits nothing. After a commit with a break, the view's copy of the text before the caret
+  is the text after the last break, held as the view's addition, so a range erases nothing until
+  Lean's text; Lean counts the break's caret move as a move ("Replacement ranges"), so ranges then
+  wait for a plain commit. Alternatives not taken: a new message kind for a break (a new decoder
+  path and theorem for what the Return key word already does); the line feed as a character word
+  (the editor would split the line without its indentation rule, and the break would not act on
+  a completion or a snippet as Return does); the break key words with the event's modifiers (a held
+  Shift would turn a dictated tab into Shift-Tab, an outdent); breaks also inside a key event (the
+  key's own word already breaks the line, so it would break twice).
 - **Keys that the input method takes.** A key word goes into the queue before the text input sees the
   key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
   what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
@@ -235,7 +266,8 @@ goes. VS Code is the reference for what is shown.
   Nothing else goes into the queue while the input method has the key, so at the release every held
   message fits: a message that the hold took always reaches Lean, whole and in order, and a message
   that does not fit is refused whole when it comes (a refused commit beeps). A key word leaves 4
-  words free (its taken word and a composition's end), so a composition's end always gets through,
+  words free (its taken word and a composition's end, always the 3 words of the plain end), so a
+  composition's end always gets through,
   in the hold or not, and Lean never keeps a composition that the input method ended. Alternatives
   not taken: a hold of the queue's size that pushed its words at the release all or none (a key
   that ended a composition and committed a long text lost both at the release, though the hold had
@@ -267,7 +299,13 @@ goes. VS Code is the reference for what is shown.
     (Escape, the empty text), nothing was erased, and the line shows them again. Thus a reconversion
     that ends with empty marked text gives back the original text. NSTextView differs: there the
     marked text is in the document, so the empty marked text deletes the reconverted text. IDEiL
-    keeps the text, because the user did not commit a replacement.
+    keeps the text, because the user did not commit a replacement. The same holds for the empty
+    marked text that comes with a replacement range of its own: it ends the composition with the
+    plain end and erases nothing (where NSTextView would replace the range with nothing); without
+    a composition it sends nothing. Lean agrees: a composition with no text shows nothing and
+    replaces nothing (`Composition.apply` and `rect?` read only its text), whatever its count.
+    Alternative not taken: the end and an erase of the range (marked text would then erase without
+    a commit, which the rule above refuses).
 
   A range that ends before the caret is not taken: the text goes in at the caret.
 
@@ -481,12 +519,14 @@ starts as a background instance) share the one mode, and the test checks that th
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module
 of the product holds the hook; `c/ideil_native_inject_ime.m` takes its `mark`, `unmark`, `markover`,
 `commit`, `before`, `took`, `moved`, `script` and `taken` lines, which call the view's text input as an input
-method does, set the text before the caret that Lean sends (with the count of a step that took every
+method does (`mark` and `markover` without a text send the empty marked text, `markover` over the code
+units before the caret; a text `u:<hex>,…` gives UTF-16 units, so a commit can hold a line feed), set the text before the caret that Lean sends (with the count of a step that took every
 text message, took some of them, or moved the caret by other input), make the next key's input method commit text and give
 `insertNewline:` back, as a dead key's accent then Return does: AppKit gives posted events no dead
 key's commit, and with `taken` make the next key's input method take it and send no command back,
 committing text over the code units before the caret, as press-and-hold's accent menu does on Return
-or a digit, or nothing, as for an arrow; `doc` reads the document the input method sees) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
+or a digit, or nothing, as for an arrow; `doc` reads the document the input method sees and
+`refusals` the refused commits, through `c/ideil_native_inject_doc.m`) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
 poll dispatches them through AppKit as the window server's: key, flags and mouse events from `NSEvent`'s
 makers; a middle button through a `CGEvent` copy (only it can set the button number); a scroll event as
 a motion event made at the point and turned into a scroll (`NSEvent` has no maker for scroll events,

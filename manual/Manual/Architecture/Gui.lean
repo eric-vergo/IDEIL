@@ -542,7 +542,8 @@ Code is the reference for what the editor shows. The design note is
   number of code points. Its bits 16 to 28 give the number of code points before the caret that the
   composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then
   the first code point of the selected part and the number of its code points. The empty text ends
-  the composition: a commit and a cancel send it. Lean gets a maximum of 4096 code points of a
+  the composition: a commit and a cancel send it. The end is always the same 3 words
+  (`0x80000000`, 0, 0), also for empty marked text over a replacement range. Lean gets a maximum of 4096 code points of a
   composition, thus a message always fits in the queue. The commit adds all of the text. No key word
   and no character word has bit 31. Thus, the key words and the character words do not change, and
   their theorems stay true: `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31
@@ -574,16 +575,29 @@ Code is the reference for what the editor shows. The design note is
 
   The view changes committed text into code points before it sends a word. Then it sends the word
   with bits 31 and 29 (refer to "Replacement ranges") and the code points as one message
-  ({file}`c/ideil_native_text.c`): Lean gets all of the message or none of it. Empty text over a
+  ({file}`c/ideil_native_commit.m`, {file}`c/ideil_native_text.c`): Lean gets all of the message
+  or none of it. Empty text over a
   range sends only the word with bits 31 and 29, because `NSTextView` deletes the range then. The
   view refuses text that has no UTF-32 form (a lone surrogate) or no code point for Lean. It then
   does not send the word with bits 31 and 29 either, because that word without its text deletes
   characters of the user. Each message keeps 3 free words in the queue for the end of a
-  composition. Thus, the end of a composition always goes in. The view refuses a commit that does
+  composition. Thus, the end of a composition always goes in, also when the queue is almost full. The view refuses a commit that does
   not fit. For each refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the
   trace also writes an `fcr` line.
   The text of a key without a range and text with Command are not refused, because the key word
   acts for them. A background instance does not beep.
+
+: Line breaks and tabs in committed text
+
+  Dictation, a service or an input method can commit text outside a key event. For example, the
+  dictation of "hello new line world" commits `hello`, a line feed and `world`. Outside a key
+  event, the view sends each line break as the key word of Return. It sends each tab as the key
+  word of Tab. These words have no modifier, and they stay in the order of the text. Thus, the
+  editor makes a new line with its indentation rule, as for the Return key. CR, LF and CR LF are
+  each one line break. U+2028 and U+2029 are text, as in VS Code. The view does not send other
+  control characters. They do not cause a refusal when the commit has other text. In a key event,
+  the view does not send a line break or a tab, because the key word acts. A paste is a key with
+  Command, so it does not commit text.
 
 : The end of a composition with its text
 
@@ -611,6 +625,7 @@ Code is the reference for what the editor shows. The design note is
   does not delete the text: the composition replaces it on the screen, and the document keeps it
   until the commit. A commit sends the word with bits 31 and 29 before the text. If the composition
   ends without a commit (Escape, or empty marked text at the end of a reconversion), the text stays.
+  Empty marked text over a replacement range ends the composition and does not delete the range.
   The view adds the committed text to the end of its copy of the text before the caret, because
   the input method can ask before Lean reads the text. The view does not move the start of the copy
   for its own text, and the copy has a maximum of 512 UTF-16 units. The editor does not use all
