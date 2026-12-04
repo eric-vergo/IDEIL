@@ -663,16 +663,17 @@ file := "GUI-shims-C"
 
 : `c/ideil_native_text.c` (code)
 
-  The native view's text words: committed text as code points with bit 30 (none with Command,
-  controls or AppKit's function-key range), the erase message (bits 31 and 29 and a count), and the
-  hold that keeps what the input method sends while it has a key, so the word that withdraws a
+  The native view's text words: committed text as one message, the erase message (bits 31 and 29
+  and a count) and the code points with bit 30 (none with Command, controls or AppKit's function
+  keys U+F700-U+F7FF), whole or refused whole; and the hold, of the queue's size, that keeps what
+  the input method sends while it has a key, in the order it came, so the word that withdraws a
   taken key follows its key word directly, and a key that comes back as a command goes after what
   the input method sent.
 
   Why not Lean: C: plain memory, callable from the view's Objective-C files.
 
   License: Apache-2.0. The file defines `ideil_native_put`, `ideil_native_hold`,
-  `ideil_native_release`, `ideil_native_erase`, `ideil_native_text`.
+  `ideil_native_release`, `kept`, `ideil_native_kept`, `ideil_native_text`.
 
 
 # Build, bundle and gate scripts
@@ -1841,17 +1842,18 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_native_mark.m` (code)
 
-  The native view's text input (NSTextInputClient), its changes: committed text to the queue as
-  code points, after an erase message when it replaces text before the caret; each change of the
-  marked text (an input method's composition, at most 4096 code points to Lean, with the count of
-  the code points before the caret that it takes the place of, which stay until the commit) to the
-  queue as one message for Lean (IdeilGui.Compose), which draws it; a key that the input method
-  takes followed directly by the word that withdraws its key word (taken: no command came back and,
-  without marked text before the key, the key has characters and no modifier but Shift and no text
-  came without a replacement range, as in press-and-hold's accent menu); a key that comes back as a
-  command after the words the input method sent for it; Escape while text is marked cancels;
-  unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the focus going commit the
-  marked text, without Command.
+  The native view's text input (NSTextInputClient), its changes: committed text converted first,
+  then to the queue as one message, an erase message when it replaces text before the caret and its
+  code points (nothing, and no erase, when it has no UTF-32 form or no code point that Lean takes);
+  each change of the marked text (an input method's composition, at most 4096 code points to Lean,
+  with the count of the code points before the caret that it takes the place of, which stay until
+  the commit) to the queue as one message for Lean (IdeilGui.Compose), which draws it; a key that
+  the input method takes followed directly by the word that withdraws its key word (taken: no
+  command came back and, without marked text before the key, the key has characters and no modifier
+  but Shift and no text came without a replacement range, as in press-and-hold's accent menu); a
+  key that comes back as a command after the words the input method sent for it; Escape while text
+  is marked cancels; unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the
+  focus going commit the marked text, without Command.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
@@ -2058,12 +2060,13 @@ file := "Test-only-native-code-Objective-C"
   given number since Lean's last text), a key whose input method commits text and gives
   insertNewline: back (as a dead key and Return do; AppKit gives posted events no dead key's
   commit), and a key whose input method takes it and sends no command back, with text over the code
-  units before the caret or nothing (as press-and-hold's accent menu does); the document the input
-  method sees goes back to Lean.
+  units before the caret or nothing (as press-and-hold's accent menu does); a text may be UTF-16
+  units in hex (a lone surrogate) and repeated to a length; the document the input method sees goes
+  back to Lean.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
 
-  License: Apache-2.0. The file defines `scripted`, `view`, `ideil_native_inject_ime`,
+  License: Apache-2.0. The file defines `scripted`, `text`, `view`, `ideil_native_inject_ime`,
   `ideil_native_test_doc`.
 
 : `c/ideil_native_activewatch.m` (code)
