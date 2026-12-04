@@ -1222,13 +1222,23 @@ def planted : List (Name × List String) :=
       "RefBranches.matchOld: writes ProofsPlanted.RefBranches.cell with"]),
    (`ProofsPlanted.RefStartValue,
      ["RefStartValue.hitFresh: names the starting value \
-       ProofsPlanted.Cell.instEmptyCollectionCell"])]
+       ProofsPlanted.Cell.instEmptyCollectionCell"]),
+   (`ProofsPlanted.RefWrapped,
+     ["RefWrapped.rollbackWrapped: writes ProofsPlanted.RefWrapped.cell with",
+      "RefWrapped.restore: writes ProofsPlanted.RefWrapped.cell with",
+      "RefWrapped.restore: is public, takes a ProofsPlanted.Cell.Cell"]),
+   (`ProofsPlanted.RefWrappedNested,
+     ["RefWrappedNested.rollbackShelved: writes ProofsPlanted.RefWrappedNested.cell with",
+      "RefWrappedNested.rollbackFolded: writes ProofsPlanted.RefWrappedNested.cell with"]),
+   (`ProofsPlanted.WrapperMaker,
+     ["WrapperMaker.capture: makes a ProofsPlanted.Cell.Cell and has no theorem",
+      "WrapperMaker.keep: makes a ProofsPlanted.Cell.Cell and has no theorem"])]
 
 /-- The planted modules of the reference check (`ProofsPlanted.Cell` and those importing it),
 each holding a reference `cell` of its own. -/
 def plantedCellMods : Array Name :=
   #[`Cell, `RefSet, `RefRollback, `RefDefault, `RefSetRaw, `RefUnlisted, `RefPassed,
-    `RefStartValue, `RefBranches]
+    `RefStartValue, `RefBranches, `RefWrapped, `RefWrappedNested, `WrapperMaker]
 
 /-- The planted types the self-test adds to `guarded`: one whose constructor is public, and
 `ProofsPlanted.Cell.Cell`, whose references the planted modules write. Every planted user of a
@@ -1253,7 +1263,12 @@ def plantedGuarded : Array Guarded :=
         (`ProofsPlanted.RefStartValue.hitFresh, "planted"),
         (`ProofsPlanted.RefBranches.foldOld, "planted"),
         (`ProofsPlanted.RefBranches.elseOld, "planted"),
-        (`ProofsPlanted.RefBranches.matchOld, "planted")],
+        (`ProofsPlanted.RefBranches.matchOld, "planted"),
+        (`ProofsPlanted.RefWrapped.rollbackWrapped, "planted"),
+        (`ProofsPlanted.RefWrapped.restore, "planted"),
+        (`ProofsPlanted.RefWrappedNested.rollbackShelved, "planted"),
+        (`ProofsPlanted.RefWrappedNested.rollbackFolded, "planted"),
+        (`ProofsPlanted.WrapperMaker.capture, "reads, and keeps the cell aside")],
       starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
         cell `instEmptyCollectionCell],
       exempt := #[(cell `instInhabitedCell, "a starting value"),
