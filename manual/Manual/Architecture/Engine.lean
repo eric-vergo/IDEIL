@@ -122,15 +122,20 @@ contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses
   `busy = false` alone means nothing. A worker whose output ended and whose exit is not reported
   yet, or a worker that just started, has finished nothing. The editor shows a file as checked only
   on this statement.
-* *You can ask about the inputs.* {name}`Ideil.Engine.Engine.inputs` tells if the `.olean` files
-  that the current check imported are still the files on disk. It does not look at the library of
-  the toolchain itself. The folder of a file decides this, not the name of its module: a module
+* *You can ask about the inputs.* {name}`Ideil.Engine.Engine.inputs` tells if the built files
+  that the current check imported are still the files on disk. For each module, these are the
+  parts that the import of Lean reads ({name}`Ideil.Engine.Embedded.importParts`): the `.olean`,
+  the `.olean.server` and `.olean.private` of a `module` file, and the compiled code. It does not
+  look at the library of the toolchain itself. The folder of a file decides this, by whole path
+  components, not the name of its module ({name}`Ideil.Engine.Embedded.inToolchainLib`): a module
   of the project under `Lean` or `Std` is an input. It compares by modification time and size, as
   they were when the header was imported ({name}`Ideil.Engine.InputsState`). The engine process
   makes one `stat` for each file, and makes the list one time for each import. A file written
-  while the import ran counts as changed. If the engine cannot find the file of a module that the
-  import read, it answers `incomplete` with the reason. The editor then shows no tick for the
-  check.
+  while the import ran counts as changed. The native libraries of the project that the process
+  loaded are inputs too. The process keeps the stamp of each library from before the load
+  ({name}`Ideil.Engine.Embedded.loadedLibs`). In these cases, the engine answers `incomplete`
+  with the reason: it did not read the header, or a library changed after the load. The editor
+  then shows no tick for the check.
 
   If the imports of a header did not load, the list holds what the engine looked for, each file as
   absent. When such a file comes into view, it counts as changed
@@ -718,8 +723,9 @@ A kept tab always shows the results of its own text. The pool keeps this with th
     also these files of each package that Lake has on local disk for the workspace: a path
     dependency, or a clone under `.lake/packages`. The scan reads at most 64 folders, downloads
     nothing, and does not run Lake.
-  * The scan has limits: 64 folders, 1 MiB of text of one file, 8 MiB of text in all, and no
-    symbolic link. A scan that reaches a limit records the reason
+  * The scan has limits: 64 folders, 1 MiB of text of one file, 8 MiB of text in all, and only a
+    regular file that it can open ({name Ideil.Project.unreadWhy}`Project.unreadWhy` gives the
+    cause). A scan that reaches a limit records the reason
     ({name Ideil.Project.SettingsScan.gap?}`SettingsScan.gap?`). The bridge keeps that reason with
     the record of the engine
     ({name Ideil.UI.EngineBridge.Guard.settingsGapOf}`Guard.settingsGapOf`). While the reason is

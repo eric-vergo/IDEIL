@@ -189,15 +189,36 @@ between two reads of the status is never reported as checked with the diagnostic
 
 ### The inputs are confirmed
 
-The engine lists the `.olean` files its header imported, outside the toolchain's own library, with
+The engine lists the files its header's import read, outside the toolchain's own library, with
 modification time and size as they were when imported (`Engine.inputs`, one `stat` per file in the engine's
-process; `Engine.InputsState`). A file is the toolchain's by the folder it is in (the `lib/lean` folder of
-the engine's sysroot), never by its module's name: a project may name its own modules under `Lean.` or
-`Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built under `.lake/packages`.
-Weighed and not taken: keeping a list of toolchain roots as a shortcut before the path test (it skipped
-exactly those project modules, and a change of them kept the double tick; the path test alone costs one
-search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root of each
-package). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
+process; `Engine.InputsState`). For each module these are the parts Lean 4.36's `importModules` reads
+(`Embedded.importParts`, from `readModuleDataPartsOfMod` and `readIRPartsOfMod` of `Lean.Environment`): the
+`.olean`; for a `module` file the `.olean.server` and `.olean.private` (`Lean.OLeanLevel.adjustFileName`),
+which an import reads whenever the module is one; and the compiled code, `.ir.sig` and `.ir` (read when
+`.ir.sig` is there, which a plain file's import at the private level always asks for). A part that is not
+there is listed as absent, and its arrival is a change. The private part matters: under the module system a
+definition's body and a proof are in `.olean.private`, and a rebuild that changes only them writes an
+`.olean` with the same bytes, so a build that leaves an identical output file alone (or a copy that keeps
+times) keeps the `.olean`'s time and size while the check's result changes (measured: `public def f : Nat
+:= 1` changed to `2` gives a byte-identical `A.olean` and `A.olean.server`; Lake itself rewrites them with a
+new time, also with its artifact cache on). The native libraries of the project that the engine's process
+loaded (Lake's plugins and the `dynlibs`) are inputs too: their stamps are taken before the load
+(`Embedded.loadedLibs`), and one that changed after it makes the answer `incomplete` ("L changed after its
+engine loaded it"), not `changed`: a process loads a library one time, so a restart of the embedded engine in
+the same process would run the old code again, and `changed` would restart it for ever. A file is the
+toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components:
+`Embedded.inToolchainLib`, so `lib/lean-x` is not it), never by its module's name: a project may name its own
+modules under `Lean.` or `Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built
+under `.lake/packages`. Weighed and not taken: keeping a list of toolchain roots as a shortcut before the
+path test (it skipped exactly those project modules, and a change of them kept the double tick; the path test
+alone costs one search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root
+of each package); a hard-coded list of extensions found by looking at a build folder (the parts are taken
+from what the import reads, so a file Lake writes and Lean does not read, `.ilean` or `.trace`, is not an
+input); telling `module` files apart to skip the server and private parts of the others (an `.olean`
+rebuilt as a module changes its own bytes anyway, and an absent file's `stat` is cheap). The cost: a file
+that imports all of Mathlib lists 45 585 files for its 9 135 modules, and a `stat` of each is about 160 ms
+against about 30 ms for the `.olean` files alone (measured with a loop over the same paths, load average
+8.5), every 2 s for the followed tab, on the worker's own thread. The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
 (2000 ms) for the followed document, and every engine when a build IDEiL started ends. The kept engines of
 the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
 engine", point 4), and its engine is asked when the tab is shown
@@ -229,9 +250,13 @@ shown and its engine restarts.
 **A tick needs every input watched.** When IDEiL cannot enumerate or resolve every input of a finished
 check, the check is `uncovered why` (`EngineRun.uncovered`): the tab shows the neutral dot of a tab that is
 not in front, `·`, with the reason in its hover, and the engine item says `[not confirmed: WHY]` in the
-warning slot. The causes: the engine could not resolve a module its header imported to a build product
-(`InputsState.incomplete`), it did not read the header, one of IDEiL's own engines listed nothing for a check
-it states finished, or the scan of the project's settings was not complete (below). The gap is decided
+warning slot. The causes: the engine did not read the header, a native library changed after its process
+loaded it, or (a defence that Lean 4.36 does not reach, since `Lean.findOLean` answers from the cached
+package folder without a look at the file) it could not resolve a module its header imported to a build
+product (`InputsState.incomplete`); one of IDEiL's own engines listed nothing for a check it states finished
+(`InputsState.untracked`, read as "its engine listed no imports"); or the scan of the project's settings
+was not complete (below), including a settings file the reader could not open (its reason names the cause,
+"permission denied" for a file without read permission). The gap is decided
 from the same answer that confirms the inputs (`Local.inputsGap?`, set with `Local.inputsEpoch?`) and, for
 the settings, kept with the engine's record from its creation (`Guard.settingsGapOf`): a change that makes a
 complete scan incomplete changes a file's size or the manifest, so the settings' number differs and the
@@ -698,8 +723,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
    claims only that the elaborator reported no errors or warnings.
 2. **An imported source edited but not rebuilt** changes no mark of a tab already checked: Lean itself would
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
-3. **Imports are identified by modification time and size** of the `.olean` files loaded, not by contents. A
-   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds) the followed
+3. **Imports are identified by modification time and size** of the files their import read (every part of
+   the build product), not by contents. A rebuilt import whose files all keep both is not noticed; until the next answer (up to two seconds) the followed
    tab's mark is the one from before. The other tabs show no positive mark.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the

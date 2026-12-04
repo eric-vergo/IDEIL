@@ -2664,15 +2664,21 @@ def listsNothingRun : IO (Array (Option TabCheck) × Array String) :=
 list, or of which it lists none, has no positive mark, on the tab or beside its declaration, until
 the engine lists every one again. -/
 def uncovered (check : Check) : IO Unit := do
-  for (name, (ms, bad)) in [("cannot list every input of its check", ← uncoveredRun),
-      ("lists nothing its finished check imported", ← listsNothingRun)] do
-    check s!"verdict oracle: the shown tab of an engine that {name} leaves the double tick and \
-        keeps no positive mark at rest"
-      ((ms[0]?.join matches some (TabCheck.passed _)) && !positive (ms[1]?.join) && bad.isEmpty)
-      s!"{repr ms} {bad.toList.take 2}"
-    check s!"verdict oracle: the double tick comes back once the engine that {name} lists every \
-        input again"
-      (ms[2]?.join matches some (TabCheck.passed _)) s!"{repr ms}"
+  let (ms, bad) ← uncoveredRun
+  check "verdict oracle: the shown tab of an engine that cannot list every input of its check \
+      leaves the double tick and keeps no positive mark at rest"
+    ((ms[0]?.join matches some (TabCheck.passed _)) && !positive (ms[1]?.join) && bad.isEmpty)
+    s!"{repr ms} {bad.toList.take 2}"
+  check "verdict oracle: the double tick comes back once the engine lists every input again"
+    (ms[2]?.join matches some (TabCheck.passed _)) s!"{repr ms}"
+  let (ns, nbad) ← listsNothingRun
+  check "verdict oracle: the shown tab of an engine that lists nothing its finished check imported \
+      leaves the double tick and keeps no positive mark at rest"
+    ((ns[0]?.join matches some (TabCheck.passed _)) && !positive (ns[1]?.join) && nbad.isEmpty)
+    s!"{repr ns} {nbad.toList.take 2}"
+  check "verdict oracle: the double tick comes back once the engine that listed nothing lists its \
+      inputs again"
+    (ns[2]?.join matches some (TabCheck.passed _)) s!"{repr ns}"
 
 /-- The checks of `silentTextRun`: a statement is of the lines the engine was handed, so a tab
 whose lines are others has no positive mark, whatever its version tag says. -/

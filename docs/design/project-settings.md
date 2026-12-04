@@ -76,8 +76,9 @@ time kept is a change for the cache too. The files are `lakefile.lean`, `lakefil
 workspace (each package of the root's manifest: a path package, a clone under `.lake/packages`; and
 each folder a lakefile requires by path, followed through those packages' lakefiles), each also when
 it is created or removed. The scan is bounded (64 folders, 1 MiB of a file, 8 MiB in all), reads
-with the bounded control-file reader and runs no Lake; a scan that reaches a bound says so
-(`SettingsScan.gap?`), and no check of an engine created with such settings is shown as current
+with the bounded control-file reader and runs no Lake; a scan that reaches a bound, or meets a file the
+reader does not read (a link, another kind of file, one it cannot open), says so with the reader's cause
+(`SettingsScan.gap?`, `unreadWhy`), and no check of an engine created with such settings is shown as current
 (`proved-and-marks.md`, "A tick needs every input watched"). A changed stamp or text runs Lake again; a finished
 build forgets the workspace (`invalidate`), and so does **Restart Engine**, which therefore always
 asks Lake again. An answer with a warning is not cached. The number an engine is created for
