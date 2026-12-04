@@ -10,7 +10,7 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
 `c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text), `c/ideil_native_doc.m` (the
 copy of the text before the caret, the count rule and the candidate window's place) and
 `c/ideil_native_answers.m` (the input method's questions),
-`c/ideil_native_text.c` (committed text, the erase message, the hold), `c/ideil_native_queue.c` (the
+`c/ideil_native_text.c` (committed text with its erase message as one message, the hold), `c/ideil_native_queue.c` (the
 packing into words, the arrival stamps),
 `c/ideil_native_lean.m` (the calls from Lean, for the test program), `c/ideil_native_image.m`
 (ImageIO), `c/ideil_native.h`, `IdeilGui/NativeKeys.lean` (the key map), `IdeilGui/NativeView.lean`
@@ -131,6 +131,29 @@ goes. VS Code is the reference for what is shown.
   proves that words without bit 31 decode through `Compose.decode` as through `Keys.decodeEvents`,
   so those theorems are about the function the GUI calls. The ring takes a
   message whole or not at all (`ideil_native_push`).
+- **A commit is one message.** `insertText:replacementRange:` converts its text to code points first
+  (`dataUsingEncoding:` to UTF-32, which fails for a string with a lone surrogate) and keeps the code
+  points Lean takes (`ideil_native_kept`: none with Command, no control, none of AppKit's function
+  keys). Then, as one message (`ideil_native_text`, `c/ideil_native_text.c`), the erase message for
+  the code points before the caret that the range covers and the kept code points go to the queue,
+  or to the hold, whole or not at all, in the order they came. So:
+  - text that does not convert whole, or of which no code point is kept, sends nothing: no erase, no
+    text, and the view's copy of the text before the caret does not change (only the composition, if
+    one was open, ends). An erase without its text would delete the user's character (`A` replaced by
+    🟢 would leave nothing);
+  - a commit longer than the queue (65536 words, the erase message included) is refused whole: no
+    erase and no part of its text. A part of a commit would leave Lean with text the input method did
+    not send. No known input method commits that much on one key; dictation and the Character Viewer
+    insert outside a key event;
+  - the view's copy and its count of text messages (`ideil_native_replaced`) change only for a commit
+    that has code points to send; a commit that the queue refuses is still counted, so Lean's count
+    then says that the editor dropped a message and no range is taken until a plain commit (see
+    "Replacement ranges").
+
+  Alternatives not taken: the erase message and the text as two messages (a full queue or a failed
+  conversion between them left the erase alone); the erase and the code points put word by word (the
+  queue's end cut a commit at its capacity). The order of the hold (below) is the other half of the
+  rule.
 - **Keys that the input method takes.** A key word goes into the queue before the text input sees the
   key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
   what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
@@ -158,8 +181,7 @@ goes. VS Code is the reference for what is shown.
   method sent for it: a dead key's accent then Return commits the accent and gives `insertNewline:`
   back, and the view moves the Return's key word (the newest word of the queue,
   `ideil_native_pop`) after the held words, so the accent goes in, then the line breaks, as without
-  marked text. (When the held words did not fit the hold and went to the queue at once, the key word
-  stays where it is.) Alt-` keeps its word
+  marked text. Alt-` keeps its word
   on every press: it is the terminal toggle, and on a US layout also the grave dead key, whose second
   press the text input takes.
 - **Escape and unmarking.** Escape that comes back as `cancelOperation:` while text is marked ends the
@@ -192,8 +214,16 @@ goes. VS Code is the reference for what is shown.
 - **The order of a taken key.** While a key is with the input method (`interpretKeyEvents:`), the
   view holds what the input method sends (`ideil_native_hold`, `c/ideil_native_text.c`); when it is
   done, the view puts the taken word (when the key was taken) right after the key word, then what it
-  held; for a key that came back as a command, what it held, then the key word. So `withdraw` always
-  removes the key word, never a word that the input method sent.
+  held, all or none; for a key that came back as a command, what it held, then the key word. So
+  `withdraw` always removes the key word, never a word that the input method sent. The hold has the
+  queue's size (65536 words), so no message goes past the hold to the queue while words wait in it: a
+  message that does not fit what is left of the hold is refused whole, and the messages keep the order
+  in which they came. Alternative not taken: a smaller hold that sends a message that does not fit
+  straight to the queue (it reached Lean before the held words and the taken word, so a long commit
+  came before its own erase, or its first code point after its second, from 16385 code points, 16384
+  with an erase, 16381 when the key also ended a composition), or that flushes the hold first (the
+  taken word, decided only when the input method is done, would then no longer follow its key word).
+  `tests/gui/native_view.sh` checks those lengths and the queue's limit through the view.
 - **Replacement ranges.** `insertText:replacementRange:` and `setMarkedText:selectedRange:
   replacementRange:` can name text that the new text replaces: macOS press-and-hold does (type `e`,
   hold it, choose `é`: the `é` replaces the `e`), and so does a reconversion (committed text marked

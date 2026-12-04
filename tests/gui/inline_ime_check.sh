@@ -47,6 +47,9 @@
 #      Revert File gives back `abc` (the caret's line changes), then `é` chosen over the held range: `abcé`,
 #      the `c` kept. It needs Lean's empty text and lower count at once, without a rectangle (IdeilGui.Loop,
 #      Ideil.UI.Composition.push?): without them the view keeps `abce` and erases the `c`.
+#  14. 🟢 (U+1F7E2) committed over a typed `a` (the range of the code unit before the caret): the line has 🟢 in
+#      the `a`'s place. It needs the view to keep the code points U+1F700-U+1F7FF and to send the erase and
+#      the text as one message (c/ideil_native_text.c): an erase without its text deletes the `a` alone.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -144,6 +147,10 @@ expect cursor = 3:14
 expect 8000 line ~ exact hepé
 key Down
 expect line ~ exact hqeé
+key End
+expect cursor = 4:15
+expect 8000 line ~ exact hqeéa
+expect 8000 line ~ exact hqeé🟢
 key C-s
 wait 300
 quit
@@ -178,7 +185,9 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_ok 'cursor = 3:12'; sleep 0.3; add 'hold e'; after_count 'probe imerect' 3; sleep 0.3; tap_below
   after_ok 'cursor = 4:13'; sleep 1.2; add 'chosen é'
   after_count 'expect ok: cursor = 4:13' 2; sleep 0.3; add 'hold e'
-  after_ok 'cursor = 3:14'; sleep 1.2; add 'chosen é' ) &
+  after_ok 'cursor = 3:14'; sleep 1.2; add 'chosen é'
+  after_ok 'cursor = 4:15'; sleep 0.3; add 'keych 0 61'; after_ok 'line ~ exact hqeéa'; sleep 1.2
+  add 'replace 1 🟢' ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -193,7 +202,7 @@ l, v, c = (list(map(int, a.split())) if a and a != "none" else None for a in sys
 ok = l and v and c and all(abs(a - b) <= 1 for a, b in zip(l, v)) and l[1] == c[1] and abs(l[0] + l[2] - c[0]) <= 1 and l[2] > 1
 print("ok" if ok else "bad")' "$lean" "$view" "$cur")"
 # the view answered the input method with the character before the caret: the `e` (step 8), the `b` that
-# is real text after the dropped `e` (11a), the `e` of the usual press-and-hold (11c); the saved file has
+# is real text after the dropped `e` (11a), the `e` of the usual press-and-hold (11c), the `a` (14); the saved file has
 # the commits
 knew="$(sed -n "s/^inject ime 5 replaced '\(.*\)'$/\1/p" "$log" | tr -d '\n')"
 saved="$(python3 -I -c '
@@ -237,12 +246,13 @@ grep -a '^inject ime\|^probe ' "$log2" 2>/dev/null | sed 's/^/  /'
 rects="$(sed -n 's/^probe imerect	//p' "$log2" | tr '\n' ',')"
 moved="$(sed -n 's/^probe line	//p' "$log2" | tail -1)"
 if [ "$st2" = 0 ] && [ "$rects" = none,none, ] && [ "$moved" = abcé ]; then moved_ok=ok; else moved_ok=bad; fi
-if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebe ] && [ "$saved" = ok ] && [ "$moved_ok" = ok ]; then
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebea ] && [ "$saved" = ok ] && [ "$moved_ok" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
     "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders,"\
     "a held range after a click and after a key, and after a revert with the caret out of the view;"\
+    "🟢 over a typed letter;"\
     "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5; echo "$out2" | tail -5
-  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebe);"\
+  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebea);"\
     "file: $saved; after the revert out of the view: exit $st2, rectangles '$rects' (want none,none,),"\
     "line '$moved' (want abcé))"; exit 1; fi

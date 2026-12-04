@@ -131,3 +131,11 @@ reference: when unsure, try the same keys in VS Code and compare.
    to another line), a space of the indent or another letter gone, or the chosen letter beside the
    `e` (`eé`). If an IDEiL completion list was open when you pressed Return, say whether it took the
    Return.
+19. **Symbols from the Character Viewer, and a replacement by one.** Switch to ABC or U.S. On a new
+   line, type `x`, then open Edit > Emoji & Symbols (Control-Command-Space), search for `green
+   circle` and click 🟢; then search for `heavy equals` and click 🟰. Pass: the line is `x🟢🟰`. Then
+   type `A`, select it (Shift-Left Arrow) and click 🟢 in the viewer again. Pass: the line is
+   `x🟢🟰🟢`: the `A` is gone and 🟢 is in its place. If an input source you use offers such a symbol
+   as a candidate (some Japanese and Chinese sources offer emoji), convert a word to it. Pass: the
+   symbol goes in and the text before the word stays. A fail in any: a symbol that does not appear,
+   or a character before it that is gone with nothing in its place.
