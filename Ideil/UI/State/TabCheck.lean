@@ -41,6 +41,8 @@ either. Its engine is the engine that the bridge reads on each poll.
 * `seen` (a dim dot, never a tick): a tab that is not followed now. Its engine finished its text
   without errors or warnings when the tab was last followed. It claims nothing of the present: IDEiL
   checks such a tab again when it is shown.
+* `uncovered why` (the same dim dot): the engine finished the text without errors or warnings, but
+  IDEiL cannot watch every input of that check (`why`), so nothing confirms that it is current.
 
 `State.tabCheck?` derives the state of each tab, each time it is drawn, from what the engines say
 now. It uses the row of the board for the path and identity of the tab (`State.verdictOf`). The row
@@ -130,6 +132,11 @@ inductive TabCheck where
   errors or warnings when the tab was last the followed tab. Nothing confirms it now. It is not a
   positive state, never a tick and never the success color, whatever a second checker said then. -/
   | seen
+  /-- Its engine finished this text without errors or warnings, but IDEiL cannot watch every input
+  of that check (`EngineRun.uncovered`, `why`): nothing confirms that it is current. It has the
+  neutral mark of `seen`. It is not a positive state, never a tick and never the success color,
+  whatever a second checker said. -/
+  | uncovered (why : String)
 deriving Repr, BEq, Inhabited
 
 namespace TabCheck
@@ -153,7 +160,8 @@ def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 * `–`: no errors or warnings reported, and no acceptance by con-leche (a dash: not a tick);
 * `✓✓`: re-checked and accepted by con-leche (the only tick, and only on the followed tab);
 * `K∅`: con-leche accepted what it judged, and the file holds items that it does not judge;
-* `·`: a tab that is not in front, and had no errors or warnings when it last was;
+* `·`: a tab that is not in front, and had no errors or warnings when it last was; also a tab
+  whose check had no errors or warnings, of which IDEiL cannot watch every input;
 * `RO`: read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
@@ -172,6 +180,7 @@ def mark : TabCheck → String
   | .unconfirmed _ => "?"
   | .noProject _ => "L?"
   | .seen => "·"
+  | .uncovered _ => "·"
 
 /-- True if the state reports problems (errors, warnings or the rejection of the re-check). The
 label takes its color. -/
@@ -190,6 +199,12 @@ front (`TabCheck.seen`). -/
 def seenText : String :=
   "No errors or warnings when this tab was last in front. A tab that is not in front is not \
     confirmed: it is checked again when it is shown"
+
+/-- What a tab says whose check had no errors or warnings, of which IDEiL cannot watch every input
+(`TabCheck.uncovered`, `why`). -/
+def uncoveredText (why : String) : String :=
+  s!"No errors or warnings; not confirmed as current: {why}. IDEiL cannot watch every input of \
+    this check"
 
 /-- The items `items` as the words of a mark list them: the first three, then how many more. -/
 def itemsText (items : Array UnjudgedItem) : String :=
@@ -235,6 +250,7 @@ def describe : TabCheck → String
   | .noProject why =>
     s!"Not checked with the project's settings: {why} (Lean: Restart Engine asks Lake again)"
   | .seen => seenText
+  | .uncovered why => uncoveredText why
 
 /-- The style of the terminal for the check mark of a tab (`TabCheck.mark`):
 
@@ -248,7 +264,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .warnings _ | .restricted | .noVerdict _ => some { fg := (th.diag .warning).fg }
   | .passed _ => some th.success
   | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _
-  | .noProject _ | .seen | .partlyJudged .. => none
+  | .noProject _ | .seen | .uncovered _ | .partlyJudged .. => none
 
 end TabCheck
 
@@ -435,6 +451,14 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     match checkOf d.diagnostics (kernelOf gen d.doc.dirty v.check d.declStatus) with
     | some c => return (if c.isProblem then c else .seen)
     | none => return .seen
+  | .uncovered why =>
+    -- a finished check of which not every input is watched: the problems it found are shown;
+    -- anything else is the neutral state, with the reason
+    if d.progressLine.isSome then return .checking line?
+    if eg != gen then return (if active then .checking none else .outdated)
+    match checkOf d.diagnostics (kernelOf gen d.doc.dirty v.check d.declStatus) with
+    | some c => return (if c.isProblem then c else .uncovered why)
+    | none => return .uncovered why
   | .ready =>
     -- the engine's half of the rule of the tick (`EditorDoc.checked`); `kernelOf` has the
     -- re-check's half (`DocVerdict.checkAccepts`)
@@ -453,7 +477,7 @@ def uncheckedOpen (s : State) : Nat :=
     else match (s.verdictOf d).engine with
       | some (.ready, g) => if g == d.editGen && d.progressLine.isNone then n else n + 1
       -- (finished when its tab was last in front: not counted as never checked)
-      | some (.seen, g) => if g == d.editGen then n else n + 1
+      | some (.seen, g) | some (.uncovered _, g) => if g == d.editGen then n else n + 1
       | _ => n + 1
 
 /-- What the Problems tab says when it has no row. It says that none were found. When some open Lean

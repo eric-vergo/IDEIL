@@ -208,6 +208,9 @@ structure Sim where
   holdInputs : Bool := false
   /-- How many questions about its inputs it was asked. -/
   asked : Nat := 0
+  /-- It cannot list every input of its check (why): its answer about its inputs is `incomplete`
+  while what it lists is as it was. -/
+  uncovered : Option String := none
   /-- The tabs (`EditorDoc.uid`) the oracle saw without a positive mark at rest while it gave no
   answer (`silent`, `holdInputs`): none may come back on them before it answers again. -/
   seenOff : Array Nat := #[]
@@ -354,7 +357,10 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
       let now ← w.inputs.get
       let s ← sim.get
       if s.incarnation != me || !s.alive || s.finished.isNone then return .untracked
-      return if s.loaded == now then .unchanged 1 else .changed "Dep"
+      if s.loaded != now then return .changed "Dep"
+      return match s.uncovered with
+        | some why => .incomplete why
+        | none => .unchanged 1
     let s ← sim.modifyGet fun s => (s, if s.incarnation != me then s else
       { s with asked := s.asked + 1 })
     if s.incarnation != me then return ← answer
@@ -535,6 +541,11 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   -- the setup is the file's own: a check made without the project's settings is no verdict
   if lvl == .settled && sim.noSetup then
     return fail "its engine ran without the project's settings (Lake gave no answer for the file)"
+  -- and every input of the check is watched: a check whose inputs its engine could not all list
+  -- is not current by any answer about them
+  if lvl == .settled then
+    if let some why := sim.uncovered then
+      return fail s!"its engine could not list every input of its check ({why})"
   if strong then
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
@@ -2607,6 +2618,39 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
       sh ← run.step sh
     return (sh.st.tabCheck? i, ← run.bad.get)
 
+/-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
+def uncoveredWhy : String := "no build product of Dep on the search path"
+
+/-- A stand-in that finishes its check and finds every input it lists as it was, but cannot list
+every one (its answer `incomplete`). `A.lean` is shown with the double tick (1); its stand-in then
+answers so, and the bridge comes to rest after two more rounds of questions (2); then it answers in
+full again (3). The tab's state at each of the three moments, and the oracle's violations (it holds
+every state at rest to no positive mark while the stand-in answers so). -/
+def uncoveredRun : IO (Array (Option TabCheck) × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    let m1 := sh.st.tabCheck? 0
+    simA.modify ({ · with uncovered := some uncoveredWhy })
+    let r0 ← run.br.sh.inputsRounds.get
+    let (sh, _, _) ← run.watch sh "an engine that cannot list every input" 0 fun sh => do
+      return (← run.br.sh.inputsRounds.get) ≥ r0 + 2 && (← run.calm sh)
+    let sh ← run.settle sh "an engine that cannot list every input"
+    let m2 := sh.st.tabCheck? 0
+    simA.modify ({ · with uncovered := none })
+    let sh ← run.tillTick sh "it lists every input again"
+    return (#[m1, m2, sh.st.tabCheck? 0], ← run.bad.get)
+
+/-- The checks of `uncoveredRun`: a check whose inputs the engine cannot all list has no positive
+mark, on the tab or beside its declaration, until the engine lists every one again. -/
+def uncovered (check : Check) : IO Unit := do
+  let (ms, bad) ← uncoveredRun
+  check "verdict oracle: the shown tab of an engine that cannot list every input of its check \
+      leaves the double tick and keeps no positive mark at rest"
+    ((ms[0]?.join matches some (TabCheck.passed _)) && !positive (ms[1]?.join) && bad.isEmpty)
+    s!"{repr ms} {bad.toList.take 2}"
+  check "verdict oracle: the double tick comes back once the engine lists every input again"
+    (ms[2]?.join matches some (TabCheck.passed _)) s!"{repr ms}"
+
 /-- The checks of `silentTextRun`: a statement is of the lines the engine was handed, so a tab
 whose lines are others has no positive mark, whatever its version tag says. -/
 def silentText (check : Check) : IO Unit := do
@@ -2628,6 +2672,7 @@ def run (check : Check) : IO Unit := do
   forcedRestart check
   heldVisit check
   noSettings check
+  uncovered check
   noEngineItem check
   hiddenOp check
   reloadedSame check

@@ -48,6 +48,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.TabCheck.seenText}
 
+{apiDecl Ideil.UI.TabCheck.uncoveredText}
+
 {apiDecl Ideil.UI.TabCheck.itemsText}
 
 {apiDecl Ideil.UI.TabCheck.partlyJudgedText}

@@ -157,7 +157,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   let s := match verdict with | some l => s.withMessage l | none => s
   -- "Restarting engine" goes once the engine states the file checked
   let finishedRun := match u.engineRun with
-    | some .ready | some (.noProject _) => true
+    | some .ready | some (.noProject _) | some (.uncovered _) => true
     | _ => false
   let s := if s.message == "Restarting engine" && finishedRun then s.clearMessage else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
@@ -170,7 +170,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     | none => s
   -- an engine has reported on the active tab (`EditorDoc.heard`)
   let hears := forActive && (match u.engineRun with
-    | some .ready | some .busy | some .stopped | some (.noProject _) => true
+    | some .ready | some .busy | some .stopped | some (.noProject _) | some (.uncovered _) => true
     | _ => false)
   let s := if hears && !s.cur.heard then s.modifyDoc fun d => { d with heard := true } else s
   let s := if forActive then

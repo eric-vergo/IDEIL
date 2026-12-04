@@ -319,7 +319,8 @@ def supervisedFallbackMessage (e : String) : String :=
     {embeddedDiffers}"
 
 /-- The settings of the project of `path` that an engine reads one time, when it is created, as one
-number. They are these:
+number, and why the scan of them is not complete when it is not (`Project.SettingsScan.gap?`). They
+are these:
 
 * the Lake workspace root of the package of the file (none for a loose file);
 * each file of the settings of the workspace (`Project.settingsScan`). These are the
@@ -335,11 +336,12 @@ about one in 2⁶⁴. Nobody is defended against a person who makes such a pair 
 The bridge takes the number before an engine is created. It compares it with the present value on
 each round of questions about the inputs. A statement of an engine created for other settings is not
 a verdict of the project as it is. The value is `0` for a loose file. -/
-def settingsToken (path : System.FilePath) : IO UInt64 := do
+def settingsReading (path : System.FilePath) : IO (UInt64 × Option String) := do
   let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
-  let some ws := ws? | return 0
+  let some ws := ws? | return (0, none)
+  let scan ← Project.settingsScan ws.root
   let mut h : UInt64 := mixHash 7 (hash ws.root.toString)
-  for f in ← Project.settingsScan ws.root do
+  for f in scan.files do
     h := mixHash h (hash f.path.toString)
     -- (the text, not the file's time alone: a rewrite that keeps size and time is another text)
     h := mixHash h f.text
@@ -348,7 +350,12 @@ def settingsToken (path : System.FilePath) : IO UInt64 := do
       | some (sec, nsec, size) => mixHash (hash sec) (mixHash (hash nsec) (hash size))
       | none => 1)
   -- never the loose file's number
-  return if h == 0 then 1 else h
+  return (if h == 0 then 1 else h, scan.gap?)
+
+/-- The number of `settingsReading`: what the settings of the project of `path` are, as one
+number (`0` for a loose file). -/
+def settingsToken (path : System.FilePath) : IO UInt64 :=
+  return (← settingsReading path).1
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

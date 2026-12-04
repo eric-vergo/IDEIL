@@ -71,7 +71,8 @@ def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-- The engine reports. -/
 def engines : List EngineRun :=
-  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p", .seen]
+  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p", .seen,
+    .uncovered "c"]
 
 /-- Whether `s` is the positive state of an independent acceptance. -/
 def isPassed : Option TabCheck → Bool
@@ -127,6 +128,12 @@ def expected (eng : EngineRun) (c : CheckRun) (ds : Array Diag)
     if errs > 0 then s!"errors {errs} {warns}"
     else if rejected then "kernelRejected"
     else if warns > 0 then s!"warnings {warns}" else "seen"
+  -- finished, but not every input of the check is watched: its problems, else the neutral state
+  -- with the reason, whatever a second checker said
+  | .uncovered _ =>
+    if errs > 0 then s!"errors {errs} {warns}"
+    else if rejected then "kernelRejected"
+    else if warns > 0 then s!"warnings {warns}" else "uncovered"
   | .ready =>
     if errs > 0 then s!"errors {errs} {warns}"
     else if rejected then "kernelRejected"
@@ -169,6 +176,7 @@ def tagOf : Option TabCheck → String
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
   | some .seen => "seen"
+  | some (.uncovered _) => "uncovered"
 
 /-- Every combination of the table: engine, re-check, diagnostics, declarations, with the state
 computed and the expected tag. -/
@@ -207,7 +215,7 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 1188) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 1320) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
   let independent (c : CheckRun) : Bool := match c with | .accepted => true | _ => false
   let badPassed := table.filter fun (_, c, ds, d, a, _) =>
@@ -283,6 +291,16 @@ def others (check : Check) : IO Unit := do
       (List.range split.inactiveLook.docs.size).all fun i =>
         !(split.inactiveLook.tabCheck? i matches some (.passed _) | some (.elaborated _)))
     s!"{repr (split.tabCheck? 0)} {repr (split.inactiveLook.tabCheck? 0)}"
+  -- a finished check of which not every input is watched: the neutral dot, with the reason
+  let cov := (withVerdict base 0 (.uncovered "lakefile.toml is over 1 MiB") .accepted).tabCheck? 0
+  let covText := (cov.map TabCheck.describe).getD ""
+  check "tab states: the followed tab whose check IDEiL cannot watch every input of shows the \
+      neutral dot in the dim colour, never a tick, with a hover that says why"
+    (cov == some (.uncovered "lakefile.toml is over 1 MiB") &&
+      TabCheck.mark (.uncovered "x") == "·" &&
+      (TabCheck.style? base.theme (.uncovered "x")).isNone &&
+      has covText "not confirmed as current: lakefile.toml is over 1 MiB" &&
+      !has covText "accepted" && !has covText "re-checked") covText
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }
   check "tab states: another tab with a progress line is checking, without a line (the line is \
       the shown document's)"

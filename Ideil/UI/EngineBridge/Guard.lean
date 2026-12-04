@@ -104,6 +104,9 @@ structure Guard where
   /-- What the engine was created for, as one number (the settings of the project, `settingsToken`).
   It is compared with the present value on each round of questions about the inputs. -/
   private token : UInt64
+  /-- Why the scan of those settings was not complete, when it was not (`settingsReading`). A
+  change in what it did not read can go unseen, so no check of the engine is current. -/
+  private settingsGap? : Option String
   /-- The version counter of all the records of the bridge (`Shared.rev`). It moves with each change
   of this record, so that what was built from the records is known to be out of date. -/
   private rev : IO.Ref Nat
@@ -120,15 +123,17 @@ serial number. Then it calls `e`. For an engine that holds one document at a tim
 drops all statements. The arguments are these:
 
 * `token`: what the engine was created for (`tokenOf`);
+* `settingsGap?`: why the scan of the settings behind `token` was not complete (`settingsGapOf`);
 * `rev`: the version counter of the bridge;
 * `holding`: the document that `e` already has open, for an engine taken over with it.
 
 The bridge uses the returned engine and never `e`. -/
 def wrap (single : Bool) (rev : IO.Ref Nat) (token : UInt64) (e : Engine.Engine)
-    (holding : Option System.FilePath := none) : IO (Engine.Engine × IO.Ref Guard) := do
+    (holding : Option System.FilePath := none) (settingsGap? : Option String := none) :
+    IO (Engine.Engine × IO.Ref Guard) := do
   let current ← holding.mapM docIdentity
-  let g ← IO.mkRef ({ serial := 0, current, said := #[], gone := false, single, token, rev } :
-    Guard)
+  let g ← IO.mkRef ({ serial := 0, current, said := #[], gone := false, single, token,
+                      settingsGap?, rev } : Guard)
   let drop (x : Guard) (k? : Option String) : Array (String × Said) :=
     if x.single then #[] else x.said.filter (some ·.1 != k?)
   let eng : Engine.Engine := { e with
@@ -159,6 +164,10 @@ def serialOf (g : IO.Ref Guard) : IO Nat := return (← g.get).serial
 /-- What the engine was created for (`wrap`). -/
 def tokenOf (g : IO.Ref Guard) : IO UInt64 := return (← g.get).token
 
+/-- Why the scan of the settings that the engine was created for was not complete, when it was
+not. While it was not, no finished check of the engine is current (`EngineRun.uncovered`). -/
+def settingsGapOf (g : IO.Ref Guard) : IO (Option String) := return (← g.get).settingsGap?
+
 /-- Records `sd` as what the engine says of document `key` (its identity now, `docIdentity`). It is
 refused, and nothing changes, in these cases:
 
@@ -185,7 +194,7 @@ def qualify (g : IO.Ref Guard) (why : String) (key? : Option String := none) : I
     (x.rev, { x with said := x.said.map fun (k, sd) =>
       if (key?.any (· != k)) then (k, sd) else
       match sd.verdict.engine with
-      | some (.ready, n) | some (.busy, n) | some (.noProject _, n) =>
+      | some (.ready, n) | some (.busy, n) | some (.noProject _, n) | some (.uncovered _, n) =>
         (k, { sd with verdict := { sd.verdict with engine := some (.unconfirmed why, n) } })
       | _ => (k, sd) })
   rev.modify (· + 1)
@@ -194,12 +203,13 @@ def qualify (g : IO.Ref Guard) (why : String) (key? : Option String := none) : I
 def saidOf (g : IO.Ref Guard) (key : String) : IO (Option Said) :=
   return ((← g.get).said.find? (·.1 == key)).map (·.2)
 
-/-- True if a statement of the engine claims a finished check (`ready`, or finished without the
-settings of the project). This is what a question about its inputs can confirm or take back. -/
+/-- True if a statement of the engine claims a finished check (`ready`, finished without the
+settings of the project, or finished with inputs that are not all watched). This is what a question
+about its inputs can confirm or take back. -/
 def claims (g : IO.Ref Guard) : IO Bool :=
   return (← g.get).said.any fun (_, sd) =>
     match sd.verdict.engine with
-    | some (.ready, _) | some (.noProject _, _) => true
+    | some (.ready, _) | some (.noProject _, _) | some (.uncovered _, _) => true
     | _ => false
 
 /-- True if the engine is pointed at document `key`. -/

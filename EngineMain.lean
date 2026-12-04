@@ -21,6 +21,7 @@ Else it runs one query against a file through an `Ideil.Engine.Engine`, without 
 answer in a stable text form, which `tests/engine/run.sh` compares against expected output.
 
     ideil-engine [--engine E] [--timeout MS] [--verbose] --diags FILE
+    ideil-engine [--engine E] [--timeout MS] --inputs FILE
     ideil-engine [--engine E] [--timeout MS] --goals L:C FILE
     ideil-engine [--engine E] [--timeout MS] --hover L:C FILE
     ideil-engine [--engine E] [--timeout MS] --goals-structured L:C FILE [--width W] [--spans]
@@ -230,6 +231,9 @@ structure Args where
   timeoutMs : Nat := 60000
   /-- `--diags`: print the diagnostics. -/
   diags : Bool := false
+  /-- `--inputs`: print the engine's answer about the build products its check imported
+  (`Engine.inputs`, `inputsLine`). -/
+  inputs : Bool := false
   /-- `--goals L:C`: print the plain goals there. -/
   goals? : Option Pos := none
   /-- The file the query is about. -/
@@ -286,7 +290,7 @@ structure Args where
 /-- The usage text printed on a usage error: every mode of the module docstring's list. -/
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --hover L:C FILE | \
+   (--diags FILE | --inputs FILE | --goals L:C FILE | --hover L:C FILE | \
    --goals-structured L:C FILE [--width W] [--spans] | --def L:C FILE | --refs L:C FILE | \
    --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | \
    --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | \
@@ -346,6 +350,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | some ch => parseArgs { a with checker := ch } rest
     | none => .error s!"unknown checker '{c}'"
   | "--diags" :: f :: rest => parseArgs { a with diags := true, file? := some f } rest
+  | "--inputs" :: f :: rest => parseArgs { a with inputs := true, file? := some f } rest
   | "--goals" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with goals? := some pos, file? := some f } rest
@@ -685,6 +690,15 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
   eng.shutdown
   return if ok then 0 else 2
 
+/-- The line `--inputs` prints for the engine's answer `i` about the build products its finished
+check imported: `inputs: unchanged N` (`N` files, every one as it was), `inputs: changed M`,
+`inputs: incomplete WHY` or `inputs: untracked`. -/
+def inputsLine : InputsState → String
+  | .unchanged n => s!"inputs: unchanged {n}"
+  | .changed m => s!"inputs: changed {m}"
+  | .incomplete why => s!"inputs: incomplete {why}"
+  | .untracked => "inputs: untracked"
+
 /-- Runs the query `a` against `file` and prints the answer. The result is the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.exportOnly then return ← runKernel a file
@@ -754,6 +768,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     if a.diags then
       for d in ← eng.diagnostics do
         IO.println (fmtDiag d)
+    if a.inputs then IO.println (inputsLine (← eng.inputs))
     if let some pos := a.goals? then
       match ← eng.goalsAt pos with
       | none => IO.println "none"

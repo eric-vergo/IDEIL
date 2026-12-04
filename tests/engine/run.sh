@@ -552,13 +552,14 @@ fi  # lakeproj
 if lane lookup; then
 # A file named on the command line is elaborated with the options its project sets, as `lean` run by
 # Lake elaborates it, in a folder no trust record covers (the suite's scratch home has none: the engine
-# program reads no test hook). Two projects made here:
+# program reads no test hook). Three projects made here:
 #   slow   its lakefile keeps every Lake run busy for 1.2 s (a target that sleeps) and sets
 #          warn.sorry=false; Open.lean has a `sorry`. Lean under Lake reports nothing for it. An engine
 #          whose lookup was cut short elaborated it without the option and reported the warning.
 #   lost   autoImplicit=false; B.lean elaborates only with autoImplicit on. Built, the engine reports
 #          Lean's error. With its import A.lean edited and not rebuilt Lake gives no answer for B: the
 #          engine says so on standard error, exits 3, and --check gives no verdict.
+#   roots  (below) the inputs a check lists.
 lk="$(cd "$(mktemp -d /tmp/ideil-lookup.XXXXXX)" && pwd -P)"
 mkdir -p "$lk/slow/Slow" "$lk/lost/Lost"
 cp "$root/lean-toolchain" "$lk/slow/lean-toolchain"; cp "$root/lean-toolchain" "$lk/lost/lean-toolchain"
@@ -615,6 +616,29 @@ for e in embedded supervised; do
   "$bin" --engine "$e" --timeout 60000 --check "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 3 ] && [ ! -s "$o" ] && grep -q "^project: the project's settings" "$o.err"; then pass=$((pass+1))
   else fail=$((fail+1)); echo "FAIL lookup: an import edited and not rebuilt: --check gives no verdict, exit 3 [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+# roots   the project's own modules named under a toolchain library's name (`Lean.`) and under the
+#         name of a package Mathlib depends on (`LeanSearchClient.`): the engine's answer about the
+#         inputs of its check counts both (a module is the toolchain's by the folder its build
+#         product is in, not by its name); a loose file that imports only the toolchain's library
+#         has no inputs to list.
+mkdir -p "$lk/roots/Lean" "$lk/roots/LeanSearchClient" "$lk/loose"
+cp "$root/lean-toolchain" "$lk/roots/lean-toolchain"
+printf 'name = "roots"\ndefaultTargets = ["Roots"]\n[[lean_lib]]\nname = "Roots"\nroots = ["Lean.LocalProbe", "LeanSearchClient.LocalProbe", "Main"]\n' >"$lk/roots/lakefile.toml"
+printf 'def localProbeN : Nat := 1\n' >"$lk/roots/Lean/LocalProbe.lean"
+printf 'def searchProbeN : Nat := 1\n' >"$lk/roots/LeanSearchClient/LocalProbe.lean"
+printf 'import Lean.LocalProbe\nimport LeanSearchClient.LocalProbe\ntheorem probe : localProbeN = searchProbeN := rfl\n' >"$lk/roots/Main.lean"
+printf 'import Std.Data.HashMap\ntheorem loose : (1 : Nat) = 1 := rfl\n' >"$lk/loose/Loose.lean"
+(cd "$lk/roots" && "$lake" build >"$out/lookup-roots-build.log" 2>&1) || { echo "lookup: the roots project did not build"; cat "$out/lookup-roots-build.log"; }
+for e in embedded supervised; do
+  o="$out/lookup-roots.inputs.$e"
+  "$bin" --engine "$e" --timeout 60000 --inputs "$lk/roots/Main.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 2' "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: the project's modules under Lean. and LeanSearchClient. are inputs of the check [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-loose.inputs.$e"
+  "$bin" --engine "$e" --timeout 60000 --inputs "$lk/loose/Loose.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 0' "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: the toolchain's own library is not listed among the inputs [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
 done
 rm -rf "$lk"
 fi  # lookup

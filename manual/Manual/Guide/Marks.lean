@@ -222,6 +222,19 @@ tag := "marks-editor"
     changed, the tick comes back immediately, without a new check of the file.
   * That the file is checked now, or that a second checker accepted it. A hidden tab never shows a
     tick. IDEiL still shows the errors and warnings of a hidden tab as counts.
+* * `·` on the tab in front, `[not confirmed: …]` after the engine's name
+  * The engine finished the file without errors or warnings. But IDEiL cannot watch each input of
+    that check, so IDEiL cannot tell you that the check is current. The hover of the tab and the
+    engine item give the reason. These are the causes:
+    - The engine cannot find the built file of an import.
+    - A settings file of the project is larger than 1 MiB, or all of them are larger than 8 MiB.
+    - A settings file is a symbolic link.
+    - The project has more than 64 package folders.
+
+    The engine item is in the warning color. The check item shows `- (not confirmed)` where it
+    usually holds a tick. IDEiL shows errors and warnings, but no dash and no tick beside a
+    declaration.
+  * That the file is wrong. IDEiL does not know if a change made the check old.
 * * `⟳` on a tab
   * On the tab that you look at: Lean checks its file now. Or the check ended, and IDEiL still
     confirms what the check depends on (its imports, the answer of Lake). On all other tabs: the
@@ -417,16 +430,25 @@ These are the things that the marks above leave out. They do not change:
 * IDEiL identifies imports by their modification time and size, not by their contents. Thus IDEiL
   does not find a rebuilt import that keeps the two values. A file written during or after the load
   of the import counts as changed. IDEiL assumes that the library of the toolchain itself does not
-  change while IDEiL runs. This library is the files of Lean, not Mathlib. IDEiL does not watch it.
+  change while IDEiL runs. This library is the files in the `lib/lean` folder of the toolchain. It
+  does not include Mathlib or the packages of Mathlib. IDEiL does not watch it. The folder of a
+  file decides this, not the name of its module. Thus IDEiL watches a module of your project with a
+  name that starts with `Lean` or `Std`.
 * IDEiL identifies a file on disk by its modification time. IDEiL does not find a file replaced by
   a different file with the same time, to the nanosecond. Until the next look at the disk (about
   every two seconds), a tab still shows the mark from before. A file can change so that IDEiL can no
   longer read it (not UTF-8, too large). Its tab then keeps its text as unsaved changes, and the
   message line gives the reason.
-* The scan of the settings of a project follows at most 64 package folders. It reads at most 1 MiB
-  of a file and 8 MiB in total. It compares a 64-bit hash of the text of each file, with its time
-  and size. This hash is not cryptographic, so it gives no protection against a pair of texts made
-  to collide. The scan does not compare these files:
+* The scan of the settings of a project has these limits:
+  - It examines at most 64 package folders.
+  - It reads the text of a file only when the file is not larger than 1 MiB.
+  - It reads at most 8 MiB of text in total.
+  - It does not read a symbolic link.
+
+  When the scan gets to a limit, it records the reason. IDEiL then shows `·` and no tick for each
+  file of that project (see `·` above). For each file that it read, the scan compares a 64-bit hash
+  of the text with the time and the size. This hash is not cryptographic, so it gives no protection
+  against a pair of texts made to collide. The scan does not compare these files:
   - a file that a Lean lakefile imports
   - a toolchain that elan selects for a project without a `lean-toolchain`
   - a package that the lakefile names by a path that it calculates.
