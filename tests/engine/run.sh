@@ -621,7 +621,10 @@ done
 #         name of a package Mathlib depends on (`LeanSearchClient.`): the engine's answer about the
 #         inputs of its check counts both (a module is the toolchain's by the folder its build
 #         product is in, not by its name); a loose file that imports only the toolchain's library
-#         has no inputs to list.
+#         has no inputs to list. A header whose imports did not load (one names no module there
+#         is) lists what it looked for, the project's module under `Lean.` among it; a header
+#         that was not read (`import` with no module name) gives an answer that is not complete,
+#         with its reason, never `unchanged`.
 mkdir -p "$lk/roots/Lean" "$lk/roots/LeanSearchClient" "$lk/loose"
 cp "$root/lean-toolchain" "$lk/roots/lean-toolchain"
 printf 'name = "roots"\ndefaultTargets = ["Roots"]\n[[lean_lib]]\nname = "Roots"\nroots = ["Lean.LocalProbe", "LeanSearchClient.LocalProbe", "Main"]\n' >"$lk/roots/lakefile.toml"
@@ -629,6 +632,8 @@ printf 'def localProbeN : Nat := 1\n' >"$lk/roots/Lean/LocalProbe.lean"
 printf 'def searchProbeN : Nat := 1\n' >"$lk/roots/LeanSearchClient/LocalProbe.lean"
 printf 'import Lean.LocalProbe\nimport LeanSearchClient.LocalProbe\ntheorem probe : localProbeN = searchProbeN := rfl\n' >"$lk/roots/Main.lean"
 printf 'import Std.Data.HashMap\ntheorem loose : (1 : Nat) = 1 := rfl\n' >"$lk/loose/Loose.lean"
+printf 'import Lean.LocalProbe\nimport NoSuchPackage.Module\ntheorem lost : localProbeN = 1 := rfl\n' >"$lk/roots/Lost.lean"
+printf 'import\n\ntheorem unread : True := trivial\n' >"$lk/loose/Unread.lean"
 (cd "$lk/roots" && "$lake" build >"$out/lookup-roots-build.log" 2>&1) || { echo "lookup: the roots project did not build"; cat "$out/lookup-roots-build.log"; }
 for e in embedded supervised; do
   o="$out/lookup-roots.inputs.$e"
@@ -639,6 +644,14 @@ for e in embedded supervised; do
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/loose/Loose.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 0' "$o"; then pass=$((pass+1))
   else fail=$((fail+1)); echo "FAIL lookup: the toolchain's own library is not listed among the inputs [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-lost.inputs.$e"
+  "$bin" --engine "$e" --timeout 60000 --inputs "$lk/roots/Lost.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 1' "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a header whose imports did not load lists the project's module under Lean. it looked for [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-unread.inputs.$e"
+  "$bin" --engine "$e" --timeout 60000 --inputs "$lk/loose/Unread.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx "inputs: incomplete its engine did not read the file's header" "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a header that was not read gives an answer that is not complete [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
 done
 rm -rf "$lk"
 fi  # lookup

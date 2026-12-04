@@ -231,6 +231,14 @@ PLANTS = {
                             (EMBEDDED, "  for m in hps.cmdState.env.header.moduleNames do\n",
                              "  for m in hps.cmdState.env.header.moduleNames.filter (fun m =>\n"
                              "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains m.getRoot) do\n")]),
+    "toolchain-names-looked-for": ("a header whose imports did not load lists what it looked for "
+                                   "without a module whose name begins with a toolchain library's "
+                                   "name: the build of a project's own module of such a name goes "
+                                   "unseen", [
+                                       (EMBEDDED, "  for m in named do\n",
+                                        "  for m in named.filter (fun m =>\n"
+                                        "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains "
+                                        "m.getRoot) do\n")]),
     "settings-gap": ("the settings scan does not say what it left unread: a lakefile over the cap "
                      "of one file is compared by its time and size alone, with the double tick", [
                          (SETUP, "  return { files := out, gap? }", "  return { files := out }")]),
@@ -251,6 +259,7 @@ LANES = {
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
     "toolchain-names": LOOKUP_LANE,
+    "toolchain-names-looked-for": LOOKUP_LANE,
 }
 
 
@@ -345,7 +354,10 @@ def run_plant(scratch, name, lake, pty, env):
                            cwd=scratch, capture_output=True, text=True, env=e, timeout=3000)
         out.write(r.stdout + r.stderr)
         stub = len(re.findall(r"^FAIL", r.stdout + "\n" + r.stderr, re.M))
-        lanes = list(LANES.values()) if name == "none" else [LANES[name]] if name in LANES else []
+        # every suite once for `none` (several plants name the same one)
+        lanes = [] if name != "none" else [list(c) for c in dict.fromkeys(map(tuple, LANES.values()))]
+        if name in LANES:
+            lanes = [LANES[name]]
         for cmd in lanes:
             ln = subprocess.run(cmd, cwd=scratch, capture_output=True, text=True, env=env,
                                 timeout=3000)

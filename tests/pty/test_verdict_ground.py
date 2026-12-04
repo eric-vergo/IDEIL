@@ -726,6 +726,66 @@ class VerdictGroundTest(unittest.TestCase):
         """The embedded engine; the module under `LeanSearchClient`."""
         self.project_module_under_a_toolchain_root("embedded", "LeanSearchClient")
 
+    def module_private_part_rebuilt(self, engine):
+        """A `module` file `A.lean` whose public definition `f` keeps its body out of the exported
+        `.olean` (no `@[expose]`); `Main.lean`, a plain file, imports it and proves `f = 1` by
+        `rfl`, which reads the body from `A.olean.private`. `Main.lean` in front with the double
+        tick; `f` changed and `A` rebuilt outside the editor, then every build product of `A`
+        whose bytes did not change given back its old time, as a build that leaves an identical
+        output file alone does: only the private part and the compiled code differ, and the
+        exported `.olean` keeps its time and size. Within the bound of an import rebuilt outside
+        the tab leaves the double tick by itself and shows the error."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "modp"\ndefaultTargets = ["Modp"]\n[[lean_lib]]\n'
+                   'name = "Modp"\nroots = ["A", "Main"]\n')
+        self.write("A.lean", "module\n\npublic def f : Nat := 1\n")
+        main = self.write("Main.lean", "import A\n\ntheorem fb : f = 1 := rfl\n")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        lib = os.path.join(self.proj, ".lake", "build", "lib", "lean")
+        parts = sorted(n for n in os.listdir(lib) if n.startswith("A.") and not n.endswith(".hash")
+                       and not n.endswith(".trace") and not n.startswith("A.ilean"))
+        self.assertIn("A.olean.private", parts, "Lake wrote no private part for a `module` file")
+        before = {}
+        for n in parts:
+            with open(os.path.join(lib, n), "rb") as f:
+                before[n] = (f.read(), os.stat(os.path.join(lib, n)).st_mtime_ns)
+        app = self.start([main, other], env={"IDEIL_ENGINE": engine})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        self.write("A.lean", "module\n\npublic def f : Nat := 2\n")
+        self.assertEqual(self.build("A"), 0)
+        kept = []
+        for n, (data, mtime) in before.items():
+            path = os.path.join(lib, n)
+            with open(path, "rb") as f:
+                if f.read() == data:
+                    os.utime(path, ns=(mtime, mtime))
+                    kept.append(n)
+        self.assertIn("A.olean", kept, "the exported part changed with a private body: the case "
+                      "this test sets up does not arise")
+        self.assertNotIn("A.olean.private", kept, "the private part did not change")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, ["Main.lean"])[0] or ""
+            if re.match(r"⊗\d", mark):
+                break
+            if time.time() - t0 > 8.0:
+                self.assertNotEqual(mark, "✓✓", "the double tick stays on a private part rebuilt "
+                                    "outside the editor: " + app.row(0).rstrip())
+            time.sleep(0.05)
+        self.assertRegex(marks(app, ["Main.lean"])[0] or "", r"⊗\d",
+                         "the rebuilt private part's error never showed: " + app.row(0).rstrip())
+        sys.stderr.write("a rebuilt private part (%s kept) was noticed in %.2f s\n"
+                         % (", ".join(kept), time.time() - t0))
+
+    def test_module_private_part_rebuilt_supervised(self):
+        """The supervised engine."""
+        self.module_private_part_rebuilt("supervised")
+
+    def test_module_private_part_rebuilt_embedded(self):
+        """The embedded engine."""
+        self.module_private_part_rebuilt("embedded")
+
     def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
         """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check
         is asked for: its tab says that its engine does not answer. `Second.lean` is shown, edited and
