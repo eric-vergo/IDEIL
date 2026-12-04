@@ -51,6 +51,10 @@
 #      the `a`'s place. It catches the filter: a filter that takes U+1F7E2 for AppKit's function keys
 #      (U+F700-U+F7FF) drops the text and its erase, and the `a` stays. (Erase and text as one message is
 #      checked by tests/gui/native_view.sh, which can fill the queue.)
+#  15. text with a line break committed outside a key event, as dictation's "hello new line world" commits it
+#      (`commit hello<CR>world`: the inject file's lines end at LF, so the break is a CR): the line gets
+#      `hello`, and the next line `world` with the editor's indentation (Return's: 2 spaces on line 4). It
+#      catches the filter: a commit that leaves out its break gives `helloworld` on one line.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -152,6 +156,8 @@ key End
 expect cursor = 4:15
 expect 8000 line ~ exact hqeéa
 expect 8000 line ~ exact hqeé🟢
+expect 8000 line ~ world
+expect cursor = 5:8
 key C-s
 wait 300
 quit
@@ -188,7 +194,7 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_count 'expect ok: cursor = 4:13' 2; sleep 0.3; add 'hold e'
   after_ok 'cursor = 3:14'; sleep 1.2; add 'chosen é'
   after_ok 'cursor = 4:15'; sleep 0.3; add 'keych 0 61'; after_ok 'line ~ exact hqeéa'; sleep 1.2
-  add 'replace 1 🟢' ) &
+  add 'replace 1 🟢'; after_ok 'line ~ exact hqeé🟢'; sleep 0.3; add "$(printf 'commit hello\rworld')" ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -209,7 +215,10 @@ knew="$(sed -n "s/^inject ime 5 replaced '\(.*\)'$/\1/p" "$log" | tr -d '\n')"
 saved="$(python3 -I -c '
 import sys
 t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
-print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") else "bad: " + t[:4] + "..." + t[5000:5016])' \
+ls = open(sys.argv[1], encoding="utf-8").read().split("\n")
+broke = ls[3].endswith("🟢hello") and ls[4] == "  world"
+print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") and broke else
+  "bad: " + t[:4] + "..." + t[5000:5016] + " | " + repr(ls[3:5]))' \
   "$tmp/work/ok.lean" 2>&1)"
 # 13: the reviewer's order of the calls on a long file, in a second run of the app
 mkdir -p "$tmp/long/work" "$tmp/long/src"; inj2="$tmp/long/work/inject.txt"; : >"$inj2"
@@ -251,7 +260,7 @@ if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebea ] && [ "$saved" = ok
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
     "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders,"\
     "a held range after a click and after a key, and after a revert with the caret out of the view;"\
-    "🟢 over a typed letter;"\
+    "🟢 over a typed letter; a committed line break as the editor's Return;"\
     "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5; echo "$out2" | tail -5
   echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebea);"\
