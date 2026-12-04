@@ -566,6 +566,22 @@ def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
   let (w, _) ← drive ["before abe", s!"taken 1 {p} 70000", "key 18 0 0 1"]
   ck "taken key: a commit longer than the queue is refused whole, the key still withdrawn"
     (same w #[49, Compose.takenWord]) s!"{w.size} words, first {w.toList.take 3}"
+  -- a composition's end needs only its own 3 words: the end of a composition that left exactly
+  -- 3 words free fills the queue, outside a key and inside the hold of a key (Escape, which ends
+  -- the composition while the input method has the key)
+  settle
+  let (w, _) ← drive ["before", "commit -1 0 b 65529", "mark 0 0 x", "commit -1 0"]
+  ck "composition's end: the end goes into the last 3 words of the queue"
+    (w.size == 65536 && w.toList.drop 65529 == [0x80000001, 0x78, 0, 0, 0x80000000, 0, 0] &&
+      (Compose.decode w).back? == some (.compose {}))
+    s!"{w.size} words, last {w.toList.drop 65529}"
+  settle
+  let (w, _) ← drive ["before", "commit -1 0 b 65527", "mark 0 0 x", "key 53 0 0 \x1b"]
+  ck "composition's end: Escape's end goes into the last 3 words through the hold"
+    (w.size == 65536 &&
+      w.toList.drop 65527 == [0x80000001, 0x78, 0, 0, 256, Compose.takenWord, 0x80000000, 0, 0] &&
+      (Compose.decode w).back? == some (.compose {}))
+    s!"{w.size} words, last {w.toList.drop 65527}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
