@@ -271,4 +271,76 @@ def State.touch (s : State) (picture : Bool) (key : String) : State :=
   if picture then { s with pictures := s.pictures.touch key }
   else { s with masks := s.masks.touch key }
 
+/-- `s` with a use of each mask (`false`) and picture (`true`) of `uses` noted, in their order
+(`State.touch`). The view does not change. -/
+def State.touchAll (s : State) (uses : Array (Bool × String)) : State :=
+  uses.foldl (fun s (p, k) => s.touch p k) s
+
+/-! ### The operations as data
+
+Every change of the caches of the window is a value of `Op` or `OpGet`, carried out by `run` or
+`runGet`. The fields of their constructors are plain data: no state and no function, so an
+operation cannot carry an older state back into the caches. -/
+
+/-- A change of the caches that gives no value: one constructor per operation of `State` that
+returns only the new state, with that operation's arguments other than the state. -/
+inductive Op where
+  /-- `State.metricsPut`: the text metrics of the pairs `ks`, as CoreText gave them in `out`. -/
+  | metricsPut (ks : Array (Nat × Nat)) (out : ByteArray)
+  /-- `State.setMono`: the editor font's numbers. -/
+  | setMono (mono : Mono)
+  /-- `State.setIcons`: whether the Codicons font is loaded. -/
+  | setIcons (ok : Bool)
+  /-- `State.maskNoBytes`: the mask `key` held without bytes. -/
+  | maskNoBytes (key : String)
+  /-- `State.touch`: a use of the mask (`picture` false) or picture `key`. -/
+  | touch (picture : Bool) (key : String)
+  /-- `State.touchAll`: the uses `uses`, in their order. -/
+  | touchAll (uses : Array (Bool × String))
+
+/-- A change of the caches that gives a value of type `α` beside the new state: one constructor
+per operation of `State` that returns a value, with that operation's arguments other than the
+state. -/
+inductive OpGet : Type → Type where
+  /-- `State.glyphs`: the glyphs `rs` placed, as the native rasterizer gave them in `out`; the
+  commands. -/
+  | glyphs (rs : Array Req) (out : ByteArray) : OpGet Cmds
+  /-- `State.clearAtlas`: the atlas emptied; the commands. -/
+  | clearAtlas : OpGet Cmds
+  /-- `State.freeDropped`: the textures that the stores dropped freed; `cmds` with their
+  commands. -/
+  | freeDropped (cmds : Cmds) : OpGet Cmds
+  /-- `State.picturePut`: the picture `img` put under `key`, sampled by `filter`; the
+  commands. -/
+  | picturePut (key : String) (img : ByteArray) (filter : UInt32) : OpGet Cmds
+  /-- `State.maskPut`: the pixels `px` (`w × h`) put as the mask `key`; the commands and the
+  texture id. -/
+  | maskPut (key : String) (px : ByteArray) (w h : Nat) : OpGet (Cmds × UInt32)
+  /-- `State.maskHas`: whether the mask store holds `key`, the use noted. -/
+  | maskHas (key : String) : OpGet Bool
+  /-- `State.pictureHas`: whether the picture store holds `key`, the use noted. -/
+  | pictureHas (key : String) : OpGet Bool
+
+/-- `s` changed by the operation `op` (the operation of `State` that `op` names, with its
+arguments). The reference of the caches of the window (`IdeilGui.Caches`) is written only with
+`ST.Ref.modify` and `run op`, or with `ST.Ref.modifyGet` and `runGet op`. -/
+def run : Op → State → State
+  | .metricsPut ks out, s => s.metricsPut ks out
+  | .setMono mono, s => s.setMono mono
+  | .setIcons ok, s => s.setIcons ok
+  | .maskNoBytes key, s => s.maskNoBytes key
+  | .touch picture key, s => s.touch picture key
+  | .touchAll uses, s => s.touchAll uses
+
+/-- The value that the operation `op` gives, and `s` changed by it (the operation of `State` that
+`op` names, with its arguments), in the order of `ST.Ref.modifyGet`. -/
+def runGet {α : Type} : OpGet α → State → α × State
+  | .glyphs rs out, s => let (s, cmds) := s.glyphs rs out; (cmds, s)
+  | .clearAtlas, s => let (s, cmds) := s.clearAtlas; (cmds, s)
+  | .freeDropped cmds, s => let (s, cmds) := s.freeDropped cmds; (cmds, s)
+  | .picturePut key img filter, s => let (s, cmds) := s.picturePut key img filter; (cmds, s)
+  | .maskPut key px w h, s => let (s, cmds, id) := s.maskPut key px w h; ((cmds, id), s)
+  | .maskHas key, s => s.maskHas key
+  | .pictureHas key, s => s.pictureHas key
+
 end IdeilGui.CacheState

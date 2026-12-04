@@ -149,6 +149,23 @@ theorem maskHas_view (s : State) (key : String) : (s.maskHas key).2.view = s.vie
 theorem pictureHas_view (s : State) (key : String) : (s.pictureHas key).2.view = s.view := by
   rfl
 
+/-- For every state `s` and uses `uses`, `(s.touchAll uses).view = s.view`. -/
+theorem touchAll_view (s : State) (uses : Array (Bool × String)) :
+    (s.touchAll uses).view = s.view := by
+  sorry
+
+/-- For every operation `op` and state `s`, `(run op s).view = s.view` or
+`s.view.gen < (run op s).view.gen`. -/
+theorem run_view (op : Op) (s : State) :
+    (run op s).view = s.view ∨ s.view.gen < (run op s).view.gen := by
+  sorry
+
+/-- For every type `α`, operation `op : OpGet α` and state `s`, `(runGet op s).2.view = s.view`
+or `s.view.gen < (runGet op s).2.view.gen`. -/
+theorem runGet_view {α : Type} (op : OpGet α) (s : State) :
+    (runGet op s).2.view = s.view ∨ s.view.gen < (runGet op s).2.view.gen := by
+  sorry
+
 /-- For every store of the frame `st` and views `v`, `w` with `Valid st v`, if `w = v` or
 `v.gen < w.gen` then `Valid st w`. -/
 theorem valid_of_change (st : Lower.Store) (v w : View) (h : Lower.Valid st v)
@@ -156,6 +173,18 @@ theorem valid_of_change (st : Lower.Store) (v w : View) (h : Lower.Valid st v)
   rcases hw with rfl | hw
   · exact h
   · exact Lower.valid_of_gen_lt st v w h hw
+
+/-- For every store of the frame `st`, state `s` and operation `op` with `Valid st s.view`,
+`Valid st (run op s).view`. -/
+theorem valid_of_run (st : Lower.Store) (s : State) (op : Op) (h : Lower.Valid st s.view) :
+    Lower.Valid st (run op s).view :=
+  valid_of_change st _ _ h (run_view op s)
+
+/-- For every store of the frame `st`, state `s` and operation `op : OpGet α` with
+`Valid st s.view`, `Valid st (runGet op s).2.view`. -/
+theorem valid_of_runGet {α : Type} (st : Lower.Store) (s : State) (op : OpGet α)
+    (h : Lower.Valid st s.view) : Lower.Valid st (runGet op s).2.view :=
+  valid_of_change st _ _ h (runGet_view op s)
 
 /-- The hypotheses of `valid_of_change` can be met: a store after one frame for the empty caches'
 view stays valid when the Codicons font is marked loaded. -/
