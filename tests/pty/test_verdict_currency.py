@@ -205,6 +205,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         pad = ("#" + "x" * 99 + "\n") * 11000
 
         def lakefile(value):
+            """The padded lakefile with `autoImplicit` set to `value` (both values of one length)."""
             return ('name = "p"\ndefaultTargets = ["Main"]\n[[lean_lib]]\nname = "Main"\n'
                     'leanOptions = { autoImplicit = %s }\n' % value) + pad
         path = self.write("lakefile.toml", lakefile("true "))
