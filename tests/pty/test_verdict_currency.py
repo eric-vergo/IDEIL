@@ -8,6 +8,9 @@ must be a statement of a running engine about the text the tab holds and the bui
 * **A changed import.** `B.lean` imports `A.lean` and is shown as re-checked (`✓✓`). `A.lean` is changed
   on disk so that B's theorem is false, and rebuilt with the toolchain's own `lake`, outside the editor.
   The tab must stop saying checked and then show B's errors, without any action in the editor.
+* **Settings IDEiL does not read in full.** A lakefile over the 1 MiB IDEiL reads of one settings file:
+  the status bar says why the check is not confirmed and the tab shows the neutral dot, never the
+  double tick, also after the lakefile is rewritten with its size and time kept.
 * **A worker that dies.** A file whose `#eval` ends the worker's process (with a child that keeps the
   worker's output open for a while, so the exit is reported late), followed by a theorem that is never
   reached. The tab must never show a positive mark, and the automatic restart must stop after one try
@@ -189,6 +192,50 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotRegex(app.row(0), r"B\.lean ✓")
         # no tick is left on the theorem's line
         self.assertNotRegex(app.text(), r"✓+ +2  theorem t")
+
+    def test_settings_not_read_in_full_give_no_double_tick(self):
+        """A lakefile larger than IDEiL reads of one settings file (1 MiB; padded with comments)
+        sets `autoImplicit`, which the file needs. IDEiL cannot compare its text, so a rewrite that
+        keeps its size and time would go unseen: the status bar says why the check is not
+        confirmed, its check item shows no tick, and with the bar hidden the tab shows the neutral
+        dot, never the double tick. The lakefile is then rewritten to turn the option off with its
+        size and modification time kept: still no double tick on the tab or beside the theorem."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        self.write("lean-toolchain", TOOLCHAIN)
+        pad = ("#" + "x" * 99 + "\n") * 11000
+
+        def lakefile(value):
+            return ('name = "p"\ndefaultTargets = ["Main"]\n[[lean_lib]]\nname = "Main"\n'
+                    'leanOptions = { autoImplicit = %s }\n' % value) + pad
+        path = self.write("lakefile.toml", lakefile("true "))
+        self.assertGreater(os.path.getsize(path), 1024 * 1024)
+        main = self.write("Main.lean", "theorem probeAuto : x = x := rfl\n")
+        other = self.write("Other.lean", "theorem other : 1 = 1 := rfl\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        app = self.open([main, other])
+        app.wait_for(r"supervised idle \[not confirmed: lakefile\.toml", timeout=120)
+        app.wait_for(r"check: (con-leche|-)", timeout=60)
+        time.sleep(3.0)
+        app.pump()
+        bar = [line for line in app.text().splitlines() if "check:" in line]
+        self.assertTrue(bar and "✓" not in bar[-1], "the check item shows a tick: %r" % bar)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"Main\.lean %s " % re.escape(SEEN), timeout=20)
+        for mark in watch_marks(app, "Main.lean", 3.0):
+            self.assertEqual(mark, SEEN, "the tab of a file whose settings are not all read")
+        st = os.stat(path)
+        self.write("lakefile.toml", lakefile("false"))
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual((os.stat(path).st_size, os.stat(path).st_mtime_ns),
+                         (st.st_size, st.st_mtime_ns))
+        end = time.time() + 8
+        while time.time() < end:
+            app.pump()
+            self.assertNotRegex(app.row(0), r"Main\.lean ✓", "a tick under settings not read in full")
+            self.assertNotRegex(app.text(), r"✓+ +1  theorem probeAuto",
+                                "the theorem shows a tick under settings not read in full")
+            time.sleep(0.05)
 
     def test_no_tick_while_the_recheck_of_a_new_run_is_in_flight(self):
         """An import rebuilt outside the editor, the file still true, the re-check's answer held: the
