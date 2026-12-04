@@ -545,81 +545,249 @@ def guarded : Array Guarded :=
         (`IdeilGui.CacheState.instInhabitedState.default,
           "the value of that instance, a starting state"),
         (`IdeilGui.CacheState.instEmptyCollectionState,
-          "the empty caches, a starting state: no state comes before it"),
-        (`IdeilGui.CacheState.State._sizeOf_inst,
-          "the size Lean derives for each structure: it gives a number, not a state")] }]
+          "the empty caches, a starting state: no state comes before it")] }]
 
 /-- The module whose environment holds every declaration a shipped GUI runs: the root of the
 product `ideil-gui-product`. -/
 def productGuiRoot : Name := `IdeilGui.ProductMain
 
-/-- The constants of the type `e`, with those of the values of the definitions it names whose type
-is a sort (a type alias, `abbrev Op := State → State`), and so on through their values. -/
-partial def typeConsts (env : Environment) (e : Expr) : NameSet :=
-  let rec go (todo : List Name) (seen : NameSet) : NameSet :=
-    match todo with
-    | [] => seen
-    | c :: rest =>
-      if seen.contains c then go rest seen else
-      let next := match env.find? c with
-        | some (.defnInfo d) =>
-          if d.type.getForallBody.isSort then d.value.getUsedConstants.toList else []
-        | _ => []
-      go (next ++ rest) (seen.insert c)
-  go e.getUsedConstants.toList {}
+/-! ### Types that can hold a state -/
 
-/-- Whether one of the names `cs` is in `hs`. -/
-def meets (cs hs : NameSet) : Bool := Id.run do
-  for c in cs do
-    if hs.contains c then return true
-  return false
+/-- What `canHold` keeps between questions: the final answers for closed types, the steps left in
+the current question, and whether the search below the current type cut a cycle (an answer
+"cannot" found below a cut is not final, so it is not kept). -/
+structure HoldState where
+  /-- Per module of the environment (by its index), whether it is the module of the guarded type
+  or imports it, directly or not (`seesType`): only such a module can name the type. -/
+  sees : Array Bool := #[]
+  /-- The final answers for closed types (no free or meta variables). -/
+  cache : Std.HashMap Expr Bool := {}
+  /-- Per inductive type, the indices of its parameters that the type of no field which is not a
+  proof mentions (`unusedParams`): those of a pointer (`ST.Ref`) or a phantom. -/
+  unused : Std.HashMap Name (Array Nat) := {}
+  /-- The steps left in the current question. -/
+  steps : Nat := 0
+  /-- Whether the search below the current type cut a cycle. -/
+  cut : Bool := false
 
-/-- The types of `env` whose values can hold a value of type `t`: `t` itself, and every inductive
-type (a structure included) with a constructor whose type mentions one of them, also through a
-type alias (`typeConsts`), to any depth: `inductive Kept | of (c : t)`, a structure with a field
-`List Kept`, a type nested in itself. A type that only a parameter makes hold one (`Option t`,
-`t × α`) is not listed: a type that names it mentions `t` itself. Only the modules that come
-after the module of `t` in the import order are read, since no other can name `t`. -/
-partial def holdersOf (env : Environment) (t : Name) : NameSet :=
-  let from? := env.getModuleIdxFor? t
-  let cands := env.constants.fold (init := #[]) fun acc n ci =>
-    match ci with
-    | .inductInfo ii =>
-      let after := match from?, env.getModuleIdxFor? n with
-        | some a, some b => a.toNat ≤ b.toNat
-        | _, _ => true
-      if !after || n == t then acc else
-      let cs := ii.ctors.foldl (init := ({} : NameSet)) fun s c =>
-        match env.find? c with
-        | some ci => (typeConsts env ci.type).foldl (init := s) fun s x => s.insert x
-        | none => s
-      acc.push (n, cs)
-    | _ => acc
-  let rec grow (hs : NameSet) : NameSet :=
-    let (hs', more) := cands.foldl (init := (hs, false)) fun (hs, more) (n, cs) =>
-      if hs.contains n || !meets cs hs then (hs, more) else (hs.insert n, true)
-    if more then grow hs' else hs'
-  grow {t}
+/-- The monad of the check of a guarded type: `MetaM` with what `canHold` keeps. -/
+abbrev HoldM := StateRefT HoldState MetaM
 
-/-- Whether the type `e` can hold a value of a type of `hs` (`holdersOf`): it mentions one of
-them, also through a type alias (`typeConsts`). -/
-def holds (env : Environment) (hs : NameSet) (e : Expr) : Bool :=
-  meets (typeConsts env e) hs
+/-- The steps `canHold` may take for one question. When they run out, the answer is "can hold",
+which refuses rather than passes. -/
+def holdSteps : Nat := 20000
 
-/-- The declarations of `env`, in modules under the roots `own`, that make or hold a value of a
-type `t` whose holders are `hs` (`holdersOf env t`): the definitions and opaque constants whose
-type, after its arguments, can hold one (`holds`: `t`, `t × α`, `Option t`, `IO.Ref t`, an
-instance of a class on `t`, a type of the module with a field of type `t`, `IO` of such a type),
-also through a type alias (`typeConsts`: `def forget : Op` with
-`abbrev Op := State → State`). Left out: the names that a
+/-- `t` in weak head normal form with every definition unfolded (irreducible ones and instances
+included): the head the kernel can reduce `t` to. -/
+def whnfAll (t : Expr) : MetaM Expr := withTransparency .all (whnf t)
+
+/-- Per module of `env` (by its index), whether it is the module of the constant `ty` or imports
+it, directly or not. A module comes after its imports in `env.header.moduleNames`, so one pass in
+that order is enough. Another module cannot name `ty`, in the type or in the value of any of its
+constants. -/
+def seesType (env : Environment) (ty : Name) : Array Bool := Id.run do
+  let some t := env.getModuleIdxFor? ty | return env.header.moduleNames.map fun _ => true
+  let mut out : Array Bool := #[]
+  for h : i in [0:env.header.moduleData.size] do
+    let sees := i == t.toNat || env.header.moduleData[i].imports.any fun im =>
+      match env.getModuleIdx? im.module with
+      | some j => out[j.toNat]?.getD true
+      | none => true
+    out := out.push sees
+  return out
+
+/-- The indices of the parameters of the inductive type `ii` that the type of no field which is
+not a proof mentions, in any constructor: the parameter of a pointer (`ST.Ref σ α`, whose data is
+opaque and whose `α` occurs only in a proof) or of a phantom. A failure gives every index. -/
+def unusedParams (ii : InductiveVal) : MetaM (Array Nat) := do
+  let all := (List.range ii.numParams).toArray
+  try
+    let mut used : Array Bool := all.map fun _ => false
+    for ctor in ii.ctors do
+      let ci ← getConstInfo ctor
+      used ← forallTelescope ci.type fun xs _ => do
+        let mut used := used
+        for x in xs.extract ii.numParams xs.size do
+          let ft ← inferType x
+          if ← isProp ft then continue
+          for i in [0:ii.numParams] do
+            if ft.containsFVar xs[i]!.fvarId! then used := used.set! i true
+        return used
+    return all.filter (!used[·]!)
+  catch _ => return all
+
+/-- The search of `canHold` from the type `t`. `neutral` are the variables that stand for a type
+or a value chosen where the declaration is used (its own binders, the binders of a function type
+or a family); `visiting` are the types whose search is open (meeting one again answers "cannot"
+and marks the search as cut); with `top`, the answer is final for `t` even after a cut.
+
+After `t` is reduced (`whnfAll`): a proposition, a sort or a literal holds nothing; a function
+type holds what its result holds; a family what its body holds; `g.type` holds one; a variable
+holds one unless it is neutral; an inductive type holds one when an argument is a type, or a
+value of a type, that holds one, or (for a type of a module that can name `g.type`, or one with a
+family or a value among its arguments) when a field of a constructor holds one, its parameters
+as given; a recursor that is stuck holds one when one of its minor premises does; a projection
+of a neutral variable holds nothing; an opaque constant, an axiom or a definition that does not
+reduce holds nothing only when it comes from a module before the module of `g.type` and no
+argument holds one. Everything else, a failed reduction and running out of steps included,
+answers "can hold". -/
+partial def holdCore (g : Guarded) (neutral visiting : Array Expr) (top : Bool) (t : Expr) :
+    HoldM Bool := do
+  let st ← get
+  if st.steps == 0 then return true
+  set { st with steps := st.steps - 1 }
+  let t ← try whnfAll t catch _ => return true
+  if ← (try isProp t catch _ => pure false) then return false
+  let closed := !t.hasFVar && !t.hasMVar
+  if closed then
+    if let some b := (← get).cache[t]? then return b
+  if visiting.contains t then
+    modify fun s => { s with cut := true }
+    return false
+  let saved := (← get).cut
+  modify fun s => { s with cut := false }
+  let env ← getEnv
+  let sees := (← get).sees
+  -- a constant of a module that cannot name `g.type`
+  let blind (c : Name) : Bool := match env.getModuleIdxFor? c with
+    | some i => !(sees[i.toNat]?.getD true)
+    | none => false
+  let again (ns : Array Expr) (u : Expr) : HoldM Bool :=
+    holdCore g (neutral ++ ns) (visiting.push t) false u
+  let isNeutral (e : Expr) : Bool := neutral.contains e
+  -- the arguments: a type or a family that holds one; with `values`, a value whose type does
+  let argsHold (args : Array Expr) (values : Bool) : HoldM Bool := do
+    for a in args do
+      let ty ← try inferType a catch _ => return true
+      if ← (try isProp ty catch _ => pure false) then continue
+      if ← (try isTypeFormerType ty catch _ => pure true) then
+        if ← again #[] a then return true
+      else if values then
+        if ← again #[] ty then return true
+    return false
+  -- whether one of the arguments is a family or a value (not a plain type, not a proof)
+  let notPlain (args : Array Expr) : HoldM Bool := args.anyM fun a => do
+    let ty ← try inferType a catch _ => return true
+    if ← (try isProp ty catch _ => pure false) then return false
+    return !(← try whnfAll ty catch _ => pure ty).isSort
+  -- a projection out of the stuck value `b`
+  let stuckBase (b : Expr) : HoldM Bool := do
+    let b ← try whnfAll b catch _ => return true
+    match b.getAppFn with
+    | .fvar _ => return !isNeutral b.getAppFn
+    | .const c _ =>
+      let atom := (env.find? c).any fun ci => ci matches .opaqueInfo _ | .axiomInfo _
+      if atom && blind c then argsHold b.getAppArgs true else return true
+    | _ => return true
+  let r ← match t with
+    | .sort _ | .lit _ => pure false
+    | .fvar _ => pure !isNeutral t
+    | .forallE .. => forallTelescope t fun xs b => again xs b
+    | .lam .. => lambdaTelescope t fun xs b => again xs b
+    | .proj _ _ b => stuckBase b
+    | .app .. | .const .. =>
+      let f := t.getAppFn
+      let args := t.getAppArgs
+      match f with
+      | .fvar _ => if isNeutral f then argsHold args false else pure true
+      | .proj _ _ b => stuckBase b
+      | .const c lvls =>
+        if c == g.type then pure true
+        else if let some pi := env.getProjectionFnInfo? c then
+          match args[pi.numParams]? with
+          | some b => stuckBase b
+          | none => pure true
+        else match env.find? c with
+          | some (.inductInfo ii) =>
+            let params := args.extract 0 ii.numParams
+            let unused ← match (← get).unused[c]? with
+              | some u => pure u
+              | none => do
+                let u ← unusedParams ii
+                modify fun s => { s with unused := s.unused.insert c u }
+                pure u
+            -- a parameter no field uses (a pointer's) holds what its argument holds
+            let pointer ← unused.anyM fun i => argsHold ((params[i]?).toArray) true
+            if pointer then pure true
+            else if blind c && !(← argsHold args true) && !(← notPlain args) then pure false
+            else
+              ii.ctors.anyM fun ctor => do
+                let cty ← try inferType (mkAppN (.const ctor lvls) params) catch _ => return true
+                forallTelescope cty fun xs _ => xs.anyM fun x => do again #[] (← inferType x)
+          | some (.recInfo ri) =>
+            let lo := ri.numParams + ri.numMotives
+            match args[lo + ri.numMinors + ri.numIndices]? with
+            | none => pure true
+            | some major =>
+              -- the minors' binders are neutral when the major is made of neutral variables
+              -- and constants that cannot name the state
+              let open_ := major.hasAnyFVar (fun x => !isNeutral (.fvar x)) ||
+                major.getUsedConstants.any (!blind ·)
+              (args.extract lo (lo + ri.numMinors)).anyM fun m =>
+                lambdaTelescope m fun xs b => again (if open_ then #[] else xs) b
+          | some (.opaqueInfo _) | some (.axiomInfo _) | some (.defnInfo _)
+          | some (.quotInfo _) =>
+            if ← argsHold args true then pure true else pure !blind c
+          | _ => pure true
+      | _ => pure true
+    | _ => pure true
+  let cut := (← get).cut
+  if closed && (r || !cut || top) then
+    modify fun s => { s with cache := s.cache.insert t r }
+  modify fun s => { s with cut := saved || cut }
+  return r
+
+/-- Whether a value of the type `t` can hold a value of `g.type`, decided by what `t` reduces to
+in the kernel's sense, not by the constants it names (`holdCore` has the rules): `fam.T` with
+`def fam : Fam := ⟨State⟩`, `Store.Snap Unit` with `instance : Store Unit := ⟨State⟩`, a field
+`x : fam.T` of a structure, `IO.Ref (Option fam.T)`, a pair `(α : Type) × α` and a dependent
+`if` that gives `State` all can hold one. `neutral` are the variables that stand for what the
+user of a declaration chooses (its own binders): such a variable holds nothing by itself. Where
+reduction cannot decide (a stuck term on a variable that is not neutral, an opaque constant of a
+module that can name `g.type`, a failure, the steps `holdSteps` used up), the answer is "can
+hold". -/
+def canHold (g : Guarded) (neutral : Array Expr) (t : Expr) : HoldM Bool := do
+  if (← get).sees.isEmpty then
+    let env ← getEnv
+    modify fun s => { s with sees := seesType env g.type }
+  modify fun s => { s with steps := holdSteps, cut := false }
+  holdCore g neutral #[] true t
+
+/-- Whether the result of a declaration of type `type` can hold a value of `g.type` (`canHold`,
+the declaration's own binders neutral, so `def id (x : α) : α` holds none: what it gives comes
+from its arguments). A failure answers "can hold". -/
+def resultHolds (g : Guarded) (type : Expr) : HoldM Bool := do
+  try forallTelescopeReducing type fun xs b => canHold g xs b catch _ => pure true
+
+/-- Whether a declaration of type `type` takes an argument whose type can hold a value of
+`g.type` (`canHold`, nothing neutral, so an argument of a type variable can hold one). A failure
+answers "it does". -/
+def argHolds (g : Guarded) (type : Expr) : HoldM Bool := do
+  try forallTelescopeReducing type fun xs _ => xs.anyM fun x => do canHold g #[] (← inferType x)
+  catch _ => pure true
+
+/-- Whether the result of a declaration of type `type` is a reference (`ST.Ref`, so `IO.Ref`). -/
+def isRefType (type : Expr) : MetaM Bool :=
+  forallTelescopeReducing type fun _ b => return (← whnf b).isAppOf ``ST.Ref
+
+/-- The declarations of `env`, in modules under the roots `own`, whose result can hold a value of
+`g.type` (`resultHolds`): the definitions and opaque constants that give `g.type`, `g.type × α`,
+`Option g.type`, `IO.Ref g.type`, an instance of a class with a field that holds one, a type with
+a field that holds one, `IO` of such a type, also where only reduction shows it (a type alias,
+`fam.T` with `def fam : Fam := ⟨State⟩`, an instance's type field). Only the modules that
+can name `g.type` are read (`seesType`): a declaration of any other module can give a value of
+`g.type` only from its arguments, as a function whose result is a type variable can, and a write
+through it is refused because it is not an operation. Left out: the names that a
 macro made (the action of an `initialize`), and the private declarations that Lean generates
 (an internal name: the flat form of a private constructor), which no other module can use, and
 the eliminators Lean generates for a type (`casesOn`, `noConfusion`), which take a value apart. A
 private declaration written in the source is kept. Sorted. -/
-def makersOf (env : Environment) (own : Array Name) (hs : NameSet) : Array Name :=
-  let found := env.constants.fold (init := #[]) fun acc n ci =>
+def makersOf (env : Environment) (own : Array Name) (g : Guarded) : HoldM (Array Name) := do
+  let sees := seesType env g.type
+  let cands := env.constants.fold (init := #[]) fun acc n ci =>
     let isOwn := match env.getModuleIdxFor? n with
-      | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+      | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot &&
+        sees[i.toNat]?.getD true
       | none => false
     let isDef := match ci with
       | .defnInfo _ | .opaqueInfo _ => true
@@ -627,10 +795,11 @@ def makersOf (env : Environment) (own : Array Name) (hs : NameSet) : Array Name 
     let user := privateToUserName n
     let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal) ||
       isAuxRecursor env n || isNoConfusion env n
-    if isOwn && isDef && !generated && holds env hs ci.type.getForallBody then
-      acc.push n
-    else acc
-  found.qsort Name.lt
+    if isOwn && isDef && !generated then acc.push (n, ci.type) else acc
+  let mut found := #[]
+  for (n, ty) in cands do
+    if ← resultHolds g ty then found := found.push n
+  return found.qsort Name.lt
 
 /-- The exemptions and the listed users of a reference of the types `gs` whose reason is blank:
 an exemption states why the declaration needs no theorem, and a user what it does with the
@@ -654,16 +823,16 @@ partial def peelProd (e : Expr) : Expr :=
     if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then peelProd e.appArg!
     else e
 
-/-- How many values of `g.type` the type `t` holds, with `hs` the types that can hold one
-(`holdersOf`): one for `g.type` itself, the sum of the components for a pair (`State × Cmds` one,
-`State × State` two, `State × Kept` two when a `Kept` holds a state), at least one for any other
-type that can hold one (`holds`), none otherwise. -/
-partial def statesIn (g : Guarded) (hs : NameSet) (t : Expr) : MetaM Nat := do
-  let t ← whnf t
+/-- How many values of `g.type` the type `t` holds, `t` reduced (`whnfAll`): one for `g.type`
+itself, the sum of the components for a pair (`State × Cmds` one, `State × State` two,
+`State × Kept` two when a `Kept` holds a state), at least one for any other type that can hold
+one (`canHold`, nothing neutral: a type variable counts as one), none otherwise. -/
+partial def statesIn (g : Guarded) (t : Expr) : HoldM Nat := do
+  let t ← whnfAll t
   if t.isConstOf g.type then return 1
   if t.isAppOfArity ``Prod 2 then
-    return (← statesIn g hs t.appFn!.appArg!) + (← statesIn g hs t.appArg!)
-  return if holds (← getEnv) hs (← instantiateMVars t) then 1 else 0
+    return (← statesIn g t.appFn!.appArg!) + (← statesIn g t.appArg!)
+  return if ← canHold g #[] t then 1 else 0
 
 /-- Why the statement `type` of the theorem of the operation `op` of `g` does not have one of the
 two forms that `g`'s theorems take, or `none`. With `view := g.about` and `gen := g.gen`, after
@@ -676,13 +845,12 @@ where `s` is one of the binders, of type `g.type`, and `X` is `op` applied to bi
 once, `s` among them, possibly followed by the projections of a pair (`(s.glyphs rs out).1`)
 and of type `g.type`. Every binder is an argument of `op`: a statement with a hypothesis, or
 about chosen values of the other arguments, does not hold for every call of the operation. The
-result of `op` holds one value of `g.type` (`statesIn`, with `hs` the types that can hold one): a
-theorem about one state of a pair says nothing of the other, which a write may keep. -/
-def templateFault? (g : Guarded) (hs : NameSet) (op : Name) (type : Expr) :
-    MetaM (Option String) :=
+result of `op` holds one value of `g.type` (`statesIn`): a theorem about one state of a pair
+says nothing of the other, which a write may keep. -/
+def templateFault? (g : Guarded) (op : Name) (type : Expr) : HoldM (Option String) :=
   forallTelescope type fun xs body => do
     let isState (e : Expr) : MetaM Bool := do
-      return (← whnf (← inferType e)).isConstOf g.type
+      return (← whnfAll (← inferType e)).isConstOf g.type
     let viewArg? (e : Expr) : Option Expr :=
       let e := e.consumeMData
       if e.isAppOfArity g.about 1 then some e.appArg!.consumeMData else none
@@ -729,7 +897,7 @@ def templateFault? (g : Guarded) (hs : NameSet) (op : Name) (type : Expr) :
           extra variable)"
     unless ← isState x do
       return some s!"its `X`, `{← ppExpr x}`, is not a {g.type}"
-    let n ← forallTelescopeReducing (← getConstInfo op).type fun _ r => statesIn g hs r
+    let n ← forallTelescopeReducing (← getConstInfo op).type fun _ r => statesIn g r
     unless n == 1 do
       return some s!"the result of {op} holds {n} values of {g.type}, and the statement is \
         about one of them"
@@ -746,18 +914,14 @@ def matcherApp? (env : Environment) (e : Expr) : Option (Match.MatcherInfo × Ar
   let entry ← (Match.Extension.extension.getModuleEntries env i).find? (·.name == c)
   return (entry.info, e.getAppArgs)
 
-/-- Whether the type of `e` is `g.type`. -/
+/-- Whether the type of `e` reduces to `g.type` (`whnfAll`: also through an irreducible
+definition, `fam.T` or an instance's type field). -/
 def isStateOf (g : Guarded) (e : Expr) : MetaM Bool := do
-  return (← whnf (← inferType e)).isConstOf g.type
-
-/-- Whether the type `t` can hold a value of one of the types `hs` (`holds`). -/
-def holdsIn (hs : NameSet) (t : Expr) : MetaM Bool := do
-  return holds (← getEnv) hs (← instantiateMVars t)
+  return (← whnfAll (← inferType e)).isConstOf g.type
 
 /-- The part of `e`, after the projections `proj` of pairs (`0` the first component, the first
 projection to apply first), that is not a state made by the operations `ops` from the states
-`goods`, or `none` when it is one; `hs` are the types that can hold a state (`holdersOf`). Such a
-state is one of `goods`; an operation applied to arguments whose values of `g.type` are such
+`goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to arguments whose values of `g.type` are such
 states (at least one), or a component of the pair it gives; a left fold (`Array.foldl`,
 `List.foldl`) whose start is one and whose step makes its result from its accumulator so; an `if`
 whose branches are; a `match` whose alternatives are; a `let` (its value put in). Anything else is
@@ -765,19 +929,21 @@ the answer: a constant state (`{}`, `default`), a state that the function did no
 state kept in a variable), a pair built of such a state, a state taken out of a value by any other
 function.
 
-A variable of `g.type` that a pattern of a `match` binds counts as such a state only when the
-`match` takes apart at least one value whose type can hold a state (`holds`: also a type with a
-field that holds one, at any depth) and every such value is itself such a state or an operation
-applied as above. The variable's origin is decided by the values it can come from, never by the
-type of the pattern: a variable bound from a wrapper (`inductive Kept | of (c : State)`), from a
-pair built in place or from the element of a fold is not such a state, and returning it is the
-answer. -/
-partial def notMadeFrom? (g : Guarded) (hs : NameSet) (ops : NameSet) (goods : Array Expr)
+A variable that a pattern of a `match` binds, whose type reduces to `g.type` (`isStateOf`), is
+decided by itself, from the values the `match` takes apart: it counts as such a state only when
+it occurs in the pattern of at least one of them, and each value in whose pattern it occurs is
+itself such a state, or an operation applied as above (or a component of its pair). Which value a
+variable comes from is read from the matcher's type, whose alternatives end in the motive applied
+to the patterns. The types of the values taken apart play no part: a variable bound from any
+other value (a wrapper kept from before, whatever its type looks like, a pair built in place, a
+fold's element) is not such a state, and returning it is the answer. Every argument of an
+alternative is opened, the equation of `match h : e with` included. -/
+partial def notMadeFrom? (g : Guarded) (ops : NameSet) (goods : Array Expr)
     (proj : List Nat) (e : Expr) (fuel : Nat := 64) : MetaM (Option Expr) := do
   let e := e.consumeMData.headBeta
   if fuel == 0 then return some e
   let again (goods : Array Expr) (proj : List Nat) (e : Expr) :=
-    notMadeFrom? g hs ops goods proj e (fuel - 1)
+    notMadeFrom? g ops goods proj e (fuel - 1)
   let opHead (a : Expr) : Bool := match a.consumeMData.getAppFn with
     | .const c _ => ops.contains c
     | _ => false
@@ -801,29 +967,38 @@ partial def notMadeFrom? (g : Guarded) (hs : NameSet) (ops : NameSet) (goods : A
     let discrs := args.extract (info.numParams + 1) info.getFirstAltPos
     let alts := args.extract info.getFirstAltPos (info.getFirstAltPos + info.numAlts)
     unless args.size == info.arity do return some e
-    -- the states a pattern binds are made so when some value taken apart can hold one and
-    -- every such value is made so
-    let mut holding := false
-    let mut made := true
-    for d in discrs do
-      if ← holdsIn hs (← inferType d) then
-        holding := true
-        let m ← if ← isStateOf g d then pure (← again goods [] d).isNone
-          else pure (opHead d && (← viaOp d.consumeMData).isNone)
-        made := made && m
-    let ok := holding && made
-    for h : i in [0:alts.size] do
-      let alt := alts[i]
-      let ai := info.altInfos[i]!
-      let n := ai.numFields + (if ai.hasUnitThunk then 1 else 0)
-      let bad ← lambdaBoundedTelescope alt n fun xs body => do
-        if xs.size != n then return some alt
-        let mut gs := goods
-        for x in xs do
-          if ok && (← isStateOf g x) then gs := gs.push x
-        again gs proj body
-      if bad.isSome then return bad
-    return none
+    -- each value taken apart: whether it is a state made so, or an operation's result on such
+    let made ← discrs.mapM fun d => do
+      if ← isStateOf g d then return (← again goods [] d).isNone
+      return opHead d && (← viaOp d.consumeMData).isNone
+    -- the alternatives' types, the motive a variable: each ends in the motive applied to the
+    -- patterns, one per value taken apart
+    let mt ← inferType (mkAppN e.getAppFn (args.extract 0 info.numParams))
+    let .forallE _ motiveTy _ _ ← whnf mt | return some e
+    let bad? : Option Expr ← withLocalDeclD `motive motiveTy fun motive => do
+      let rest ← instantiateForall mt (#[motive] ++ discrs)
+      forallBoundedTelescope rest info.numAlts fun hs _ => do
+        if hs.size != info.numAlts then return some e
+        for h : i in [0:alts.size] do
+          let alt := alts[i]
+          let altTy ← inferType hs[i]!
+          let bad ← forallTelescope altTy fun ys res => do
+            let pats := res.getAppArgs
+            unless res.getAppFn == motive && pats.size == discrs.size do return some alt
+            lambdaBoundedTelescope alt ys.size fun xs body => do
+              if xs.size != ys.size then return some alt
+              let mut gs := goods
+              for k in [0:xs.size] do
+                let x := xs[k]!
+                unless ← isStateOf g x do continue
+                let some y := ys[k]? | continue
+                let from_ := (List.range pats.size).filter fun j =>
+                  pats[j]!.containsFVar y.fvarId!
+                if !from_.isEmpty && from_.all (made[·]!) then gs := gs.push x
+              again gs proj body
+          if bad.isSome then return bad
+        return none
+    return bad?
   match e with
   | .letE _ _ v b _ => again goods proj (b.instantiate1 v)
   | .proj ``Prod i p => again goods (i :: proj) p
@@ -846,12 +1021,12 @@ partial def notMadeFrom? (g : Guarded) (hs : NameSet) (ops : NameSet) (goods : A
 /-- The faults of the write by `user` of the reference `ref` (a value of `g.type`) with the
 function `f` of `ST.Ref.modify` (`get := false`, `f : α → α`) or `ST.Ref.modifyGet`
 (`f : α → β × α`): the state it gives back must be made from the state it gets by the
-operations `ops` (`notMadeFrom?`, with `hs` the types that can hold a state). -/
-def writeFaults (g : Guarded) (hs ops : NameSet) (user ref : Name) (f : Expr) (get : Bool) :
+operations `ops` (`notMadeFrom?`). -/
+def writeFaults (g : Guarded) (ops : NameSet) (user ref : Name) (f : Expr) (get : Bool) :
     MetaM (Array String) :=
   withLocalDeclD `s (.const g.type []) fun s => do
     let body := (mkApp f s).headBeta
-    match ← notMadeFrom? g hs ops #[s] (if get then [1] else []) body with
+    match ← notMadeFrom? g ops #[s] (if get then [1] else []) body with
     | none => return #[]
     | some bad =>
       let one (e : Expr) : MetaM String := do
@@ -865,10 +1040,10 @@ def writeFaults (g : Guarded) (hs ops : NameSet) (user ref : Name) (f : Expr) (g
 expression `e` of the value of `user`: the reference may only be the reference argument of
 `ST.Ref.get` (a read), `ST.Ref.modify` and `ST.Ref.modifyGet` (writes, `writeFaults`). Any other
 use (`set`, `swap`, `take`, the reference passed to a function or bound to a name) is a
-fault. `hs` are the types that can hold a state (`holdersOf`). -/
-partial def useFaults (g : Guarded) (hs ops : NameSet) (user ref refName : Name) (e : Expr) :
+fault. -/
+partial def useFaults (g : Guarded) (ops : NameSet) (user ref refName : Name) (e : Expr) :
     MetaM (Array String) := do
-  let go := useFaults g hs ops user ref refName
+  let go := useFaults g ops user ref refName
   match e with
   | .const c _ =>
     return if c == ref then #[s!"{user}: uses {refName} other than as the reference of \
@@ -891,7 +1066,7 @@ partial def useFaults (g : Guarded) (hs ops : NameSet) (user ref refName : Name)
     | .const ``ST.Ref.get _ => pure ()
     | .const ``ST.Ref.modify _ | .const ``ST.Ref.modifyGet _ =>
       match args[i + 1]? with
-      | some f => out := out ++ (← writeFaults g hs ops user refName f
+      | some f => out := out ++ (← writeFaults g ops user refName f
           (fn.isConstOf ``ST.Ref.modifyGet))
       | none => out := out.push s!"{user}: passes {refName}'s write on unapplied"
     | _ =>
@@ -905,14 +1080,8 @@ partial def useFaults (g : Guarded) (hs ops : NameSet) (user ref refName : Name)
     return out
   | _ => return #[]
 
-/-- The binder types of the type `e` (its arguments). -/
-def binderTypes : Expr → List Expr
-  | .forallE _ t b _ => t :: binderTypes b
-  | .mdata _ b => binderTypes b
-  | _ => []
-
 /-- The faults of the references `g.refs` in `env` (declarations of the roots `own`), with `ops`
-the operations of `g.type` and `hs` the types that can hold one (`holdersOf`):
+the operations of `g.type`:
 
 * every declaration whose value names a reference (other than the reference and its
   initializer, the action of its `init` attribute) is listed in `g.users` with its reason;
@@ -920,20 +1089,19 @@ the operations of `g.type` and `hs` the types that can hold one (`holdersOf`):
   `ST.Ref.modify` or `modifyGet` of a function whose result is made from its argument by the
   operations (`notMadeFrom?`);
 * none of them that is public takes an argument whose type can hold a value of `g.type`
-  (`holds`);
+  (`argHolds`: by reduction, and an argument of a type variable can);
 * the starting values `g.starts` appear in the value of no definition but the initializer of a
   reference and the starting values themselves.
 
 With `required`, a listed user that names nothing is a fault (stale). -/
-def refFaults (env : Environment) (own : Array Name) (g : Guarded) (hs ops : NameSet)
-    (required : Bool) : IO (Array String) := do
+def refFaults (env : Environment) (own : Array Name) (g : Guarded) (ops : NameSet)
+    (required : Bool) : HoldM (Array String) := do
   let refs := env.constants.fold (init := #[]) fun acc n _ =>
     if g.refs.contains (privateToUserName n) then acc.push n else acc
   let inits := refs.filterMap (getInitFnNameFor? env ·)
   let isOwn (n : Name) : Bool := match env.getModuleIdxFor? n with
     | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
     | none => false
-  let ctx : Core.Context := { fileName := "<proofs>", fileMap := default, maxHeartbeats := 0 }
   let mut out := #[]
   let mut seen : Array Name := #[]
   for (n, ci) in env.constants.toList do
@@ -952,11 +1120,10 @@ def refFaults (env : Environment) (own : Array Name) (g : Guarded) (hs ops : Nam
       if g.users.any (·.1 == user) then seen := seen.push user
       else out := out.push s!"{user}: names the reference {refName} and is not listed with its \
         reason (ProofsCheck.guarded, users)"
-      if !isPrivateName n && (binderTypes ci.type).any (holds env hs) then
+      if !isPrivateName n && (← argHolds g ci.type) then
         out := out.push s!"{user}: is public, takes a value that can hold a {g.type} and names \
           the reference {refName}, so any state can reach it"
-      let (fs, _) ← ((useFaults g hs ops user r refName v).run' {} {}).toIO ctx { env }
-      out := out ++ fs
+      out := out ++ (← useFaults g ops user r refName v)
   if required then
     for (u, _) in g.users do
       unless seen.contains u do
@@ -964,12 +1131,66 @@ def refFaults (env : Environment) (own : Array Name) (g : Guarded) (hs ops : Nam
           of that name names one (stale)"
   return out
 
+/-- The faults of the guarded type `g` in `env` (declarations of the roots `own`), for
+`coverFaults`: a reference that is not private; a reference (`ST.Ref`) whose result can hold a
+value of `g.type` and is not one of `g.refs`; a declaration whose result can hold one
+(`makersOf`) and is neither a reference, nor exempt, nor the subject of its theorem (named by
+`Guarded.suffix`, its statement mentioning both the declaration and `Guarded.about`, in one of
+the two forms, `templateFault?`); the faults of the references (`refFaults`). With `required`, a
+reference or an exemption that names nothing is a fault (stale). -/
+def typeFaults (env : Environment) (own : Array Name) (g : Guarded) (required : Bool) :
+    HoldM (Array String) := do
+  let mut out := #[]
+  let mut refsSeen : Array Name := #[]
+  let mut exemptSeen : Array Name := #[]
+  let makers ← makersOf env own g
+  let ops := makers.foldl (init := ({} : NameSet)) fun acc n =>
+    let user := privateToUserName n
+    if g.refs.contains user || g.exempt.any (·.1 == user) then acc else acc.insert n
+  out := out ++ (← refFaults env own g ops required)
+  for n in makers do
+    let user := privateToUserName n
+    if g.refs.contains user then
+      refsSeen := refsSeen.push user
+      unless isPrivateName n do
+        out := out.push s!"{user}: a reference to a {g.type} that is not private, so code \
+          outside its module can write it past the operations"
+      continue
+    if g.exempt.any (·.1 == user) then
+      exemptSeen := exemptSeen.push user
+      continue
+    let thm := g.thms.str ((user.componentsRev.headD .anonymous).toString ++ g.suffix)
+    match env.find? thm with
+    | some (.thmInfo t) =>
+      let used := t.type.getUsedConstants
+      if !(used.contains n && used.contains g.about) then
+        out := out.push s!"{thm}: its statement does not mention both {user} and {g.about}"
+      else if let some why ← templateFault? g n t.type then
+        out := out.push s!"{thm}: its statement is not of the form of the theorems of \
+          {g.type}: {why}"
+    | _ =>
+      let ty := (env.find? n).map (·.type) |>.getD (.sort .zero)
+      if ← (try isRefType ty catch _ => pure false) then
+        out := out.push s!"{user}: a reference that can hold a {g.type} and is not one of its \
+          guarded references (ProofsCheck.guarded, refs)"
+      else
+        out := out.push s!"{user}: its result can hold a {g.type}, and it has no theorem \
+          {thm} (nor a reason in ProofsCheck.guarded)"
+  if required then
+    for r in g.refs do
+      unless refsSeen.contains r do
+        out := out.push s!"{r}: listed as a reference to a {g.type}, but no declaration of \
+          that name holds one (stale)"
+    for (e, _) in g.exempt do
+      unless exemptSeen.contains e do
+        out := out.push s!"{e}: exempt from a theorem, but no declaration of that name can \
+          give a {g.type} (stale)"
+  return out
+
 /-- The faults of the types `gs` in `env` (declarations of the roots `own`): an exemption without a
-reason (`blankReasons`); a public constructor;
-a reference that is not private; a declaration that makes a value of the type (`makersOf`) and is
-neither a reference, nor exempt, nor the subject of its theorem (named by `Guarded.suffix`, its
-statement mentioning both the declaration and `Guarded.about`). With `required`, a type missing
-from `env` is a fault, and so is a reference or an exemption that names nothing (stale). -/
+reason (`blankReasons`); a public constructor; and the faults of each type's declarations and
+references (`typeFaults`). With `required`, a type missing from `env` is a fault, and so is a
+reference or an exemption that names nothing (stale). -/
 def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (required : Bool) :
     IO (Array String) := do
   let ctx : Core.Context := { fileName := "<proofs>", fileMap := default, maxHeartbeats := 0 }
@@ -982,48 +1203,8 @@ def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (req
       unless isPrivateName c do
         out := out.push s!"{g.type}: its constructor {c} is public, so code outside its module \
           can make a value that no operation made"
-    let mut refsSeen : Array Name := #[]
-    let mut exemptSeen : Array Name := #[]
-    let hs := holdersOf env g.type
-    let makers := makersOf env own hs
-    let ops := makers.foldl (init := ({} : NameSet)) fun acc n =>
-      let user := privateToUserName n
-      if g.refs.contains user || g.exempt.any (·.1 == user) then acc else acc.insert n
-    out := out ++ (← refFaults env own g hs ops required)
-    for n in makers do
-      let user := privateToUserName n
-      if g.refs.contains user then
-        refsSeen := refsSeen.push user
-        unless isPrivateName n do
-          out := out.push s!"{user}: a reference to a {g.type} that is not private, so code \
-            outside its module can write it past the operations"
-        continue
-      if g.exempt.any (·.1 == user) then
-        exemptSeen := exemptSeen.push user
-        continue
-      let thm := g.thms.str ((user.componentsRev.headD .anonymous).toString ++ g.suffix)
-      match env.find? thm with
-      | some (.thmInfo t) =>
-        let used := t.type.getUsedConstants
-        if !(used.contains n && used.contains g.about) then
-          out := out.push s!"{thm}: its statement does not mention both {user} and {g.about}"
-        else
-          let (why?, _) ← ((templateFault? g hs n t.type).run' {} {}).toIO ctx { env }
-          if let some why := why? then
-            out := out.push s!"{thm}: its statement is not of the form of the theorems of \
-              {g.type}: {why}"
-      | _ =>
-        out := out.push s!"{user}: makes a {g.type} and has no theorem {thm} (nor a reason in \
-          ProofsCheck.guarded)"
-    if required then
-      for r in g.refs do
-        unless refsSeen.contains r do
-          out := out.push s!"{r}: listed as a reference to a {g.type}, but no declaration of \
-            that name holds one (stale)"
-      for (e, _) in g.exempt do
-        unless exemptSeen.contains e do
-          out := out.push s!"{e}: exempt from a theorem, but no declaration of that name makes \
-            a {g.type} (stale)"
+    let (fs, _) ← (((typeFaults env own g required).run' {}).run' {} {}).toIO ctx { env }
+    out := out ++ fs
   return out
 
 /-! ## Writing the chapter and the index -/
@@ -1254,9 +1435,10 @@ def planted : List (Name × List String) :=
    (`ProofsPlanted.Replaced, ["ProofsPlanted.Replaced.nice, which compiled code replaces"]),
    (`ProofsPlanted.CtorIdx, []),
    (`ProofsPlanted.OpWithoutTheorem,
-     ["IdeilGui.CacheState.State.forget: makes a IdeilGui.CacheState.State and has no theorem"]),
+     ["IdeilGui.CacheState.State.forget: its result can hold a IdeilGui.CacheState.State, and \
+       it has no theorem"]),
    (`ProofsPlanted.OpThroughAlias,
-     ["IdeilGui.CacheState.State.forgetAll: makes a IdeilGui.CacheState.State and has no"]),
+     ["IdeilGui.CacheState.State.forgetAll: its result can hold a IdeilGui.CacheState.State"]),
    (`ProofsPlanted.TheoremOffTopic, ["its statement does not mention both"]),
    (`ProofsPlanted.TheoremTautology,
      ["forgetT_view: its statement is not of the form", "the right side of its `=` is the view \
@@ -1310,10 +1492,11 @@ def planted : List (Name × List String) :=
       "RefWrappedNested.restoreShelf: writes ProofsPlanted.RefWrappedNested.cell with",
       "RefWrappedNested.restoreShelf: is public, takes a value that can hold a \
         ProofsPlanted.Cell.Cell",
-      "RefWrappedNested.shelve: makes a ProofsPlanted.Cell.Cell and has no theorem"]),
+      "RefWrappedNested.shelve: its result can hold a ProofsPlanted.Cell.Cell, and it has no \
+        theorem"]),
    (`ProofsPlanted.WrapperMaker,
-     ["WrapperMaker.capture: makes a ProofsPlanted.Cell.Cell and has no theorem",
-      "WrapperMaker.keep: makes a ProofsPlanted.Cell.Cell and has no theorem"]),
+     ["WrapperMaker.capture: its result can hold a ProofsPlanted.Cell.Cell, and it has no theorem",
+      "WrapperMaker.keep: its result can hold a ProofsPlanted.Cell.Cell, and it has no theorem"]),
    (`ProofsPlanted.RefHiddenField,
      ["has no theorem ProofsPlanted.Cell.keepH_cell",
       "RefHiddenField.restoreH: writes ProofsPlanted.RefHiddenField.cell with",
@@ -1383,8 +1566,7 @@ def plantedGuarded : Array Guarded :=
         cell `instEmptyCollectionCell],
       exempt := #[(cell `instInhabitedCell, "a starting value"),
         (cell `instInhabitedCell.default, "the value of that instance"),
-        (cell `instEmptyCollectionCell, "the empty cell"),
-        (cell `Cell._sizeOf_inst, "a size, not a cell")] }]
+        (cell `instEmptyCollectionCell, "the empty cell")] }]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
 order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
