@@ -1313,13 +1313,30 @@ def planted : List (Name × List String) :=
       "RefWrappedNested.shelve: makes a ProofsPlanted.Cell.Cell and has no theorem"]),
    (`ProofsPlanted.WrapperMaker,
      ["WrapperMaker.capture: makes a ProofsPlanted.Cell.Cell and has no theorem",
-      "WrapperMaker.keep: makes a ProofsPlanted.Cell.Cell and has no theorem"])]
+      "WrapperMaker.keep: makes a ProofsPlanted.Cell.Cell and has no theorem"]),
+   (`ProofsPlanted.RefHiddenField,
+     ["has no theorem ProofsPlanted.Cell.keepH_cell",
+      "RefHiddenField.restoreH: writes ProofsPlanted.RefHiddenField.cell with",
+      "RefHiddenField.restoreH: is public, takes a value that can hold a \
+        ProofsPlanted.Cell.Cell"]),
+   (`ProofsPlanted.RefHiddenClass,
+     ["has no theorem ProofsPlanted.Cell.keepS_cell",
+      "RefHiddenClass.restoreS: writes ProofsPlanted.RefHiddenClass.cell with"]),
+   (`ProofsPlanted.RefHiddenSecondRef,
+     ["RefHiddenSecondRef.backup: a reference that can hold a ProofsPlanted.Cell.Cell",
+      "RefHiddenSecondRef.undo: writes ProofsPlanted.RefHiddenSecondRef.cell with"]),
+   (`ProofsPlanted.RefHiddenFold,
+     ["RefHiddenFold.restoreFold: writes ProofsPlanted.RefHiddenFold.cell with"]),
+   (`ProofsPlanted.RefHiddenOnly,
+     ["RefHiddenOnly.restoreOnly: writes ProofsPlanted.RefHiddenOnly.cell with"]),
+   (`ProofsPlanted.MatchEquation, [])]
 
 /-- The planted modules of the reference check (`ProofsPlanted.Cell` and those importing it),
 each holding a reference `cell` of its own. -/
 def plantedCellMods : Array Name :=
   #[`Cell, `RefSet, `RefRollback, `RefDefault, `RefSetRaw, `RefUnlisted, `RefPassed,
-    `RefStartValue, `RefBranches, `RefWrapped, `RefWrappedNested, `WrapperMaker]
+    `RefStartValue, `RefBranches, `RefWrapped, `RefWrappedNested, `WrapperMaker, `RefHiddenField,
+    `RefHiddenClass, `RefHiddenSecondRef, `RefHiddenFold, `RefHiddenOnly, `MatchEquation]
 
 /-- The planted types the self-test adds to `guarded`: one whose constructor is public, and
 `ProofsPlanted.Cell.Cell`, whose references the planted modules write. Every planted user of a
@@ -1351,7 +1368,17 @@ def plantedGuarded : Array Guarded :=
         (`ProofsPlanted.RefWrappedNested.rollbackFolded, "planted"),
         (`ProofsPlanted.RefWrappedNested.restoreShelf, "planted"),
         (`ProofsPlanted.RefWrappedNested.shelve, "reads, and keeps the cell on a shelf"),
-        (`ProofsPlanted.WrapperMaker.capture, "reads, and keeps the cell aside")],
+        (`ProofsPlanted.WrapperMaker.capture, "reads, and keeps the cell aside"),
+        (`ProofsPlanted.RefHiddenField.keepH, "reads, and keeps the cell in a Hidden"),
+        (`ProofsPlanted.RefHiddenField.restoreH, "planted"),
+        (`ProofsPlanted.RefHiddenClass.keepS, "reads, and gives the cell as a snapshot"),
+        (`ProofsPlanted.RefHiddenClass.restoreS, "planted"),
+        (`ProofsPlanted.RefHiddenSecondRef.save, "reads, and keeps the cell in a second reference"),
+        (`ProofsPlanted.RefHiddenSecondRef.undo, "planted"),
+        (`ProofsPlanted.RefHiddenFold.restoreFold, "planted"),
+        (`ProofsPlanted.RefHiddenOnly.restoreOnly, "planted"),
+        (`ProofsPlanted.MatchEquation.takeBumped, "take, matched with an equation, then bump"),
+        (`ProofsPlanted.MatchEquation.bumpTaken, "take, matched with an equation, then bump")],
       starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
         cell `instEmptyCollectionCell],
       exempt := #[(cell `instInhabitedCell, "a starting value"),
