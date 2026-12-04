@@ -41,7 +41,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    its copy of the text before the caret and never moves its start, and the copy holds at most 512
    UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
    layout; on another the composed text is posted), which gives the toggle and a plain `e`
-   (`Keys.undoDeadGrave`);
+   (`Keys.undoDeadGrave`); a commit is one edit: 🟢 over the `A` before the caret gives the erase
+   and 🟢, a commit of which no code point reaches Lean (a function key's, a lone surrogate) erases
+   nothing, a long commit of a taken key keeps its order after the taken word (with an erase, after
+   a composition's end), and a commit longer than the queue is refused whole;
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
@@ -399,6 +402,76 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "committed text: the copy holds at most 512 UTF-16 units, a surrogate pair whole"
     (w.size == 501 && d == s!"{kept}|511,0|-1,0") s!"{w.size} {d.length}"
 
+/-- The text words of the first `n` code points of `p` repeated (`p` of BMP characters, as the
+inject lines' count repeats it by UTF-16 units). -/
+def cycled (p : String) (n : Nat) : Array UInt32 :=
+  let cs := p.toList.toArray
+  (Array.range n).map fun i => cs[i % cs.size]!.toNat.toUInt32 ||| 0x40000000
+
+/-- Where `a` and `b` first differ, for a failure's detail. -/
+def firstDiff (a b : Array UInt32) : String :=
+  match (List.range (max a.size b.size)).find? (fun i => a[i]? != b[i]?) with
+  | some i => s!"{a.size} words, want {b.size}; at {i}: {a[i]?} want {b[i]?}"
+  | none => "same"
+
+/-- The checks that a commit is one edit: its erase message and its text reach Lean together, in
+the order they came, or not at all. -/
+def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
+  settle
+  let (w, _) ← drive ["before A", "commit 0 1 🟢"]
+  let d ← doc
+  ck "committed text: 🟢 over the A before the caret gives the erase and 🟢"
+    (same w #[Compose.eraseWord 1, 0x4001F7E2] &&
+      Compose.decode w == #[.replace 1, .key (.char '🟢') {}] && d == "🟢|2,0|-1,0") s!"{w} {d}"
+  -- a commit of which no code point reaches Lean erases nothing, and the view's copy keeps the A:
+  -- AppKit's function key U+F702, and text with a lone surrogate (it has no UTF-32 form)
+  settle
+  let (w, _) ← drive ["before A", "commit 0 1 u:F702"]
+  let d ← doc
+  ck "committed text: a function key's code point over the A erases nothing"
+    (w.isEmpty && d == "A|1,0|-1,0") s!"{w} {d}"
+  settle
+  let (w, _) ← drive ["before A", "commit 0 1 u:42,D83D", "commit -1 0 u:D83D"]
+  let d ← doc
+  ck "committed text: text with a lone surrogate queues nothing, with a range or without"
+    (w.isEmpty && d == "A|1,0|-1,0") s!"{w} {d}"
+  -- a key that the input method takes, and its long commit: the key word, the taken word, then
+  -- the commit in its order, whether it has an erase or ends a composition (the hold's size is
+  -- the queue's)
+  let p := "一二三四五六七"
+  for n in [16381, 16384, 16385, 20000] do
+    settle
+    let (w, _) ← drive ["before abe", s!"taken 0 {p} {n}", "key 18 0 0 1"]
+    let want := #[49, Compose.takenWord] ++ cycled p n
+    ck s!"taken key: a commit of {n} code points follows the taken word in order" (same w want)
+      (firstDiff w want)
+    settle
+    let (w, _) ← drive ["before abe", s!"taken 1 {p} {n}", "key 18 0 0 1"]
+    let want := #[49, Compose.takenWord, Compose.eraseWord 1] ++ cycled p n
+    ck s!"taken key: an erase and {n} code points follow the taken word in order" (same w want)
+      (firstDiff w want)
+    settle
+    let (w, _) ← drive ["before abe", "mark 0 0 x", s!"taken 1 {p} {n}", "key 18 0 0 1"]
+    let want := #[0x80000001, 0x78, 0, 0, 49, Compose.takenWord, 0x80000000, 0, 0,
+      Compose.eraseWord 1] ++ cycled p n
+    ck s!"taken key: the composition's end, an erase and {n} code points keep their order"
+      (same w want) (firstDiff w want)
+  -- the queue holds 65536 words: a commit that fits goes in whole, a longer one is refused whole
+  -- (no erase, no part of its text), and the next commit goes in
+  settle
+  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65535"]
+  let want := #[Compose.eraseWord 1] ++ cycled p 65535
+  ck "committed text: an erase and 65535 code points fill the queue, whole and in order"
+    (same w want) (firstDiff w want)
+  settle
+  let (w, _) ← drive ["before A", s!"commit 0 1 {p} 65536", "commit -1 0 b"]
+  ck "committed text: an erase and 65536 code points are refused whole, the next text goes in"
+    (same w #[0x40000062]) s!"{w.size} words, first {w.toList.take 3}"
+  settle
+  let (w, _) ← drive ["before abe", s!"taken 1 {p} 70000", "key 18 0 0 1"]
+  ck "taken key: a commit longer than the queue is refused whole, the key still withdrawn"
+    (same w #[49, Compose.takenWord]) s!"{w.size} words, first {w.toList.take 3}"
+
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
   let px (v : Nat) : UInt32 := (v * s / 100).toUInt32
@@ -564,6 +637,7 @@ def main : IO UInt32 := do
       st.height == 600 * st.scalePct / 100)
     s!"{repr st}"
   keys ck
+  commits ck
   mouse ck st.scalePct
   window ck
   let lat ← stamps ck 200
