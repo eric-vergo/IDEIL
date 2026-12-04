@@ -607,6 +607,21 @@ structure SettingsScan where
   gap? : Option String := none
   deriving Repr, Inhabited, BEq
 
+/-- Why `settingsScan` did not read the text of the settings file `p` that exists, from the answer
+`r` of the reader (`Ideil.Rt.IO.readControl`). The reason names the file as `shown` and gives the
+reader's cause: a symbolic link, another kind of file, an error at the open (a file without read
+permission), or a file that went away. -/
+def unreadWhy (shown : String) (p : System.FilePath) (r : Ideil.Rt.IO.ControlRead) : String :=
+  match r with
+  | .refused why =>
+    -- the reader's reason starts with the path in full; an error of the system names it again
+    -- on a second line
+    let cause := if why.startsWith p.toString then (why.drop p.toString.length).toString
+      else s!": {why}"
+    s!"{shown}{(cause.splitOn "\n").headD cause}, not read"
+  | .absent => s!"{shown} went away during the scan, not read"
+  | .ok _ => s!"{shown} was read"
+
 /-- **The settings of the workspace at `root`**: the files that decide what Lake gives a file of the
 project. They are the `watchedFiles` of the folder of the workspace itself. They are also those of
 the folder of each package that Lake has on local disk for it. These packages are the following:
@@ -660,9 +675,8 @@ def settingsScan (root : System.FilePath) : IO SettingsScan := do
           pure none
         else match ← Ideil.Rt.IO.readControl p settingsTextCap with
           | .ok b => pure (some (Ideil.Rt.IO.decodeLossy b))
-          | _ => do
-            if gap?.isNone then
-              gap? := some s!"{named p} is a link or not a regular file, not read"
+          | r => do
+            if gap?.isNone then gap? := some (unreadWhy (named p) p r)
             pure none
       if text?.isSome then budget := budget - size
       let text := text?.getD ""

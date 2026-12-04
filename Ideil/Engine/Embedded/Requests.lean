@@ -63,7 +63,8 @@ modification time (ns after the Unix epoch) and size of the file when it was lis
 structure InputFile where
   /-- The module's name. -/
   module : String
-  /-- Its `.olean` file. -/
+  /-- The file: a part of the module's build product that an import reads
+  (`Embedded.importParts`). -/
   path : System.FilePath
   /-- The modification time of the file, in ns after the Unix epoch. -/
   mtimeNs : Nat
@@ -78,7 +79,8 @@ structure InputFile where
 structure InputsBase where
   /-- The import they were listed for (`State.importAt`). -/
   importAt : Nat
-  /-- The `.olean` files outside the toolchain's own library. -/
+  /-- The parts of the build products outside the toolchain's own library: of each module, every
+  file that an import reads (`Embedded.importParts`), present or absent. -/
   files : Array InputFile := #[]
   /-- The module of a file that was written during or after the import, found when the list was
   made. It is not known which version the import read, so the inputs count as changed. -/
@@ -179,6 +181,9 @@ structure State where
   importAt : IO.Ref Nat
   /-- The build products the last import read, listed at the first `Embedded.inputs` after it. -/
   inputsBase : IO.Ref (Option InputsBase)
+  /-- The native libraries of the project that the engine was given (its `dynlibs` and plugins).
+  Those that the process loaded are inputs of every check (`Embedded.loadedLibs`). -/
+  libs : Array System.FilePath := #[]
 
 /-- True if the range `r` contains the position `p`, ends included (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=

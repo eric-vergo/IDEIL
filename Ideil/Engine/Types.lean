@@ -220,6 +220,11 @@ structure Location where
   /-- True if the elaborator/parser fallback (`locationLinksDefault`) produced the link, not the
   term. -/
   isFallback : Bool := false
+  /-- When the source of `module?` was not found: the `.olean` file that the search path leads to
+  for it (`Lean.findOLean`), if any. Its folder tells where the module comes from: the project's
+  own build, a package of the project, or the toolchain (`Ideil.UI.DocsUrl.moduleOfBuildProduct?`).
+  -/
+  buildProduct? : Option System.FilePath := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- A declaration a workspace symbol search found (`Engine.workspaceSymbols`). -/

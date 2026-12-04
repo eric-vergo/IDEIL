@@ -109,7 +109,17 @@ def coverage (check : Check) : IO Unit :=
     let linked ← settingsScan root
     check "settings: a lakefile that is a symbolic link is not read: the scan says it is not \
         complete"
-      (linked.gap?.any (·.startsWith "lakefile.toml ")) s!"{linked.gap?}"
+      (linked.gap?.any (·.startsWith "lakefile.toml is a symbolic link")) s!"{linked.gap?}"
+    -- a regular lakefile that cannot be read: the reason is the true one, not a link
+    IO.FS.removeFile (root / "lakefile.toml")
+    put (root / "lakefile.toml") "name = \"p\"\n"
+    IO.setAccessRights (root / "lakefile.toml") {}
+    let closed ← settingsScan root
+    IO.setAccessRights (root / "lakefile.toml") { user := { read := true, write := true } }
+    check "settings: a lakefile without read permission is not read: the scan says so, with the \
+        cause the reader met, never that it is a link"
+      (closed.gap? == some "lakefile.toml: permission denied (error code: 13), not read")
+      s!"{closed.gap?}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit :=

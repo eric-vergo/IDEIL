@@ -109,7 +109,9 @@ the reducer compares tab paths directly. It is read-only when it is outside the 
 def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
   let module? := l.module?.map toString
   let selection := uiRange l.selection
-  if l.path.toString.isEmpty then return { path := "", selection, module? }
+  if l.path.toString.isEmpty then
+    return { path := "", selection, module?,
+             buildProduct := (l.buildProduct?.map toString).getD "" }
   let me ← Project.absolutize docPath
   if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
     return { path := docPath, selection, module? }

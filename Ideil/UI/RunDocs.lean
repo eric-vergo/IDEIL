@@ -55,10 +55,14 @@ def wordAt (s : State) (p : Pos) : String :=
   | some (a, b) => s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
   | none => ""
 
-/-- The documentation URL of `name` defined at `loc` (`none`: not hosted). -/
+/-- The documentation URL of `name` defined at `loc` (`none`: not hosted). Without the source, the
+folder of the module's build product decides (`DocsUrl.moduleOfBuildProduct?`), else its name. -/
 def urlFor (s : State) (loc : UILocation) (name : String) : Option String :=
-  let m? := if loc.path.toString.isEmpty then loc.module?.bind DocsUrl.moduleOfName?
-    else DocsUrl.moduleOfPath s.tree.root.toString loc.path.toString
+  let m? := if !loc.path.toString.isEmpty then
+      DocsUrl.moduleOfPath s.tree.root.toString loc.path.toString
+    else if !loc.buildProduct.isEmpty then
+      DocsUrl.moduleOfBuildProduct? s.tree.root.toString loc.buildProduct
+    else loc.module?.bind DocsUrl.moduleOfName?
   m?.map (DocsUrl.urlOf (baseOf s) · name)
 
 /-- Go: Open Documentation. This asks the engine about the identifier at the cursor (a
