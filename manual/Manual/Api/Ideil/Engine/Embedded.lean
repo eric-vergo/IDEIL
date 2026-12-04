@@ -72,7 +72,9 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.nowNs}
 
-{apiDecl Ideil.Engine.Embedded.fileStamp}
+{apiDecl Ideil.Engine.Embedded.inToolchainLib}
+
+{apiDecl Ideil.Engine.Embedded.importParts}
 
 {apiDecl Ideil.Engine.Embedded.missingObjects}
 
@@ -81,6 +83,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.headerNotReadWhy}
 
 {apiDecl Ideil.Engine.Embedded.notFoundWhy}
+
+{apiDecl Ideil.Engine.Embedded.libChangedWhy}
 
 {apiDecl Ideil.Engine.Embedded.listInputs}
 

@@ -23,7 +23,8 @@ shortTitle := "UI.State.Doc"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
-`disk_keep_file`
+`disk_keep_file`; {ref "proved-IdeilProofs.UI.State.TabCheck"}[The double tick of a tab]:
+`tabCheck?_passed`
 
 {apiModule Ideil.UI.State.Doc}
 

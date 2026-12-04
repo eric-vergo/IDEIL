@@ -178,7 +178,10 @@ Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	The ease of smooth scroll	pos_start
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
 Ideil.UI.State.Doc	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.UI.State.Doc	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
+Ideil.UI.State.Groups	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
 Ideil.UI.State.Layout	IdeilProofs.UI.State.Layout	The scroll position of the editor	scrollByPt_normal
+Ideil.UI.State.TabCheck	IdeilProofs.UI.State.TabCheck	The double tick of a tab	tabCheck?_passed
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_fixed
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_keeps_pins
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The Fix command of the theme designer	fixJointOn_pinned

@@ -21,6 +21,9 @@ shortTitle := "UI.State.Groups"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.State.TabCheck"}[The double tick of a tab]:
+`tabCheck?_passed`
+
 {apiModule Ideil.UI.State.Groups}
 
 # Definitions

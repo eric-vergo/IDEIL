@@ -133,6 +133,8 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.settingsBytesCap}
 
+{apiDecl Ideil.Project.unreadWhy}
+
 {apiDecl Ideil.Project.settingsScan}
 
 {apiDecl Ideil.Project.stampOf}
