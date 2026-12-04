@@ -90,7 +90,7 @@ packages, not that the packages build from nothing.
 
 | Path | What it is |
 |---|---|
-| `Contents/MacOS/IDEiL` | `lake build ideil-gui-product` (the test build: `ideil-gui`), renamed; the bundle's only executable (`CFBundleExecutable`). Its start-up Cocoa code is `c/ideil_gui_cocoa.m`. raylib is linked statically |
+| `Contents/MacOS/IDEiL` | `lake build ideil-gui-product` (the test build: `ideil-gui`), renamed; the bundle's only executable (`CFBundleExecutable`). Its start-up Cocoa code is `c/ideil_gui_cocoa.m`. It links system frameworks only (AppKit, Metal, WebKit) |
 | `Contents/MacOS/ideil-engine` | the built-in engine worker (`ideil-engine --serve`), statically linked: the supervised engine's fallback |
 | `Contents/MacOS/ideil-engine-rt` | the shared-runtime worker's launcher (`c/ideil_engine_rt.c`, plain C, system libraries only, no rpath) |
 | `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's shared runtime, after the supervisor checked that runtime against the hashes compiled into the app (`docs/design/engine-worker.md`) |
@@ -136,7 +136,7 @@ checked again when shown), the Scratchpad runs no #eval, and a crash in a file's
 ## How a launch works
 
 Finder starts an application with no arguments and delivers the file to open as an Apple Event, which
-the Lean `main` and raylib never see. The GUI binary handles it itself, on the main thread, before the
+the Lean `main` and the window never see. The GUI binary handles it itself, on the main thread, before the
 Lean thread starts (`c/ideil_gui_cocoa.m`, called from the entry point `ideil_gui_entry`; only when the
 binary runs from inside a `.app`):
 
@@ -147,8 +147,8 @@ binary runs from inside a `.app`):
    finishes. When `applicationDidFinishLaunching:` comes without one, `[NSApp stop:]` ends that run loop.
 3. It puts IDEiL's own toolchain's `bin`, `~/.elan/bin` and Homebrew on `PATH` (for the terminal
    panel's shell), changes to the folder (or the file's directory), and starts the Lean `main` with the
-   document as its argument, or with none. raylib's GLFW then finds `NSApplication` already finished
-   launching and keeps it.
+   document as its argument, or with none. The native window then finds `NSApplication` already
+   finished launching and keeps it.
 4. From the first frame on, `c/ideil_gui_open.m` is the handler of the open-documents Apple Event, so a
    document sent to the **running** app (`open -a IDEiL x`, a Dock or Finder drop, Open With) is queued
    and read each frame (`Backend.pollOpen` → `AppMsg.openPaths`): a folder becomes the workspace, a file
@@ -172,7 +172,7 @@ field). AppKit adds Enter Full Screen to View. The manual's Command Reference ("
 `scripts/docs-reference.sh`) lists every entry with its key and command. Choosing an item closes any open
 palette, prompt, popup or the key reference, then runs the command as its key would.
 
-AppKit fires a command item on its key equivalent before GLFW sees the key, so such a firing is marked
+AppKit fires a command item on its key equivalent before the native view sees the key, so such a firing is marked
 and turned back into the key itself (`IdeilGui.Menu.eventOf`): the editor sees exactly what it would
 without the menu, so Cmd-V in the find bar pastes into the query, Cmd-K chords work, and the terminal
 panel gets its keys. Hide, Hide Others and Minimize keep their native key equivalents; Quit IDEiL runs
@@ -289,12 +289,9 @@ file within its size, and written to a temporary file of its own, flushed and re
 
 - One window per process. Files opened from the window become tabs; a second document from Finder (or
   `open -a`) goes to the running copy (`open -n` starts a second copy).
-- raylib is the graphics library, pinned: `lakefile.lean` takes it from `RAYLIB_PREFIX` (Homebrew's
-  prefix by default) and Lake keeps the link arguments it worked out when the package was configured. A
-  build whose `RAYLIB_PREFIX` is not the prefix that configuration holds is refused, naming what was
-  expected, what was found and how to update the pin (`lake build -R` after changing `RAYLIB_PREFIX`).
-- macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for 26.0, and
-  the binary is linked with `-mmacosx-version-min=26.0`.
+- The window, its input and its drawing are AppKit and Metal; the app links no library outside the
+  macOS SDK.
+- macOS 26 or later (`LSMinimumSystemVersion`): the binary is linked with `-mmacosx-version-min=26.0`.
 - The link uses Lean 4.36's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27 SDK.
   `macSdkPath` in `lakefile.lean` then links against the newest older `MacOSX*.sdk` installed beside it;
   an explicit `SDKROOT` is honoured first (`docs/design/mac-bundle.md`).

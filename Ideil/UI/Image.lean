@@ -8,8 +8,8 @@ import Ideil.UI.ImageSource
 # Images: header probe and the zoom state
 
 Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP or
-JPEG file. It does not decode. The raylib of the GUI decodes the bytes that the shell read and
-hashed (`c/ideil_gui_image.c`). `withinBudget` limits what raylib can be asked to decode. An image
+JPEG file. It does not decode. The GUI decodes the bytes that the shell read and hashed, with
+ImageIO (`c/ideil_gui_image.c`). `withinBudget` limits what the GUI can be asked to decode. An image
 tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`). Its zoom is
 `EditorDoc.img`.
 
@@ -140,7 +140,8 @@ def maxPixels : Nat := 64 * 1024 * 1024
 /-- True if a picture of `w` × `h` pixels is in the limits `maxSide` and `maxPixels`. -/
 def withinBudget (w h : Nat) : Bool := w ≤ maxSide && h ≤ maxSide && w * h ≤ maxPixels
 
-/-- The file extension by which raylib decodes the format `f` (`ImageInfo.format`). -/
+/-- The file extension that the GUI's decoder gets as a hint for the format `f`
+(`ImageInfo.format`). -/
 def extOf (f : String) : String :=
   match f with
   | "PNG" => ".png"

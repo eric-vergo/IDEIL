@@ -9,9 +9,9 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
 
 - `Contents/Info.plist`, `Contents/PkgInfo` (IDEiL's);
 - `Contents/MacOS/IDEiL` and `Contents/MacOS/ideil-engine`: system frameworks and `libc++` /
-  `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
-  only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
-  raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
+  `libSystem` only, no bundled dylib; the Lean runtime and libraries, mimalloc, libuv and GMP are
+  compiled in, and `IDEiL` also holds PILean's PNG codec and image operations and GLFW's key table as
+  data (sections below);
 - `Contents/Resources/`: `IDEiL.icns`, `logo.png` and `file-icons.bin` (IDEiL's own pictures, drawn at build time by PILean), `codicon.ttf` (Codicons),
   `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
   licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
@@ -23,7 +23,7 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
 - `Contents/Frameworks/libideil_vbp.dylib`: the blueprint site generator (verso-blueprint with the
   web assets it writes into sites, and PILean, which lays out and draws their dependency graphs;
   section below), run by `Contents/MacOS/ideil-engine-rt`;
-- the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
+- the terminal editor `dist/ideil` next to the app is the same Lean code without the window.
 
 The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
 `vendor/licenses/` (shipped as `Contents/Resources/licenses/` and in the manual's *Licences* page);
@@ -384,8 +384,10 @@ here.
 ## PILean
 
 - What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it at build time to draw
-  IDEiL's own pictures: the app icon, the Welcome mark, the disk-image art and the drawn file icons; no
-  IDEiL executable links it, and only those pictures ship from that use. The blueprint site generator
+  IDEiL's own pictures: the app icon, the Welcome mark, the disk-image art and the drawn file icons, and
+  only those pictures ship from that use. The GUI (`IDEiL`) links its PNG codec and image operations
+  (`PILean.Png`, `PILean.Image`), which write the shots of a scripted run (`IdeilGui.Shot`), with the
+  licence text `PILean-Apache-2.0.txt`. The blueprint site generator
   links its graph layout and drawing (`PILean.Graph`, with the parts of the library they use), so that
   code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
   text `PILean-Apache-2.0.txt`.
@@ -419,36 +421,22 @@ here.
     (2026-11-12; the exact versions the toolchain links are not pinned there).
 - Modifications: none. Ships in: both executables.
 
-## raylib, with GLFW and its single-header libraries (statically linked)
+## GLFW's key table (data)
 
-- What: Homebrew's raylib 6.2 (`/opt/homebrew/opt/raylib/lib/libraylib.a`, linked statically into
-  `ideil-gui`, which `scripts/bundle-app.sh` copies to `Contents/MacOS/IDEiL`; `bundle-app.sh` bundles
-  `libraylib.dylib` in `Contents/Frameworks/` only if the GUI ever links the dylib instead).
-- Source: <https://github.com/raysan5/raylib>, 6.2 (Homebrew bottle; `sbom.spdx.json` there).
-- Copyright: Ramon Santamaria (@raysan5) and contributors. Licence: zlib/libpng (the zlib licence; text in
-  the formula's `LICENSE`): no attribution is required in binaries, altered versions must be marked as
-  such, the notice must stay with source distributions.
-- raylib's build embeds: GLFW 3.x (Marcus Geelnard, Camilla Löwy; zlib/libpng licence) for the window
-  and input, and single-header libraries: stb_image, stb_image_write, stb_image_resize, stb_rect_pack
-  and stb_truetype (Sean Barrett; MIT or public domain), QOI, the "Quite OK Image" format (Dominic
-  Szablewski; MIT), sdefl / sinfl (Micha Mettke; MIT or public domain) and rprand (Ramon Santamaria;
-  zlib/libpng), visible as `_glfw*`, `_stbi_*`, `_stbiw_*`, `_stbir_*`, `_stbrp_*`, `_stbtt_*`,
-  `_qoi_*`, `_sdefl*`, `_sinfl*`, `_rprand_*` symbols in `IDEiL`. Their licence texts, taken from
-  raylib 6.2's `src/external/` (downloaded 2026-11-12 from the `6.2` tag), are in
-  `vendor/licenses/` (`GLFW-zlib.txt`, `stb-MIT-or-public-domain.txt`, `QOI-MIT.txt`,
-  `sdefl-sinfl-MIT-or-public-domain.txt`, `rprand-zlib.txt`).
-- IDEiL's text is drawn with CoreText alone and calls none of raylib's font or text functions (the
-  reach gate refuses them, `LeanTests/Reach/CObjects.lean`). stb_truetype still ships inside
-  `IDEiL`: raylib's text module, which holds it, is linked, since raylib's window start loads its
-  built-in default font from it. Its notice stays with the others.
-- Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
-- The test executable `ideil-gui-metal` (built, not shipped) links the same `libraylib.a` for its PNG
-  files only (raylib's image functions on the CPU, `c/ideil_r_raylib_png.c`); its window, input and
-  drawing are the system's AppKit, Metal, Core Animation and ImageIO frameworks, with no third-party
-  code. The Metal backend's shaders (`c/ideil_r_metal_msl.c`) are IDEiL's own: the rounded boxes are
-  the GLSL of `c/ideil_r_raylib_sdf.c` written again, and the vertices follow what raylib's
-  `DrawTexturePro`, `DrawRectangleRec` and `DrawLineEx` (`src/rtextures.c`, `src/rshapes.c`) send for
-  the same call, as a behaviour to match; no raylib source or shader is copied.
+- What: the macOS virtual key codes and the key numbers that IDEiL's key words carry
+  (`IdeilGui.NativeKeys.table`, 111 rows; the fixture `tests/fixtures/keys/glfw-cocoa-keycodes.txt`
+  holds the same rows). The numbers are GLFW's key numbering (`GLFW_KEY_*`), and the rows are GLFW's
+  map from a macOS key code to that numbering (`src/cocoa_init.c`, `createKeyTables`), recorded from
+  GLFW 3.x as raylib 6.2 bundles it (`glfwGetKeyScancode` for every key). IDEiL links no GLFW code:
+  the native view (`c/ideil_native_keys.m`) looks each key code up in this table.
+- Source: <https://github.com/glfw/glfw>; recorded 2026-12-02 from Homebrew's raylib 6.2
+  (`libraylib.a`).
+- Copyright: Marcus Geelnard, Camilla Löwy. Licence: zlib/libpng; text in
+  `vendor/licenses/GLFW-zlib.txt` (raylib 6.2's `src/external/glfw/LICENSE.md`).
+- Modifications: the rows are kept as data in Lean; nothing else of GLFW. Ships in: `IDEiL`.
+- The window, input and drawing are the system's AppKit, Metal, Core Animation, IOSurface and ImageIO
+  frameworks, with no third-party code. The Metal backend's shaders (`c/ideil_r_metal_msl.c`) are
+  IDEiL's own (a rounded box's signed distance, and an approximation of erf for its shadow).
 
 ## The manual's web assets (Verso)
 

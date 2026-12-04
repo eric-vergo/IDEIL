@@ -33,10 +33,10 @@ negative remainder, so a slow stream still moves exactly its distance.
 `IdeilProofs.UI.Wheel.advance_total` proves the arithmetic of the remainder: rows × row height +
 remainder = the remainder before + the distance of the event.
 
-**Notch or precise.** The scroll callback of GLFW carries only the delta (a precise delta times
-0.1). It does not carry the precise and phase flags of the event. Without new native code, IDEiL
-infers the kind from the shape of the deltas, with a port of the `MouseWheelClassifier` of VS Code
-(`accept`, `isPhysical`):
+**Notch or precise.** The mouse word of a scroll event carries only the delta (a precise delta
+times 0.1). It does not carry the precise and phase flags of the event (the native view gives the
+phase to the frame trace only). IDEiL infers the kind from the shape of the deltas, with a port of
+the `MouseWheelClassifier` of VS Code (`accept`, `isPhysical`):
 
 * It keeps the last five events, each with a score. Both axes give a trackpad. A delta that is not
   an integer is more probably a trackpad. A multiple of the previous delta is more probably a wheel.
@@ -48,8 +48,8 @@ one notch.
 
 Units: distances are in wheel units of 1/600 point (`unitsPerPt`). A notch, three terminal rows,
 four terminal columns and the tenth of a point of a trackpad at 1.25 are all whole numbers of them.
-Thus nothing drifts. Event sizes are in hundredths of a GLFW step (`Mouse.amount`: a notch is 100,
-and a precise delta of p points is 10 × p).
+Thus nothing drifts. Event sizes are in hundredths of a scroll step (`Mouse.amount`: a notch is
+100, and a precise delta of p points is 10 × p).
 
 ## Main definitions
 
@@ -90,9 +90,9 @@ element of VS Code divides them by 40 (`deltaY / 40`), and scrolls 50 pixels for
 pixels for each pixel. No trackpad was measured against VS Code (its harness posts only notches). -/
 def trackpadPct : Nat := 125
 
-/-- The wheel units for each hundredth of a GLFW step of a precise delta. GLFW multiplies a precise
-delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step. Each is a tenth of a
-point times `trackpadPct`. -/
+/-- The wheel units for each hundredth of a scroll step of a precise delta. The native view
+multiplies a precise delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step.
+Each is a tenth of a point times `trackpadPct`. -/
 def preciseU : Nat := unitsPerPt * trackpadPct / 1000
 
 /-- Option (Alt) multiplies the distance (the `fastScrollSensitivity` of VS Code). -/

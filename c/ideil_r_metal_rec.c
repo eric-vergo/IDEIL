@@ -3,9 +3,9 @@
  * The drawing calls of c/ideil_r.h on Metal, recorded: each primitive becomes vertices (two triangles a
  * quad) in one array, grouped into draws (one texture, sampler and scissor) and passes (one target); the
  * flush (c/ideil_r_metal_enc.m) copies the array into one vertex buffer and encodes the passes; the
- * primitives' vertices are c/ideil_r_metal_prim.c's. The clip stack, its meet, its cut to
- * whole units and its depth of eight are the raylib backend's too; its scissor is in device pixels (units
- * times the pass's pixels per unit, as raylib's BeginScissorMode on a Retina window). Main thread. C: plain
+ * primitives' vertices are c/ideil_r_metal_prim.c's. The clip stack, its meet, its cut to whole units and
+ * its depth of eight are c/ideil_r.h's; its scissor is in device pixels (units times the pass's pixels per
+ * unit). Main thread. C: plain
  * arrays, no Metal object is touched here. */
 #ifdef __APPLE__
 #include "ideil_r_metal.h"
@@ -68,7 +68,7 @@ static IdeilRRect meet(IdeilRRect a, IdeilRRect b) {  /* the intersection of two
   float x1 = a.x + a.w < b.x + b.w ? a.x + a.w : b.x + b.w, y1 = a.y + a.h < b.y + b.h ? a.y + a.h : b.y + b.h;
   return (IdeilRRect){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
 }
-/* The scissor follows each call as on raylib: a push clips to r met with the top (kept when fewer than
+/* The scissor follows each call: a push clips to r met with the top (kept when fewer than
  * eight are); a pop returns to the one below the top, or to none. */
 void ideil_r_clip_push(IdeilRRect r) {
   if (g_depth > 0) r = meet(r, g_clip[g_depth - 1]);

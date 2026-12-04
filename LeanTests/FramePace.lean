@@ -31,9 +31,9 @@ namespace FramePace
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-/-- A stub backend for the loop as raylib behaves: no frame wanted by itself, `idle` answering
-`woke` (counted in `idles`), and an event poll that logs `gather` and runs `onGather`. Reads are
-logged as `read`. -/
+/-- A stub backend for the loop as the native backend behaves: no frame wanted by itself, `idle`
+answering `woke` (counted in `idles`), and an event poll that logs `gather` and runs `onGather`.
+Reads are logged as `read`. -/
 def paced (b : Backend) (log : IO.Ref (Array String)) (woke : Bool) (idles : IO.Ref Nat)
     (onGather : IO Unit) : Backend :=
   { b with
@@ -84,7 +84,7 @@ def run (check : Check) : IO Unit := do
     | check "pace shell" false ""; return
   discard <| Stub.take r
   log.set #[]
-  -- the key reaches the backend's queue only inside the poll, as GLFW's callbacks do
+  -- the key reaches the backend's queue only inside the poll, as the native view's events do
   let typed := paced b log false idles (r.keys.modify (·.push (.char 'q')))
   let some sh ← IdeilGui.step typed {} sh | check "pace step" false ""; return
   let l ← log.get

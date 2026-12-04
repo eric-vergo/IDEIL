@@ -25,7 +25,8 @@ frame makes. The input calls read what the test put in the refs of the record.
 
 The cell of the stub is 0.6 × 1.25 em of the font size (`metricsAt`), × the DPI scale.
 `setFontSize` calculates `size` again from the pixel size `pixRef` of the window and that cell, and
-marks the canvas lost. The close button is edge-triggered like that of raylib: a read clears it.
+marks the canvas lost. The close button is edge-triggered like that of the native window: a read
+clears it.
 `pixelChrome` and `hasDialogs` keep their defaults (off). A test that uses them overrides the
 field.
 -/

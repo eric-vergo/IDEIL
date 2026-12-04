@@ -4,8 +4,8 @@
  * c/ideil_gui_inject.m follows for taps; it ignores these lines) a thread follows the file for
  *   wheel <x> <y> <l|p> <ms> <dx>,<dy> [<dx>,<dy> ...]
  * and, on the main thread, moves the window's pointer to content point (x, y) and hands each delta to the
- * call the window's scrollWheel: ends in (GLFW's _glfwInputScroll, c/ideil_gui_mbtn.c; the native view's
- * queue, c/ideil_gui_ninput.m), so IDEiL's scroll handling runs exactly as for an OS event. `l`: the deltas are lines (a mouse
+ * call the window's scrollWheel: ends in (the native view's queue, c/ideil_gui_ninput.m), so IDEiL's
+ * scroll handling runs exactly as for an OS event. `l`: the deltas are lines (a mouse
  * notch is 1); `p`: points of a precise device, multiplied by 0.1 first as scrollWheel: does for
  * hasPreciseScrollingDeltas. `ms` apart (fractions allowed: 8.333 is a 120 Hz stream) on a grid of
  * absolute times from the first, so the time a delivery waits for the main thread is not added to the
@@ -19,7 +19,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "ideil_gui.h"
-/* The window's input path (c/ideil_gui_mbtn.c on GLFW, c/ideil_gui_ninput.m on the native view), main
+/* The window's input path (c/ideil_gui_ninput.m), main
  * thread: the pointer to content point (x, y); one scroll event of offsets (dx, dy). */
 void ideil_gui_wheel_at(double x, double y); void ideil_gui_wheel_one(double dx, double dy);
 #define NV 512
@@ -30,12 +30,12 @@ static int parse(const char *line, double *x, double *y, char *unit, double *ms)
   if (sscanf(line, "wheel %lf %lf %c %lf %n", x, y, unit, ms, &off) < 4 || !off) return 0;
   int n = 0; const char *p = line + off; double a, b; int k;
   while (n < NV && sscanf(p, "%lf,%lf%n", &a, &b, &k) == 2) {
-    double f = *unit == 'p' ? 0.1 : 1.0;  /* scrollWheel: (GLFW's and the native view's): precise x 0.1 */
+    double f = *unit == 'p' ? 0.1 : 1.0;  /* the native view's scrollWheel: precise x 0.1 */
     g_dx[n] = a * f; g_dy[n] = b * f; n++; p += k;
   }
   return n;
 }
-/* Main thread: the pointer, then deltas i..j-1 as the window delivers them (both zero: skipped, as GLFW
+/* Main thread: the pointer, then deltas i..j-1 as the window delivers them (both zero: skipped, as the view
  * and AppKit skip an event without a delta). */
 static void deliver(double x, double y, int i, int j) {
   __block int a = i, b = j; __block double px = x, py = y;

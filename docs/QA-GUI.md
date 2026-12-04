@@ -7,7 +7,7 @@ the machine it runs on. There are two ways to drive the app, for two jobs:
 |---|---|---|
 | use for | checks that need the operating system's own input path | deterministic reproductions, smoke and regression flows |
 | input | macOS events posted to the pinned IDEiL process, or posted into its own event queue | `Event`s injected into the app's loop by `IdeilGui/Script.lean` (no OS input) |
-| exercises | the whole stack: focus, raylib/GLFW key and mouse handling, menus, HiDPI | the reducer, the renderer and the C drawing; not the OS input path |
+| exercises | the whole stack: focus, the native view's key and mouse handling, menus, HiDPI | the reducer, the renderer and the C drawing; not the OS input path |
 | capture | `mac-drive.sh shot` = `screencapture -l <window id>` (window frame, title bar, real pixels) | `shot <png>` step = the frame's content area, taken at the end of a frame |
 | needs | Accessibility and Screen Recording for the app the shell runs in, and the GUI lock | nothing (a hidden background instance) |
 
@@ -59,7 +59,7 @@ developer's session or act on another app:
 5. Pointer input into IDEiL's GL view: pid-posted mouse events do not reach it, so presses go
    **in-process**: start the instance with `IDEIL_GUI_INJECT=<file>` and use
    `mac-drive.sh itap <target> <ms> [n]` (`c/ideil_gui_inject.m`: NSEvents posted into the app's own
-   queue: AppKit's and GLFW's real path, nothing leaves the process). The scripted GUI
+   queue: AppKit's and the native view's real path, nothing leaves the process). The scripted GUI
    (`mouse click @target`: press and release in one frame) and the stub tests cover the rest.
    `tests/gui/mac_tap_check.sh` also starts its instance with `c/ideil_aeguard.c` (every Apple Event
    the instance would send is logged and refused).
@@ -110,7 +110,7 @@ table: "Reading accept.sh" below).
   runner's idle-CPU row then fail with that reason.
 - **Scripted runs need no lock.** `gui-drive.sh`, `reference-shots.sh`, `golden.sh` and `docs-shots.sh` start
   the app with `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost
-  application (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no
+  application (NSApplication's activation methods do nothing, the policy is Prohibited: no Dock tile, no
   menu bar), every window is transparent, click-through and parked at x, y < -20000 before it is
   ordered in, the general pasteboard is a private one, App Nap is held off. The scripted steps, shots
   (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers work as in a
@@ -200,7 +200,7 @@ One row per check: `result` PASS, FAIL or SKIPPED (a check the run cannot make, 
 summary: never a silent pass), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
 `dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails
 the run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N
-passed …`, `gui-smoke: PASS …`, …) and the next line its log. A FAIL row: open that log (each suite names
+passed …`, `gui-smoke: PASS …`, `native view: N passed, 0 failed`, …) and the next line its log. A FAIL row: open that log (each suite names
 the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
 (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
@@ -389,10 +389,8 @@ pointer (`pointer.txt`) and the drag's line. A drag's speed is a motion profile:
 `ramp/A/B`, `step/A/B`, `stopgo/V/MS`, `sine/M/A/HZ`, `human/SEED/M` (a seeded random walk of the
 speed: the same seed, the same path). A refused drag (the user's hand, another app in front) is retried
 with a new recording; a display change stops the run (the button released).
-`FLICKER_LAYERDUMP=1` loads `tests/tools/layerdump` into the instance (`layers.txt`: the view and layer
-tree at the start, after the set-up and inside the first live resize); `FLICKER_MODE=window` records the
-window's own surface instead of the screen. wincap needs the Screen Recording permission of the app the
-terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
+`FLICKER_MODE=window` records the window's own surface instead of the screen. wincap needs the
+Screen Recording permission of the app the terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
 it exits 4 and says so. `flicker_measure.py` works in points on any display, writes `flicker.json` and,
 with `--sheet`, `sheet.png` (a timeline and the worst frames between their neighbours) into the
 recording, and refuses to put recordings from different display configurations together (unless
@@ -552,9 +550,9 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
 
 ## Gotchas
 
-- **Modifier chords need held modifiers.** raylib reads Ctrl/Shift/Alt as key state at frame time
-  (`IsKeyDown` in `ideil_gui_poll`), and a press and release of everything within one frame is seen as
-  a bare key. `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms.
+- **Modifier chords need the modifiers on the key event.** The native view reads each key event's own
+  modifier flags; `mac-drive.sh key` posts Quartz events that hold the modifiers for 60 ms around the
+  key, so the key event carries them.
 - **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
   machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
   instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take
@@ -564,8 +562,8 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
   content; `mac-drive.sh cell` accounts for both.
 - **`shot` vs `screencapture`.** The in-app shot has no title bar and needs no permission;
   `mac-drive.sh shot` (`-o`: no shadow) includes the title bar and is what the user sees.
-- **The unbundled program has GLFW's default menus**: `ideil-gui` run outside a bundle gets
-  `Apple / ideil-gui / Window`; the bundled app has IDEiL's menu bar.
+- **The unbundled program is not IDEiL.app**: run outside a bundle, macOS names the app after the binary
+  (`ideil-gui`) in the menu bar and the Dock.
 - **Timing.** The app starts in about 1 s, the engine's first check of a small file takes about 1 s
   more; `IDEIL_GUI_QUIT_MS` kills a session at that time, so leave it out (or large) for a session by
   hand. The scripts find processes with `ps -axo pid=,comm=`, not `pgrep`.
@@ -582,7 +580,7 @@ it types 64 characters in one burst and presses F12 / Shift-F12.
 
 The GL framebuffer has no native views, so a scripted `shot` takes each shown web tab's page with
 `takeSnapshotWithConfiguration` after the frame and draws it into the PNG at the tab's rect
-(`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the page's mask was last
+(`IdeilGui.Native` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the page's mask was last
 given (an overlay's box: the window shows there, as on screen). The `mouse` steps do not click inside a
 page (they feed IDEiL's own events, not the page's); toolbar buttons, menus and tabs work, and the `web`
 steps below act in the page. `tests/gui/png_probe.py near` measures how much of a cell rect is near a

@@ -8,7 +8,7 @@ import Std.Data.HashSet
 /-!
 # The texture caches of the window
 
-The caches of the raylib backend (`IdeilGui.Raylib`): the glyph atlas (`IdeilGui.Atlas`), the store
+The caches of the native backend (`IdeilGui.Native`): the glyph atlas (`IdeilGui.Atlas`), the store
 of the formulas' masks and the store of the pictures (`IdeilGui.MaskStore`), with the texture ids
 (`IdeilGui.TexCmd.Ids`) that they share. Lean decides what each cache keeps and where, and the
 lowering of a frame draws from the caches' view (`IdeilGui.CacheState.View`). The native side

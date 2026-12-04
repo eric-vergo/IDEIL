@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's process entry and main-thread job queue. Cocoa (so raylib/GLFW) needs the process main thread,
+ * The GUI's process entry and main-thread job queue. Cocoa (AppKit, the window) needs the process main thread,
  * but Lean's runtime runs the Lean `main` on a new thread; ideil-gui is linked with `-e _ideil_gui_entry`,
  * which starts Lean's C `main` on a second thread and serves its jobs (ideil_gui_on_main) on the main one.
  * C: this runs before any Lean code. With IDEIL_GUI_STDERR=log stderr goes to ideil-gui-stderr-<pid>.log in the

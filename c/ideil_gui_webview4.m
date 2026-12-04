@@ -50,14 +50,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, u
   for (size_t k = 0; k < n; k++) { double v[4]; for (int j = 0; j < 4; j++) v[j] = (double)lean_unbox(lean_array_get_core(a, 4 * k + j));
     [rs addObject:[NSValue valueWithRect:NSMakeRect(v[0], v[1], v[2], v[3])]]; }
   ideil_gui_on_main(^{ NSView *o = ideil_webview_host(i), *cv = o.superview; if (!o) return;
-    o.wantsLayer = YES; NSWindow *w = o.window; NSResponder *f = w.firstResponder;  /* modal: the keys to raylib */
+    o.wantsLayer = YES; NSWindow *w = o.window; NSResponder *f = w.firstResponder;  /* modal: the keys to the editor's view */
     if (modal && [f isKindOfClass:NSView.class] && [(NSView *)f isDescendantOf:o]) [w makeFirstResponder:w.contentView];
     if (rs.count == 0 || !cv || o.window != ideil_webview_main()) { o.layer.mask = nil; [o setValue:@[] forKey:@"holes"]; return; }
     CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRect(p, NULL, o.bounds); NSMutableArray *hs = [NSMutableArray array];
     for (NSValue *r in rs) { NSRect q = r.rectValue;
       if (!cv.isFlipped) q.origin.y = cv.bounds.size.height - q.origin.y - q.size.height;
       q = [o convertRect:q fromView:cv]; CGPathAddRoundedRect(p, NULL, q, 8, 8);  /* the boxes' r8 */ [hs addObject:[NSValue valueWithRect:q]]; }
-    [o setValue:hs forKey:@"holes"];  /* IdeilWebHost's hitTest: presses there reach the GL view */
+    [o setValue:hs forKey:@"holes"];  /* IdeilWebHost's hitTest: presses there reach the editor's view */
     CAShapeLayer *m = [CAShapeLayer layer]; m.frame = o.bounds; m.path = p; m.fillRule = kCAFillRuleEvenOdd;
     CGPathRelease(p); o.layer.mask = m; });
   return lean_io_result_mk_ok(lean_box(0)); }

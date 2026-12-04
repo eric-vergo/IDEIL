@@ -15,10 +15,11 @@ transparent, off every screen, the app never active),
 posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 (`NativeView.poll`), and checks the words that the view packed:
 
-1. keys: a press of every key of the map gives its GLFW code; the modifiers give bits 24 to 27; a
-   repeat gives a word only for a key that repeats; a modifier key gives a press when it goes down,
-   also the right one while the left is held, and again after the focus went and came back;
-   each word decodes (`Keys.decodeEvents`) to the event that the word's model states;
+1. keys: a press of every key of the map gives its key number (GLFW's numbering); the modifiers
+   give bits 24 to 27; a repeat gives a word only for a key that repeats; a modifier key gives a
+   press when it goes down, also the right one while the left is held, and again after the focus
+   went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
+   states;
 2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
    grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
    composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
@@ -28,9 +29,10 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    request, and a subview over the view that takes its own clicks, as a web view's host does;
 5. the arrival stamps: each event's time lies between its post and the poll that drained it; the
    time from arrival to the poll is printed (`docs/measurements/native-view.md`);
-6. images: ImageIO's decoder gives the same bytes as raylib's for the test images of the repository
-   that raylib decodes; the JPEGs, which raylib's build does not decode, give their known mid-grey;
-   both refuse an image whose header names more pixels than their cap (`IDEIL_R_MAX_PIXELS`).
+6. images: ImageIO's decoder gives, for each test image of the repository, the size and the
+   fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
+   gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
+   pixels than its cap (`IDEIL_R_MAX_PIXELS`).
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -40,11 +42,6 @@ namespace NativeViewTest
 
 open Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Result count failIndented)
-
-/-- raylib's decoder (`c/ideil_native_alone.c`), the one ImageIO's must match. -/
-@[extern "ideil_native_decode_raylib"]
-opaque decodeRaylib (ext : @& String) (bytes : @& ByteArray) :
-  IO (Option (UInt32 × UInt32 × ByteArray))
 
 /-- Posts one test event to the hidden window (the lines of `c/ideil_native_inject.m`, a test
 object). The result is `false` when the line is not known, or when the window is not the hidden
@@ -65,12 +62,13 @@ def same (a b : Array UInt32) : Bool := a == b
 comes from the input source in use, and is checked with explicit characters below). -/
 def keysOf (w : Array UInt32) : Array UInt32 := w.filter (· &&& 0x40000000 == 0)
 
-/-- The modifier bits of a key word from GLFW's bits (1 Shift, 2 Control, 4 Option, 8 Command). -/
+/-- The modifier bits of a key word from the inject lines' bits (1 Shift, 2 Control, 4 Option,
+8 Command). -/
 def keyMods (m : Nat) : UInt32 :=
   (if m &&& 10 != 0 then 0x1000000 else 0) ||| (if m &&& 1 != 0 then 0x2000000 else 0) |||
     (if m &&& 4 != 0 then 0x4000000 else 0) ||| (if m &&& 8 != 0 then 0x8000000 else 0)
 
-/-- The modifiers that `Keys.decodeEvents` gives for GLFW's bits. -/
+/-- The modifiers that `Keys.decodeEvents` gives for the inject lines' bits. -/
 def evMods (m : Nat) : Mods :=
   { ctrl := m &&& 10 != 0, shift := m &&& 1 != 0, alt := m &&& 4 != 0, cmd := m &&& 8 != 0 }
 
@@ -78,7 +76,7 @@ def evMods (m : Nat) : Mods :=
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
-    -- AppKit keeps the context-menu key (110) from `keyDown:`: GLFW's view never sees it either
+    -- AppKit keeps the context-menu key (110) from `keyDown:`: the view never sees it
     let want := if mac == 110 then #[] else #[g.toUInt32]
     ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
   for m in [1, 2, 4, 8, 3, 13] do
@@ -96,7 +94,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "key: Shift and Command press as keys when they go down"
     (same w #[340 ||| keyMods 1, 343 ||| keyMods 8]) s!"{w}"
   let (w, _) ← drive ["flags 56 1", "flags 60 1", "flags 60 1", "flags 56 0"]
-  ck "key: a right Shift goes down while the left is held (GLFW's rule)"
+  ck "key: a right Shift goes down while the left is held"
     (same w #[340 ||| keyMods 1, 344 ||| keyMods 1]) s!"{w}"
   -- each its own poll: a `focus` line acts at once, a posted event when the poll dispatches it
   let (w1, _) ← drive ["flags 55 8"]
@@ -219,40 +217,48 @@ def stamps (ck : String → Bool → String → IO Unit) (n : Nat) : IO (Array N
     s!"{bad.toList.take 3}"
   return lat
 
-/-- The test images of the repository decoded by ImageIO and by raylib: the same size and bytes. -/
+/-- The 64-bit FNV-1a hash of `b`: the fingerprint of a decoded image's bytes. -/
+def fnv (b : ByteArray) : UInt64 :=
+  b.foldl (fun h x => (h ^^^ x.toUInt64) * 0x100000001b3) 0xcbf29ce484222325
+
+/-- The test images of the repository with the width, the height and the `fnv` of the RGBA bytes
+(rows from the top, straight alpha) that stb_image decodes them to, recorded from its decoder on
+this tree. -/
+def stbImages : List (String × Nat × Nat × UInt64) := [
+  ("tests/fixtures/img/a.png", 2, 3, 9525755382168399707),
+  ("tests/fixtures/img/alpha.png", 64, 48, 8284319024596533029),
+  ("tests/fixtures/img/a.gif", 2, 3, 9525755382168399707),
+  ("tests/fixtures/img/a.bmp", 2, 3, 9525755382168399707),
+  ("tests/fixtures/math/katex-ref/Paths-1x.png", 900, 560, 5913062044943125254),
+  ("tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png", 143, 348,
+    5529255870880662712),
+  ("tests/fixtures/pilean/Example/Figures/Example.circleAnimation.gif", 240, 240,
+    4762923606506348945),
+  ("tests/fixtures/review/Review/diagram.png", 2, 3, 9525755382168399707),
+  ("tests/gui/golden/half_tile.png", 1440, 900, 1436612185773935136)]
+
+/-- The test images of the repository decoded by ImageIO: the sizes and bytes of `stbImages`, the
+JPEGs' mid-grey, and the pixel cap. -/
 def images (ck : String → Bool → String → IO Unit) : IO Unit := do
-  let files := ["tests/fixtures/img/a.png", "tests/fixtures/img/alpha.png",
-    "tests/fixtures/img/a.jpg", "tests/fixtures/img/b.jpg", "tests/fixtures/img/a.gif",
-    "tests/fixtures/img/a.bmp", "tests/fixtures/math/katex-ref/Paths-1x.png",
-    "tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png",
-    "tests/fixtures/pilean/Example/Figures/Example.circleAnimation.gif",
-    "tests/fixtures/review/Review/diagram.png", "tests/gui/golden/half_tile.png"]
-  for f in files do
-    let bytes ← IO.FS.readBinFile f
-    let ext := "." ++ ((System.FilePath.mk f).extension.getD "")
-    let a ← NativeView.decodeImage bytes
-    let b ← decodeRaylib ext bytes
-    match a, b with
-    | some (w, h, p), some (w', h', p') =>
-      let diff := (List.range p.size).foldl (fun n i =>
-        if i < p'.size && p[i]! != p'[i]! then n + 1 else n) 0
-      ck s!"image: {f} decodes to raylib's bytes"
-        (w == w' && h == h' && p.size == p'.size && diff == 0)
-        s!"{w}x{h} vs {w'}x{h'}, {diff} bytes differ"
-    | some (w, h, p), none =>
-      -- raylib's build decodes no JPEG: the fixture is one DC-only block of level 0, mid-grey
+  for (f, w', h', fp) in stbImages do
+    match ← NativeView.decodeImage (← IO.FS.readBinFile f) with
+    | some (w, h, p) =>
+      ck s!"image: {f} decodes to stb_image's bytes"
+        (w.toNat == w' && h.toNat == h' && p.size == w' * h' * 4 && fnv p == fp)
+        s!"{w}x{h} vs {w'}x{h'}, fingerprint {fnv p} vs {fp}"
+    | none => ck s!"image: {f} decodes" false ""
+  for f in ["tests/fixtures/img/a.jpg", "tests/fixtures/img/b.jpg"] do
+    -- each fixture is one DC-only block of level 0: mid-grey
+    match ← NativeView.decodeImage (← IO.FS.readBinFile f) with
+    | some (w, h, p) =>
       let grey := (List.range 6).all fun i => p[4 * i]! == 128 && p[4 * i + 1]! == 128 &&
         p[4 * i + 2]! == 128 && p[4 * i + 3]! == 255
-      ck s!"image: {f} (no raylib decoder) is its mid-grey 2 x 3"
-        (ext == ".jpg" && w == 2 && h == 3 && p.size == 24 && grey)
+      ck s!"image: {f} is its mid-grey 2 x 3" (w == 2 && h == 3 && p.size == 24 && grey)
         s!"{w}x{h} {p.toList.take 8}"
-    | _, _ => ck s!"image: {f} decodes with both" false s!"{a.isSome} {b.isSome}"
+    | none => ck s!"image: {f} decodes" false ""
   -- a valid PNG whose header names 8193 x 8193 pixels, one row and column over the cap of 2^26
-  let big ← IO.FS.readBinFile "tests/fixtures/img/over-pixel-cap.png"
-  let a ← NativeView.decodeImage big
-  let b ← decodeRaylib ".png" big
-  ck "image: an image over the decoders' pixel cap is refused by both" (a.isNone && b.isNone)
-    s!"{a.isSome} {b.isSome}"
+  let a ← NativeView.decodeImage (← IO.FS.readBinFile "tests/fixtures/img/over-pixel-cap.png")
+  ck "image: an image over the decoder's pixel cap is refused" a.isNone s!"{a.isSome}"
 
 end NativeViewTest
 

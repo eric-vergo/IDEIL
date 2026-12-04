@@ -126,7 +126,7 @@ code that places the rectangles once the sizes are known, are shared with the te
 **The scripted grid.** A script's `resize <cols> <rows>` asks for a cell grid while the GUI derives
 its grid from the window. When the layout derives another grid (a panel opened), the shell sizes the
 window again for the script's grid, a few times at most (`Backend.setGrid`, `scriptGrid` in
-`IdeilGui/Raylib.lean`), until a `resize … pt` step. Every cell script keeps its meaning, and the
+`IdeilGui/Native.lean`), until a `resize … pt` step. Every cell script keeps its meaning, and the
 layout drawn is the real one; only scripted runs are affected.
 
 ### Pane sizes in points

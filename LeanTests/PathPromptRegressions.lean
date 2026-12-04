@@ -66,7 +66,7 @@ def run (check : Check) : IO Unit := do
   let ps ← openPathsOf "" #[(fx / "ok.lean").toString]
   check "openPathsOf: a file with no folder open brings its folder first"
     (ps.size == 2 && ps[0]!.2 && !ps[1]!.2 && ps[1]!.1 == fx / "ok.lean") s!"{repr ps}"
-  -- the raw GLFW key events (KEY_BACKSLASH 92 with Ctrl, with Cmd) split
+  -- the raw key events (the backslash key, 92, with Ctrl, with Cmd) split
   let ctrlBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit]
   let cmdBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit ||| Keys.cmdBit]
   check "Ctrl-\\ and Cmd-\\ decode to .ctrl '\\\\'"

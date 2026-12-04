@@ -121,9 +121,9 @@ pixel overlays lie. So no close path (Cmd-W, `×`, Close Others, a group closing
 its own case. Ids are never reused within a run; the pseudo path is `web:<id>`; sessions keep text
 tabs only.
 
-Each native view is a child view of the window's content view, above the OpenGL surface, inside a
-host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host swallows the key, scroll and mouse
-events the page leaves, so they do not travel up the responder chain into the editor; its
+Each native view is a child view of the window's content view (the GUI's own view), above that
+view's Metal layer, inside a host view (`IdeilWebHost`, `c/ideil_gui_webview3.m`). The host
+swallows the key, scroll and mouse events the page leaves, so they do not travel up the responder chain into the editor; its
 `performKeyEquivalent:` runs before the web view's: Cmd-C, V, X, A, Z, Shift-Z and F go to the page,
 Cmd-Q, H, M and `,` to the menu bar, and every other Cmd, Ctrl or function key is queued as a `key`
 event in IDEiL's own packing and decoded by the GUI loop as if typed in the editor. A detached tab
@@ -332,7 +332,7 @@ compared on its own band (`docs/design/blueprint.md`, "Several challenges and a 
 - **Evicting queued `nav` lines when the queue is full** instead of a fixed share for them. A fixed
   share is simpler and enough, since Lean drains the queue every frame.
 - **The embedded view as a borderless child window glued to the pane.** Not needed: a child view
-  over the GL surface draws above it without flicker, and the host view solves the key routing.
+  over the native view's Metal layer draws above it without flicker, and the host view solves the key routing.
 - **The location with a site name before the path, or undecoded.** The path alone, decoded only
   when the decoded text is safe, names the page without the token.
 - **Freshness from Lake's traces** (above), or splitting Verso's traversal from its emission

@@ -2,9 +2,9 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Test hooks of the C side, linked into the test build only (lakefile.lean's ideil_gui_hooks_a; the
  * product links c/ideil_gui_nohooks.c instead): whether a step script (IDEIL_GUI_SCRIPT) drives the run,
- * for c/ideil_gui_input.c, which then leaves the pointer to the script so that shots stay repeatable (the
+ * for c/ideil_gui_ninput.m, which then leaves the pointer to the script so that shots stay repeatable (the
  * Lean side reads the same variable through Ideil.Rt.TestHooks); a flood of the web queue for the step
- * script's `web <id> flood` step (IdeilGui.Script). C: c/ideil_gui_input.c asks the first from C, and the
+ * script's `web <id> flood` step (IdeilGui.Script). C: c/ideil_gui_ninput.m asks the first from C, and the
  * second pushes onto the queue of c/ideil_gui_webq.c, whose lines are CoreFoundation strings. */
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>

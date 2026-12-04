@@ -14,11 +14,15 @@ import Ideil.Rt.TestHooks
 import Ideil.UI.App.ImageStore
 import IdeilGui.Lower
 import IdeilGui.Caches
+import IdeilGui.Shot
+import IdeilGui.NativeKeys
 
 /-!
-# The raylib backend
+# The native backend
 
-The macOS window behind `ideil-gui`. The module has these parts:
+The macOS window behind `ideil-gui`: AppKit's window and view (`c/ideil_native_*`,
+`c/ideil_gui_nwin.m`, `c/ideil_gui_ninput.m`) and the Metal backend of the drawing interface
+`c/ideil_r.h` (`c/ideil_r_metal*`). The module has these parts:
 
 * the `@[extern]` bindings to the C and Objective-C files under `c/` (each listed with its exports
   in `docs/PURITY.md`);
@@ -31,20 +35,20 @@ makes each `Backend` field record a log line. Thus nothing here runs under test.
 ## Main definitions
 
 * `rlInit` … `rlWindowFocused`: the native calls, one for each C export.
-* `backend`: the raylib `Backend` (cells, decorations, images, pixel chrome, web views, the fonts
+* `backend`: the native `Backend` (cells, decorations, images, pixel chrome, web views, the fonts
   of the formulas).
 * `driver`: the `IdeilGui.Script.Driver` of a scripted run in the real window (shots, resizes, the
   geometry file, page queries).
 
 ## Implementation notes
 
-**Threads.** Cocoa, and thus raylib, must have the main thread of the process. But the runtime of
+**Threads.** AppKit and the window must have the main thread of the process. But the runtime of
 Lean runs the Lean `main` on a second thread (`c/ideil_gui_main.c`). Each binding is called from
-that Lean thread. A C function that touches raylib or AppKit runs that part as a job on the main
+that Lean thread. A C function that touches AppKit or Metal runs that part as a job on the main
 thread, and waits for it. Thus the calls stay in program order.
 
 A few calls touch only C state, and run on the calling thread. These are `rlFrameSet`,
-`rlMenuPoll`, `rlWvPoll`, `rlShotOverlay`, and `rlOpenPoll` after its first call. The first call
+`rlMenuPoll`, `rlWvPoll` and `rlOpenPoll` after its first call. The first call
 installs the open-documents handler on the main thread. During a live window resize, the main
 thread asks the waiting Lean thread for a frame (`rlLiveSet`). The main thread reads the bytes of
 the frame (`rlFrameSet`) only inside the jobs of `rlEnd` and `rlPresentOnly`, while the Lean thread
@@ -72,17 +76,22 @@ the 16 ANSI colors.
 * `docs/design/pixel-chrome.md`: the 2x offscreen frame (`IDEIL_GUI_SCALE=2`).
 -/
 
-namespace IdeilGui.Raylib
+namespace IdeilGui.Native
 
 open Ideil.Term
 
-/-! ### The frame (`c/ideil_gui.c`, `c/ideil_gui_live.m`, `c/ideil_gui_idle.m`) -/
+/-! ### The frame (`c/ideil_gui_nwin.m`, `c/ideil_gui_frame.c`, `c/ideil_gui_live.m`,
+`c/ideil_gui_idle.m`) -/
 
 /-- Opens the window: `cols × rows` cells of `cellW × cellH` points, the editor font `font` (a
 `.ttf` / `.ttc` path) at `fs` points × the DPI scale, titled `title`. Main thread. The caller then
 reads the font's metrics and sets the real cell size (`rlSetCell`). -/
 @[extern "ideil_gui_init"]
 opaque rlInit (cols rows cellW cellH fs : UInt32) (title : @& String) (font : @& String) : IO Unit
+/-- Gives the native view its key map (`NativeKeys.encode`): a key press becomes the key word of its
+key number through it, and a key that the map does not hold gives no key word. Called once, after
+`rlInit`. Main thread. -/
+@[extern "ideil_gui_set_keys"] opaque rlSetKeys (map : @& ByteArray) : IO Unit
 /-- Starts a frame on the canvas. The result is six words. The first is 1 when the canvas was made
 again. This occurs when the render size changed, when fallback glyph fonts were loaded, or when a
 live frame drew in between. The caller then paints each cell again. The others are the geometry
@@ -98,20 +107,20 @@ called from the Lean thread only, and the bytes are read inside the main-thread 
 thread waits. -/
 @[extern "ideil_gui_frame_set"] opaque rlFrameSet (b : ByteArray) : IO Unit
 /-- Ends the frame. It composes the canvas and the frame's primitives (`rlFrameSet`) onto the
-window, and swaps. Then it waits until one refresh interval of the display of the window passed
-after the previous frame (`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its
-event poll. Main thread. -/
+window, and presents it. Then it waits until one refresh interval of the display of the window
+passed after the previous frame (`c/ideil_gui_pace.c`). It does not poll the events. Main
+thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
-/-- The event poll of the window (the `PollInputEvents` of raylib, `c/ideil_gui_pace.c`). The GLFW
-callbacks fill the key, button and scroll queues. AppKit dispatches the queued events (also to the
-web views). A live resize runs inside it. Main thread. -/
+/-- The event poll of the window (`c/ideil_gui_nwin.m`). AppKit dispatches the queued events to
+the native view, which fills the key, button and scroll queues (`c/ideil_native_queue.c`), and to
+the web views. A live resize runs inside it. Main thread. -/
 @[extern "ideil_gui_poll_events"] opaque rlPollEvents : IO Unit
-/-- Ends a live frame. It composes and swaps like `rlEnd`, but does not wait for the pace
+/-- Ends a live frame. It composes and presents like `rlEnd`, but does not wait for the pace
 (`c/ideil_gui_live.m`). The next frame paints the full canvas again. Main thread. -/
 @[extern "ideil_gui_present_only"] opaque rlPresentOnly : IO Unit
 /-- Installs `f` as the live frame (`c/ideil_gui_live.m`). A window resize can run inside the event
 poll of `rlPollEvents`. Then the main thread asks the Lean thread, which waits for that poll, to
-run `f`. The raylib calls of `f` then run on the main thread as usual. It is called from the Lean
+run `f`. The drawing calls of `f` then run on the main thread as usual. It is called from the Lean
 thread that runs the loop, and the closure is kept. -/
 @[extern "ideil_gui_live_set"] opaque rlLiveSet (f : IO Unit) : IO Unit
 /-- Waits up to `ms` milliseconds for a Cocoa event, and does not take it from the queue
@@ -131,22 +140,26 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
 /-- The key and character events after the last call, in arrival order, packed as `IdeilGui.Keys`
-decodes them (with the modifiers held now). Main thread. -/
+decodes them, each with the modifiers of its event. Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
-/-- True if the close button of the window was pressed (the `WindowShouldClose` of raylib). Main
-thread. -/
+/-- True if the close button of the window was pressed after the last call (the window does not
+close by itself). Main thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
 /-- The render size in device pixels (`c/ideil_gui_win.c`). The caller divides it by the cell size
 to get the grid. Main thread. -/
 @[extern "ideil_gui_size"] opaque rlRenderSize : IO (UInt32 × UInt32)
 /-- Unloads every texture and font and closes the window. Main thread. -/
 @[extern "ideil_gui_close"] opaque rlClose : IO Unit
-/-- A PNG at `path` (`c/ideil_gui_win.c`). With `canvas = false`, it is the window framebuffer of
-this frame (cells, decorations, cursor, at render resolution), saved when `rlEnd` composes it. With
-`true`, it is the canvas texture now (the cells only, `IDEIL_GUI_SHOT_CANVAS=1`). Main thread. -/
-@[extern "ideil_gui_shot"] opaque rlShot (path : @& String) (canvas : Bool) : IO Unit
+/-- Asks for a shot's pixels (`c/ideil_gui_win.c`). With `canvas = false`, they are the window
+framebuffer of this frame (cells, decorations, cursor, at render resolution), read back when `rlEnd`
+composes it. With `true`, they are the canvas texture now (the cells only,
+`IDEIL_GUI_SHOT_CANVAS=1`). `rlShotTake` then gives them. Main thread. -/
+@[extern "ideil_gui_shot"] opaque rlShot (canvas : Bool) : IO Unit
+/-- The pixels of the last shot (`IdeilGui.Shot.ofKept` reads them), or an empty array when there
+are none; they are given once. Main thread. -/
+@[extern "ideil_gui_shot_take"] opaque rlShotTake : IO ByteArray
 
-/-! ### Input, clipboard, title (`c/ideil_gui_input.c`) -/
+/-! ### Input, clipboard, title (`c/ideil_gui_ninput.m`, `c/ideil_gui_nwin.m`) -/
 
 /-- The mouse events after the last call, three words each, as `IdeilGui.Mouse` decodes them, with
 the position in device pixels. Main thread. -/
@@ -272,15 +285,9 @@ has no visible view or the snapshot failed. Waits at most 3 s. Main thread. -/
 /-- The queued events of the web views after the last call, as `kind\tid\targ` lines in order. Reads
 a synchronized queue. Any thread. -/
 @[extern "ideil_gui_webview_poll"] opaque rlWvPoll : IO (Array String)
-/-- The event loop of the viewer mode (`ideil-gui --viewer`, no raylib window). It runs the Cocoa
+/-- The event loop of the viewer mode (`ideil-gui --viewer`, no editor window). It runs the Cocoa
 event loop for `ms` milliseconds, and starts the application on the first call. Main thread. -/
 @[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
-/-- Draws the PNG `over` into the PNG `base` at the rectangle `x y w h` (device pixels, scaled), and
-saves it in place. This puts the snapshot of a web page over a window shot. With `same`, it uses
-only the rectangle `x y w h` of `over` itself. This puts the window shot back where a page has a
-hole. CPU images only. Any thread. The result is `true` when done. -/
-@[extern "ideil_gui_shot_overlay"]
-opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : IO Bool
 
 /-! ### The backend's state -/
 
@@ -530,13 +537,14 @@ def resizeCells (cols rows : Nat) : IO Unit := do
 
 /-! ### The backend -/
 
-/-- The raylib backend. `font` is the path of the `.ttf` or `.ttc` of the editor font (empty:
+/-- The native backend. `font` is the path of the `.ttf` or `.ttc` of the editor font (empty:
 Menlo), with the built-in fallback fonts after it. `chrome` turns on the pixel chrome.
 `IDEIL_PX_CHROME=off` at start turns it off, and then the status bar is a cell row. -/
 def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.withStore lowerStore {
   init cols rows cw ch title := do
     let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font
     rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
+    rlSetKeys NativeKeys.encode
     let (w, h) ← cellFor editorFontPt (← rlFontUnits)
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt
@@ -565,11 +573,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
   endFrame := do
     sendFrame
     rlEnd
-    -- A window shot gets each shown web page's snapshot at its rectangle: the GL framebuffer does
-    -- not contain the native views.
+    -- A window shot is written, then gets each shown web page's snapshot at its rectangle: the
+    -- window's framebuffer does not contain the native views.
     if let some p ← shotPending.modifyGet (·, none) then
+      discard <| Shot.save p (← rlShotTake)
       let k := (← rlDpiScale).toNat
-      let px (v : Nat) : UInt32 := (v * k / 100).toUInt32
+      let px (v : Nat) : Nat := v * k / 100
       -- the window shot as drawn, for the pages' holes (an overlay's box: the window shows there)
       let gl := s!"{p}.gl.png"
       let holes ← Probe.webHoles.get
@@ -579,7 +588,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
       for (i, x, y, w, h) in shown do
         let tmp := s!"{p}.web{i}.png"
         if ← rlWvSnapshot i.toUInt32 tmp then
-          discard <| rlShotOverlay p tmp false (px x) (px y) (px w) (px h)
+          discard <| Shot.overlay p tmp false (px x) (px y) (px w) (px h)
           try IO.FS.removeFile tmp catch _ => pure ()
           let hs := ((holes.find? (·.1 == i)).map (·.2)).getD #[]
           for j in [0:hs.size / 4] do
@@ -588,7 +597,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend := Lower.wit
             let (ex, ey) := (min (x + w) (hs[4 * j]! + hs[4 * j + 2]!),
               min (y + h) (hs[4 * j + 1]! + hs[4 * j + 3]!))
             if hx < ex && hy < ey then
-              discard <| rlShotOverlay p gl true (px hx) (px hy) (px (ex - hx)) (px (ey - hy))
+              discard <| Shot.overlay p gl true (px hx) (px hy) (px (ex - hx)) (px (ey - hy))
       if anyHole then try IO.FS.removeFile gl catch _ => pure ()
   drawOnly := do sendFrame; rlPresentOnly
   setLiveHook := rlLiveSet
@@ -812,7 +821,8 @@ def driver : IO Script.Driver := do
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
   let shot (p : String) : IO Unit := do
-    rlShot p canvas
+    rlShot canvas
+    if canvas then discard <| Shot.save p (← rlShotTake)
     writeShotTargets p
     unless canvas do shotPending.set (some p)  -- the web pages are drawn in after `endFrame`
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas,
@@ -824,4 +834,4 @@ def driver : IO Script.Driver := do
            flood := fun i n link => rlWvFlood i.toUInt32 n.toUInt32 link,
            stepBegins := Probe.bump }
 
-end IdeilGui.Raylib
+end IdeilGui.Native

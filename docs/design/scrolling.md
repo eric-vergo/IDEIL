@@ -14,8 +14,9 @@ Where it lives: `Ideil/UI/Wheel.lean` (the distance and the notch / trackpad cla
 `Ideil/UI/RunSplit.lean` and `Ideil/UI/State/TabStrip.lean` (the tab strip), `Ideil/UI/PxScroll.lean`
 and `Ideil/UI/ListSlider.lean` (sliders in points), `Ideil/UI/Layout/Px.lean` (`PxTile`),
 `Ideil/UI/PxFrame.lean` (`scrolledOps`, `placeTiles`), `Ideil/UI/App/Loop.lean` (`pointerFirst`),
-`IdeilGui/Mouse.lean` (decoding the C layer's words), `c/ideil_gui_mbtn.c` (the scroll callback's
-queue) and `c/ideil_gui_wheelinj.c` (the test hook that posts scroll events through GLFW's input path).
+`IdeilGui/Mouse.lean` (decoding the C layer's words), `c/ideil_native_view.m` and
+`c/ideil_native_queue.c` (the native view's scroll events and their queue) and `c/ideil_gui_wheelinj.c`
+(the test hook that posts scroll events through the window's input path).
 
 ## The problem
 
@@ -37,14 +38,14 @@ queue) and `c/ideil_gui_wheelinj.c` (the test hook that posts scroll events thro
 
 ### One wheel path
 
-**From the OS to the reducer.** GLFW's scroll callback delivers one delta pair per OS event; for a
-precise (trackpad) event the delta is the event's points times 0.1, for a mouse notch one line.
-IDEiL's callback (`c/ideil_gui_mbtn.c`, `on_scroll`) queues every event with its own offsets in a queue
-of 128 entries; when the queue is full the event is added to the last entry, so no distance is
+**From the OS to the reducer.** The native view's `scrollWheel:` gives one delta pair per OS event; for
+a precise (trackpad) event the delta is the event's points times 0.1, for a mouse notch one line. The
+view's queue (`c/ideil_native_queue.c`, `ideil_native_scroll`) keeps every event with its own offsets
+in a queue of 128 entries; when the queue is full the event is added to the last entry, so no distance is
 dropped. Each frame the queue is emitted as packed words, one group per axis the event moved
 (`IdeilGui.Mouse`), and the decoder makes one `Ideil.Term.Mouse` per OS event: the event's larger axis
 is its kind (`wheelUp`, `wheelDown`, `wheelLeft`, `wheelRight`) with its size in `Mouse.amount`
-(hundredths of a GLFW step: a notch 100, a precise delta of p points 10 × p), the other axis in
+(hundredths of a scroll step: a notch 100, a precise delta of p points 10 × p), the other axis in
 `Mouse.cross`. A size of 0 (a terminal's SGR report, a scripted `wheel` step) counts as one notch.
 
 **Distance.** The constants are ported from Code-OSS `scrollableElement.ts` and `mouseEvent.ts`
@@ -77,9 +78,8 @@ terminal passes its cell rows.
 surface takes any event, so nothing else needs a remainder of its own. What is lost when the pointer
 moves to another surface is a remainder of less than one row of the old one.
 
-**Notch or trackpad.** IDEiL reads scroll events through GLFW's scroll callback, which delivers the
-deltas, and keeps Objective-C out of this path, so it does not read the event's precise-delta and phase
-flags. The kind is inferred from the deltas' shape
+**Notch or trackpad.** The words of a scroll event carry its deltas only, not the event's precise-delta
+flag (the native view gives its phase to the frame trace only). The kind is inferred from the deltas' shape
 by a port of VS Code's `MouseWheelClassifier` (`Wheel.scoreOf`, `Wheel.weighted`, `Wheel.isPhysical`):
 the last five events are each scored (both axes: a trackpad; a non-integer size: likelier a
 trackpad; a multiple of the previous size: likelier a wheel), averaged with weights ½, ¼, ⅛, 1/16,
@@ -368,7 +368,7 @@ cut to whole pixels. A second notch 60 ms in eases to the old target plus 50 ove
 press on the scroll bar's track moves in one frame.
 
 **IDEiL** (the feel runner of `tests/parity/ideil/feel.sh`, hidden background instances at 1 pixel a
-point, wheel events posted through GLFW's own input path by `c/ideil_gui_wheelinj.c`, window 1500 ×
+point, wheel events posted through the input path of raylib's window (GLFW's) by `c/ideil_gui_wheelinj.c`, window 1500 ×
 900 points, under a machine-wide timing lock, November 2026; figures from `scripts/trace-stats.py` on
 the frame trace). A stream of 240 notches at 120 Hz travels 12,000 points (50.0 a notch) over the
 Explorer, Go to File, the Search list, Problems, the infoview and a Markdown preview, every event
@@ -394,7 +394,7 @@ Proved (in `proofs/`):
   distance is lost or invented (`wheelRun`, a model in `proofs/` of the reducer applying
   `WheelState.accept` then `take` to each event; that `State.update` does exactly this is not proved), and an
   event of unknown size (amount 0: a terminal's report, a scripted `wheel` step) without Option is 50 points
-  (a GLFW notch's 50 points also depend on the classifier's verdict and are tested, not proved). Which surface takes an event
+  (a notch's 50 points also depend on the classifier's verdict and are tested, not proved). Which surface takes an event
   and the row heights the surfaces pass are not covered.
 - `IdeilProofs.UI.RowScroll.ofPos_sub_lt`, `pos_ofPos` (`proofs/IdeilProofs/UI/RowScroll.lean`): for
   rows of one height the part of a row stays below the row's height and splitting a position and
@@ -445,8 +445,9 @@ Tested:
   tail from a slow swipe. The classifier uses no event timestamps.
 - **The trackpad factor 1.25 is inferred from VS Code's source.** VS Code's view moved about 1.28
   times a synthesized precise gesture; a real trackpad was not measured against VS Code.
-- The test hook posts scroll events at GLFW's input function; AppKit's routing of the event to the view
-  and the reading of the `NSEvent` are not exercised by any automated test.
+- The GUI's test hook posts scroll events into the native view's queue; AppKit's routing of the event to
+  the view is exercised by `ideil-native-test` (posted scroll events on the hidden window), not by the
+  GUI's suites.
 - Positions a key reaches are a row's top, which is a whole point only when the cell height is.
 - The OUTLINE section and the build output show whole rows at rest (VS Code's Outline pane and Output
   view can cut a row at rest). The scratchpad has no scroll bar.

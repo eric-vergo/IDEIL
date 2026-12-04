@@ -1,9 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's mouse, clipboard and pointer on the native view (ideil-gui-metal), in place of
- * c/ideil_gui_input.c's and c/ideil_gui_pointer.c's raylib and GLFW: the mouse words come from the view's
+ * The GUI's mouse, clipboard and pointer on the native view: the mouse words come from the view's
  * queue (c/ideil_native_queue.c) in canvas pixels, the points scaled by the canvas's width over the
- * window's (as c/ideil_gui_input.c: under IDEIL_GUI_SCALE=2 on a 1x display that is 2, not the backing
+ * window's (under IDEIL_GUI_SCALE=2 on a 1x display that is 2, not the backing
  * scale); the queue's arrival stamps go to the frame trace; after the window moved or resized under a still
  * pointer, the pointer's place now is a motion word (not under a step script). The clipboard is the general
  * pasteboard (a background instance's is private, c/ideil_gui_bg.m), the pointer shape an NSCursor, set

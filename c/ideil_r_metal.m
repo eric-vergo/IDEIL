@@ -2,10 +2,13 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Metal backend of c/ideil_r.h: the device, the native view's CAMetalLayer, the window's size, its
  * frame and its present. The window is drawn into a texture of the view's pixel size (BGRA8, not sRGB, so
- * blending is on the encoded values, as on raylib's GL surface); `ideil_r_present` copies it into the
+ * blending is on the encoded values, as c/ideil_r.h states); `ideil_r_present` copies it into the
  * layer's next drawable and presents that, so a readback of the window and the live layer's copy read a
- * frame that stays, and a window that is not visible (the hidden test window) takes no drawable at all.
- * The layer is tagged sRGB (docs/measurements/metal-colour.md), opaque, its drawable the texture's size.
+ * frame that stays, and a window that is not visible (the hidden test window) takes no drawable at all;
+ * when the window becomes visible again, that kept frame is presented (tests/gui/uncover_check.sh).
+ * The layer's colour space is set to none (a new CAMetalLayer's is sRGB, which the window server converts
+ * to the display's): untagged, its values are shown as the display's own (docs/measurements/metal-colour.md).
+ * It is opaque, its drawable the texture's size.
  * Units: the window's points; its pixels per point are the backing scale, or 1 when the window's backing
  * store has one pixel a point (IDEIL_GUI_SCALE=1, c/ideil_gui_nwin.m). The recording is
  * c/ideil_r_metal_rec.c, the encoding c/ideil_r_metal_enc.m, the textures c/ideil_r_metal_tex.m. Main
@@ -27,10 +30,19 @@ void *ideil_m_queue(void) { start(); return (__bridge void *)g_q; }  /* its comm
 void *ideil_r_metal_layer(void) {
   start(); g_layer = [CAMetalLayer layer]; g_layer.device = g_dev;
   g_layer.pixelFormat = MTLPixelFormatBGRA8Unorm; g_layer.framebufferOnly = NO; g_layer.opaque = YES;
-  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); g_layer.colorspace = cs; CGColorSpaceRelease(cs);
+  g_layer.colorspace = NULL;  /* untagged (the default is sRGB) */
   return (__bridge_retained void *)g_layer;
 }
-void ideil_r_metal_view(void *view, int hidpi) { g_view = (__bridge NSView *)view; g_hidpi = hidpi; }  /* see the header */
+/* The view (see the header). When its window becomes visible again (uncovered, restored, ordered in), its
+ * last flushed frame is presented: a frame flushed while it was not visible was not. */
+void ideil_r_metal_view(void *view, int hidpi) {
+  static id watch;
+  g_view = (__bridge NSView *)view; g_hidpi = hidpi;
+  if (!watch) watch = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeOcclusionStateNotification
+    object:nil queue:nil usingBlock:^(NSNotification *n) {
+      if (n.object == g_view.window && (g_view.window.occlusionState & NSWindowOcclusionStateVisible)) ideil_r_present();
+    }];
+}
 void ideil_r_window_points(int *w, int *h) {  /* the view's size in points, whole */
   NSSize s = g_view ? g_view.bounds.size : NSZeroSize; *w = (int)s.width; *h = (int)s.height;
 }

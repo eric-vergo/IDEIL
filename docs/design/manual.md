@@ -50,8 +50,8 @@ pages then showed signatures. `scripts/docs-build.sh` fails on a figure page tha
 The manual's executable imports every page, and so every IDEiL module a page documents, and links them. Lake
 links the `extern_lib`s of every package in the executable's dependency closure, so IDEiL's C library comes
 with `require ideil`. The GUI's `@[extern]` functions are not an `extern_lib`: their C is the
-`moreLinkObjs` of the `ideil-gui` executable, with raylib and the system frameworks. **Link stubs, generated**:
-the target `docs_stubs_o` reads `IdeilGui/Raylib.lean` at build time, writes one
+`moreLinkObjs` of the `ideil-gui` executable, with the system frameworks. **Link stubs, generated**:
+the target `docs_stubs_o` reads `IdeilGui/Native.lean` at build time, writes one
 `void name(void) { abort(); }` per `@[extern "name"]`, and the `extern_lib ideil_manual_stubs` links it. The
 manual never calls them: it runs no GUI code, and the modules' `initialize` blocks only make refs. Generated
 from the sources, so a new extern needs no edit, and nothing tracked is C (`docs/PURITY.md`).

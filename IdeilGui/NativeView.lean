@@ -7,17 +7,17 @@ import IdeilGui.NativeKeys
 /-!
 # The native view
 
-The calls of the native window and view of AppKit (`c/ideil_native_*.m`), which are to take the
-place of the window and input of GLFW. The view packs its events into the same words as the GLFW
-hooks: the key words of `IdeilGui.Keys` and the mouse words of `IdeilGui.Mouse`. It stamps the
+The calls of the native window and view of AppKit (`c/ideil_native_*.m`), the window and input of
+the GUI. The view packs its events into the key words of `IdeilGui.Keys` and the mouse words of
+`IdeilGui.Mouse`. It stamps the
 arrival of each event with the time of the event itself (`NSEvent.timestamp`), on the clock of
 `IO.monoNanosNow`. The key map is Lean data (`IdeilGui.NativeKeys`), which the window gets when it
 opens.
 
 The test program `ideil-native-test` links these calls; it also posts its test events
 (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module of the product
-holds a test hook). The GUI's native build `ideil-gui-metal` uses the same window and view from C,
-behind the calls of `IdeilGui.Raylib`. See `docs/design/native-view.md`.
+holds a test hook). The GUI uses the same window and view from C, behind the calls of
+`IdeilGui.Native`. See `docs/design/native-view.md`.
 
 ## Main definitions
 

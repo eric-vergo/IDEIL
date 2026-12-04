@@ -18,8 +18,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "idle-cpu: SKIP (not macOS)"; exit 0; }
-bin="$root/.lake/build/bin/$IDEIL_GUI_TARGET"  # IDEIL_GUI_EXE (scripts/env.sh) chooses the GUI
-[ -x "$bin" ] || { echo "idle-cpu: no $bin (lake build $IDEIL_GUI_TARGET)"; exit 2; }
+bin="$root/.lake/build/bin/ideil-gui"
+[ -x "$bin" ] || { echo "idle-cpu: no $bin (lake build ideil-gui)"; exit 2; }
 settle="${1:-15}"
 max="${IDLE_CPU_MAX:-3}"
 tmp="$(mktemp -d)"; cp tests/fixtures/ok.lean "$tmp/ok.lean"; cp -R tests/fixtures/web-site "$tmp/docs"
@@ -41,7 +41,7 @@ measure() {
   pct=$(( (c1 - c0) / 10 ))   # hundredths of a second over 10 s = percent
   kill "$pid" 2>/dev/null; sleep 0.5; kill -9 "$pid" 2>/dev/null; pid=""
   used=$(( (c1 - c0) * 10 ))
-  echo "idle-cpu: $IDEIL_GUI_TARGET used ${used} ms of CPU in 10 s idle, $what (${pct} %)"
+  echo "idle-cpu: ideil-gui used ${used} ms of CPU in 10 s idle, $what (${pct} %)"
   [ "$pct" -lt "$max" ] || { echo "idle-cpu: FAIL ($what: want < $max %)"; return 1; }
 }
 used=0

@@ -12,13 +12,12 @@
 #import <WebKit/WebKit.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c: run b on the main thread, wait for it */
 void ideil_gui_wake(void);                /* c/ideil_gui_idle.m: end a running idle wait (any thread) */
-void *ideil_gui_nswindow(void);           /* the editor window: c/ideil_gui.c (GLFW's), c/ideil_gui_nwin.m */
+void *ideil_gui_nswindow(void);           /* the editor window: c/ideil_gui_nwin.m */
 /* The editor's window as an NSWindow; main thread only. */
 #define IDEIL_NSWINDOW() ((__bridge NSWindow *)ideil_gui_nswindow())
-/* Whether `v` is the editor window's content view (GLFW's view, or the native view of c/ideil_native.h),
- * known by its class, so also while the window is being made. */
-static inline BOOL ideil_gui_editor_view(NSView *v) {
-  NSString *c = NSStringFromClass(v.class); return [c hasPrefix:@"GLFW"] || [c isEqualToString:@"IdeilView"]; }
+/* Whether `v` is the editor window's content view (the native view of c/ideil_native.h), known by its
+ * class, so also while the window is being made. */
+static inline BOOL ideil_gui_editor_view(NSView *v) { return [NSStringFromClass(v.class) isEqualToString:@"IdeilView"]; }
 /* Web tabs, c/ideil_gui_webview.m: the event queue Lean drains (`kind \t id \t arg`, any thread), a
  * view's tab id, the view of a tab, the editor window, a new view for a tab, its first load, forgetting it. */
 void ideil_webview_push(NSString *kind, long i, NSString *arg);

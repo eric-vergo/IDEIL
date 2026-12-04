@@ -3,7 +3,7 @@
  * Web tabs in their own windows. Detach: the tab's WKWebView, in its host view, moves into an NSWindow
  * ("ideil.webtab", a 24 point strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id" and Lean
  * answers with ideil_gui_webview_dock (the host goes back at the next show); the red button / Cmd-W push
- * "closed id". Also a page snapshot as PNG and the viewer mode's event loop (`ideil-gui --viewer`, no raylib
+ * "closed id". Also a page snapshot as PNG and the viewer mode's event loop (`ideil-gui --viewer`, no editor
  * window). Main thread. Objective-C (ARC): NSWindow and WKWebView are AppKit / WebKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"

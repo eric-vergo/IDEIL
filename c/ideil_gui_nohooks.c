@@ -3,16 +3,14 @@
  * The product's stand-ins for the GUI's C test objects (lakefile.lean's ideil_gui_hooks_a: in-process input,
  * background and watched instances, the scripted GUI's page queries and queue flood, the size probe, whether a
  * step script runs), so that IDEiL.app links none of them: each does nothing, and reads no environment variable. The
- * shared code calls them as in the test build (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c, c/ideil_gui_menu.m,
- * c/ideil_gui.c, c/ideil_gui_input.c, IdeilGui.Raylib). C: they replace C and Objective-C entry points. */
+ * shared code calls them as in the test build (c/ideil_gui_nwin.m, c/ideil_gui_ninput.m, c/ideil_gui_menu.m,
+ * c/ideil_gui_frame.c, IdeilGui.Native). C: they replace C and Objective-C entry points. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 /* No injected input: no follower thread (c/ideil_gui_inject.m) */
 void ideil_gui_inject_start(void) {}
 /* and no wheel lines (c/ideil_gui_wheelinj.c). */
 void ideil_gui_wheel_inject_start(void) {}
-/* No injected press: c/ideil_gui_mbtn.c takes GLFW's pointer, where a real press is. */
-int ideil_gui_event_point(double *x, double *y) { (void)x; (void)y; return 0; }
 /* Never a background instance (c/ideil_gui_bg.m): the app activates as any app does. */
 int ideil_gui_background(void) { return 0; }
 /* No size probe (c/ideil_gui_inject3.m). */

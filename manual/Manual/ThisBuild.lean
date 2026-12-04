@@ -39,8 +39,8 @@ The line is `<version> (commit <c>, source <s>, inputs <i>, Lean <l>, <date>)`:
   with the same *source* were made from exactly the same files, committed or not.
 * *inputs*: the first twelve digits of the SHA-256 hash of `Contents/Resources/BUILD-INPUTS.json`.
   This file records all that went into the build other than the source. These are the product or the
-  test build, the Lean toolchain, the vendored libraries and raylib. They are also the compilers,
-  the SDK and the build settings.
+  test build, the Lean toolchain and the vendored libraries. They are also the compilers, the SDK
+  and the build settings.
 * *Lean*: the Lean toolchain that the app was built with (and needs in `~/.elan`).
 * *date*: the day on which the app was assembled (UTC).
 

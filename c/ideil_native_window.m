@@ -2,19 +2,26 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native window: an NSWindow with the native view (c/ideil_native_view.m) as its content, resizable,
  * with a minimum size and a title, and its delegate. The close button asks, it does not close
- * (windowShouldClose: notes it for Lean, as GLFW's WindowShouldClose); the key window's changes are the
+ * (windowShouldClose: notes it for Lean); the key window's changes are the
  * focus (a lost focus also forgets the modifier keys held); a live resize is noted between its start and
  * end, and each size the view takes calls the resized hook. A hidden window (the test programs') is opened
- * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app an
- * accessory that never activates, parks every window transparent, click-through and off every screen, and
+ * only in a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m): that file keeps the app
+ * from ever activating, parks every window transparent, click-through and off every screen, and
  * gives the app a private pasteboard; here the window is only marked hidden, which is what lets test
  * input reach it (c/ideil_native_inject.m). The event poll takes every event in the queue and dispatches
- * it, as GLFW's poll does. Closing forgets the window's state and the view's queued input. Main thread.
+ * it. Closing forgets the window's state and the view's queued input. Main thread.
  * Objective-C (ARC): NSWindow and NSApplication are AppKit API. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 @interface IdeilWindowWatch : NSObject <NSWindowDelegate> @end
+/* The window: it can become key and main also while minimised, so Accessibility still names it a
+ * standard window (AXStandardWindow) then, as it does for a window that is on the screen. */
+@interface IdeilWindow : NSWindow @end
+@implementation IdeilWindow
+- (BOOL)canBecomeKeyWindow { return YES; }  /* also while minimised */
+- (BOOL)canBecomeMainWindow { return YES; }  /* also while minimised */
+@end
 int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c, always 0) */
 static NSWindow *g_win; static IdeilWindowWatch *g_watch; static IdeilView *g_view;
 static int g_hidden, g_close, g_focused, g_live, g_resizes;
@@ -32,10 +39,10 @@ int ideil_native_window_open(int w, int h, const char *title, int hidden) {
   if (g_win) return 1;
   if (hidden && !ideil_gui_background()) return 0;
   [NSApplication sharedApplication];
-  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];  /* Accessory in a background instance */
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];  /* Prohibited in a background instance */
   if (!NSRunningApplication.currentApplication.finishedLaunching) [NSApp finishLaunching];
   g_hidden = hidden;
-  g_win = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 200, w, h) styleMask:NSWindowStyleMaskTitled |
+  g_win = [[IdeilWindow alloc] initWithContentRect:NSMakeRect(200, 200, w, h) styleMask:NSWindowStyleMaskTitled |
     NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
   if (!g_win) return 0;
   g_win.releasedWhenClosed = NO; g_win.title = @(title); g_win.contentMinSize = NSMakeSize(400, 300);
@@ -64,7 +71,7 @@ void ideil_native_state(uint32_t o[8]) {
   o[5] = g_live; o[6] = (uint32_t)g_resizes; o[7] = g_win.screen != nil; g_close = 0;
 }
 /* The content to w x h points, the top-left corner kept; with `keep_min` the minimum size still holds
- * (without it, as GLFW's glfwSetWindowSize: AppKit's minimum binds only the user's resize). */
+ * (without it, AppKit's minimum binds only the user's resize). */
 void ideil_native_resize(int w, int h, int keep_min) {
   if (!g_win) return;
   NSRect c = [g_win contentRectForFrameRect:g_win.frame]; NSSize m = keep_min ? g_win.contentMinSize : NSZeroSize;

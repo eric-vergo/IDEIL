@@ -158,7 +158,7 @@ picture is committed; the container formats are still made by the system's tools
 
 A build from source gets the pictures through two default Lake targets, `ideil-art-logo` and `ideil-art-icons`,
 which draw `.lake/build/art/logo.png` and `.lake/build/art/file-icons.bin` and draw them again when `ideil-art`
-changes; the GUI finds them next to the app or in the build folder (`IdeilGui.Raylib.logoPath`,
+changes; the GUI finds them next to the app or in the build folder (`IdeilGui.Native.logoPath`,
 `fileIconsPath`; `IDEIL_LOGO` names another logo, `off` none), and `scripts/docs-build.sh` builds the logo
 target before the manual, which reads it for its header and landing banner. `scripts/bundle-app.sh` and
 `scripts/dmg-build.sh` call `ideil-art` for the iconset and the disk-image art.

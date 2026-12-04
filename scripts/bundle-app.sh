@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
+# Build dist/IDEiL.app (macOS, Apple Silicon): the editor's window as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
 #                              [--no-docs] [--no-books] [--no-generator] [--out DIR]
@@ -18,16 +18,15 @@
 #                           executable (CFBundleExecutable).
 #                           c/ideil_gui_cocoa.m takes the Finder document (Apple Event: a file or
 #                           a folder; none: the Welcome tab) before the Lean thread starts
-#                           (docs/MAC-APP.md). Raylib is linked statically; an older build linked
-#                           to the dylib is relinked to a bundled copy.
+#                           (docs/MAC-APP.md). It links system frameworks only (AppKit, Metal,
+#                           WebKit); a build that names a Homebrew path is refused.
 # Contents/MacOS/ideil-engine  the built-in engine worker (`ideil-engine --serve`): the supervised
 #                           engine's fallback, statically linked
 # Contents/MacOS/ideil-engine-rt  the shared-runtime worker's launcher (c/ideil_engine_rt.c, plain C)
 # Contents/Frameworks/libideil_engine.dylib  the engine library the launcher runs on the installed
 #                           toolchain's shared runtime, after the supervisor checked that runtime
 #                           against the hashes compiled into the app (Ideil.Engine.SharedRuntime;
-#                           docs/design/engine-worker.md); libraylib too when
-#                           ideil-gui links the dylib (everything else is a system framework)
+#                           docs/design/engine-worker.md)
 # Contents/Frameworks/libideil_vbp.dylib  the blueprint site generator (verso-blueprint's `vbp`, from
 #                           the project's forks at the revisions generator/lake-manifest.json pins),
 #                           built by scripts/generator-build.sh offline as a library on the toolchain's
@@ -39,17 +38,17 @@
 #                           generator's leantex package, with the package's License.txt and README
 #                           (Ideil.Project.SiteGenerator.mathFontsDir?); not with --no-generator;
 # Contents/Resources/       IDEiL.icns (ideil-art iconset, packed by iconutil), logo.png (the
-#                           Welcome page's mark, found by IdeilGui.Raylib.logoPath) and
+#                           Welcome page's mark, found by IdeilGui.Native.logoPath) and
 #                           file-icons.bin (the drawn file icons, IdeilGui.FileIconStore); all
 #                           drawn by PILean at build time (IdeilArt, lake targets ideil-art-logo
 #                           and ideil-art-icons);
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
-#                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
+#                           found by IdeilGui.Native.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
 #                           katex/ (vendor/katex: KaTeX 0.19.1's fonts, OFL 1.1, and KaTeX's
 #                           MIT licence, which also covers the KaTeX-derived layout LeAnTeX
 #                           compiles into the app; LeAnTeX draws the formulas in these fonts,
-#                           found by IdeilGui.Raylib.mathFontsDir);
+#                           found by IdeilGui.Native.mathFontsDir);
 #                           licenses/ (vendor/licenses: the licence texts of IDEiL and of every
 #                           third-party component the bundle contains, with its README index);
 #                           docs/html-multi (the IDEiL manual, manual/ built by
@@ -69,7 +68,7 @@
 #                           read-only, found by Ideil.Project.OwnSource.locate);
 #                           BUILD-INPUTS.json and BUILD-OUTPUTS.json (scripts/build-manifest.py;
 #                           docs/design/build-manifests.md): what went into this build
-#                           (its flavour, source, toolchain, raylib, compilers, SDK, settings) and
+#                           (its flavour, source, toolchain, compilers, SDK, settings) and
 #                           the hash of every file that came out of it
 # <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped
 #                           with the same identity (not part of the app; the terminal editor of this
@@ -89,8 +88,7 @@
 # it), with every Mach-O file hashed normalised (signature cut off, identity slot reset), and the
 # signed bundle is checked against it. The bundled manual's Source links point at the commit the
 # bundle is built from (`blob/<commit>`; `main` for a dirty tree: scripts/identity.sh srclinks);
-# the manual in manual/_out keeps `main`. raylib must be the build lakefile.lean pins
-# (`raylibPin`), or the GUI does not build.
+# the manual in manual/_out keeps `main`.
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.36.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
@@ -123,7 +121,7 @@
 # --provenance-only  the provenance checks on the existing bundle in --out (both manifests against
 #          the bundle, no home path in a binary, the manual's Source links); scripts/accept.sh
 # Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
-# docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
+# docs/MAC-APP.md.
 # Exit status: 0 on success, 1 on a failed step, 2 on a bad option or off macOS.
 # Shell, not Lean: it orchestrates lake, install_name_tool, codesign, hdiutil, open and cp to
 # assemble a bundle, and must work before any IDEiL binary exists.
@@ -160,7 +158,7 @@ Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
-  for n in "Lean 4" mimalloc libuv GMP raylib GLFW stb QOI sdefl sinfl rprand Codicons \
+  for n in "Lean 4" mimalloc libuv GMP GLFW PILean Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
@@ -368,23 +366,11 @@ sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # a stable identity keep
 if [ "$only" = 0 ]; then
 echo "== lake build $gui_exe $tui_exe (the $flavour build)"
 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$gui_exe" "$tui_exe"
-dylib="$(otool -L ".lake/build/bin/$gui_exe" | awk '/libraylib/ { print $1 }')"
-base=""
-if [ -n "$dylib" ]; then
-  [ -f "$dylib" ] || { echo "bundle-app: raylib dylib '$dylib' not found" >&2; exit 1; }
-  base="$(basename "$dylib")"
-fi
 
 echo "== assemble $app (IDEiL $version, the $flavour build)"
 rm -rf "$app"
 mkdir -p "$macos" "$fw" "$app/Contents/Resources"
 cp ".lake/build/bin/$gui_exe" "$macos/IDEiL"
-if [ -n "$dylib" ]; then
-  cp "$dylib" "$fw/$base"; chmod u+w "$fw/$base"
-  install_name_tool -id "@rpath/$base" "$fw/$base" 2>/dev/null
-  install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$macos/IDEiL" 2>/dev/null
-  install_name_tool -delete_rpath "$(dirname "$dylib")" "$macos/IDEiL" 2>/dev/null || true
-fi
 sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
 printf 'APPL????' >"$app/Contents/PkgInfo"
 # IDEiL's pictures, drawn by PILean at build time (ideil-art): the iconset packed by iconutil, the
@@ -433,7 +419,7 @@ if [ "$docs" = 1 ]; then  # Source links at the build's commit
   echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$app/Contents/Resources/docs/html-multi")"
 fi
 bash scripts/identity.sh stamp "$macos/IDEiL" "$id"
-bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
+bins=("$macos/IDEiL")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
 fi
@@ -495,7 +481,6 @@ fi
 echo "== output manifest (scripts/build-manifest.py outputs)"
 python3 -I scripts/build-manifest.py outputs "$app" "$app/Contents/Resources/BUILD-OUTPUTS.json" --extra "ideil=$out/ideil"
 echo "== codesign ($sign)"
-if [ -n "$dylib" ]; then codesign --force --sign "$sign" "$fw/$base"; fi
 codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"

@@ -4,8 +4,9 @@
  * process. `drag <x> <y> <dx> <dy> <steps> <ms>`: a left press at content point (x, y) (top-left origin; also
  * outside the content, e.g. on the resize edge), `steps` drags `ms` apart to (x+dx, y+dy), a release.
  * `anim <dw> <dh> <steps> <ms>`, `zoom`, `fullscreen`: run inside AppKit's event dispatch (an
- * application-defined event taken by a local monitor, inside raylib's poll, as AppKit's own resize loop is):
- * the window grows by (dw, dh) points in `steps` setFrame:display: calls, its top-left fixed; the green
+ * application-defined event taken by a local monitor, inside the window's event poll, as AppKit's own resize
+ * loop is): the window grows by (dw, dh) points in `steps` setFrame:display: calls `ms` apart on a grid of
+ * absolute times (the time a live frame takes is not added to the next gap), its top-left fixed; the green
  * button's zoom; full screen on / off. `zoomq`: the zoom from the main run loop instead (a block on the main
  * queue: where AppKit performs a menu item chosen through Accessibility, mostly the idle wait). `blur` / `unblur`: c/ideil_gui_inject2.m. And the size probe
  * (IDEIL_GUI_LIVE_MARK=1): at the bottom left, 2-point cells white, black, the canvas width and height in
@@ -17,7 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "ideil_r.h"
-void ideil_gui_inject_blur(int on);       /* c/ideil_gui_inject2.m */
+void ideil_gui_inject_blur(int on); void ideil_gui_inject_key(int code);  /* c/ideil_gui_inject2.m */
 extern int g_w, g_h;                      /* the canvas (c/ideil_gui_win.c) */
 extern int ideil_gui_in_poll;             /* c/ideil_gui_live.m */
 #define SUB 0x4134
@@ -35,11 +36,12 @@ static void run(NSEvent *e) {  /* main thread, inside the dispatch */
   if (op == 2) { [w zoom:nil]; return; }
   if (op == 3) { [w toggleFullScreen:nil]; return; }
   int dw = (int)(short)(a & 0xffff), dh = (int)(short)((a >> 16) & 0xffff), n = (int)((a >> 32) & 0xffff), ms = (int)(a >> 48);
-  NSRect f0 = w.frame;
-  for (int i = 1; i <= n; i++) {
+  NSRect f0 = w.frame; NSDate *t0 = NSDate.date;
+  for (int i = 1; i <= n; i++) {  /* step i at t0 + (i - 1) x ms: a frame's own time is not added to the gap */
     CGFloat ww = f0.size.width + (CGFloat)dw * i / n, hh = f0.size.height + (CGFloat)dh * i / n;
     [w setFrame:NSMakeRect(f0.origin.x, NSMaxY(f0) - hh, ww, hh) display:YES];
-    [NSRunLoop.currentRunLoop runMode:NSEventTrackingRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:ms / 1000.0]];
+    NSDate *due = [t0 dateByAddingTimeInterval:i * ms / 1000.0];
+    while (due.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runMode:NSEventTrackingRunLoopMode beforeDate:due];
   }
 }
 /* Have run(op, a) called inside AppKit's dispatch: the local monitor (installed once), then the event. */
@@ -59,6 +61,7 @@ int ideil_gui_inject_more(const char *line) {
   if (!strncmp(line, "zoom", 4)) { ask(2, 0); return 1; }
   if (!strncmp(line, "fullscreen", 10)) { ask(3, 0); return 1; }
   int dw, dh, n, ms; double x, y, dx, dy;
+  if (sscanf(line, "key %d", &n) == 1) { ideil_gui_inject_key(n); return 1; }
   if (sscanf(line, "anim %d %d %d %d", &dw, &dh, &n, &ms) == 4) {
     ask(1, (long)(dw & 0xffff) | (long)(dh & 0xffff) << 16 | (long)(n & 0xffff) << 32 | (long)(ms & 0x7fff) << 48);
     return 1;

@@ -10,7 +10,7 @@ import LeanTests.PixelChrome
 # The frame's primitives
 
 The GUI's stored layers lowered to the primitives that the C side draws (`IdeilGui.Lower`,
-`IdeilGui.Prim`). The frames are drawn as the raylib backend draws them: `IdeilGui.frame` on a
+`IdeilGui.Prim`). The frames are drawn as the native backend draws them: `IdeilGui.frame` on a
 stub backend whose chrome, tiles and cursor go into a `Lower.Store` (`Lower.withStore`), then
 `Store.frame` at a 2x geometry. The checks:
 
@@ -76,7 +76,7 @@ def shell : IO (Backend × IO.Ref Store) := do
   let r ← IO.mkRef ({} : Store)
   return (withStore r sb, r)
 
-/-- The bytes of the next frame of `scr` after `prev`, drawn as the raylib backend draws it. -/
+/-- The bytes of the next frame of `scr` after `prev`, drawn as the native backend draws it. -/
 def frameOf (b : Backend) (r : IO.Ref Store) (prev : Option Screen) (scr : Screen) (g : Geom) :
     IO ByteArray := do
   r.modify (·.begin)

@@ -7,9 +7,10 @@
 #
 # Books (default: both): `reference`, the Lean Language Reference (leanprover/reference-manual,
 # tag v4.36.0), and `tpil`, Theorem Proving in Lean 4 (leanprover/theorem_proving_in_lean4,
-# master at 4e28129, written for Lean 4.33 / 4.34: its book is built on IDEiL's 4.36.0 toolchain
-# and the forks, its examples on Lean 4.34.0, an installed toolchain whose definitions match the
-# text, where 4.35.0 changed `Decidable`). Both are Apache-2.0 at repository level
+# master at 2ef2a3e, its first revision whose generator uses the Verso and Lean 4.36 document API;
+# the text is that of Lean 4.33 / 4.34: its book is built on IDEiL's 4.36.0 toolchain and the
+# forks, its examples on Lean 4.34.0, an installed toolchain whose definitions match the text,
+# where 4.35.0 changed `Decidable`). Both are Apache-2.0 at repository level
 # (docs/design/library-and-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
 #   src/<book>    the pinned shallow source, fetched by --fetch only (the one network access);
 #   build/<book>  a copy of it, patched (below), with its own .lake: the forks of verso and
@@ -50,7 +51,7 @@ for a in "$@"; do
     --fingerprint) printfp=1 ;;
     --sizes) sizes=1 ;;
     reference|tpil) books="$books $a" ;;
-    -h|--help) sed -n '4,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,37p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--fetch] [--force] [--fingerprint] [--sizes] [reference|tpil]…" >&2; exit 2 ;;
   esac
 done
@@ -61,7 +62,7 @@ tpil_examples_toolchain="leanprover/lean4:v4.34.0"
 pin() {
   case "$1" in
     reference) echo "https://github.com/leanprover/reference-manual.git v4.36.0 496fa422a51fb9e721b34d08fa5f5c340f54767c" ;;
-    tpil) echo "https://github.com/leanprover/theorem_proving_in_lean4.git master 4e28129fdd58037f8f5857548d5e99fe4fb0cc57" ;;
+    tpil) echo "https://github.com/leanprover/theorem_proving_in_lean4.git master 2ef2a3e43cb53a141bd4ef54948ff37de6feb133" ;;
   esac
 }
 # fork_pins: prints the manual's pins of verso and subverso (the revisions the books build on).
@@ -202,16 +203,20 @@ rev = "release/verso-v4.36.0"'
   echo "$sp" >"$b/.ideil-setup"
 }
 # generate BOOK: build BOOK and write its HTML to build/BOOK/<…>/_out/html-multi; prints that path.
+# Status 1, with Lake's output on stderr and no path printed, as soon as a step fails (`set -e` does
+# not act inside a function whose status is tested, so each step's status is checked here).
 generate() {
   local b="$dir/build/$1"
   case "$1" in
     reference)
       (cd "$b" && "$lake" build generate-manual >&2 && rm -rf _out &&
-        "$lake" --quiet exe generate-manual --depth 2 --remote-config ideil-remotes.json --output _out >&2)
+        "$lake" --quiet exe generate-manual --depth 2 --remote-config ideil-remotes.json --output _out >&2) ||
+        return 1
       echo "$b/_out/html-multi" ;;
     tpil)
-      (cd "$b/examples" && "$lake" build >&2 && "$lake" build subverso-extract-mod subverso-helper >&2)
-      (cd "$b/book" && "$lake" build >&2 && rm -rf _out && "$lake" exe tpil >&2)
+      (cd "$b/examples" && "$lake" build >&2 && "$lake" build subverso-extract-mod subverso-helper >&2) ||
+        return 1
+      (cd "$b/book" && "$lake" build >&2 && rm -rf _out && "$lake" exe tpil >&2) || return 1
       echo "$b/book/_out/html-multi" ;;
   esac
 }

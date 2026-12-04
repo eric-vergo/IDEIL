@@ -21,10 +21,10 @@ during a window resize also log one with `IDEIL_GUI_LIVE_LOG=1`. The line has th
 
 The C side adds its own lines (`c/ideil_gui_trace.c`):
 
-* `ftc` for each frame: the end of the work, the swap and the start of the poll. It also has the
-  end of the frame call, and the arrival of the first input of the frame at its GLFW callback.
-* `fwh` for each GLFW scroll event. The native view (`c/ideil_native_queue.c`) prints the same
-  line, with the phase of the scroll event (`ph`) at the end;
+* `ftc` for each frame: the end of the work, the present and the start of the poll. It also has
+  the end of the frame call, and the arrival of the first input of the frame at the native view.
+* `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
+  scroll event (`ph`) at the end;
 * `ft-clock` one time.
 
 `scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,

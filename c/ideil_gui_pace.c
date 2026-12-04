@@ -3,8 +3,8 @@
  * The frame's pace. ideil_gui_pace_wait runs after each frame's swap (c/ideil_gui_trace.c): frames that
  * follow each other are spaced by one refresh interval of the display the window is on (120 Hz on this
  * Mac's display, 60 on a 60 Hz one, a ProMotion display's top rate), and the loop draws no frame at all
- * while nothing changes (IdeilGui.Loop). The rate is the window's display's (ideil_gui_display_hz: GLFW's
- * on raylib, NSScreen's on the native view), queried on the first frame and again on the first frame
+ * while nothing changes (IdeilGui.Loop). The rate is the window's display's (ideil_gui_display_hz:
+ * NSScreen's), queried on the first frame and again on the first frame
  * half a second after the last query, so a window moved to another display takes that display's rate
  * within half a second of drawing; IDEIL_GUI_REFRESH=<hz> (24..480) fixes it (tests: a 60 Hz display on a
  * 120 Hz Mac). The event poll at the start of every loop step is the window's (ideil_gui_poll_events).
@@ -62,7 +62,7 @@ void ideil_gui_pace_wait(void) {
   g_next += iv;
   wait_until(g_next);
 }
-/* The frame loop's wake from Lean (any thread, IdeilGui.Raylib.rlWake): the idle wait (c/ideil_gui_idle.m)
+/* The frame loop's wake from Lean (any thread, IdeilGui.Native.rlWake): the idle wait (c/ideil_gui_idle.m)
  * returns at once, and the loop's next step polls and draws what changed. */
 LEAN_EXPORT lean_obj_res ideil_gui_wake_loop(lean_obj_arg w) {
   ideil_gui_wake();
