@@ -1,8 +1,10 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The native view's text input (NSTextInputClient), its changes; c/ideil_native_answers.m answers the input
- * method's questions. Committed text (insertText:replacementRange:) goes to the queue as code points
- * (c/ideil_native_text.c), after an erase message when it replaces text before the caret. Marked text, the
+ * method's questions. Committed text (insertText:replacementRange:) goes to the queue as one message
+ * (c/ideil_native_text.c): an erase message when it replaces text before the caret, then its code points;
+ * text without a UTF-32 form (a lone surrogate) or with no code point that Lean takes sends nothing, erases
+ * nothing and leaves the view's copy as it was. Marked text, the
  * text an input method composes, is drawn by Lean (IdeilGui.Compose, Ideil.UI.Composition): each change of
  * it goes to the queue as one message, the header (bit 31, the count of code points, in bits 16-28 the code
  * points before the caret that it takes the place of), the code points, then the selected part's first code
@@ -44,18 +46,20 @@ static void mark(NSString *t, NSRange sel, unsigned k) {
   w[n + 1] = ideil_native_cps(t, 0, a); w[n + 2] = ideil_native_cps(t, a, NSMaxRange(g_sel));
   ideil_native_put(w, n + 3);
 }
-/* Text s committed with modifiers m, replacing the k code points before the caret: the composition ends,
- * then the erase message and the code points (without Command when text was marked). */
-static void commit(NSString *s, unsigned k, uint32_t m, double ts) {
-  int was = g_marked != nil; mark(nil, NSMakeRange(0, 0), 0); ideil_native_erase(k);
-  NSData *d = [s dataUsingEncoding:NSUTF32LittleEndianStringEncoding];
-  ideil_native_text(d.bytes, d.length / 4, was ? m & ~8u : m, ts);
+/* Text s committed with modifiers m over the replacement range r: the composition ends, then one message,
+ * the erase of the code points before the caret that r covers and the code points (without Command when text
+ * was marked). The text is converted first: none of it, and no erase, when it does not convert whole. */
+static void commit(NSString *s, NSRange r, uint32_t m, double ts) {
+  NSData *d = [s dataUsingEncoding:NSUTF32LittleEndianStringEncoding];  /* nil: a lone surrogate */
+  size_t n = d.length / 4; m = g_marked ? m & ~8u : m;
+  unsigned k = ideil_native_kept(d.bytes, n, m) ? ideil_native_replaced(r, s) : 0;
+  mark(nil, NSMakeRange(0, 0), 0); ideil_native_text(d.bytes, n, k, m, ts);
 }
 /* The marked text committed as typed text, and the input method told to forget it (its answers to that are
  * not taken: the text is in). Nothing without marked text. */
 void ideil_native_mark_commit(void) {
   if (!g_marked) return;
-  commit(g_marked, ideil_native_replaced(NSMakeRange(NSNotFound, 0), g_marked), 0, 0);
+  commit(g_marked, NSMakeRange(NSNotFound, 0), 0, 0);
   NSView *v = ((__bridge NSWindow *)ideil_native_window()).contentView;
   g_ending = 1; [v.inputContext discardMarkedText]; g_ending = 0;
 }
@@ -74,9 +78,9 @@ void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
 /* Committed text, with its event's modifiers; a replacement range before the caret is erased first. */
 - (void)insertText:(id)s replacementRange:(NSRange)r {
   if (g_ending) return;
-  NSEvent *e = NSApp.currentEvent; unsigned k = ideil_native_replaced(r, plain(s));
+  NSEvent *e = NSApp.currentEvent;
   g_plain |= r.location == NSNotFound && plain(s).length;  /* the key's own text: passed through */
-  commit(plain(s), k, e ? ideil_native_mods(e.modifierFlags) : 0, e ? e.timestamp : 0);
+  commit(plain(s), r, e ? ideil_native_mods(e.modifierFlags) : 0, e ? e.timestamp : 0);
 }
 /* A command back from the input method: the key's word stays, but Escape while text is marked cancels. */
 - (void)doCommandBySelector:(SEL)s {
