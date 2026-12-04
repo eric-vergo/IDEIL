@@ -492,24 +492,27 @@ private, so its operations are the only changes of the caches, and each of them 
 a larger generation; `valid_of_change` carries a valid store across such a change. The reference that holds
 the caches (`Caches.state`) is private too, so only `IdeilGui.Caches` writes it, with those operations; other
 modules read the view through `Caches.view`. A new operation of the state needs its own theorem, and the proofs
-check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of the shipped GUI whose type, after
-its arguments, mentions `CacheState.State` must be the subject of the theorem `IdeilProofs.Gui.Caches.<op>_view`,
+check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of the shipped GUI whose result type,
+reduced as the kernel would (aliases, a definition's value and an instance's type field unfolded; what does not
+reduce counts as able to), can hold a `CacheState.State` must be the subject of the theorem
+`IdeilProofs.Gui.Caches.<op>_view`,
 whose statement, read as a term, is `(op s …).view = s.view` or that or `s.view.gen < (op s …).view.gen` for
 every state `s` and every value of the other arguments (`templateFault?`), or be a starting value exempt with
 its reason; the constructor and the reference must be private. The writes are checked too (`refFaults`): every
 declaration whose value names `Caches.state` is listed with its reason (`ProofsCheck.cachesUsers`), reads it with
 `get` or writes it with `modify` or `modifyGet` and a function that makes the new state from the state it gets
-by the operations (through a projection, a `match` that takes apart only values made so, an `if` or a left
-fold, as `touchDrawn` folds `State.touch`), never with `set`, a starting value, an older state (also one kept
-in a wrapper type) or by passing the reference on; no public one takes a value that can hold a state, and only
+by the operations (through a projection, a `match` each of whose state variables comes from a value made so,
+an `if` or a left fold, as `touchDrawn` folds `State.touch`), never with `set`, a starting value, an older
+state (also one kept in a wrapper type, whatever its type shows) or by passing the reference on; no public one takes a value that can hold a state, and only
 the initializer names `{}` or `default`. A definition whose result can hold a state through a wrapper type
 of its own counts as making one. The check reads the built environment, not a
 list kept by hand, which a new operation without a theorem would pass. Its self-test plants an operation without
 a theorem, one typed through an alias, a theorem of the right name about something else, theorems of the wrong
 form, a guarded type with a public constructor, and a guarded type with a reference of its own that it writes
-correctly and in each refused way, wrappers included (`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a
-metaprogram or `unsafe` code that reaches a private name; a composition checked only as far as its head
-constants; the reasons of the listed users) is in `docs/design/proofs-package.md`, limit 7. `LeanTests/TextureCaches.lean` also checks the generation on scripted
+correctly and in each refused way, wrappers and types that show a state only after reduction included
+(`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a metaprogram or `unsafe` code that reaches
+a private name; a composition checked only as far as its head constants; the values taken to hold no state,
+such as a `Dynamic`; the reasons of the listed users) is in `docs/design/proofs-package.md`, limit 7. `LeanTests/TextureCaches.lean` also checks the generation on scripted
 runs.
 Nothing about the pixels drawn is proved.
 

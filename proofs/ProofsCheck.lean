@@ -42,16 +42,20 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
 * No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
   (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
 * Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
-  the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition there
-  whose type, after its arguments, can hold a value of the type of the caches' state
-  (`IdeilGui.CacheState.State`) must be the subject of the theorem named for it
+  the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition of a
+  module there that can name the type of the caches' state (`IdeilGui.CacheState.State`), whose
+  result can hold a state, must be the subject of the theorem named for it
   (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement has one of two forms
   (`templateFault?`): for every state `s` and every value of the other arguments,
   `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the state of a pair
-  the operation gives, when that pair holds no other state). A type can hold a state when it
-  mentions the state's type, directly or through a type alias, or a type whose constructor has a
-  field that can hold one, at any depth (`holdersOf`: a wrapper `inductive Kept | of (s : State)`
-  holds one, and so `capture : IO Kept` makes one). A starting value is exempt with its reason,
+  the operation gives, when that pair holds no other state). Whether a type can hold a state is
+  decided by what it reduces to, every definition and instance unfolded (`canHold`), not by the
+  constants it names: a type alias, `fam.T` with `def fam : Fam := ⟨State⟩`, an instance's type
+  field, a constructor's field with the parameters as given (a wrapper
+  `inductive Kept | of (s : State)` holds one, and so `capture : IO Kept` makes one), a reference
+  whose argument can hold one. What reduction cannot decide (a dependent `if` on a variable, a
+  field whose type is an earlier field, an opaque constant of a module that can name the state,
+  the search's bounds) counts as able to hold one. A starting value is exempt with its reason,
   which must not be blank. The type's constructor must be private, and so must each reference
   that holds a state (`IdeilGui.Caches.state`): outside their modules, the operations are then
   the only changes of the caches.
@@ -60,21 +64,25 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
   by the operations, also through a projection, a `match`, an `if` or a left fold
   (`refFaults`, `notMadeFrom?`): not with `set` or `swap`, not passed to another function, not
-  with a constant, a starting or an older state. A state that a pattern of a `match` binds is
-  made so only when the `match` takes apart at least one value whose type can hold a state and
-  every such value is the given state, a state made so, or an operation applied to states made
-  so: its origin is decided by the values it can come from, not by the type of the pattern, and a
-  state of any other origin (a wrapper kept from before, a pair built in place, a fold's element)
-  is refused. No such declaration that is public takes an argument whose type can hold a state,
-  and the starting values (`{}`, `default`) are named only by the reference's initializer. A
-  composition is followed only as far as these forms: an operation counts by its head constant,
-  and any other function between the reference and the operations is refused.
-* Not established: a value that holds a state where no type shows it (a `Dynamic`, an
-  existential `(α : Type) × α`, an `unsafeCast`) is not seen by the makers rule or the
-  public-argument rule; a write still cannot take a state out of it, since no pattern of its type
-  binds one and the function that would is not an operation. A metaprogram or `unsafe` code that
-  names a private declaration is not looked for, and the reasons of the listed users and the
-  exemptions are read in review.
+  with a constant, a starting or an older state. Each variable that a pattern of a `match` binds,
+  whose type reduces to the state, is decided by itself: it is made so only when it occurs in the
+  pattern of at least one value the `match` takes apart, and each such value is the given state,
+  a state made so, or an operation applied to states made so. Which value it comes from is read
+  from the matcher's type; the types of the values taken apart play no part, and a state of any
+  other origin (a wrapper kept from before, a pair built in place, a fold's element) is refused.
+  No such declaration that is public takes an argument whose type can hold a state, and the
+  starting values (`{}`, `default`) are named only by the reference's initializer. A composition
+  is followed only as far as these forms: an operation counts by its head constant, and any
+  other function between the reference and the operations is refused.
+* Not established: three kinds of value are taken to hold no state, though one may: a value of
+  a type of a module that cannot name the state, applied only to plain types that hold none (a
+  `Dynamic`); the result of a declaration whose type is one of its own binders (a type variable,
+  a projection of a dictionary it is given); a value that holds one only through `unsafe` code.
+  They are not seen by the makers rule or the public-argument rule. A write still cannot take a
+  state out of one, since a state a pattern binds counts only when it comes from the given state
+  or an operation's result, and the function that would take one out is not an operation. A
+  metaprogram or `unsafe` code that names a private declaration is not looked for, and the
+  reasons of the listed users and the exemptions are read in review.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -627,14 +635,14 @@ and marks the search as cut); with `top`, the answer is final for `t` even after
 
 After `t` is reduced (`whnfAll`): a proposition, a sort or a literal holds nothing; a function
 type holds what its result holds; a family what its body holds; `g.type` holds one; a variable
-holds one unless it is neutral; an inductive type holds one when an argument is a type, or a
-value of a type, that holds one, or (for a type of a module that can name `g.type`, or one with a
-family or a value among its arguments) when a field of a constructor holds one, its parameters
-as given; a recursor that is stuck holds one when one of its minor premises does; a projection
-of a neutral variable holds nothing; an opaque constant, an axiom or a definition that does not
-reduce holds nothing only when it comes from a module before the module of `g.type` and no
-argument holds one. Everything else, a failed reduction and running out of steps included,
-answers "can hold". -/
+holds one unless it is neutral; an inductive type holds one when a parameter that no field uses
+(`unusedParams`: a pointer's, a phantom's) has an argument that holds one, or when a field of a
+constructor holds one, its parameters as given, except that a type of a module that cannot name
+`g.type` (`seesType`), applied only to plain types that hold none, holds none; a recursor that
+is stuck holds one when one of its minor premises does; a projection of a neutral variable holds
+nothing; an opaque constant, an axiom or a definition that does not reduce holds nothing only
+when it comes from a module that cannot name `g.type` and no argument holds one. Everything
+else, a failed reduction and running out of steps or of depth included, answers "can hold". -/
 def holdCore (g : Guarded) (neutral visiting : Array Expr) (top : Bool) (t : Expr) :
     Nat → HoldM Bool
   | 0 => return true
@@ -929,13 +937,12 @@ def isStateOf (g : Guarded) (e : Expr) : MetaM Bool := do
 /-- The part of `e`, after the projections `proj` of pairs (`0` the first component, the first
 projection to apply first), that is not a state made by the operations `ops` from the states
 `goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to
-arguments whose values of `g.type` are such
-states (at least one), or a component of the pair it gives; a left fold (`Array.foldl`,
-`List.foldl`) whose start is one and whose step makes its result from its accumulator so; an `if`
-whose branches are; a `match` whose alternatives are; a `let` (its value put in). Anything else is
-the answer: a constant state (`{}`, `default`), a state that the function did not get (an older
-state kept in a variable), a pair built of such a state, a state taken out of a value by any other
-function.
+arguments whose values of `g.type` are such states (at least one), or a component of the pair it
+gives; a left fold (`Array.foldl`, `List.foldl`) whose start is one and whose step makes its
+result from its accumulator so; an `if` whose branches are; a `match` whose alternatives are; a
+`let` (its value put in). Anything else is the answer: a constant state (`{}`, `default`), a
+state that the function did not get (an older state kept in a variable), a pair built of such a
+state, a state taken out of a value by any other function.
 
 A variable that a pattern of a `match` binds, whose type reduces to `g.type` (`isStateOf`), is
 decided by itself, from the values the `match` takes apart: it counts as such a state only when
@@ -1295,12 +1302,14 @@ each run:
   uses the reference takes a state, and when a definition other than the initializer of the
   reference uses the starting state.
 * A value of a different type can hold a state, for example in a field of a wrapper type. The
-  stage finds such types at each depth. It fails when a write takes a state out of such a value
-  that the operations did not make. It also fails when a definition makes such a value without a
-  theorem. It also fails when a public definition that uses the reference takes such a value. The
-  stage does not find a state in a value whose type does not show it, for example a `Dynamic`
-  value. But a write cannot take the state out of such a value, because the stage refuses the
-  function that does it.
+  stage reduces each type as the kernel does. Thus it also finds a state behind a definition or
+  an instance. When it cannot reduce a type, it counts the type as one that can hold a state. It
+  fails when a definition makes such a value without a theorem. It also fails when a public
+  definition that uses the reference takes such a value. In a `match`, each variable of the type
+  of the state must come from the given state or from the result of an operation. The stage does
+  not find a state in some values of types from modules that cannot name the state, for example
+  a `Dynamic` value. But a write cannot take the state out of such a value, because the stage
+  refuses the function that does it.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
@@ -1411,9 +1420,10 @@ def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
 
 /-- The faults of the types `guarded` in the environment of the shipped GUI's root
 (`productGuiRoot`) with the modules `mods` of theorems: every declaration a shipped GUI can run
-that makes a value of such a type has its theorem (`coverFaults`, each type required). Every
-module the root imports is walked, whatever its root (`Ideil`, `IdeilGui` or another library of
-the build), except the theorems' own (`IdeilProofs`). The import runs no initializer. -/
+whose result can hold a value of such a type has its theorem (`coverFaults`, each type
+required). Every module the root imports is walked, whatever its root (`Ideil`, `IdeilGui` or
+another library of the build), except the theorems' own (`IdeilProofs`), as far as it can name
+the type (`makersOf`). The import runs no initializer. -/
 def coverProduct (mods : Array Name) : IO (Array String) := do
   let env ← importModules ((#[productGuiRoot] ++ mods).map fun m => { module := m }) {}
   let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>

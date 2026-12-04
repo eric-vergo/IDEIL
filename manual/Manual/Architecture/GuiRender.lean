@@ -320,11 +320,14 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   read the reference. It can write the reference only with a function that makes the new state
   from the old state with the operations. The check fails when a definition writes the starting
   state, a constant state or an older state. A value of a different type can hold a state, for
-  example in a field of a wrapper type. The check finds such types at each depth. It fails when a
-  write takes a state out of such a value that the operations did not make. It also fails when a
-  definition makes such a value without a theorem. It also fails when a public definition that
-  uses the reference takes such a value. The check does not find a state in a value whose type
-  does not show it, for example a `Dynamic` value. But a write cannot take the state out of such a
+  example in a field of a wrapper type. The check reduces each type as the kernel does. Thus it
+  also finds a state behind a definition or an instance. When the check cannot reduce a type, it
+  counts the type as one that can hold a state. The check fails when a definition makes such a
+  value without a theorem. It also fails when a public definition that uses the reference takes
+  such a value. In a `match`, the check examines each variable of the type of the state. Such a
+  variable is correct only when it comes from the given state or from the result of an
+  operation. The check does not find a state in some values of types from modules that cannot
+  name the state, for example a `Dynamic` value. But a write cannot take the state out of such a
   value, because the check refuses the function that does it. The check does not find a
   metaprogram or `unsafe` code that uses a private name. The check follows a composition of
   operations only as far as the names of the operations. A review examines these limits.
