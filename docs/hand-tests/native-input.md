@@ -131,11 +131,25 @@ reference: when unsure, try the same keys in VS Code and compare.
    to another line), a space of the indent or another letter gone, or the chosen letter beside the
    `e` (`eé`). If an IDEiL completion list was open when you pressed Return, say whether it took the
    Return.
-19. **Symbols from the Character Viewer, and a replacement by one.** Switch to ABC or U.S. On a new
-   line, type `x`, then open Edit > Emoji & Symbols (Control-Command-Space), search for `green
-   circle` and click 🟢; then search for `heavy equals` and click 🟰. Pass: the line is `x🟢🟰`. Then
-   type `A`, select it (Shift-Left Arrow) and click 🟢 in the viewer again. Pass: the line is
-   `x🟢🟰🟢`: the `A` is gone and 🟢 is in its place. If an input source you use offers such a symbol
-   as a candidate (some Japanese and Chinese sources offer emoji), convert a word to it. Pass: the
-   symbol goes in and the text before the word stays. A fail in any: a symbol that does not appear,
-   or a character before it that is gone with nothing in its place.
+19. **Symbols from the Character Viewer, then replacements.** Three parts; each names the defect it
+   catches.
+   Part 1, symbols inserted without a key: switch to ABC or U.S. On a new line, type `x`, then open
+   Edit > Emoji & Symbols (Control-Command-Space), search for `green circle` and click 🟢; then
+   search for `heavy equals` and click 🟰. Pass: the line is `x🟢🟰`. A fail: a symbol does not
+   appear. This catches a filter that takes such symbols (U+1F7E2, U+1F7F0) for AppKit's function
+   keys (U+F700-U+F7FF).
+   Part 2, a symbol typed over a selection: type `A`, select it (Shift-Left Arrow) and click 🟢 in the
+   viewer again. Pass: the line is `x🟢🟰🟢`: the `A` is gone and 🟢 is in its place. A fail: the `A`
+   stays, or the 🟢 does not appear. The viewer sends no replacement range here: the editor replaces
+   its own selection with typed text. So this catches a defect in typing over a selection with a
+   symbol, not in the replacement path of the input method.
+   Part 3, a replacement by the input method: on a new line, type `xa`, then press and hold the A key
+   until the accent menu opens, and choose `à`. Pass: the line is `xà`. A fail: `xaà` (the text
+   came without its erase), `x` or less (the erase came without its text, or erased too much). Then,
+   if you use Japanese, commit 日本 as in check 15, reconvert it the same way, choose another
+   candidate in the candidate window (for example 二本) and press Return. Pass: the chosen word is in
+   place of 日本, once, and the text before it stays. A fail: 日本 stays beside the new word (the
+   erase was lost), or the new word is missing with 日本 gone (the erase came alone). If no
+   reconversion starts, write "no reconversion" for that half. If an input source you use offers a
+   symbol as a candidate (some Japanese and Chinese sources offer emoji), convert a word to it.
+   Pass: the symbol goes in and the text before the word stays.

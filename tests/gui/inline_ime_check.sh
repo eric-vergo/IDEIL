@@ -48,8 +48,9 @@
 #      the `c` kept. It needs Lean's empty text and lower count at once, without a rectangle (IdeilGui.Loop,
 #      Ideil.UI.Composition.push?): without them the view keeps `abce` and erases the `c`.
 #  14. 🟢 (U+1F7E2) committed over a typed `a` (the range of the code unit before the caret): the line has 🟢 in
-#      the `a`'s place. It needs the view to keep the code points U+1F700-U+1F7FF and to send the erase and
-#      the text as one message (c/ideil_native_text.c): an erase without its text deletes the `a` alone.
+#      the `a`'s place. It catches the filter: a filter that takes U+1F7E2 for AppKit's function keys
+#      (U+F700-U+F7FF) drops the text and its erase, and the `a` stays. (Erase and text as one message is
+#      checked by tests/gui/native_view.sh, which can fill the queue.)
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
