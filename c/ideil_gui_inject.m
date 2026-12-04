@@ -3,7 +3,7 @@
  * In-process test input (the test build only). With IDEIL_GUI_INJECT=<file> a thread follows the
  * file (lines appended by `scripts/mac-drive.sh itap`): `tap <x> <y> [ms] [n] [right]` posts n presses and
  * releases `ms` apart at content point (x, y) into this process's own event queue, the path the window
- * server's events take; nothing leaves the process. Other lines: c/ideil_gui_inject3.m. Objective-C (ARC):
+ * server's events take; nothing leaves the process. Other lines: c/ideil_gui_inject3.m, c/ideil_gui_inject2.m. Objective-C (ARC):
  * NSEvent and NSApp are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
@@ -11,7 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
-int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m */
+int ideil_gui_inject_more(const char *line); int ideil_gui_inject_text(const char *line);  /* inject3.m, inject2.m */
 /* Post one mouse event of type t at window point p into the app's queue. Called on the follower thread
  * (postEvent: may be called from any thread): a press on a control starts AppKit's tracking loop on the
  * main thread, which only the posted release ends. */
@@ -41,7 +41,7 @@ static void *follow(void *arg) {  /* the follower thread: new complete lines of 
       while (fgets(line, sizeof line, f)) {
         if (!strchr(line, '\n')) break;  /* a line still being written */
         off = ftell(f);
-        if (ideil_gui_inject_more(line)) continue;  /* blur, drag, anim, zoom, fullscreen (c/ideil_gui_inject3.m) */
+        if (ideil_gui_inject_more(line) || ideil_gui_inject_text(line)) continue;  /* c/ideil_gui_inject3.m, inject2.m */
         double x, y; int ms = 8, n = 1; char right[8] = "";
         if (sscanf(line, "tap %lf %lf %d %d %7s", &x, &y, &ms, &n, right) >= 2) {
           BOOL r = strcmp(right, "right") == 0; NSInteger win = 0; NSPoint p;

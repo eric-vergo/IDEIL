@@ -4,13 +4,15 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Draw.Embed
 import Ideil.UI.PxTargets
+import Ideil.UI.Composition
 
 /-!
 # The window's frame
 
 `frame` is the full window as one pure function of the state. It has these parts:
 
-* the cells (`render`);
+* the cells (`render`), with the input method's composition at the editor's caret
+  (`Composition.apply`);
 * with pixel chrome, the composed frame (`PxFrame.screen`: tiles, cards, chrome at their points),
   with the preview of the theme designer embedded in it (`designerEmbed`);
 * the tooltip, after the pointer rested.
@@ -46,11 +48,12 @@ def textPool : Nat := 65536
 /-- The canvas tiles the GUI draws per frame (`IdeilGui.Lower.lowerTiles`). -/
 def tileStore : Nat := 64
 
-/-- The frame of the window for `s`, as the GUI shell draws it. It has the cells and, with pixel
-chrome, the composed frame with the preview of the designer embedded. After the pointer rested, it
-also has the tooltip over all of the other parts. -/
+/-- The frame of the window for `s`, as the GUI shell draws it. It has the cells (with the
+composition of the input method at the caret) and, with pixel chrome, the composed frame with the
+preview of the designer embedded. After the pointer rested, it also has the tooltip over all of
+the other parts. -/
 def frame (s : State) (l : Layout := layout s) : Screen :=
-  let scr := render s s.cols s.rows
+  let scr := Composition.apply s l (render s s.cols s.rows)
   if s.pxGeom.isNone then scr else
   let scr := PxFrame.screen s scr l (designerEmbeds s l)
   if s.nowMs ≥ s.hoverSince + PxTargets.tooltipDelay then

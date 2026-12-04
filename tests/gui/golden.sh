@@ -12,7 +12,9 @@
 # ops, IDEIL_GUI_SUBPT_SAMPLE=1: the sub-point placement) and tests/gui/golden_theme_mouse.txt (the theme designer with
 # its composed preview) and tests/gui/golden_pane_math.txt (formulas in the hover and the infoview, on
 # tests/fixtures/math/Panes.lean with the embedded engine) and tests/gui/golden_status_mouse.txt (the status bar
-# hidden, the product's default, and shown again); then compares each shot with tests/gui/golden/<name>.png
+# hidden, the product's default, and shown again) and tests/gui/golden_compose_mouse.txt (an input method's
+# composition at the caret, underlined) and tests/gui/golden_compose_over.txt (a composition in the place of
+# the letter before the caret); then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
 # with the preview on.
@@ -64,8 +66,14 @@ b4="$(base 4)"; cp -R tests/fixtures/review "$b4/review"
 b5="$(base 5)"; cp -R tests/fixtures/review "$b5/review"
 b6="$(base 6)"; cp tests/fixtures/math/Panes.lean "$b6/"
 b7="$(base 7)"; cp -R tests/fixtures/review "$b7/review"
+b8="$(base 8)"; cp -R tests/fixtures/review "$b8/review"
+b9="$(base 9)"; cp -R tests/fixtures/review "$b9/review"
 # status: the status bar hidden (the product's default) and shown again by View > Status Bar
 status() { GOLDEN_ENV="IDEIL_STATUS_BAR=off ${GOLDEN_ENV:-}" run golden_status_mouse.txt "$out/golden_status.log" "$b7" "$b7/review" "$b7/review/Review/Basic.lean"; }
+# compose: an input method's composition at the caret (the underlines)
+compose() { run golden_compose_mouse.txt "$out/golden_compose.log" "$b8" "$b8/review" "$b8/review/Review/Basic.lean"; }
+# over: a composition in the place of the letter before the caret (press-and-hold)
+over() { run golden_compose_over.txt "$out/golden_compose_over.log" "$b9" "$b9/review" "$b9/review/Review/Basic.lean"; }
 # theme: the theme designer, its preview the composed scene embedded in the window
 theme() { run golden_theme_mouse.txt "$out/golden_theme.log" "$b5" "$b5/review" "$b5/review/Review/Basic.lean"; }
 # half: the tiles half a point off and the sub-point sample (the sub-point golden), on its own copy of the project
@@ -86,12 +94,14 @@ if [ "$bg" = 1 ]; then
   theme & p5=$!
   panes & p6=$!
   status & p7=$!
-  for p in $p1 $p2 $p3 $p4 $p5 $p6 $p7; do wait "$p" || bad=1; done
+  compose & p8=$!
+  over & p9=$!
+  for p in $p1 $p2 $p3 $p4 $p5 $p6 $p7 $p8 $p9; do wait "$p" || bad=1; done
 else
   run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" &&
-    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math && half && theme && panes && status || bad=1
+    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math && half && theme && panes && status && compose && over || bad=1
 fi
-rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")" "$(dirname "$b5")" "$(dirname "$b6")" "$(dirname "$b7")"
+rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")" "$(dirname "$b5")" "$(dirname "$b6")" "$(dirname "$b7")" "$(dirname "$b8")" "$(dirname "$b9")"
 [ "$bad" = 0 ] || exit 1
 # the cursor points, in shot order, per log
 shots=(reference_1_project reference_2_split_tabs reference_3_problems reference_4_palette reference_5_tab_menu reference_6_find)
@@ -123,7 +133,7 @@ for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-n
 curS=(); while IFS= read -r l; do curS+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_status.log")
 cmp1 reference_7_status_hidden "$out/golden_status.log" "${curS[0]:-none}"  # the status bar hidden
 cmp1 reference_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and shown again
-for m in "math_golden_doc golden_math" "math_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # the sub-point golden
+for m in "math_golden_doc golden_math" "math_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math" "ime_composition golden_compose" "ime_composition_over golden_compose_over"; do  # the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi

@@ -254,6 +254,9 @@ structure State where
   rows : Nat := 24
   /-- The modal state (quit or close confirmation, the key reference). -/
   mode : Mode := .normal
+  /-- The text that the input method of the GUI composes (empty: none). The GUI shows it at the
+  editor's caret, and the input method commits it or ends it (`Event.compose`). -/
+  composition : Ideil.Term.Composition := {}
   /-- Transient message for the message line (overrides the diagnostic). -/
   message : String := ""
   /-- The short forms of recent messages, `(message, short form)`, the newest last, at most

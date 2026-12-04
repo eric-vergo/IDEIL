@@ -29,6 +29,8 @@ shortTitle := "UI.Event"
 tag := "api-Ideil.UI.Event-types"
 %%%
 
+{apiDecl Ideil.Term.Composition}
+
 {apiDecl Ideil.Term.Event}
 
 # Definitions

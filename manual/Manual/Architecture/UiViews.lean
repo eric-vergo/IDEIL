@@ -579,6 +579,12 @@ tag := "arch-ui-views-modules"
   `render` and the decorations. The status bar and message line. The editor area for each tab kind.
   The tab bar, breadcrumbs and command bar. The infoview, side bar, panel and split. The overlays.
 
+: {api}`Ideil.UI.Composition`
+
+  The text that an input method composes, written at the caret of the editor, the rectangle of the
+  candidate window, and the text before the caret for the input method
+  ({ref "arch-gui-marked-text"}[Marked Text]).
+
 : {api}`Ideil.UI.EngineWorkers`
 
   The engine workers kept for the open documents. The engine item of the status bar lists them in

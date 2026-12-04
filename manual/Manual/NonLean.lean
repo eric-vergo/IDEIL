@@ -650,15 +650,29 @@ file := "GUI-shims-C"
   The event queue of the native view. It packs each event of the view into the key and mouse words
   of IdeilGui.Keys and IdeilGui.Mouse, with the key map from Lean (GLFW's key numbering) and the
   words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
-  trace. A close resets it.
+  trace. A key press says whether its word is in the queue; the newest word can be taken back out
+  (to move a key word after the input method's words). A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
-  License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`, `keymods`,
-  `kpush`, `ideil_native_key`, `ideil_native_text`, `mousemods`, `ideil_native_button`,
-  `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`, `px`,
-  `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
+  License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`,
+  `ideil_native_keymods`, `ideil_native_push`, `ideil_native_pop`, `ideil_native_key`, `mousemods`,
+  `ideil_native_button`, `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`,
+  `px`, `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
   `ideil_native_stamps_take`, `ideil_native_drain_stamps`.
+
+: `c/ideil_native_text.c` (code)
+
+  The native view's text words: committed text as code points with bit 30 (none with Command,
+  controls or AppKit's function-key range), the erase message (bits 31 and 29 and a count), and the
+  hold that keeps what the input method sends while it has a key, so the word that withdraws a
+  taken key follows its key word directly, and a key that comes back as a command goes after what
+  the input method sent.
+
+  Why not Lean: C: plain memory, callable from the view's Objective-C files.
+
+  License: Apache-2.0. The file defines `ideil_native_put`, `ideil_native_hold`,
+  `ideil_native_release`, `ideil_native_erase`, `ideil_native_text`.
 
 
 # Build, bundle and gate scripts
@@ -1689,12 +1703,20 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`). `blur` makes a small titled window of
   this process, at the bottom right of the screen, the key window. Thus the main window is not key,
-  as when another app is in front. `key <code>` makes the main window key and posts a press and a
-  release of that key to it.
+  as when another app is in front. `key <code>` (and `keych <code> <cp> [cmd]`, with the key's
+  character and optionally Command) makes the main window key and posts a press and a release of
+  that key to it. `mark`, `markrep`, `commit`, `unmark`, `replace`, `markover`, `hold`, `chosen`
+  and `holdpick` call the view's text input as an input method does (`replace` over the code units
+  before the caret that the view's selectedRange gives, as press-and-hold does; `markover` marked
+  text over them, as a reconversion does; `hold` commits text and takes the range of its code units
+  at once, `chosen` commits text over that range later, `holdpick` does both in one call, before
+  Lean's next text); each, and `rect`, logs the candidate window's rectangle, and `replace` the
+  text it replaced.
 
-  Why not Lean: Objective-C (ARC): AppKit windows have no C or Lean API.
+  Why not Lean: Objective-C (ARC): AppKit windows and NSTextInputClient have no C or Lean API.
 
-  License: Apache-2.0. The file defines `ideil_gui_inject_blur`, `ideil_gui_inject_key`.
+  License: Apache-2.0. The file defines `ideil_gui_inject_blur`, `keych`, `ideil_gui_inject_key`,
+  `ideil_gui_inject_text`.
 
 : `c/ideil_gui_inject3.m` (code)
 
@@ -1743,8 +1765,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_native.h` (code)
 
-  Declarations shared by the files of the native view (`c/ideil_native_*`): the queue, the window,
-  the view, the decoder, and the view's class.
+  Declarations shared by the files of the native view (`c/ideil_native_*`): the queue, the text
+  words, the window, the view, the decoder, and the view's class with its text input.
 
   Why not Lean: Objective-C because the view's class is an AppKit class; the C part is plain C.
 
@@ -1783,20 +1805,23 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   The GUI's mouse, clipboard and pointer on the native view: the mouse words from the view's queue
   in canvas pixels, the arrival stamps to the frame trace, the pointer after the window moved, the
-  general pasteboard, the pointer shape (NSCursor), and the delivery of the wheel injection into
-  the queue.
+  general pasteboard, the pointer shape (NSCursor), the candidate window's rectangle from Lean with
+  the text before the caret and the count of the view's text messages that the editor took, and the
+  delivery of the wheel injection into the queue.
 
   Why not Lean: Objective-C (ARC): NSPasteboard, NSCursor and NSWindow are AppKit API.
 
   License: Apache-2.0. The file defines `win`, `ideil_gui_frame_changed`, `ideil_gui_pointer_now`,
-  `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`, `ideil_gui_set_cursor`,
-  `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
+  `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`,
+  `ideil_gui_set_ime_rect`, `ideil_gui_set_cursor`, `ideil_gui_wheel_at`, `ideil_gui_wheel_one`.
 
 : `c/ideil_native_view.m` (code)
 
   The native view: layer-backed, flipped, Retina aware (its size in device pixels, a hook on a size
   or scale change), a layer that a drawing backend can give; mouse buttons, drags, motion and the
-  wheel to the queue with the numbering and scaling of the mouse words.
+  wheel to the queue with the numbering and scaling of the mouse words; a button press commits
+  marked text first, then goes to the input method, then stops replacement ranges until a plain
+  commit (`c/ideil_native_doc.m`).
 
   Why not Lean: Objective-C (ARC): NSView, NSEvent and CALayer are AppKit and Core Animation API.
 
@@ -1805,13 +1830,65 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_native_keys.m` (code)
 
-  The keys and text of the native view: key presses and modifier keys to the queue (a modifier when
-  its flag is on and that key is not held; the keys held forgotten when the focus goes), then to
-  AppKit's text input; NSTextInputClient for committed text (marked text kept, not drawn).
+  The keys of the native view: key presses and modifier keys to the queue (a modifier when its flag
+  is on and that key is not held; the keys held forgotten and the marked text committed when the
+  focus goes; a key with Command commits marked text first), then to AppKit's text input
+  (`c/ideil_native_mark.m`).
 
-  Why not Lean: Objective-C (ARC): NSTextInputClient is an AppKit protocol.
+  Why not Lean: Objective-C (ARC): NSEvent is AppKit API.
 
   License: Apache-2.0. The file defines `ideil_native_keys_reset`, `IdeilView`.
+
+: `c/ideil_native_mark.m` (code)
+
+  The native view's text input (NSTextInputClient), its changes: committed text to the queue as
+  code points, after an erase message when it replaces text before the caret; each change of the
+  marked text (an input method's composition, at most 4096 code points to Lean, with the count of
+  the code points before the caret that it takes the place of, which stay until the commit) to the
+  queue as one message for Lean (IdeilGui.Compose), which draws it; a key that the input method
+  takes followed directly by the word that withdraws its key word (taken: no command came back and,
+  without marked text before the key, the key has characters and no modifier but Shift and no text
+  came without a replacement range, as in press-and-hold's accent menu); a key that comes back as a
+  command after the words the input method sent for it; Escape while text is marked cancels;
+  unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the focus going commit the
+  marked text, without Command.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
+
+  License: Apache-2.0. The file defines `ideil_native_marked`, `mark`, `commit`,
+  `ideil_native_mark_commit`, `plain`, `ideil_native_interpret`, `IdeilView`.
+
+: `c/ideil_native_doc.m` (code)
+
+  The native view's copy of the text before the caret that Lean sends (at most 64 code points) and
+  Lean's caret rectangle (the input method asked again when either changes); a replacement range
+  that reaches the caret as the count of code points to erase (from the first half of a surrogate
+  pair), at the commit for marked text; nothing erased while the copy has text that the view added
+  after Lean's last text (Lean can drop typed text); the view counts its text messages (committed
+  code points, erase messages), Lean sends with its text the count of them that the editor took,
+  and when the messages not taken grew since Lean's last text no range is taken until a non-empty
+  commit without a range (Lean also counts a move of the caret that no taken message made as a
+  message not taken, and a press in the view stops ranges so at once; a frame without a candidate
+  rectangle gives the empty text, counted as a move); the view's additions go at the end of the
+  copy and never move its start, at most 512 UTF-16 units.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
+
+  License: Apache-2.0. The file defines `ideil_native_owed`, `ideil_native_set_caret`,
+  `ideil_native_replaced`, `ideil_native_pressed`, `ideil_native_uncut`, `ideil_native_base`,
+  `ideil_native_before`, `ideil_native_caret`.
+
+: `c/ideil_native_answers.m` (code)
+
+  The native view's answers to the input method's questions (NSTextInputClient): a document made of
+  the text before the caret (without what the marked text takes the place of) and the marked text;
+  the selected and marked ranges, the text of a range, the caret's index for a point in its
+  rectangle, the candidate window at Lean's rectangle whatever the range; the count of code points
+  in a range of a text, which the other two files use.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
+
+  License: Apache-2.0. The file defines `ideil_native_cps`, `IdeilView`.
 
 : `c/ideil_native_lean.m` (code)
 
@@ -1964,12 +2041,41 @@ file := "Test-only-native-code-Objective-C"
 
   Test input for the native view, linked into ideil-native-test only: one line posts real NSEvents
   (keys, flags, buttons, motion, the wheel), a focus change, a close request or a host subview into
-  the process's own queue. Refused unless the window is the hidden one.
+  the process's own queue, or passes the input method's lines to `c/ideil_native_inject_ime.m`.
+  Refused unless the window is the hidden one.
 
   Why not Lean: Objective-C (ARC): NSEvent and CGEvent are AppKit and Core Graphics API.
 
   License: Apache-2.0. The file defines `flags`, `now`, `key`, `mouse`, `wheel`,
   `ideil_native_inject_line`, `ideil_native_inject`.
+
+: `c/ideil_native_inject_ime.m` (code)
+
+  Test input for the native view's text input, linked into ideil-native-test only: the calls an
+  input method makes on the view (marked text, marked text over the text before the caret,
+  committed text over a range, empty committed text, unmarkText), the text before the caret that
+  Lean sends with its count of the view's text messages that the editor took (all of them, or a
+  given number since Lean's last text), a key whose input method commits text and gives
+  insertNewline: back (as a dead key and Return do; AppKit gives posted events no dead key's
+  commit), and a key whose input method takes it and sends no command back, with text over the code
+  units before the caret or nothing (as press-and-hold's accent menu does); the document the input
+  method sees goes back to Lean.
+
+  Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
+
+  License: Apache-2.0. The file defines `scripted`, `view`, `ideil_native_inject_ime`,
+  `ideil_native_test_doc`.
+
+: `c/ideil_native_activewatch.m` (code)
+
+  The activation watch of ideil-native-test, linked into it only: the count of the times the test
+  program's app became the active or the frontmost app (an observer of each), plus one when it is
+  so now. The test program fails the run, named as a focus steal, when the count is not 0, because
+  keys typed in another app would then reach its hidden window.
+
+  Why not Lean: Objective-C (ARC): NSApplication's and NSWorkspace's notifications are AppKit's.
+
+  License: Apache-2.0. The file defines `ideil_native_test_activations`.
 
 : `tests/tools/uncover/uncover.m` (code)
 
@@ -2401,6 +2507,20 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `stop`, `run`.
 
+: `tests/gui/inline_ime_check.sh` (code)
+
+  An input method's composition through the GUI's own window, on a hidden instance: the `mark`,
+  `markrep`, `commit`, `unmark`, `replace`, `keych` and `tap` lines of `IDEIL_GUI_INJECT` make an
+  input method's calls on the native view and post keys and clicks; the script's probes check the
+  marked text in the line, the commit, the cancel, a taken Escape, the candidate window's
+  rectangle, a click and Command-S that commit first, press-and-hold that replaces the `e`, and a
+  composition of 5000 code points (4096 shown, all committed). A flow of `scripts/gui-smoke.sh`.
+
+  Why not Lean: Shell, not Lean: it launches the built app through gui-drive.sh and appends to its
+  inject file from outside.
+
+  License: Apache-2.0. The file defines `after_ok`, `after_log`, `after_count`, `add`, `tap_below`.
+
 : `tests/gui/native_keys_check.sh` (code)
 
   Key presses through the GUI's own window, on a hidden instance: `key` lines of `IDEIL_GUI_INJECT`
@@ -2459,7 +2579,7 @@ file := "Test-suites-and-harness"
   Python probes.
 
   License: Apache-2.0. The file defines `base`, `run`, `math`, `half`, `theme`, `panes`, `status`,
-  `cmp1`.
+  `compose`, `over`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

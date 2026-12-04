@@ -271,8 +271,8 @@ background instance does not have. JavaScript clicks follow the same navigation 
 
 ### Golden images
 
-`tests/gui/golden.sh` drives fixed chrome states (`tests/gui/golden_*mouse.txt` and
-`tests/gui/golden_pane_math.txt`), each shot preceded by an `expect` for the state it shows, so a golden
+`tests/gui/golden.sh` drives fixed chrome states (`tests/gui/golden_*mouse.txt`, among them an input
+method's composition at the caret, and `tests/gui/golden_pane_math.txt`), each shot preceded by an `expect` for the state it shows, so a golden
 never compares a frame still being drawn. The fixture is copied to a fixed path, so the side bar's
 root, the command centre and the status bar's path are the same in every run and need no mask.
 `tests/gui/golden_cmp.py` stores goldens at point resolution (the Retina shot averaged over 2 × 2

@@ -6,16 +6,23 @@ build, and `ideil-gui-product`) link them; no library outside the macOS SDK is l
 `ideil-native-test` checks the view alone.
 
 Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event poll),
-`c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys and
-`NSTextInputClient`), `c/ideil_native_queue.c` (the packing into words, the arrival stamps),
+`c/ideil_native_view.m` (the view: layer, size, mouse, wheel), `c/ideil_native_keys.m` (keys),
+`c/ideil_native_mark.m` (`NSTextInputClient`: committed and marked text), `c/ideil_native_doc.m` (the
+copy of the text before the caret, the count rule and the candidate window's place) and
+`c/ideil_native_answers.m` (the input method's questions),
+`c/ideil_native_text.c` (committed text, the erase message, the hold), `c/ideil_native_queue.c` (the
+packing into words, the arrival stamps),
 `c/ideil_native_lean.m` (the calls from Lean, for the test program), `c/ideil_native_image.m`
 (ImageIO), `c/ideil_native.h`, `IdeilGui/NativeKeys.lean` (the key map), `IdeilGui/NativeView.lean`
-(the bindings). The GUI on it: `c/ideil_gui_nwin.m` (the window, keys, poll, close),
-`c/ideil_gui_ninput.m` (mouse, clipboard, pointer), `c/ideil_r_metal*` (the Metal backend),
+(the bindings), `IdeilGui/Compose.lean` (the input method's messages), `Ideil/UI/Composition.lean`
+(the marked text in the frame, the candidate window's rectangle). The GUI on it: `c/ideil_gui_nwin.m` (the window, keys, poll, close),
+`c/ideil_gui_ninput.m` (mouse, clipboard, pointer, the candidate window's rectangle), `c/ideil_r_metal*` (the Metal backend),
 `IdeilGui/Native.lean` (the backend module: the bindings and the `Backend` the loop draws on),
-`IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` (stub suite),
+`IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` and `LeanTests/InlineCompose.lean` (stub suite),
 `LeanTests/NativeView.lean` with `c/ideil_native_inject.m` and `c/ideil_native_alone.c` (the program
-`ideil-native-test`, run by `tests/gui/native_view.sh`), and every GUI suite.
+`ideil-native-test`, run by `tests/gui/native_view.sh`), `tests/gui/inline_ime_check.sh` (marked text
+through the app's window), the goldens `ime_composition` and `ime_composition_over` (`tests/gui/golden.sh`), and every GUI suite;
+`docs/hand-tests/native-input.md` for a real input source.
 
 ## What the view does
 
@@ -76,13 +83,14 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
   (`tests/fixtures/keys/glfw-cocoa-keycodes.txt`, 111 rows, checked row by row by
   `LeanTests/NativeKeys.lean`; the notice is in `docs/THIRD-PARTY.md`). The policy stays in Lean: what
   a key number means is `IdeilGui.Keys.ofKeyCode`.
-- **Text input.** The view is an `NSTextInputClient`. A key press goes to the queue, then to
-  `interpretKeyEvents:`, so the input source composes: Option-` then E is `è` (checked through AppKit
-  on a US or ABC layout), and `Keys.undoDeadGrave` turns that into a plain `e` after the terminal
-  toggle. Commands (`insertNewline:`, `moveLeft:`) do nothing: the key came as a key word. Marked text is
-  kept so an input method sees a consistent client (`hasMarkedText`, `markedRange`, `selectedRange`,
-  `attributedSubstringForProposedRange:`), but it is not drawn and sends no word;
-  `firstRectForCharacterRange:` is the view's top-left corner. Only committed text reaches the editor.
+- **Text input.** The view is an `NSTextInputClient` (`c/ideil_native_mark.m`). A key press goes to
+  the queue as a key word, then to `interpretKeyEvents:`, so the input source composes: Option-` then E
+  is `è` (checked through AppKit on a US or ABC layout), and `Keys.undoDeadGrave` turns that into a
+  plain `e` after the terminal toggle. Committed text (`insertText:replacementRange:`) goes to the
+  queue as code points (`c/ideil_native_text.c`). Marked text goes to Lean as messages ("Marked
+  text" below). A command that
+  comes back from the text input (`insertNewline:`, `moveLeft:`) does nothing: the key came as a key
+  word.
 - **Arrival stamps.** Each event stamps the time of the event itself: `NSEvent.timestamp` is seconds of
   `CLOCK_UPTIME_RAW`, turned into the frame trace's clock (`CLOCK_MONOTONIC_RAW`, `IO.monoNanosNow`) by
   the difference of the two clocks read at the stamp (they differ by the time the machine slept). The
@@ -99,6 +107,317 @@ Where it lives: `c/ideil_native_window.m` (the window, its delegate, the event p
   may differ by premultiplication's rounding. An image whose header names more than 2^26 pixels is not
   decoded.
 
+## Marked text
+
+An input method (Japanese, Chinese, a dead key on some layouts) composes text before it commits it:
+macOS calls the text being composed marked text. The view holds no document and draws nothing, so the
+policy is Lean's: the view reports, Lean decides what the editor shows and where the candidate window
+goes. VS Code is the reference for what is shown.
+
+- **The messages.** Each change of the marked text goes into the key queue as one message, between the
+  key and character words, in arrival order: the header `bit 31 | k << 16 | n`, the `n` code points of
+  the text, then the first code point of the selected part and its count of code points
+  (`setMarkedText:` gives the selection in UTF-16 units; the view counts the code points before it).
+  `k` (bits 16 to 28) counts the code points before the caret that the composition takes the place of
+  (see "Replacement ranges"); it is 0 for an ordinary composition. The empty text (`n = 0`)
+  ends the composition: on a commit (`insertText:`, before the committed code points) and on a cancel.
+  Lean gets at most the first 4096 code points of a composition (the header's count has 16 bits and
+  the ring holds 65536 words: a message of that size always fits a ring that Lean drains); the commit
+  puts in all of the text. An input method that composes more than that is not known; the cap keeps a
+  message from failing to fit, which would leave Lean showing the composition before it. No key or character word has bit 31, so the words of
+  `IdeilGui.Keys` are unchanged and `decode_keyWord` and `decode_charWord` stand; `decode_plain`
+  proves that words without bit 31 decode through `Compose.decode` as through `Keys.decodeEvents`,
+  so those theorems are about the function the GUI calls. The ring takes a
+  message whole or not at all (`ideil_native_push`).
+- **Keys that the input method takes.** A key word goes into the queue before the text input sees the
+  key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
+  what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
+  range (`insertText:` with `NSNotFound`, the key's own text), or neither. The input method took the
+  key when no command came back and
+  - text was marked before the key (a key that composes, converts or commits), or
+  - no text was marked, the key has characters and no modifier but Shift, and no text came without
+    a range: press-and-hold's
+    accent menu takes Return and a digit, which pick a letter over the held letter (`insertText:` with
+    the held letter's range), and the arrows, for which it sends nothing. AppKit's own key bindings
+    give every such key back as a command or as its text (`tests/gui/native_view.sh` checks each
+    key of the map, bare and with each modifier), so silence or text with a range is the input
+    method's. They give some keys with Control or Option no answer at all (Control-Q, Control-/,
+    Option-Backspace, measured), and a key without characters (a modifier key's code in a key event)
+    none either, so such keys are never taken without marked text.
+
+  Then the view adds the word `bits 31 | 30`, and Lean removes the key word before it
+  (`IdeilGui.Compose.withdraw`): the key goes to the input method, not to the key map. Without that,
+  Return in the accent menu would break the line before the replacement erased one code point of the
+  new line's indent (or, with a completion open, accept the completion and then erase its last code
+  point), and an arrow would move the caret, after which the chosen letter's range is refused.
+  The input context's own answer is not used: `[inputContext handleEvent:]` returns YES for every
+  key of the map, also those that come back as a command or as plain text (measured on the hidden
+  window), so it does not tell the cases apart. A key that the input method gives back as a command acts after what the input
+  method sent for it: a dead key's accent then Return commits the accent and gives `insertNewline:`
+  back, and the view moves the Return's key word (the newest word of the queue,
+  `ideil_native_pop`) after the held words, so the accent goes in, then the line breaks, as without
+  marked text. (When the held words did not fit the hold and went to the queue at once, the key word
+  stays where it is.) Alt-` keeps its word
+  on every press: it is the terminal toggle, and on a US layout also the grave dead key, whose second
+  press the text input takes.
+- **Escape and unmarking.** Escape that comes back as `cancelOperation:` while text is marked ends the
+  composition with the empty text and tells the text input to discard it; its key word is withdrawn.
+  An input method that handles Escape itself sends the empty text. `unmarkText` commits the marked
+  text, as `NSTextView` does.
+- **What ends a composition with its text.** As VS Code does, a composition is committed, not dropped,
+  when the user leaves it:
+  - a press of a mouse button (`mouseDown:` and the other buttons) commits the marked text before the
+    press goes into the mouse queue, both in one call on the main thread. The loop drains the mouse
+    queue before the key queue and puts the key and character events of a poll before its mouse
+    events (`IdeilGui.Loop.readInput`), so the committed text comes before the press, in the same poll
+    or an earlier one: the text goes in at the old caret, then the click moves the caret.
+  - a key with Command while text is marked commits the marked text in `keyDown:` before its key word
+    goes into the queue; then the key acts (Command-S saves the committed text). The editor's menus
+    claim no key equivalent (`c/ideil_gui_menu.m`), so such a key reaches `keyDown:`; the keys of the
+    App and Window menus (Command-H, Command-Option-H, Command-M) do not, but hiding the app or
+    minimizing the window takes the focus away, which commits. Text that
+    `insertText:` commits while text is marked never carries the Command bit, so an input method that
+    commits on such a key keeps its text (the queue drops the code points of text typed with Command).
+  - the focus going (the window resigns key, as at Command-Tab) and the window closing commit the
+    marked text (`ideil_native_keys_reset`).
+
+  In each case the view then tells the text input to discard its marked text
+  (`discardMarkedText`), so the input method starts again; an `insertText:` or `setMarkedText:` that
+  the input method sends while the view does this is not taken (the text is already in). If an input
+  method commits the text by itself later, after the focus went, the text would come twice: macOS
+  does not say which input methods do, and `docs/hand-tests/native-input.md` (Command-Tab while
+  composing) checks the input sources in use.
+- **The order of a taken key.** While a key is with the input method (`interpretKeyEvents:`), the
+  view holds what the input method sends (`ideil_native_hold`, `c/ideil_native_text.c`); when it is
+  done, the view puts the taken word (when the key was taken) right after the key word, then what it
+  held; for a key that came back as a command, what it held, then the key word. So `withdraw` always
+  removes the key word, never a word that the input method sent.
+- **Replacement ranges.** `insertText:replacementRange:` and `setMarkedText:selectedRange:
+  replacementRange:` can name text that the new text replaces: macOS press-and-hold does (type `e`,
+  hold it, choose `é`: the `é` replaces the `e`), and so does a reconversion (committed text marked
+  again for conversion). The view holds no document, so Lean sends one with
+  the candidate window's rectangle: the caret line's text before the caret, at most 64 code points
+  (`Composition.before`; empty where the editor does not have the caret; the loop keeps it while the
+  caret and its line, the same object, do not change, so a frame walks no long line). The view answers the input
+  method's questions from it (`c/ideil_native_answers.m`): the document is that text, then the marked
+  text; `selectedRange` is the caret at its end (or the selected part of the marked text);
+  `attributedSubstringForProposedRange:` reads it; `characterIndexForPoint:` gives the caret's index
+  for a point in the caret's rectangle and no index for other points. A replacement range that starts
+  in that text and reaches the caret covers code points before the caret (a range that starts on the
+  second half of a surrogate pair is moved to its first half, so a character is never cut):
+  - for committed text, the view sends the erase message: the word `bits 31 | 29 | k`, which says that
+    the text after it replaces the `k` code points before the caret;
+  - for marked text, the view erases nothing: the header's `k` says that the composition takes the
+    place of those code points. They stay in Lean's document, and the frame shows the composition
+    over them. The input method's document is then the text before them, then the marked text. When
+    the composition is committed (by the input method, a click, a key with Command, the focus going),
+    the erase message for them comes before the committed text; when it ends without a commit
+    (Escape, the empty text), nothing was erased, and the line shows them again. Thus a reconversion
+    that ends with empty marked text gives back the original text. NSTextView differs: there the
+    marked text is in the document, so the empty marked text deletes the reconverted text. IDEiL
+    keeps the text, because the user did not commit a replacement.
+
+  A range that ends before the caret is not taken: the text goes in at the caret.
+
+  **The view's copy is refreshed after every text message.** The view adds what it commits to the
+  end of its copy, because the input method can ask in the same event poll, before Lean has read
+  the text. But the editor does not take all committed text: a plain key that ends a pending chord
+  unbound (Cmd-K, then `e`) is dropped, as VS Code drops it. So the copy can hold text that is not in
+  the document, and an erase over it would delete a real code point instead (`ab`, Cmd-K, hold `e`,
+  choose `é`: an erase of 1 over the range of the `e` deletes the `b`). And a range that the input
+  method took at one caret names other text once the caret is elsewhere (`e` held at the end of
+  `abc`, a click at the same column of `wxyz`, `é` chosen: an erase of 1 deletes the `z`). Six rules
+  keep the erase to the text that the input method saw:
+  - the view erases only text that Lean sent: while its copy holds text that it added after Lean's
+    last text, a replacement range erases nothing (`k` is 0) and a composition takes the place of
+    nothing;
+  - Lean sends its text after each step that had typed text, a replacement, a composition (its end
+    included) or a move of the caret, also when the text did not change (`Composition.refreshes`,
+    `Shell.imeDue`), and that ends the view's additions. A frame without a candidate rectangle
+    (`Composition.rect?` is none: the caret out of the view, on a row shown in part, under a menu)
+    sends the last rectangle and the empty text (`Composition.push?`), and that counts as a move; so
+    the view gets the count at once, its copy names no text, and a range erases nothing. Lean sends
+    its text only then and when the text or the rectangle changes, so a frame without such input
+    sends nothing. The view dispatches AppKit's events in the poll at the
+    start of a step (`ideil_native_pump`); the input method's calls can also come in the idle wait
+    (`c/ideil_gui_idle.m` runs the run loop), which follows the frame and so Lean's text. So the
+    input method's questions on a later poll see Lean's text when a frame with a candidate rectangle
+    came between; questions in the same poll see the view's additions;
+  - with its text Lean sends a count: the number of the view's text messages whose text the editor
+    took, since the start (`Shell.imeTaken`). A message is one committed code point (a character
+    word) or one erase message; the editor took a code point when the caret moved one code point
+    along its line and the line grew by that code point's bytes, and a replacement of `k` when the
+    caret moved `k` back on its line (`Composition.tookText`). The view counts the messages that it
+    sends in the same unit, also text that never reaches Lean (a commit with Command, a control
+    character). Lean reads every message of a step before it sends its text: the view gets AppKit's
+    events in the poll at the start of a step and in the idle wait after the frame. (A run loop
+    that a command runs inside the step, such as the Open panel's, can bring a message after Lean
+    read the queue; Lean's text then reads as a drop, which costs a refused range and erases
+    nothing.) So the difference of the two counts is the number of messages that the editor did not take. When it
+    grew since Lean's last text, Lean dropped text. The input method can then take the range of the
+    character before the caret as the view gives it now (in the dropped-key case: the `b`, which is
+    real text). So after such text the view takes no replacement range, for committed or marked
+    text, until a non-empty commit without a range; a press-and-hold starts with such a commit (the
+    held letter), so the next one replaces again. The count does not read the text: a dropped
+    letter after 64 of that letter before the caret (where Lean's 64 code points end the copy) stops
+    ranges too. Text that the editor took, but not as one code point at the caret (typed text over a
+    selection), counts as not taken and also stops ranges until that commit: a replacement is then
+    an insert, which erases nothing. A difference that gets smaller (text that came to Lean from a
+    test script, not from the view) says nothing;
+  - **the caret moved by the view's own taken messages alone.** Lean's count is the messages taken
+    less the moves of the caret, or changes of its line, that no taken message made
+    (`Composition.count`, `Shell.imeMoved`): another active tab, another cursor, or the caret's line
+    not the same object (`Composition.movedCaret`: an edit of that line, a reload, another editor
+    group). The loop counts after each event and again before it sends its text, so a move between
+    events (a reload, an engine's edit) counts too, and a move makes the next frame send the text
+    (`Shell.imeDue`) also when the text and the rectangle are the same (a tab with the same text at
+    the same place). A move thus reads as a dropped message: no range until a plain commit. A press
+    in the view does the same at once (`ideil_native_pressed`), because the click moves the caret
+    before Lean's next text says so; the press first commits marked text at the old caret and goes to
+    the input method (`[inputContext handleEvent:]`, as NSTextView gives it, so press-and-hold's
+    accent menu closes), and the click acts in any case, as in VS Code. Nothing reads the text for
+    this, so two lines with the same text before the caret, or 64 code points or more before both
+    carets (where both copies are 64 long), are told apart;
+  - **no place, no text.** Lean's text where the editor does not have the caret (the quick pick, the
+    find widget, the terminal: the text is empty) and the empty text of a frame without a candidate
+    rectangle count as a move too (`Composition.push?`). The view's copy is then empty, so no range
+    reaches text; when the caret is back, Lean's text makes the copy grow at its start, and a range
+    that the input method took over its marked text before could reach the new text. The move keeps
+    ranges refused until a plain commit;
+  - so a range is taken only on a copy that the caret's own text made. In every state the view's copy
+    is Lean's text before the caret, with the caret moved since the last plain commit by the view's
+    taken messages alone, or the empty text after a counted move. The view's additions never move
+    the start of its copy (they go at its end, up to 512 UTF-16 units; text past them is not added),
+    so a range that the input method took before Lean's next text keeps its place. Lean's text, with
+    the caret moved by the view's taken messages alone, moves the start only right (the copy is at
+    most 64 code points before the caret); a copy that grows at its start comes after a counted move.
+    So a range taken before names the text it named or text after it: it covers less, never more.
+
+  **What a refusal costs the user.** A refused range does not erase: the chosen letter goes in beside
+  the base letter. For example, when text typed over a selection and the held key fall in one poll,
+  the count says that the editor did not take the typed text, and the line reads `axeé` and not
+  `axé`. Nothing else is erased; the user deletes the extra `e` by hand. After a click, a key that
+  moves the caret or a tab switch, the same holds until the next plain commit: a press-and-hold
+  starts with one (the held letter), so it replaces as usual, but a reconversion or a held range
+  from before the move inserts beside the text instead of over it (a reconversion right after a
+  click leaves the original text before the converted one). A click and the held key in one poll,
+  or a move counted at the same frame as the held letter, refuse that hold's range too. A move while
+  the caret is out of the view (File: Revert File, a reload) refuses a held range the same way:
+  `abc`, `e` held, the caret scrolled away, File: Revert File, `é` chosen gives `abcé`
+  (`tests/gui/inline_ime_check.sh` step 13). After the quick pick, the find widget or the terminal had
+  the keys, a reconversion is refused until the next plain commit. This cost is
+  chosen: an erase over text that is not in the document, or at another caret, would delete a real
+  code point. Press-and-hold in the quick pick, the find widget or the terminal costs the same:
+  Lean's text is empty there, so the accent menu's range erases nothing and the input gets `eé`, if
+  the menu opens at all.
+
+  With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
+  `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
+  suite's checks). The `e` that the chord took is not put back: the chord took the key, as in VS Code,
+  and the user chose `é`, which is inserted. `aé` (the `b` erased) is a defect. Whether macOS shows its
+  accent menu after Lean's text without the `e` is not known from tests; `docs/hand-tests/native-input.md`
+  checks it by hand (`abé`, or `ab` when no menu opens).
+  Alternatives not taken: no additions in the view (the input method's questions in the same poll
+  would then not see the typed letter, and with Lean slow, press-and-hold would read the letter
+  before it); additions that keep the copy's last 64 code points (each addition moves the start, so a
+  range taken before Lean's text names, after it, the code point before the dropped one); a
+  comparison of Lean's text with the copy (the copy, or at 64 code points its end, means nothing
+  dropped: a dropped letter after 64 of that letter goes unseen, because Lean sends no more than 64
+  code points, and a suffix test alone misses it on short lines too; a caret moved in the same poll
+  as typed text reads as a drop); two counts from Lean, the messages that it read and those that it
+  dropped (Lean reads every message that the view sent before its text, so the view's own count and
+  one count from Lean say the same); without a candidate rectangle, no push (the view kept the old
+  caret's text with ranges allowed, and a held range erased at the new caret: `abc`, `e` held, the
+  caret scrolled out of the view, File: Revert File, `é` chosen gave `abé`); without a rectangle, the
+  editor's real text with the last rectangle (the text that comes back when the caret is in view
+  again would be the same, but a press-and-hold on a row that the user does not see is not one to
+  serve, and the empty text keeps the rule simple: no place, no text); for the caret, a comparison of Lean's text with the copy (two
+  lines with the same text before the caret look the same, and text that a test script types
+  through Lean reads as a move), a separate caret number from Lean (one more value through the C
+  call, where the count already says "refuse"), and the press to the input method alone (a keyboard
+  move or a tab switch sends nothing to the input method, and whether the accent menu closes is not
+  testable here); taking ranges again on Lean's next text instead of the next plain commit (a second
+  push without the letter, after a rectangle change, would let the range over the `b` erase it).
+
+  Alternatives not taken for the replacement itself: a message
+  with the line's absolute code-point index (the view needs only the text up to the caret, and its own
+  index is consistent for the input method's questions); for a composition over text, the erase at
+  once and the replaced text sent back as a commit on a cancel (the view would hold the replaced text
+  as the truth for the length of the composition, a cancel would be an edit with its own undo step and
+  a dirty mark, and a copy that Lean had changed meanwhile would put back the wrong text: keeping the
+  text in the document until the commit leaves Lean's state the one source of truth).
+- **The decoder.** `IdeilGui.Compose.decode` gives the events of the key and character words
+  (`Keys.decodeEvents`) with an `Event.replace k` in the place of each erase word (`Compose.events`),
+  then one `Event.compose` with the last composition of the frame: the composition is shown, not
+  applied, so only the last one counts. The reducer keeps it in `State.composition` and changes
+  nothing else. `Event.replace k` (`State.replaceBefore`) is text input, so it first cancels a
+  pending chord (Cmd-K): VS Code's text input cancels a chord in progress, and the committed text
+  that follows then goes into the text, not to the chord (a pending chord would take the
+  replacement's Backspace keys and leave `eé`). It then works in one of two ways:
+  - where the editor takes the text (`State.editorTakesText`), the selection goes and one delete
+    removes exactly the code points from `col - min k col` to the caret on the caret's line
+    (`editDelete` of that range). An editor Backspace is not one code point: in the leading spaces it
+    deletes back to a 2-column stop, with a selection it deletes the selection, and at column 0 it
+    joins the line to the one above; `k` of them could delete text that the input method did not
+    name. The delete starts a new undo step and the typed text after it joins it
+    (`Undo.replacing`), so one undo gives back the text before the replacement (press-and-hold: `e`),
+    as the composition's commit, typed text, is one step. A typed Backspace then typed text stay two
+    steps (`Undo.continues` is unchanged);
+  - the inputs of the pixel chrome (the quick pick, the find widget, the inline name input) and the
+    terminal get `k` Backspace keys through the path a typed Backspace takes: they hold no buffer
+    with code-point positions (the terminal's text is the shell's), and their Backspace deletes one
+    character.
+
+  Alternative not taken: `k` Backspace key words in the erase word's place (the reducer cannot tell
+  them from typed ones, so the replacement would be two undo steps). Theorems: `decode_marked` (a composition decodes to its event, the selection cut to the
+  text, with the count of the code points it takes the place of) and `decode_taken` (a taken key word
+  decodes to nothing, except Alt-`), `decode_replace` (two runs of words without bit 31, of any
+  length, with an erase word between them decode to the first run's events, `Event.replace k`, then
+  the second run's events: the replacement keeps its place) and `decode_plain` (words without bit 31 decode as
+  `Keys.decodeEvents` decodes them), in `proofs/IdeilProofs/Gui/Compose.lean`.
+- **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
+  (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
+  the row to the right up to the right edge of the text area (cells past it are not shown; a wide glyph
+  cut there is a blank). A thin underline is under the text and a thick one under the selected part
+  (`Deco.hline`, drawn as chrome), and the caret is at the end of the selected part. A composition
+  that takes the place of code points before the caret starts at their first cell, over them
+  (`Composition.cutCells`, the cells of those code points as the editor draws them: the difference of
+  two columns in the display map of the caret's line, so a tab and a concealed formula count as their
+  cells; blanks fill the row when the composition is shorter). The document does not change.
+- **One predicate for "the editor has the text".** `State.editorTakesText` holds when the editor
+  has the focus, no overlay (a dialog, the quick pick, the inline name input) is open, the key
+  reference is not shown, the find widget does not have the focus, and the active tab shows text
+  with a caret (`DocKind.hasTextCaret`, which `editorCaret?` also reads). It decides the exact
+  delete of a replacement, and with the caret checks (no input of the pixel chrome has the caret, the
+  editor shows its caret) it is `Composition.beforeShown`, which decides the text before the caret
+  that the input method reads, the composition shown in the line and the candidate window's place at
+  it. So the text that the input method reads is the text that a replacement deletes. A pending chord
+  does not count, because a replacement cancels it. Alternative not taken: two predicates, one per
+  use (they can disagree, on a pending chord or the key reference, and the input method then
+  replaces text that the editor does not delete). The work is linear in one row and in the composition, and only while there is one.
+- **The candidate window.** `Composition.rect?` gives a rectangle in window points: the selected part
+  of the composition, or all of it when no part is selected, or the caret's cell without a
+  composition, one line high at the caret's point of the frame; the caret box of a pixel input when one
+  has the caret; the terminal's cursor cell when the terminal panel has the focus. The loop sends it,
+  with the text before the caret, to the view when either changes and after typed text, a
+  replacement, a composition or a move of the caret (without a rectangle: the last one and the
+  empty text) (`Backend.setImeRect`,
+  `ideil_gui_set_ime_rect`), and `firstRectForCharacterRange:actualRange:` gives it to macOS for any
+  range, converted to screen coordinates. The rectangle is pushed, not asked for: macOS asks on the
+  main thread, and an answer from Lean there would be a call from the main thread into the Lean thread,
+  which the GUI never makes (the Lean thread waits on the main thread for every AppKit call). Pushing
+  costs one call when the caret moves and none per frame otherwise; the answer is the rectangle of the
+  last frame drawn, which is where the user sees the caret. macOS asks for the rectangle right after
+  a change of the marked text, before Lean has drawn it, so that answer is one frame old; when Lean's
+  next rectangle comes, the view tells the input context (`invalidateCharacterCoordinates`) and macOS
+  asks again, so the candidate window moves to the new place one frame later. An answer computed in
+  the view from the marked text would need the cell widths that only Lean knows.
+
+What is not done: the marked text is drawn only in the editor. The quick pick, the find widget, the
+inline name input and the terminal panel place the candidate window at their caret, but show no
+inline text while the user composes: the text appears when it is committed. A click on the
+composition commits it (as VS Code does), and does not move a clause.
+
 ## The hidden window and test input
 
 A hidden window is opened only in a background instance (`IDEIL_GUI_BACKGROUND=1`): `c/ideil_gui_bg.m`
@@ -108,7 +427,14 @@ pasteboard and holds App Nap off. The native window itself only marks the window
 input reach it; the GUI's scripted runs and `ideil-native-test` (which `tests/gui/native_view.sh`
 starts as a background instance) share the one mode, and the test checks that the window is on no
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module
-of the product holds the hook) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
+of the product holds the hook; `c/ideil_native_inject_ime.m` takes its `mark`, `unmark`, `markover`,
+`commit`, `before`, `took`, `moved`, `script` and `taken` lines, which call the view's text input as an input
+method does, set the text before the caret that Lean sends (with the count of a step that took every
+text message, took some of them, or moved the caret by other input), make the next key's input method commit text and give
+`insertNewline:` back, as a dead key's accent then Return does: AppKit gives posted events no dead
+key's commit, and with `taken` make the next key's input method take it and send no command back,
+committing text over the code units before the caret, as press-and-hold's accent menu does on Return
+or a digit, or nothing, as for an arrow; `doc` reads the document the input method sees) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
 poll dispatches them through AppKit as the window server's: key, flags and mouse events from `NSEvent`'s
 makers; a middle button through a `CGEvent` copy (only it can set the button number); a scroll event as
 a motion event made at the point and turned into a scroll (`NSEvent` has no maker for scroll events,
@@ -120,7 +446,9 @@ checks compare key words only, and the dead-key check posts the composed text it
 than US or ABC. A `focus` line acts at once; a posted event acts when the poll dispatches it.
 
 The GUI's own test input: `IDEIL_GUI_INJECT`'s `tap` and other lines post to the editor window
-(`c/ideil_gui_inject*.m`; the visible window under the GUI lock too), and its `wheel` lines go into the
+(`c/ideil_gui_inject*.m`; the visible window under the GUI lock too; `mark`, `markrep`, `commit`,
+`unmark`, `replace`, `markover` and `rect` call the view's text input as an input method does and log the
+candidate window's rectangle; `keych` can hold Command), and its `wheel` lines go into the
 view's queue as `scrollWheel:` hands them over (`c/ideil_gui_ninput.m`).
 
 The test program links the GUI's main-thread loop (`c/ideil_gui_main.c`), its start-up and idle wait,
@@ -191,6 +519,18 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 
 ## Alternatives not taken
 
+- **Marked text drawn by the view.** An `NSTextView` or a drawn overlay in Objective-C would hold
+  policy (where, how it is underlined, what moves) outside Lean and could not move the line's text.
+- **The marked text kept in the GUI shell only.** It is part of what the frame shows, and the frame is
+  a pure function of the state (`Draw.frame`), which the live resize and the probes draw too.
+- **The view asking Lean for the caret's rectangle.** See "The candidate window" above: a call from the
+  main thread into the Lean thread. A rectangle per character range would need it.
+- **Dropping the key word in C when the input method takes the key.** The view cannot know whether
+  the input method takes a key until the key was interpreted, the Alt-` rule is policy, and a word
+  withdrawn in Lean leaves the key words as they are.
+- **A key taken only while text is marked.** Press-and-hold's accent menu marks no text: Return,
+  a digit and the arrows then reached the key map as well as the input method.
+
 - **Drawing straight into the drawable.** A readback after the present, the live layer's copy and a
   hidden window (whose `nextDrawable` waits for a drawable the window server never frees) all need a
   frame that stays; the copy into the drawable costs one blit a frame.
@@ -218,11 +558,12 @@ bar's check card shows, which each run measures and the suite masks (`docs/measu
 
 ## What later work adds
 
-- **Inline input.** Marked text drawn by Lean at the caret, the candidate window placed there
-  (`firstRectForCharacterRange:`), with a test through the app's own event queue.
 - **The display link.** Pacing by `CADisplayLink` in place of the kqueue timer, measured against it.
 
 ## Measurements
+
+`docs/measurements/inline-ime.md`: the typing cost with marked text shown (the parity runner's rows of live
+resize, keys and the large file).
 
 `docs/measurements/native-view.md`: the time from an event's arrival to the Lean thread's drain on the
 test program. `docs/measurements/port-parity.md`: the switched app against the figures measured before

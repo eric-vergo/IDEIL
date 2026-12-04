@@ -156,6 +156,14 @@ def record (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) : Undo :=
 /-- Close the open group: the next edit gets its own undo step. -/
 def breakGroup (u : Undo) : Undo := { u with group := none }
 
+/-- The open group of deletes continues with typed text: an input method's replacement (the deletes
+of the text before the caret, then the text that it commits in their place) is one undo step. The
+group keeps its time and its cursor. Another group, or none, does not change. -/
+def replacing (u : Undo) : Undo :=
+  match u.group with
+  | some (.deleting, t, p) => { u with group := some (.typing, t, p) }
+  | _ => u
+
 /-- True if an edit of `kind` that moved the cursor from `prev` to `after` continues the open group.
 The conditions are:
 

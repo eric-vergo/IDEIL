@@ -468,6 +468,12 @@ key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter,
                              and s- is Cmd, so C-- is Go Back and C-2 tab 2 on macOS, s-- zooms out,
                              s-2 focuses the second group
 type <text>                  the rest of the line as character events (\alpha stays literal)
+compose <start> <len> [<text>]
+                             the input method's composition is the rest of the line, code points
+                             start..start+len selected (no text: the composition ends)
+compose-over <k> <start> <len> [<text>]
+                             as compose, in the place of the k code points before the caret (the
+                             letter that press-and-hold marks, the text that a reconversion marks)
 mouse press|release|click|drag|wheel|hwheel @<target> [by <dx> <dy>] [left|right|middle] [count]
                              at a named target (below), optionally an offset in points from its
                              centre; press with count n is n presses with releases between (double /
@@ -553,6 +559,10 @@ small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in
 - **Modifier chords need the modifiers on the key event.** The native view reads each key event's own
   modifier flags; `mac-drive.sh key` posts Quartz events that hold the modifiers for 60 ms around the
   key, so the key event carries them.
+- **The native suite depends on the keyboard layout.** Posted key events carry no characters, so
+  AppKit fills them from the machine's current input source. `bash tests/gui/native_view.sh` checks
+  with that layout (the check that no key of the map is withdrawn gives `§` for key code 10 on
+  some layouts), so a failure on another machine can be the layout.
 - **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
   machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
   instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take

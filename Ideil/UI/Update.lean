@@ -452,6 +452,35 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
     if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
   if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
 
+/-- The `n` code points before the caret replaced by the text that the input method commits next
+(`Event.replace`). The replacement is text input, so it first cancels a pending chord (as VS Code's
+text input does): the committed text that follows goes into the text, not to the chord.
+
+* Where the editor takes the text (`editorTakesText`), the selection goes, and one delete removes
+  exactly the code points from `col - min n col` to the caret on the caret's line (a Backspace
+  key would delete to an indent stop or join lines). The delete starts a new undo step, and the
+  typed text that follows joins it (`Undo.replacing`): one undo step gives back the text before
+  the replacement.
+* Elsewhere (the inputs of the pixel chrome, the terminal), `n` Backspace keys go to the text box
+  that has the caret, as typed ones do. -/
+def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
+  let s := { s with chord? := none }
+  if s.editorTakesText then
+    let s0 := { s with mode := .normal, centerJump := false, completion? := none,
+                       hover? := none }.clearMessage.setOverwriteArmed false
+    let s1 := (s0.modifyDoc fun d => { d with undo := d.undo.breakGroup }).setAnchor none
+    let p := s1.buf.cur
+    let (s2, cmds) := s1.editDelete fun b => b.deleteRange ⟨p.line, p.col - min n p.col⟩ p
+    let s2 := s2.modifyDoc fun d => { d with undo := d.undo.replacing }
+    return (s2.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
+  let mut s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  let mut cmds : Array Cmd := #[]
+  for _ in [0:n] do
+    let (s', c) := s.keyEvent .backspace {}
+    s := s'
+    cmds := cmds ++ c
+  return (s.modifyDoc fun d => { d with undo := d.undo.replacing }, cmds)
+
 /-- The event reducer, without the work on the title (see `update`):
 
 * Keys go to `keyEvent` (Shift-Tab does nothing).
@@ -462,6 +491,9 @@ def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
   rest).
 * Mouse events go through the handlers of the dialog, menu, quick pick, bar, split and panes.
 * App messages (the answers of the shell) go to their handlers.
+* `.compose` keeps the input method's composition, which the GUI shows at the caret.
+* `.replace` deletes the code points before the caret that the committed text replaces
+  (`replaceBefore`).
 * `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
@@ -472,6 +504,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- without: the quit key, after a dialog without an answer for it closed (`closeRequestDialog`)
   | .closeRequest => s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
+  | .compose c => ({ s with composition := c }, #[])
+  | .replace n => s.replaceBefore n
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
     -- engine answers, mouse-rest hover; the quick pick's typed-search delays

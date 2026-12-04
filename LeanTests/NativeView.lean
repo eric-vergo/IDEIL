@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Keys
+import IdeilGui.Compose
 import IdeilGui.Mouse
 import IdeilGui.NativeView
 import LeanTests.Support.Check
@@ -20,9 +21,27 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    press when it goes down, also the right one while the left is held, and again after the focus
    went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
    states;
-2. text: committed text gives its code points with bit 30, none with Command, Return no text; the
-   grave dead key and E compose `è` in AppKit's text input (on a US or ABC layout; on another the
-   composed text is posted), which gives the toggle and a plain `e` (`Keys.undoDeadGrave`);
+2. text: committed text gives its code points with bit 30, none with Command, Return no text; marked
+   text gives the composition's message, and a key, a click, a key with Command and the focus going
+   commit it first (a commit keeps its text when Command is held); text that the input method
+   commits for a key that comes back as a command goes in before the key; a key that the input
+   method takes without marked text (press-and-hold's accent menu: an arrow, Return or a digit
+   that picks a letter) is withdrawn, and no key of the map that AppKit's text input gives back
+   is; marked text over text
+   before the caret leaves it on Escape and erases it at the commit; a replacement range from the
+   second half of a surrogate pair takes the pair; a replacement range over text that the view
+   added after Lean's last text erases nothing (Lean may have dropped that text), and Lean's text,
+   also the same text, ends the view's additions; after Lean's text with a count that says the
+   editor dropped some of the view's text messages, no range is taken, also for marked text, until a
+   commit without a range (an empty commit is not one), also when Lean's text is the end of the copy
+   (64 of the dropped letter before the caret); a click, and Lean's count after a caret move by
+   other input, stop ranges the same way, also with 64 code points before both carets; Lean's text
+   with a count that says the editor took every message is the truth, also when it is unlike the
+   copy; the view adds text at the end of
+   its copy of the text before the caret and never moves its start, and the copy holds at most 512
+   UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
+   layout; on another the composed text is posted), which gives the toggle and a plain `e`
+   (`Keys.undoDeadGrave`);
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
@@ -32,7 +51,12 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
 6. images: ImageIO's decoder gives, for each test image of the repository, the size and the
    fingerprint of the RGBA bytes that stb_image (the decoder IDEiL's images were checked against)
    gives for it; the JPEGs give their known mid-grey; it refuses an image whose header names more
-   pixels than its cap (`IDEIL_R_MAX_PIXELS`).
+   pixels than its cap (`IDEIL_R_MAX_PIXELS`);
+7. the focus: from before the window opens and after each check, the program's app has never
+   become the active or the frontmost app (`activations`); the first time it has, the run fails
+   with a line that names the focus steal, so a key typed in another app that reached the hidden
+   window is not taken for a defect of the view. The watch cannot see a time in front that ended
+   before it started (at the process start, before Lean's `main`).
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -48,12 +72,28 @@ object). The result is `false` when the line is not known, or when the window is
 one. -/
 @[extern "ideil_native_inject"] opaque inject (line : @& String) : IO Bool
 
+/-- The document that the input method sees (`c/ideil_native_inject_ime.m`, a test object): its
+text, its selected range and its marked range, as `text|location,length|location,length` (no marked
+text: `-1,0`). -/
+@[extern "ideil_native_test_doc"] opaque doc : IO String
+
+/-- The times the program's app became the active or the frontmost app since the first call, plus
+one when it is so now (`c/ideil_native_activewatch.m`, a test object); 0 while it stays behind. A
+background instance never comes in front: when it does, keys typed in another app reach the hidden
+window, and the key checks after it are no evidence about the view. -/
+@[extern "ideil_native_test_activations"] opaque activations : IO UInt32
+
 /-- Posts the lines, dispatches them, and returns the key words and the mouse words. -/
 def drive (lines : List String) : IO (Array UInt32 × Array UInt32) := do
   for l in lines do
     unless ← inject l do throw (IO.userError s!"inject refused: {l}")
   NativeView.poll
   return (← NativeView.keyWords, ← NativeView.mouseWords)
+
+/-- Leaves the view with Lean's text `z` and no text that it added or that Lean dropped: a commit
+without a range, then Lean's text that shows it. A check of a replacement range starts so, as the
+user's press-and-hold starts with the held letter's commit. -/
+def settle : IO Unit := discard <| drive ["before", "commit -1 0 z", "before z"]
 
 /-- The words `a` are exactly `b`. -/
 def same (a b : Array UInt32) : Bool := a == b
@@ -74,11 +114,26 @@ def evMods (m : Nat) : Mods :=
 
 /-- The key and text checks. -/
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
+  let mut withdrawn : Array Nat := #[]
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
     -- AppKit keeps the context-menu key (110) from `keyDown:`: the view never sees it
     let want := if mac == 110 then #[] else #[g.toUInt32]
     ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
+    if w.contains Compose.takenWord then withdrawn := withdrawn.push mac
+  -- with each modifier too: AppKit gives a key with Shift back; a key with Command, Control or
+  -- Option is never taken without marked text (AppKit gives Control-Q, Control-/ and
+  -- Option-Backspace no answer)
+  for m in [1, 4, 8, 2] do
+    for (mac, _) in NativeKeys.table do
+      let (w, _) ← drive [s!"key {mac} {m} 0"]
+      if w.contains Compose.takenWord then withdrawn := withdrawn.push (1000 * m + mac)
+  -- AppKit's own text input gives each key back as a command or as its text: none is withdrawn
+  -- (a failure names the key code, plus 1000 times the modifier bits). Posted key events carry no
+  -- characters: AppKit fills them from the current input source, so this checks whatever layout
+  -- the test machine has (key 10 gives `§` on some).
+  ck "key: no key of the map is withdrawn when the input method passes it on" withdrawn.isEmpty
+    s!"{withdrawn}"
   for m in [1, 2, 4, 8, 3, 13] do
     let (w, _) ← drive [s!"key 123 {m} 0"]
     let want := 263 ||| keyMods m
@@ -123,10 +178,226 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   unless us do
     IO.println s!"native view: layout {← NativeView.layout}: the grave dead key's è posted"
   let (w, _) ← drive ["key 50 4 0", if us then "key 14 0 0" else "key 14 0 0 è"]
-  let (_, evs) := Keys.undoDeadGrave none 0 (Keys.decodeEvents w)
+  let (_, evs) := Keys.undoDeadGrave none 0 (Compose.decode w)
+  -- the key and text words are as they are without an input method; the input method's messages
+  -- among them (a pending dead key that AppKit shows as marked text) change no event but the
+  -- composition's
+  let plain := w.filter (· &&& Compose.msgBit == 0)
   ck "text: Option-` then E gives the toggle and a plain e"
-    (same w #[96 ||| keyMods 4, 69, 0x40000000 ||| 0xE8] &&
-      evs == #[.key (.char '`') { alt := true }, .key (.char 'e') {}]) s!"{w} {repr evs}"
+    (same plain #[96 ||| keyMods 4, 69, 0x40000000 ||| 0xE8] &&
+      evs.filter (!· matches .compose _) ==
+        #[.key (.char '`') { alt := true }, .key (.char 'e') {}]) s!"{w} {repr evs}"
+  -- marked text: the header, the code points, the selected part in code points (an emoji is two
+  -- UTF-16 units), then its commit: the composition's end and the text
+  let (w, _) ← drive ["mark 1 3 a😀b"]
+  ck "marked text: the view's message"
+    (same w #[0x80000003, 0x61, 0x1F600, 0x62, 1, 2] &&
+      Compose.decode w == #[.compose { text := "a😀b", start := 1, len := 2 }]) s!"{w}"
+  let (w, _) ← drive ["unmark"]
+  ck "marked text: unmarkText commits it"
+    (same w #[0x80000000, 0, 0, 0x40000061, 0x40000000 ||| 0x1F600, 0x40000062]) s!"{w}"
+  let (w, _) ← drive ["mark 0 0 x", "key 0 0 0 a"]
+  -- without an input method, AppKit commits the marked text before the key's text, and the key's
+  -- word is withdrawn (it was pressed while text was marked): the withdrawal follows the key word,
+  -- and the words the input method sent while it had the key come after it
+  ck "marked text: a key while text is marked commits it, its word withdrawn"
+    (same w #[0x80000001, 0x78, 0, 0, 65, Compose.takenWord, 0x80000000, 0, 0, 0x40000078,
+        0x40000061] &&
+      Compose.decode w == #[.key (.char 'x') {}, .key (.char 'a') {}, .compose {}]) s!"{w}"
+  -- a click, a key with Command and the focus going commit the marked text first, as VS Code does
+  let committed : Array UInt32 := #[0x80000001, 0x78, 0, 0, 0x80000000, 0, 0, 0x40000078]
+  let (w, m) ← drive ["mark 0 0 x", "down 10 10 0 0", "up 10 10 0 0"]
+  ck "marked text: a click commits it before the press"
+    (same w committed && (Mouse.decode 1 1 m).any (·.kind == .press)) s!"{w} {m}"
+  let (w, _) ← drive ["mark 0 0 x", "key 1 8 0 s"]
+  ck "marked text: Command-S commits it first, the text kept, then the key acts"
+    (same w (committed.push (83 ||| keyMods 8)) &&
+      Compose.decode w == #[.key (.char 'x') {}, .key (.ctrl 's') (evMods 8), .compose {}])
+    s!"{w}"
+  let (w, _) ← drive ["mark 0 0 x", "focus 0"]
+  let _ ← drive ["focus 1"]
+  ck "marked text: the focus going commits it" (same w committed) s!"{w}"
+  -- a dead key's accent, then Return: the input method commits the accent and sends insertNewline:
+  -- back (driven on the view: AppKit gives posted events no dead key's commit); the accent goes in
+  -- first, then the key acts
+  let (w, _) ← drive ["before", "mark 1 0 ´", "script ´", "key 36 0 0"]
+  ck "marked text: text committed for a key that comes back as a command goes in before it"
+    (same w #[0x80000001, 0xB4, 1, 0, 0x80000000, 0, 0, 0x400000B4, 257] &&
+      Compose.decode w == #[.key (.char '´') {}, .key .enter {}, .compose {}]) s!"{w}"
+  -- press-and-hold's accent menu is open, no text is marked: the input method takes the keys. An
+  -- arrow moves in the menu and sends nothing; Return or a digit picks a letter over the held
+  -- letter. The key's word is withdrawn, so the editor neither moves its caret nor breaks the line
+  -- before the erase
+  settle
+  let (w, _) ← drive ["before abe", "taken", "key 124 0 0"]
+  ck "taken key: an arrow that the input method takes without marked text gives no event"
+    (same w #[262, Compose.takenWord] && (Compose.decode w).isEmpty) s!"{w}"
+  let (w, _) ← drive ["taken 1 é", "key 36 0 0 \r"]
+  let d ← doc
+  ck "taken key: Return that picks a letter gives the replacement and no line break"
+    (same w #[257, Compose.takenWord, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  settle
+  let (w, _) ← drive ["before abe", "taken 1 é", "key 18 0 0 1"]
+  ck "taken key: a digit that picks a letter gives the replacement alone"
+    (same w #[49, Compose.takenWord, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}]) s!"{w}"
+  -- marked text in the place of text before the caret (a reconversion, press-and-hold): the text
+  -- stays until the commit, so Escape leaves it, and a commit erases it before its text
+  settle
+  let (w, _) ← drive ["before abe", "markover 1 e"]
+  let d ← doc
+  ck "marked text over the text before the caret: no erase, the header counts it"
+    (same w #[0x80010001, 0x65, 1, 0] && d == "abe|3,0|2,1" &&
+      Compose.decode w == #[.compose { text := "e", start := 1, replaces := 1 }]) s!"{w} {d}"
+  let (w, _) ← drive ["key 53 0 0 \x1b"]
+  let d ← doc
+  ck "marked text over the text before the caret: Escape ends it, the text stays"
+    (same w #[256, Compose.takenWord, 0x80000000, 0, 0] && Compose.decode w == #[.compose {}] &&
+      d == "abe|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["markover 1 e", "commit -1 0 é"]
+  let d ← doc
+  ck "marked text over the text before the caret: the commit erases it, then the text"
+    (same w #[0x80010001, 0x65, 1, 0, 0x80000000, 0, 0, Compose.eraseWord 1, 0x400000E9] &&
+      Compose.decode w == #[.replace 1, .key (.char 'é') {}, .compose {}] && d == "abé|3,0|-1,0")
+    s!"{w} {d}"
+  -- a replacement range that starts on the second half of a surrogate pair takes the pair
+  settle
+  let (w, _) ← drive ["before x😀", "commit 2 1 é"]
+  let d ← doc
+  ck "committed text: a range from the second half of a surrogate pair replaces the character"
+    (same w #[Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
+  -- a key that Lean drops (one that ends a chord unbound) still adds its text to the view's copy:
+  -- until Lean sends its text, a replacement range over that text erases nothing; Lean's text
+  -- with the count that says the editor dropped it gives the same, and Lean's text with the count
+  -- that says the editor took it lets the range erase
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "commit 2 1 é"]
+  ck "committed text: a range over text that the view added after Lean's last text erases nothing"
+    (same w #[0x40000065, 0x400000E9]) s!"{w}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 2 1 é"]
+  let d ← doc
+  ck "committed text: after Lean's text without the dropped key, the range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before abe", "commit 2 1 é"]
+  let d ← doc
+  ck "committed text: after Lean's text that took the key's text, the range erases"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- the count decides, not the text: Lean's text that differs from the copy, with the count that
+  -- says the editor took every message and nothing else moved the caret, is the truth, and a range
+  -- over it erases
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "before xy", "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: Lean's text unlike the copy, all messages taken, lets the range erase"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "xé|2,0|-1,0") s!"{w} {d}"
+  -- a range that the input method took at one caret names other text at another: `e` held at the
+  -- end of `abc` (the range of the `e`), then the caret put at the same column of `wxyz`, then `é`
+  -- chosen. A press in the view refuses ranges at once; a caret move by other input reaches the
+  -- view as Lean's count, one message not taken. Either way nothing is erased, until a plain commit
+  -- (a posted click acts at the poll, the input method's lines at once: a click is its own drive)
+  let click : IO (Array UInt32) := return (← drive ["down 10 10 0 0", "up 10 10 0 0"]).2
+  let (w0, _) ← drive ["before abc", "commit -1 0 e", "before abce"]
+  let m ← click
+  let (w, _) ← drive ["before wxyz", "commit 3 1 é"]
+  let w := w0 ++ w
+  let d ← doc
+  ck "committed text: after a click, a range taken at the old caret erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "wxyzé|5,0|-1,0" &&
+      (Mouse.decode 1 1 m).any (·.kind == .press)) s!"{w} {d}"
+  let (w, _) ← drive ["before abc", "commit -1 0 e", "before abce", "moved wxyz", "commit 3 1 é"]
+  let d ← doc
+  ck "committed text: after a caret move by other input, a range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "wxyzé|5,0|-1,0") s!"{w} {d}"
+  -- the same with 64 code points before both carets, where both copies are 64 long
+  let p63 := String.ofList (List.replicate 63 'x')
+  let y64 := String.ofList (List.replicate 64 'y')
+  let (w0, _) ← drive [s!"before {p63}", "commit -1 0 e", s!"before {p63}e"]
+  let _ ← click
+  let (w, _) ← drive [s!"before {y64}", "commit 63 1 é"]
+  let w := w0 ++ w
+  let d ← doc
+  ck "committed text: after a click, 64 code points before both carets: the range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == s!"{y64}é|65,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive [s!"before {p63}", "commit -1 0 e", s!"before {p63}e", s!"moved {y64}",
+    "commit 63 1 é"]
+  let d ← doc
+  ck "committed text: after a caret move, 64 code points before both carets: no erase"
+    (same w #[0x40000065, 0x400000E9] && d == s!"{y64}é|65,0|-1,0") s!"{w} {d}"
+  -- marked text after a click takes the place of nothing, and its commit erases nothing
+  let (w0, _) ← drive ["before abc", "commit -1 0 e", "before abce"]
+  let _ ← click
+  let (w, _) ← drive ["before abce", "markover 1 e", "commit -1 0 é"]
+  let w := w0 ++ w
+  let d ← doc
+  ck "marked text: after a click, it takes no text's place"
+    (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
+      d == "abceé|5,0|-1,0") s!"{w} {d}"
+  -- a press-and-hold at the new caret starts with a plain commit, and its range erases
+  let _ ← click
+  let (w, _) ← drive ["before wxyz", "commit -1 0 e", "before wxyze", "commit 4 1 é"]
+  let d ← doc
+  ck "committed text: after a click, a plain commit lets the next range erase"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9] && d == "wxyzé|5,0|-1,0") s!"{w} {d}"
+  -- Lean's text without the key's text (Lean dropped it) comes first: the input method may then ask
+  -- for the range of the character before the caret, the `b`, which is real text; no range is
+  -- taken, also for marked text, until a commit without a range
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: after Lean's text that dropped the view's addition, a range erases nothing"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "markover 1 e", "commit -1 0 é"]
+  let d ← doc
+  ck "marked text: after Lean's text that dropped the view's addition, it takes no text's place"
+    (same w #[0x40000065, 0x80000001, 0x65, 1, 0, 0x80000000, 0, 0, 0x400000E9] &&
+      d == "abé|3,0|-1,0") s!"{w} {d}"
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit 1 1 é", "commit -1 0 x",
+    "before abéx", "commit 3 1 y"]
+  let d ← doc
+  ck "committed text: after dropped text, a commit without a range lets the next range erase"
+    (same w #[0x40000065, 0x400000E9, 0x40000078, Compose.eraseWord 1, 0x40000079] &&
+      d == "abéy|4,0|-1,0") s!"{w} {d}"
+  -- an empty commit is not a plain commit: after it no range is taken still
+  let (w, _) ← drive ["before ab", "commit -1 0 e", "took 0 ab", "commit -1 0", "before ab",
+    "commit 1 1 é"]
+  let d ← doc
+  ck "committed text: after dropped text, an empty commit leaves ranges refused"
+    (same w #[0x40000065, 0x400000E9] && d == "abé|3,0|-1,0") s!"{w} {d}"
+  -- the text cannot hide a drop: Lean's 64 code points before the caret are all the dropped
+  -- letter, so its text is the end of the copy, but the count says the editor dropped one
+  let a64 := String.ofList (List.replicate 64 'a')
+  let (w, _) ← drive [s!"before {a64}", "commit -1 0 a", s!"took 0 {a64}", "commit 63 1 á"]
+  let d ← doc
+  ck "committed text: a dropped letter after 64 of it: the range erases nothing"
+    (same w #[0x40000061, 0x400000E1] && d == s!"{a64}á|65,0|-1,0") s!"{w} {d}"
+  -- the view counts an erase message too: a replacement (an erase message and its code point) and
+  -- a dropped key in one step, the editor took two of the three messages
+  let _ ← drive ["commit -1 0 z"]
+  let (w, _) ← drive ["before ab", "commit 1 1 é", "commit -1 0 x", "took 2 aé", "commit 1 1 y"]
+  let d ← doc
+  ck "committed text: a replacement and a dropped key in one step: the next range erases nothing"
+    (same w #[Compose.eraseWord 1, 0x400000E9, 0x40000078, 0x40000079] && d == "aéy|3,0|-1,0")
+    s!"{w} {d}"
+  let _ ← drive ["commit -1 0 z"]
+  -- on a long line Lean sends the last 64 code points: Lean's text with the count that says the
+  -- editor took the addition lets the range erase
+  let x64 := String.ofList (List.replicate 64 'x')
+  let x63 := String.ofList (List.replicate 63 'x')
+  let (w, _) ← drive [s!"before {x64}", "commit -1 0 e", s!"before {x63}e", "commit 63 1 é"]
+  ck "committed text: Lean's last 64 code points with the addition taken let the range erase"
+    (same w #[0x40000065, Compose.eraseWord 1, 0x400000E9]) s!"{w}"
+  -- the view's additions go at the end of its copy and never move its start (a range that the input
+  -- method took keeps its place); the copy holds at most 512 UTF-16 units, a surrogate pair whole
+  let xs := String.ofList (List.replicate 64 'x')
+  let _ ← drive [s!"before {xs}", "commit -1 0 e"]
+  let d ← doc
+  ck "committed text: the view's addition does not move the start of its copy"
+    (d == s!"{xs}e|65,0|-1,0") d
+  let as := String.ofList (List.replicate 240 'a')
+  let tail := String.ofList ('b' :: List.replicate 20 '😀')
+  let (w, _) ← drive ["before", s!"commit -1 0 {as}", s!"commit -1 0 {as}", s!"commit -1 0 {tail}"]
+  let d ← doc
+  let kept := String.ofList (List.replicate 480 'a' ++ 'b' :: List.replicate 15 '😀')
+  ck "committed text: the copy holds at most 512 UTF-16 units, a surrogate pair whole"
+    (w.size == 501 && d == s!"{kept}|511,0|-1,0") s!"{w.size} {d.length}"
 
 /-- The mouse checks; `s` is the backing scale in percent. -/
 def mouse (ck : String → Bool → String → IO Unit) (s : Nat) : IO Unit := do
@@ -266,11 +537,25 @@ open NativeViewTest LeanTests.Support in
 /-- Opens the hidden window, runs the checks, prints the arrival-to-poll times and the count. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
-  let ck (name : String) (ok : Bool) (detail : String) : IO Unit :=
+  let front ← IO.mkRef false
+  -- after each check: the first time the app came in front fails the run, named as a focus steal
+  let ck (name : String) (ok : Bool) (detail : String) : IO Unit := do
     count r name ok fun _ => failIndented name detail
+    let n ← activations
+    if n != 0 && !(← front.get) then
+      front.set true
+      count r "focus: the test program never becomes the active or the frontmost app" false fun _ =>
+        failIndented "focus: the test program became the active or the frontmost app (a focus \
+          steal: keys typed in another app reach the hidden window)" s!"seen {n} times, at \
+          the check '{name}'"
+  -- the watch starts before the window opens: it sees the app come in front from here on, and the
+  -- first call also sees the app in front now. It cannot see a time in front that started and ended
+  -- before this call (the process start, before Lean's `main`)
+  let early ← activations
   unless ← IdeilGui.NativeView.open? 800 600 "IDEiL native view test" true do
     IO.eprintln "FAIL: the native window did not open"
     return 1
+  ck "focus: the test program is behind when the watch starts" (early == 0) s!"seen {early} times"
   IdeilGui.NativeView.poll
   let st ← IdeilGui.NativeView.state
   ck "window: the hidden window is on no screen" (!st.onScreen) s!"{repr st}"
@@ -287,6 +572,7 @@ def main : IO UInt32 := do
   IO.println s!"arrival to poll (ns, {sorted.size} key presses): median {pct 50} p95 {pct 95} \
     max {pct 100}"
   images ck
+  ck "focus: the test program stayed behind for the whole run" ((← activations) == 0) ""
   IdeilGui.NativeView.close
   let res ← r.get
   IO.println s!"native view: {res.passed} passed, {res.failed} failed"

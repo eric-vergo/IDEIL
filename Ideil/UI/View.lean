@@ -218,6 +218,31 @@ def scratchSub (s : State) (l : Layout) : Nat :=
   let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
   if b.h < 2 then 0 else s.scratch.subShown (b.h - 1)
 
+/-- The cell `(row, col)` of the editor's caret in layout `l`, or `none` when the editor shows no
+caret: the wheel scrolled it out of view, or the active tab has no text caret (the theme editor,
+the welcome page, an image, a Markdown preview, a web page, the library). The column is the width
+of the line from `scrollCol` to the caret, through the display map (`State.editorCellOff?`, shared
+with `cellOf`). In a diff tab the caret is on the right half. -/
+def editorCaret? (s : State) (l : Layout) : Option (Nat × Nat) :=
+  let t := l.text
+  let cursor := match s.editorCellOff? t.h s.buf.cur with
+    | some (cx, ry) => if cx > t.w then none else some (t.y + ry, t.x + cx)
+    | none => none
+  let cursor := if !s.cur.kind.isDiff then cursor else
+    cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
+  if s.cur.kind.hasTextCaret then cursor else none
+
+/-- True if typed text goes to the text of the editor: the editor has the focus, no overlay (a
+dialog, the quick pick, the inline name input of the Explorer) is open, the key reference is not
+shown, the find widget does not have the focus, and the active tab shows text with a caret
+(`DocKind.hasTextCaret`). A pending chord does not count: text input cancels it
+(`State.replaceBefore`). This predicate decides the exact delete of a replacement
+(`State.replaceBefore`) and, with the caret checks, the text that the input method reads and the
+composition shown in the line (`Composition.beforeShown`). -/
+def State.editorTakesText (s : State) : Bool :=
+  s.mode != .help && s.overlay.isNone && s.focus == .editor && !(s.find?.any (·.focused)) &&
+    s.cur.kind.hasTextCaret
+
 /-- The cells of `render` (`s` already has `cols`/`rows`). -/
 private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let l := layout s
@@ -280,19 +305,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   if let some vm := VM.Help.compute s then
     scr := (CellHelp.cells scr vm (CellHelp.rect vm cols rows) s.theme s.isGui).1
     return { scr with cursor := none }
-  let p := s.buf.cur
-  -- the editor cursor, unless the wheel scrolled it out of view
-  let t := l.text
-  -- x in cells: the width of the line from `scrollCol` to the cursor, through the
-  -- display map (`State.editorCellOff?`, shared with `cellOf`)
-  let cursor := match s.editorCellOff? t.h p with
-    | some (cx, ry) => if cx > t.w then none else some (t.y + ry, t.x + cx)
-    | none => none
-  -- in a diff tab the cursor is on the right half
-  let cursor := if !s.cur.kind.isDiff then cursor else
-    cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
-    s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library then none else cursor
+  let cursor := editorCaret? s l
   -- the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

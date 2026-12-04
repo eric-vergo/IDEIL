@@ -485,6 +485,15 @@ def cSites : Array CEntry := #[
   ⟨"ideil_gui_bg.o", "_NSSelectorFromString",
     "the test build's never-active instance: two fixed AppKit selectors it replaces (a test \
     object, not linked into the product)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_getInstanceMethod",
+    "the native view's test input: NSResponder's interpretKeyEvents:, inherited by the view, which \
+    a scripted key replaces (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_inject_ime.o", "_class_addMethod",
+    "the native view's test input: a scripted interpretKeyEvents: added to the view's class, over \
+    NSResponder's, inherited by the view (a test object, linked into ideil-native-test only)"⟩,
+  ⟨"ideil_native_activewatch.o", "_OBJC_CLASS_$_NSWorkspace",
+    "the native test program's activation watch: it reads which app is frontmost and observes \
+    activations, and starts nothing (a test object, linked into ideil-native-test only)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getInstanceMethod",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getClassMethod",
@@ -555,6 +564,12 @@ def specificationDefs : Array (String × String) := #[
   ("IdeilProofs.Gui.Mouse.header",
     "a mouse event's header word as the C layer packs it, as a formula: the decoder, which runs, \
     is proved to read it back"),
+  ("IdeilGui.Compose.eraseWord",
+    "the input method's erase message as the native view's text input packs it (bits 31 and 29 \
+    and a count), as a formula: the decoder, which runs, is proved to read it back"),
+  ("IdeilProofs.Gui.Compose.markMsg",
+    "an input method's composition message as the native view's text input packs it, as a \
+    formula: the decoder, which runs, is proved to read it back"),
   ("IdeilProofs.Project.Serve.wellEncoded",
     "what a percent-encoded path segment is: encodeSegment's theorem says its output is one"),
   ("IdeilProofs.Project.Serve.servedRoots",
