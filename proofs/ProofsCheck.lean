@@ -1520,7 +1520,11 @@ def planted : List (Name × List String) :=
      ["RefHiddenFold.restoreFold: writes ProofsPlanted.RefHiddenFold.cell with"]),
    (`ProofsPlanted.RefHiddenOnly,
      ["RefHiddenOnly.restoreOnly: writes ProofsPlanted.RefHiddenOnly.cell with"]),
-   (`ProofsPlanted.MatchEquation, [])]
+   (`ProofsPlanted.MatchEquation, []),
+   (`ProofsPlanted.MakerDependent,
+     ["has no theorem ProofsPlanted.Cell.pickIf_cell",
+      "has no theorem ProofsPlanted.Cell.keepSigma_cell",
+      "has no theorem ProofsPlanted.Cell.keepSome_cell"])]
 
 /-- The planted modules of the reference check (`ProofsPlanted.Cell` and those importing it),
 each holding a reference `cell` of its own. -/
