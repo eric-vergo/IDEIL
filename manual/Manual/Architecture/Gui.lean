@@ -543,8 +543,9 @@ Code is the reference for what the editor shows. The design note is
   composition replaces (refer to "Replacement ranges"). Then the code points of the text come, then
   the first code point of the selected part and the number of its code points. The empty text ends
   the composition: a commit and a cancel send it. The end is always the same 3 words
-  (`0x80000000`, 0, 0), also for empty marked text over a replacement range. Lean gets a maximum of 4096 code points of a
-  composition, thus a message always fits in the queue. The commit adds all of the text. No key word
+  (`0x80000000`, 0, 0), also for empty marked text over a replacement range. Lean gets a maximum
+  of 4096 code points of a composition, thus a message always fits in the queue. The commit adds
+  all of the text. No key word
   and no character word has bit 31. Thus, the key words and the character words do not change, and
   their theorems stay true: `IdeilProofs.Gui.Compose.decode_plain` shows that words without bit 31
   give the same events through {name}`IdeilGui.Compose.decode` as through
@@ -581,9 +582,9 @@ Code is the reference for what the editor shows. The design note is
   view refuses text that has no UTF-32 form (a lone surrogate) or no code point for Lean. It then
   does not send the word with bits 31 and 29 either, because that word without its text deletes
   characters of the user. Each message keeps 3 free words in the queue for the end of a
-  composition. Thus, the end of a composition always goes in, also when the queue is almost full. The view refuses a commit that does
-  not fit. For each refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the
-  trace also writes an `fcr` line.
+  composition. Thus, the end of a composition always goes in, also when the queue is almost full.
+  The view refuses a commit that does not fit. For each refused commit, the view beeps (`NSBeep`).
+  With `IDEIL_GUI_TRACE=1`, the trace also writes an `fcr` line.
   The text of a key without a range and text with Command are not refused, because the key word
   acts for them. A background instance does not beep.
 
