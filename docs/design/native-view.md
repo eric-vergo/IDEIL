@@ -59,7 +59,9 @@ through the app's window), the goldens `ime_composition` and `ime_composition_ov
     and back is a press).
   - Text: each code point of committed text with bit 30 and the modifier bits of the event that brought
     it; none with Command, none below 32 or in 127-159, none in AppKit's function-key range
-    (`0xF700`-`0xF7FF`).
+    (`0xF700`-`0xF7FF`, exactly: the test is on the whole code point, so the same block in every
+    other plane, such as 🟢 `U+1F7E2`, 🟰 `U+1F7F0` and the private use planes, is text; the native
+    suite commits all 17 blocks).
   - Mouse: 3 words per event: the button edges in order (0 left, 1 right, 2 middle, each with its
     point and modifiers), a drag word for each held button without an edge when the pointer moved, the
     wheel words, a motion word when the pointer moved. The pointer follows motion events only, and

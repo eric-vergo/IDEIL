@@ -200,7 +200,7 @@ One row per check: `result` PASS, FAIL or SKIPPED (a check the run cannot make, 
 summary: never a silent pass), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
 `dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails
 the run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N
-passed …`, `gui-smoke: PASS …`, …) and the next line its log. A FAIL row: open that log (each suite names
+passed …`, `gui-smoke: PASS …`, `native view: N passed, 0 failed`, …) and the next line its log. A FAIL row: open that log (each suite names
 the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
 (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test

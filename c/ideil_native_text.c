@@ -34,11 +34,11 @@ void ideil_native_erase(unsigned k) {
   uint32_t w = 0xa0000000u | (k < 0xffff ? k : 0xffff);
   if (k) ideil_native_put(&w, 1);
 }
-/* Committed text: each code point, but none with Command, controls, or AppKit's function-key range. */
+/* Committed text: each code point, but none with Command, controls, or AppKit's function keys U+F700-U+F7FF. */
 void ideil_native_text(const uint32_t *cp, size_t n, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m);
   for (size_t i = 0; i < n && !(m & 8); i++)
-    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] & 0xff00) != 0xf700) {
+    if (cp[i] >= 32 && !(cp[i] > 126 && cp[i] < 160) && (cp[i] < 0xf700 || cp[i] > 0xf7ff)) {
       uint32_t w = cp[i] | 1u << 30 | ideil_native_keymods(m); ideil_native_put(&w, 1); }
 }
 #endif
