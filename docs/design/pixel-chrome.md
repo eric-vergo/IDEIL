@@ -499,13 +499,15 @@ every state `s` and every value of the other arguments (`templateFault?`), or be
 its reason; the constructor and the reference must be private. The writes are checked too (`refFaults`): every
 declaration whose value names `Caches.state` is listed with its reason (`ProofsCheck.cachesUsers`), reads it with
 `get` or writes it with `modify` or `modifyGet` and a function that makes the new state from the state it gets
-by the operations (through a projection, a `match`, an `if` or a left fold, as `touchDrawn` folds
-`State.touch`), never with `set`, a starting value, an older state or by passing the reference on; no public one
-takes a state, and only the initializer names `{}` or `default`. The check reads the built environment, not a
+by the operations (through a projection, a `match` that takes apart only values made so, an `if` or a left
+fold, as `touchDrawn` folds `State.touch`), never with `set`, a starting value, an older state (also one kept
+in a wrapper type) or by passing the reference on; no public one takes a value that can hold a state, and only
+the initializer names `{}` or `default`. A definition whose result can hold a state through a wrapper type
+of its own counts as making one. The check reads the built environment, not a
 list kept by hand, which a new operation without a theorem would pass. Its self-test plants an operation without
 a theorem, one typed through an alias, a theorem of the right name about something else, theorems of the wrong
 form, a guarded type with a public constructor, and a guarded type with a reference of its own that it writes
-correctly and in each refused way (`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a
+correctly and in each refused way, wrappers included (`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a
 metaprogram or `unsafe` code that reaches a private name; a composition checked only as far as its head
 constants; the reasons of the listed users) is in `docs/design/proofs-package.md`, limit 7. `LeanTests/TextureCaches.lean` also checks the generation on scripted
 runs.

@@ -43,24 +43,38 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
 * Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
   the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition there
-  whose type, after its arguments, mentions the type of the caches' state
-  (`IdeilGui.CacheState.State`), directly or through a type alias, must be the subject of the
-  theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement
-  has one of two forms (`templateFault?`): for every state `s` and every value of the other
-  arguments, `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the
-  state of a pair the operation gives, when that pair holds no other state). A starting value is
-  exempt with its reason, which must not be blank. The type's constructor must be private, and so
-  must each reference that holds a state (`IdeilGui.Caches.state`): outside their modules, the
-  operations are then the only changes of the caches.
+  whose type, after its arguments, can hold a value of the type of the caches' state
+  (`IdeilGui.CacheState.State`) must be the subject of the theorem named for it
+  (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement has one of two forms
+  (`templateFault?`): for every state `s` and every value of the other arguments,
+  `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the state of a pair
+  the operation gives, when that pair holds no other state). A type can hold a state when it
+  mentions the state's type, directly or through a type alias, or a type whose constructor has a
+  field that can hold one, at any depth (`holdersOf`: a wrapper `inductive Kept | of (s : State)`
+  holds one, and so `capture : IO Kept` makes one). A starting value is exempt with its reason,
+  which must not be blank. The type's constructor must be private, and so must each reference
+  that holds a state (`IdeilGui.Caches.state`): outside their modules, the operations are then
+  the only changes of the caches.
 * Inside the module of such a reference, every declaration whose value names it is listed with
   its reason (`Guarded.users`), and uses it only to read it with `ST.Ref.get` or to write it with
   `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
   by the operations, also through a projection, a `match`, an `if` or a left fold
   (`refFaults`, `notMadeFrom?`): not with `set` or `swap`, not passed to another function, not
-  with a constant, a starting or an older state. No such declaration that is public takes a state,
+  with a constant, a starting or an older state. A state that a pattern of a `match` binds is
+  made so only when the `match` takes apart at least one value whose type can hold a state and
+  every such value is the given state, a state made so, or an operation applied to states made
+  so: its origin is decided by the values it can come from, not by the type of the pattern, and a
+  state of any other origin (a wrapper kept from before, a pair built in place, a fold's element)
+  is refused. No such declaration that is public takes an argument whose type can hold a state,
   and the starting values (`{}`, `default`) are named only by the reference's initializer. A
   composition is followed only as far as these forms: an operation counts by its head constant,
   and any other function between the reference and the operations is refused.
+* Not established: a value that holds a state where no type shows it (a `Dynamic`, an
+  existential `(α : Type) × α`, an `unsafeCast`) is not seen by the makers rule or the
+  public-argument rule; a write still cannot take a state out of it, since no pattern of its type
+  binds one and the function that would is not an operation. A metaprogram or `unsafe` code that
+  names a private declaration is not looked for, and the reasons of the listed users and the
+  exemptions are read in review.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -1091,6 +1105,13 @@ each run:
   a reference that is given to a different function. It also fails when a public definition that
   uses the reference takes a state, and when a definition other than the initializer of the
   reference uses the starting state.
+* A value of a different type can hold a state, for example in a field of a wrapper type. The
+  stage finds such types at each depth. It fails when a write takes a state out of such a value
+  that the operations did not make. It also fails when a definition makes such a value without a
+  theorem. It also fails when a public definition that uses the reference takes such a value. The
+  stage does not find a state in a value whose type does not show it, for example a `Dynamic`
+  value. But a write cannot take the state out of such a value, because the stage refuses the
+  function that does it.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,

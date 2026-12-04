@@ -150,8 +150,10 @@ downloaded):
      state of the texture caches, `IdeilGui.CacheState.State`, whose operations each keep the view or make a
      larger generation. The checker imports the shipped GUI's root (`IdeilGui.ProductMain`, no initializer
      run) with the theorems, and takes every definition or opaque constant of the modules it imports (the
-     theorems' own left out) whose type, after its arguments, mentions the state (`State`, `State × α`,
-     `IO.Ref State`, an instance on it), also through a type alias (`abbrev Op := State → State`). Each must be
+     theorems' own left out) whose type, after its arguments, can hold a state: it mentions the state
+     (`State`, `State × α`, `IO.Ref State`, an instance on it), also through a type alias (`abbrev Op :=
+     State → State`), or a type that holds one in a constructor's field, at any depth (`holdersOf`:
+     `inductive Kept | of (s : State)`, a type with a field `List Kept`; so `capture : IO Kept` is one). Each must be
      the subject of the theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose
      statement mentions it and `State.view`, or be exempt with its reason (the starting values: the
      `Inhabited` and `EmptyCollection` instances; the derived `SizeOf` instance; a blank reason fails). The
@@ -178,11 +180,16 @@ downloaded):
      function or bound to a name are refused. The function given to `modify` (or the state part of the pair
      that `modifyGet`'s function gives) must make its result from the state it gets by the operations
      (`notMadeFrom?`): the state itself, an operation applied to states made so, a projection of an
-     operation's pair, a `match` whose patterns take apart only states or operation results made so, an
-     `if` whose branches are, a `let`, and a left fold (`Array.foldl`, `List.foldl`) whose start is made so
-     and whose step makes its result from its accumulator (`touchDrawn`). A lambda that ignores its
-     argument, a starting value, an older state kept in a variable, or any other function in between is
-     refused. A public declaration that names the reference may not take a state as an argument, and the
+     operation's pair, a `match` whose alternatives are, an `if` whose branches are, a `let`, and a left
+     fold (`Array.foldl`, `List.foldl`) whose start is made so and whose step makes its result from its
+     accumulator (`touchDrawn`). A state that a pattern of a `match` binds counts as made so only when the
+     `match` takes apart at least one value whose type can hold a state (`holds`, the wrappers above
+     included) and every such value is the state made so or an operation's result made so: its origin is
+     decided by the values it can come from, never by the type of the pattern, so a state taken out of a
+     wrapper kept from before, a pair built in place or a fold's element is refused. A lambda that ignores
+     its argument, a starting value, an older state kept in a variable, or any other function in between is
+     refused. A public declaration that names the reference may not take an argument whose type can hold a
+     state (a wrapper included), and the
      starting values (`instInhabitedState`, its `default`, `instEmptyCollectionState`, so `default` and
      `{}`) are named by no definition of the walked roots but the reference's initializer. The matchers'
      records are read from the entries their modules export, since the walk imports without running any
@@ -250,6 +257,14 @@ root's toolchain and the git packages they share with the root's manifest to be 
   by the source scan (no metaprogram runs in a proofs file), and **the reach gate**
   (`LeanTests/Reach/Theorems.lean`) has the product's environment but not the theorems' statements, only the
   names in `manual/proved-subjects.tsv`; the checker has both and a self-test with planted modules.
+- **The origin of a state a `match` binds decided by the type of the value taken apart** (a state counted as
+  made when no value whose type names the state is an older one). A wrapper of the module (`inductive Kept |
+  of (s : State)`) names no state in its type, so a state taken out of a kept wrapper passed, and the
+  generation went back. Rejected for deciding by the values taken apart, with the types that hold a state
+  found through the constructors' fields. **Following each pattern variable to the one value it comes
+  from** would accept more, but needs the matcher's patterns read back; the check refuses when any value
+  taken apart is not made so, which no product writer meets. **Refusing every state a `match` binds**
+  would refuse writers that take the pair an operation gives apart (`let (n, c) := c.take`).
 - **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
   standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
   widening the allow-list is.
@@ -259,7 +274,10 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `OpWithoutTheorem.lean`,
-  `OpThroughAlias.lean`, `TheoremOffTopic.lean`, `PublicCtor.lean`, and `SkipKernel.lean` for the second check)
+  `OpThroughAlias.lean`, `TheoremOffTopic.lean`, `PublicCtor.lean`, the writes of a reference refused in
+  each way (`RefSet.lean`, `RefRollback.lean`, `RefBranches.lean`, a state brought back or made through a
+  wrapper type in `RefWrapped.lean`, `RefWrappedNested.lean` and `WrapperMaker.lean`), and `SkipKernel.lean`
+  for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
@@ -313,6 +331,13 @@ root's toolchain and the git packages they share with the root's manifest to be 
      (`implemented_by`, `extern`) would be read by its logical value;
    - a theorem's form is checked, not whether the operation is the right one to guard: a new kind of change of
      the caches that is not a `State` operation (a second reference, a native cache outside the state) is
-     found only if its type mentions the state;
+     found only if its type can hold the state;
+   - a type holds a state for the check when its type or a constructor's field names one, at any depth; a
+     value that holds a state where no type shows it (a `Dynamic`, an existential `(α : Type) × α`, an
+     opaque type, an `unsafeCast`) is not seen by the makers rule or the public-argument rule. A write still
+     cannot take a state out of such a value: no pattern of its type binds a state, and the function that
+     would take one out is not an operation, so it is refused. The derived instances of a type that holds a
+     state (its `SizeOf`) count as makers, so such a type in the shipped GUI needs each one named with its
+     reason;
    - the reasons of the listed users are read in review; the check holds what each one does, not that its
      reason is true.

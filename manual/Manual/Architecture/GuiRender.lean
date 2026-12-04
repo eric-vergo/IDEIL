@@ -319,9 +319,15 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   definition that uses the reference must be on a list, with its reason. Such a definition can
   read the reference. It can write the reference only with a function that makes the new state
   from the old state with the operations. The check fails when a definition writes the starting
-  state, a constant state or an older state. The check does not find a metaprogram or `unsafe`
-  code that uses a private name. The check follows a composition of operations only as far as the
-  names of the operations. A review examines these limits.
+  state, a constant state or an older state. A value of a different type can hold a state, for
+  example in a field of a wrapper type. The check finds such types at each depth. It fails when a
+  write takes a state out of such a value that the operations did not make. It also fails when a
+  definition makes such a value without a theorem. It also fails when a public definition that
+  uses the reference takes such a value. The check does not find a state in a value whose type
+  does not show it, for example a `Dynamic` value. But a write cannot take the state out of such a
+  value, because the check refuses the function that does it. The check does not find a
+  metaprogram or `unsafe` code that uses a private name. The check follows a composition of
+  operations only as far as the names of the operations. A review examines these limits.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that

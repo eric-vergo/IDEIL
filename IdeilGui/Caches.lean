@@ -83,8 +83,8 @@ generation of the view. Other modules read the view with `view`. The proofs chec
 module to that (`ProofsCheck.refFaults`): each definition here that names `state` is on its list
 with a reason, reads it with `get`, and writes it only with `modify` or `modifyGet` and a function
 that makes the new state from the state it gets with those operations (also through a
-projection, a `match`, an `if` or a left fold); no public one takes a state, and only the
-initializer names the empty state. A new definition that names `state` fails the check until it
+projection, a `match` on values made so, an `if` or a left fold); no public one takes a value
+that can hold a state (a wrapper type included), and only the initializer names the empty state. A new definition that names `state` fails the check until it
 is listed. -/
 private initialize state : IO.Ref State ← IO.mkRef {}
 

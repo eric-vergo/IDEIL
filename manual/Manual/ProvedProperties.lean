@@ -123,6 +123,13 @@ each run:
   a reference that is given to a different function. It also fails when a public definition that
   uses the reference takes a state, and when a definition other than the initializer of the
   reference uses the starting state.
+* A value of a different type can hold a state, for example in a field of a wrapper type. The
+  stage finds such types at each depth. It fails when a write takes a state out of such a value
+  that the operations did not make. It also fails when a definition makes such a value without a
+  theorem. It also fails when a public definition that uses the reference takes such a value. The
+  stage does not find a state in a value whose type does not show it, for example a `Dynamic`
+  value. But a write cannot take the state out of such a value, because the stage refuses the
+  function that does it.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,

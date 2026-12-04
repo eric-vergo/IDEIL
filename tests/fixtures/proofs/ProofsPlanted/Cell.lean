@@ -11,8 +11,9 @@ its theorem in one of the two forms, and the reference `cell` is read, and writt
 operations: directly, through a projection of a pair, a `match` on an operation's result, an
 `if` and left folds (as `IdeilGui.Caches.touchDrawn` folds `State.touch`). The check must
 pass it. The other planted modules of the reference check (`RefSet`, `RefRollback`,
-`RefDefault`, `RefSetRaw`, `RefUnlisted`, `RefPassed`, `RefStartValue`) import it, and each
-holds a reference of its own with one faulty use.
+`RefDefault`, `RefSetRaw`, `RefUnlisted`, `RefPassed`, `RefStartValue`, `RefBranches`,
+`RefWrapped`, `RefWrappedNested`, `WrapperMaker`) import it, and each holds a reference of its
+own with faulty uses.
 -/
 
 namespace ProofsPlanted.Cell
