@@ -186,9 +186,9 @@ PLANTS = {
     "setup-stamp": ("Lake's cached answers and the project record are kept under the settings' "
                     "times and sizes alone, not their text", [
                         (SETUP, "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
-                         "  settingsScan root",
+                         "  return (← settingsScan root).files",
                          "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
-                         "  return (← settingsScan root).map ({ · with text := 0 })")]),
+                         "  return (← settingsScan root).files.map ({ · with text := 0 })")]),
     "reload-same-text": ("a hidden tab reloaded with the text its engine holds keeps the re-check's "
                          "verdict of the generation before", [
                              (POLL, "    let text := textOf d.buf d.doc.finalNewline\n    let some sn "

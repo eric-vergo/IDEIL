@@ -691,11 +691,12 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
   return if ok then 0 else 2
 
 /-- The line `--inputs` prints for the engine's answer `i` about the build products its finished
-check imported: `inputs: unchanged N` (`N` files, every one as it was), `inputs: changed M` or
-`inputs: untracked`. -/
+check imported: `inputs: unchanged N` (`N` files, every one as it was), `inputs: changed M`,
+`inputs: incomplete WHY` or `inputs: untracked`. -/
 def inputsLine : InputsState → String
   | .unchanged n => s!"inputs: unchanged {n}"
   | .changed m => s!"inputs: changed {m}"
+  | .incomplete why => s!"inputs: incomplete {why}"
   | .untracked => "inputs: untracked"
 
 /-- Runs the query `a` against `file` and prints the answer. The result is the exit code. -/

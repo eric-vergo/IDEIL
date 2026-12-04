@@ -596,6 +596,16 @@ structure SettingsFile where
   text : UInt64
   deriving Repr, Inhabited, BEq
 
+/-- What `settingsScan` found: the files, and whether it read all that it must read to tell every
+change of them apart (`gap?`). -/
+structure SettingsScan where
+  /-- The files, in the order of the scan. -/
+  files : Array SettingsFile := #[]
+  /-- Why the scan is not complete, when it is not. A change in what it did not read can go unseen,
+  so a check is not confirmed as current with these settings. -/
+  gap? : Option String := none
+  deriving Repr, Inhabited, BEq
+
 /-- **The settings of the workspace at `root`**: the files that decide what Lake gives a file of the
 project. They are the `watchedFiles` of the folder of the workspace itself. They are also those of
 the folder of each package that Lake has on local disk for it. These packages are the following:
@@ -611,7 +621,7 @@ IDEiL examines each file one time: its stamp, and a hash of its text. The scan i
 total. Each file is read with the bounded control-file reader (`Ideil.Rt.IO.readControlText`:
 never a FIFO or a link). Lake does not run, and nothing is downloaded. A package that is not on
 disk has four missing files. -/
-def settingsScan (root : System.FilePath) : IO (Array SettingsFile) := do
+def settingsScan (root : System.FilePath) : IO SettingsScan := do
   let norm (p : System.FilePath) : String := (Ideil.Core.Path.normPathRooted p).toString
   let mut dirs : Array System.FilePath := #[root]
   let mut seen : Array String := #[norm root]
@@ -639,7 +649,7 @@ def settingsScan (root : System.FilePath) : IO (Array SettingsFile) := do
       if !seen.contains k && dirs.size < settingsPackageCap then
         seen := seen.push k
         dirs := dirs.push f
-  return out
+  return { files := out }
 
 /-- The settings of the workspace at `root` as `settingsScan` finds them, in its order (the path,
 stamp and hash of the text of each file). The cached answers of Lake for the workspace are kept
@@ -647,7 +657,7 @@ under this key. IDEiL uses a kept answer only when this is equal. Thus a setting
 with the same size and modification time is a change, because its text hash is different. An
 example is a copy with `cp -p` or `rsync -a`. -/
 def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=
-  settingsScan root
+  return (← settingsScan root).files
 
 /-- What a later file of a project uses to start its engine without a question to Lake. IDEiL keeps
 it for each workspace root in the process of the app (never on disk). It is valid when the

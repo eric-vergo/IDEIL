@@ -185,6 +185,10 @@ inductive InputsState where
   /-- A tracked file changed or went away, or was written when the header was imported (`what` is
   the name of its module). The check describes inputs that are no longer the files on disk. -/
   | changed (what : String)
+  /-- Every listed file is as it was, but the engine could not list every build product that the
+  check imported (`why`). An example is a module whose build product it cannot find on the search
+  path. A change of such a product goes unseen, so the check is not confirmed as current. -/
+  | incomplete (why : String)
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ### Editor-feature data -/

@@ -453,7 +453,7 @@ def unconfirmedWhy (i : Engine.InputsState) (afterBuild tracks : Bool) :
     Option (String × Bool) :=
   match i with
   | .changed what => some (s!"{what} was rebuilt since this file was checked", true)
-  | .unchanged _ => none
+  | .unchanged _ | .incomplete _ => none
   | .untracked =>
     if afterBuild then some (builtWhy, true)
     else if tracks then some ("its engine has not reported a finished check", false)
@@ -651,7 +651,7 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
           if let some g := a.guard? then Guard.qualify g builtWhy
           loc := { loc with restartAt := some now, inputsEpoch? := none }
         else loc := { loc with inputsEpoch? := some a.epoch }
-      | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch }
+      | .unchanged _ | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch }
     else
       if activeKey == some a.key then continue
       let some m := (← br.sh.pool.get).find? a.key | continue
