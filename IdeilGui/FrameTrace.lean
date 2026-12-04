@@ -25,7 +25,11 @@ The C side adds its own lines (`c/ideil_gui_trace.c`):
   the end of the frame call, and the arrival of the first input of the frame at the native view.
 * `fwh` for each scroll event of the native view (`c/ideil_native_queue.c`), with the phase of the
   scroll event (`ph`) at the end;
-* `ft-clock` one time.
+* `ft-clock` one time;
+* `fcr` for each commit that the native view refuses (`c/ideil_native_text.c`), with the time
+  `t`, the UTF-16 units `u` of the text, the code points `k` it would erase, and the reason `why`
+  (`convert`, `filter` or `room`). The view also beeps for it. `scripts/trace-stats.py` does not
+  read it.
 
 `scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,
 input to swap, scroll distances, and the layout stability of the resize.

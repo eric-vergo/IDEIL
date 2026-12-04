@@ -33,16 +33,18 @@ void ideil_native_note(double ts, int wheel, uint32_t mods) {
 uint32_t ideil_native_keymods(uint32_t m) {
   return (m & 10 ? 1u << 24 : 0) | (m & 1 ? 1u << 25 : 0) | (m & 4 ? 1u << 26 : 0) | (m & 8 ? 1u << 27 : 0);
 }
+size_t ideil_native_room(void) { return KN - (g_kt - g_kh); }  /* the free words of the ring */
 int ideil_native_push(const uint32_t *w, size_t n) {  /* n words into the ring, all (1) or none (0) */
-  if (KN - (g_kt - g_kh) < n) return 0; for (size_t i = 0; i < n; i++) g_k[g_kt++ % KN] = w[i]; return 1; }
+  if (ideil_native_room() < n) return 0; for (size_t i = 0; i < n; i++) g_k[g_kt++ % KN] = w[i]; return 1; }
 int ideil_native_pop(uint32_t *w) {  /* the newest word out of the ring into w (0: none) */
   if (g_kh == g_kt) return 0; *w = g_k[--g_kt % KN]; return 1; }
 /* A key press (a modifier's too) or repeat: its key number from the map (a repeat only for a key marked
- * so); 1 if its word is in the queue (0: no word, or the queue was full). */
+ * so); 1 if its word is in the queue (0: no word, or the queue had no room). The word leaves 4 words of
+ * room after it, for its taken word and a composition's end (c/ideil_native_text.c). */
 int ideil_native_key(unsigned mac, int repeat, uint32_t m, double ts) {
   ideil_native_note(ts, 0, m); uint16_t e = mac < 128 ? g_map[mac] : 0;
   uint32_t w = (e & 0x7fffu) | ideil_native_keymods(m);
-  return (e & 0x7fff) && (!repeat || (e & 0x8000)) && ideil_native_push(&w, 1);
+  return (e & 0x7fff) && (!repeat || (e & 0x8000)) && ideil_native_room() > 4 && ideil_native_push(&w, 1);
 }
 static uint32_t mousemods(uint32_t m) { return (m & 1 ? 32u : 0) | (m & 10 ? 64u : 0) | (m & 4 ? 128u : 0); }  /* the mouse words' bits 5-7 */
 /* A press or release of button b (0 left, 1 right, 2 middle; others ignored) at its event's point. */

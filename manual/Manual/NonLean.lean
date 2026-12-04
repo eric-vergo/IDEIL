@@ -650,30 +650,35 @@ file := "GUI-shims-C"
   The event queue of the native view. It packs each event of the view into the key and mouse words
   of IdeilGui.Keys and IdeilGui.Mouse, with the key map from Lean (GLFW's key numbering) and the
   words of `c/ideil_gui_words.c`, and stamps the arrival of each event on the clock of the frame
-  trace. A key press says whether its word is in the queue; the newest word can be taken back out
-  (to move a key word after the input method's words). A close resets it.
+  trace. A key press says whether its word is in the queue, and its word leaves 4 words of room
+  (its taken word and a composition's end); the queue tells its free words; the newest word can be
+  taken back out (to move a key word after the input method's words). A close resets it.
 
   Why not Lean: C: plain memory and the Lean array API, callable from the GUI's C files.
 
   License: Apache-2.0. The file defines `ideil_native_set_map`, `ideil_native_note`,
-  `ideil_native_keymods`, `ideil_native_push`, `ideil_native_pop`, `ideil_native_key`, `mousemods`,
-  `ideil_native_button`, `ideil_native_motion`, `ideil_native_scroll`, `ideil_native_drain_keys`,
-  `px`, `ideil_native_drain_mouse`, `ideil_native_queue_reset`, `ideil_native_moved`,
-  `ideil_native_stamps_take`, `ideil_native_drain_stamps`.
+  `ideil_native_keymods`, `ideil_native_room`, `ideil_native_push`, `ideil_native_pop`,
+  `ideil_native_key`, `mousemods`, `ideil_native_button`, `ideil_native_motion`,
+  `ideil_native_scroll`, `ideil_native_drain_keys`, `px`, `ideil_native_drain_mouse`,
+  `ideil_native_queue_reset`, `ideil_native_moved`, `ideil_native_stamps_take`,
+  `ideil_native_drain_stamps`.
 
 : `c/ideil_native_text.c` (code)
 
   The native view's text words: committed text as one message, the erase message (bits 31 and 29
   and a count) and the code points with bit 30 (none with Command, controls or AppKit's function
-  keys U+F700-U+F7FF), whole or refused whole; and the hold, of the queue's size, that keeps what
-  the input method sends while it has a key, in the order it came, so the word that withdraws a
-  taken key follows its key word directly, and a key that comes back as a command goes after what
-  the input method sent.
+  keys U+F700-U+F7FF), whole or refused whole; every message but a composition's end leaves room
+  for one, so an end always goes in; the hold keeps what the input method sends while it has a key,
+  measured against the queue's room at the hold less the taken word's place, so everything it took
+  goes in at the release, in the order it came, the word that withdraws a taken key directly after
+  its key word, and a key that comes back as a command after what the input method sent; a refused
+  commit counted and traced (fcr).
 
-  Why not Lean: C: plain memory, callable from the view's Objective-C files.
+  Why not Lean: C: plain memory and stderr, callable from the view's Objective-C files.
 
-  License: Apache-2.0. The file defines `ideil_native_put`, `ideil_native_hold`,
-  `ideil_native_release`, `kept`, `ideil_native_kept`, `ideil_native_text`.
+  License: Apache-2.0. The file defines `ideil_native_refused`, `ideil_native_refuse`, `fits`,
+  `ideil_native_put`, `ideil_native_hold`, `ideil_native_release`, `kept`, `ideil_native_kept`,
+  `ideil_native_text`.
 
 
 # Build, bundle and gate scripts
@@ -1844,7 +1849,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   The native view's text input (NSTextInputClient), its changes: committed text converted first,
   then to the queue as one message, an erase message when it replaces text before the caret and its
-  code points (nothing, and no erase, when it has no UTF-32 form or no code point that Lean takes);
+  code points (the erase alone for an empty text over a range, as NSTextView deletes; nothing, and
+  no erase, when non-empty text has no UTF-32 form or no code point that Lean takes); a refused
+  commit beeps (NSBeep; not a key's own text or text with Command, not from a background instance);
   each change of the marked text (an input method's composition, at most 4096 code points to Lean,
   with the count of the code points before the caret that it takes the place of, which stay until
   the commit) to the queue as one message for Lean (IdeilGui.Compose), which draws it; a key that
@@ -1867,12 +1874,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   that reaches the caret as the count of code points to erase (from the first half of a surrogate
   pair), at the commit for marked text; nothing erased while the copy has text that the view added
   after Lean's last text (Lean can drop typed text); the view counts its text messages (committed
-  code points, erase messages), Lean sends with its text the count of them that the editor took,
-  and when the messages not taken grew since Lean's last text no range is taken until a non-empty
-  commit without a range (Lean also counts a move of the caret that no taken message made as a
-  message not taken, and a press in the view stops ranges so at once; a frame without a candidate
-  rectangle gives the empty text, counted as a move); the view's additions go at the end of the
-  copy and never move its start, at most 512 UTF-16 units.
+  code points that it sends, erase messages), Lean sends with its text the count of them that the
+  editor took, and when the messages not taken grew since Lean's last text no range is taken until
+  a non-empty commit without a range (Lean also counts a move of the caret that no taken message
+  made as a message not taken, and a press in the view stops ranges so at once; a frame without a
+  candidate rectangle gives the empty text, counted as a move); the view's additions go at the end
+  of the copy and never move its start, at most 512 UTF-16 units.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
@@ -2061,13 +2068,13 @@ file := "Test-only-native-code-Objective-C"
   insertNewline: back (as a dead key and Return do; AppKit gives posted events no dead key's
   commit), and a key whose input method takes it and sends no command back, with text over the code
   units before the caret or nothing (as press-and-hold's accent menu does); a text may be UTF-16
-  units in hex (a lone surrogate) and repeated to a length; the document the input method sees goes
-  back to Lean.
+  units in hex (a lone surrogate) and repeated to a length; the document the input method sees and
+  the count of the commits that the view refused go back to Lean.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
 
   License: Apache-2.0. The file defines `scripted`, `text`, `view`, `ideil_native_inject_ime`,
-  `ideil_native_test_doc`.
+  `ideil_native_test_doc`, `ideil_native_test_refused`.
 
 : `c/ideil_native_activewatch.m` (code)
 

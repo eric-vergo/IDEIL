@@ -44,9 +44,12 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
    layout; on another the composed text is posted), which gives the toggle and a plain `e`
    (`Keys.undoDeadGrave`); a commit is one edit: 🟢 over the `A` before the caret gives the erase
-   and 🟢, a commit of which no code point reaches Lean (a function key's, a lone surrogate) erases
-   nothing, a long commit of a taken key keeps its order after the taken word (with an erase, after
-   a composition's end), and a commit longer than the queue is refused whole;
+   and 🟢, an empty commit over it sends the erase alone, a commit of which no code point reaches
+   Lean (a function key's, a lone surrogate) erases nothing and is a refusal (no key's own text
+   is), text with a filtered code point keeps the next range, a long commit of a taken key keeps
+   its order after the taken word (with an erase, after a composition's end), a commit without room
+   in the queue or the hold is refused whole, and a composition's end and the taken word still go
+   through;
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close
@@ -132,6 +135,7 @@ def evMods (m : Nat) : Mods :=
 
 /-- The key and text checks. -/
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
+  let r0 ← refusals
   let mut withdrawn : Array Nat := #[]
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
@@ -163,6 +167,11 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     let (w, _) ← drive [s!"key {mac} 0 1"]
     let want := if NativeKeys.repeats g then #[g.toUInt32] else #[]
     ck s!"key: a repeat of macOS {mac}" (same (keysOf w) want) s!"{w}"
+  -- a key's own text that Lean does not take (F20's function-key code point, Control-W's
+  -- control) belongs to the key, whose word acts: no key of the map, bare, with a modifier or
+  -- repeated, gives a refusal (which would beep)
+  let r1 ← refusals
+  ck "key: no key of the map gives a refused commit" (r1 == r0) s!"{r1 - r0} refusals"
   let (w, _) ← drive ["flags 56 1", "flags 56 0", "flags 55 8", "flags 55 0"]
   ck "key: Shift and Command press as keys when they go down"
     (same w #[340 ||| keyMods 1, 343 ||| keyMods 8]) s!"{w}"

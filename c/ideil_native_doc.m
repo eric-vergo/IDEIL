@@ -12,7 +12,7 @@
  * caret. Committed text is added to the end of the copy, so a question in the same event poll sees it, but only
  * text that Lean sent is erased: while the copy holds text that the view added after Lean's last text, a range
  * erases nothing (Lean can drop typed text: a key that ends a chord unbound). The view counts its text messages
- * (each committed code point, each erase message); with its text Lean sends how many of them the editor took
+ * (each committed code point sent, each erase message); with its text Lean sends how many of them the editor took
  * (Ideil.UI.Composition.tookText), less one for each move of the caret that none of them made
  * (Ideil.UI.Composition.count). Lean's text replaces the copy; when the messages not taken grew since Lean's
  * last text, Lean dropped text or the caret moved, and no range is taken until a commit without a range: the
@@ -49,16 +49,16 @@ void ideil_native_set_caret(double x, double y, double w, double h, const char *
   [((__bridge NSWindow *)ideil_native_window()).contentView.inputContext invalidateCharacterCoordinates];
 }
 /* The code points before the caret that a replacement range r covers (none: the marked text's own, or
- * while the copy holds text that the view added or Lean dropped). With committed text s, the copy has s in
- * their place; with s nil (marked text), the copy keeps them. */
-unsigned ideil_native_replaced(NSRange r, NSString *s) {
+ * while the copy holds text that the view added or Lean dropped). With committed text s, of which c code
+ * points go to Lean, the copy has s in their place; with s nil (marked text), the copy keeps them. */
+unsigned ideil_native_replaced(NSRange r, NSString *s, size_t c) {
   NSUInteger n = g_before.length, b = n - g_cut, a = r.location;
   int in = !(g_added | g_dropped) && a < b && NSMaxRange(r) >= b;
   if (in && a && CFStringIsSurrogateLowCharacter([g_before characterAtIndex:a])) a--;
   NSUInteger cut = in ? n - a : g_cut; unsigned k = ideil_native_cps(g_before, n - cut, n);
   if (!s) { g_cut = cut; return k; }
   g_dropped &= r.location != NSNotFound || !s.length;  /* a plain commit takes ranges again */
-  g_sent += ideil_native_cps(s, 0, s.length) + (k > 0);  /* its code points and its erase message */
+  g_sent += (uint32_t)c + (k > 0);  /* the code points sent and its erase message */
   NSString *t = [[g_before substringToIndex:n - cut] stringByAppendingString:s];
   NSUInteger i = MIN(t.length, ROOM);  /* a surrogate pair at the end stays whole or goes */
   if (i < t.length && CFStringIsSurrogateHighCharacter([t characterAtIndex:i - 1])) i--;

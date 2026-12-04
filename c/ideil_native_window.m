@@ -22,7 +22,6 @@
 - (BOOL)canBecomeKeyWindow { return YES; }  /* also while minimised */
 - (BOOL)canBecomeMainWindow { return YES; }  /* also while minimised */
 @end
-int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c, always 0) */
 static NSWindow *g_win; static IdeilWindowWatch *g_watch; static IdeilView *g_view;
 static int g_hidden, g_close, g_focused, g_live, g_resizes;
 @implementation IdeilWindowWatch

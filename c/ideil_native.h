@@ -19,7 +19,7 @@
 void ideil_native_set_map(const uint8_t *bytes, size_t n);
 void ideil_native_note(double ts, int wheel, uint32_t mods);
 int ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
-int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_t *w);
+int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_t *w); size_t ideil_native_room(void);
 uint32_t ideil_native_keymods(uint32_t mods);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
@@ -28,9 +28,11 @@ lean_object *ideil_native_drain_keys(lean_object *a);
 lean_object *ideil_native_drain_mouse(lean_object *a, double k);
 lean_object *ideil_native_drain_stamps(lean_object *a);
 void ideil_native_stamps_take(uint64_t *first, unsigned *n, unsigned *nw); int ideil_native_moved(void);
-/* c/ideil_native_text.c: committed text with its erase message, the hold while a key is with the input method. */
+/* c/ideil_native_text.c: committed text with its erase message, the hold while a key is with the input method,
+ * a refused commit counted and traced. */
 int ideil_native_put(const uint32_t *w, size_t n);
-void ideil_native_hold(void);
+void ideil_native_hold(int k);
+void ideil_native_refuse(size_t u, unsigned k, const char *why);
 void ideil_native_release(uint32_t first, int late);
 size_t ideil_native_kept(const uint32_t *cps, size_t n, uint32_t mods);
 int ideil_native_text(const uint32_t *cps, size_t n, unsigned k, uint32_t mods, double ts);
@@ -52,6 +54,7 @@ void ideil_native_keys_reset(void);  /* c/ideil_native_keys.m: no key held, no m
 void ideil_native_mark_commit(void);
 void ideil_native_set_caret(double x, double y, double w, double h, const char *before, uint32_t taken);
 void ideil_native_pressed(void);
+int ideil_gui_background(void);  /* c/ideil_gui_bg.m (the product: c/ideil_gui_nohooks.c, always 0) */
 void *ideil_native_view_new(double w, double h);
 /* c/ideil_native_image.m: an image file's bytes decoded to RGBA8 with straight alpha (malloc'd). */
 int ideil_native_decode(const void *bytes, size_t n, unsigned char **px, int *w, int *h);
@@ -81,7 +84,7 @@ uint32_t ideil_native_mods(NSEventModifierFlags f);
 void ideil_native_interpret(NSView *v, NSEvent *e, int k);  /* c/ideil_native_mark.m: a key to the input method */
 NSString *ideil_native_marked(NSRange *sel);  /* c/ideil_native_mark.m: the marked text and its selection */
 uint32_t ideil_native_cps(NSString *t, NSUInteger a, NSUInteger b);  /* c/ideil_native_answers.m */
-unsigned ideil_native_replaced(NSRange r, NSString *s);
+unsigned ideil_native_replaced(NSRange r, NSString *s, size_t c);
 void ideil_native_uncut(void);
 /* c/ideil_native_doc.m, for c/ideil_native_answers.m: where the marked text starts, the text before the caret,
  * Lean's caret rectangle. */
