@@ -13,8 +13,8 @@
  * first, so it follows its key word directly and Lean withdraws that key word, not a word the input method
  * sent; then the held words. When the key came back as a command, its key word (the last in the queue) moves
  * after the held words, so the text goes in before the command acts (a dead key's accent, then Return: the
- * accent, then the break). A line break or a tab in a commit outside a key event (dictation's "new line", a
- * service) goes in as the key word of Return or Tab, in its place; inside a key event the key's own word acts,
+ * accent, then the break). A line break or a tab in a commit outside a key event (dictation's "new line", an
+ * input method) goes in as the key word of Return or Tab, in its place; inside a key event the key's own word acts,
  * and the break is filtered as other controls are. A refused commit is counted and, with IDEIL_GUI_TRACE=1,
  * traced (fcr, IdeilGui.FrameTrace). Main thread. C: plain memory and stderr. */
 #ifdef __APPLE__

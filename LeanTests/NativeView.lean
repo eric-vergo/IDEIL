@@ -473,9 +473,10 @@ def emptyMarked (ck : String → Bool → String → IO Unit) : IO Unit := do
     (w.isEmpty && d == "abe|3,0|-1,0") s!"{w} {d}"
 
 /-- The checks of line breaks and tabs in committed text: outside a key event (dictation's "new
-line", a service) each reaches Lean as the key word of Return or Tab, in order with the text (CR,
-LF and CR LF each one break; U+2028 and U+2029 are text); inside a key event they stay filtered,
-because the key's own word acts. A paste is a key with Command and brings no committed text. -/
+line", an input method) each reaches Lean as the key word of Return or Tab, in order with the text
+(CR, LF and CR LF each one break; U+2028 and U+2029 are text); inside a key event they stay
+filtered, because the key's own word acts. A paste is a key with Command and brings no committed
+text. -/
 def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
   settle
   let r0 ← refusals

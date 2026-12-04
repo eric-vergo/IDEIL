@@ -178,7 +178,8 @@ goes. VS Code is the reference for what is shown.
   (an input method's deletion was then lost); no signal for a refusal (the input method's text was
   lost without a sign). The order of the hold (below) is the other half of the rule.
 - **Line breaks and tabs.** Text can reach `insertText:` outside a key event: dictation's spoken
-  commands ("new line", "tab"), some input methods, a service. A text view inserts the break. So
+  commands ("new line", "tab") and some input methods (the view takes no text from a service or a
+  drop). A text view inserts the break. So
   in a commit outside a key event each line break goes in as the key word of Return and each tab as
   the key word of Tab, without a modifier, in its place among the code points
   (`ideil_native_breaks`, `ideil_native_text`; the key numbers come from Lean's key map through the

@@ -579,18 +579,19 @@ Code is the reference for what the editor shows. The design note is
   ({file}`c/ideil_native_commit.m`, {file}`c/ideil_native_text.c`): Lean gets all of the message
   or none of it. Empty text over a
   range sends only the word with bits 31 and 29, because `NSTextView` deletes the range then. The
-  view refuses text that has no UTF-32 form (a lone surrogate) or no code point for Lean. It then
-  does not send the word with bits 31 and 29 either, because that word without its text deletes
-  characters of the user. Each message keeps 3 free words in the queue for the end of a
-  composition. Thus, the end of a composition always goes in, also when the queue is almost full.
-  The view refuses a commit that does not fit. For each refused commit, the view beeps (`NSBeep`).
-  With `IDEIL_GUI_TRACE=1`, the trace also writes an `fcr` line.
+  view refuses text that has no UTF-32 form (a lone surrogate) or nothing for Lean (refer to "Line
+  breaks and tabs in committed text"). It then does not send the word with bits 31 and 29 either,
+  because that word without its text deletes characters of the user. Each message keeps 3 free
+  words in the queue for the end of a composition. Thus, the end of a composition always goes in,
+  also when the queue is almost full. The view refuses a commit that does not fit. For each
+  refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the trace also writes an
+  `fcr` line.
   The text of a key without a range and text with Command are not refused, because the key word
   acts for them. A background instance does not beep.
 
 : Line breaks and tabs in committed text
 
-  Dictation, a service or an input method can commit text outside a key event. For example, the
+  Dictation or an input method can commit text outside a key event. For example, the
   dictation of "hello new line world" commits `hello`, a line feed and `world`. Outside a key
   event, the view sends each line break as the key word of Return. It sends each tab as the key
   word of Tab. These words have no modifier, and they stay in the order of the text. Thus, the
