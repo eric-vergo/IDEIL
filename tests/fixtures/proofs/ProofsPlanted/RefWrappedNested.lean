@@ -11,7 +11,9 @@ Planted for the proofs check's self-test: `Slot` holds a cell in a field, and `S
 of slots, so a shelf holds cells two types down. `rollbackShelved` keeps the cell on a shelf, runs
 `act`, and writes the kept cell back through a `match` on the shelf; `rollbackFolded` writes it
 back through a `match` on the element in the step of a left fold over kept slots. The check must
-refuse both writes.
+refuse both writes. `shelve` gives the cell on a shelf, so it makes a value that holds a cell and
+has no theorem; `restoreShelf` is public and takes a shelf. The check must refuse both, which it
+sees only by following the fields two types down.
 -/
 
 namespace ProofsPlanted.RefWrappedNested
@@ -46,5 +48,15 @@ def rollbackFolded (act : IO Unit) : IO Unit := do
   act
   cell.modify fun current => slots.foldl (fun _ s => match s with | .kept previous => previous)
     current
+
+/-- The cell, kept on a shelf. -/
+def shelve : IO Shelf := return .row [.kept (← cell.get)]
+
+/-- The cell put back to the first kept cell of `shelf`. -/
+def restoreShelf (shelf : Shelf) : IO Unit :=
+  cell.modify fun current =>
+    match shelf with
+    | .row (.kept previous :: _) => previous
+    | _ => current
 
 end ProofsPlanted.RefWrappedNested

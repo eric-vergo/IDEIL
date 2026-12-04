@@ -1285,7 +1285,11 @@ def planted : List (Name × List String) :=
         ProofsPlanted.Cell.Cell"]),
    (`ProofsPlanted.RefWrappedNested,
      ["RefWrappedNested.rollbackShelved: writes ProofsPlanted.RefWrappedNested.cell with",
-      "RefWrappedNested.rollbackFolded: writes ProofsPlanted.RefWrappedNested.cell with"]),
+      "RefWrappedNested.rollbackFolded: writes ProofsPlanted.RefWrappedNested.cell with",
+      "RefWrappedNested.restoreShelf: writes ProofsPlanted.RefWrappedNested.cell with",
+      "RefWrappedNested.restoreShelf: is public, takes a value that can hold a \
+        ProofsPlanted.Cell.Cell",
+      "RefWrappedNested.shelve: makes a ProofsPlanted.Cell.Cell and has no theorem"]),
    (`ProofsPlanted.WrapperMaker,
      ["WrapperMaker.capture: makes a ProofsPlanted.Cell.Cell and has no theorem",
       "WrapperMaker.keep: makes a ProofsPlanted.Cell.Cell and has no theorem"])]
@@ -1324,6 +1328,8 @@ def plantedGuarded : Array Guarded :=
         (`ProofsPlanted.RefWrapped.restore, "planted"),
         (`ProofsPlanted.RefWrappedNested.rollbackShelved, "planted"),
         (`ProofsPlanted.RefWrappedNested.rollbackFolded, "planted"),
+        (`ProofsPlanted.RefWrappedNested.restoreShelf, "planted"),
+        (`ProofsPlanted.RefWrappedNested.shelve, "reads, and keeps the cell on a shelf"),
         (`ProofsPlanted.WrapperMaker.capture, "reads, and keeps the cell aside")],
       starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
         cell `instEmptyCollectionCell],
