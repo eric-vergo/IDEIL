@@ -577,6 +577,10 @@ abbrev HoldM := StateRefT HoldState MetaM
 which refuses rather than passes. -/
 def holdSteps : Nat := 20000
 
+/-- How deep `holdCore` may go below a question's type. Below that depth the answer is "can
+hold", which refuses rather than passes. -/
+def holdDepth : Nat := 256
+
 /-- `t` in weak head normal form with every definition unfolded (irreducible ones and instances
 included): the head the kernel can reduce `t` to. -/
 def whnfAll (t : Expr) : MetaM Expr := withTransparency .all (whnf t)
@@ -631,111 +635,114 @@ of a neutral variable holds nothing; an opaque constant, an axiom or a definitio
 reduce holds nothing only when it comes from a module before the module of `g.type` and no
 argument holds one. Everything else, a failed reduction and running out of steps included,
 answers "can hold". -/
-partial def holdCore (g : Guarded) (neutral visiting : Array Expr) (top : Bool) (t : Expr) :
-    HoldM Bool := do
-  let st ← get
-  if st.steps == 0 then return true
-  set { st with steps := st.steps - 1 }
-  let t ← try whnfAll t catch _ => return true
-  if ← (try isProp t catch _ => pure false) then return false
-  let closed := !t.hasFVar && !t.hasMVar
-  if closed then
-    if let some b := (← get).cache[t]? then return b
-  if visiting.contains t then
-    modify fun s => { s with cut := true }
-    return false
-  let saved := (← get).cut
-  modify fun s => { s with cut := false }
-  let env ← getEnv
-  let sees := (← get).sees
-  -- a constant of a module that cannot name `g.type`
-  let blind (c : Name) : Bool := match env.getModuleIdxFor? c with
-    | some i => !(sees[i.toNat]?.getD true)
-    | none => false
-  let again (ns : Array Expr) (u : Expr) : HoldM Bool :=
-    holdCore g (neutral ++ ns) (visiting.push t) false u
-  let isNeutral (e : Expr) : Bool := neutral.contains e
-  -- the arguments: a type or a family that holds one; with `values`, a value whose type does
-  let argsHold (args : Array Expr) (values : Bool) : HoldM Bool := do
-    for a in args do
+def holdCore (g : Guarded) (neutral visiting : Array Expr) (top : Bool) (t : Expr) :
+    Nat → HoldM Bool
+  | 0 => return true
+  | depth + 1 => do
+    let st ← get
+    if st.steps == 0 then return true
+    set { st with steps := st.steps - 1 }
+    let t ← try whnfAll t catch _ => return true
+    if ← (try isProp t catch _ => pure false) then return false
+    let closed := !t.hasFVar && !t.hasMVar
+    if closed then
+      if let some b := (← get).cache[t]? then return b
+    if visiting.contains t then
+      modify fun s => { s with cut := true }
+      return false
+    let saved := (← get).cut
+    modify fun s => { s with cut := false }
+    let env ← getEnv
+    let sees := (← get).sees
+    -- a constant of a module that cannot name `g.type`
+    let blind (c : Name) : Bool := match env.getModuleIdxFor? c with
+      | some i => !(sees[i.toNat]?.getD true)
+      | none => false
+    let again (ns : Array Expr) (u : Expr) : HoldM Bool :=
+      holdCore g (neutral ++ ns) (visiting.push t) false u depth
+    let isNeutral (e : Expr) : Bool := neutral.contains e
+    -- the arguments: a type or a family that holds one; with `values`, a value whose type does
+    let argsHold (args : Array Expr) (values : Bool) : HoldM Bool := do
+      for a in args do
+        let ty ← try inferType a catch _ => return true
+        if ← (try isProp ty catch _ => pure false) then continue
+        if ← (try isTypeFormerType ty catch _ => pure true) then
+          if ← again #[] a then return true
+        else if values then
+          if ← again #[] ty then return true
+      return false
+    -- whether one of the arguments is a family or a value (not a plain type, not a proof)
+    let notPlain (args : Array Expr) : HoldM Bool := args.anyM fun a => do
       let ty ← try inferType a catch _ => return true
-      if ← (try isProp ty catch _ => pure false) then continue
-      if ← (try isTypeFormerType ty catch _ => pure true) then
-        if ← again #[] a then return true
-      else if values then
-        if ← again #[] ty then return true
-    return false
-  -- whether one of the arguments is a family or a value (not a plain type, not a proof)
-  let notPlain (args : Array Expr) : HoldM Bool := args.anyM fun a => do
-    let ty ← try inferType a catch _ => return true
-    if ← (try isProp ty catch _ => pure false) then return false
-    return !(← try whnfAll ty catch _ => pure ty).isSort
-  -- a projection out of the stuck value `b`
-  let stuckBase (b : Expr) : HoldM Bool := do
-    let b ← try whnfAll b catch _ => return true
-    match b.getAppFn with
-    | .fvar _ => return !isNeutral b.getAppFn
-    | .const c _ =>
-      let atom := (env.find? c).any fun ci => ci matches .opaqueInfo _ | .axiomInfo _
-      if atom && blind c then argsHold b.getAppArgs true else return true
-    | _ => return true
-  let r ← match t with
-    | .sort _ | .lit _ => pure false
-    | .fvar _ => pure !isNeutral t
-    | .forallE .. => forallTelescope t fun xs b => again xs b
-    | .lam .. => lambdaTelescope t fun xs b => again xs b
-    | .proj _ _ b => stuckBase b
-    | .app .. | .const .. =>
-      let f := t.getAppFn
-      let args := t.getAppArgs
-      match f with
-      | .fvar _ => if isNeutral f then argsHold args false else pure true
+      if ← (try isProp ty catch _ => pure false) then return false
+      return !(← try whnfAll ty catch _ => pure ty).isSort
+    -- a projection out of the stuck value `b`
+    let stuckBase (b : Expr) : HoldM Bool := do
+      let b ← try whnfAll b catch _ => return true
+      match b.getAppFn with
+      | .fvar _ => return !isNeutral b.getAppFn
+      | .const c _ =>
+        let atom := (env.find? c).any fun ci => ci matches .opaqueInfo _ | .axiomInfo _
+        if atom && blind c then argsHold b.getAppArgs true else return true
+      | _ => return true
+    let r ← match t with
+      | .sort _ | .lit _ => pure false
+      | .fvar _ => pure !isNeutral t
+      | .forallE .. => forallTelescope t fun xs b => again xs b
+      | .lam .. => lambdaTelescope t fun xs b => again xs b
       | .proj _ _ b => stuckBase b
-      | .const c lvls =>
-        if c == g.type then pure true
-        else if let some pi := env.getProjectionFnInfo? c then
-          match args[pi.numParams]? with
-          | some b => stuckBase b
-          | none => pure true
-        else match env.find? c with
-          | some (.inductInfo ii) =>
-            let params := args.extract 0 ii.numParams
-            let unused ← match (← get).unused[c]? with
-              | some u => pure u
-              | none => do
-                let u ← unusedParams ii
-                modify fun s => { s with unused := s.unused.insert c u }
-                pure u
-            -- a parameter no field uses (a pointer's) holds what its argument holds
-            let pointer ← unused.anyM fun i => argsHold ((params[i]?).toArray) true
-            if pointer then pure true
-            else if blind c && !(← argsHold args true) && !(← notPlain args) then pure false
-            else
-              ii.ctors.anyM fun ctor => do
-                let cty ← try inferType (mkAppN (.const ctor lvls) params) catch _ => return true
-                forallTelescope cty fun xs _ => xs.anyM fun x => do again #[] (← inferType x)
-          | some (.recInfo ri) =>
-            let lo := ri.numParams + ri.numMotives
-            match args[lo + ri.numMinors + ri.numIndices]? with
+      | .app .. | .const .. =>
+        let f := t.getAppFn
+        let args := t.getAppArgs
+        match f with
+        | .fvar _ => if isNeutral f then argsHold args false else pure true
+        | .proj _ _ b => stuckBase b
+        | .const c lvls =>
+          if c == g.type then pure true
+          else if let some pi := env.getProjectionFnInfo? c then
+            match args[pi.numParams]? with
+            | some b => stuckBase b
             | none => pure true
-            | some major =>
-              -- the minors' binders are neutral when the major is made of neutral variables
-              -- and constants that cannot name the state
-              let open_ := major.hasAnyFVar (fun x => !isNeutral (.fvar x)) ||
-                major.getUsedConstants.any (!blind ·)
-              (args.extract lo (lo + ri.numMinors)).anyM fun m =>
-                lambdaTelescope m fun xs b => again (if open_ then #[] else xs) b
-          | some (.opaqueInfo _) | some (.axiomInfo _) | some (.defnInfo _)
-          | some (.quotInfo _) =>
-            if ← argsHold args true then pure true else pure !blind c
-          | _ => pure true
+          else match env.find? c with
+            | some (.inductInfo ii) =>
+              let params := args.extract 0 ii.numParams
+              let unused ← match (← get).unused[c]? with
+                | some u => pure u
+                | none => do
+                  let u ← unusedParams ii
+                  modify fun s => { s with unused := s.unused.insert c u }
+                  pure u
+              -- a parameter no field uses (a pointer's) holds what its argument holds
+              let pointer ← unused.anyM fun i => argsHold ((params[i]?).toArray) true
+              if pointer then pure true
+              else if blind c && !(← argsHold args true) && !(← notPlain args) then pure false
+              else
+                ii.ctors.anyM fun ctor => do
+                  let cty ← try inferType (mkAppN (.const ctor lvls) params)
+                    catch _ => return true
+                  forallTelescope cty fun xs _ => xs.anyM fun x => do again #[] (← inferType x)
+            | some (.recInfo ri) =>
+              let lo := ri.numParams + ri.numMotives
+              match args[lo + ri.numMinors + ri.numIndices]? with
+              | none => pure true
+              | some major =>
+                -- the minors' binders are neutral when the major is made of neutral variables
+                -- and constants that cannot name the state
+                let open_ := major.hasAnyFVar (fun x => !isNeutral (.fvar x)) ||
+                  major.getUsedConstants.any (!blind ·)
+                (args.extract lo (lo + ri.numMinors)).anyM fun m =>
+                  lambdaTelescope m fun xs b => again (if open_ then #[] else xs) b
+            | some (.opaqueInfo _) | some (.axiomInfo _) | some (.defnInfo _)
+            | some (.quotInfo _) =>
+              if ← argsHold args true then pure true else pure !blind c
+            | _ => pure true
+        | _ => pure true
       | _ => pure true
-    | _ => pure true
-  let cut := (← get).cut
-  if closed && (r || !cut || top) then
-    modify fun s => { s with cache := s.cache.insert t r }
-  modify fun s => { s with cut := saved || cut }
-  return r
+    let cut := (← get).cut
+    if closed && (r || !cut || top) then
+      modify fun s => { s with cache := s.cache.insert t r }
+    modify fun s => { s with cut := saved || cut }
+    return r
 
 /-- Whether a value of the type `t` can hold a value of `g.type`, decided by what `t` reduces to
 in the kernel's sense, not by the constants it names (`holdCore` has the rules): `fam.T` with
@@ -751,7 +758,7 @@ def canHold (g : Guarded) (neutral : Array Expr) (t : Expr) : HoldM Bool := do
     let env ← getEnv
     modify fun s => { s with sees := seesType env g.type }
   modify fun s => { s with steps := holdSteps, cut := false }
-  holdCore g neutral #[] true t
+  holdCore g neutral #[] true t holdDepth
 
 /-- Whether the result of a declaration of type `type` can hold a value of `g.type` (`canHold`,
 the declaration's own binders neutral, so `def id (x : α) : α` holds none: what it gives comes
@@ -921,7 +928,8 @@ def isStateOf (g : Guarded) (e : Expr) : MetaM Bool := do
 
 /-- The part of `e`, after the projections `proj` of pairs (`0` the first component, the first
 projection to apply first), that is not a state made by the operations `ops` from the states
-`goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to arguments whose values of `g.type` are such
+`goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to
+arguments whose values of `g.type` are such
 states (at least one), or a component of the pair it gives; a left fold (`Array.foldl`,
 `List.foldl`) whose start is one and whose step makes its result from its accumulator so; an `if`
 whose branches are; a `match` whose alternatives are; a `let` (its value put in). Anything else is
