@@ -239,6 +239,21 @@ PLANTS = {
                                         "  for m in named.filter (fun m =>\n"
                                         "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains "
                                         "m.getRoot) do\n")]),
+    "inputs-gap-dropped": ("the engine answers about a list of inputs it knows is not complete as "
+                           "a full one: a header it did not read gets the double tick", [
+                               (EMBEDDED, "  if let some why := base.gap? then return .incomplete "
+                                "why\n", "")]),
+    "olean-only": ("the engine watches only the .olean of an import: a private part rebuilt outside "
+                   "the editor, with the .olean kept, leaves the double tick", [
+                       (EMBEDDED, "  #[olean, OLeanLevel.server.adjustFileName olean, "
+                        "OLeanLevel.private.adjustFileName olean,\n    olean.withExtension "
+                        "\"ir.sig\", olean.withExtension \"ir\"]", "  #[olean]")]),
+    "lists-nothing-ready": ("the bridge reads one of IDEiL's own engines that lists nothing for a "
+                            "check it states finished as confirmed: the double tick stands on "
+                            "inputs nothing watches", [
+                                (POLL, "          let gap? := if loc.kind == .external then none "
+                                 "else some noListWhy",
+                                 "          let gap? : Option String := none")]),
     "settings-gap": ("the settings scan does not say what it left unread: a lakefile over the cap "
                      "of one file is compared by its time and size alone, with the double tick", [
                          (SETUP, "  return { files := out, gap? }", "  return { files := out }")]),
@@ -260,6 +275,8 @@ LANES = {
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
     "toolchain-names": LOOKUP_LANE,
     "toolchain-names-looked-for": LOOKUP_LANE,
+    "inputs-gap-dropped": LOOKUP_LANE,
+    "olean-only": LOOKUP_LANE,
 }
 
 

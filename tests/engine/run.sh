@@ -625,6 +625,8 @@ done
 #         is) lists what it looked for, the project's module under `Lean.` among it; a header
 #         that was not read (`import` with no module name) gives an answer that is not complete,
 #         with its reason, never `unchanged`.
+#   mods   a plain file that imports a `module` file: every part of its build product that the
+#          import reads is listed (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`).
 mkdir -p "$lk/roots/Lean" "$lk/roots/LeanSearchClient" "$lk/loose"
 cp "$root/lean-toolchain" "$lk/roots/lean-toolchain"
 printf 'name = "roots"\ndefaultTargets = ["Roots"]\n[[lean_lib]]\nname = "Roots"\nroots = ["Lean.LocalProbe", "LeanSearchClient.LocalProbe", "Main"]\n' >"$lk/roots/lakefile.toml"
@@ -635,6 +637,12 @@ printf 'import Std.Data.HashMap\ntheorem loose : (1 : Nat) = 1 := rfl\n' >"$lk/l
 printf 'import Lean.LocalProbe\nimport NoSuchPackage.Module\ntheorem lost : localProbeN = 1 := rfl\n' >"$lk/roots/Lost.lean"
 printf 'import\n\ntheorem unread : True := trivial\n' >"$lk/loose/Unread.lean"
 (cd "$lk/roots" && "$lake" build >"$out/lookup-roots-build.log" 2>&1) || { echo "lookup: the roots project did not build"; cat "$out/lookup-roots-build.log"; }
+mkdir -p "$lk/mods"
+cp "$root/lean-toolchain" "$lk/mods/lean-toolchain"
+printf 'name = "mods"\ndefaultTargets = ["Mods"]\n[[lean_lib]]\nname = "Mods"\nroots = ["A", "Main"]\n' >"$lk/mods/lakefile.toml"
+printf 'module\n\npublic def f : Nat := 1\n' >"$lk/mods/A.lean"
+printf 'import A\n\ntheorem fb : f = 1 := rfl\n' >"$lk/mods/Main.lean"
+(cd "$lk/mods" && "$lake" build >"$out/lookup-mods-build.log" 2>&1) || { echo "lookup: the mods project did not build"; cat "$out/lookup-mods-build.log"; }
 for e in embedded supervised; do
   o="$out/lookup-roots.inputs.$e"
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/roots/Main.lean" >"$o" 2>"$o.err"; rc=$?
@@ -648,6 +656,10 @@ for e in embedded supervised; do
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/roots/Lost.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 1' "$o"; then pass=$((pass+1))
   else fail=$((fail+1)); echo "FAIL lookup: a header whose imports did not load lists the project's module under Lean. it looked for [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-mods.inputs.$e"
+  "$bin" --engine "$e" --timeout 60000 --inputs "$lk/mods/Main.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 5' "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: every part of a module file's build product that the import reads is an input [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
   o="$out/lookup-unread.inputs.$e"
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/loose/Unread.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 0 ] && grep -qx "inputs: incomplete its engine did not read the file's header" "$o"; then pass=$((pass+1))
