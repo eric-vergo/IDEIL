@@ -25,7 +25,7 @@ Each frame notes the masks and pictures that it draws as uses, in their order of
 
 ## Main definitions
 
-* `state`: the caches.
+* `state` (private): the caches; `view`, their view.
 * `ensure`, `runBytes`: the glyphs, metrics and pictures that a lowering needs.
 * `uiMeasure`, `uiAdvances`, `glyphAdvance`, `warm`: text measured from the atlas.
 * `memPut`, `memHas`, `memStats`: the mask store of `Backend`.
@@ -38,6 +38,10 @@ Each frame notes the masks and pictures that it draws as uses, in their order of
 share are copied on each change (the runtime never treats them as unshared), so the tables are
 balanced trees, where a change copies one path, and the glyphs of a lowering are added in one
 batch.
+
+**Writes.** Every write of `state` is `modify` or `modifyGet` with a function made of the
+operations of `CacheState.State` applied to the state it gets; the proofs check refuses any other
+write, and a definition here that names `state` without a line in `ProofsCheck.cachesUsers`.
 -/
 
 namespace IdeilGui.Caches
@@ -73,8 +77,19 @@ opaque rlImageDecode (ext : @& String) (bytes : @& ByteArray) : IO ByteArray
 regular file of at most 64 MiB, opened without a wait (`c/ideil_gui_image.c`). Any thread. -/
 @[extern "ideil_gui_image_load"] opaque rlImageLoad (path : @& String) : IO ByteArray
 
-/-- The caches of the window. -/
-initialize state : IO.Ref State ← IO.mkRef {}
+/-- The caches of the window. It is private: only the definitions of this module change it, each
+with the operations of `CacheState.State` that `IdeilProofs.Gui.Caches` proves keep or advance the
+generation of the view. Other modules read the view with `view`. The proofs check holds this
+module to that (`ProofsCheck.refFaults`): each definition here that names `state` is on its list
+with a reason, reads it with `get`, and writes it only with `modify` or `modifyGet` and a function
+that makes the new state from the state it gets with those operations (also through a
+projection, a `match`, an `if` or a left fold); no public one takes a state, and only the
+initializer names the empty state. A new definition that names `state` fails the check until it
+is listed. -/
+private initialize state : IO.Ref State ← IO.mkRef {}
+
+/-- The caches' view (`CacheState.View`): what a lowering reads. -/
+def view : IO View := return (← state.get).view
 
 /-- The commands carried out, when there are some. -/
 def run (cmds : Cmds) : IO Unit := unless cmds.bytes.isEmpty do discard <| rlTexRun cmds.bytes

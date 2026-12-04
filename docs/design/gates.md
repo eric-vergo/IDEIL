@@ -256,7 +256,8 @@ errors and the executables named; the change's own tests (stub units by name, al
 that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
 engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
 checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages,
-`docs-coverage`); the proofs when the branch changed `proofs/` or a module they import; with
+`docs-coverage`); the proofs when the branch changed `proofs/`, a module they import or a module that
+names the caches' state (`CacheState`, whose operations the proofs check holds to their theorems); with
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
 the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its

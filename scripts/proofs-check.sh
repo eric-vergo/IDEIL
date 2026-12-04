@@ -10,7 +10,11 @@
 # planted faults (tests/fixtures/proofs/; the re-check must reject the one the kernel never checked
 # and accept the clean one), then checks every
 # declaration's axioms against the allow-list, every theorem's docstring and the sources for what
-# the rule bans (lake exe ideil-proofs-check), and compares the files it generates with the
+# the rule bans, and every declaration of the shipped GUI (IdeilGui.ProductMain, built here) that
+# makes a value of a guarded type against its theorem (`ProofsCheck.guarded`: each operation of
+# the caches' state has its `_view` theorem, in one of the two forms) and every use of a guarded
+# reference against the list of its users, reads and writes by the operations only
+# (lake exe ideil-proofs-check), and compares the files it generates with the
 # committed ones: the manual's chapter manual/Manual/ProvedProperties.lean, the index
 # manual/proved.tsv that scripts/api-coverage.sh reads, and manual/proved-subjects.tsv (each
 # theorem's IDEiL definitions), from which `lake exe ideil-reach check` checks that a shipped
@@ -90,6 +94,8 @@ recheck() {
 }
 
 step build "$lake" build --wfail IdeilProofs ideil-proofs-check
+# the shipped GUI's modules, whose operations on a guarded type the check holds to their theorems
+step product-gui "$lake" build +IdeilGui.ProductMain
 echo "-- engine"
 (cd "$root" && "$lake" build ideil-engine) >"$scratch/engine.log" 2>&1 \
   || { tail -n 40 "$scratch/engine.log"; echo "proofs: FAIL (engine)"; exit 1; }

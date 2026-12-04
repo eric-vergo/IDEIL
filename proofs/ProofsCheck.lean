@@ -41,6 +41,26 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
 * No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
   (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
+* Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
+  the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition there
+  whose type, after its arguments, mentions the type of the caches' state
+  (`IdeilGui.CacheState.State`), directly or through a type alias, must be the subject of the
+  theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement
+  has one of two forms (`templateFault?`): for every state `s` and every value of the other
+  arguments, `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the
+  state of a pair the operation gives, when that pair holds no other state). A starting value is
+  exempt with its reason, which must not be blank. The type's constructor must be private, and so
+  must each reference that holds a state (`IdeilGui.Caches.state`): outside their modules, the
+  operations are then the only changes of the caches.
+* Inside the module of such a reference, every declaration whose value names it is listed with
+  its reason (`Guarded.users`), and uses it only to read it with `ST.Ref.get` or to write it with
+  `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
+  by the operations, also through a projection, a `match`, an `if` or a left fold
+  (`refFaults`, `notMadeFrom?`): not with `set` or `swap`, not passed to another function, not
+  with a constant, a starting or an older state. No such declaration that is public takes a state,
+  and the starting values (`{}`, `default`) are named only by the reference's initializer. A
+  composition is followed only as far as these forms: an operation counts by its head constant,
+  and any other function between the reference and the operations is refused.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -66,7 +86,7 @@ mentions any: `Buffer × Pos` in a statement about `Undo.record` does not make i
 the buffer.
 -/
 
-open Lean
+open Lean Meta
 
 namespace ProofsCheck
 
@@ -436,6 +456,507 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
       r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
   return r
 
+/-! ## Operations and their theorems -/
+
+/-- A type whose values only its own operations make, each operation with a theorem about it. -/
+structure Guarded where
+  /-- The type. Its constructors must be private: outside its module, a value of it is then made
+  only by the definitions of that module. -/
+  type : Name
+  /-- The namespace of the theorems. -/
+  thms : Name
+  /-- The theorem of an operation `op` is `thms` with `op`'s last name component and this suffix
+  appended: `State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`. -/
+  suffix : String
+  /-- The view of a value (a function of one argument of the type): what the theorems state of
+  the operations. -/
+  about : Name
+  /-- The generation of a view (a function from the result of `about` to `Nat`), which the
+  second form of a theorem compares (`templateFault?`). -/
+  gen : Name
+  /-- The references that hold a value of the type. Each must be private, so that only the
+  definitions of its own module write it. -/
+  refs : Array Name := #[]
+  /-- Every declaration whose value names one of `refs`, each with what it does with the
+  reference (`refFaults`). The initializer of a reference is not listed: it is found by its
+  `init` attribute. -/
+  users : Array (Name × String) := #[]
+  /-- The other declarations that make a value of the type without a theorem, each with its
+  reason. -/
+  exempt : Array (Name × String) := #[]
+  /-- The starting values among `exempt` (the empty state, the default one): no definition but
+  the initializer of a reference names them (`refFaults`). -/
+  starts : Array Name := #[]
+deriving Inhabited
+
+/-- The declarations of `IdeilGui.Caches` that name the reference of the caches
+(`IdeilGui.Caches.state`), each with what it does with it: reads the view, or writes the state
+with the operations named (`refFaults` checks the writes). -/
+def cachesUsers : Array (Name × String) :=
+  #[(`IdeilGui.Caches.view, "reads the view, for the other modules"),
+    (`IdeilGui.Caches.memStats, "reads the counts of the mask store"),
+    (`IdeilGui.Caches.ensure, "reads the state, to supply again what the view lacks"),
+    (`IdeilGui.Caches.ensureLoop, "reads the view, to find the glyphs still missing"),
+    (`IdeilGui.Caches.runBytes, "reads the view, to lower a run of cells"),
+    (`IdeilGui.Caches.warm, "reads the editor font's em"),
+    (`IdeilGui.Caches.uiMeasure, "reads the view, to measure text"),
+    (`IdeilGui.Caches.uiAdvances, "reads the view, to measure text"),
+    (`IdeilGui.Caches.glyphAdvance, "reads the view, for a glyph's advance"),
+    (`IdeilGui.Caches.pictureFilter, "reads the view, for a picture's texture id"),
+    (`IdeilGui.Caches.ensureGlyphs, "reads the view; writes with State.glyphs"),
+    (`IdeilGui.Caches.ensureMetrics, "reads the view; writes with State.metricsPut"),
+    (`IdeilGui.Caches.ensurePictures, "reads the view; writes with State.picturePut"),
+    (`IdeilGui.Caches.refreshMono, "writes with State.setMono"),
+    (`IdeilGui.Caches.setIcons, "writes with State.setIcons"),
+    (`IdeilGui.Caches.clearAtlas, "writes with State.clearAtlas"),
+    (`IdeilGui.Caches.touchDrawn, "writes with a fold of State.touch"),
+    (`IdeilGui.Caches.memPut, "writes with State.maskPut and State.maskNoBytes"),
+    (`IdeilGui.Caches.memHas, "writes with State.maskHas"),
+    (`IdeilGui.Caches.pictureHas, "writes with State.pictureHas"),
+    (`IdeilGui.Caches.picturePutBytes, "writes with State.picturePut")]
+
+/-- The types whose operations the check holds to their theorems. The texture caches of the window
+(`IdeilGui.CacheState.State`): each operation leaves the view as it is or makes its generation
+larger (`IdeilProofs.Gui.Caches`), so a frame lowered from an older view is lowered again. -/
+def guarded : Array Guarded :=
+  #[{ type := `IdeilGui.CacheState.State, thms := `IdeilProofs.Gui.Caches, suffix := "_view",
+      about := `IdeilGui.CacheState.State.view, gen := `IdeilGui.CacheState.View.gen,
+      refs := #[`IdeilGui.Caches.state],
+      users := cachesUsers,
+      starts := #[`IdeilGui.CacheState.instInhabitedState,
+        `IdeilGui.CacheState.instInhabitedState.default,
+        `IdeilGui.CacheState.instEmptyCollectionState],
+      exempt := #[
+        (`IdeilGui.CacheState.instInhabitedState, "a starting state: no state comes before it"),
+        (`IdeilGui.CacheState.instInhabitedState.default,
+          "the value of that instance, a starting state"),
+        (`IdeilGui.CacheState.instEmptyCollectionState,
+          "the empty caches, a starting state: no state comes before it"),
+        (`IdeilGui.CacheState.State._sizeOf_inst,
+          "the size Lean derives for each structure: it gives a number, not a state")] }]
+
+/-- The module whose environment holds every declaration a shipped GUI runs: the root of the
+product `ideil-gui-product`. -/
+def productGuiRoot : Name := `IdeilGui.ProductMain
+
+/-- The constants of the type `e`, with those of the values of the definitions it names whose type
+is a sort (a type alias, `abbrev Op := State → State`), and so on through their values. -/
+partial def typeConsts (env : Environment) (e : Expr) : NameSet :=
+  let rec go (todo : List Name) (seen : NameSet) : NameSet :=
+    match todo with
+    | [] => seen
+    | c :: rest =>
+      if seen.contains c then go rest seen else
+      let next := match env.find? c with
+        | some (.defnInfo d) =>
+          if d.type.getForallBody.isSort then d.value.getUsedConstants.toList else []
+        | _ => []
+      go (next ++ rest) (seen.insert c)
+  go e.getUsedConstants.toList {}
+
+/-- The declarations of `env`, in modules under the roots `own`, that make or hold a value of type
+`t`: the definitions and opaque constants whose type, after its arguments, mentions `t` (`t`,
+`t × α`, `Option t`, `IO.Ref t`, an instance of a class on `t`), also through a type alias
+(`typeConsts`: `def forget : Op` with `abbrev Op := State → State`). Left out: the names that a
+macro made (the action of an `initialize`), and the private declarations that Lean generates
+(an internal name: the flat form of a private constructor), which no other module can use, and
+the eliminators Lean generates for a type (`casesOn`, `noConfusion`), which take a value apart. A
+private declaration written in the source is kept. Sorted. -/
+def makersOf (env : Environment) (own : Array Name) (t : Name) : Array Name :=
+  let found := env.constants.fold (init := #[]) fun acc n ci =>
+    let isOwn := match env.getModuleIdxFor? n with
+      | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+      | none => false
+    let isDef := match ci with
+      | .defnInfo _ | .opaqueInfo _ => true
+      | _ => false
+    let user := privateToUserName n
+    let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal) ||
+      isAuxRecursor env n || isNoConfusion env n
+    if isOwn && isDef && !generated && (typeConsts env ci.type.getForallBody).contains t then
+      acc.push n
+    else acc
+  found.qsort Name.lt
+
+/-- The exemptions and the listed users of a reference of the types `gs` whose reason is blank:
+an exemption states why the declaration needs no theorem, and a user what it does with the
+reference. -/
+def blankReasons (gs : Array Guarded) : Array String :=
+  gs.flatMap fun g =>
+    (g.exempt.filter (·.2.trimAscii.isEmpty)).map (fun (e, _) =>
+      s!"{e}: exempt from a theorem without a reason") ++
+    (g.users.filter (·.2.trimAscii.isEmpty)).map fun (e, _) =>
+      s!"{e}: listed as a user of a reference without a reason"
+
+/-! ### The form of a theorem -/
+
+/-- `e` with the projections `Prod.fst`, `Prod.snd` (as functions or as `Expr.proj`) taken off
+its outside. -/
+partial def peelProd (e : Expr) : Expr :=
+  let e := e.consumeMData
+  match e with
+  | .proj ``Prod _ p => peelProd p
+  | _ =>
+    if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then peelProd e.appArg!
+    else e
+
+/-- How many values of `g.type` the type `t` holds: one for `g.type` itself, the sum of the
+components for a pair (`State × Cmds` one, `State × State` two), one for any other type that
+mentions `g.type` (also through an alias), none otherwise. -/
+partial def statesIn (g : Guarded) (t : Expr) : MetaM Nat := do
+  let t ← whnf t
+  if t.isConstOf g.type then return 1
+  if t.isAppOfArity ``Prod 2 then
+    return (← statesIn g t.appFn!.appArg!) + (← statesIn g t.appArg!)
+  return if (typeConsts (← getEnv) (← instantiateMVars t)).contains g.type then 1 else 0
+
+/-- Why the statement `type` of the theorem of the operation `op` of `g` does not have one of the
+two forms that `g`'s theorems take, or `none`. With `view := g.about` and `gen := g.gen`, after
+the binders `∀ x₁ … xₙ` of the statement, its conclusion is
+
+* `view X = view s`, or
+* `view X = view s ∨ gen (view s) < gen (view X)`, the `<` of `Nat`,
+
+where `s` is one of the binders, of type `g.type`, and `X` is `op` applied to binders only, each
+once, `s` among them, possibly followed by the projections of a pair (`(s.glyphs rs out).1`)
+and of type `g.type`. Every binder is an argument of `op`: a statement with a hypothesis, or
+about chosen values of the other arguments, does not hold for every call of the operation. The
+result of `op` holds one value of `g.type` (`statesIn`): a theorem about one state of a pair says
+nothing of the other, which a write may keep. -/
+def templateFault? (g : Guarded) (op : Name) (type : Expr) : MetaM (Option String) :=
+  forallTelescope type fun xs body => do
+    let isState (e : Expr) : MetaM Bool := do
+      return (← whnf (← inferType e)).isConstOf g.type
+    let viewArg? (e : Expr) : Option Expr :=
+      let e := e.consumeMData
+      if e.isAppOfArity g.about 1 then some e.appArg!.consumeMData else none
+    let body := body.consumeMData
+    let (eqn, lt?) :=
+      if body.isAppOfArity ``Or 2 then (body.appFn!.appArg!.consumeMData, some body.appArg!)
+      else (body, none)
+    let some (_, lhs, rhs) := eqn.eq?
+      | return some s!"its conclusion is not `{g.about} X = {g.about} s` (or that or a larger \
+          generation)"
+    let some s := viewArg? rhs
+      | return some s!"the right side of its `=` is not `{g.about} s`"
+    unless s.isFVar && xs.contains s && (← isState s) do
+      return some s!"the right side of its `=` is the view of `{← ppExpr s}`, not of a state \
+        `s : {g.type}` that the statement binds with ∀"
+    let some x := viewArg? lhs
+      | return some s!"the left side of its `=` is not `{g.about} X`"
+    if let some lt := lt? then
+      let lt := lt.consumeMData
+      let args := lt.getAppArgs
+      let genOf? (e : Expr) : Option Expr :=
+        let e := e.consumeMData
+        if e.isAppOfArity g.gen 1 then some e.appArg!.consumeMData else none
+      unless lt.isAppOfArity ``LT.lt 4 && args[0]!.isConstOf ``Nat &&
+          args[1]!.isConstOf ``instLTNat && genOf? args[2]! == some rhs.consumeMData &&
+          genOf? args[3]! == some lhs.consumeMData do
+        return some s!"the right side of its `∨` is not `{g.gen} ({g.about} s) < {g.gen} \
+          ({g.about} X)` with the `<` of Nat and the X of its left side"
+    let core := peelProd x
+    unless core.getAppFn.isConstOf op do
+      return some s!"its `X` is `{← ppExpr x}`, not {op} applied to the statement's binders"
+    let args := core.getAppArgs
+    for a in args do
+      unless a.isFVar && xs.contains a do
+        return some s!"{op} is applied to `{← ppExpr a}`, which is not a binder of the statement"
+    unless args.size == (args.foldl (fun acc a => if acc.contains a then acc else acc.push a)
+        #[]).size do
+      return some s!"{op} is applied to one binder twice"
+    unless args.contains s do
+      return some s!"{op} is not applied to the state `{← ppExpr s}` of the right side"
+    for b in xs do
+      unless args.contains b do
+        return some s!"its binder `{← ppExpr b}` is not an argument of {op} (a hypothesis or an \
+          extra variable)"
+    unless ← isState x do
+      return some s!"its `X`, `{← ppExpr x}`, is not a {g.type}"
+    let n ← forallTelescopeReducing (← getConstInfo op).type fun _ r => statesIn g r
+    unless n == 1 do
+      return some s!"the result of {op} holds {n} values of {g.type}, and the statement is \
+        about one of them"
+    return none
+
+/-! ### The writes of a reference -/
+
+/-- What Lean recorded of the matcher at the head of `e` (a `match` compiled to an auxiliary
+definition), with the arguments of `e`. Read from the entries that the matcher's module exported,
+since the check imports without running the extensions' import functions. -/
+def matcherApp? (env : Environment) (e : Expr) : Option (Match.MatcherInfo × Array Expr) := do
+  let .const c _ := e.getAppFn | none
+  let i ← env.getModuleIdxFor? c
+  let entry ← (Match.Extension.extension.getModuleEntries env i).find? (·.name == c)
+  return (entry.info, e.getAppArgs)
+
+/-- Whether the type of `e` is `g.type`. -/
+def isStateOf (g : Guarded) (e : Expr) : MetaM Bool := do
+  return (← whnf (← inferType e)).isConstOf g.type
+
+/-- Whether the type `t` mentions `g.type` (also through an alias, `typeConsts`). -/
+def mentionsType (g : Guarded) (t : Expr) : MetaM Bool := do
+  return (typeConsts (← getEnv) (← instantiateMVars t)).contains g.type
+
+/-- The part of `e`, after the projections `proj` of pairs (`0` the first component, the first
+projection to apply first), that is not a state made by the operations `ops` from the states
+`goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to
+arguments whose values of `g.type` are such states (at least one), or a component of the pair it
+gives; a left fold (`Array.foldl`, `List.foldl`) whose start is one and whose step makes its result
+from its accumulator so; an `if` whose branches are; a `match` whose alternatives are, where a
+variable of the type that a pattern binds counts as such a state only when every value of a type
+mentioning `g.type` that the `match` takes apart is one or an operation's result made so; a `let`
+(its value put in). Anything else is the answer: a constant state (`{}`, `default`), a state that
+the function did not get (an older state kept in a variable), a pair built of such a state. -/
+partial def notMadeFrom? (g : Guarded) (ops : NameSet) (goods : Array Expr) (proj : List Nat)
+    (e : Expr) (fuel : Nat := 64) : MetaM (Option Expr) := do
+  let e := e.consumeMData.headBeta
+  if fuel == 0 then return some e
+  let again (goods : Array Expr) (proj : List Nat) (e : Expr) :=
+    notMadeFrom? g ops goods proj e (fuel - 1)
+  let opHead (a : Expr) : Bool := match a.consumeMData.getAppFn with
+    | .const c _ => ops.contains c
+    | _ => false
+  -- an operation's result: each argument of the type made so, at least one
+  let viaOp (app : Expr) : MetaM (Option Expr) := do
+    let mut any := false
+    for a in app.getAppArgs do
+      if ← isStateOf g a then
+        any := true
+        if let some bad ← again goods [] a then return some bad
+    return if any then none else some app
+  let fold (step init : Expr) : MetaM (Option Expr) := do
+    unless proj.isEmpty do return some e
+    if let some bad ← again goods [] init then return some bad
+    let .forallE _ _ b1 _ ← whnf (← inferType step) | return some step
+    withLocalDeclD `acc (.const g.type []) fun acc =>
+      withLocalDeclD `x b1.bindingDomain! fun x =>
+        again (goods.push acc) [] (mkApp2 step acc x).headBeta
+  if proj.isEmpty && goods.contains e then return none
+  if let some (info, args) := matcherApp? (← getEnv) e then
+    let discrs := args.extract (info.numParams + 1) info.getFirstAltPos
+    let alts := args.extract info.getFirstAltPos (info.getFirstAltPos + info.numAlts)
+    unless args.size == info.arity do return some e
+    -- the states a pattern binds are made so when every value taken apart that holds one is
+    let mut ok := true
+    for d in discrs do
+      if ← mentionsType g (← inferType d) then
+        let made ← if ← isStateOf g d then pure (← again goods [] d).isNone
+          else pure (opHead d && (← viaOp d.consumeMData).isNone)
+        ok := ok && made
+    for h : i in [0:alts.size] do
+      let alt := alts[i]
+      let ai := info.altInfos[i]!
+      let n := ai.numFields + (if ai.hasUnitThunk then 1 else 0)
+      let bad ← lambdaBoundedTelescope alt n fun xs body => do
+        if xs.size != n then return some alt
+        let mut gs := goods
+        for x in xs do
+          if ok && (← isStateOf g x) then gs := gs.push x
+        again gs proj body
+      if bad.isSome then return bad
+    return none
+  match e with
+  | .letE _ _ v b _ => again goods proj (b.instantiate1 v)
+  | .proj ``Prod i p => again goods (i :: proj) p
+  | _ =>
+    let args := e.getAppArgs
+    if e.isAppOfArity ``Prod.fst 3 then again goods (0 :: proj) args[2]!
+    else if e.isAppOfArity ``Prod.snd 3 then again goods (1 :: proj) args[2]!
+    else if e.isAppOfArity ``Prod.mk 4 then
+      match proj with
+      | i :: rest => again goods rest args[2 + min i 1]!
+      | [] => return some e
+    else if opHead e then viaOp e
+    else if e.isAppOfArity ``ite 5 then
+      if let some bad ← again goods proj args[3]! then return some bad
+      again goods proj args[4]!
+    else if e.isAppOfArity ``Array.foldl 7 then fold args[2]! args[3]!
+    else if e.isAppOfArity ``List.foldl 5 then fold args[2]! args[3]!
+    else return some e
+
+/-- The faults of the write by `user` of the reference `ref` (a value of `g.type`) with the
+function `f` of `ST.Ref.modify` (`get := false`, `f : α → α`) or `ST.Ref.modifyGet`
+(`f : α → β × α`): the state it gives back must be made from the state it gets by the
+operations `ops` (`notMadeFrom?`). -/
+def writeFaults (g : Guarded) (ops : NameSet) (user ref : Name) (f : Expr) (get : Bool) :
+    MetaM (Array String) :=
+  withLocalDeclD `s (.const g.type []) fun s => do
+    let body := (mkApp f s).headBeta
+    match ← notMadeFrom? g ops #[s] (if get then [1] else []) body with
+    | none => return #[]
+    | some bad =>
+      let one (e : Expr) : MetaM String := do
+        let lines := (toString (← ppExpr e)).splitOn "\n"
+        return " ".intercalate (lines.map (·.trimAscii.toString))
+      return #[s!"{user}: writes {ref} with `{← one f}`, whose state `{← one bad}` is not \
+        made from the state it is given by the operations of {g.type} (an older or a starting \
+        state, or a write past them)"]
+
+/-- The faults of the uses of the reference constant `ref` (user name `refName`) in the
+expression `e` of the value of `user`: the reference may only be the reference argument of
+`ST.Ref.get` (a read), `ST.Ref.modify` and `ST.Ref.modifyGet` (writes, `writeFaults`). Any other
+use (`set`, `swap`, `take`, the reference passed to a function or bound to a name) is a
+fault. -/
+partial def useFaults (g : Guarded) (ops : NameSet) (user ref refName : Name) (e : Expr) :
+    MetaM (Array String) := do
+  let go := useFaults g ops user ref refName
+  match e with
+  | .const c _ =>
+    return if c == ref then #[s!"{user}: uses {refName} other than as the reference of \
+      ST.Ref.get, modify or modifyGet (bound or passed on), which the check does not follow"]
+    else #[]
+  | .mdata _ b | .proj _ _ b => go b
+  | .lam n t b bi | .forallE n t b bi =>
+    let ft ← go t
+    withLocalDecl n bi t fun x => return ft ++ (← go (b.instantiate1 x))
+  | .letE n t v b _ =>
+    let fv := (← go t) ++ (← go v)
+    withLetDecl n t v fun x => return fv ++ (← go (b.instantiate1 x))
+  | .app .. =>
+    let fn := e.getAppFn
+    let args := e.getAppArgs
+    let some i := args.findIdx? (·.consumeMData.isConstOf ref)
+      | return (← go fn) ++ (← args.foldlM (fun acc a => return acc ++ (← go a)) #[])
+    let mut out := #[]
+    match fn with
+    | .const ``ST.Ref.get _ => pure ()
+    | .const ``ST.Ref.modify _ | .const ``ST.Ref.modifyGet _ =>
+      match args[i + 1]? with
+      | some f => out := out ++ (← writeFaults g ops user refName f
+          (fn.isConstOf ``ST.Ref.modifyGet))
+      | none => out := out.push s!"{user}: passes {refName}'s write on unapplied"
+    | _ =>
+      let what ← match fn with
+        | .const c _ => pure (toString c)
+        | _ => do pure (toString (← ppExpr fn))
+      out := out.push s!"{user}: writes or passes {refName} with {what} (only ST.Ref.get, \
+        modify and modifyGet with an operation are allowed)"
+    for j in [0:args.size] do
+      unless j == i do out := out ++ (← go args[j]!)
+    return out
+  | _ => return #[]
+
+/-- The binder types of the type `e` (its arguments). -/
+def binderTypes : Expr → List Expr
+  | .forallE _ t b _ => t :: binderTypes b
+  | .mdata _ b => binderTypes b
+  | _ => []
+
+/-- The faults of the references `g.refs` in `env` (declarations of the roots `own`), with `ops`
+the operations of `g.type`:
+
+* every declaration whose value names a reference (other than the reference and its
+  initializer, the action of its `init` attribute) is listed in `g.users` with its reason;
+* each of them uses the reference only as `useFaults` allows: reads, and writes with
+  `ST.Ref.modify` or `modifyGet` of a function whose result is made from its argument by the
+  operations (`notMadeFrom?`);
+* none of them that is public takes a value of `g.type` as an argument;
+* the starting values `g.starts` appear in the value of no definition but the initializer of a
+  reference and the starting values themselves.
+
+With `required`, a listed user that names nothing is a fault (stale). -/
+def refFaults (env : Environment) (own : Array Name) (g : Guarded) (ops : NameSet)
+    (required : Bool) : IO (Array String) := do
+  let refs := env.constants.fold (init := #[]) fun acc n _ =>
+    if g.refs.contains (privateToUserName n) then acc.push n else acc
+  let inits := refs.filterMap (getInitFnNameFor? env ·)
+  let isOwn (n : Name) : Bool := match env.getModuleIdxFor? n with
+    | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+    | none => false
+  let ctx : Core.Context := { fileName := "<proofs>", fileMap := default, maxHeartbeats := 0 }
+  let mut out := #[]
+  let mut seen : Array Name := #[]
+  for (n, ci) in env.constants.toList do
+    if refs.contains n || inits.contains n then continue
+    let some v := ci.value? (allowOpaque := true) | continue
+    let used := v.getUsedConstants
+    let user := privateToUserName n
+    if isOwn n && !g.starts.contains user && !(ci matches .thmInfo _) then
+      for c in g.starts do
+        if used.any (privateToUserName · == c) then
+          out := out.push s!"{user}: names the starting value {c}, which only the initializer \
+            of a reference may name"
+    for r in refs do
+      unless used.contains r do continue
+      let refName := privateToUserName r
+      if g.users.any (·.1 == user) then seen := seen.push user
+      else out := out.push s!"{user}: names the reference {refName} and is not listed with its \
+        reason (ProofsCheck.guarded, users)"
+      if !isPrivateName n && (binderTypes ci.type).any (fun t =>
+          (typeConsts env t).contains g.type) then
+        out := out.push s!"{user}: is public, takes a {g.type} and names the reference \
+          {refName}, so any state can reach it"
+      let (fs, _) ← ((useFaults g ops user r refName v).run' {} {}).toIO ctx { env }
+      out := out ++ fs
+  if required then
+    for (u, _) in g.users do
+      unless seen.contains u do
+        out := out.push s!"{u}: listed as a user of a reference of {g.type}, but no declaration \
+          of that name names one (stale)"
+  return out
+
+/-- The faults of the types `gs` in `env` (declarations of the roots `own`): an exemption without a
+reason (`blankReasons`); a public constructor;
+a reference that is not private; a declaration that makes a value of the type (`makersOf`) and is
+neither a reference, nor exempt, nor the subject of its theorem (named by `Guarded.suffix`, its
+statement mentioning both the declaration and `Guarded.about`). With `required`, a type missing
+from `env` is a fault, and so is a reference or an exemption that names nothing (stale). -/
+def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (required : Bool) :
+    IO (Array String) := do
+  let ctx : Core.Context := { fileName := "<proofs>", fileMap := default, maxHeartbeats := 0 }
+  let mut out := blankReasons gs
+  for g in gs do
+    let some (.inductInfo ti) := env.find? g.type
+      | if required then out := out.push s!"{g.type}: not found, so its operations are not checked"
+        continue
+    for c in ti.ctors do
+      unless isPrivateName c do
+        out := out.push s!"{g.type}: its constructor {c} is public, so code outside its module \
+          can make a value that no operation made"
+    let mut refsSeen : Array Name := #[]
+    let mut exemptSeen : Array Name := #[]
+    let makers := makersOf env own g.type
+    let ops := makers.foldl (init := ({} : NameSet)) fun acc n =>
+      let user := privateToUserName n
+      if g.refs.contains user || g.exempt.any (·.1 == user) then acc else acc.insert n
+    out := out ++ (← refFaults env own g ops required)
+    for n in makers do
+      let user := privateToUserName n
+      if g.refs.contains user then
+        refsSeen := refsSeen.push user
+        unless isPrivateName n do
+          out := out.push s!"{user}: a reference to a {g.type} that is not private, so code \
+            outside its module can write it past the operations"
+        continue
+      if g.exempt.any (·.1 == user) then
+        exemptSeen := exemptSeen.push user
+        continue
+      let thm := g.thms.str ((user.componentsRev.headD .anonymous).toString ++ g.suffix)
+      match env.find? thm with
+      | some (.thmInfo t) =>
+        let used := t.type.getUsedConstants
+        if !(used.contains n && used.contains g.about) then
+          out := out.push s!"{thm}: its statement does not mention both {user} and {g.about}"
+        else
+          let (why?, _) ← ((templateFault? g n t.type).run' {} {}).toIO ctx { env }
+          if let some why := why? then
+            out := out.push s!"{thm}: its statement is not of the form of the theorems of \
+              {g.type}: {why}"
+      | _ =>
+        out := out.push s!"{user}: makes a {g.type} and has no theorem {thm} (nor a reason in \
+          ProofsCheck.guarded)"
+    if required then
+      for r in g.refs do
+        unless refsSeen.contains r do
+          out := out.push s!"{r}: listed as a reference to a {g.type}, but no declaration of \
+            that name holds one (stale)"
+      for (e, _) in g.exempt do
+        unless exemptSeen.contains e do
+          out := out.push s!"{e}: exempt from a theorem, but no declaration of that name makes \
+            a {g.type} (stale)"
+  return out
+
 /-! ## Writing the chapter and the index -/
 
 /-- The repository path of a module of the package: `proofs/IdeilProofs/Core/Undo.lean`. -/
@@ -501,6 +1022,20 @@ each run:
 * The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,
   `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add
   declarations. It also fails on a theorem without a docstring.
+* Some types change only through their operations. The stage fails when an operation of the state
+  of the texture caches of the GUI (`IdeilGui.CacheState.State`) has no theorem. The theorem of an
+  operation `op` is `IdeilProofs.Gui.Caches.op_view`. Its statement must be about each state `s`
+  and each value of the other arguments. It must say that the view after `op` is the view of `s`,
+  or that it is the view of `s` or has a larger generation. The stage also fails when the
+  constructor of the state is not private, or the reference that holds the caches
+  (`IdeilGui.Caches.state`) is not private.
+* The stage also examines each use of that reference. Each definition that uses it must be on a
+  list, with its reason. A definition can read the reference. It can write the reference only
+  with a function that makes the new state from the state that it gets, with the operations. The
+  stage fails on a write of a constant state, of the starting state or of an older state, and on
+  a reference that is given to a different function. It also fails when a public definition that
+  uses the reference takes a state, and when a definition other than the initializer of the
+  reference uses the starting state.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
@@ -599,35 +1134,132 @@ opaque enableInits : IO Unit
 def ownRoots : Array Name := #[`Ideil, `IdeilGui]
 
 /-- Imports `mods` and checks them against `allowed`, their sources read from below `root`, with
-`own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test). -/
+`own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test),
+and the operations of the types `cover` that the imports hold (`coverFaults`, a missing type
+skipped). -/
 def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
-    (own : Array Name := ownRoots) : IO Report := do
+    (own : Array Name := ownRoots) (cover : Array Guarded := #[]) : IO Report := do
   enableInits  -- each import switches initializers off again when it ends
   let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := true)
-  check env allowed mods root own
+  let r ← check env allowed mods root own
+  return { r with faults := r.faults ++ (← coverFaults env own cover false) }
+
+/-- The faults of the types `guarded` in the environment of the shipped GUI's root
+(`productGuiRoot`) with the modules `mods` of theorems: every declaration a shipped GUI can run
+that makes a value of such a type has its theorem (`coverFaults`, each type required). Every
+module the root imports is walked, whatever its root (`Ideil`, `IdeilGui` or another library of
+the build), except the theorems' own (`IdeilProofs`). The import runs no initializer. -/
+def coverProduct (mods : Array Name) : IO (Array String) := do
+  let env ← importModules ((#[productGuiRoot] ++ mods).map fun m => { module := m }) {}
+  let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>
+    if m.getRoot == `IdeilProofs || acc.contains m.getRoot then acc else acc.push m.getRoot
+  coverFaults env roots guarded true
 
 /-- Where the planted faults' sources are, from `proofs/` (the library `ProofsPlanted`'s
 `srcDir`). -/
 def plantedRoot : System.FilePath := "../tests/fixtures/proofs"
 
-/-- The planted faults and what the check must say about each (a word its fault lines must
-contain; `none`: it must pass). -/
-def planted : List (Name × Option String) :=
-  [(`ProofsPlanted.Clean, none),
-   (`ProofsPlanted.Generated, none),
-   (`ProofsPlanted.Sorry, some "sorryAx"),
-   (`ProofsPlanted.Axiom, some "ProofsPlanted.Axiom.oracle"),
-   (`ProofsPlanted.NativeDecide, some "native_decide"),
-   (`ProofsPlanted.Undocumented, some "without a docstring"),
-   (`ProofsPlanted.Untitled, some "no module docstring"),
-   (`ProofsPlanted.SkipKernel, some "debug.skipKernelTC"),
-   (`ProofsPlanted.BvDecide, some "bv_decide"),
-   (`ProofsPlanted.NativeExample, some "native_decide"),
-   (`ProofsPlanted.QuietSorry, some "warn.sorry"),
-   (`ProofsPlanted.EqName, some "eq_two: a theorem without a docstring"),
-   (`ProofsPlanted.PropInstance, none),
-   (`ProofsPlanted.Replaced, some "ProofsPlanted.Replaced.nice, which compiled code replaces"),
-   (`ProofsPlanted.CtorIdx, none)]
+/-- The planted faults and what the check must say about each: words that its fault lines must
+contain, each in one of them (none: it must pass). -/
+def planted : List (Name × List String) :=
+  [(`ProofsPlanted.Clean, []),
+   (`ProofsPlanted.Generated, []),
+   (`ProofsPlanted.Sorry, ["sorryAx"]),
+   (`ProofsPlanted.Axiom, ["ProofsPlanted.Axiom.oracle"]),
+   (`ProofsPlanted.NativeDecide, ["native_decide"]),
+   (`ProofsPlanted.Undocumented, ["without a docstring"]),
+   (`ProofsPlanted.Untitled, ["no module docstring"]),
+   (`ProofsPlanted.SkipKernel, ["debug.skipKernelTC"]),
+   (`ProofsPlanted.BvDecide, ["bv_decide"]),
+   (`ProofsPlanted.NativeExample, ["native_decide"]),
+   (`ProofsPlanted.QuietSorry, ["warn.sorry"]),
+   (`ProofsPlanted.EqName, ["eq_two: a theorem without a docstring"]),
+   (`ProofsPlanted.PropInstance, []),
+   (`ProofsPlanted.Replaced, ["ProofsPlanted.Replaced.nice, which compiled code replaces"]),
+   (`ProofsPlanted.CtorIdx, []),
+   (`ProofsPlanted.OpWithoutTheorem,
+     ["IdeilGui.CacheState.State.forget: makes a IdeilGui.CacheState.State and has no theorem"]),
+   (`ProofsPlanted.OpThroughAlias,
+     ["IdeilGui.CacheState.State.forgetAll: makes a IdeilGui.CacheState.State and has no"]),
+   (`ProofsPlanted.TheoremOffTopic, ["its statement does not mention both"]),
+   (`ProofsPlanted.TheoremTautology,
+     ["forgetT_view: its statement is not of the form", "the right side of its `=` is the view \
+       of `s.forgetT`"]),
+   (`ProofsPlanted.TheoremAboutConstant,
+     ["forgetK_view: its statement is not of the form", "the right side of its `=` is the view \
+       of `∅`"]),
+   (`ProofsPlanted.TheoremNarrowed,
+     ["forgetF_view: its statement is not of the form", "is applied to `true`, which is not a \
+       binder", "forgetH_view: its statement is not of the form", "is not an argument of"]),
+   (`ProofsPlanted.TheoremShapes,
+     ["forgetP_view: its statement is not of the form", "holds 2 values of",
+      "forgetD_view: its statement is not of the form", "is applied to one binder twice"]),
+   (`ProofsPlanted.PublicCtor, ["its constructor ProofsPlanted.PublicCtor.Box.mk is public"]),
+   (`ProofsPlanted.Cell, []),
+   (`ProofsPlanted.RefSet,
+     ["RefSet.reset: writes or passes ProofsPlanted.RefSet.cell with ST.Ref.set",
+      "RefSet.swapIn: writes or passes ProofsPlanted.RefSet.cell with ST.Ref.swap",
+      "RefSet.reset: names the starting value ProofsPlanted.Cell.instEmptyCollectionCell"]),
+   (`ProofsPlanted.RefRollback,
+     ["RefRollback.rollback: writes ProofsPlanted.RefRollback.cell with `fun x => old`",
+      "RefRollback.rollbackBumped: writes ProofsPlanted.RefRollback.cell with"]),
+   (`ProofsPlanted.RefDefault,
+     ["RefDefault.resetDefault: writes ProofsPlanted.RefDefault.cell with",
+      "RefDefault.resetEmpty: writes ProofsPlanted.RefDefault.cell with",
+      "RefDefault.resetDefault: names the starting value ProofsPlanted.Cell.instInhabitedCell"]),
+   (`ProofsPlanted.RefSetRaw,
+     ["RefSetRaw.setRaw: is public, takes a ProofsPlanted.Cell.Cell",
+      "RefSetRaw.sendFrame: names the starting value"]),
+   (`ProofsPlanted.RefUnlisted,
+     ["RefUnlisted.bumpTwice: names the reference ProofsPlanted.RefUnlisted.cell and is not \
+       listed"]),
+   (`ProofsPlanted.RefPassed,
+     ["RefPassed.leak: writes or passes ProofsPlanted.RefPassed.cell with \
+       ProofsPlanted.RefPassed.put"]),
+   (`ProofsPlanted.RefBranches,
+     ["RefBranches.foldOld: writes ProofsPlanted.RefBranches.cell with",
+      "RefBranches.elseOld: writes ProofsPlanted.RefBranches.cell with",
+      "RefBranches.matchOld: writes ProofsPlanted.RefBranches.cell with"]),
+   (`ProofsPlanted.RefStartValue,
+     ["RefStartValue.hitFresh: names the starting value \
+       ProofsPlanted.Cell.instEmptyCollectionCell"])]
+
+/-- The planted modules of the reference check (`ProofsPlanted.Cell` and those importing it),
+each holding a reference `cell` of its own. -/
+def plantedCellMods : Array Name :=
+  #[`Cell, `RefSet, `RefRollback, `RefDefault, `RefSetRaw, `RefUnlisted, `RefPassed,
+    `RefStartValue, `RefBranches]
+
+/-- The planted types the self-test adds to `guarded`: one whose constructor is public, and
+`ProofsPlanted.Cell.Cell`, whose references the planted modules write. Every planted user of a
+reference is listed, but for the one that `RefUnlisted` plants: the other plants are refused for
+what they do, not for being absent from the list. -/
+def plantedGuarded : Array Guarded :=
+  let cell (n : Name) : Name := `ProofsPlanted.Cell ++ n
+  #[{ type := `ProofsPlanted.PublicCtor.Box, thms := `ProofsPlanted.PublicCtor, suffix := "_box",
+      about := `ProofsPlanted.PublicCtor.Box.n, gen := `ProofsPlanted.PublicCtor.Box.n },
+    { type := cell `Cell, thms := `ProofsPlanted.Cell, suffix := "_cell",
+      about := cell `Cell.view, gen := cell `Tick.gen,
+      refs := plantedCellMods.map fun m => `ProofsPlanted ++ m ++ `cell,
+      users := #[(cell `peek, "reads"), (cell `bumpNow, "bump"), (cell `hitAll, "a fold of hit"),
+        (cell `hitPairs, "a fold of hit through a pattern"), (cell `takeNow, "take"),
+        (cell `takeMatched, "take, matched, then bump"), (cell `bumpIf, "bump or nothing"),
+        (`ProofsPlanted.RefSet.reset, "planted"), (`ProofsPlanted.RefSet.swapIn, "planted"),
+        (`ProofsPlanted.RefRollback.rollback, "planted"),
+        (`ProofsPlanted.RefRollback.rollbackBumped, "planted"),
+        (`ProofsPlanted.RefDefault.resetDefault, "planted"),
+        (`ProofsPlanted.RefDefault.resetEmpty, "planted"),
+        (`ProofsPlanted.RefSetRaw.setRaw, "planted"), (`ProofsPlanted.RefPassed.leak, "planted"),
+        (`ProofsPlanted.RefStartValue.hitFresh, "planted"),
+        (`ProofsPlanted.RefBranches.foldOld, "planted"),
+        (`ProofsPlanted.RefBranches.elseOld, "planted"),
+        (`ProofsPlanted.RefBranches.matchOld, "planted")],
+      starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
+        cell `instEmptyCollectionCell],
+      exempt := #[(cell `instInhabitedCell, "a starting value"),
+        (cell `instInhabitedCell.default, "the value of that instance"),
+        (cell `instEmptyCollectionCell, "the empty cell"),
+        (cell `Cell._sizeOf_inst, "a size, not a cell")] }]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
 order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
@@ -651,16 +1283,16 @@ def scanCases : List (Bool × String × List Nat) :=
      "@[simp] private theorem u : True := trivial", [5])]
 
 /-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
-`plantedListed` names, the scan reports the lines `scanCases` gives, and `sorryAx` is refused even
-when it is on the allow-list. -/
+`plantedListed` names, the scan reports the lines `scanCases` gives, an exemption without a reason
+is refused, and `sorryAx` is refused even when it is on the allow-list. -/
 def selftest : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
     let r ← load #[m] allowedAxioms plantedRoot (ownRoots.push `ProofsPlanted)
+      (guarded ++ plantedGuarded)
     let got := "; ".intercalate r.faults.toList
-    let pass := match want with
-      | none => r.faults.isEmpty && r.mods.all (·.thms.size > 0)
-      | some w => (r.faults.any fun f => (f.splitOn w).length > 1)
+    let pass := if want.isEmpty then r.faults.isEmpty && r.mods.all (·.thms.size > 0)
+      else want.all fun w => r.faults.any fun f => (f.splitOn w).length > 1
     IO.println s!"{if pass then "ok  " else "FAIL"} {m}: {if got.isEmpty then "passes" else got}"
     ok := ok && pass
   for (m, want) in plantedListed do
@@ -676,6 +1308,12 @@ def selftest : IO Bool := do
     let pass := got == want
     IO.println s!"{if pass then "ok  " else "FAIL"} scan reports lines {got} of {repr src}"
     ok := ok && pass
+  let blank := blankReasons #[{ plantedGuarded[0]! with
+    exempt := #[(`ProofsPlanted.x, " ")], users := #[(`ProofsPlanted.y, "")] }]
+  let pass := blank.size == 2 && (blankReasons (guarded ++ plantedGuarded)).isEmpty
+  IO.println s!"{if pass then "ok  " else "FAIL"} an exemption or a listed user without a \
+    reason is refused"
+  ok := ok && pass
   let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
@@ -726,7 +1364,7 @@ def main (args : List String) : IO UInt32 := do
         let file := sourceFile ".." m
         for hit in scanSource productRefusal? (← IO.FS.readFile file) do
           faults := faults.push s!"{file}: {hit}"
-    let r := { r with faults }
+    let r := { r with faults := faults ++ (← coverProduct mods) }
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)

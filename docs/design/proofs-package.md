@@ -105,7 +105,8 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 `scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
 downloaded):
 
-1. **Build** the library and the checker with warnings as errors (`lake build --wfail`).
+1. **Build** the library and the checker with warnings as errors (`lake build --wfail`), then the modules of
+   the shipped GUI (`lake build +IdeilGui.ProductMain`), which step 4 reads.
 2. **Second check**: every constant the package declares (the names come from `ideil-proofs-check
    --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
    `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
@@ -119,7 +120,21 @@ downloaded):
    a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
    and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
-   theorems of all three.
+   theorems of all three; it must also refuse an operation of the caches' state without a theorem
+   (`OpWithoutTheorem`), one typed through an alias (`OpThroughAlias`), a theorem of the right name about
+   something else (`TheoremOffTopic`), theorems of the right name and subject but of the wrong form (one
+   that holds for every operation, `TheoremTautology`; one about the empty state only,
+   `TheoremAboutConstant`; one for a fixed argument and one under a hypothesis, `TheoremNarrowed`; one
+   about one state of a pair of states and one that gives the same state twice, `TheoremShapes`), a
+   guarded type with a public constructor (`PublicCtor`), and an exemption or a listed user of a reference
+   without a reason. For the writes of a reference it uses a guarded type of its own (`Cell`, with its
+   operations, theorems and reference): it must pass `Cell`, whose writers use the operations directly,
+   through a projection, a `match`, an `if` and left folds, and refuse a reference set and swapped
+   (`RefSet`), rolled back to an older state (`RefRollback`), reset to `default` or `{}` (`RefDefault`),
+   written by a public function that takes a state (`RefSetRaw`), written by a declaration that is not
+   listed (`RefUnlisted`), passed to another function (`RefPassed`), a starting value named outside
+   the initializer (`RefStartValue`), and an older state in the step of a fold, the second branch of an
+   `if` and a pattern of a `match` (`RefBranches`).
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -131,6 +146,47 @@ downloaded):
      `example`, which is elaborated and then dropped, so its axioms never reach the built environment. IDEiL's
      own modules are scanned for `theorem` declarations (`productRefusal?`);
    - no theorem reaches a definition with a compiled replacement;
+   - every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The guarded type is the
+     state of the texture caches, `IdeilGui.CacheState.State`, whose operations each keep the view or make a
+     larger generation. The checker imports the shipped GUI's root (`IdeilGui.ProductMain`, no initializer
+     run) with the theorems, and takes every definition or opaque constant of the modules it imports (the
+     theorems' own left out) whose type, after its arguments, mentions the state (`State`, `State × α`,
+     `IO.Ref State`, an instance on it), also through a type alias (`abbrev Op := State → State`). Each must be
+     the subject of the theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose
+     statement mentions it and `State.view`, or be exempt with its reason (the starting values: the
+     `Inhabited` and `EmptyCollection` instances; the derived `SizeOf` instance; a blank reason fails). The
+     constructor of the state must be private, and so must each reference that holds one (`IdeilGui.Caches.state`). Left out
+     are only names a macro made (an `initialize`'s action), private declarations Lean generates (the
+     flat form of the private constructor) and the eliminators Lean generates (`casesOn`, `noConfusion`). An
+     exemption or a reference that names nothing fails as stale;
+   - the statement of each such theorem has one of two forms, read from its type, not its text
+     (`templateFault?`): after its binders, `view X = view s` or `view X = view s ∨ gen (view s) < gen (view
+     X)` with the `<` of `Nat`, where `s` is a binder of the state's type and `X` is the operation applied to
+     binders only, each once, `s` among them, possibly projected out of the pair it gives (`.1`, `.2`), and
+     every binder is an argument of the operation. The operation's result holds one state (`statesIn`): a
+     theorem about one state of a pair of states says nothing of the other, which a write may keep. A
+     statement that holds for every operation (`(op s).view = (op s).view`), one about a constant state, one
+     with a fixed argument (`op s true`), one with a hypothesis, one about one state of a pair of states and
+     one that gives the same state twice are refused, with what did not match. The twelve theorems of
+     `IdeilProofs.Gui.Caches` have these forms as written;
+   - the writes of each guarded reference (`refFaults`). The checker walks the values, not only the types,
+     of every declaration of the walked environment. Each one whose value names the reference (other than
+     the reference and its initializer, found by its `init` attribute) must be listed in
+     `ProofsCheck.cachesUsers` with what it does, so a new writer fails until it is listed; a listed name
+     that names nothing fails as stale. In each, the reference may only be the reference argument of
+     `ST.Ref.get`, `ST.Ref.modify` or `ST.Ref.modifyGet`: `set`, `swap`, the reference passed to another
+     function or bound to a name are refused. The function given to `modify` (or the state part of the pair
+     that `modifyGet`'s function gives) must make its result from the state it gets by the operations
+     (`notMadeFrom?`): the state itself, an operation applied to states made so, a projection of an
+     operation's pair, a `match` whose patterns take apart only states or operation results made so, an
+     `if` whose branches are, a `let`, and a left fold (`Array.foldl`, `List.foldl`) whose start is made so
+     and whose step makes its result from its accumulator (`touchDrawn`). A lambda that ignores its
+     argument, a starting value, an older state kept in a variable, or any other function in between is
+     refused. A public declaration that names the reference may not take a state as an argument, and the
+     starting values (`instInhabitedState`, its `default`, `instEmptyCollectionState`, so `default` and
+     `{}`) are named by no definition of the walked roots but the reference's initializer. The matchers'
+     records are read from the entries their modules export, since the walk imports without running any
+     initializer;
    - every theorem written in the source has a docstring and every module a module docstring opening with a
      `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
      with declaration ranges of its own, which the elaborator records only for a declaration written in the
@@ -188,6 +244,12 @@ root's toolchain and the git packages they share with the root's manifest to be 
   kernel does not finish. **`bv_decide`** is refused by the package's rule (below). Rejected for proofs by hand:
   the word as a number with disjoint bit fields, masks as `%`, shifts as `/`, one-bit masks through
   `Nat.testBit`, and `omega`.
+- **Operations kept on a hand-made list**, in the module docstring of `IdeilProofs.Gui.Caches` or a table
+  of the checker. A new operation that nobody adds to the list passes. Rejected for the walk over the built
+  environment of the shipped GUI. **A `run_cmd` in the proofs module** that does the same walk is refused
+  by the source scan (no metaprogram runs in a proofs file), and **the reach gate**
+  (`LeanTests/Reach/Theorems.lean`) has the product's environment but not the theorems' statements, only the
+  names in `manual/proved-subjects.tsv`; the checker has both and a self-test with planted modules.
 - **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
   standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
   widening the allow-list is.
@@ -196,7 +258,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
-  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the second check)
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `OpWithoutTheorem.lean`,
+  `OpThroughAlias.lean`, `TheoremOffTopic.lean`, `PublicCtor.lean`, and `SkipKernel.lean` for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
@@ -234,3 +297,22 @@ root's toolchain and the git packages they share with the root's manifest to be 
    (`layout_layout_proportional`), and sash drags and the rule that a window resize changes only the High view
    are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.
+7. **`private` is the boundary of the guarded types, and the walk reads elaborated values.** The build checks
+   that the constructor of the caches' state and the reference are private, that every declaration of the
+   shipped GUI that makes a state has its theorem in one of the two forms, and that every use of the reference
+   is listed and is a read or a write by the operations. What remains by reading:
+   - a metaprogram that names a private declaration, and `unsafe` code (`unsafeCast` of a state, a pointer
+     write), can still reach the constructor or the reference; no product module does either, and the check
+     does not look for them;
+   - a composition is checked only as far as its head constants: an operation counts because its head is a
+     guarded maker whose theorem passed, and the check trusts that theorem for every argument; a write through
+     a function the check does not know (a fold other than `Array.foldl` and `List.foldl`, a helper of the
+     module) is refused rather than followed, so such a writer needs the check extended, not a reading;
+   - the check reads the kernel values of the declarations, the code that `#print` shows; the compiled code is
+     trusted to run what they say (limit 1), and a declaration whose compiled code is replaced
+     (`implemented_by`, `extern`) would be read by its logical value;
+   - a theorem's form is checked, not whether the operation is the right one to guard: a new kind of change of
+     the caches that is not a `State` operation (a second reference, a native cache outside the state) is
+     found only if its type mentions the state;
+   - the reasons of the listed users are read in review; the check holds what each one does, not that its
+     reason is true.

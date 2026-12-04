@@ -14,8 +14,14 @@ keeps the bytes of the chrome and of the image tabs under the generation of the 
 lowered from (`IdeilGui.Lower.Store.frame`).
 
 The constructor of `IdeilGui.CacheState.State` is private. Outside its module, a state is the empty
-one or the result of its operations, so the operations below are all the changes of the caches. For
-each of them, the view after it is the view before it, or its generation is larger. Thus a change
+one or the result of its operations, so the operations below are all the changes of the caches. The
+reference that holds the caches of the window (`IdeilGui.Caches.state`) is also private. The proofs
+check refuses each declaration of the shipped GUI that makes a state and has no theorem here with
+the name of the declaration and `_view` (`ProofsCheck.guarded`). It also refuses such a theorem
+when its statement is not about each state and each value of the other arguments, in one of the two
+forms below. In `IdeilGui.Caches`, it refuses each write of the reference that does not make the
+new state from the state before it with the operations. For
+each operation, the view after it is the view before it, or its generation is larger. Thus a change
 of the view always makes a larger generation, and a store of the frame that is valid for the view
 before the change is valid for the view after it (`valid_of_change`). With
 `IdeilProofs.Gui.Lower.frame_bytes`, the bytes that the frame sends after a change of the caches are

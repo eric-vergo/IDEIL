@@ -1303,7 +1303,8 @@ file := "Build-bundle-and-gate-scripts"
 
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
   the own tests of the change with the units that pin recorded values. It runs each fast static and
-  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them.
+  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them, or a
+  module that names the state of the texture caches.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1587,8 +1588,9 @@ file := "Build-bundle-and-gate-scripts"
   checked.
 
   The gate checks the axioms of each declaration against the allow-list. It examines the sources
-  for banned tactics and options, and the docstring of each theorem. It compares the generated
-  chapter and index with the committed ones.
+  for banned tactics and options, and the docstring of each theorem. It builds the modules of the
+  shipped GUI, and checks that each operation of the state of the texture caches has its theorem.
+  It compares the generated chapter and index with the committed ones.
 
   Why not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files.
   The Lean program `proofs/ProofsCheck.lean` does the checks.
