@@ -9,8 +9,8 @@
  * the key's: its word acts, nothing is refused. Marked text, the text an input method composes, is drawn by Lean
  * (IdeilGui.Compose, Ideil.UI.Composition): each change of it goes to the queue as one message, the header (bit 31,
  * the count of code points, in bits 16-28 the code points before the caret that it takes the place of), the code
- * points, then the selected part's first code point and its count of code points; the empty text ends the
- * composition. Text that marked text takes the place of is erased only at the commit, so a composition that ends
+ * points, then the selected part's first code point and its count of code points; the empty text, over a
+ * range or not, ends the composition with the plain end (0x80000000, 0, 0) and erases nothing. Text that marked text takes the place of is erased only at the commit, so a composition that ends
  * without one leaves it. Lean gets at most CAP code points of it. A key goes to the input method after its key word;
  * the input method took the key when no command came back and, without marked text before the key, the key has
  * characters, no modifier but Shift, and no text came without a replacement range (press-and-hold's accent menu:
@@ -30,10 +30,10 @@ enum { CAP = 4096 };  /* the most code points of a composition that Lean shows *
 static NSString *g_marked; static NSRange g_sel;  /* the marked text (nil: none), its selected UTF-16 units */
 static int g_back, g_plain, g_ending, g_key;  /* for the key: a command came back, text without a range; ending; in a key */
 NSString *ideil_native_marked(NSRange *sel) { if (sel) *sel = g_sel; return g_marked; }  /* nil: none */
-/* The marked text is now t (nil or empty: none), with the UTF-16 range sel of it selected, in the place of
- * the k code points before the caret; Lean gets it. */
+/* The marked text is now t (nil or empty: none, the plain end, which takes the place of nothing), with the
+ * UTF-16 range sel of it selected, in the place of the k code points before the caret; Lean gets it. */
 static void mark(NSString *t, NSRange sel, unsigned k) {
-  if (!t.length) ideil_native_uncut();
+  if (!t.length) { ideil_native_uncut(); k = 0; }
   if (!t.length && !g_marked) return;
   g_marked = t.length ? [t copy] : nil; t = g_marked ?: @"";
   NSUInteger a = sel.location == NSNotFound ? t.length : MIN(sel.location, t.length);
