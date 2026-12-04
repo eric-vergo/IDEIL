@@ -13,28 +13,30 @@ frame reads only the view of the caches (`IdeilGui.CacheState.View`), and the st
 keeps the bytes of the chrome and of the image tabs under the generation of the view that they were
 lowered from (`IdeilGui.Lower.Store.frame`).
 
-The constructor of `IdeilGui.CacheState.State` is private. Outside its module, a state is the empty
-one or the result of its operations, so the operations below are all the changes of the caches. The
-reference that holds the caches of the window (`IdeilGui.Caches.state`) is also private. The proofs
-check refuses each declaration of the shipped GUI that makes a state and has no theorem here with
-the name of the declaration and `_view` (`ProofsCheck.guarded`). It also refuses such a theorem
-when its statement is not about each state and each value of the other arguments, in one of the two
-forms below. In `IdeilGui.Caches`, it refuses each write of the reference that does not make the
-new state from the state before it with the operations. For
-each operation, the view after it is the view before it, or its generation is larger. Thus a change
-of the view always makes a larger generation, and a store of the frame that is valid for the view
-before the change is valid for the view after it (`valid_of_change`). With
-`IdeilProofs.Gui.Lower.frame_bytes`, the bytes that the frame sends after a change of the caches are
-the bytes of its parts lowered from the new view.
+Every change of the caches is a value of the closed types `IdeilGui.CacheState.Op` and
+`IdeilGui.CacheState.OpGet`, carried out by `IdeilGui.CacheState.run` and
+`IdeilGui.CacheState.runGet`. The fields of their constructors are plain data, with no state and
+no function. The reference that holds the caches of the window (`IdeilGui.Caches.state`) starts as
+the empty state, and it is written only with `ST.Ref.modify` and `run op`, or with
+`ST.Ref.modifyGet` and `runGet op`. The proofs check holds the product to these rules and to the
+exact statements of `run_view` and `runGet_view` (`ProofsCheck.guarded`). For every operation and
+every state, the view after `run` or `runGet` is the view before it, or its generation is larger.
+Thus a change of the view always makes a larger generation, and a store of the frame that is valid
+for the view before the change is valid for the view after it (`valid_of_run`, `valid_of_runGet`).
+With `IdeilProofs.Gui.Lower.frame_bytes`, the bytes that the frame sends after a change of the
+caches are the bytes of its parts lowered from the new view.
 
 ## Main statements
 
+* `IdeilProofs.Gui.Caches.run_view`, `runGet_view`: every operation leaves the view as it is or
+  makes its generation larger.
 * `IdeilProofs.Gui.Caches.glyphs_view`, `clearAtlas_view`, `freeDropped_view`, `picturePut_view`,
-  `maskPut_view`, `metricsPut_view`, `setMono_view`, `setIcons_view`: an operation that can change
-  the view leaves it as it is or makes its generation larger.
-* `IdeilProofs.Gui.Caches.touch_view`, `maskNoBytes_view`, `maskHas_view`, `pictureHas_view`: the
-  other operations leave the view as it is.
-* `IdeilProofs.Gui.Caches.valid_of_change`: such a change keeps a store of the frame valid.
+  `maskPut_view`, `metricsPut_view`, `setMono_view`, `setIcons_view`: the lemmas of the operations
+  that can change the view.
+* `IdeilProofs.Gui.Caches.touch_view`, `touchAll_view`, `maskNoBytes_view`, `maskHas_view`,
+  `pictureHas_view`: the other operations leave the view as it is.
+* `IdeilProofs.Gui.Caches.valid_of_change`, `valid_of_run`, `valid_of_runGet`: such a change keeps
+  a store of the frame valid.
 -/
 
 namespace IdeilProofs.Gui.Caches
@@ -152,19 +154,36 @@ theorem pictureHas_view (s : State) (key : String) : (s.pictureHas key).2.view =
 /-- For every state `s` and uses `uses`, `(s.touchAll uses).view = s.view`. -/
 theorem touchAll_view (s : State) (uses : Array (Bool × String)) :
     (s.touchAll uses).view = s.view := by
-  sorry
+  unfold State.touchAll
+  rw [← Array.foldl_toList]
+  induction uses.toList generalizing s with
+  | nil => rfl
+  | cons u us ih => exact (ih _).trans (touch_view s u.1 u.2)
 
 /-- For every operation `op` and state `s`, `(run op s).view = s.view` or
 `s.view.gen < (run op s).view.gen`. -/
 theorem run_view (op : Op) (s : State) :
     (run op s).view = s.view ∨ s.view.gen < (run op s).view.gen := by
-  sorry
+  cases op with
+  | metricsPut ks out => exact metricsPut_view s ks out
+  | setMono mono => exact setMono_view s mono
+  | setIcons ok => exact setIcons_view s ok
+  | maskNoBytes key => exact Or.inl (maskNoBytes_view s key)
+  | touch picture key => exact Or.inl (touch_view s picture key)
+  | touchAll uses => exact Or.inl (touchAll_view s uses)
 
 /-- For every type `α`, operation `op : OpGet α` and state `s`, `(runGet op s).2.view = s.view`
 or `s.view.gen < (runGet op s).2.view.gen`. -/
 theorem runGet_view {α : Type} (op : OpGet α) (s : State) :
     (runGet op s).2.view = s.view ∨ s.view.gen < (runGet op s).2.view.gen := by
-  sorry
+  cases op with
+  | glyphs rs out => exact glyphs_view s rs out
+  | clearAtlas => exact clearAtlas_view s
+  | freeDropped cmds => exact freeDropped_view s cmds
+  | picturePut key img filter => exact picturePut_view s key img filter
+  | maskPut key px w h => exact maskPut_view s key px w h
+  | maskHas key => exact Or.inl (maskHas_view s key)
+  | pictureHas key => exact Or.inl (pictureHas_view s key)
 
 /-- For every store of the frame `st` and views `v`, `w` with `Valid st v`, if `w = v` or
 `v.gen < w.gen` then `Valid st w`. -/
@@ -192,5 +211,18 @@ example : Lower.Valid ((({} : Lower.Store).push (.rule 0 0 100 100 0)).frame {} 
     (({} : State).setIcons true).view :=
   valid_of_change _ _ _ (Lower.frame_valid _ _ _ (Lower.push_valid _ _ _ (Lower.valid_empty _)))
     (setIcons_view _ _)
+
+/-- The hypothesis of `valid_of_run` can be met: a store after one frame for the empty caches'
+view stays valid when `run` marks the Codicons font loaded. -/
+example : Lower.Valid ((({} : Lower.Store).push (.rule 0 0 100 100 0)).frame {} ({} : State).view).2
+    (run (.setIcons true) {}).view :=
+  valid_of_run _ _ _ (Lower.frame_valid _ _ _ (Lower.push_valid _ _ _ (Lower.valid_empty _)))
+
+-- Both sides of `run_view` and `runGet_view` occur: an operation that makes a larger
+-- generation, and operations that leave the view as it is.
+#guard (run (.setIcons true) {}).view.gen == ({} : State).view.gen + 1
+#guard (run (.touchAll #[(false, "k"), (true, "p")]) {}).view.gen == ({} : State).view.gen
+#guard (runGet .clearAtlas {}).2.view.gen == ({} : State).view.gen + 1
+#guard (runGet (.maskHas "k") {}).2.view.gen == ({} : State).view.gen
 
 end IdeilProofs.Gui.Caches
