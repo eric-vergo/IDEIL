@@ -468,10 +468,6 @@ def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
     return some (m.modified.sec.toNat * 1000000000 + m.modified.nsec.toNat, m.byteSize.toNat)
   catch _ => return none
 
-/-- The modules whose `.olean` files are the toolchain's own (never rebuilt by a project): not
-tracked by `inputs`. -/
-def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
-
 /-- The `.olean` files that the messages of a header name when its imports did not load
 ("object file 'F' of module M does not exist"), as (module, file). -/
 def missingObjects (msgs : List String) : Array (String × System.FilePath) := Id.run do
@@ -486,7 +482,8 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
   return out
 
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
-(`sysLib`):
+(`sysLib`). A file is the toolchain's by the folder it is in, never by the name of its module: a
+project may name its own modules under `Lean` or `Std`.
 
 * for each module that the header names, its `.olean` as the search path finds it now. It has its
   time and size when it exists, or else it is an absent file;
@@ -505,7 +502,6 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
     { module := m, path, mtimeNs := 0, size := 0, absent := true }
   let named := (Lean.Elab.HeaderSyntax.imports ⟨d.snap.stx⟩ (includeInit := false)).map (·.module)
   for m in named do
-    if toolchainRoots.contains m.getRoot then continue
     match ← sp.findWithExt "olean" m with
     | some path =>
       if path.toString.startsWith sysLib then continue
@@ -523,13 +519,25 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
       files := files.push (absent m path)
   return { importAt, files, tainted? }
 
+/-- Why the inputs of a check are not all listed when its header was not read. -/
+def headerNotReadWhy : String := "its engine did not read the file's header"
+
+/-- Why the inputs of a check are not all listed when the search path does not lead to the build
+product of module `m`, which the import read. -/
+def notFoundWhy (m : Name) : String := s!"no build product of {m} on the search path"
+
 /-- The build products that the finished header of `d` imported, outside the library of the
 toolchain. For each module, this is its `.olean` as the search path finds it now, with its
-modification time and size. A file modified at or after `importAt` (the start of the import) taints
-the list, because it is possible that the import read either version. A header whose imports did
-not load lists what it looked for (`listLookedFor`). -/
+modification time and size. A file is the toolchain's by the folder that it is in (the
+`lib/lean` of the sysroot), never by the name of its module: a project may name its own modules
+under `Lean`, `Std` or the name of a package that it depends on. A file modified at or after
+`importAt` (the start of the import) taints the list, because it is possible that the import read
+either version. A header whose imports did not load lists what it looked for (`listLookedFor`).
+
+The list says why it is not complete (`InputsBase.gap?`) when the header was not read, or when the
+search path does not lead to the build product of a module that the import read. -/
 def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
-  let some parsed := d.snap.result? | return { importAt }
+  let some parsed := d.snap.result? | return { importAt, gap? := some headerNotReadWhy }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
   let processed := parsed.processedSnap.get
   let some hps := processed.result? | do
@@ -537,22 +545,27 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
     listLookedFor d msgs sysLib importAt
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
+  let mut gap? : Option String := none
   for m in hps.cmdState.env.header.moduleNames do
-    if toolchainRoots.contains m.getRoot then continue
-    let some path ← (try some <$> Lean.findOLean m catch _ => pure none) | continue
+    let path? ← try some <$> Lean.findOLean m catch _ => pure none
+    let some path := path? | do
+      if gap?.isNone then gap? := some (notFoundWhy m)
+      continue
     if path.toString.startsWith sysLib then continue
     match ← fileStamp path with
     | some (mtimeNs, size) =>
       if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
       files := files.push { module := toString m, path, mtimeNs, size }
     | none => if tainted?.isNone then tainted? := some (toString m)
-  return { importAt, files, tainted? }
+  return { importAt, files, tainted?, gap? }
 
 /-- `Engine.inputs`: the `.olean` files that the current, finished check imported are still the
 files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`).
 Each later call is one `stat` for each listed file. A file that the import looked for and did not
 find is listed as absent, and its arrival is a change. (This occurs for a header whose imports did
-not load.) The result is `untracked` during the elaboration, or without a document. -/
+not load.) A change of a listed file is `changed`. Else a list that is not complete is `incomplete`
+with the reason (`InputsBase.gap?`), never `unchanged`. The result is `untracked` during the
+elaboration, or without a document. -/
 def inputs (st : State) : IO InputsState := do
   let some d ← st.doc.get | return .untracked
   let r ← st.report.get
@@ -569,6 +582,7 @@ def inputs (st : State) : IO InputsState := do
     if f.absent then
       if now.isSome then return .changed f.module
     else if now != some (f.mtimeNs, f.size) then return .changed f.module
+  if let some why := base.gap? then return .incomplete why
   return .unchanged (base.files.filter (!·.absent)).size
 
 /-- Cancels all elaboration of `d` that is not finished (in the background: `cancelRec` walks the

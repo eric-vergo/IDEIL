@@ -441,7 +441,8 @@ tells which item it is. The slot comes from what the engine reports as data (`St
 
 * the engine item of a restricted folder: prominent (the Restricted Mode item of VS Code);
 * the engine item of a stopped engine: error;
-* the engine item of an engine that finished without the settings of the project: warning;
+* the engine item of an engine that finished without the settings of the project, or with inputs
+  that IDEiL cannot all watch: warning;
 * a re-check that rejected: error;
 * a re-check that declined, gave no answer or ended without a verdict: warning. -/
 def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
@@ -450,7 +451,7 @@ def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
     match s.engineRun with
     | .restricted => some .statusItemProminent
     | .stopped => some .statusItemError
-    | .noProject _ => some .statusItemWarning
+    | .noProject _ | .uncovered _ => some .statusItemWarning
     | _ => none
   else if t.startsWith "check:" then
     match s.checkRun with

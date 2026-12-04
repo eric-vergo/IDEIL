@@ -574,15 +574,16 @@ def fileStamp (p : System.FilePath) : IO FileStamp := do
 
 /-- `settingsScan` examines at most this many package folders for the settings of a workspace. These
 are the folder of the workspace itself, and the first 63 that its manifest and lakefiles put on
-local disk. IDEiL tells a project with more apart by those alone. -/
+local disk. A scan that finds more says that it is not complete (`SettingsScan.gap?`). -/
 def settingsPackageCap : Nat := 64
 
-/-- `settingsScan` reads at most this many bytes of one settings file. IDEiL tells a larger file
-apart by its modification time and size alone. -/
+/-- `settingsScan` reads at most this many bytes of one settings file. A larger file is told apart
+by its modification time and size alone, and the scan says that it is not complete. -/
 def settingsTextCap : Nat := 1024 * 1024
 
 /-- `settingsScan` reads at most this many bytes of settings files for one workspace in one scan.
-IDEiL tells the files after that apart by their modification time and size alone. -/
+The files after that are told apart by their modification time and size alone, and the scan says
+that it is not complete. -/
 def settingsBytesCap : Nat := 8 * 1024 * 1024
 
 /-- One file of a workspace's settings as `settingsScan` found it. -/
@@ -618,27 +619,54 @@ the folder of each package that Lake has on local disk for it. These packages ar
 
 IDEiL examines each file one time: its stamp, and a hash of its text. The scan is bounded:
 `settingsPackageCap` folders, `settingsTextCap` bytes of a file, and `settingsBytesCap` bytes in
-total. Each file is read with the bounded control-file reader (`Ideil.Rt.IO.readControlText`:
-never a FIFO or a link). Lake does not run, and nothing is downloaded. A package that is not on
-disk has four missing files. -/
+total. Each file is read with the bounded control-file reader (`Ideil.Rt.IO.readControl`: never a
+FIFO or a link). Lake does not run, and nothing is downloaded. A package that is not on disk has
+four missing files.
+
+The result says if the scan is complete (`SettingsScan.gap?`). It is not complete when it left a
+folder out (past the cap of folders), or did not read the text of a file that exists (over the cap
+of one file, past the cap of all the bytes, a link or another kind of file that the reader refuses).
+The reason names the first such case. A file whose text was not read is told apart by its time and
+size alone, and the folders left out are not looked at, so a change there can go unseen. -/
 def settingsScan (root : System.FilePath) : IO SettingsScan := do
   let norm (p : System.FilePath) : String := (Ideil.Core.Path.normPathRooted p).toString
+  -- a file as a reason names it: by its path under the workspace's folder, else in full
+  let named (p : System.FilePath) : String :=
+    let r := norm root ++ "/"
+    let q := norm p
+    if q.startsWith r then (q.drop r.length).toString else q
   let mut dirs : Array System.FilePath := #[root]
   let mut seen : Array String := #[norm root]
   let mut out : Array SettingsFile := #[]
   let mut budget := settingsBytesCap
+  let mut gap? : Option String := none
   for i in [0:settingsPackageCap] do
     let some d := dirs[i]? | break
     let mut found : Array System.FilePath := #[]
     for p in watchedFiles d do
       let stamp ← fileStamp p
-      let size := match stamp with
-        | some (_, _, n) => n
-        | none => 0
-      let read := stamp.isSome && size ≤ settingsTextCap && size ≤ budget
-      let text ← if read then Ideil.Rt.IO.readControlText p settingsTextCap else pure ""
-      if read then budget := budget - size
-      out := out.push { path := p, stamp, text := if read then hash text else 0 }
+      let some (_, _, size) := stamp | do
+        out := out.push { path := p, stamp, text := 0 }
+        continue
+      -- what is not read is told apart by its time and size alone: the scan is then not complete
+      let text? ← if size > settingsTextCap then do
+          if gap?.isNone then
+            gap? := some s!"{named p} is over {Ideil.Rt.IO.mibText settingsTextCap}, not read"
+          pure none
+        else if size > budget then do
+          if gap?.isNone then
+            gap? := some s!"settings files over {Ideil.Rt.IO.mibText settingsBytesCap} in all, \
+              not read"
+          pure none
+        else match ← Ideil.Rt.IO.readControl p settingsTextCap with
+          | .ok b => pure (some (Ideil.Rt.IO.decodeLossy b))
+          | _ => do
+            if gap?.isNone then
+              gap? := some s!"{named p} is a link or not a regular file, not read"
+            pure none
+      if text?.isSome then budget := budget - size
+      let text := text?.getD ""
+      out := out.push { path := p, stamp, text := if text?.isSome then hash text else 0 }
       match p.fileName with
       -- the root's manifest names every package Lake resolved, with its folder
       | some "lake-manifest.json" => if i == 0 then found := found ++ manifestPackageDirs d text
@@ -646,10 +674,13 @@ def settingsScan (root : System.FilePath) : IO SettingsScan := do
       | _ => found := found ++ lakefilePathRequires d text
     for f in found do
       let k := norm f
-      if !seen.contains k && dirs.size < settingsPackageCap then
-        seen := seen.push k
-        dirs := dirs.push f
-  return { files := out }
+      if !seen.contains k then
+        if dirs.size < settingsPackageCap then
+          seen := seen.push k
+          dirs := dirs.push f
+        else if gap?.isNone then
+          gap? := some s!"more than {settingsPackageCap} package folders"
+  return { files := out, gap? }
 
 /-- The settings of the workspace at `root` as `settingsScan` finds them, in its order (the path,
 stamp and hash of the text of each file). The cached answers of Lake for the workspace are kept

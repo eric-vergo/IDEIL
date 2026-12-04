@@ -75,6 +75,13 @@ inductive EngineRun where
   names. IDEiL shows what the engine found, and none of it is the verdict of the project. It is
   never a positive state. -/
   | noProject (why : String)
+  /-- The engine finished the text version that the report names, but IDEiL cannot watch every
+  input that the check rests on (`why`). The engine could not list or find every build product
+  that the check imported, or the scan of the settings of the project was not complete
+  (`Project.SettingsScan.gap?`). A change there can go unseen, so the check is not confirmed as
+  current. The tab shows the neutral dot of `seen` with the reason. It is never a positive state:
+  the rule of the tick starts from `ready`. -/
+  | uncovered (why : String)
 deriving Repr, BEq, Inhabited
 
 /-- Why the re-check does not judge an item of a file (the `UnjudgedKind` of the engine). -/

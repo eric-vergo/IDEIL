@@ -295,6 +295,11 @@ structure Local where
   imported. It answered that they are the ones on disk, or that it does not track them. The document
   is `ready` only when this is the current epoch. It is cleared when a build ends. -/
   inputsEpoch? : Option Nat := none
+  /-- Why the answer that confirmed `inputsEpoch?` did not cover every input of the check, when it
+  did not (`Engine.InputsState.incomplete`, or no list from an engine that lists its inputs). It is
+  set with `inputsEpoch?`, and read only while that is the current epoch. The document is then
+  `uncovered`, never `ready`. -/
+  inputsGap? : Option String := none
   /-- When the engines were last asked about their inputs (ms). -/
   lastInputsMs : Nat := 0
   /-- True if a build ended. Each kept engine is asked about its inputs immediately, and the

@@ -175,7 +175,7 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
     | none => none
     | some (.noProject _, _) => if kind == .elaborated then none
     | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _)
-    | some (.unread, _) | some (.seen, _) => none
+    | some (.unread, _) | some (.seen, _) | some (.uncovered _, _) => none
     | _ => pure ()
   -- a positive mark is the word of the engine that confirmed the tab's present visit: statuses of
   -- an earlier visit, or of an engine that has confirmed nothing since the tab was shown, draw none

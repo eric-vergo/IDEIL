@@ -387,11 +387,14 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 
 /-! ### The inputs of a check
 
-A document shows as checked only when two conditions are true:
+A document shows as checked only when these conditions are true:
 
 * its engine confirms that the build products that its check imported are the ones on disk
   (`Engine.inputs`);
-* the settings of the project are the ones that the engine was created for (`settingsToken`).
+* the settings of the project are the ones that the engine was created for (`settingsToken`);
+* IDEiL watches every input of the check: the engine listed every build product that the check
+  imported, and the scan of the settings was complete. Else the finished check is
+  `EngineRun.uncovered` with the reason (`Local.inputsGap?`, `Guard.settingsGapOf`).
 
 The bridge asks the active engine one time in each op epoch before it reports `EngineRun.ready`,
 then every `Config.inputsPollMs`. It asks each engine immediately when a build ends. The kept
@@ -444,6 +447,14 @@ def noEngineWhy : String := "no engine was kept for the file its path leads to"
 /-- Why the check of a document is not confirmed after its project was built and its engine does not
 list what it imported. -/
 def builtWhy : String := "the project was built since this file was checked"
+
+/-- Why a finished check of one of IDEiL's own engines is not confirmed as current when the engine
+lists nothing that the check imported (`Engine.InputsState.untracked`). -/
+def noListWhy : String := "its engine listed no imports"
+
+/-- The tag of the engine item for a finished check of which IDEiL cannot watch every input
+(`EngineRun.uncovered`, `why`). -/
+def uncoveredTag (why : String) : String := s!" [not confirmed: {why}]"
 
 /-- Why the check of a hidden document is not confirmed now after `i`, the answer of its engine
 about its inputs. `afterBuild` means that the round followed a build. `tracks` means that the engine
@@ -650,8 +661,12 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
         if a.afterBuild && loc.kind == .external && loc.restartAt.isNone then
           if let some g := a.guard? then Guard.qualify g builtWhy
           loc := { loc with restartAt := some now, inputsEpoch? := none }
-        else loc := { loc with inputsEpoch? := some a.epoch }
-      | .unchanged _ | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch }
+        -- (one of IDEiL's own engines that lists nothing for a check it states finished: what
+        -- the check rests on is not watched)
+        else loc := { loc with inputsEpoch? := some a.epoch,
+                               inputsGap? := if loc.kind == .external then none else some noListWhy }
+      | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := none }
+      | .incomplete why => loc := { loc with inputsEpoch? := some a.epoch, inputsGap? := some why }
     else
       if activeKey == some a.key then continue
       let some m := (← br.sh.pool.get).find? a.key | continue
@@ -795,7 +810,7 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array S
     { v with engine := v.engine.map fun (_, n) => (EngineRun.unconfirmed why, n) }
   let halted := st.lastError.isSome || st.stopped
   let (v', back?) := match v.engine with
-    | some (.ready, n) | some (.noProject _, n) =>
+    | some (.ready, n) | some (.noProject _, n) | some (.uncovered _, n) =>
       -- the tab's text is the text the statement is of: the same lines, whatever its version
       -- tag says (a text changed since is changed since its last check)
       if !sameLines sd.lines lines then ({ v with engine := some (EngineRun.unread, n) }, none)
@@ -1370,22 +1385,31 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- finished check is said as that and never as `ready` (read here, before the report, so no
   -- poll states `ready` first; while a switch runs the record is the previous document's)
   let projectWhy? := if switching then none else project?.bind (·.warning?)
+  -- not every input of the check is watched: an import the engine could not list or find, or
+  -- settings of the project its scan did not read in full. A change there could go unseen, so
+  -- the finished check is said as that and never as `ready`
+  let settingsGap? ← match guard? with
+    | some g => Guard.settingsGapOf g
+    | none => pure none
+  let coverWhy? := if switching then none else loc.inputsGap? <|> settingsGap?
   let finished := ready && !stalled && !loc.staleUntilIdle
   -- the engine finished and only Lake's own answer is missing: what it found is shown as found
   -- without the project's settings (no dash, no tick anywhere) until the answer arrives
   let awaitingOnly := awaiting && stated && !busy && !stopped && confirmed && err.isNone &&
     !stalled && !loc.staleUntilIdle
   let projectTag := if finished && projectWhy?.isSome then noProjectTag
-    else if awaitingOnly then awaitingLakeTag else ""
+    else if awaitingOnly then awaitingLakeTag
+    else if finished then (coverWhy?.map uncoveredTag).getD "" else ""
   let label :=
     s!"{loc.kind.name} {mark}{progressTag}{staleTag}{projectTag}{loc.toolchainTag}{detail}"
   -- the same facts as data, read on every poll: the followed tab's row and its engine's record
   -- say this (below), and the status bar's colours read it when the label changes
   let item : EngineRun := if err.isSome || stopped then .stopped
     else if finished then
-      match projectWhy? with
-      | some why => .noProject why
-      | none => .ready
+      match projectWhy?, coverWhy? with
+      | some why, _ => .noProject why
+      | none, some why => .uncovered why
+      | none, none => .ready
     else if awaitingOnly then .noProject awaitingLakeWhy
     else if let some why := takenBack? then .unconfirmed why
     else if eng?.isNone && !busy then .none else .busy
@@ -1637,7 +1661,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- is another is still being checked. (An equal copy takes the handed lines' place, so the
   -- next poll compares one pointer.)
   let claimsText := match item with
-    | .ready | .noProject _ => true
+    | .ready | .noProject _ | .uncovered _ => true
     | _ => false
   let sameText := !claimsText || sameLines loc.sentLines s.buf.lines
   if claimsText && sameText && !samePtr loc.sentLines s.buf.lines then
@@ -1671,7 +1695,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if settled then
     if let (some g, some serial, some st) := (guard?, serial?, st?) then
       let claims := match item with
-        | .ready | .noProject _ | .stopped => true
+        | .ready | .noProject _ | .uncovered _ | .stopped => true
         | _ => false
       if claims || st.busy || !stated then
         let key := (← docKey br loc.path).toString

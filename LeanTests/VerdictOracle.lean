@@ -2619,7 +2619,7 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
     return (sh.st.tabCheck? i, ← run.bad.get)
 
 /-- The words of the stand-in that cannot list every input of its check (`Sim.uncovered`). -/
-def uncoveredWhy : String := "no build product of Dep was found on the search path"
+def uncoveredWhy : String := "no build product of Dep on the search path"
 
 /-- A stand-in that finishes its check and finds every input it lists as it was, but cannot list
 every one (its answer `incomplete`). `A.lean` is shown with the double tick (1); its stand-in then

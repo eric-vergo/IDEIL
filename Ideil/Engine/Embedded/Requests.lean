@@ -83,6 +83,10 @@ structure InputsBase where
   /-- The module of a file that was written during or after the import, found when the list was
   made. It is not known which version the import read, so the inputs count as changed. -/
   tainted? : Option String := none
+  /-- Why the list is not complete, when it is not: a module that the import read whose build
+  product the search path does not lead to, or a header that was not read. A change there goes
+  unseen, so the inputs are not confirmed as current (`InputsState.incomplete`). -/
+  gap? : Option String := none
   deriving Inhabited
 
 /-- A declaration as written (or as Lean elaborated it), before status. -/
