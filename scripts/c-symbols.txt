@@ -842,7 +842,6 @@ ideil_gui_ninput.o	D	_ideil_gui_wheel_at
 ideil_gui_ninput.o	D	_ideil_gui_wheel_one
 ideil_gui_nohooks.o	U	_lean_alloc_small_object_core
 ideil_gui_nohooks.o	D	_ideil_gui_background
-ideil_gui_nohooks.o	D	_ideil_gui_event_point
 ideil_gui_nohooks.o	D	_ideil_gui_inject_start
 ideil_gui_nohooks.o	D	_ideil_gui_live_mark
 ideil_gui_nohooks.o	D	_ideil_gui_scripted
