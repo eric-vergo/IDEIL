@@ -70,6 +70,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage}
 
+{apiDecl Ideil.UI.EngineBridge.settingsReading}
+
 {apiDecl Ideil.UI.EngineBridge.settingsToken}
 
 {apiDecl Ideil.UI.EngineBridge.realOr}

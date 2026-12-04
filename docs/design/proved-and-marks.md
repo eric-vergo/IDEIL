@@ -191,7 +191,13 @@ between two reads of the status is never reported as checked with the diagnostic
 
 The engine lists the `.olean` files its header imported, outside the toolchain's own library, with
 modification time and size as they were when imported (`Engine.inputs`, one `stat` per file in the engine's
-process; `Engine.InputsState`). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
+process; `Engine.InputsState`). A file is the toolchain's by the folder it is in (the `lib/lean` folder of
+the engine's sysroot), never by its module's name: a project may name its own modules under `Lean.` or
+`Std.`, and `LeanSearchClient` is an ordinary package Mathlib depends on, built under `.lake/packages`.
+Weighed and not taken: keeping a list of toolchain roots as a shortcut before the path test (it skipped
+exactly those project modules, and a change of them kept the double tick; the path test alone costs one
+search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root of each
+package). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
 (2000 ms) for the followed document, and every engine when a build IDEiL started ends. The kept engines of
 the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
 engine", point 4), and its engine is asked when the tab is shown
@@ -220,6 +226,20 @@ of the shown document's engine forgets the kernel and re-check verdicts and the 
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
 shown and its engine restarts.
 
+**A tick needs every input watched.** When IDEiL cannot enumerate or resolve every input of a finished
+check, the check is `uncovered why` (`EngineRun.uncovered`): the tab shows the neutral dot of a tab that is
+not in front, `·`, with the reason in its hover, and the engine item says `[not confirmed: WHY]` in the
+warning slot. The causes: the engine could not resolve a module its header imported to a build product
+(`InputsState.incomplete`), it did not read the header, one of IDEiL's own engines listed nothing for a check
+it states finished, or the scan of the project's settings was not complete (below). The gap is decided
+from the same answer that confirms the inputs (`Local.inputsGap?`, set with `Local.inputsEpoch?`) and, for
+the settings, kept with the engine's record from its creation (`Guard.settingsGapOf`): a change that makes a
+complete scan incomplete changes a file's size or the manifest, so the settings' number differs and the
+document is opened anew with a new scan. Weighed and not taken: the question mark of "not confirmed"
+(`unconfirmed`, `?`), which says that what an engine said was taken back and is checked again when the tab is
+shown, neither of which is true here; and keeping the double tick with a qualifier in the hover, which a
+tick read at a glance does not carry.
+
 The external engine (a project on another toolchain) does not list its inputs (`InputsState.untracked`): its
 documents are checked again when a build IDEiL started ends. Its server is asked nothing about a file whose
 tab is hidden, so the end of one file's worker inside the server, or a server stopped without ending, is
@@ -231,7 +251,14 @@ required by path sets its own libraries' options. `Project.settingsScan` lists t
 and of each package the root's manifest places on disk (a path package's `dir`, a clone under
 `.lake/packages`) and of each folder a lakefile requires by path, followed through those packages'
 lakefiles, so a dependency of a dependency counts without a manifest. It is bounded (64 folders, 1 MiB of a
-file, 8 MiB in all), reads through the bounded control-file reader, runs no Lake and fetches nothing. Both
+file, 8 MiB in all), reads through the bounded control-file reader (no link, no FIFO), runs no Lake and
+fetches nothing. **A scan that reaches a bound says so** (`SettingsScan.gap?`: a folder past the 64th, a
+file over 1 MiB, past 8 MiB in all, a link or another kind of file the reader refuses), and every finished
+check of an engine created with such settings is `uncovered`, never `ready`: the file whose text was not
+read is compared by its time and size alone, which a copy that keeps times defeats. Weighed and not taken:
+raising the bounds (a bound is still a bound, and the files are read on every round); hashing a bounded
+head and tail of a large file (an option can be changed in the middle); a SHA-256 or a full read of every
+file however large (a hostile project could make each round read gigabytes). Both
 the number an engine is created for (`settingsToken`) and the key Lake's cached answers are kept under
 (`Project.stampOf`) are made from that one list. **Restart Engine** forgets the kept answers of the file's
 workspace and creates a new engine, so it always asks Lake again. Weighed and not taken: asking Lake for the

@@ -124,10 +124,13 @@ contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses
   on this statement.
 * *You can ask about the inputs.* {name}`Ideil.Engine.Engine.inputs` tells if the `.olean` files
   that the current check imported are still the files on disk. It does not look at the library of
-  the toolchain itself. It compares by modification time and size, as they were when the header
-  was imported ({name}`Ideil.Engine.InputsState`). The engine process makes one `stat` for each
-  file, and makes the list one time for each import. A file written while the import ran counts as
-  changed.
+  the toolchain itself. The folder of a file decides this, not the name of its module: a module
+  of the project under `Lean` or `Std` is an input. It compares by modification time and size, as
+  they were when the header was imported ({name}`Ideil.Engine.InputsState`). The engine process
+  makes one `stat` for each file, and makes the list one time for each import. A file written
+  while the import ran counts as changed. If the engine cannot find the file of a module that the
+  import read, it answers `incomplete` with the reason. The editor then shows no tick for the
+  check.
 
   If the imports of a header did not load, the list holds what the engine looked for, each file as
   absent. When such a file comes into view, it counts as changed
@@ -715,6 +718,12 @@ A kept tab always shows the results of its own text. The pool keeps this with th
     also these files of each package that Lake has on local disk for the workspace: a path
     dependency, or a clone under `.lake/packages`. The scan reads at most 64 folders, downloads
     nothing, and does not run Lake.
+  * The scan has limits: 64 folders, 1 MiB of text of one file, 8 MiB of text in all, and no
+    symbolic link. A scan that reaches a limit records the reason
+    ({name Ideil.Project.SettingsScan.gap?}`SettingsScan.gap?`). The bridge keeps that reason with
+    the record of the engine
+    ({name Ideil.UI.EngineBridge.Guard.settingsGapOf}`Guard.settingsGapOf`). While the reason is
+    there, the bridge says `uncovered` for each finished check of that engine, not `ready`.
   * IDEiL keeps the answers of Lake in its cache under the stamps of that same list
     ({name Ideil.Project.stampOf}`Project.stampOf`). Restart Engine forgets them and creates a new
     engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`).
@@ -1086,7 +1095,10 @@ tag := "arch-engine-tool"
 is the worker of the supervised engine. If not, it runs one query against a file without a user
 interface. The queries are `--diags`, `--goals L:C`, `--hover`, `--goals-structured`, `--def`,
 `--refs`, `--rename`, `--symbols`, `--tokens`, `--complete`, `--decl-status`, `--audit`,
-`--code-actions`, `--scratch` and `--check`, with `--engine embedded|supervised|external`.
+`--code-actions`, `--scratch`, `--inputs` and `--check`, with
+`--engine embedded|supervised|external`. `--inputs` prints the answer of the engine about the
+inputs of its check: `inputs: unchanged N`, `inputs: changed M`, `inputs: incomplete WHY` or
+`inputs: untracked`.
 
 The tool prints the answer in a stable text form, which the engine suite compares with expected
 output. Positions are 1-based, and machine paths are replaced by `$SYSROOT`, `$ROOT` and `$DIR`.

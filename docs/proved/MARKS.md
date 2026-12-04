@@ -28,8 +28,18 @@ Words used below:
 - **inputs confirmed**: the engine was asked, at the current operation epoch, whether the `.olean` files its
   header imported (outside the toolchain's own library) still have the modification time and size they had
   when they were loaded, and said yes (`Engine.inputs`; the bridge: `Ideil/UI/EngineBridge/Poll.lean`
-  `askInputs`, `takeInputs`, `Config.inputsPollMs` = 2000 ms). The external engine does not list its inputs
+  `askInputs`, `takeInputs`, `Config.inputsPollMs` = 2000 ms). A file is the toolchain's by the folder it is
+  in (the `lib/lean` folder of the engine's sysroot), never by the name of its module: a project's own
+  module named under `Lean.`, `Std.`, `Lake.` or `LeanSearchClient.` is an input like any other
+  (`Ideil/Engine/Embedded.lean` `listInputs`, `listLookedFor`). The external engine does not list its inputs
   (`untracked`) and counts as confirmed except right after a build IDEiL ran.
+- **every input watched**: the answer that confirmed the inputs covered all of them, and the scan of the
+  project's settings was complete. An engine that could not list or find every build product its check
+  imported answers `incomplete why` (`InputsState.incomplete`: a module the search path no longer leads to, a
+  header it did not read), and one of IDEiL's own engines that lists nothing for a check it states
+  finished counts the same (`noListWhy`); a scan of the settings that left a folder out or did not read a
+  file's text says so (`Project.SettingsScan.gap?`, kept with the engine's record when the engine is created,
+  `Guard.settingsGapOf`). Either makes a finished check `uncovered why` (below), never `ready`.
 
 ## The construction: where a verdict lives and what a tab compares
 
@@ -116,7 +126,7 @@ stretches every interval; they are not measured deadlines.
 | the followed tab's lines without its generation moving (a defect in the editor) | the next poll (the lines are compared) |
 | the followed tab's engine ends, stops or begins another run | the next poll |
 | a link on the followed tab's path is given another target | the first poll 250 ms after the path was last resolved (`Config.holdMs`), so at most 300 ms in the terminal and 450 ms in the GUI (250 ms plus the longest gap between polls, below), then up to 500 ms more before the GUI draws the changed mark: the tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
-| the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root) |
+| the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`), within the scan's bounds (at most 64 folders; the text of a file of at most 1 MiB, while the texts read so far come to at most 8 MiB; a regular file, not a link) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root). Outside those bounds there is no tick to bound: a scan that is not complete gives the finished check the neutral dot (`uncovered`) |
 | the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`), 3.5 s in all: an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
 | an import rebuilt outside IDEiL | 2 s for the followed tab, also when its check ran while the build was writing the import and could not load it: the files the import looked for are then its inputs, each listed as absent, and their appearance is a change (`Embedded.listLookedFor`; `test_import_missing_then_built_supervised`, `…_embedded`: 1.1 to 1.2 s from the file's return to the double tick). The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
@@ -165,7 +175,8 @@ The bridge reports the engine item as data (`EngineRun`, `Ideil/UI/EngineReport.
 handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the status step of `poll`):
 
 - `ready` ⇔ the engine **stated finished**, no engine error, not busy (no operation in flight, nothing waiting
-  to be sent, the engine not busy), not stopped, the **inputs confirmed** at this epoch, not stalled, not
+  to be sent, the engine not busy), not stopped, the **inputs confirmed** at this epoch with **every input
+  watched**, not stalled, not
   showing the diagnostics of a replaced worker (`staleUntilIdle`), and the file has its project's settings
   (below). An engine that is merely silent (a worker whose output ended and whose exit is not reported yet, a
   worker just started) is busy, never ready.
@@ -177,6 +188,14 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   restarted once and then stays stopped. Its message then reads "engine error: worker exited (exit code 0)
   (stopped again after its one automatic restart; Cmd-R restarts)" ("Ctrl-R" in the terminal;
   `stoppedAgainNote`).
+- `uncovered why` ⇔ the conditions of `ready` hold except that **not every input is watched** (the words
+  at the top): the engine answered `incomplete`, or listed nothing although it lists its inputs, or the
+  scan of the project's settings the engine was created with was not complete. The followed tab shows the
+  neutral dot `·` with the reason (T16b), the engine item reads `idle [not confirmed: WHY]` in the warning
+  slot, the bar's check item shows no tick (`check: - (not confirmed)`), and the gutter shows neither the
+  dash nor the tick (`Chrome.declMark`). `noProject` is read first: a check without the project's settings
+  says that. A statement `uncovered` is recorded, published and taken back as `ready` is (`Guard.say`,
+  `Guard.qualify`, `liveVerdict`), and a tab that is not followed shows the same dot.
 - `noProject why` ⇔ the conditions of `ready` hold except that Lake gave no answer for the file
   (`ProjectInfo.warning?`), or the engine has finished and Lake's own answer for the file is still to come
   (`ProjectInfo.check?`, `awaitingLakeWhy`). It is read before the report in the same poll, so no poll states
@@ -312,6 +331,7 @@ hover text (`TabCheck.describe`).
 | T13 | `✓✓` / check-all (**the only tick**) | **success** | **the followed tab only** (the active tab of the focused editor group): the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`, which it is only when the file holds nothing the re-check does not judge), and no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `accepted?`); the acceptance is con-leche's by the rule of `Ideil.Kernel.Verify.judge` (exit 0, its line "accepted N declarations" with N at least the declarations written, counted as con-leche counts them, the export read back first) | "No errors or warnings; this saved version was re-checked by con-leche (the verified re-check of the saved file), which accepted it" |
 | T13b | `K∅` / eye-closed (**not a tick**) | **dim, never the success colour** | the followed tab only: as T13 up to the re-check, but the re-check's verdict for **this generation** is `acceptedExcept`: con-leche accepted what the export held and the file holds items it does not judge (an `unsafe` declaration, a `partial` definition's body, an `example` wherever Lean's information tree records that it elaborated one: written, under `#guard_msgs in` or a command combinator, from a macro or `macro_rules`, from `elabCommand` in `run_cmd`, an `elab` command or a tactic; a declaration Lean elaborated whose constant it did not keep; a command of which Lean kept no record; not found: an `example` that a command's own code elaborates and then removes the record of, see `docs/design/second-checker.md`, "What the tree cannot show"); the buffer saved, no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `acceptedExcept?`; the rule of the judged part, `DocVerdict.judgedAccepted`). One function decides it, `State.partlyJudgedTab` (`TabCheck.partlyJudged`) | "No errors or warnings; con-leche accepted N declaration(s) of this saved version; M item(s) were not judged (the first three, then \"K more\"): not in the export, so only Lean's own kernel can have checked it/them" (`TabCheck.partlyJudgedText`); an item reads `` `unsafe` NAME (line L) ``, `` `partial` NAME (line L) ``, ``an `example` (line L)``, ``NAME, whose constant was not kept (line L)`` (``a declaration whose constant was not kept (line L)`` for an internal name) or ``a command with no record of what it elaborated (line L)`` |
 | T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance: unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, why the checker program was refused, `stageChecker`, or that the file declares no constant for the re-check to check), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
+| T16b | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | the engine item is `uncovered why` for this generation (its engine finished this text, and IDEiL cannot watch every input of that check: an import its engine could not list or find, or settings of the project its scan did not read in full), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10). On any tab, the followed one included; whatever a second checker said | "No errors or warnings; not confirmed as current: WHY. IDEiL cannot watch every input of this check" (`TabCheck.uncoveredText`); WHY is one of "no build product of M on the search path", "its engine did not read the file's header", "its engine listed no imports", "F is over 1 MiB, not read", "settings files over 8 MiB in all, not read", "F is a link or not a regular file, not read", "more than 64 package folders" (F is the file's path under the workspace's folder) |
 | T16 | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | **a tab that is not the followed one** (hidden, or shown in the other editor group): the engine item is `seen` for this generation (its engine finished this text, against inputs it confirmed, while the tab was last the followed one, and still holds that statement: the same lines, the same run, no error, the same finished version), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10, which err on the safe side). Whatever the tab showed when it was last followed (`✓✓`, `–`, `K⟳`, `K-`) is this one mark: nothing confirms it now | "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is checked again when it is shown" |
 
 The hover also lists the engine and check items and the engine's workers with their memory
@@ -319,7 +339,7 @@ The hover also lists the engine and check items and the engine's workers with th
 sentence as a notification.
 
 Tests: `LeanTests/TabCheckStates.lean` (each state and its words; the table of every combination of the
-engine and check items against an independent statement of the rules, `acceptedExcept` among them (1188 combinations); the four words "kernel",
+engine and check items against an independent statement of the rules, `acceptedExcept` and `uncovered` among them (1320 combinations); the four words "kernel",
 "accepted", "verified", "proved" absent from the dash's text; the only mark with a tick is the accepted
 state's), `LeanTests/VerdictCurrency.lean` (reports of another generation, another document, the bridge's
 restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, against ground truth, for the tabs of the focused editor group only: that the tab shown in the other group shows no positive mark is held by a stub check in `LeanTests/TabCheckStates.lean`),
@@ -327,9 +347,10 @@ restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, ag
 `tests/engine/run.sh` lane `lookup`, and `tests/pty/test_verdict_currency.py`, the end-to-end cases in the
 terminal UI with the real supervised engine and checker:
 
-| Property | Test (`tests/pty/test_verdict_currency.py`; the last four rows: `tests/pty/test_verdict_ground.py`) |
+| Property | Test (`tests/pty/test_verdict_currency.py`; the last five rows: `tests/pty/test_verdict_ground.py`) |
 |---|---|
 | a changed import rebuilt outside the editor takes the double tick away, then the errors show | `test_changed_import` |
+| a lakefile over the 1 MiB IDEiL reads of a settings file: the bar says why the check is not confirmed, the tab shows the neutral dot, and no tick comes after the lakefile is rewritten with its size and time kept | `test_settings_not_read_in_full_give_no_double_tick` |
 | a worker that dies never reads as checked, and is restarted once | `test_dead_worker_never_reads_as_checked` |
 | a worker that stops again says so, and is not restarted until Restart Engine | `test_worker_that_stops_again_says_so` |
 | an unsaved forgery shows the dash, saved it shows `K✗` and no line keeps a tick | `test_unsaved_forgery_gets_the_weaker_mark` |
@@ -346,6 +367,7 @@ terminal UI with the real supervised engine and checker:
 | a file of an `example` and judged declarations: the tab takes no double tick, the judged declarations keep theirs | `test_example_takes_the_tick_from_the_tab` |
 | a `partial` definition gets no tick, the tab `K∅` | `test_partial_definition_gets_no_tick` |
 | a file of judged declarations only (a structurally recursive definition among them, whose compiler copy is left out but is no item) keeps the double tick and the ticks | `test_file_with_only_judged_declarations_keeps_its_tick` |
+| a project's own module named under `Lean.` (supervised engine) or `LeanSearchClient.` (embedded engine), rebuilt outside the editor so that Lake rejects the proof that imports it: the double tick goes and the error shows | `test_project_module_under_a_toolchain_root_rebuilt_supervised`, `…_embedded` |
 
 **The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): the dash and the double
 tick on a tab, and the double tick in the gutter of the shown tab, each imply that a running engine finished
@@ -367,7 +389,12 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 35 planted faults into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
+of 39 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
+the engine a check of the engine's own suite: `toolchain-names`, which takes a module for the toolchain's by
+its name, fails the `lookup` lane). The directed case `uncovered` holds an engine that cannot list every
+input of its check: the shown tab leaves the double tick and shows no positive mark until the engine lists
+every input again (plant `uncovered-ready`; plant `settings-gap` fails the settings checks of
+`LeanTests/ProjectSettings.lean`). After every operation the oracle steps the loop until the bridge itself reports that it is at
 rest (`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting) and every engine was
 asked about its inputs again (`Shared.inputsRounds`), then holds every mark to the property in full. No
 count of polls and no clock decides what a mark must be or when the product is at rest; one bound exists, a
@@ -486,6 +513,7 @@ fixtures under both engines; `tests/engine/fixtures/unjudged.lean` with `unjudge
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
+| | `idle [not confirmed: WHY]`, the item in the warning slot | the engine item is `uncovered why`: not every input of the finished check is watched (the reasons of T16b) | `Poll.lean` `uncoveredTag`; `StatusBar.lean` `statusItemSlot?` |
 | Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
 | | `check: partly judged: con-leche accepted N, M not judged (T ms)` | con-leche accepted an export and the file holds M items it does not judge; **no tick**; shown under the rule of the judged part (`checkShown` reads `State.checkRun`, `acceptedExcept`), and replaced by the same `- (unsaved)`, `- (text changed)` and `- (not confirmed)` forms when that rule does not hold | `Verdict.label`; `StatusBar.lean` `checkShown` |
 | | `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `checkShown` |
@@ -585,12 +613,15 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
    is built (the module docstring of `TabCheck.lean`). A file whose engine starts in that state (opened then,
    or Restart Engine) asks Lake, gets no answer ("imports not built") and shows `L?`: no dash and no tick.
 3. **Imports are identified by modification time and size** of the `.olean` files Lean loaded, not by
-   contents. A rebuilt import whose file keeps both is not noticed. The followed tab's engine is asked every
+   contents. Every module of the header is resolved again through the search path to its `.olean`; a
+   module the search path no longer leads to makes the engine's answer `incomplete` (no tick, T16b). A rebuilt import whose file keeps both is not noticed. The followed tab's engine is asked every
    2 s (`Config.inputsPollMs`), and every engine at once when a build IDEiL ran ends; until the next answer
    the followed tab's mark is the one from before (the bounds are in "The construction"). The other tabs
    show no positive mark and their engines are asked when they are shown. A file written while or after the import ran counts as changed.
-4. **The toolchain's own library** (Lean's `.olean` files; Mathlib is *not* part of it) is assumed not to
-   change under a running IDEiL; it is not listed.
+4. **The toolchain's own library** (the `.olean` files under the `lib/lean` folder of the engine's
+   sysroot; Mathlib and its dependencies, `LeanSearchClient` among them, are *not* part of it) is assumed not
+   to change under a running IDEiL; it is not listed. What is in that folder decides it, not a module's
+   name.
 5. **Builds outside IDEiL on the external route.** A project on another toolchain (plain `lean --server`,
    lean-beam) does not list its imports; its documents are checked again when a build IDEiL started ends,
    and a build made in a terminal is not noticed there. On that route the strongest mark is the dash `–`.
@@ -642,14 +673,19 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
     `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` in the workspace's own folder and in the folder
     of every package Lake has on local disk for it (`Project.settingsScan`): the packages of the root's
     manifest (a path package, a clone under `.lake/packages`) and the folders a lakefile requires by path,
-    followed through those packages' lakefiles. At most 64 folders are looked at, at most 1 MiB of a file
-    and 8 MiB in all are read; nothing is fetched and Lake is not run to find them. The files are compared
-    by a 64-bit hash of their text (not a cryptographic one: two different texts give the same number
-    with a chance of about one in 2⁶⁴, and a pair made on purpose is not defended against) and by
-    modification time and size (a file that is not read by the latter alone), so a file touched without a
-    change is checked again for nothing. Not compared: a file `import`ed by a Lean lakefile, a toolchain elan
-    picks for a project without a `lean-toolchain`, a package required by a path the lakefile computes
-    (anything but a quoted folder name) while no manifest names it, and the packages after the 64th.
+    followed through those packages' lakefiles. The scan has bounds (`Project.settingsScan`): at most 64
+    folders (the workspace's own and the first 63 it finds); the text of a file only when the file is
+    at most 1 MiB and the texts read before it in that scan come to at most 8 MiB with it; and only a
+    regular file (the reader follows no link). Nothing is fetched and Lake is not run to find them. The
+    files read are compared by a 64-bit hash of their text (not a cryptographic one: two different texts
+    give the same number with a chance of about one in 2⁶⁴, and a pair made on purpose is not defended
+    against) and by modification time and size, so a file touched without a change is checked again for
+    nothing. **A scan that reaches a bound is not complete, and says so** (`SettingsScan.gap?`): a folder
+    after the 64th is not looked at, and a file whose text was not read is compared by its time and size
+    alone, so a change there can go unseen; every finished check of an engine created with such settings
+    is `uncovered` (T16b), never `ready`. Not compared, and not counted as a gap: a file `import`ed by a
+    Lean lakefile, a toolchain elan picks for a project without a `lean-toolchain`, and a package required
+    by a path the lakefile computes (anything but a quoted folder name) while no manifest names it.
     **Restart Engine** asks Lake about the file again whatever answer IDEiL kept (the kept answers of the
     workspace are forgotten and a new engine is created), as the hover of `L?` says.
 16. **Two tabs of one file.** A file named twice at launch (through a linked folder, as `/tmp/…` and

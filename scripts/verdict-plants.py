@@ -11,8 +11,9 @@ checks of the marks are run on it:
 * the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run` and
   `LeanTests.ProjectSettings.run` (one short random run of the oracle, seed 11, 30 steps);
 * for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
-  the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche),
-  run on the copy without a plant too;
+  the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche; the
+  engine suite's `lookup` lane, with the inputs the real engines list), run on the copy without a
+  plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -57,6 +58,7 @@ DOC = "Ideil/UI/State/Doc.lean"
 TABCHECK = "Ideil/UI/State/TabCheck.lean"
 BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
 STATUS = "Ideil/Engine/Embedded/Status.lean"
+EMBEDDED = "Ideil/Engine/Embedded.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -223,14 +225,32 @@ PLANTS = {
                          "judged reads as an acceptance of the whole file", [
                              (BRIDGE, "    if v.unjudged.isEmpty then .accepted",
                               "    if v.unjudged.isEmpty || true then .accepted")]),
+    "toolchain-names": ("the engine takes a module whose name begins with a toolchain library's name "
+                        "(Lean, Std, LeanSearchClient) for the toolchain's: a project's own module "
+                        "of such a name is not an input of the check", [
+                            (EMBEDDED, "  for m in hps.cmdState.env.header.moduleNames do\n",
+                             "  for m in hps.cmdState.env.header.moduleNames.filter (fun m =>\n"
+                             "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains m.getRoot) do\n")]),
+    "settings-gap": ("the settings scan does not say what it left unread: a lakefile over the cap "
+                     "of one file is compared by its time and size alone, with the double tick", [
+                         (SETUP, "  return { files := out, gap? }", "  return { files := out }")]),
+    "uncovered-ready": ("the bridge reads an engine's answer that it could not list every input as "
+                        "a full one: the double tick stands on inputs nothing watches", [
+                            (POLL, "      | .incomplete why => loc := { loc with inputsEpoch? := some "
+                             "a.epoch, inputsGap? := some why }",
+                             "      | .incomplete _ => loc := { loc with inputsEpoch? := some a.epoch, "
+                             "inputsGap? := none }")]),
 }
 
 
 # plant -> the suite that catches it besides the stub units, a command run in the copy whose
 # `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
+LOOKUP_LANE = ["bash", "-c", "source scripts/env.sh && lake build ideil-engine ideil-engine-lib "
+               "ideil-engine-rt >/dev/null && ENGINE_LANE=lookup bash tests/engine/run.sh"]
 LANES = {
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
     "unseen-any-root": ["bash", "tests/kernel/run.sh"],
+    "toolchain-names": LOOKUP_LANE,
 }
 
 

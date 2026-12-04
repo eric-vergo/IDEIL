@@ -34,6 +34,8 @@ tag := "api-Ideil.Project.Setup-types"
 
 {apiDecl Ideil.Project.SettingsFile}
 
+{apiDecl Ideil.Project.SettingsScan}
+
 {apiDecl Ideil.Project.ProjectRecord}
 
 {apiDecl Ideil.Project.LateVerdict}
