@@ -89,6 +89,9 @@ if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
 if not os.environ.get("ELAN_TOOLCHAIN"):
     os.environ["ELAN_TOOLCHAIN"] = home_isolate.toolchain_name()
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
+# Whether the engine library that the app's worker runs (`ideil-engine-rt` loads
+# `.lake/build/lib/libideil_engine.dylib`) is what the checkout's sources build: asked once per run.
+_ENGINE_LIB = []
 # Seconds an app may take to show its first screen (`App.wait_start`).
 START_TIMEOUT = 30
 SHOTS = os.path.join(ROOT, "tests", "pty", "shots")
@@ -189,6 +192,28 @@ PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 
 
+def engine_lib_stale():
+    """None when the checkout's engine library needs no rebuild, else why. No test executable
+    depends on the library (a bare `lake build` builds it, as the gates do), so a hand run in a
+    checkout whose `.lake` was copied from another, or after a change of the engine, can start
+    workers on a library built from other sources. Lake's own trace decides (`lake build --no-build
+    ideil-engine-lib`, by content: a file only touched is not a change), with the toolchain's own
+    `lake` by its path (HOME is a scratch home here). The answer is kept for the run."""
+    if not _ENGINE_LIB:
+        tc = home_isolate.toolchain_dir()
+        why = None
+        if tc is None:
+            why = "the toolchain of lean-toolchain is not installed"
+        else:
+            r = subprocess.run([os.path.join(tc, "bin", "lake"), "build", "--no-build",
+                                "ideil-engine-lib"], cwd=ROOT, capture_output=True, text=True)
+            if r.returncode != 0:
+                why = ("the engine library (.lake/build/lib/libideil_engine.dylib) is older than "
+                       "its sources: run `lake build ideil-engine-lib` (or a bare `lake build`) first")
+        _ENGINE_LIB.append(why)
+    return _ENGINE_LIB[0]
+
+
 class App:
     def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None,
                  quiet_crash=False):
@@ -201,6 +226,14 @@ class App:
         on purpose: its crash leaves no report from the system's reporter (the processes it starts
         itself are not covered)."""
         self.cols, self.rows = cols, rows
+        # the checkout's own app runs the checkout's engine library: never one of other sources
+        # (GUI_DRIVE_STALE_OK=1 accepts it with a note, as the GUI drivers do a stale binary)
+        if binary == BIN:
+            stale = engine_lib_stale()
+            if stale and os.environ.get("GUI_DRIVE_STALE_OK") == "1":
+                sys.stderr.write("harness: GUI_DRIVE_STALE_OK=1: " + stale + "\n")
+            elif stale:
+                raise RuntimeError("harness: " + stale)
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
         # Tests kill apps with dirty buffers on repo fixtures; no recovery copies piling up in the
