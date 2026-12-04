@@ -566,8 +566,9 @@ Code is the reference for what the editor shows. The design note is
   word. When a command comes back for the key, the view puts the held words before the key word.
   For example, for a dead key and then Return, the accent goes into the line first, and then the
   line breaks. The hold measures each message against the free words of the queue when the key
-  arrived, less one word for the word with bits 31 and 30. Thus, all held words go into the queue,
-  in the order of arrival. The hold refuses a message that does not fit when it arrives.
+  arrived. When the key word is in the queue, the hold keeps one word for the word with bits 31
+  and 30. Thus, all held words go into the queue, in the order of arrival. The hold refuses a
+  message that does not fit when it arrives.
 
 : A commit is one message
 
@@ -579,7 +580,8 @@ Code is the reference for what the editor shows. The design note is
   does not send the word with bits 31 and 29 either, because that word without its text deletes
   characters of the user. Each message keeps 3 free words in the queue for the end of a
   composition. Thus, the end of a composition always goes in. The view refuses a commit that does
-  not fit. For each refused commit, the view beeps (`NSBeep`) and the trace writes an `fcr` line.
+  not fit. For each refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the
+  trace also writes an `fcr` line.
   The text of a key without a range and text with Command are not refused, because the key word
   acts for them. A background instance does not beep.
 

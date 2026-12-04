@@ -459,7 +459,8 @@ The {file}`docs/QA-GUI.md` of the repository describes the format in full.
   * App: `1` logs the phases of the launch and the frame trace. For every drawn frame, it logs the
     timestamps, the layout as drawn and the wheel events. The timestamps are the start of the step,
     its event poll, the end of its work and the present. They also include the arrival of its first
-    input and the pace. {file}`scripts/trace-stats.py` reads the trace.
+    input and the pace. It also logs each commit of text that the native view refuses.
+    {file}`scripts/trace-stats.py` reads the trace.
 * * {env}`IDEIL_GUI_LIVE_LOG`
   * App: `1` logs the frames that IDEiL draws during a live resize. It logs the time of each part
     and the line of the frame trace for each frame. It also logs what the title row did with each
