@@ -175,8 +175,8 @@ def checkSchedule (check : Check) : IO Unit := do
     s!"{n1} {repr (← asked.get)} {c4.lastOwnMs} {c4.lastPkgMs}"
   let ownMs := leastCost 4 (← br.sh.ownCosts.get)
   let pkgMs := leastCost 4 (← br.sh.pkgCosts.get)
-  check "engine inputs: a slow round of the packages (50 ms, as under load, after rounds of 250 ms) \
-      sets the packages' interval only; the part own keeps its 2 s"
+  check "engine inputs: a slow round of the packages (50 ms, after rounds of 250 ms) sets the \
+      packages' interval only; the part own keeps its 2 s"
     (pkgMs ≥ 50 && ownMs < 20 &&
      inputsIntervalMs 2000 100 30000 ownMs == 2000 &&
      inputsIntervalMs 2000 100 30000 pkgMs ≥ 5000)

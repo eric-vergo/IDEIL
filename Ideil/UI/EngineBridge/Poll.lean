@@ -402,9 +402,9 @@ The bridge asks the active engine about every input one time in each op epoch be
 dependencies outside `.lake/packages`) and the part `packages` (the build products under
 `.lake/packages`), each every `inputsIntervalMs` of the measured time of its own rounds, so that it
 takes at most one part in `Config.inputsCoreShare` of one core up to `Config.inputsCeilingMs`. The
-part `own` of most workspaces stays at `Config.inputsPollMs`. It asks about every input at once when a
-build ends, when the window comes back to the front, after a save and when the settings of a
-project change (`askInputs`). The kept engines of the other tabs are asked only when a build ends.
+part `own` of most workspaces stays at `Config.inputsPollMs`. It asks about every input at once
+when a build ends, when the window comes back to the front, after a save and when the settings of
+a project change (`askInputs`). The kept engines of the other tabs are asked only when a build ends.
 Such a tab shows no positive mark, and its engine is asked when its tab is shown. Each round also
 compares the settings of the project of each engine.
 

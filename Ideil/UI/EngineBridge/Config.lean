@@ -181,10 +181,10 @@ structure Config where
   workspace's own modules and of its dependencies outside `.lake/packages` that its check imported
   (`Engine.InputsScope.own`). The question is if they are still the ones on disk (`Engine.inputs`).
   The interval grows only when the shortest of the last `inputsCostWindow` rounds of that part
-  takes more than one part in `inputsCoreShare` of it, and to at most `inputsCeilingMs`. IDEiL also asks about every input one time before the document is
-  reported checked, when a build ends, when the window comes back to the front, after a save and
-  when the settings of a project change. It compares the settings of the projects at this interval
-  too. -/
+  takes more than one part in `inputsCoreShare` of it, and to at most `inputsCeilingMs`. IDEiL
+  also asks about every input one time before the document is reported checked, when a build
+  ends, when the window comes back to the front, after a save and when the settings of a project
+  change. It compares the settings of the projects at this interval too. -/
   inputsPollMs : Nat := 2000
   /-- Each part of the inputs (`Engine.InputsScope`) is asked about in periodic rounds that take at
   most one part in this many of one core (100: 1 %), up to the ceiling `inputsCeilingMs`. A
