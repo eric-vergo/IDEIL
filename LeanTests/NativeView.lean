@@ -180,7 +180,9 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     -- on the app's activation state, which a hidden instance does not control): the view sees the
     -- key's own word or nothing, never another word
     let ok := same (keysOf w) #[g.toUInt32] || (mac == 110 && (keysOf w).isEmpty)
-    ck s!"key: macOS {mac} gives GLFW {g}" ok s!"{w}"
+    -- (the mapping itself is pinned through the decoder, `LeanTests/NativeKeys.lean`)
+    let name := s!"key: a hidden instance gives macOS {mac} the word of GLFW {g}"
+    ck (if mac == 110 then name ++ " or nothing" else name) ok s!"{w}"
     if w.contains Compose.takenWord then withdrawn := withdrawn.push mac
   -- with each modifier too: AppKit gives a key with Shift back; a key with Command, Control or
   -- Option is never taken without marked text (AppKit gives Control-Q, Control-/ and

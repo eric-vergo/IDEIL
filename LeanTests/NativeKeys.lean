@@ -18,7 +18,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/design/native-view.md`).
    the keypad's Enter give the same key (`.enter`).
 3. The named keys give their editor keys, and a letter with Control or Command gives `.ctrl`.
 4. `encode` round-trips: each of the 128 entries is the row's code (bit 15 for a key that repeats,
-   exactly the keys of `repeats`), 0 for a code without a row.
+   exactly the keys of `repeats`), 0 for a code without a row; and the map the view decodes
+   (`decodeEntry`) is GLFW's recorded map key for key, the context-menu key 110 as 348 among them,
+   which a hidden instance cannot be sent.
 5. The grave dead key: the words that the view packs for Option-` and then E with the composed `è`
    give the terminal toggle and a plain `e` after `Keys.undoDeadGrave`; a second Option-` brings a
    backtick that `decodeEvents` drops.
@@ -98,6 +100,15 @@ def checks (check : Check) (fixture : String) : IO Unit := do
       | some g => g + (if NativeKeys.repeats g then 0x8000 else 0)
       | none => 0
     check s!"native keys: entry {m} round-trips" (e == want) s!"{e} ≠ {want}"
+  -- the map the view reads, pinned to GLFW's recorded rows through the view's own decoder: every
+  -- key of the map, the context-menu key (110) among them, which no hidden run can deliver
+  let decoded (m : Nat) : Nat := NativeKeys.decodeEntry enc m % 0x8000
+  let wrong := (List.range 128).filter fun m =>
+    decoded m != ((fx.find? (·.1 == m)).map (·.2)).getD 0
+  check "native keys: the view's decoded map is GLFW's recorded map, key for key"
+    wrong.isEmpty s!"{wrong.map fun m => (m, decoded m)}"
+  check "native keys: the view decodes macOS 110 (the context-menu key) as GLFW 348"
+    (decoded 110 == 348 && fx.contains (110, 348)) s!"{decoded 110}"
   let rep := t.filter fun (_, g) => NativeKeys.repeats g
   check "native keys: the repeating keys are Backspace, Delete, the arrows, the pages, Return, Tab"
     ((rep.map (·.1)).mergeSort == [36, 48, 51, 116, 117, 121, 123, 124, 125, 126]) s!"{rep}"
