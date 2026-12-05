@@ -492,8 +492,8 @@ recovery copy could be written for a.lean." and gives the reason. It also says "
 lost if you don't save them.". It has {menu}[Save All], {menu}[Discard] and {menu}[Cancel].
 
 {kbd}[Cmd-Q] again discards, and {kbd}[Cmd-S] does the same as {menu}[Save All]. Discard keeps
-the copies of the other tabs. If no copy can be written at all (the folder cannot be written, the disk is full), the
-quit asks about every unsaved tab.
+the copies of the other tabs. If no copy can be written at all (the folder cannot be written, the
+disk is full), the quit asks about every unsaved tab.
 
 IDEiL keeps the input line of the Scratchpad in a recovery copy too. If its copy is not current, the
 question names the input after the tabs ("Unsaved changes in a.lean, the Scratchpad's input."). This

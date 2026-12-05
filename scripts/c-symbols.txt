@@ -73,6 +73,7 @@ ideil_gui_bg.o	U	_class_getInstanceMethod
 ideil_gui_bg.o	U	_fprintf
 ideil_gui_bg.o	U	_getenv
 ideil_gui_bg.o	U	_ideil_gui_watch_show
+ideil_gui_bg.o	U	_lean_alloc_small_object_core
 ideil_gui_bg.o	U	_method_setImplementation
 ideil_gui_bg.o	U	_objc_claimAutoreleasedReturnValue
 ideil_gui_bg.o	U	_objc_msgSend$addObserverForName:object:queue:usingBlock:
@@ -95,6 +96,7 @@ ideil_gui_bg.o	U	_objc_retainAutoreleaseReturnValue
 ideil_gui_bg.o	U	_strcmp
 ideil_gui_bg.o	D	___block_descriptor_32_e24_v16?0"NSNotification"8l
 ideil_gui_bg.o	D	_ideil_gui_background
+ideil_gui_bg.o	D	_ideil_gui_bg_drops
 ideil_gui_cocoa.o	U	_NSApp
 ideil_gui_cocoa.o	U	_NSHomeDirectory
 ideil_gui_cocoa.o	U	_NSZeroPoint
