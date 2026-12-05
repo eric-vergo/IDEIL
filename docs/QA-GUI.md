@@ -443,7 +443,13 @@ into a temp dir (the app edits them; that dir also holds `gui.log`, the app's st
 shows `gui.log` then the files), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
 `IDEIL_RECENT=off`, `IDEIL_GUI_NO_DIALOGS=1` (no native file panels) and `IDEIL_SESSION=off`, prints every
 PNG the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`, default
-120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
+120 s). A run passes only when every `expect` step of its script ran: the app logs `expect ok` for each
+that held, so when it exits 0 with fewer (a step closed it before the rest), `gui-drive.sh` prints
+`gui-drive: FAIL (the app exited 0 after <n> of <m> expects; …)`, one `  not run: <step>` line for each
+expect that did not run, and exits 4. Every runner of scripted flows (`tests/gui/app-flows.sh`,
+`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow.
+`bash scripts/gui-drive.sh --selftest` runs `tests/gui/quit_before_expects.txt`, whose app closes before
+its last two expects, and passes only when that run fails so. Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
 app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
 `GUI_DRIVE_NOFILE=1` launches with no file argument (no `scratch.lean`); `GUI_DRIVE_WORK=<dir>` copies
 the files into (and keeps) that directory instead of a fresh temp one, so two runs can share it (session

@@ -33,13 +33,25 @@
 #     replaces itself with the real one (the parity runner's launch stamp); default: the binary itself.
 #   Either way the binary must be built from the checkout's sources (scripts/fresh-binary.sh);
 #     GUI_DRIVE_STALE_OK=1 runs an older one on purpose.
-# Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
+#   Every `expect` step of the script must run: when the app exits 0 with expects not run (a step closed it
+#     early), the run fails with exit 4 and names each expect that did not run.
+# Usage: bash scripts/gui-drive.sh --selftest   runs tests/gui/quit_before_expects.txt, whose app closes before
+#   its last two expects, and passes only when that run fails with exit 4 and names both.
+# Exit code: the app's (124 when the timeout killed it; 4 when it exited 0 before every expect ran); 2 on a
+#   usage error; 1 when the build fails.
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
 # driving it from outside as a black box.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# --selftest: a flow that closes the app before two of its expects must fail and name both (exit status above)
+if [ "${1:-}" = --selftest ]; then
+  st="$(bash "$0" "$root/tests/gui/quit_before_expects.txt")"; sc=$?
+  if [ "$sc" = 4 ] && echo "$st" | grep -qx '  not run: expect 20000 tab = no-such-tab.lean' &&
+    echo "$st" | grep -qx '  not run: expect dirty = true'; then echo "gui-drive: selftest PASS"; exit 0; fi
+  echo "$st" | tail -8; echo "gui-drive: selftest FAIL (exit $sc; want 4 and both expects named as not run)"; exit 1
+fi
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [ -f "$script" ] || { echo "gui-drive: no script $1" >&2; exit 2; }
@@ -94,6 +106,16 @@ dog=$!
 wait "$pid"; code=$?
 pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
 [ -e "$work/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
+# every expect ran: the steps run in order and the app logs `expect ok` for each that held, so an app that
+# exited 0 with fewer was closed by a step before the rest (they are named)
+if [ "$code" -eq 0 ]; then
+  want="$(grep -cE '^[[:space:]]*expect ' "$script")"; got="$(grep -c '^expect ok' "$log")"
+  if [ "$got" -lt "$want" ]; then
+    echo "gui-drive: FAIL (the app exited 0 after $got of $want expects; the steps after it closed did not run)"
+    grep -E '^[[:space:]]*expect ' "$script" | tail -n +"$((got + 1))" | sed -e 's/^[[:space:]]*/  not run: /'
+    code=4
+  fi
+fi
 missing=0
 for s in ${shots[@]+"${shots[@]}"}; do
   if [ -s "$s" ]; then echo "shot: $s"; else echo "shot missing: $s"; missing=1; fi

@@ -1,0 +1,9 @@
+# A flow whose app closes before its last two expects run (scripts/gui-drive.sh --selftest): the app exits 0, and
+# the run must still fail and name the two expects that did not run. If the app does not close, the next expect
+# fails on its own (exit 3), and the self-test names that instead.
+resize 100 30
+wait 300
+expect dirty = false
+quit
+expect 20000 tab = no-such-tab.lean
+expect dirty = true
