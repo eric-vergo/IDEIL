@@ -1110,9 +1110,16 @@ PY
         if [ "${w2:-0}" -ge 120 ] && [ "${w1:-1000}" -le 40 ] && [ "${w3:-1000}" -le 40 ]; then summary="$summary image-reopen:white(${w1}->${w2}->${w3})"; rm -rf "$w"
         else echo "app-flows: FAIL (image-reopen: near-white per mille first $w1 (want <= 40), second $w2 (want >= 120), third $w3 (want <= 40): a tab does not show its file's current picture; kept $w)"; fail=1; fi
       fi ;;
-    search)  # Find in Files, a press on a result row, Replace in Files
-      w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"
-      run search_in_files "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
+    search)  # Find in Files, a press on a result row, Replace in Files: Cancel changes no file, Replace changes both
+      # (the folder proj/ is the workspace: the app's log, in the work folder, is outside what the search reads)
+      w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir "$w/proj"
+      cp tests/fixtures/split/a.lean tests/fixtures/split/b.lean "$w/proj/"
+      if run search_in_files "$w" "IDEIL_ENGINE=off SEARCH_PROJ=$w/proj" "$w/proj"; then
+        # the disk after the app ended: the replaced text in both files, nothing else changed
+        if [ "$(cat "$w/proj/a.lean")" = "theorem_or_def a := 1" ] && [ "$(cat "$w/proj/b.lean")" = "theorem_or_def b := 2" ] &&
+           [ "$(ls "$w/proj")" = "$(printf 'a.lean\nb.lean')" ]; then rm -rf "$w"
+        else echo "app-flows: FAIL (search: the files on disk after Replace are not the replaced ones: $(cat "$w/proj/a.lean" "$w/proj/b.lean" | tr '\n' '|'); kept $w)"; fail=1; fi
+      fi ;;
     outline)  # the OUTLINE under the embedded and the supervised engine
       for eng in embedded supervised; do
         w="$(mktemp -d /tmp/ideil-app-outline.XXXXXX)"
