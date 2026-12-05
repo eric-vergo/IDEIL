@@ -319,9 +319,9 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
   `runGet op`. A read gives the state only to the projections of its view, its atlas and its
   masks. The proofs check examines each declaration of the shipped GUI. It fails when a
-  declaration breaks a rule. The rules are about the three forms of use, the initializer of the reference, the names
-  that other modules can use, the fields of the operations and the exact statements of the two
-  theorems. The check does not read C code, except for the name of the reference. The check also
+  declaration breaks a rule. The rules are about the three forms of use, the initializer of the
+  reference, the names that other modules can use, the fields of the operations and the exact
+  statements of the two theorems. The check does not read C code, except for the name of the reference. The check also
   does not read code that a metaprogram gives to the compiler directly.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
