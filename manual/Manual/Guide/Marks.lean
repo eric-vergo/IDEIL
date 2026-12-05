@@ -438,10 +438,10 @@ These are the things that the marks above leave out. They do not change:
 * IDEiL identifies imports by the modification time and size of each part that Lean reads, not by
   their contents. Thus IDEiL does not find a rebuilt import whose parts all keep the two values. A
   file written during or after the load of the import counts as changed. IDEiL assumes that the
-  library of the toolchain itself does not change while IDEiL runs. This library is the files in
-  the `lib/lean` folder of the toolchain. It does not include Mathlib or the packages of Mathlib. IDEiL does not watch it. The folder of a
-  file decides this, not the name of its module. Thus IDEiL watches a module of your project with a
-  name that starts with `Lean` or `Std`.
+  library of the toolchain itself does not change while IDEiL runs. This library is the files in the
+  `lib/lean` folder of the toolchain. It does not include Mathlib or the packages of Mathlib. IDEiL
+  does not watch it. The folder of a file decides this, not the name of its module. Thus IDEiL
+  watches a module of your project with a name that starts with `Lean` or `Std`.
 * Lake can keep built files in its artifact cache. Then Lake does not put a module that it takes
   from the cache in the build folder of the project. The engines of IDEiL find a built file by the
   name of its module, in the build folders. Thus they report the import as missing, and IDEiL
