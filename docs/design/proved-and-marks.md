@@ -242,22 +242,42 @@ Lake copy every module into the build folder (it is the project's choice, and th
 what Lake names); passing the whole `importArts` (for a project without the cache it names the files the
 search path leads to, and it would send megabytes to every worker for nothing).
 
-**How often the inputs are asked about.** The bridge asks before it reports `ready` (once per operation
-epoch), every engine when a build IDEiL started ends, and periodically for the followed document: a periodic
-round starts `inputsIntervalMs` after the start of the last, the larger of `Config.inputsPollMs` (2 s) and
-`Config.inputsCoreShare` (100) times T, the measured wall time of the periodic work of the last round (the
-settings readings and the front engine's answer, `Shared.inputsCostMs`). So the round takes at most 1 % of
-one core, a third of the app's idle budget of 3 % (`tests/gui/idle_cpu.sh`), and every listed file is
-looked at again within `max(2 s, 100 T) + T`: 2 s up to about 6 000 listed files, about 15 s (13.5 to
-16.4 s measured) for all of Mathlib, where the fixed 2 s used 7 to 8 % of one core while the file was the
-followed tab and idle. A loaded machine stretches T, and with it the interval. The settings are compared
-every 2 s all the same (`Local.lastSettingsMs`), since their reading is a few small files. The rounds run on
-tasks of their own (the worker's reader runs queries on tasks of their own too), and a hover asked during a
-round was answered in the time it takes alone (3 ms supervised, 1 ms embedded). Weighed and not taken:
-spreading one pass over several ticks (the same bound needs a cursor kept across rounds and gives no
-smaller worst case); a fixed longer interval (a small import set would wait for nothing); a share of 5 %
-(the poll alone would then exceed the idle budget for Mathlib); watching only the `.olean` (a private part
-rebuilt alone goes unseen); the toolchain's library is not listed at all. The kept engines of
+**How often the inputs are asked about.** The bridge asks about every input before it reports `ready`
+(once per operation epoch: this question makes the engine's list), every engine when a build IDEiL started
+ends, and about every input of the followed document at once when the window comes back to the front
+(the GUI's window focus, the terminal's focus report), after a save, and when the settings of a project
+change (the 2 s comparison of the settings: a changed manifest is how `lake update` shows). Between those
+it asks about two parts of the list on two intervals (`Engine.InputsScope`): the part `own` (the build
+products of the workspace's own modules and of its path dependencies: everything not under the workspace's
+`.lake/packages`) and the part `packages` (under `.lake/packages`). A periodic round of a part starts
+`inputsIntervalMs` after the start of the last one of that part, the larger of `Config.inputsPollMs` (2 s)
+and `Config.inputsCoreShare` (100) times T, the time the front engine took to answer the last periodic
+round of that part alone (`Shared.ownCostMs`, `Shared.pkgCostMs`). Nothing else is measured: the listing
+(400 to 530 ms for all of Mathlib: counted, it would give intervals of 40 to 53 s), the rounds of
+every input, and the settings readings are left out. So each part takes at most 1 % of one core, and a
+file of a part is looked at again within `max(2 s, 100 T) + T` plus a round of the other part in flight.
+For a file that imports all of Mathlib the part `own` is a handful of files (a round of 0 to 1 ms, so
+2 s) and the packages are 45,585 files (146 to 186 ms a round, so 14.6 to 18.6 s, measured at a load
+average of 6 to 12 on 24 cores; more load, a longer interval). A module of the workspace rebuilt in a
+terminal, the common case, is found within 2 s and a round (1.57 s in `tests/pty/test_import_watch.py`);
+a package rebuilt in a terminal is found when the window comes back to the front. The soundness of the
+slow interval rests on how a package changes: by a build (IDEiL's own asks every engine, one in a terminal
+is followed by the window coming back), by `lake update` (the manifest changes) or by a cache fetch (the
+interval, or the focus). The answer keeps its meaning for either part (`unchanged` covers the part looked
+at now and the other part as it was last looked at; a change found in either part stays a change for that
+import). Weighed and not taken: one interval for all the inputs measured from every round (a workspace module rebuilt in a
+terminal then kept the tick 26 to 57 s, measured on Mathlib: the listing round sets T, and load stretches
+it); a share split between the parts (the part `own` is small in every workspace seen, and splitting would
+only slow the packages); the engine reporting its own stat time (the bridge's wall time of a round of one
+part is that cost plus the reply, which is what the core budget counts); watching folders for events (no
+portable watcher in the toolchain, and a watcher on `.lake/packages` of Mathlib is a large standing cost).
+A workspace whose own part is large (over about 6,000 files) stretches the part `own` the same way, so its
+bound is `max(2 s, 100 T₁) + T₁`. The rounds run on tasks of their own (the worker's reader runs queries on
+tasks of their own too), and a hover asked during a round was answered in the time it takes alone (1 to
+4 ms). Weighed and not taken before: spreading one pass over several ticks (the same bound needs a cursor
+kept across rounds and gives no smaller worst case); a share of 5 % (the poll alone would exceed the idle
+budget for Mathlib); watching only the `.olean` (a private part rebuilt alone goes unseen); the toolchain's
+library is not listed at all. The kept engines of
 the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
 engine", point 4), and its engine is asked when the tab is shown
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
@@ -768,8 +788,10 @@ world is the construction's, and it is tested, not proved.
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
 3. **Imports are identified by modification time and size** of the files their import read (every part of
    the build product), not by contents. A rebuilt import whose files all keep both is not noticed; until the
-   next answer (`max(2 s, 100 T) + T`, about 15 s for all of Mathlib) the followed tab's mark is the one from
-   before. The other tabs show no positive mark.
+   next answer of its part (2 s and a round for the workspace's own modules; `max(2 s, 100 T) + T` for the
+   packages, 15 to 19 s for all of Mathlib on a machine at a load average of 6 to 12, longer under more load,
+   at once when the window comes back to the front or a file is saved) the followed tab's mark is the one
+   from before. The other tabs show no positive mark.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the
    strongest mark is the dash.

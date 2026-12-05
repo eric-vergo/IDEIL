@@ -586,8 +586,10 @@ def lakefileCaches (text : String) : Bool :=
     let code := (((l.splitOn "--").headD "").splitOn " #").headD ""
     !l.startsWith "#" && hasSub code "enableArtifactCache" && hasSub code "true"
 
-/-- The lakefile of the workspace turns Lake's artifact cache on (`lakefileCaches`). -/
+/-- Lake's artifact cache is on for the workspace: its lakefile turns it on (`lakefileCaches`), or
+the environment that Lake inherits from IDEiL does (`LAKE_ARTIFACT_CACHE` set to `true` or `1`). -/
 def workspaceCaches (ws : Workspace) : IO Bool := do
+  if (← IO.getEnv "LAKE_ARTIFACT_CACHE").any (fun v => v == "true" || v == "1") then return true
   #[ws.root / "lakefile.lean", ws.root / "lakefile.toml"].anyM fun f => do
     let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
     return lakefileCaches t
@@ -760,10 +762,9 @@ structure ProjectRecord where
   listed shared libraries or plugins). Then a later file does not start from the record. -/
   precompiled : Bool
   /-- True if an answer of Lake for a file of the project named build products in Lake's artifact
-  cache (`SetupResult.importArts`), or the lakefile of the workspace turns the cache on
-  (`lakefileCaches`). The setup of the record has no such products, and the import of a later file
-  would read other files than the ones Lake names for it. Then a later file does not start from the
-  record. -/
+  cache (`SetupResult.importArts`), or the cache is on for the workspace (`workspaceCaches`). The
+  setup of the record has no such products, and the import of a later file would read other files
+  than the ones Lake names for it. Then a later file does not start from the record. -/
   cacheArts : Bool := false
   /-- The options of the file whose lookup made the record (`SetupResult.options`). A later file
   starts with them, and its own answer restarts it when its options are different. -/

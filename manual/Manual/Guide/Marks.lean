@@ -362,12 +362,19 @@ the mark from before.
   seconds. It then checks the file that you look at again automatically, and it reads the settings
   of the project again. Each other tab of the project says `?` until you show it. This is also true
   when the change does not change the result of that file.
-* *An import built again outside IDEiL*: IDEiL finds it in about two seconds for the file that you
-  look at. A file with many imports takes longer. IDEiL measures how long one examination of the
-  imports takes. It then waits 100 times that time before the next one, but at least two seconds.
-  Thus the examination uses at most 1 % of one processor core. For a file that imports all of
-  Mathlib (about 45,600 files), one examination takes about 150 ms. IDEiL then finds a change in
-  about 15 seconds. This is also true if Lean checked the file while the build still wrote its
+* *An import built again outside IDEiL*: IDEiL examines the imports of the file that you look at
+  in two parts. The first part holds the modules of your project and of its path dependencies.
+  IDEiL examines this part every two seconds. Thus IDEiL finds a module of your project that
+  `lake build` built again in at most two seconds and one examination. The second part holds the
+  packages under `.lake/packages`, for example Mathlib. IDEiL measures how long one examination of
+  this part takes. It then waits 100 times that time before the next one, but at least two
+  seconds. Thus the examination of each part uses at most 1 % of one processor core. For a file
+  that imports all of Mathlib (about 45,600 files), one examination of the packages takes about
+  150 ms. IDEiL then finds a changed package in about 15 seconds and one examination. On a busy
+  machine, an examination takes longer, and the wait grows with it. IDEiL examines both parts at
+  once when its window comes back to the front and when you save a file. It also does this when a
+  build that IDEiL ran ends, and when `lake-manifest.json` or a lakefile changes. Thus, when you build in a terminal and
+  then go back to IDEiL, IDEiL examines all imports at once. This is also true if Lean checked the file while the build still wrote its
   imports, and the check was not able to load them. IDEiL watches what the check looked for. When
   the build writes it, IDEiL checks the file again automatically, with no Restart Engine. An
   imported source that you edit but do not build changes no mark. Lean itself still uses the built

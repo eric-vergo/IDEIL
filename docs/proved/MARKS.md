@@ -143,9 +143,11 @@ stretches every interval; they are not measured deadlines.
 | the followed tab's engine ends, stops or begins another run | the next poll |
 | a link on the followed tab's path is given another target | the first poll 250 ms after the path was last resolved (`Config.holdMs`), so at most 300 ms in the terminal and 450 ms in the GUI (250 ms plus the longest gap between polls, below), then up to 500 ms more before the GUI draws the changed mark: the tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
 | the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`), within the scan's bounds (at most 64 folders; the text of a file of at most 1 MiB, while the texts read so far come to at most 8 MiB; a regular file, not a link) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root). Outside those bounds there is no tick to bound: a scan that is not complete gives the finished check the neutral dot (`uncovered`) |
-| the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`): 3.5 s in all while the interval of that question is 2 s, up to about 17.5 s for a file that imports all of Mathlib ("The interval of the question about the inputs"): an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
+| the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`): 3.5 s in all while a round of the part `own` takes at most 20 ms, whatever the packages ("The interval of the question about the inputs"): an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
-| an import rebuilt outside IDEiL | the interval of the question about the inputs plus one round (below: 2.2 s for a few thousand listed files, about 16.5 s for a file that imports all of Mathlib) for the followed tab, also when its check ran while the build was writing the import and could not load it: the files the import looked for are then its inputs, each listed as absent, and their appearance is a change (`Embedded.listLookedFor`; `test_import_missing_then_built_supervised`, `…_embedded`: 1.1 to 1.2 s from the file's return to the double tick). The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
+| an import rebuilt outside IDEiL, of the part `own` (a module of the workspace or of a path dependency) | 2 s and one round for the followed tab (`Config.inputsPollMs`; below), while a round of that part takes at most 20 ms (a few thousand listed files); a round of the part `packages` in flight when it is due delays it by that round (about 0.15 s for all of Mathlib) |
+| an import rebuilt outside IDEiL, of the part `packages` (under `.lake/packages`: a `lake build` of a package, a cache fetch, `lake update`) | the interval of that part plus one round for the followed tab (below: `max(2 s, 100 T₂) + T₂`, 15.0 to 18.6 s measured for a file that imports all of Mathlib at a load average of 6 to 12 on 24 cores; a loaded machine stretches T₂ and with it the interval); at once (one round) when the window comes back to the front, after a save, after a build IDEiL ran, and within 2 s and one round when `lake-manifest.json` or a lakefile changes (the settings comparison asks about every input) |
+| an import rebuilt outside IDEiL while the followed tab's check ran and could not load it | the bound of its part, as above: the files the import looked for are then its inputs, each listed as absent, and their appearance is a change (`Embedded.listLookedFor`; `test_import_missing_then_built_supervised`, `…_embedded`: 1.1 to 1.2 s from the file's return to the double tick). The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
 | the file on disk | 2 s (the loop's look at the disk, "The file behind a tab") |
 | trust taken back by **Stop Trusting** | at once (every engine of the folder is stopped) |
 
@@ -157,26 +159,59 @@ after a link on its path was given another target. A worker of such a tab that s
 when the tab is shown.
 
 **The interval of the question about the inputs.** The bridge asks the followed tab's engine about
-its inputs once in each operation epoch before it reports `ready`, and then periodically: a
-periodic round starts `inputsIntervalMs` after the start of the last one (`Config.lean`), which is
-the larger of 2 s (`Config.inputsPollMs`) and 100 times T (`Config.inputsCoreShare`), where T is the
-measured duration of the periodic work of the last round (`Shared.inputsCostMs`: the reading of the
-projects' settings and the time the engine in front took to answer, wall time). So the periodic
-question takes at most 1 % of one core, the third of the app's idle budget of 3 %
-(`tests/gui/idle_cpu.sh`) that it is given, and every listed file is looked at again within
-`max(2 s, 100 T) + T` of any moment; the answer is taken at the next poll after it came. T grows
-with the number N of listed files (5 for a `module` file, 2 or 3 for any other): measured with the
-probe `ideil-engine-test --inputs-cost` on a file that imports all of Mathlib (9,137 modules,
-N = 45,585 files) at a load average of 7 to 8.5, T was 135 to 164 ms (about 3.3 µs a file) and the
-interval 13.5 to 16.4 s, against a fixed 2 s (7 to 8 % of one core) without the rule. So the
-interval stays 2 s up to about 6,000 listed files (some 1,200 `module` files) and is about 0.33 ms
-times N above; a loaded machine stretches T and with it the interval. The round runs on tasks of
-its own, never on the UI thread, and a request made while it runs is not held up by it (the same
-probe: a hover answered in 3 ms alone and in 3 ms during a round on the supervised engine, 1 ms and
-1 ms on the embedded one). An engine that gives no answer within 1.5 s adds nothing to T, and the
-first question of an epoch and the questions after a build are not periodic: they are asked at
-once. The projects' settings are compared every 2 s whatever the interval (`Local.lastSettingsMs`),
-in a round that asks no engine when no question is due.
+**every** input once in each operation epoch before it reports `ready` (the first question of an
+epoch, which makes the engine's list), and then periodically about **two parts** of the list
+(`Engine.InputsScope`, `askInputs`), split by the folder of each file: the part `own`, every listed
+file that is not under the `.lake/packages` folder of the workspace (the build products of the
+workspace's own modules and of its path dependencies, Lake's records of their builds, their files in
+Lake's artifact cache; `Embedded.inPackagesOf`), and the part `packages`, the files under it (with
+their records and cache files). The native libraries the engine loaded are looked at in every
+round. A periodic round of a part starts `inputsIntervalMs` after the start of the last round of
+that part (`Config.lean`): the larger of 2 s (`Config.inputsPollMs`) and 100 times T
+(`Config.inputsCoreShare`), where T is the time the engine in front took to answer the last
+**periodic round of that part alone** (`Shared.ownCostMs`, `Shared.pkgCostMs`, wall time). No other
+round is measured: not the first question of an epoch (the listing: 413 ms supervised and 474 ms
+embedded for all of Mathlib, which would give an interval of 41 to 47 s), not a round after a build
+or one asked for at once, not an engine that gave no answer within 1.5 s, and not the reading of
+the projects' settings. When both parts are due the part `own` goes first and the part `packages`
+follows in the next round. So each part takes at most 1 % of one core (together at most 2 %, of the
+app's idle budget of 3 %, `tests/gui/idle_cpu.sh`), and every file of a part is looked at again
+within `max(2 s, 100 T) + T` of any moment, plus a round of the other part in flight when it is due;
+the answer is taken at the next poll after it came. T grows with the number N of files of the part
+(5 for a `module` file, 2 or 3 for any other, about 3.3 µs a file): the part `own` stays at 2 s up
+to about 6,000 files (some 1,200 `module` files of the workspace) and above that its interval is
+about 0.33 ms times N, the same rule as the packages. Measured with the probe
+`ideil-engine-test --inputs-cost` on a file that imports all of Mathlib and one module of its
+workspace (9,138 modules, N = 45,586 files), at a load average of 6 to 12 on 24 cores:
+
+| question | supervised | embedded |
+|---|---|---|
+| the listing (first question of an epoch, every input) | 413 ms | 474 ms |
+| a round of the part `own` (interval) | 1 ms (2 s) | 0 ms (2 s) |
+| a round of the part `packages` (interval) | 146 to 151 ms (14.6 to 15.1 s) | 153 to 186 ms (15.3 to 18.6 s) |
+| a round of every input | 149 to 161 ms | 170 to 190 ms |
+| a hover alone, and during a round of the packages | 4 ms, 1 ms | 1 ms, 1 ms |
+
+The machine was not idle; under more load T grows, and with it the interval of the packages (the
+part `own` stays at 2 s while its round takes at most 20 ms). The rounds run on tasks of their own,
+never on the UI thread, and a request made while one runs is not held up by it (the hover row).
+
+**Why the slow interval of the packages is sound, and what bounds it.** A file under
+`.lake/packages` changes only by a build (`lake build` of a package, in IDEiL or in a terminal), by
+`lake update` or by a cache fetch (`lake exe cache get`). A build IDEiL ran asks every engine about
+every input when it ends. `lake update` rewrites `lake-manifest.json`, which the comparison of the
+settings sees within 2 s; a changed manifest or lakefile asks the engine in front about every input
+in the next round (`takeInputs`, `Local.inputsAllNow`) and opens its document anew. The usual way
+back from a terminal brings the window to the front, which asks about every input at once (the
+GUI: the window's focus, `State.noteWindowFocus`; the terminal UI: the terminal's focus report,
+DECSET 1004, `Event.focus`), and so does a save (`State.wantInputs`). Several such requests before
+the next round give one round. What is left to the interval is a package rebuilt or fetched in a
+terminal while IDEiL stays in front and nothing is saved: that waits for at most the interval of the
+packages and a round. The answer keeps its meaning: `unchanged` says that the part asked is as it
+was listed now and that the other part was so when it was last looked at; a change found in either
+part stays a change for every later question of that import (`InputsBase.check`). The projects'
+settings are compared every 2 s whatever the intervals (`Local.lastSettingsMs`), in a round that
+asks no engine when no question is due.
 
 **How often a poll comes, and when a changed mark is on screen.** In the terminal the loop polls the bridge on
 every tick, and a tick waits at most 50 ms for input. In the GUI the bridge is polled every 100 ms while
@@ -696,10 +731,12 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
    setup whose `importArts` differ from the ones the engine started with is another build: Lake's late
    answer for the file restarts the engine with it (`lateVerdict`). A module of the cache whose record
    the search path does not lead to makes the answer `incomplete` ("no record of Lake's build of M on the
-   search path", T16b). The followed tab's engine is asked every
-   `max(2 s, 100 T)`, T the measured duration of the last round ("The interval of the question about
-   the inputs": about 15 s for a file that imports all of Mathlib), and every engine at once when a
-   build IDEiL ran ends; until the next answer the followed tab's mark is the one from before (the
+   search path", T16b). The followed tab's engine is asked about the workspace's own build products
+   every 2 s and about those under `.lake/packages` every `max(2 s, 100 T)`, T the measured duration
+   of the last round of that part ("The interval of the question about the inputs": 15 to 19 s for a
+   file that imports all of Mathlib on a machine at a load average of 6 to 12), about every input at
+   once when the window comes back to the front, after a save and when the settings change, and every
+   engine at once when a build IDEiL ran ends; until the next answer the followed tab's mark is the one from before (the
    bounds are in "The construction"). The other tabs
    show no positive mark and their engines are asked when they are shown. A file written while or after the import ran counts as changed.
 4. **The toolchain's own library** (the build products under the `lib/lean` folder of the engine's

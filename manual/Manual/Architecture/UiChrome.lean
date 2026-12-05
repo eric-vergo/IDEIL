@@ -174,10 +174,15 @@ reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when these conditi
 
 * The engine stated that the version is finished.
 * The engine confirmed that the build products that it imported are the ones on disk. The bridge
-  asks one time before, then periodically for the followed document, and for each engine when a
-  build ends. The period is two seconds, or 100 times the measured time of the last question when
-  that is longer ({name Ideil.UI.EngineBridge.inputsIntervalMs}`inputsIntervalMs`). Thus the
-  question uses at most 1 % of one processor core.
+  asks about every product one time before. It then asks about two parts on two periods
+  ({name Ideil.Engine.InputsScope}`InputsScope`). The part `own` holds the products of the
+  workspace and of its path dependencies. The bridge asks about it every two seconds. The part
+  `packages` holds the products under `.lake/packages`. Its period is two seconds, or 100 times
+  the measured time of its last periodic question when that is longer
+  ({name Ideil.UI.EngineBridge.inputsIntervalMs}`inputsIntervalMs`). Thus each part uses at most
+  1 % of one processor core. The bridge asks about every product at once when a build ends, when
+  the window comes back to the front, after a save and when the settings change
+  ({name Ideil.UI.EngineBridge.askInputs}`askInputs`).
 * The {file}`lean-toolchain` and the lakefiles of the project are the ones that IDEiL created the
   engine for. The bridge compares them every two seconds for each project.
 
