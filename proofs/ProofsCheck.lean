@@ -2120,6 +2120,7 @@ def planted : List (Name × List String) :=
      ["HomeExtras._other: declared in ProofsPlanted.HomeExtras and not on its list",
       "HomeExtras._rollback: declared in ProofsPlanted.HomeExtras and not on its list",
       "HomeExtras._wipeImpl: unsafe, in ProofsPlanted.HomeExtras",
+      "HomeExtras._other: an initializer in ProofsPlanted.HomeExtras",
       "HomeExtras.Cell.wipe: compiled code replaces it (implemented_by",
       "HomeExtras.Cell.hit: its type is not the one on the list",
       "ProofsPlanted.HomeExtras.Cell.zero: on the list of",
