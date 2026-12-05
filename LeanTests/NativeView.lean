@@ -473,29 +473,32 @@ def emptyMarked (ck : String → Bool → String → IO Unit) : IO Unit := do
     (w.isEmpty && d == "abe|3,0|-1,0") s!"{w} {d}"
 
 /-- The checks of line breaks and tabs in committed text: outside a key event (dictation's "new
-line", an input method) each reaches Lean as the key word of Return or Tab, in order with the text
-(CR, LF and CR LF each one break; U+2028 and U+2029 are text); inside a key event they stay
-filtered, because the key's own word acts. A paste is a key with Command and brings no committed
-text. -/
+line", an input method) each reaches Lean as typed text, a text word of U+000A or U+0009 without
+modifiers, in order with the text (CR, LF and CR LF each one break; U+2028 and U+2029 are text);
+inside a key event they stay filtered, because the key's own word acts. A paste is a key with
+Command and brings no committed text. A break is one of the view's text messages: after Lean's
+text that took it, a range over the text after the break erases; when Lean did not take it, no
+range erases until a plain commit. -/
 def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
   settle
   let r0 ← refusals
   let (w, _) ← drive ["before", "commit -1 0 u:68,69,a,77"]
   let d ← doc
-  ck "line break: committed text with a line feed gives Return's key word in its place"
-    (same w #[0x40000068, 0x40000069, 257, 0x40000077] &&
-      Compose.decode w == #[.key (.char 'h') {}, .key (.char 'i') {}, .key .enter {},
+  ck "line break: committed text with a line feed gives a typed line break in its place"
+    (same w #[0x40000068, 0x40000069, 0x4000000A, 0x40000077] &&
+      Compose.decode w == #[.key (.char 'h') {}, .key (.char 'i') {}, .typedBreak,
         .key (.char 'w') {}] && d == "w|1,0|-1,0") s!"{w} {d}"
   let (w, _) ← drive ["commit -1 0 u:61,d,a,62", "commit -1 0 u:63,d,64"]
   ck "line break: CR LF is one break, CR alone is one break"
-    (same w #[0x40000061, 257, 0x40000062, 0x40000063, 257, 0x40000064]) s!"{w}"
+    (same w #[0x40000061, 0x4000000A, 0x40000062, 0x40000063, 0x4000000A, 0x40000064]) s!"{w}"
   let (w, _) ← drive ["commit -1 0 u:61,9,62", "commit -1 0 u:61,1,62"]
-  ck "line break: a tab gives Tab's key word; another control character is left out"
-    (same w #[0x40000061, 258, 0x40000062, 0x40000061, 0x40000062] &&
-      (Compose.decode w).toList.take 3 == [.key (.char 'a') {}, .key .tab {}, .key (.char 'b') {}])
+  ck "line break: a tab gives a typed tab; another control character is left out"
+    (same w #[0x40000061, 0x40000009, 0x40000062, 0x40000061, 0x40000062] &&
+      (Compose.decode w).toList.take 3 == [.key (.char 'a') {}, .typedTab, .key (.char 'b') {}])
     s!"{w}"
   let (w, _) ← drive ["commit -1 0 u:a"]
-  ck "line break: a commit of a line feed alone gives one Return" (same w #[257]) s!"{w}"
+  ck "line break: a commit of a line feed alone gives one typed line break"
+    (same w #[0x4000000A]) s!"{w}"
   let (w, _) ← drive ["commit -1 0 u:61,2028,62,2029"]
   ck "line break: U+2028 and U+2029 are text"
     (same w #[0x40000061, 0x40002028, 0x40000062, 0x40002029]) s!"{w}"
@@ -508,8 +511,22 @@ def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
   let d ← doc
   let (w, _) ← drive ["commit 0 1 é"]
   ck "line break: after a break, the copy is the text after it, and a range over it erases nothing"
-    (same w0 #[0x40000063, 257, 0x40000064] && d == "d|1,0|-1,0" && same w #[0x400000E9])
+    (same w0 #[0x40000063, 0x4000000A, 0x40000064] && d == "d|1,0|-1,0" && same w #[0x400000E9])
     s!"{w0} {d} {w}"
+  -- Lean's text after the break, the editor having taken the three messages (`c`, the break,
+  -- `d`) and indented the new line: a range over the `d` erases it
+  settle
+  discard <| drive ["before ab", "commit -1 0 u:63,a,64", "took 3 u:20,20,64"]
+  let d ← doc
+  let (w, _) ← drive ["commit 2 1 X"]
+  ck "line break: after Lean's text that took the break, a range over the text after it erases"
+    (d == "  d|3,0|-1,0" && same w #[Compose.eraseWord 1, 0x40000058]) s!"{d} {w}"
+  -- the same, Lean having taken `c` and `d` but not the break: the break counts, so no range
+  settle
+  discard <| drive ["before ab", "commit -1 0 u:63,a,64", "took 2 u:20,20,64"]
+  let (w, _) ← drive ["commit 2 1 X"]
+  ck "line break: a break that Lean did not take stops ranges until a plain commit"
+    (same w #[0x40000058]) s!"{w}"
   -- inside a key event the break is the key's: the input method's text keeps no break
   settle
   let (w, _) ← drive ["before abe", "taken 0 u:61,a,62", "key 18 0 0 1"]
@@ -535,7 +552,8 @@ def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
 
 /-- The checks of committed text outside a key event after a modifier key went down and its release
 went to another app (Spotlight, the Character Viewer): the commit carries no modifier, so a stale
-Command does not drop its text and a stale Control does not make the decoder drop it. -/
+Command does not drop its text, a stale Control does not make the decoder drop it, and a stale
+Shift does not make a dictated tab Shift-Tab. -/
 def staleModifiers (ck : String → Bool → String → IO Unit) : IO Unit := do
   settle
   let r0 ← refusals
@@ -553,6 +571,19 @@ def staleModifiers (ck : String → Bool → String → IO Unit) : IO Unit := do
       Compose.decode w == #[.key (.char 'a') {}, .key (.char 'b') {}, .key (.char 'c') {}] &&
       (← refusals) == r0) s!"{w0} {w} {repr (Compose.decode w)}"
   discard <| drive ["flags 59 0"]
+  settle
+  discard <| drive ["flags 55 8"]
+  let (w, _) ← drive ["commit -1 0 u:61,a,62"]
+  ck "stale modifier: after a Command press, a dictated line break is a plain typed break"
+    (same w #[0x40000061, 0x4000000A, 0x40000062]) s!"{w}"
+  discard <| drive ["flags 55 0"]
+  settle
+  discard <| drive ["flags 56 1"]
+  let (w, _) ← drive ["commit -1 0 u:61,9,62"]
+  ck "stale modifier: after a Shift press, a dictated tab is a plain typed tab"
+    (same w #[0x40000061, 0x40000009, 0x40000062] &&
+      Compose.decode w == #[.key (.char 'a') {}, .typedTab, .key (.char 'b') {}]) s!"{w}"
+  discard <| drive ["flags 56 0"]
 
 /-- The text words of the first `n` code points of `p` repeated (`p` of BMP characters, as the
 inject lines' count repeats it by UTF-16 units). -/

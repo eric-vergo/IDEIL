@@ -14,8 +14,9 @@
  * sent; then the held words. When the key came back as a command, its key word (the last in the queue) moves
  * after the held words, so the text goes in before the command acts (a dead key's accent, then Return: the
  * accent, then the break). A line break or a tab in a commit outside a key event (dictation's "new line", an
- * input method) goes in as the key word of Return or Tab, in its place; inside a key event the key's own word acts,
- * and the break is filtered as other controls are. A refused commit is counted and, with IDEIL_GUI_TRACE=1,
+ * input method) goes in as typed text, the text word of U+000A or U+0009 without modifiers, in its place (Lean
+ * decodes it as a typed break or tab, not the Return or Tab key); inside a key event the key's own word acts, and
+ * the break is filtered as other controls are. A refused commit is counted and, with IDEIL_GUI_TRACE=1,
  * traced (fcr, IdeilGui.FrameTrace). Main thread. C: plain memory and stderr. */
 #ifdef __APPLE__
 #include <stdio.h>
@@ -64,8 +65,8 @@ size_t ideil_native_kept(const uint32_t *cp, size_t n, uint32_t m) {
   for (size_t i = 0; i < n && !(m & 8); i++) c += kept(cp[i]);
   return c;
 }
-/* Whether code point i of cp is a line break or a tab that a commit outside a key event gives as the key
- * word of Return or Tab: LF, CR and CR LF (one break, at the CR), and HT. U+2028 and U+2029 are text. */
+/* Whether code point i of cp is a line break or a tab that a commit outside a key event gives as typed text:
+ * LF, CR and CR LF (one break, at the CR), and HT. U+2028 and U+2029 are text. */
 static int brk1(const uint32_t *cp, size_t i) {
   uint32_t c = cp[i]; return c == 13 || c == 9 || (c == 10 && !(i && cp[i - 1] == 13)); }
 /* How many of the n code points cp, committed with modifiers m, are such breaks and tabs: none with Command. */
@@ -76,20 +77,19 @@ size_t ideil_native_breaks(const uint32_t *cp, size_t n, uint32_t m) {
 }
 /* Committed text that replaces the k code points before the caret, as one message: the erase message (bits
  * 31 and 29, and k) when k is not 0, then each code point that ideil_native_kept keeps, with bit 30 and the
- * modifier bits, and with brk (outside a key event) each break and tab as the key word of Return or Tab
- * (macOS key codes 36 and 48 through Lean's key map, no modifier: the editor's own new line and tab), all
- * in the order they came (the erase alone for an empty commit over a range). 1 when it went in or was
- * empty, 0 when the queue or the hold had no room for it. */
+ * modifier bits, and with brk (outside a key event) each break as U+000A and each tab as U+0009, with bit 30
+ * and no modifier (IdeilGui.Keys: a typed break or tab), all in the order they came (the erase alone for an
+ * empty commit over a range). 1 when it went in or was empty, 0 when the queue or the hold had no room. */
 int ideil_native_text(const uint32_t *cp, size_t n, unsigned k, uint32_t m, int brk, double ts) {
   ideil_native_note(ts, 0, m);
   size_t c = ideil_native_kept(cp, n, m), b = brk ? ideil_native_breaks(cp, n, m) : 0, j = 0;
   if (!c && !b && !k) return 1;
-  uint32_t *w = c + b + (k != 0) <= HN ? malloc((c + b + 1) * 4) : NULL, x;
+  uint32_t *w = c + b + (k != 0) <= HN ? malloc((c + b + 1) * 4) : NULL;
   if (!w) return 0;
   if (k) w[j++] = 0xa0000000u | (k < 0xffff ? k : 0xffff);
   for (size_t i = 0; i < n; i++)
     if (kept(cp[i])) w[j++] = cp[i] | 1u << 30 | ideil_native_keymods(m);
-    else if (b && brk1(cp, i) && (x = ideil_native_keyword(cp[i] == 9 ? 48 : 36, 0))) w[j++] = x;
+    else if (b && brk1(cp, i)) w[j++] = (cp[i] == 9 ? 9u : 10u) | 1u << 30;
   int ok = ideil_native_put(w, j); free(w); return ok;
 }
 #endif

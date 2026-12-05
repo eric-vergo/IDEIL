@@ -20,7 +20,7 @@ void ideil_native_set_map(const uint8_t *bytes, size_t n);
 void ideil_native_note(double ts, int wheel, uint32_t mods);
 int ideil_native_key(unsigned mac, int repeat, uint32_t mods, double ts);
 int ideil_native_push(const uint32_t *w, size_t n); int ideil_native_pop(uint32_t *w); size_t ideil_native_room(void);
-uint32_t ideil_native_keymods(uint32_t mods); uint32_t ideil_native_keyword(unsigned mac, uint32_t mods);
+uint32_t ideil_native_keymods(uint32_t mods);
 void ideil_native_button(int b, int down, double x, double y, uint32_t mods, double ts);
 void ideil_native_motion(double x, double y, uint32_t mods, double ts);
 void ideil_native_scroll(double dx, double dy, uint32_t mods, int phase, double ts);

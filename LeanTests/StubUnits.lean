@@ -181,6 +181,7 @@ import LeanTests.TreeWalks
 import LeanTests.TrustFixes
 import LeanTests.TrustPrompt
 import LeanTests.TrustRecords
+import LeanTests.TypedBreaks
 import LeanTests.UndoSteps
 import LeanTests.UnsavedWork
 import LeanTests.UserFileOpen
@@ -232,6 +233,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   NativeKeys.run ck  -- the native view's key map (LeanTests/NativeKeys.lean)
   InlineCompose.run ck  -- the input method's composition (LeanTests/InlineCompose.lean)
+  TypedBreaks.run ck  -- a line break or tab typed outside a key event (LeanTests/TypedBreaks.lean)
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
   MenuTerminalRegressions.run ck  -- LeanTests/MenuTerminalRegressions.lean
   BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)
