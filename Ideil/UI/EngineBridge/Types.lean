@@ -501,15 +501,18 @@ structure Shared where
   inputsRounds : IO.Ref Nat
   /-- The times (ms) the engine in front took to answer the last periodic rounds of the part `own`
   alone (`Engine.InputsScope.own`, `startInputs`), the oldest first, at most
-  `Config.inputsCostWindow` of them (`pushCost`). An engine that gave no answer adds nothing, and
-  no other round is measured: not a round of every input (the first question of an op epoch, which
-  makes the list; the round after a build; a round asked for at once), and not the reading of the
-  projects' settings. The next periodic round of that part waits for `inputsIntervalMs` of their
-  `leastCost`. -/
-  ownCosts : IO.Ref (Array Nat)
+  `Config.inputsCostWindow` of them (`pushCost`), for the followed document they were measured
+  for (`PartCosts`): the rounds of a different document count for nothing (`PartCosts.of`). A
+  round that the engine answered after `Config.inputsAnswerMs` counts with its whole time when its
+  answer comes. An engine that gave no answer at all (it threw, or it never returned) adds nothing,
+  and no other round is measured: not a round of every input (the first question of an op epoch,
+  which makes the list; the round after a build; a round asked for at once), and not the reading
+  of the projects' settings. The next periodic round of that part waits for `inputsIntervalMs` of
+  their `leastCost`. -/
+  ownCosts : IO.Ref PartCosts
   /-- The same for the part `packages` (`Engine.InputsScope.packages`): measured from its own
   periodic rounds only. -/
-  pkgCosts : IO.Ref (Array Nat)
+  pkgCosts : IO.Ref PartCosts
   /-- The record of the engine in `engine` (`Guard.wrap`): set and cleared with it. -/
   guard : IO.Ref (Option (IO.Ref Guard))
   /-- The version counter of the records of the bridge. Each guard moves it with each change of what

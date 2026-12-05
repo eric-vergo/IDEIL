@@ -37,7 +37,13 @@ Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of 
    (`noteLoaded`): a later record of the same file does not replace it, so a library rebuilt after
    the load stays a change;
 7. the interval of a part under load: one slow round among fast ones does not stretch it, a part
-   whose last four rounds were slow is stretched, and never past the ceiling of 30 s.
+   whose last four rounds were slow is stretched, and never past the ceiling of 30 s;
+8. the rounds measured for one followed document do not stretch the interval of the next: after
+   four slow rounds of a document, the document that becomes the followed one is asked every 2 s,
+   and the first document, followed again after it, starts from 2 s as well;
+9. a round that the engine answers after the round stopped waiting (`Config.inputsAnswerMs`)
+   counts with its whole time once its answer comes: four such rounds stretch the interval to the
+   ceiling, and no round is asked while the question is out.
 -/
 
 namespace LeanTests.EngineInputs
@@ -139,6 +145,7 @@ open Ideil.UI.EngineBridge in
 /-- Item 5 of the module docstring: the bridge's schedule of the two parts. -/
 def checkSchedule (check : Check) : IO Unit := do
   let br ← new {} "/w/a.lean"
+  let doc := (← br.loc.get).path.toString
   let asked ← IO.mkRef (#[] : Array Ideil.Engine.InputsScope)
   let delay ← IO.mkRef (fun (_ : Ideil.Engine.InputsScope) => (0 : Nat))
   let eng := scopeEngine asked delay
@@ -155,11 +162,12 @@ def checkSchedule (check : Check) : IO Unit := do
   let l0 ← ask (← br.loc.get) 1000
   check "engine inputs: the first question of an epoch asks every input, and its time (the list) \
       stretches neither interval"
-    ((← asked.get) == #[.all] && (← br.sh.ownCosts.get).isEmpty && (← br.sh.pkgCosts.get).isEmpty &&
+    ((← asked.get) == #[.all] && (← br.sh.ownCosts.get).costs.isEmpty &&
+     (← br.sh.pkgCosts.get).costs.isEmpty &&
      l0.lastOwnMs == 1000 && l0.lastPkgMs == 1000) s!"{repr (← asked.get)}"
   asked.set #[]
   -- confirmed; the packages' last four periodic rounds took 250 ms each (interval 25 s)
-  br.sh.pkgCosts.set #[250, 250, 250, 250]
+  br.sh.pkgCosts.set { doc, costs := #[250, 250, 250, 250] }
   delay.set fun s => if s == .packages then 50 else 0
   let c0 := { l0 with inputsEpoch? := some (← br.sh.opEpoch.get), lastOwnMs := 10000,
                       lastPkgMs := 10000, lastSettingsMs := 10000 }
@@ -173,8 +181,8 @@ def checkSchedule (check : Check) : IO Unit := do
     (n1 == 0 && (← asked.get) == #[.own, .own, .packages] && c2.lastOwnMs == 12000 &&
      c3.lastPkgMs == 10000 && c4.lastPkgMs == 35000 && c4.lastOwnMs == 34000)
     s!"{n1} {repr (← asked.get)} {c4.lastOwnMs} {c4.lastPkgMs}"
-  let ownMs := leastCost 4 (← br.sh.ownCosts.get)
-  let pkgMs := leastCost 4 (← br.sh.pkgCosts.get)
+  let ownMs := leastCost 4 ((← br.sh.ownCosts.get).of doc)
+  let pkgMs := leastCost 4 ((← br.sh.pkgCosts.get).of doc)
   check "engine inputs: a slow round of the packages (50 ms, after rounds of 250 ms) sets the \
       packages' interval only; the part own keeps its 2 s"
     (pkgMs ≥ 50 && ownMs < 20 &&
@@ -189,8 +197,8 @@ def checkSchedule (check : Check) : IO Unit := do
     ((← asked.get) == #[.own, .packages]) s!"{repr (← asked.get)}"
   asked.set #[]
   -- a round of every input asked for: at once, one round, not measured
-  br.sh.ownCosts.set #[7, 7, 7, 7]
-  br.sh.pkgCosts.set #[70, 70, 70, 70]
+  br.sh.ownCosts.set { doc, costs := #[7, 7, 7, 7] }
+  br.sh.pkgCosts.set { doc, costs := #[70, 70, 70, 70] }
   let e0 := { c4 with lastOwnMs := 400000, lastPkgMs := 400000, lastSettingsMs := 400000,
                       inputsAllNow := true }
   let e1 ← ask e0 400500
@@ -198,7 +206,8 @@ def checkSchedule (check : Check) : IO Unit := do
   check "engine inputs: a round of every input asked for comes at once, one round for one \
       request, and changes neither measured time"
     ((← asked.get) == #[.all] && !e1.inputsAllNow && e2.lastOwnMs == 400500 &&
-     (← br.sh.ownCosts.get) == #[7, 7, 7, 7] && (← br.sh.pkgCosts.get) == #[70, 70, 70, 70])
+     (← br.sh.ownCosts.get).costs == #[7, 7, 7, 7] &&
+     (← br.sh.pkgCosts.get).costs == #[70, 70, 70, 70])
     s!"{repr (← asked.get)}"
   asked.set #[]
   -- asked for while no engine in front states a finished check: dropped (that engine is asked
@@ -284,6 +293,96 @@ def checkOwnStretch (check : Check) : IO Unit := do
     (slowRounds && !early && !beforeCeiling && atCeiling && again)
     s!"{slowRounds} {early} {beforeCeiling} {atCeiling} {again}"
 
+open Ideil.UI.EngineBridge in
+/-- Item 8 of the module docstring: the measured rounds of one followed document against the
+interval of the next one. -/
+def checkCostsFollowDoc (check : Check) : IO Unit := do
+  let br ← new {} "/w/a.lean"
+  let asked ← IO.mkRef (#[] : Array Ideil.Engine.InputsScope)
+  let delay ← IO.mkRef (fun (_ : Ideil.Engine.InputsScope) => (0 : Nat))
+  let eng := scopeEngine asked delay
+  let settle : IO Unit := do
+    for _ in [0:1000] do
+      if !(← br.sh.inputsBusy.get) then break
+      IO.sleep 2
+  let ask (loc : Local) (now : Nat) : IO (Bool × Local) := do
+    asked.set #[]
+    let l ← askInputs br loc now (some eng)
+    settle
+    return ((← asked.get) == #[.own], l)
+  let (_, l0) ← ask (← br.loc.get) 1000
+  let mut l := { l0 with path := "/w/a.lean", inputsEpoch? := some (← br.sh.opEpoch.get),
+                         lastOwnMs := 10000, lastPkgMs := 1000000000, lastSettingsMs := 10000 }
+  -- four slow rounds of the document `a` (310 ms: 100 times that is over the ceiling)
+  delay.set fun s => if s == .own then 310 else 0
+  let mut slow := true
+  for i in [1:5] do
+    let (a, l') ← ask l (10000 + 2000 * i)
+    slow := slow && a
+    l := l'
+  delay.set fun _ => 0
+  let (aEarly, _) ← ask l 20000
+  -- the followed document becomes `b` (same epoch here, so only the periodic rounds are asked)
+  let (bAsked, lb) ← ask { l with path := "/w/b.lean" } 20000
+  let (bNext, lb2) ← ask lb 22000
+  -- back to `a`: its own rounds are gone with the switch, so it is not stretched either
+  let (aBack, _) ← ask { lb2 with path := "/w/a.lean" } 24000
+  check "engine inputs: four slow rounds of one followed document stretch its interval only: the \
+      document that becomes the followed one is asked 2 s after the last round, and every 2 s"
+    (slow && !aEarly && bAsked && bNext && aBack)
+    s!"{slow} {aEarly} {bAsked} {bNext} {aBack}"
+
+open Ideil.UI.EngineBridge in
+/-- Item 9 of the module docstring: rounds that the engine answers after the round stopped waiting.
+-/
+def checkOverrunCounts (check : Check) : IO Unit := do
+  -- the round waits 40 ms; the engine answers each question of the part `own` after 300 ms
+  let br ← new { inputsAnswerMs := 40 } "/w/a.lean"
+  let asked ← IO.mkRef (#[] : Array Ideil.Engine.InputsScope)
+  let delay ← IO.mkRef (fun (_ : Ideil.Engine.InputsScope) => (0 : Nat))
+  let eng := scopeEngine asked delay
+  -- the round has ended and the question that ran past it has returned
+  let settle : IO Unit := do
+    for _ in [0:1000] do
+      if !(← br.sh.inputsBusy.get) && (← br.sh.inputsSilent.get).isEmpty then break
+      IO.sleep 2
+  let ask (loc : Local) (now : Nat) : IO (Bool × Local) := do
+    asked.set #[]
+    let l ← askInputs br loc now (some eng)
+    settle
+    return ((← asked.get) == #[.own], l)
+  let (_, l0) ← ask (← br.loc.get) 1000
+  let mut l := { l0 with inputsEpoch? := some (← br.sh.opEpoch.get), lastOwnMs := 10000,
+                         lastPkgMs := 1000000000, lastSettingsMs := 10000 }
+  delay.set fun s => if s == .own then 300 else 0
+  let mut over := true
+  for i in [1:5] do
+    let (a, l') ← ask l (10000 + 2000 * i)
+    over := over && a
+    l := l'
+  let costs := (← br.sh.ownCosts.get).costs
+  -- 100 times 300 ms is the ceiling: the next round 30 s after the last one (18000)
+  let (early, l1) ← ask l 20000
+  let (before, l2) ← ask l1 47999
+  let (atCeiling, _) ← ask l2 48000
+  check "engine inputs: a round answered after the round stopped waiting counts with its whole \
+      time; four of them stretch the interval of the part to the ceiling of 30 s"
+    (over && costs.size == 4 && costs.all (· ≥ 300) && !early && !before && atCeiling)
+    s!"{over} {costs} {early} {before} {atCeiling}"
+  -- while a question of the engine in front is out, no other is asked
+  delay.set fun s => if s == .own then 200 else 0
+  asked.set #[]
+  let _ ← askInputs br { l with lastOwnMs := 0 } 100000 (some eng)
+  for _ in [0:1000] do
+    if !(← br.sh.inputsBusy.get) then break
+    IO.sleep 2
+  let _ ← askInputs br { l with lastOwnMs := 0 } 200000 (some eng)
+  let n := (← asked.get).size
+  settle
+  check "engine inputs: no round asks the engine in front while its question that ran past the \
+      last round is still out"
+    (n == 1) s!"{n}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let lib := "/opt/lean/lib/lean"
@@ -335,6 +434,8 @@ def run (check : Check) : IO Unit := do
   checkParts check
   checkSchedule check
   checkOwnStretch check
+  checkCostsFollowDoc check
+  checkOverrunCounts check
   withTempDir fun tmp => do
     let p := tmp / "libprobe.dylib"
     IO.FS.writeFile p "first"

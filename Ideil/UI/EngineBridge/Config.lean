@@ -412,6 +412,28 @@ def leastCost (window : Nat) (costs : Array Nat) : Nat :=
   if costs.size < w then 0
   else (costs.extract (costs.size - w) costs.size).foldl min (costs.back?.getD 0)
 
+/-- The times (ms) of the last periodic rounds of one part of the inputs, with the followed
+document they were measured for (`Shared.ownCosts`, `Shared.pkgCosts`). The time of a part depends
+on what the followed document imports, so the rounds of one document never set the interval of a
+different one (`PartCosts.of`). -/
+structure PartCosts where
+  /-- The followed document (its path) that `costs` were measured for. -/
+  doc : String := ""
+  /-- The times of its last periodic rounds, the oldest first (`pushCost`). -/
+  costs : Array Nat := #[]
+deriving BEq, Repr, Inhabited
+
+/-- The times of the rounds that `pc` holds for the followed document `doc`: none when they were
+measured for a different document. Thus the first rounds of a document that just became the
+followed one come every `Config.inputsPollMs`, whatever the rounds of the document before took. -/
+def PartCosts.of (pc : PartCosts) (doc : String) : Array Nat :=
+  if pc.doc == doc then pc.costs else #[]
+
+/-- `pc` with the time `ms` of one more round for the followed document `doc` (`pushCost` of the
+last `window`). The rounds of a different document that `pc` held are dropped. -/
+def PartCosts.push (window : Nat) (pc : PartCosts) (doc : String) (ms : Nat) : PartCosts :=
+  { doc, costs := pushCost window (pc.of doc) ms }
+
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=
   try IO.FS.realPath p catch _ => pure p

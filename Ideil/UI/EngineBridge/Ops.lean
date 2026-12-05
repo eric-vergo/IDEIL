@@ -390,8 +390,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     bannerShown := ← IO.mkRef #[]
     inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[],
     inputsSilent := ← IO.mkRef #[],
-    inputsRounds := ← IO.mkRef 0, ownCosts := ← IO.mkRef #[],
-    pkgCosts := ← IO.mkRef #[], guard := ← IO.mkRef none,
+    inputsRounds := ← IO.mkRef 0, ownCosts := ← IO.mkRef {},
+    pkgCosts := ← IO.mkRef {}, guard := ← IO.mkRef none,
     rev := ← IO.mkRef 0,
     trustDue := ← IO.mkRef true, settingsChanged := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }

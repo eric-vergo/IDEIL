@@ -503,11 +503,15 @@ number from the creation of the engine. The keys whose number is different now a
 `Shared.settingsChanged`, with the number compared.
 
 `cost?` is where the time the engine in front took to answer goes (`Shared.ownCosts` or
-`Shared.pkgCosts`, through `pushCost`), for a periodic round of one part; `none` for every other
-round. The reading of the settings is not part of it. -/
+`Shared.pkgCosts`, through `PartCosts.push`), with the followed document it is measured for, for a
+periodic round of one part; `none` for every other round. The reading of the settings is not part
+of it. An engine in front that answers after the round stopped waiting (`Config.inputsAnswerMs`)
+adds its whole time when its answer comes: its question ran to the end, and the next round is
+asked once it has returned, so the interval stretches by what the round really took. An engine
+that threw, or never returns, adds nothing. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true)
-    (cost? : Option (IO.Ref (Array Nat)) := none) : IO Unit := do
+    (cost? : Option (IO.Ref PartCosts × String) := none) : IO Unit := do
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -528,8 +532,19 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       -- (each question with a cell its task fills when the engine has answered, before the task
       -- takes the engine off the list of silent ones: the round reads the cell, so an engine
       -- that the round puts on that list is always taken off it by its own task afterwards)
-      -- (the time the engine in front took to answer, for the interval of the periodic rounds)
-      let frontMs ← IO.mkRef 0
+      -- (the time the engine in front took to answer, for the interval of the periodic rounds:
+      -- taken once, by the round when the answer came in time, else by the question's own task
+      -- when it returns; `measured` before `over` on one side, `over` before `measured` on the
+      -- other, so at least one of the two sees the other's write, and `taken` lets one of them
+      -- add it)
+      let measured ← IO.mkRef (none : Option Nat)
+      let over ← IO.mkRef false
+      let taken ← IO.mkRef false
+      let takeCost : IO Unit := do
+        if let some (cost, doc) := cost? then
+          if let some ms ← measured.get then
+            if !(← taken.modifyGet fun t => (t, true)) then
+              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc ms)
       let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
@@ -539,14 +554,17 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
           let s0 ← IO.monoMsNow
           -- (an engine that throws gave no answer)
           let i ← try some <$> e.inputs a.scope catch _ => pure none
-          if a.front then frontMs.set ((← IO.monoMsNow) - s0)
+          if a.front && i.isSome then measured.set (some ((← IO.monoMsNow) - s0))
           cell.set (some i)
+          -- (an answer after the round stopped waiting: its time is added here)
+          if a.front && (← over.get) then takeCost
           br.sh.inputsSilent.modify (·.filter (· != k))
         waiting := waiting.push (a, cell)
       let deadline := (← IO.monoMsNow) + br.cfg.inputsAnswerMs
       while !(← waiting.allM fun (_, c) => return (← c.get).isSome) &&
           (← IO.monoMsNow) < deadline do
         IO.sleep 5
+      over.set true
       for (a, cell) in waiting do
         let answer (i : Option Engine.InputsState) : InputsAnswer :=
           { key := a.key, front := a.front, epoch := a.epoch, afterBuild, guard? := a.guard?,
@@ -561,12 +579,9 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
           -- there, so it is taken off here; a task that answers after this takes it off itself)
           if (← cell.get).isSome then br.sh.inputsSilent.modify (·.filter (· != a.key))
           br.sh.inputsAnswers.modify (·.push (answer none))
-      -- (a round that did not ask the engine in front, the settings alone, measures nothing, and
-      -- an engine in front that gave no answer adds nothing)
-      if let some cost := cost? then
-        if ← waiting.anyM fun (a, c) => return a.front && (← c.get).isSome then
-          let ms ← frontMs.get
-          cost.modify (pushCost br.cfg.inputsCostWindow · ms)
+      -- (a round that did not ask the engine in front, the settings alone, measures nothing; an
+      -- engine in front that has not answered yet adds its time when it does)
+      takeCost
       if counts then br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
@@ -714,7 +729,9 @@ in flight. It asks these engines:
   asked for (`Local.inputsAllNow`: the window came back to the front, a file was saved, the
   settings of a project changed);
 * else the active engine about **one part** when its interval is over: the part `own` every
-  `inputsIntervalMs` of its own measured time (`leastCost` of `Shared.ownCosts`), which is
+  `inputsIntervalMs` of its own measured time (`leastCost` of `Shared.ownCosts`, of the rounds
+  measured for the followed document only: a document that just became the followed one starts at
+  `Config.inputsPollMs`), which is
   `Config.inputsPollMs` while a round of it takes at most a share of `Config.inputsCoreShare`, and
   at most `Config.inputsCeilingMs`; the part `packages` in the same way from its own measured time
   (`Shared.pkgCosts`), and not before the test hook's floor (`inputsPackagesFloorMs`, the test
@@ -741,8 +758,11 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   -- (each part from the shortest of its last rounds, so one slow round stretches nothing)
   let iv (costs : Array Nat) : Nat := inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare
     cfg.inputsCeilingMs (leastCost cfg.inputsCostWindow costs)
-  let ownIv := iv (← br.sh.ownCosts.get)
-  let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0) (iv (← br.sh.pkgCosts.get))
+  -- (only the rounds measured for the document followed now count)
+  let doc := loc.path.toString
+  let ownIv := iv ((← br.sh.ownCosts.get).of doc)
+  let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0)
+    (iv ((← br.sh.pkgCosts.get).of doc))
   -- (the settings are compared every `inputsPollMs`, whatever the intervals of the inputs)
   let settingsDue := now ≥ loc.lastSettingsMs + cfg.inputsPollMs
   -- every input at once: the first question of an epoch, after a build, or asked for
@@ -799,7 +819,7 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
        guard? := some m.state.guard } : InputsAsk)
   -- only a periodic round of one part is measured, for the interval of that part
   let cost? := if whole then none
-    else if scope == .own then some br.sh.ownCosts else some br.sh.pkgCosts
+    else if scope == .own then some (br.sh.ownCosts, doc) else some (br.sh.pkgCosts, doc)
   startInputs br asks sweep tokens counts cost?
   return loc
 
