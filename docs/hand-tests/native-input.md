@@ -185,3 +185,12 @@ reference: when unsure, try the same keys in VS Code and compare.
    whether the symbol arrived (or nothing, or a beep); and anything else that the key press did in
    IDEiL (a completion popup, a message in the status bar, a moved caret). If the viewer does not
    open from the key, write "no viewer from the key" and open it from the Edit menu for this part.
+22. **A commit by a Control chord.** Switch to Hiragana. On an empty line, type `nihon` (do not press
+   Return), so that にほん shows as composed text. Press Control-K: the Japanese input source converts
+   the composed text to katakana (ニホン). Press Control-J: it goes back to hiragana (にほん). Press
+   Control-L: it converts to full-width letters (ｎｉｈｏｎ). Press Control-K again, then Control-M,
+   which commits as Return does. Pass: after each chord the composed text shows the conversion; after
+   Control-M the line holds ニホン once, with no composed text left; no letter is typed twice (such as
+   `kニホン` or ニホンニホン), nothing is lost, and no Control chord did an IDEiL command (a popup, a
+   moved caret, a new line). If your version converts a chord to something else, write the chord and
+   what the line then held.

@@ -243,9 +243,17 @@ tag := "replace-in-files"
 
 {kbd}[Cmd-Shift-H] ({cmd}[Search: Replace in Files…]) asks for the query, if there is no search
 yet. It then asks for the replacement. Then it asks for confirmation in a dialog:
-`Replace 12 matches in 3 files?`. IDEiL changes open files in their tabs, as one undo step each.
-They stay unsaved until you save them. IDEiL rewrites the other files on disk directly, and keeps
-their line endings.
+`Replace 12 matches in 3 files?`. {kbd}[Enter] runs the selected button, which is *Replace* first.
+*Cancel* (or {kbd}[Esc]) closes the dialog and changes no file. IDEiL changes open files in their
+tabs, as one undo step each. They stay unsaved until you save them. IDEiL rewrites the other files
+on disk directly, and keeps their line endings.
+
+The message then counts the matches and the files that IDEiL changed:
+`Replaced 12 matches in 3 files`. If IDEiL did not change a file on disk, the message names it with
+the reason, for example `; not changed: Notes.lean (read-only)`. The reasons are `read-only`,
+`changed since the search` (no matched line is as the search found it), `changed on disk` (a
+different program wrote the file during the replace), `outside the workspace`, `not readable` and
+`not written`. The message names at most three files and then gives the number of the others.
 
 IDEiL writes a file only if its real path (every symbolic link resolved) is inside the folder. It
 checks this again directly before the write. Thus a link that changed after the search cannot send

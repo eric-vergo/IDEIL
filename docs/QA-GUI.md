@@ -447,7 +447,11 @@ PNG the script's `shot` steps wrote and exits with the app's code (124 after `GU
 that held, so when it exits 0 with fewer (a step closed it before the rest), `gui-drive.sh` prints
 `gui-drive: FAIL (the app exited 0 after <n> of <m> expects; …)`, one `  not run: <step>` line for each
 expect that did not run, and exits 4. Every runner of scripted flows (`tests/gui/app-flows.sh`,
-`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow.
+`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow. Because the count
+reads `gui.log` in the work folder, a flow that searches or replaces across its workspace opens a subfolder
+as the workspace (a folder argument), so that the search never reads the log and a replace never rewrites
+it: the flow `search` (`tests/gui/search_in_files.txt`) does this, and reads the disk after Cancel and after
+Replace (`expect filecount`), and `tests/gui/app-flows.sh` reads it again after the app ends.
 `bash scripts/gui-drive.sh --selftest` runs `tests/gui/quit_before_expects.txt`, whose app closes before
 its last two expects, and passes only when that run fails so. Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
 app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
@@ -697,8 +701,8 @@ is a path with a slash: the runner refuses a flow's name in that place, exit 2):
 - `figures`, `figurepage` (`web_figures`, `web_figurepage`: PILean's example blueprint, from the checkout
   `APP_FLOWS_PILEAN`, default `/tmp/ideil-pilean-example`, at the revision the root manifest pins for
   `pilean` with its example's site generator built; `tests/gui/pilean-example.sh <dir> <PILean clone>
-  [<packages>]` makes it offline; the flows fail and print that command when the checkout is missing, at
-  another revision or not built by it);
+  [<packages>]` makes it offline; when the checkout is missing the flows are skipped with a SKIP line that
+  prints that command; they fail and print it when the checkout is at another revision or not built by it);
 - `books`, `library` (`library_local`, with `IDEIL_TRASH=off`: Remove's button is Delete), `codesite`
   (`web_codesite`, a generated site, its Comparator challenge left out);
 - `docs` (not in the default list: the built manual and books in web tabs under the policy;

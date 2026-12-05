@@ -66,14 +66,17 @@ bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.s
 # pilean_fixture <flow>: print the PILean checkout the figures flows read: APP_FLOWS_PILEAN, default
 # /tmp/ideil-pilean-example; it must be at the revision lake-manifest.json pins for `pilean`, with its example's
 # site generator built there (the record .ideil-fixture that tests/gui/pilean-example.sh writes names the pin).
-# Otherwise say what is wrong and how to build it, and return 1 (the flow fails: a checkout at another revision
-# draws other figures, and its failures would name the wrong cause).
+# A missing checkout: a SKIP line with the command that builds it, and return 2 (the flow does not run). One at
+# another revision or not built by the script: say what is wrong and how to build it, and return 1 (the flow fails:
+# a checkout at another revision draws other figures, and its failures would name the wrong cause).
 pilean_fixture() {
   local src="${APP_FLOWS_PILEAN:-/tmp/ideil-pilean-example}" pin have why="" to
   pin="$(python3 -I -c 'import json,sys
 print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == "pilean"))' lake-manifest.json)"
   have="$(git -C "$src" rev-parse HEAD 2>/dev/null)"
-  if [ ! -d "$src" ]; then why="the fixture $src is missing"
+  if [ ! -d "$src" ]; then
+    echo "app-flows: $1 SKIP (the fixture $src is missing; build it with: bash tests/gui/pilean-example.sh $src <a local PILean clone> [<a folder of its example's packages>], and name it in APP_FLOWS_PILEAN unless it is /tmp/ideil-pilean-example)" >&2
+    return 2
   elif [ "$have" != "$pin" ]; then why="the fixture $src is at ${have:-no revision}, the pin is $pin"
   elif [ "$(cat "$src/.ideil-fixture" 2>/dev/null)" != "$pin" ] ||
        [ ! -x "$src/verso/example/.lake/build/bin/example-blueprint" ]; then
@@ -306,7 +309,7 @@ PY
       # The PILean checkout (pilean_fixture: APP_FLOWS_PILEAN, at the pin, its example generator built by
       # tests/gui/pilean-example.sh) is copied (APFS), the copy's site built by that generator (no Lake, nothing
       # fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
-      src="$(pilean_fixture figures)" || { fail=1; continue; }
+      src="$(pilean_fixture figures)"; case $? in 0) ;; 2) continue ;; *) fail=1; continue ;; esac
       w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
       figures_site "$src" figures "$w" || { fig_tmp=""; continue; }
       run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
@@ -316,7 +319,7 @@ PY
       # nothing; then a generated PNG of a proved figure in an image tab: its source row says the standing the file
       # records (the file's own claim, not checked by IDEiL), offers the page, and `p` opens it (web_figurepage).
       # The site as for the figures flow (pilean_fixture, figures_site).
-      src="$(pilean_fixture figurepage)" || { fail=1; continue; }
+      src="$(pilean_fixture figurepage)"; case $? in 0) ;; 2) continue ;; *) fail=1; continue ;; esac
       w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"; fig_tmp="$w"
       figures_site "$src" figurepage "$w" || { fig_tmp=""; continue; }
       run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"; fig_tmp="" ;;
