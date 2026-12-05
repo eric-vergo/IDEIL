@@ -363,6 +363,24 @@ the kinds of oracle. The design choices:
   more; failing again so, each failed check is reported `NOT COMPARABLE` instead of failed. At or
   below that load under the lock, a failure fails the gate. The same rule applies wherever the unit
   runs.
+- A timing unit asserts each time, CPU or memory bound through `boundCheck`
+  (`LeanTests/Support/Check.lean`): a failed bound is named `time bound exceeded: <name>`, as the
+  terminal suite's `load_bound` words it, and a state of the same run (a count, a cursor, a text) is an
+  ordinary check of its own. `measureTwice` measures once more when a bound of the first try failed; a
+  state holds only when it held in both tries. So the retry rule decides on the checks themselves: a
+  failed `unit-timing` or `gui-timing` stage is RETRIED only when every failed check of its first run
+  carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. The self-test of
+  `scripts/retry_rule.py` (`lean_bounds_outside_helper`) reads every function a timing unit reaches and
+  refuses an ordinary check (its condition, a `(verdict, detail)` handed to one, a `Measured` record's
+  states) that holds an order comparison on a measured value or a verdict computed from one. A measured
+  value is a name bound from a clock (`IO.monoMsNow`, `IO.monoNanosNow`, `cpuMs`, the time components of
+  `timed` and `timedPure`, `timeRuns`), from a time component of a def that reads one (the components
+  its own returns build from a measured value), from a local function that reads one, or from an
+  expression with a measured name; a comparison in a branch's condition (a deadline, a load limit, the
+  least of three runs) is no verdict. It does not follow a time through a structure of IDEiL's own code
+  (a field such as `ms` of a product record) or through a function outside LeanTests; those bounds were
+  converted by reading the units. Deciding by a list of stage names was rejected: a state check of a
+  timing unit that failed once passed on its retry.
 - A latency bound inside a flow of real processes (the engine suite's) goes through `loadBoundCheck`
   with the same rule; the functional half of the property is a check of its own, with a wait that
   does not measure the machine.
