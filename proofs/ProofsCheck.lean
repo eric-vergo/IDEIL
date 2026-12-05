@@ -354,41 +354,125 @@ def subjectsOf (env : Environment) (type : Expr) : Array Name :=
     | none => false
   (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
 
-/-- Whether `impl` is how the compiler runs `c` because `c` is the constructor index `T.ctorIdx`
-Lean generates for an inductive type `T` (`Lean.mkCtorIdx`): its implementation `T.ctorIdx._impl`,
-an unsafe definition that reads the tag of the value's object (`getObjTagNat`). That is the
-compiler's own representation of constructors, trusted as its compilation of `T.casesOn` is, so a
-theorem that reaches `T.ctorIdx` is about what runs. -/
-def compilerCtorIdx (env : Environment) (c impl : Name) : Bool :=
-  (isCtorIdxCore? env c).isSome && impl == c.str "_impl" &&
-    (env.find? impl).any fun ci =>
-      ci.isUnsafe && ci.value?.any (·.getUsedConstants.contains ``getObjTagNat)
+/-- `t` without its leading `∀` binders, read syntactically (no reduction). -/
+def conclusion : Expr → Expr
+  | .forallE _ _ b _ => conclusion b
+  | .mdata _ e => conclusion e
+  | e => e
 
-/-- How compiled code replaces definition `c`, if it does: `@[implemented_by]`, `@[extern]` or a
-`@[csimp]` lemma that rewrites it. A theorem about such a definition is about its logical value,
-not about what runs. Only a definition with a body counts: an `opaque` (the IO primitives) cannot
-be unfolded by the kernel, so what is proved about it holds whatever runs in its place. The
-constructor index Lean generates is not replaced in this sense (`compilerCtorIdx`). -/
+/-- The types of the leading binders of `t`, read syntactically: the fields of a constructor's
+type after its parameters. -/
+def binderTypes : Expr → Array Expr
+  | .forallE _ d b _ => #[d] ++ binderTypes b
+  | .mdata _ e => binderTypes e
+  | _ => #[]
+
+/-- `t` with each leading `∀` binder made a `fun` binder, around `body`: the value of a function
+of type `t` whose body is `body`. -/
+def lambdasOver : Expr → Expr → Expr
+  | .forallE n d b bi, body => .lam n d (lambdasOver b body) bi
+  | _, body => body
+
+/-- The number of leading `∀` binders of `t`, read syntactically. -/
+def arity : Expr → Nat
+  | .forallE _ _ b _ => arity b + 1
+  | _ => 0
+
+/-- Whether `impl` is the compiled code Lean generates for `c` when `c` is the constructor index
+`T.ctorIdx` of an inductive type `T` (`Lean.mkCtorIdx`), decided from the declarations alone: `T`,
+`c` and `impl` are declared in one module, `impl` is `T.ctorIdx._impl`, an unsafe definition of
+the type of `c`, and its value is exactly `fun xs x => getObjTagNat (T xs) x` over the binders of
+that type (the parameters and indices of `T`, then the value), which reads the tag of the value's
+object. That is the compiler's own representation of constructors, trusted as its compilation of
+`T.casesOn` is, so a theorem that reaches `T.ctorIdx` is about what runs. -/
+def compilerCtorIdx (env : Environment) (c impl : Name) : Bool :=
+  match c, env.find? c.getPrefix, env.find? c, env.find? impl with
+  | .str t "ctorIdx", some (.inductInfo ii), some (.defnInfo d), some (.defnInfo i) =>
+    let k := ii.numParams + ii.numIndices
+    let us := ii.levelParams.map mkLevelParam
+    let ind := mkAppN (mkConst t us) ((List.range k).reverse.map (Expr.bvar ·.succ)).toArray
+    let body (l : Level) := mkApp2 (mkConst ``getObjTagNat [l]) ind (.bvar 0)
+    let mods := [t, c, impl].map env.getModuleIdxFor?
+    let level? := match (lambdasBody i.value (k + 1)).getAppFn with
+      | .const ``getObjTagNat [l] => some l
+      | _ => none
+    impl == c.str "_impl" && i.safety == .unsafe && d.safety == .safe && i.type == d.type &&
+      arity i.type == k + 1 && mods.all (· == mods.head!) && mods.head!.isSome &&
+      level?.any fun l => i.value == lambdasOver i.type (body l)
+  | _, _, _, _ => false
+where
+  /-- `e` without its first `n` leading `fun` binders. -/
+  lambdasBody : Expr → Nat → Expr
+    | .lam _ _ b _, n + 1 => lambdasBody b n
+    | e, _ => e
+
+/-- `c._unsafe_rec` when the environment has it. The compiler compiles `c` from that constant
+whenever it exists (`Lean.Compiler.LCNF.getDeclInfo?` tries it first), whatever `c` is. The
+elaborator makes one beside each `partial` definition (an `opaque` to the kernel) and each
+recursive definition (structural or well-founded): an unsafe copy of its recursive equations. -/
+def unsafeRecOf? (env : Environment) (c : Name) : Option Name :=
+  let u := Compiler.mkUnsafeRecName c
+  if env.contains u then some u else none
+
+/-- Whether constant `c` is a principle of recursion: a recursor, `T.brecOn`, `T.brecOn.go` or
+`T.binductionOn` of an inductive type `T`, `WellFounded.fix` or `WellFounded.Nat.fix`. -/
+def isRecursion (env : Environment) (c : Name) : Bool :=
+  let ind (t : Name) : Bool := env.find? t matches some (.inductInfo _)
+  c == ``WellFounded.fix || c == ``WellFounded.Nat.fix || env.find? c matches some (.recInfo _) ||
+    match c with
+    | .str (.str t "brecOn") "go" => ind t
+    | .str t s => (s == "brecOn" || s == "binductionOn") && ind t
+    | _ => false
+
+/-- Whether `p` is a recursive definition: a safe definition whose value names a principle of
+recursion (`isRecursion`), directly or through a safe definition of its module (the `_unary` or
+`_mutual` form of a well-founded one). The elaborator compiles such a definition from its
+`_unsafe_rec` copy. -/
+def isRecursiveDef (env : Environment) (p : Name) : Bool :=
+  match env.find? p with
+  | some (.defnInfo d) =>
+    d.safety == .safe && d.value.getUsedConstants.any fun c => isRecursion env c ||
+      (env.getModuleIdxFor? c == env.getModuleIdxFor? p && match env.find? c with
+        | some (.defnInfo e) => e.safety == .safe && e.value.getUsedConstants.any (isRecursion env)
+        | _ => false)
+  | _ => false
+
+/-- How compiled code replaces constant `c`, if it does: `@[implemented_by]` on a constant of any
+kind, an `opaque` included (the kernel knows one value of it, and what runs in its place need not
+be that value, nor one value at all: an `unsafe` implementation can give another result at each
+call); `@[extern]` on a constant with a body (an `extern` on an `opaque` is a C binding: the
+kernel knows nothing of its value, so a statement over it holds for any function the C code
+computes, and that the C code is one is the trust in C code); a `@[csimp]` lemma that rewrites
+it; or a `c._unsafe_rec` that the compiler compiles in its place (`unsafeRecOf?`) when `c` is not
+a recursive definition (`isRecursiveDef`): a `partial` definition is an `opaque` to the kernel. A
+theorem about such a constant is about its logical value, not about what runs. The constructor
+index Lean generates is not replaced in this sense (`compilerCtorIdx`). -/
 def replacedBy? (env : Environment) (c : Name) : Option String :=
-  if !(env.find? c matches some (.defnInfo _)) then none
-  else if let some i := Compiler.getImplementedBy? env c then
-    if compilerCtorIdx env c i then none else some s!"implemented_by {i}"
-  else if isExtern env c then some "extern"
+  if let some i := Compiler.getImplementedBy? env c then
+    if compilerCtorIdx env c i then none else some s!"implemented_by {privateToUserName i}"
+  else if isExtern env c && !(env.find? c matches some (.opaqueInfo _)) then some "extern"
   else if ((Compiler.CSimp.ext.getState env).map.find? c).isSome then some "csimp"
+  else if let some u := unsafeRecOf? env c then
+    if isRecursiveDef env c then none else some s!"compiled from {privateToUserName u}"
   else none
 
 /-- The constants for which `walk` holds (in the gate: those of every module the toolchain does
-not ship, `toolchainModules`) that the expression `e` reaches: those it mentions, then those their
-values mention, transitively, through constants for which `walk` holds. -/
-partial def reached (env : Environment) (walk : Name → Bool) (e : Expr) : Array Name :=
+not ship, `toolchainModules`) that the constants `start` reach: those constants, then the
+constants `next` gives for each (its value's constants for a theorem's statement; `namesOf` for
+the guarded state), transitively, through constants for which `walk` holds. -/
+partial def reached (walk : Name → Bool) (next : Name → Array Name) (start : Array Name) :
+    Array Name :=
   let rec go (todo : List Name) (seen : NameSet) (out : Array Name) : Array Name :=
     match todo with
     | [] => out
     | c :: rest =>
       if seen.contains c || !walk c then go rest seen out else
-      let next := ((env.find? c).bind (·.value?)).map (·.getUsedConstants.toList) |>.getD []
-      go (next ++ rest) (seen.insert c) (out.push c)
-  go e.getUsedConstants.toList {} #[]
+      go ((next c).toList ++ rest) (seen.insert c) (out.push c)
+  go start.toList {} #[]
+
+/-- The constants of the value of `c` in `env` (none for an opaque or an axiom). -/
+def valueConsts (env : Environment) (c : Name) : Array Name :=
+  ((env.find? c).bind (·.value?)).map (·.getUsedConstants) |>.getD #[]
 
 /-- Splits a module docstring into its title (the first line, which must be `# Title`) and the
 rest. -/
@@ -442,7 +526,7 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
           if a == ``sorryAx then "sorryAx (a sorry)" else toString a)
         r := { r with faults := r.faults.push s!"{n}: depends on {what}" }
       if let some (.thmInfo t) := env.find? n then
-        for c in reached env walk t.type do
+        for c in reached walk (valueConsts env) t.type.getUsedConstants do
           if let some how := replacedBy? env c then
             let why := s!"{n}: is about {c}, which compiled code replaces ({how})"
             r := { r with faults := r.faults.push why }
@@ -492,27 +576,131 @@ def csimpShape? (type : Expr) : Option (Name × Name) :=
     else none
   | _ => none
 
+/-- The compiled replacements (`implemented_by`) that code outside the toolchain may declare, as
+(declaration, its compiled code, why), by their names without a private prefix. Each is in a
+module no theorem's subject may reach through it (`replacedBy?`), and none is near the guarded
+state (`guardFaults`, rule 10). A new one needs a deliberate edit here, with its reason. -/
+def allowedReplacements : Array (String × String × String) :=
+  #[("Ideil.Core.sameOrEq", "Ideil.Core.sameOrEqImpl",
+      "`decide (a = b)` to the kernel; run, a pointer comparison and then `decide (a = b)`, the \
+      same value for a type whose values hold no types (the condition its docstring sets)"),
+    ("Ideil.Core.samePtr", "Ideil.Core.samePtrImpl",
+      "`false` to the kernel; run, a pointer comparison. Its callers are caches that give back \
+      what a new calculation gives, whatever it says"),
+    ("Ideil.Engine.Embedded.initProcess.unsafe_impl_2",
+      "Ideil.Engine.Embedded.initProcess.unsafe_1",
+      "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a project"),
+    ("Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
+      "Ideil.Engine.Embedded.setupImports.unsafe_1",
+      "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a project"),
+    ("autoBlueprintHandler.unsafe_impl_2", "autoBlueprintHandler.unsafe_1",
+      "an `unsafe` block (`Lean.enableInitializersExecution`) before the blueprint extraction \
+      imports a project"),
+    ("autoBlueprintHandler.unsafe_impl_5", "autoBlueprintHandler.unsafe_4",
+      "an `unsafe` block: the blueprint extraction (`AutoBlueprintCore.extract`), which evaluates \
+      the project's declarations")]
+
+/-- Whether the type `t` takes a type: a leading binder whose type is a sort (`{α : Type}`), so
+that a value of a type of the caller's choosing can come out of it. -/
+def takesType (t : Expr) : Bool :=
+  (binderTypes t).any fun d => conclusion d matches .sort _
+
+/-- Why the `implemented_by` entry of module `m` for `n`, naming `impl`, is a fault, or `none`. The
+compiled code must have the type of `n` (a metaprogram can set the entry without Lean's check), and
+it must be the compiler's constructor index (`compilerCtorIdx`) or on `allowedReplacements`. -/
+def implFault? (env : Environment) (n impl : Name) : Option String :=
+  let user := privateToUserName n
+  match env.find? n, env.find? impl with
+  | some ci, some ii =>
+    if ii.levelParams.length != ci.levelParams.length ||
+        ii.instantiateTypeLevelParams (ci.levelParams.map mkLevelParam) != ci.type then
+      some s!"{user}: its compiled code {privateToUserName impl} (implemented_by) has another type"
+    else if compilerCtorIdx env n impl then none
+    else if allowedReplacements.any fun (a, b, _) =>
+        a == user.toString && b == (privateToUserName impl).toString then none
+    else some s!"{user}: compiled as {privateToUserName impl} (implemented_by), which is not on \
+      the list of allowed replacements (ProofsCheck.allowedReplacements): write it without one, \
+      or add it there with its reason"
+  | _, _ => some s!"{user}: an implemented_by entry naming {impl}, which is not declared"
+
+/-- Why the `extern` entry `d` for `n` is a fault, or `none`. A C binding is an `opaque`, which
+the kernel cannot unfold, so no theorem can rest on a body that the C code replaces; its type
+takes no type and no universe, so the C code cannot give a value of a type of the caller's
+choosing (a guarded state among them); and its C code is in a C file under `c/`, where the scan
+of the C sources sees it, not inline in the Lean source. -/
+def externFault? (env : Environment) (n : Name) (d : ExternAttrData) : Option String :=
+  let user := privateToUserName n
+  match env.find? n with
+  | some (.opaqueInfo o) =>
+    if !o.levelParams.isEmpty || takesType o.type then
+      some s!"{user}: an extern whose type takes a type or a universe, so its C code can give a \
+        value of any type"
+    else if d.entries.any (· matches .inline ..) then
+      some s!"{user}: an extern with inline C code, which the scan of c/ does not read: put the \
+        C code in a file under c/"
+    else none
+  | _ => some s!"{user}: an extern on a declaration that is not an opaque (its body is what the \
+      kernel has, and compiled code runs the C function instead)"
+
+/-- Why constant `n` of module `i`, named `p._unsafe_rec`, is a fault, or `none`. The compiler
+runs it in place of `p` (`unsafeRecOf?`), so only the elaborator's form is allowed: an unsafe or
+`partial` definition of the module and type of `p`, beside a `partial` definition (an `opaque` of
+the same module) or a recursive definition (`isRecursiveDef`). That its body is the definition's
+equations is the elaborator's promise; Lean keeps no other copy of them to compare. -/
+def unsafeRecFault? (env : Environment) (i : Nat) (n : Name) : Option String := do
+  let p ← Compiler.isUnsafeRecName? n
+  let ok : Bool := match env.find? p, env.find? n with
+    | some pc, some (.defnInfo nd) =>
+      nd.safety != .safe && pc.type == nd.type &&
+        (env.getModuleIdxFor? p).map (·.toNat) == some i &&
+        (pc matches .opaqueInfo _ || isRecursiveDef env p)
+    | _, _ => false
+  if ok then none else
+    some s!"{privateToUserName n}: the compiler runs it in place of {privateToUserName p}, which \
+      is neither a partial nor a recursive definition of the same module and type"
+
 /-- The faults of compiled code in the modules of `env` that the toolchain does not ship
 (`tool`), except those for which `skip` holds (the theorems' own modules, which no program
-links):
+links). The attributes that tell the compiler what to run are read from each module's own
+entries (where its own compiled code read them), not from the merged state:
 
-* every `@[csimp]` rewrite such a module adds, global or scoped (read from the extension's
-  entries of the module): it makes compiled code run another function in place of one, a core
-  function included, while the kernel keeps the first;
+* an entry of `implemented_by`, `extern`, `export`, `init` or `builtin_init` in a module for a
+  declaration that the module does not declare: Lean refuses such an attribute, but a
+  metaprogram can write the entry, and the module's compiled code then follows it;
+* every `implemented_by` that is not the compiler's constructor index or on
+  `allowedReplacements` (`implFault?`), and every `extern` that is not a plain C binding
+  (`externFault?`);
+* every constant `p._unsafe_rec` that is not Lean's form of the `partial` definition `p`
+  (`unsafeRecFault?`): the compiler compiles `p` from it;
+* every `@[csimp]` rewrite such a module adds, global or scoped: it makes compiled code run
+  another function in place of one, a core function included, while the kernel keeps the first;
 * every declaration of the form of a `@[csimp]` lemma (`csimpShape?`), whatever its kind: a
   local `csimp` attribute changes the module's compiled code and leaves no entry, so the form is
   what can be read;
 * every `@[export]`: a symbol of the Lean side's own choosing, which could stand for a function
-  of the toolchain at link time.
-
-`implemented_by` and `extern` are held where a theorem reaches them (`replacedBy?`); Lean
-refuses both on a declaration of another module. -/
+  of the toolchain at link time. -/
 def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) : Array String :=
   Id.run do
   let mut out := #[]
   for i in [0:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!
     if tool.contains m || skip m then continue
+    let own (n : Name) : Bool := (env.getModuleIdxFor? n).map (·.toNat) == some i
+    let foreign (attr : String) (n : Name) : String :=
+      s!"{m}: an {attr} entry for {privateToUserName n}, which {m} does not declare (a \
+        metaprogram wrote it; an attribute of a module holds only for its own declarations)"
+    for (n, impl) in Compiler.implementedByAttr.ext.getModuleEntries env i do
+      if !own n then out := out.push (foreign "implemented_by" n)
+      else if let some why := implFault? env n impl then out := out.push why
+    for (n, d) in externAttr.ext.getModuleEntries env i do
+      if !own n then out := out.push (foreign "extern" n)
+      else if let some why := externFault? env n d then out := out.push why
+    for (n, _) in exportAttr.ext.getModuleEntries env i do
+      unless own n do out := out.push (foreign "export" n)
+    for (n, _) in regularInitAttr.ext.getModuleEntries env i do
+      unless own n do out := out.push (foreign "init" n)
+    for (n, _) in builtinInitAttr.ext.getModuleEntries env i do
+      unless own n do out := out.push (foreign "builtin_init" n)
     for e in Compiler.CSimp.ext.ext.getModuleEntries env i do
       let x := match e with
         | .global x => x
@@ -521,6 +709,7 @@ def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) :
         ({x.thmName}): outside the toolchain, no compiled code may replace a function"
     for n in env.header.moduleData[i]!.constNames do
       let some ci := env.find? n | continue
+      if let some why := unsafeRecFault? env i n then out := out.push why
       if let some (f, g) := csimpShape? ci.type then
         out := out.push s!"{privateToUserName n}: of the form `@f = @g` of a csimp lemma ({f} to \
           {g}): outside the toolchain no such declaration may exist (a local csimp attribute \
@@ -573,10 +762,300 @@ structure Guarded where
   start : Name
   /-- The projections of `type` that a read may apply to the state it reads (`onlyUnder`). -/
   readers : Array Name
-  /-- Every declaration of the module of `type` whose type mentions `type` after its leading
-  binders (`returnersOf`), so that a new one needs a deliberate edit here. -/
-  returners : Array Name
+  /-- The closed list of the module of `type`: every declaration there other than theorems,
+  constructors and recursors, by its name without the private prefix, with the fingerprint of its
+  type (`typePrint`), so that a new declaration or a changed type needs a deliberate edit here
+  (`lake exe ideil-proofs-check --closed` prints the list). `none`: not checked (a planted state
+  only; the product's guarded states must have one). -/
+  homeDecls : Option (Array (String × UInt64)) := none
+  /-- The closed list of `refModule`, by name: every declaration there other than theorems,
+  constructors, recursors and the reference's initializer. `none`: not checked, as above. -/
+  refDecls : Option (Array String) := none
 deriving Inhabited
+
+/-! ### The closed lists of the guarded state's modules
+
+The declarations that the module of a guarded state and the module of its reference may hold
+(`Guarded.homeDecls`, `refDecls`; rule 12 of `guardFaults`). A declaration added there, or a type
+changed in the state's module, needs a deliberate edit here; `lake exe ideil-proofs-check
+--closed` prints the lists of the product as they are, and `--closed-planted MODULE` those of a
+planted module. -/
+
+namespace Closed
+
+/-- Every declaration of `IdeilGui.CacheState` other than theorems, constructors and recursors,
+by its name without the private prefix, with the fingerprint of its type (`typePrint`). -/
+def cacheState : Array (String × UInt64) :=
+  #[("IdeilGui.CacheState.Mono", 0x6917b6b956d06234),
+    ("IdeilGui.CacheState.Mono._sizeOf_1", 0xe44767a06c46c6a3),
+    ("IdeilGui.CacheState.Mono._sizeOf_inst", 0x986922214398ebb9),
+    ("IdeilGui.CacheState.Mono.asc", 0x526bcaec1f794ce7),
+    ("IdeilGui.CacheState.Mono.asc._default", 0xf0845a52d95ed92f),
+    ("IdeilGui.CacheState.Mono.box", 0x526bcaec1f794ce7),
+    ("IdeilGui.CacheState.Mono.box._default", 0xf0845a52d95ed92f),
+    ("IdeilGui.CacheState.Mono.casesOn", 0x08b84ca8eed53bde),
+    ("IdeilGui.CacheState.Mono.ctorIdx", 0xe44767a06c46c6a3),
+    ("IdeilGui.CacheState.Mono.em", 0xe44767a06c46c6a3),
+    ("IdeilGui.CacheState.Mono.em._default", 0xa5c25c7b9af5ed60),
+    ("IdeilGui.CacheState.Mono.mk._flat_ctor", 0x0ac2caaa0a692fc4),
+    ("IdeilGui.CacheState.Mono.mk.noConfusion", 0x288db94e611c98a1),
+    ("IdeilGui.CacheState.Mono.noConfusion", 0x2f4298d97faba976),
+    ("IdeilGui.CacheState.Mono.noConfusionType", 0x6fc80328eef4293b),
+    ("IdeilGui.CacheState.Mono.recOn", 0x08b84ca8eed53bde),
+    ("IdeilGui.CacheState.Op", 0x6917b6b956d06234),
+    ("IdeilGui.CacheState.Op._sizeOf_1", 0xa9f39164ab8a2ec3),
+    ("IdeilGui.CacheState.Op._sizeOf_inst", 0xdd53526eeb3e7fb5),
+    ("IdeilGui.CacheState.Op.casesOn", 0xf4c78471da27382a),
+    ("IdeilGui.CacheState.Op.ctorElim", 0x2c8818b9f8e3c166),
+    ("IdeilGui.CacheState.Op.ctorElimType", 0xa224c69e8107c2c2),
+    ("IdeilGui.CacheState.Op.ctorIdx", 0xa9f39164ab8a2ec3),
+    ("IdeilGui.CacheState.Op.ctorIdx._impl", 0xa9f39164ab8a2ec3),
+    ("IdeilGui.CacheState.Op.maskNoBytes.elim", 0xb3396ea93ef4163d),
+    ("IdeilGui.CacheState.Op.maskNoBytes.noConfusion", 0x0193f0693c7a4ce8),
+    ("IdeilGui.CacheState.Op.metricsPut.elim", 0x1a734512deafac4b),
+    ("IdeilGui.CacheState.Op.metricsPut.noConfusion", 0x8f7f03f88aa49fd8),
+    ("IdeilGui.CacheState.Op.noConfusion", 0x13f1ef4a785198c3),
+    ("IdeilGui.CacheState.Op.noConfusionType", 0xec13e70c05c42eb4),
+    ("IdeilGui.CacheState.Op.recOn", 0xf4c78471da27382a),
+    ("IdeilGui.CacheState.Op.setIcons.elim", 0x47d158ed487d663f),
+    ("IdeilGui.CacheState.Op.setIcons.noConfusion", 0x53dc0a01df26e5f1),
+    ("IdeilGui.CacheState.Op.setMono.elim", 0x3b2c3c8b7d3f65a9),
+    ("IdeilGui.CacheState.Op.setMono.noConfusion", 0x40c16bad8cf28a3e),
+    ("IdeilGui.CacheState.Op.touch.elim", 0x89e5b43e51ea588a),
+    ("IdeilGui.CacheState.Op.touch.noConfusion", 0x05a6f4281e65948f),
+    ("IdeilGui.CacheState.Op.touchAll.elim", 0x70ee38cac1dc9479),
+    ("IdeilGui.CacheState.Op.touchAll.noConfusion", 0xfeb52965d93636c2),
+    ("IdeilGui.CacheState.OpGet", 0x2b0d26b465b56377),
+    ("IdeilGui.CacheState.OpGet._sizeOf_1", 0x74d626ad82ca778e),
+    ("IdeilGui.CacheState.OpGet._sizeOf_inst", 0x75fc376ddd8014ec),
+    ("IdeilGui.CacheState.OpGet.casesOn", 0xdeadb25a08adef51),
+    ("IdeilGui.CacheState.OpGet.clearAtlas.elim", 0xc6cdd07b7b951559),
+    ("IdeilGui.CacheState.OpGet.ctorElim", 0xb57b030290351af6),
+    ("IdeilGui.CacheState.OpGet.ctorElimType", 0xea159f328a70db67),
+    ("IdeilGui.CacheState.OpGet.ctorIdx", 0x74d626ad82ca778e),
+    ("IdeilGui.CacheState.OpGet.ctorIdx._impl", 0x74d626ad82ca778e),
+    ("IdeilGui.CacheState.OpGet.freeDropped.elim", 0x87961f065e11cbc0),
+    ("IdeilGui.CacheState.OpGet.freeDropped.noConfusion", 0xacacdaea52c48350),
+    ("IdeilGui.CacheState.OpGet.glyphs.elim", 0x40a74ad1586a1295),
+    ("IdeilGui.CacheState.OpGet.glyphs.noConfusion", 0x1df5926afe995d2c),
+    ("IdeilGui.CacheState.OpGet.maskHas.elim", 0xa8f93137e5d365d7),
+    ("IdeilGui.CacheState.OpGet.maskHas.noConfusion", 0xdb4317c117b89639),
+    ("IdeilGui.CacheState.OpGet.maskPut.elim", 0x716a471f455203f0),
+    ("IdeilGui.CacheState.OpGet.maskPut.noConfusion", 0x9625cdf200511f00),
+    ("IdeilGui.CacheState.OpGet.noConfusion", 0x6e5d80d3ab40acca),
+    ("IdeilGui.CacheState.OpGet.noConfusionType", 0x26fd863c701676c2),
+    ("IdeilGui.CacheState.OpGet.pictureHas.elim", 0xa01577d28a97f305),
+    ("IdeilGui.CacheState.OpGet.pictureHas.noConfusion", 0x2799e3849cbeeede),
+    ("IdeilGui.CacheState.OpGet.picturePut.elim", 0xe6847e53caf895f1),
+    ("IdeilGui.CacheState.OpGet.picturePut.noConfusion", 0xa3a9954610fe6d65),
+    ("IdeilGui.CacheState.OpGet.recOn", 0xdeadb25a08adef51),
+    ("IdeilGui.CacheState.Req", 0x6917b6b956d06234),
+    ("IdeilGui.CacheState.Req._sizeOf_1", 0x05d36a940feea121),
+    ("IdeilGui.CacheState.Req._sizeOf_inst", 0x6e34c19be865e01e),
+    ("IdeilGui.CacheState.Req.casesOn", 0x6fc57fc11f7733d4),
+    ("IdeilGui.CacheState.Req.cp", 0xe32a1d5f0591fbad),
+    ("IdeilGui.CacheState.Req.ctorIdx", 0x05d36a940feea121),
+    ("IdeilGui.CacheState.Req.fid", 0x05d36a940feea121),
+    ("IdeilGui.CacheState.Req.k", 0x76557eedbe465921),
+    ("IdeilGui.CacheState.Req.key", 0xe32a1d5f0591fbad),
+    ("IdeilGui.CacheState.Req.mk._flat_ctor", 0x4437d042f17280e4),
+    ("IdeilGui.CacheState.Req.mk.noConfusion", 0xc9152979cc605f7f),
+    ("IdeilGui.CacheState.Req.noConfusion", 0x99c3fb004325e8fa),
+    ("IdeilGui.CacheState.Req.noConfusionType", 0x69fdd422978d8e3e),
+    ("IdeilGui.CacheState.Req.pt", 0x76557eedbe465921),
+    ("IdeilGui.CacheState.Req.recOn", 0x6fc57fc11f7733d4),
+    ("IdeilGui.CacheState.Req.size", 0x05d36a940feea121),
+    ("IdeilGui.CacheState.Req.tableKey", 0x25ce8cbb4484a897),
+    ("IdeilGui.CacheState.Req.weight", 0x05d36a940feea121),
+    ("IdeilGui.CacheState.State", 0x6917b6b956d06234),
+    ("IdeilGui.CacheState.State._sizeOf_1", 0xfcd3846ef3d338b5),
+    ("IdeilGui.CacheState.State._sizeOf_inst", 0x626c6d6f4a035a3a),
+    ("IdeilGui.CacheState.State.atlas", 0x11306c842d8a713e),
+    ("IdeilGui.CacheState.State.atlas._default", 0x5b12185979c88384),
+    ("IdeilGui.CacheState.State.casesOn", 0xc187a7936d5d849a),
+    ("IdeilGui.CacheState.State.clearAtlas", 0x308bbce3d1bacd81),
+    ("IdeilGui.CacheState.State.ctorIdx", 0xfcd3846ef3d338b5),
+    ("IdeilGui.CacheState.State.freeDropped", 0xfcb70454dda66445),
+    ("IdeilGui.CacheState.State.freeDropped.match_1", 0xb7e9b499555e2925),
+    ("IdeilGui.CacheState.State.freeDropped.match_3", 0xa18646384fa42eaf),
+    ("IdeilGui.CacheState.State.glyphs", 0x145be7bfe08b177e),
+    ("IdeilGui.CacheState.State.ids", 0xfb55914c7816fc60),
+    ("IdeilGui.CacheState.State.ids._default", 0xa7f3ce05b00a09e8),
+    ("IdeilGui.CacheState.State.maskHas", 0xd9ef595df284098d),
+    ("IdeilGui.CacheState.State.maskHas.match_1", 0xe6d17fcbd48ddc64),
+    ("IdeilGui.CacheState.State.maskNoBytes", 0x579a1308afc25255),
+    ("IdeilGui.CacheState.State.maskPut", 0x66f39dcd427ec576),
+    ("IdeilGui.CacheState.State.masks", 0xc0c54b67aaf431e4),
+    ("IdeilGui.CacheState.State.masks._default", 0x3902749eb60e0307),
+    ("IdeilGui.CacheState.State.metricsPut", 0xc03d4d34797e9375),
+    ("IdeilGui.CacheState.State.mk._flat_ctor", 0x5074e484628393be),
+    ("IdeilGui.CacheState.State.mk.noConfusion", 0x53d1394a990d81e9),
+    ("IdeilGui.CacheState.State.noConfusion", 0x6016e4ce6be1450f),
+    ("IdeilGui.CacheState.State.noConfusionType", 0x47d30f96368953bc),
+    ("IdeilGui.CacheState.State.pictureHas", 0xd9ef595df284098d),
+    ("IdeilGui.CacheState.State.picturePut", 0x394304c4a361c744),
+    ("IdeilGui.CacheState.State.picturePut.match_1", 0xfc844c994f7c37af),
+    ("IdeilGui.CacheState.State.picturePut.match_3", 0xc9644853e5b8d22c),
+    ("IdeilGui.CacheState.State.picturePut.match_5", 0xfdbec2e9c4ac8c49),
+    ("IdeilGui.CacheState.State.pictures", 0xc0c54b67aaf431e4),
+    ("IdeilGui.CacheState.State.pictures._default", 0x3902749eb60e0307),
+    ("IdeilGui.CacheState.State.recOn", 0xc187a7936d5d849a),
+    ("IdeilGui.CacheState.State.setIcons", 0x92f4c534eb65346b),
+    ("IdeilGui.CacheState.State.setMono", 0xa6aa50a6a3a108d4),
+    ("IdeilGui.CacheState.State.touch", 0x9441090fafef1150),
+    ("IdeilGui.CacheState.State.touchAll", 0xaa6dd6030edafbbb),
+    ("IdeilGui.CacheState.State.touchAll.match_1", 0x6c29414f02195dc4),
+    ("IdeilGui.CacheState.State.view", 0xb1e5c64d99eb9bc6),
+    ("IdeilGui.CacheState.State.view._default", 0x2328ba94f7b3a826),
+    ("IdeilGui.CacheState.View", 0x6917b6b956d06234),
+    ("IdeilGui.CacheState.View._sizeOf_1", 0x5a17d26c5e528feb),
+    ("IdeilGui.CacheState.View._sizeOf_inst", 0x982fdf1aad04bbff),
+    ("IdeilGui.CacheState.View.bump", 0xe333cae0bfb8efa0),
+    ("IdeilGui.CacheState.View.casesOn", 0x9867cef79eca4999),
+    ("IdeilGui.CacheState.View.ctorIdx", 0x5a17d26c5e528feb),
+    ("IdeilGui.CacheState.View.gen", 0x5a17d26c5e528feb),
+    ("IdeilGui.CacheState.View.gen._default", 0xa5c25c7b9af5ed60),
+    ("IdeilGui.CacheState.View.glyph", 0x9d1189b958b024a7),
+    ("IdeilGui.CacheState.View.glyphs", 0xc274b66895c2d98f),
+    ("IdeilGui.CacheState.View.glyphs._default", 0x689e95d545e0712b),
+    ("IdeilGui.CacheState.View.icons", 0x8494b2cbcb6fd054),
+    ("IdeilGui.CacheState.View.icons._default", 0x3b605b0b3b0d9898),
+    ("IdeilGui.CacheState.View.masks", 0xf9e853a689d5f4a1),
+    ("IdeilGui.CacheState.View.masks._default", 0x6cfeabe47e9d895b),
+    ("IdeilGui.CacheState.View.metrics", 0xd57aa3ea23539110),
+    ("IdeilGui.CacheState.View.metrics._default", 0x992f3766519c557a),
+    ("IdeilGui.CacheState.View.mk._flat_ctor", 0x6b7b353fd3ab00c6),
+    ("IdeilGui.CacheState.View.mk.noConfusion", 0x841bb92451076c9e),
+    ("IdeilGui.CacheState.View.mono", 0x59c6ecafe6df09c5),
+    ("IdeilGui.CacheState.View.mono._default", 0x1e018fbe5d9c85eb),
+    ("IdeilGui.CacheState.View.noConfusion", 0xa1eb203b5a7d22a4),
+    ("IdeilGui.CacheState.View.noConfusionType", 0xf91945760d3421b3),
+    ("IdeilGui.CacheState.View.pictures", 0xf9e853a689d5f4a1),
+    ("IdeilGui.CacheState.View.pictures._default", 0x6cfeabe47e9d895b),
+    ("IdeilGui.CacheState.View.recOn", 0x9867cef79eca4999),
+    ("IdeilGui.CacheState.addRasters", 0xf43519c41a215ec6),
+    ("IdeilGui.CacheState.addRasters.match_1", 0xd30700edf6952a4c),
+    ("IdeilGui.CacheState.instEmptyCollectionState", 0x7083a47e35316ffd),
+    ("IdeilGui.CacheState.instInhabitedMono", 0x287eb645859a44c1),
+    ("IdeilGui.CacheState.instInhabitedMono.default", 0x1e018fbe5d9c85eb),
+    ("IdeilGui.CacheState.instInhabitedReq", 0x99fb90438c956178),
+    ("IdeilGui.CacheState.instInhabitedReq.default", 0x0d07c7bff518694d),
+    ("IdeilGui.CacheState.instInhabitedState", 0xda7cbbe03026de9f),
+    ("IdeilGui.CacheState.instInhabitedState.default", 0x1449041a85bd4064),
+    ("IdeilGui.CacheState.instInhabitedView", 0x9be8be707dde2b06),
+    ("IdeilGui.CacheState.instInhabitedView.default", 0x2328ba94f7b3a826),
+    ("IdeilGui.CacheState.metricKey", 0x33f7875a28b449b0),
+    ("IdeilGui.CacheState.rasterReq", 0x3d029623760f3c14),
+    ("IdeilGui.CacheState.run", 0xe003f47e229cec5f),
+    ("IdeilGui.CacheState.run.match_1", 0x6a28477083edca02),
+    ("IdeilGui.CacheState.runGet", 0xec465732f14cbef3),
+    ("IdeilGui.CacheState.runGet.match_1", 0x4e9a3b91a5eb11f5),
+    ("IdeilGui.CacheState.runGet.match_3", 0x342a2b29564b3dfc),
+    ("IdeilGui.CacheState.signed", 0x21f8d1a62dd26ea4),
+    ("IdeilGui.CacheState.weightClass", 0xd0bfbd5756597d5f),
+    ("IdeilGui.CacheState.wordAt", 0xe6d43d6ce0f99118)]
+
+/-- Every declaration of `IdeilGui.Caches` other than theorems, constructors, recursors and the
+initializer of the reference, by its name without the private prefix. -/
+def caches : Array String :=
+  #["IdeilGui.Caches.clearAtlas",
+    "IdeilGui.Caches.ensure",
+    "IdeilGui.Caches.ensureGlyphs",
+    "IdeilGui.Caches.ensureLoop",
+    "IdeilGui.Caches.ensureMetrics",
+    "IdeilGui.Caches.ensureMetrics.match_1",
+    "IdeilGui.Caches.ensureMetrics.wordList",
+    "IdeilGui.Caches.ensurePictures",
+    "IdeilGui.Caches.exec",
+    "IdeilGui.Caches.glyphAdvance",
+    "IdeilGui.Caches.memHas",
+    "IdeilGui.Caches.memPut",
+    "IdeilGui.Caches.memPut.match_1",
+    "IdeilGui.Caches.memStats",
+    "IdeilGui.Caches.pictureFilter",
+    "IdeilGui.Caches.pictureFilter._sparseCasesOn_1",
+    "IdeilGui.Caches.pictureFilter.match_1",
+    "IdeilGui.Caches.pictureHas",
+    "IdeilGui.Caches.picturePutBytes",
+    "IdeilGui.Caches.refreshMono",
+    "IdeilGui.Caches.resetsView",
+    "IdeilGui.Caches.runBytes",
+    "IdeilGui.Caches.setIcons",
+    "IdeilGui.Caches.state",
+    "IdeilGui.Caches.touchDrawn",
+    "IdeilGui.Caches.uiAdvances",
+    "IdeilGui.Caches.uiMeasure",
+    "IdeilGui.Caches.uiMeasure.match_1",
+    "IdeilGui.Caches.view",
+    "IdeilGui.Caches.warm"]
+
+/-- The list of `ProofsPlanted.HomeExtras` for the self-test: that module's declarations without
+`_other`, `_rollback`, `_wipeImpl` and `Cell.wipe`, with the hash of `Cell.hit` changed and a
+stale name (`Cell.zero`) added. -/
+def homeExtras : Array (String × UInt64) :=
+  #[("ProofsPlanted.HomeExtras.Cell", 0x6917b6b956d06234),
+    ("ProofsPlanted.HomeExtras.Cell._sizeOf_1", 0x2b39816e48e09698),
+    ("ProofsPlanted.HomeExtras.Cell._sizeOf_inst", 0xeaeb26af495b6ee7),
+    ("ProofsPlanted.HomeExtras.Cell.bump", 0xfc79e089d91c7096),
+    ("ProofsPlanted.HomeExtras.Cell.casesOn", 0xf583d0c1e3413178),
+    ("ProofsPlanted.HomeExtras.Cell.ctorIdx", 0x2b39816e48e09698),
+    ("ProofsPlanted.HomeExtras.Cell.hit", 0x0000000000000000),
+    ("ProofsPlanted.HomeExtras.Cell.hits", 0x2b39816e48e09698),
+    ("ProofsPlanted.HomeExtras.Cell.hits._default", 0xa5c25c7b9af5ed60),
+    ("ProofsPlanted.HomeExtras.Cell.mk._flat_ctor", 0x1d91521d079c1855),
+    ("ProofsPlanted.HomeExtras.Cell.mk.noConfusion", 0xcbd996d6f97ed03b),
+    ("ProofsPlanted.HomeExtras.Cell.noConfusion", 0x6f5bc40e569bfe1a),
+    ("ProofsPlanted.HomeExtras.Cell.noConfusionType", 0xb647eeb10caf3fe9),
+    ("ProofsPlanted.HomeExtras.Cell.recOn", 0xf583d0c1e3413178),
+    ("ProofsPlanted.HomeExtras.Cell.take", 0x4f7c2a0c520ee7e2),
+    ("ProofsPlanted.HomeExtras.Cell.view", 0xacc8076e02d6fb2c),
+    ("ProofsPlanted.HomeExtras.Cell.view._default", 0x64be4d64644cc2b7),
+    ("ProofsPlanted.HomeExtras.Op", 0x6917b6b956d06234),
+    ("ProofsPlanted.HomeExtras.Op._sizeOf_1", 0x1caa8f70ad0d2bb2),
+    ("ProofsPlanted.HomeExtras.Op._sizeOf_inst", 0x3bedbf7e6395451e),
+    ("ProofsPlanted.HomeExtras.Op.bump.elim", 0xb5b4424e15449749),
+    ("ProofsPlanted.HomeExtras.Op.casesOn", 0x706efcb427e1f21f),
+    ("ProofsPlanted.HomeExtras.Op.ctorElim", 0xd4088f50234b886a),
+    ("ProofsPlanted.HomeExtras.Op.ctorElimType", 0x673f0df07c7ccafe),
+    ("ProofsPlanted.HomeExtras.Op.ctorIdx", 0x1caa8f70ad0d2bb2),
+    ("ProofsPlanted.HomeExtras.Op.ctorIdx._impl", 0x1caa8f70ad0d2bb2),
+    ("ProofsPlanted.HomeExtras.Op.hit.elim", 0x4d611b92d67af4a5),
+    ("ProofsPlanted.HomeExtras.Op.hit.noConfusion", 0x68162ba4f1f19743),
+    ("ProofsPlanted.HomeExtras.Op.hitAll.elim", 0x2390c82af2131c3d),
+    ("ProofsPlanted.HomeExtras.Op.hitAll.noConfusion", 0x833d9faa2a4dc059),
+    ("ProofsPlanted.HomeExtras.Op.noConfusion", 0xf1293322a74dbc7c),
+    ("ProofsPlanted.HomeExtras.Op.noConfusionType", 0x99cacbe3ec1b90e5),
+    ("ProofsPlanted.HomeExtras.Op.recOn", 0x706efcb427e1f21f),
+    ("ProofsPlanted.HomeExtras.OpGet", 0x2b0d26b465b56377),
+    ("ProofsPlanted.HomeExtras.OpGet._sizeOf_1", 0xe6e876abb21565d4),
+    ("ProofsPlanted.HomeExtras.OpGet._sizeOf_inst", 0xb769c377615e3af6),
+    ("ProofsPlanted.HomeExtras.OpGet.casesOn", 0x1dda272fad085f40),
+    ("ProofsPlanted.HomeExtras.OpGet.ctorIdx", 0xe6e876abb21565d4),
+    ("ProofsPlanted.HomeExtras.OpGet.noConfusion", 0x2798bd2c000bf041),
+    ("ProofsPlanted.HomeExtras.OpGet.noConfusionType", 0xa4a0734493d06918),
+    ("ProofsPlanted.HomeExtras.OpGet.recOn", 0x1dda272fad085f40),
+    ("ProofsPlanted.HomeExtras.Tick", 0x6917b6b956d06234),
+    ("ProofsPlanted.HomeExtras.Tick._sizeOf_1", 0x54ed1ddc474864f1),
+    ("ProofsPlanted.HomeExtras.Tick._sizeOf_inst", 0xd66ff011a2d72cd6),
+    ("ProofsPlanted.HomeExtras.Tick.casesOn", 0x21e91a2d857611fe),
+    ("ProofsPlanted.HomeExtras.Tick.ctorIdx", 0x54ed1ddc474864f1),
+    ("ProofsPlanted.HomeExtras.Tick.gen", 0x54ed1ddc474864f1),
+    ("ProofsPlanted.HomeExtras.Tick.gen._default", 0xa5c25c7b9af5ed60),
+    ("ProofsPlanted.HomeExtras.Tick.mk._flat_ctor", 0x56f00c0be51786d5),
+    ("ProofsPlanted.HomeExtras.Tick.mk.noConfusion", 0x2cbaa37081062da0),
+    ("ProofsPlanted.HomeExtras.Tick.noConfusion", 0x4b5fd363cd75144a),
+    ("ProofsPlanted.HomeExtras.Tick.noConfusionType", 0x4b40c91616918e65),
+    ("ProofsPlanted.HomeExtras.Tick.recOn", 0x21e91a2d857611fe),
+    ("ProofsPlanted.HomeExtras.instEmptyCollectionCell", 0xd14cd0c73e31c8ae),
+    ("ProofsPlanted.HomeExtras.instInhabitedCell", 0xa98a603b3b33d487),
+    ("ProofsPlanted.HomeExtras.instInhabitedCell.default", 0x165ac058249ec75c),
+    ("ProofsPlanted.HomeExtras.run", 0x1fcfbf1367055c59),
+    ("ProofsPlanted.HomeExtras.run.match_1", 0xe9c5a64a761b3a5f),
+    ("ProofsPlanted.HomeExtras.runGet", 0x709fa01ea2a689c7),
+    ("ProofsPlanted.HomeExtras.runGet.match_1", 0xf059c95f797f1009),
+    ("ProofsPlanted.HomeExtras.Cell.zero", 0x0000000000000000)]
+
+end Closed
 
 /-- The guarded states of the shipped GUI: the texture caches of the window
 (`IdeilGui.CacheState.State`, the reference `IdeilGui.Caches.state`). Every change is an
@@ -590,11 +1069,7 @@ def guarded : Array Guarded :=
       ref := `IdeilGui.Caches.state, refModule := `IdeilGui.Caches,
       start := c `instEmptyCollectionState,
       readers := #[c `State.view, c `State.atlas, c `State.masks],
-      returners := #[c `State.clearAtlas, c `State.freeDropped, c `State.glyphs,
-        c `State.maskHas, c `State.maskNoBytes, c `State.maskPut, c `State.metricsPut,
-        c `State.pictureHas, c `State.picturePut, c `State.setIcons, c `State.setMono,
-        c `State.touch, c `State.touchAll, c `instEmptyCollectionState, c `instInhabitedState,
-        c `instInhabitedState.default, c `run, c `runGet] }]
+      homeDecls := some Closed.cacheState, refDecls := some Closed.caches }]
 
 /-- The roots of the GUI's two builds, whose environments hold every declaration the GUI runs:
 `IdeilGui.ProductMain` (`ideil-gui-product`, what `IDEiL.app` ships) and `IdeilGui.Main`
@@ -603,19 +1078,6 @@ checked in both, with the same rules and no exemption. -/
 def guiRoots : Array Name := #[`IdeilGui.ProductMain, `IdeilGui.Main]
 
 /-! ### The statements and values the check compares with -/
-
-/-- `t` without its leading `∀` binders, read syntactically (no reduction). -/
-def conclusion : Expr → Expr
-  | .forallE _ _ b _ => conclusion b
-  | .mdata _ e => conclusion e
-  | e => e
-
-/-- The types of the leading binders of `t`, read syntactically: the fields of a constructor's
-type after its parameters. -/
-def binderTypes : Expr → Array Expr
-  | .forallE _ d b _ => #[d] ++ binderTypes b
-  | .mdata _ e => binderTypes e
-  | _ => #[]
 
 /-- `view after = view s ∨ gen (view s) < gen (view after)`, with `V` the type of a view: the
 conclusion of the theorems of `g`. -/
@@ -769,23 +1231,19 @@ def opFaults (env : Environment) (own : Array Name) (g : Guarded) : Array String
 
 /-- Whether the loose variable `depth` (the bound variable of a read, under `depth` binders)
 occurs in `e` only as the one argument of one of the projections `readers`. -/
-partial def onlyUnder (readers : Array Name) (e : Expr) (depth : Nat) : Bool :=
-  let isVar (a : Expr) : Bool := a.consumeMData == .bvar depth
-  match e with
-  | .bvar i => i != depth
-  | .mdata _ b => onlyUnder readers b depth
-  | .proj _ _ b => onlyUnder readers b depth
-  | .lam _ t b _ | .forallE _ t b _ => onlyUnder readers t depth && onlyUnder readers b (depth + 1)
-  | .letE _ t v b _ =>
+def onlyUnder (readers : Array Name) : Expr → Nat → Bool
+  | .bvar i, depth => i != depth
+  | .mdata _ b, depth | .proj _ _ b, depth => onlyUnder readers b depth
+  | .lam _ t b _, depth | .forallE _ t b _, depth =>
+    onlyUnder readers t depth && onlyUnder readers b (depth + 1)
+  | .letE _ t v b _, depth =>
     onlyUnder readers t depth && onlyUnder readers v depth && onlyUnder readers b (depth + 1)
-  | .app .. =>
-    let fn := e.getAppFn.consumeMData
-    let args := e.getAppArgs
-    let reader := match fn with
-      | .const c _ => readers.contains c && args.size == 1 && isVar args[0]!
-      | _ => false
-    reader || (onlyUnder readers fn depth && args.all (onlyUnder readers · depth))
-  | _ => true
+  | .app f a, depth =>
+    let reader := match f.consumeMData, a.consumeMData with
+      | .const c _, .bvar i => readers.contains c && i == depth
+      | _, _ => false
+    reader || (onlyUnder readers f depth && onlyUnder readers a depth)
+  | _, _ => true
 
 /-- The faults of the uses of the reference constant `ref` (the private name of `g.ref`) in the
 expression `e`, the value of a declaration. The reference may occur only in these three forms:
@@ -848,7 +1306,8 @@ partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
         | .lam _ t b _ =>
           let bad := if onlyUnder g.readers b 0 then #[] else
             #[s!"reads {g.ref} into a state that is used other than as the argument of \
-              {g.readers.toList}"]
+              {g.readers.toList}: apply one of them to it in place, or add the projection to \
+              `readers` in ProofsCheck.guarded if its field is data the frame may read"]
           bad ++ others args [4, 5] ++ others x.getAppArgs [4] ++ go t ++ go b
         | k => #[s!"reads {g.ref} with a continuation that is not a function of the state"] ++
           others args [4, 5] ++ others x.getAppArgs [4] ++ go k
@@ -856,16 +1315,42 @@ partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
     | _ => others args [] ++ go fn
   | _ => #[]
 
-/-! ### Which declarations can give a state -/
+/-! ### What a declaration names -/
 
-/-- Whether `n` is a declaration Lean generates for an inductive type, or a constructor, a
-recursor or a type: not a function written in the source. -/
-def isTypeMachinery (env : Environment) (n : Name) : Bool :=
-  isAuxRecursor env n || isNoConfusion env n || (privateToUserName n).isInternalDetail ||
-    match env.find? n with
-    | some (.inductInfo _) | some (.ctorInfo _) | some (.recInfo _) | some (.quotInfo _)
-    | some (.thmInfo _) => true
-    | _ => false
+/-- The constants declaration `n` names (rule 1 of `guardFaults`): those in its type and in its
+value (an opaque's included; a structure projection `.proj` names its structure), the constructors
+of an inductive type, and every constant the compiler can run for it: the target of its
+`implemented_by`, its initializer (`initialize`, `builtin_initialize`, `@[init]`) and
+`n._unsafe_rec` (`unsafeRecOf?`). The attributes are read from the entries of the module that
+declares `n`, where its compiled code read them (`compiledFaults` refuses an entry a module holds
+for another module's declaration). `extern` and `export` name C code, not a constant, and are
+refused near the state (rule 10); `@[inline]`, `@[macro_inline]` and `@[specialize]` compile the
+value, which is named already; a matcher and `casesOn` are compiled from the values and types
+named. -/
+def namesOf (env : Environment) (n : Name) : Array Name :=
+  match env.find? n with
+  | none => #[]
+  | some ci =>
+    let ctors := match ci with
+      | .inductInfo ii => ii.ctors.toArray
+      | _ => #[]
+    ci.type.getUsedConstants ++
+      ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[] ++ ctors ++
+      (Compiler.getImplementedBy? env n).toArray ++ (getInitFnNameFor? env n).toArray ++
+      (unsafeRecOf? env n).toArray
+
+/-- The least set that holds `seed` and every `n` of `cands` whose names (the array beside it)
+meet it. Each round adds a candidate or ends, so `cands.size + 1` rounds reach it. -/
+def closure (cands : Array (Name × Array Name)) (seed : NameSet) : NameSet :=
+  go (cands.size + 1) seed
+where
+  /-- At most `fuel` more rounds from `s`. -/
+  go : Nat → NameSet → NameSet
+    | 0, s => s
+    | fuel + 1, s =>
+      let (s', grew) := cands.foldl (init := (s, false)) fun (acc, grew) (n, used) =>
+        if !acc.contains n && used.any acc.contains then (acc.insert n, true) else (acc, grew)
+      if grew then go fuel s' else s
 
 /-- The constants of module `m` (by its index). -/
 def moduleConsts (env : Environment) (m : Name) : Array Name :=
@@ -873,50 +1358,22 @@ def moduleConsts (env : Environment) (m : Name) : Array Name :=
   | some i => env.header.moduleData[i.toNat]!.constNames
   | none => #[]
 
-/-- The declarations of the module of `g.type`, other than theorems, what Lean generates for a type
-(`isTypeMachinery`) and the reference `g.ref` (checked by its own rules), whose type mentions
-`g.type` after its leading binders (`conclusion`, read syntactically), sorted: the functions that
-return a state there. -/
-def returnersOf (env : Environment) (g : Guarded) (home : Name) : Array Name :=
-  ((moduleConsts env home).filter fun n =>
-    !isTypeMachinery env n && privateToUserName n != g.ref &&
-      ((env.find? n).map fun ci => (conclusion ci.type).getUsedConstants.contains g.type).getD
-        false).qsort Name.lt
-
-/-- The declarations of the module `home` of `g.type` that mention it, directly or through
-another such declaration, in their type or value (theorems left out), with `g.type` itself: the
-least set closed under that, read syntactically. An alias, a family, an instance or a structure
-value that names the state, and every function that makes, takes or holds one, is in it. -/
-def taintOf (env : Environment) (g : Guarded) (home : Name) : NameSet := Id.run do
-  let consts := (moduleConsts env home).filterMap fun n => match env.find? n with
+/-- The declarations of the module `home` of `g.type` that name it (`namesOf`), directly or
+through another such declaration (theorems left out: the kernel checks that a theorem's type is a
+proposition, and compiled code erases it), with `g.type` itself: the least set closed under that.
+An alias, a family, an instance or a structure value that names the state, and every function
+that makes, takes or holds one, is in it. -/
+def taintOf (env : Environment) (g : Guarded) (home : Name) : NameSet :=
+  closure ((moduleConsts env home).filterMap fun n => match env.find? n with
     | some (.thmInfo _) | none => none
-    | some ci =>
-      let used := ci.type.getUsedConstants ++
-        ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
-      some (n, used)
-  let mut taint : NameSet := ({} : NameSet).insert g.type
-  let mut grew := true
-  while grew do
-    grew := false
-    for (n, used) in consts do
-      if !taint.contains n && used.any taint.contains then
-        taint := taint.insert n
-        grew := true
-  return taint
-
-/-! ### The check -/
-
-/-- Whether `n` is a recursor, a `casesOn`-like or `noConfusion` declaration Lean generates for an
-inductive type: its type names what the type's constructors hold, and the type itself is judged. -/
-def isRecMachinery (env : Environment) (n : Name) : Bool :=
-  isAuxRecursor env n || isNoConfusion env n || (env.find? n matches some (.recInfo _))
+    | some _ => some (n, namesOf env n)) (({} : NameSet).insert g.type)
 
 /-- The types outside the module `home` of `g.type` that hold a state: the least set that has
 `g.type` and every declaration of the walked code (`walked`) outside `home` whose type is a sort
 or a function into one (an alias, a structure, a class, a family) and whose type, value or
-constructors name a member, read syntactically. -/
+constructors' types name a member, read syntactically. -/
 def holdingTypes (env : Environment) (walked : Name → Bool) (g : Guarded) (home : Name) :
-    NameSet := Id.run do
+    NameSet :=
   let modOf (n : Name) : Option Name :=
     (env.getModuleIdxFor? n).map (env.header.moduleNames[·.toNat]!)
   let formers := env.constants.fold (init := #[]) fun acc n ci =>
@@ -926,74 +1383,115 @@ def holdingTypes (env : Environment) (walked : Name → Bool) (g : Guarded) (hom
         | .inductInfo ii => ii.ctors.toArray.flatMap fun c =>
           ((env.find? c).map (·.type.getUsedConstants)).getD #[]
         | _ => #[]
-      acc.push (n, ci.type.getUsedConstants ++
-        ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[] ++ ctors)
-  let mut held : NameSet := ({} : NameSet).insert g.type
-  let mut grew := true
-  while grew do
-    grew := false
-    for (n, used) in formers do
-      if !held.contains n && used.any held.contains then
-        held := held.insert n
-        grew := true
-  return held
+      acc.push (n, namesOf env n ++ ctors)
+  closure formers (({} : NameSet).insert g.type)
 
-/-- The constants that forge a value of one type from a value of another (`unsafeCast` and the
-compiler's `lcCast` and `lcUnreachable`), with how many leading type arguments each takes. -/
-def forgers : List (Name × Nat) := [(``unsafeCast, 2), (``lcCast, 2), (``lcUnreachable, 1)]
+/-- The constants that forge a value of one type from another or from nothing (`unsafeCast`,
+the compiler's `lcCast` and `lcUnreachable`, and `sorryAx`, which a `sorry` in a definition
+elaborates to), with how many leading type arguments each takes. -/
+def forgers : List (Name × Nat) :=
+  [(``unsafeCast, 2), (``lcCast, 2), (``lcUnreachable, 1), (``sorryAx, 1)]
 
-/-- The forgers (`forgers`) applied in `e` with a type argument of which `bad` holds. -/
-partial def forgedIn (bad : Expr → Bool) (e : Expr) : Array Name :=
-  match e with
-  | .app .. =>
-    let fn := e.getAppFn.consumeMData
-    let args := e.getAppArgs
-    let here := match fn with
+/-- The forgers (`forgers`) applied in `e` with a type argument of which `bad` holds (an
+application is judged at each of its partial applications; the caller removes repeats). -/
+def forgedIn (bad : Expr → Bool) : Expr → Array Name
+  | e@(.app f a) =>
+    let here := match e.getAppFn.consumeMData with
       | .const c _ => match forgers.lookup c with
-        | some k => if (args.extract 0 k).any bad then #[c] else #[]
+        | some k => if (e.getAppArgs.extract 0 k).any bad then #[c] else #[]
         | none => #[]
       | _ => #[]
-    here ++ forgedIn bad fn ++ args.flatMap (forgedIn bad)
+    here ++ forgedIn bad f ++ forgedIn bad a
   | .lam _ t b _ | .forallE _ t b _ => forgedIn bad t ++ forgedIn bad b
   | .letE _ t v b _ => forgedIn bad t ++ forgedIn bad v ++ forgedIn bad b
   | .mdata _ b | .proj _ _ b => forgedIn bad b
   | _ => #[]
 
+/-- The fingerprint of a type on a closed list: its structural hash (`Expr.hash`) mixed with the
+64-bit hash of its printed form, so that a changed type gives another fingerprint. -/
+def typePrint (t : Expr) : UInt64 := mixHash t.hash (toString t).hash
+
+/-- The faults of the closed list `listed` of the declarations of module `m` (`Guarded.homeDecls`
+with `withType`, else `Guarded.refDecls`, each as `(name, fingerprint of its type)`; the
+fingerprint ignored for the second): every declaration of `m` is listed (with the fingerprint of
+its type, `typePrint`, for the first) except theorems, constructors and recursors (the kernel
+makes those only with their inductive type, which is listed) and those `skip` holds of; every
+listed name is declared there.
+Names are compared without the private prefix, and only declarations of `m` count, so a name
+that a metaprogram declares elsewhere is not one of them. -/
+def closedFaults (env : Environment) (m : Name) (listed : Array (String × UInt64))
+    (withType : Bool) (skip : Name → Bool) (field : String) : Array String := Id.run do
+  let mut out := #[]
+  let mut seen : Array String := #[]
+  for n in moduleConsts env m do
+    let some ci := env.find? n | continue
+    if ci matches .thmInfo _ | .ctorInfo _ | .recInfo _ || skip n then continue
+    let user := (privateToUserName n).toString
+    seen := seen.push user
+    match listed.find? (·.1 == user) with
+    | none =>
+      out := out.push s!"{user}: declared in {m} and not on its list (ProofsCheck.guarded, \
+        {field}): a declaration there needs a deliberate edit of that list \
+        (`lake exe ideil-proofs-check --closed` prints it)"
+    | some (_, h) =>
+      if withType && h != typePrint ci.type then
+        out := out.push s!"{user}: its type is not the one on the list of {m} \
+          (ProofsCheck.guarded, {field}); a change there needs a deliberate edit of that list"
+  for (n, _) in listed do
+    unless seen.contains n do
+      out := out.push s!"{n}: on the list of {m} (ProofsCheck.guarded, {field}) but not declared \
+        there (stale)"
+  return out
+
+/-! ### The check -/
+
 /-- The faults of the guarded state `g` in `env`, whose walked code is the modules under the
 roots `own` (and whose plain data types are those of the modules under `data`, `dataFault?`);
-`tool` is the set of the toolchain's modules (`toolchainModules`). The rules, each decided
-exactly on the elaborated declarations:
+`tool` is the set of the toolchain's modules (`toolchainModules`). `home` is the module of
+`g.type`. Each rule is decided exactly on the elaborated declarations, and none trusts what a
+metaprogram of the walked code can set: no tag (an auxiliary recursor's, `noConfusion`'s, a
+matcher's), no name shape, no side table other than the attributes the compiler reads, which are
+read from each module's own entries (`namesOf`, `compiledFaults`).
 
-1. The constructor of `g.type` is private. The reference is exactly the private name of `g.ref`
-   in `g.refModule` (`Lean.mkPrivateNameCore`), its type is exactly `IO.Ref g.type`, and no other
-   constant of `env` has `g.ref` as its user name (a namesake that sorts first can not stand in
-   for it).
-2. The initializer of the reference is exactly `IO.mkRef` of the starting value (`initValue`):
-   no `do` block, no hook, no call that could hand the fresh reference out.
-3. Every declaration of the walked code whose value or type names the reference is in its module,
-   names it only in its value, and uses it only in the three forms of `useFaults`, with the
-   standard instances of `IO`. Every declaration counts: unsafe, partial and private ones, a
-   target of `implemented_by`, a declaration that a macro, a metaprogram or a name past `private`
-   made.
-4. No declaration of the walked code outside the module of `g.type`, of any kind (theorems and
-   `Prop`-valued instances included), names a declaration of that module that mentions the state
-   (`taintOf`: the constructor, the operations of the state, aliases, instances), except
+1. What a declaration names is `namesOf`: its type, its value, and what the compiler can run for
+   it (`implemented_by`, its initializer, `_unsafe_rec`). Rules 3, 4, 7, 10 and 11 use it.
+2. The constructor of `g.type` is private. The reference is exactly the private name of `g.ref`
+   in `g.refModule` (`Lean.mkPrivateNameCore`), declared there, its type is exactly
+   `IO.Ref g.type`, and no other constant of `env` has `g.ref` as its user name. Its initializer
+   is exactly `IO.mkRef` of the starting value (`initValue`).
+3. Every declaration of the walked code that names the reference is in its module, names it only
+   in its value, and uses it only in the three forms of `useFaults`, with the standard instances
+   of `IO`. Every declaration counts: unsafe, partial and private ones, a target of
+   `implemented_by`, a declaration that a macro, a metaprogram or a name past `private` made.
+4. No declaration of the walked code outside `home`, of any kind (theorems and `Prop`-valued
+   instances included), names a declaration of `home` that names the state (`taintOf`), except
    `g.type`, `g.run`, `g.runGet` and `g.readers`; the starting value `g.start` only in the
-   reference's initializer. The declarations of that module that return a state (`returnersOf`)
-   are exactly `g.returners`.
+   reference's initializer.
 5. The operations are plain data (`opFaults`), and `g.run` and `g.runGet` have exactly the types
    `runType` and `runGetType`.
 6. `g.runThm` and `g.runGetThm` are theorems whose statements are exactly `runStatement` and
    `runGetStatement`.
-7. Compiled code replaces nothing that `g.run`, `g.runGet` or the starting value reach outside
-   the toolchain, nor `ST.Ref.get`, `modify` or `modifyGet` (`replacedBy?`).
-8. Outside the module of `g.type`, no declaration of the walked code has a type that names
-   `g.type` or a type that holds one (`holdingTypes`: an alias, a structure or class with such a
-   field), and no such type is defined there, except the reference, its initializer and the
-   proof that its type is inhabited: no second reference, no function that gives a reference or
-   a state, no instance that carries one, whatever its kind.
-9. No declaration of the walked code forges a value (`forgers`: `unsafeCast` and the compiler's
-   casts) to or from a type that names the state or a type that holds one.
+7. Compiled code replaces nothing (`replacedBy?`) that `g.run`, `g.runGet` or the starting value
+   reach outside the toolchain (through `namesOf`), nor `ST.Ref.get`, `modify` or `modifyGet`.
+8. Outside `home`, no declaration of the walked code has a type that names `g.type` or a type
+   that holds one (`holdingTypes`), and no such type is defined there, whatever its kind or tag,
+   except the reference, its initializer and the proof that its type is inhabited.
+9. No declaration of the walked code forges a value (`forgers`) of or from a type that names the
+   state or a type that holds one.
+10. Nothing near the state has compiled code of its own (`replacedBy?`, an `extern` of any kind
+    or an `export`): not the
+    reference, its initializer, a declaration of `home` or of `g.refModule`, nor a declaration
+    that names (`namesOf`) the state, a type that holds one, the reference or the interpreters.
+    The compiler's constructor index (`compilerCtorIdx`) is not such code.
+11. `home` and `g.refModule` hold no `unsafe` declaration (the compiler's constructor index
+    aside), and no `unsafe` declaration of the walked code names the state, a type that holds
+    one, the reference, the interpreters or a declaration of `home`. Safe code reaches unsafe code
+    only through an unsafe declaration (the kernel's rule, `unsafe` blocks and `partial`
+    definitions included) or a compiled replacement (`compiledFaults`), so a generic cast used at
+    the state is refused where it is used.
+12. The declarations of `home` and of `g.refModule` are exactly the closed lists
+    `g.homeDecls` (with the hash of each type) and `g.refDecls` (`closedFaults`). A list that is
+    `none` is not checked; with `required`, that is a fault.
 
 With `required`, a guarded type missing from `env` is a fault; otherwise it is skipped. -/
 def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g : Guarded)
@@ -1026,13 +1524,15 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
     out := out.push s!"{g.ref}: the reference is not private"
   if let some ci := env.find? ref then
     unless ci.type == mkApp (mkConst ``IO.Ref) (mkConst g.type) do
-      out := out.push s!"{g.ref}: its type `{ci.type}` is not exactly IO.Ref {g.type}"
+      out := out.push s!"{g.ref}: its type is not exactly IO.Ref {g.type}"
   let init? := getInitFnNameFor? env ref
   match init? >>= env.find? with
   | some ci =>
-    unless ci.value? == some (initValue g) do
+    unless ci.value? == some (initValue g) && modOf ci.name == some g.refModule do
       out := out.push s!"{g.ref}: its initializer is not exactly `IO.mkRef` of the starting \
-        value {g.start} (a `do` block, a hook or a call could hand the fresh reference out)"
+        value {g.start} in {g.refModule} (a `do` block, a hook or a call could hand the fresh \
+        reference out); write `private initialize {g.ref.componentsRev.head!} : IO.Ref \
+        {g.type} ← IO.mkRef \{}`"
   | none => out := out.push s!"{g.ref}: no initializer found"
   -- the reference, its initializer and the proof that its type is inhabited may name the state
   -- in their types: nothing else outside the state's module may
@@ -1044,38 +1544,79 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
   -- (a module the toolchain ships imports none of the walked code, so it cannot name the state)
   let walked (n : Name) : Bool := isOwnConst env own n && !inToolchain env tool n
   let held := holdingTypes env walked g home
-  -- every declaration of the walked code: its uses of the reference, what it names of the
-  -- module of the state, what its type can hold, and what it forges
   let taint := taintOf env g home
   let holds (e : Expr) : Bool := e.getUsedConstants.any fun c => held.contains c || taint.contains c
   let allowed : Array Name := #[g.type, g.run, g.runGet] ++ g.readers
+  let homeConsts := moduleConsts env home
+  -- near the state: what names it, a type that holds it, the reference or the interpreters
+  let near (c : Name) : Bool := held.contains c || c == ref || c == g.run || c == g.runGet
+  -- the compiler's constructor index of a type: its own compiled code, not a replacement
+  let ctorImpl (n : Name) : Bool := match n with
+    | .str c "_impl" => compilerCtorIdx env c n && Compiler.getImplementedBy? env c == some n
+    | _ => false
+  -- the holding types outside the state's module that are faults themselves
+  let mut faultedTypes : NameSet := {}
   for (n, ci) in env.constants.toList do
     if !walked n then continue
     let user := privateToUserName n
     let some m := modOf n | continue
+    let names := namesOf env n
     let value? := ci.value? (allowOpaque := true)
-    let forges := value?.any fun v => v.getUsedConstants.any (forgers.lookup · |>.isSome)
-    for c in (if forges then (value?.map (forgedIn holds)).getD #[] else #[]) do
-      out := out.push s!"{user}: casts a value with {c} to or from a type that names {g.type}"
+    let valueConsts := (value?.map (·.getUsedConstants)).getD #[]
+    -- rule 9: forging
+    if valueConsts.any (forgers.lookup · |>.isSome) then
+      for c in ((value?.map (forgedIn holds)).getD #[]).toList.eraseDups do
+        out := out.push s!"{user}: casts a value with {c} to or from a type that names {g.type}"
+    -- rule 10: no compiled code of its own near the state
+    let isNear := n == ref || init? == some n || m == home || m == g.refModule || names.any near
+    if m == home && ((getInitFnNameFor? env n).isSome || isIOUnitInitFn env n) then
+      out := out.push s!"{user}: an initializer in {home}, which holds no reference and runs \
+        nothing at start"
+    if isNear && !ctorImpl n then
+      if let some how := (replacedBy? env n).orElse fun _ =>
+          if isExtern env n then some "extern" else
+          (getExportNameFor? env n).map (s!"exported as {·}") then
+        out := out.push s!"{user}: compiled code replaces it ({how}), and it is near {g.type} \
+          (in {m}, or naming the state, a type that holds one, the reference or the \
+          interpreters): nothing there may have compiled code of its own"
+    -- rule 11: no unsafe code near the state
+    if ci.isUnsafe && !ctorImpl n then
+      if m == home || m == g.refModule then
+        out := out.push s!"{user}: unsafe, in {m}, where no declaration may be unsafe"
+      else if let some c := names.find? fun c => near c || homeConsts.contains c then
+        out := out.push s!"{user}: unsafe, and names {privateToUserName c}: no unsafe code may \
+          name {g.type}, a type that holds one, the reference, the interpreters or a declaration \
+          of {home}"
     if n == ref then continue
-    let used := ci.type.getUsedConstants ++ (value?.map (·.getUsedConstants)).getD #[]
-    if used.contains ref then
+    -- rule 3: the uses of the reference
+    if names.contains ref then
       if some m != refMod then
         out := out.push s!"{user}: names {g.ref} outside its module ({m})"
       if ci.type.getUsedConstants.contains ref then
         out := out.push s!"{user}: names {g.ref} in its type"
+      else if !valueConsts.contains ref then
+        out := out.push s!"{user}: names {g.ref} through an attribute (implemented_by, \
+          initialize or _unsafe_rec), not in its value"
       if let some v := value? then
         out := out ++ (useFaults g ref v).map (s!"{user}: " ++ ·)
     -- (the generated proof that the reference's type is inhabited is erased from compiled code)
     if m == home || (inhabitedOk && n == inhabited) then continue
-    if !holders.contains n && !isRecMachinery env n then
+    -- rule 8: what a type outside the state's module can hold
+    if !holders.contains n then
+      let typeHeld := ci.type.getUsedConstants.filter held.contains
       if held.contains n then
-        out := out.push s!"{user}: a type that holds a {g.type}, defined outside {home}"
-      else if ci.type.getUsedConstants.any held.contains then
-        out := out.push s!"{user}: its type `{ci.type}` names {g.type} or a type that holds one, \
-          outside {home} (in {m}), so it could keep a state that no operation made"
+        faultedTypes := faultedTypes.insert n
+        out := out.push s!"{user}: a type that holds a {g.type}, defined outside {home}: keep \
+          the state's values in {home}"
+      else if !typeHeld.isEmpty then
+        -- (a declaration whose type names only holding types that are faults already, such as
+        -- their recursors and projections, is part of their fault)
+        unless typeHeld.all faultedTypes.contains && modOf typeHeld[0]! == some m do
+          out := out.push s!"{user}: its type names {privateToUserName typeHeld[0]!}, which is or \
+            holds a {g.type}; outside {home} only the reference may hold one"
+    -- rule 4: what it names of the state's module
     let mut named : Array Name := #[]
-    for u in used do
+    for u in names do
       if taint.contains u && !allowed.contains u && !named.contains u then
         named := named.push u
         if u == g.start then
@@ -1085,16 +1626,14 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
         else
           out := out.push s!"{user}: names {privateToUserName u}, which can make or hold a \
             {g.type}, outside {home} (only {allowed.toList} may be named there)"
-  -- the declarations of the module of the state that return a state
-  let found := returnersOf env g home
-  for n in found do
-    unless g.returners.contains (privateToUserName n) do
-      out := out.push s!"{privateToUserName n}: returns a {g.type} and is not listed \
-        (ProofsCheck.guarded, returners)"
-  for n in g.returners do
-    unless found.any (privateToUserName · == n) do
-      out := out.push s!"{n}: listed as returning a {g.type}, but no such declaration of \
-        {home} does (stale)"
+  -- rule 12: the closed lists of the two modules
+  match g.homeDecls with
+  | some l => out := out ++ closedFaults env home l true (fun _ => false) "homeDecls"
+  | none => if required then out := out.push s!"{home}: no closed list (homeDecls)"
+  match g.refDecls with
+  | some l =>
+    out := out ++ closedFaults env g.refModule (l.map (·, 0)) false (init? == some ·) "refDecls"
+  | none => if required then out := out.push s!"{g.refModule}: no closed list (refDecls)"
   -- the operations and the interpreters
   out := out ++ opFaults env data g
   for (n, want) in [(g.run, runType g), (g.runGet, runGetType g)] do
@@ -1104,10 +1643,11 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
         out := out.push s!"{n}: its type is not exactly `{want}`"
     | _ => out := out.push s!"{n}: not a definition"
   let reach := [g.run, g.runGet, g.start].foldl (init := #[]) fun acc c =>
-    acc ++ reached env (!inToolchain env tool ·) (mkConst c)
+    acc ++ reached (!inToolchain env tool ·) (namesOf env) #[c]
   for c in [``ST.Ref.get, ``ST.Ref.modify, ``ST.Ref.modifyGet] ++ reach.toList.eraseDups do
     if let some how := replacedBy? env c then
-      out := out.push s!"{c}: compiled code replaces it ({how})"
+      out := out.push s!"{privateToUserName c}: compiled code replaces it ({how}), and the \
+        interpreters or the starting value reach it"
   -- the theorems
   let v? := (env.find? g.view).bind fun ci => match ci.type with
     | .forallE _ _ b _ => if b.hasLooseBVars then none else some b
@@ -1122,6 +1662,20 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
           out := out.push s!"{n}: its statement is not exactly `{want}`"
       | _ => out := out.push s!"{n}: no such theorem"
   return out
+
+/-- The closed lists of `g` as `env` has them (the selection of `closedFaults`): the
+declarations of the state's module with the hash of each type, and those of the reference's
+module without the reference's initializer, each sorted. -/
+def closedLists (env : Environment) (g : Guarded) : Array (String × UInt64) × Array String :=
+  let keep (ci : ConstantInfo) : Bool := !(ci matches .thmInfo _ | .ctorInfo _ | .recInfo _)
+  let home := ((env.getModuleIdxFor? g.type).map (env.header.moduleNames[·.toNat]!)).getD
+    .anonymous
+  let init? := getInitFnNameFor? env (mkPrivateNameCore g.refModule g.ref)
+  let hs := (moduleConsts env home).filterMap fun n => (env.find? n).bind fun ci =>
+    if keep ci then some ((privateToUserName n).toString, typePrint ci.type) else none
+  let rs := (moduleConsts env g.refModule).filterMap fun n => (env.find? n).bind fun ci =>
+    if keep ci && init? != some n then some (privateToUserName n).toString else none
+  (hs.qsort (·.1 < ·.1), rs.qsort (· < ·))
 
 /-- The faults of the guarded states `gs` in `env` (`guardFaults`, walked code under the roots
 `own`, plain data types under `data`, `tool` the toolchain's modules). With `required`, a guarded
@@ -1334,15 +1888,23 @@ theorems (`check`, every module the toolchain does not ship walked for compiled 
 the compiled code of the modules the toolchain does not ship other than the theorems' own
 (`compiledFaults`), and the guarded states `cover` that the imports hold (`coverFaults`, a
 missing type skipped), with `own` the roots of the code they walk (`ownRoots`, and the plants'
-own root in the self-test). -/
+own root in the self-test). The rules on declarations read an import that runs no initializer;
+the theorems' docstrings and instances need the extensions loaded, which runs the imports'
+initializers, and an import that fails so is a fault (the rules are still read). -/
 def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
     (own : Array Name := ownRoots) (cover : Array Guarded := #[]) : IO Report := do
+  let imports := mods.map fun m => { module := m }
+  let plain ← importModules imports {}
+  let tool ← toolchainModules plain
   enableInits  -- each import switches initializers off again when it ends
-  let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := true)
-  let tool ← toolchainModules env
+  let (env, broken) ← match ← (importModules imports {} (loadExts := true)).toBaseIO with
+    | .ok env => pure (env, #[])
+    | .error e => pure (plain, #[s!"the imports' initializers fail ({e}), so the theorems are \
+        read without their extensions"])
   let r ← check env allowed mods root (!inToolchain env tool ·)
-  let more := compiledFaults env tool (isProofsModule ·) ++ coverFaults env tool own own cover false
-  return { r with faults := r.faults ++ more }
+  let more := compiledFaults plain tool (isProofsModule ·) ++
+    coverFaults plain tool own own cover false
+  return { r with faults := broken ++ r.faults ++ more }
 
 /-- The roots of the programs IDEiL builds, each in its product and its test build: the terminal
 editor (`ProductMain`, `Main`), the engine (`EngineProductMain`, `EngineTestMain`) and the GUI
@@ -1423,8 +1985,7 @@ def planted : List (Name × List String) :=
       "RefSaved.saved: its type"]),
    (`ProofsPlanted.RefDeclared,
      ["ProofsPlanted.RefDeclared.cell: the reference is not private",
-      "ProofsPlanted.RefDeclared.cell: its type `ST.Ref IO.RealWorld ProofsPlanted.Cell.Cell` is \
-        not exactly"]),
+      "ProofsPlanted.RefDeclared.cell: its type is not exactly IO.Ref"]),
    (`ProofsPlanted.RefMoved,
      ["ProofsPlanted.Cell.cell: declared in ProofsPlanted.RefMoved, not in ProofsPlanted.Cell"]),
    (`ProofsPlanted.RefLeak,
@@ -1466,52 +2027,94 @@ def planted : List (Name × List String) :=
       "OpFields.OpGet.peek: it gives a value of type `ProofsPlanted.OpFields.Cell`"]),
    (`ProofsPlanted.OwnerForms,
      ["OwnerForms.Cell: its constructor ProofsPlanted.OwnerForms.Cell.mk is public",
-      "OwnerForms.Cell.seven: returns a ProofsPlanted.OwnerForms.Cell and is not listed",
-      "OwnerForms.Cell.zero: listed as returning a ProofsPlanted.OwnerForms.Cell, but no such",
       "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by",
       "ProofsPlanted.OwnerForms.runGet: its type is not exactly",
       "ProofsPlanted.OwnerForms.instEmptyCollectionCell: compiled code replaces it",
       "ProofsPlanted.OwnerForms.run_view: its statement is not exactly",
-      "ProofsPlanted.OwnerForms.runGet_view: no such theorem"])]
+      "ProofsPlanted.OwnerForms.runGet_view: no such theorem"]),
+   (`ProofsPlanted.HomeExtrasRef,
+     ["HomeExtras._other: declared in ProofsPlanted.HomeExtras and not on its list",
+      "HomeExtras._rollback: declared in ProofsPlanted.HomeExtras and not on its list",
+      "HomeExtras._wipeImpl: unsafe, in ProofsPlanted.HomeExtras",
+      "HomeExtras.Cell.wipe: compiled code replaces it (implemented_by",
+      "HomeExtras.Cell.hit: its type is not the one on the list",
+      "ProofsPlanted.HomeExtras.Cell.zero: on the list of",
+      "HomeExtrasRef.cell: compiled code replaces it (implemented_by",
+      "HomeExtrasRef.settle: names ProofsPlanted.HomeExtras._rollback",
+      "HomeExtrasRef.settle: compiled as ProofsPlanted.HomeExtras._rollback",
+      "HomeExtrasRef.texRun: compiled code replaces it (extern)",
+      "HomeExtrasRef.settle: declared in ProofsPlanted.HomeExtrasRef and not on its list"]),
+   (`ProofsPlanted.TaggedHolder,
+     ["TaggedHolder.other: its type names", "TaggedHolder.coerce: unsafe, in",
+      "TaggedHolder.rollback: unsafe, in",
+      "TaggedHolder.cell: compiled code replaces it (implemented_by",
+      "TaggedHolder.settle: compiled as ProofsPlanted.TaggedHolder.rollback",
+      "TaggedHolder.Fake: declared in ProofsPlanted.TaggedHolder and not on its list"]),
+   (`ProofsPlanted.GenericCast,
+     ["GenericCast.forgedGen: unsafe, and names",
+      "GenericCast.forgedInhabited: unsafe, and names",
+      "GenericCast.defaultGen: unsafe, and names"]),
+   (`ProofsPlanted.WriteLift,
+     ["WriteLift.bumpTwice: writes ProofsPlanted.WriteLift.cell through instances",
+      "WriteLift.takeTwice: writes ProofsPlanted.WriteLift.cell through instances"]),
+   (`ProofsPlanted.ForeignAttr,
+     ["ProofsPlanted.ForeignAttr: an implemented_by entry for ProofsPlanted.Cell.Cell.bump",
+      "ProofsPlanted.ForeignAttr: an init entry for ProofsPlanted.Cell.run"]),
+   (`ProofsPlanted.UnsafeRec,
+     ["UnsafeRec.settle._unsafe_rec: the compiler runs it in place of \
+       ProofsPlanted.UnsafeRec.settle"]),
+   (`ProofsPlanted.ExternForms,
+     ["ExternForms.castC: an extern whose type takes a type",
+      "ExternForms.inlineC: an extern with inline C code",
+      "ExternForms.succC: an extern on a declaration that is not an opaque",
+      "ExternForms.peekC: compiled code replaces it (extern)"]),
+   (`ProofsPlanted.OpaqueImpl,
+     ["OpaqueImpl.hidden: compiled as ProofsPlanted.OpaqueImpl.hiddenImpl",
+      "OpaqueImpl.total: compiled as ProofsPlanted.OpaqueImpl.totalImpl",
+      "OpaqueImpl.total_eq: is about ProofsPlanted.OpaqueImpl.total, which compiled code \
+        replaces"])]
 
 /-- The guarded state of a planted module `home` (its type `home.ty`, the operations `Op`,
 `OpGet`, the interpreters `run`, `runGet` and their theorems `run_view`, `runGet_view`, the view
 `ty.view` of generation `Tick.gen`, the starting value `instEmptyCollection<ty>`), held by the
-reference `ref`, with the declarations that return a state `returners` (each under `home`). -/
-def plantGuard (home ty ref : Name) (readers returners : Array Name) : Guarded :=
+reference `ref`, with the closed lists `homeDecls` and `refDecls` (`none`: not checked). -/
+def plantGuard (home ty ref : Name) (readers : Array Name)
+    (homeDecls : Option (Array (String × UInt64)) := none)
+    (refDecls : Option (Array String) := none) : Guarded :=
   let o (n : Name) : Name := home ++ n
   { type := o ty, op := o `Op, opGet := o `OpGet, run := o `run, runGet := o `runGet,
     view := o (ty ++ `view), gen := o `Tick.gen, runThm := o `run_view,
     runGetThm := o `runGet_view, ref, refModule := ref.getPrefix,
-    start := o (Name.mkSimple s!"instEmptyCollection{ty}"), readers := readers.map o,
-    returners := returners.map o }
+    start := o (Name.mkSimple s!"instEmptyCollection{ty}"), readers := readers.map o, homeDecls,
+    refDecls }
 
 /-- The guarded state of `ProofsPlanted.Cell` held by the reference `cell` of module `m`. -/
-def cellGuard (m : Name) : Guarded :=
+def cellGuard (m : Name) (refDecls : Option (Array String) := none) : Guarded :=
   plantGuard `ProofsPlanted.Cell `Cell (`ProofsPlanted ++ m ++ `cell) #[`Cell.view, `Cell.hits]
-    #[`Cell.bump, `Cell.hit, `Cell.take, `instEmptyCollectionCell, `instInhabitedCell,
-      `instInhabitedCell.default, `run, `runGet]
+    (refDecls := refDecls)
 
 /-- The guarded states the self-test checks a planted module `m` with. -/
 def plantedGuarded (m : Name) : Array Guarded :=
   match m with
   | `ProofsPlanted.CellRef | `ProofsPlanted.RefForms | `ProofsPlanted.RefInit
   | `ProofsPlanted.RefInitStart | `ProofsPlanted.RefMeta | `ProofsPlanted.RefSaved
-  | `ProofsPlanted.RefDeclared | `ProofsPlanted.RefLeak => #[cellGuard (m.componentsRev.head!)]
-  | `ProofsPlanted.RefElsewhere | `ProofsPlanted.Holders => #[cellGuard `CellRef]
+  | `ProofsPlanted.RefDeclared | `ProofsPlanted.RefLeak | `ProofsPlanted.WriteLift =>
+    #[cellGuard (m.componentsRev.head!)]
+  | `ProofsPlanted.RefElsewhere | `ProofsPlanted.Holders | `ProofsPlanted.GenericCast
+  | `ProofsPlanted.ExternForms | `ProofsPlanted.UnsafeRec => #[cellGuard `CellRef]
+  | `ProofsPlanted.TaggedHolder =>
+    #[cellGuard `TaggedHolder (some #["ProofsPlanted.TaggedHolder.cell",
+      "ProofsPlanted.TaggedHolder.bumpNow", "ProofsPlanted.TaggedHolder.peek"])]
+  | `ProofsPlanted.HomeExtrasRef =>
+    #[plantGuard `ProofsPlanted.HomeExtras `Cell `ProofsPlanted.HomeExtrasRef.cell
+      #[`Cell.view, `Cell.hits] (some Closed.homeExtras)
+      (some #["ProofsPlanted.HomeExtrasRef.cell", "ProofsPlanted.HomeExtrasRef.bumpNow",
+        "ProofsPlanted.HomeExtrasRef.peek"])]
   | `ProofsPlanted.RefMoved =>
     #[{ cellGuard `CellRef with ref := `ProofsPlanted.Cell.cell, refModule := `ProofsPlanted.Cell }]
-  | `ProofsPlanted.RecState =>
-    #[plantGuard m `Hist (m ++ `hist) #[`Hist.view]
-      #[`Hist.bump, `instEmptyCollectionHist, `instInhabitedHist, `run, `runGet]]
-  | `ProofsPlanted.OpFields =>
-    #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]
-      #[`Cell.bump, `instEmptyCollectionCell, `instInhabitedCell, `instInhabitedCell.default,
-        `run, `runGet]]
-  | `ProofsPlanted.OwnerForms =>
-    #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]
-      #[`Cell.bump, `Cell.zero, `instEmptyCollectionCell, `instInhabitedCell,
-        `instInhabitedCell.default, `run, `runGet, `runImpl]]
+  | `ProofsPlanted.RecState => #[plantGuard m `Hist (m ++ `hist) #[`Hist.view]]
+  | `ProofsPlanted.OpFields => #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]]
+  | `ProofsPlanted.OwnerForms => #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]]
   | _ => #[]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
@@ -1598,10 +2201,22 @@ def ownNames (mods : Array Name) : IO (Array Name) := do
     if inMods && !skipped then acc.push n else acc
   return own.qsort Name.lt
 
+/-- Prints the closed lists (`closedLists`) of the states `gs` as the environment of `root` has
+them, in the form of `ProofsCheck.Closed`, for a deliberate edit of that module. -/
+def printClosed (root : Name) (gs : Array Guarded) : IO UInt32 := do
+  let env ← importModules #[{ module := root }] {}
+  for g in gs do
+    let (hs, rs) := closedLists env g
+    IO.println s!"-- {g.type}: the state's module"
+    for (n, h) in hs do IO.println s!"    ({repr n}, 0x{hex h}),"
+    IO.println s!"-- {g.refModule}: the reference's module"
+    for n in rs do IO.println s!"    {repr n},"
+  return 0
+
 /-- The usage text. -/
 def usage : String :=
-  "usage: lake exe ideil-proofs-check --out DIR | --selftest | --names MODULE...   (run from \
-    proofs/)"
+  "usage: lake exe ideil-proofs-check --out DIR | --selftest | --names MODULE... | --closed | \
+    --closed-planted MODULE   (run from proofs/)"
 
 end ProofsCheck
 
@@ -1612,6 +2227,8 @@ def main (args : List String) : IO UInt32 := do
   match args with
   | ["--selftest"] =>
     return if ← selftest then 0 else 1
+  | ["--closed"] => printClosed `IdeilGui.ProductMain guarded
+  | ["--closed-planted", m] => printClosed m.toName (plantedGuarded m.toName)
   | "--names" :: mods@(_ :: _) =>
     for n in ← ownNames (mods.toArray.map String.toName) do IO.println n
     return 0
