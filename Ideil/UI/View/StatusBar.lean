@@ -57,8 +57,17 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
-/-- True if the label `l` holds a tick (`✓`). -/
-def hasTick (l : String) : Bool := (l.splitOn "✓").length > 1
+/-- The characters that read as a tick: `✓` (U+2713), the one of IDEiL's own labels (con-leche's
+acceptance, `Kernel.Verify.Result.label`) and of the tab's and the gutter's `✓✓`; and the other
+check marks of Unicode, `✔` (U+2714), `✅` (U+2705), `☑` (U+2611), `🗸` (U+1F5F8) and `🗹`
+(U+1F5F9). -/
+def tickGlyphs : List Char := ['✓', '✔', '✅', '☑', '🗸', '🗹']
+
+/-- True if the label `l` holds a tick: a character of `tickGlyphs`. The check labels are built by
+IDEiL's code, but some carry text that IDEiL did not write (the reason a checker gave, a name from
+the file). Thus every check mark counts, not only the `✓` of IDEiL's own labels: a label with any
+of them shows as it is only under the rule of the tick (`checkForm`). -/
+def hasTick (l : String) : Bool := l.any (tickGlyphs.contains ·)
 
 /-- What the check item reads instead of a `✓` label when the text of the tab is not the accepted
 text. An edit and its Undo, or a reload, cause this. The acceptance was of a different version.
@@ -129,7 +138,7 @@ def checkForm (s : State) : CheckForm :=
 
 /-- The check label as shown, in the form that `checkForm` decides. Only the form `asIs` shows the
 label's `✓`. The other forms are fixed texts without one, and `partialTick` puts `partial` in the
-place of the `✓`. -/
+place of each tick (`tickGlyphs`). -/
 def checkShown (s : State) : String :=
   match checkForm s with
   | .asIs => s.checkLabel
@@ -137,7 +146,7 @@ def checkShown (s : State) : String :=
   | .unsaved => "check: - (unsaved)"
   | .textChanged => checkTextChanged
   | .notConfirmed => checkNotConfirmed
-  | .partialTick => s.checkLabel.replace "✓" "partial"
+  | .partialTick => tickGlyphs.foldl (fun l c => l.replace c.toString "partial") s.checkLabel
 
 /-- The language part of the plain status bar (` | Markdown`), only for tabs that are not Lean. The
 bar of a Lean tab stays as it was, and the chrome bar always shows `{} <language>`. -/
