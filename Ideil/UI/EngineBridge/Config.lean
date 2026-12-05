@@ -182,6 +182,14 @@ structure Config where
   asks it one time before its document is reported checked, and it asks each kept engine when a
   build ends. -/
   inputsPollMs : Nat := 2000
+  /-- The periodic round of questions about the inputs takes at most one part in this many of one
+  core (100: 1 %). Each periodic round comes `inputsIntervalMs` after the start of the last one,
+  which stretches `inputsPollMs` to this many times the measured duration of the last round
+  (`Shared.inputsCostMs`). The reason: the idle budget of the whole app is 3 % of one core
+  (`tests/gui/idle_cpu.sh`), and the round must not take more than a third of it however many files
+  the check imported (a file that imports all of Mathlib lists about 45 700). `0` turns the stretch
+  off. -/
+  inputsCoreShare : Nat := 100
   /-- How long (ms) a round of questions about the inputs waits for the answer of an engine. An
   engine that did not answer by then (its worker is stopped, or hangs) counts as unable to say. What
   it said is not confirmed, and it does not delay the answers of the other engines. -/
@@ -356,6 +364,14 @@ def settingsReading (path : System.FilePath) : IO (UInt64 × Option String) := d
 number (`0` for a loose file). -/
 def settingsToken (path : System.FilePath) : IO UInt64 :=
   return (← settingsReading path).1
+
+/-- The time (ms) from the start of one periodic round of questions about the inputs to the start
+of the next: `pollMs` (`Config.inputsPollMs`), or `share` times `costMs` (the measured duration of
+the last round, `Shared.inputsCostMs`) when that is longer. Thus a round takes at most one part in
+`share` of one core (`Config.inputsCoreShare`), and each listed file is looked at again within this
+interval plus the duration of a round. `share = 0` gives `pollMs`. -/
+def inputsIntervalMs (pollMs share costMs : Nat) : Nat :=
+  max pollMs (share * costMs)
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

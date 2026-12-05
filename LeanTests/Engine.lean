@@ -21,6 +21,7 @@ import LeanTests.KeptEngines
 import LeanTests.HeaderDiags
 import LeanTests.EmbeddedRefusal
 import LeanTests.LakeReuseProbe
+import LeanTests.InputsCostProbe
 import LeanTests.LakeServerSetup
 import LeanTests.SharedRuntime
 import LeanTests.ExternalEngine
@@ -1162,6 +1163,8 @@ def selected? (args : List String) : IO (Option UInt32) := do
     return some (← LeanTests.LakeReuseProbe.runLate none files)
   if let "--lake-reuse-probe" :: files := args then
     return some (← LeanTests.LakeReuseProbe.run files)
+  if let "--inputs-cost" :: rest := args then
+    return some (← LeanTests.InputsCostProbe.run rest)
   if let "--external-suite" :: rest := args then
     return some (← LeanTests.ExternalProbe.run rest)
   if let "--external-pool" :: rest := args then

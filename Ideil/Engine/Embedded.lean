@@ -471,14 +471,20 @@ leads to (`Lean.importModules` in Lean 4.36: `readModuleDataPartsOfMod` and `rea
 `Lean.Environment`):
 
 * the `.olean` file itself;
-* for a `module` file, the parts of the other levels (`Lean.OLeanLevel.adjustFileName`):
-  `.olean.server` and `.olean.private`, read with it whenever the module is one;
-* the compiled code: `.ir.sig`, and `.ir` when `.ir.sig` is there.
+* for a `module` file (`isModule`, which the `.olean` records), the parts of the other levels
+  (`Lean.OLeanLevel.adjustFileName`): `.olean.server` and `.olean.private`, read with it whenever
+  the module is one. For any other file the import reads the `.olean` alone, so they are not
+  listed: a rebuild as a `module` file changes the `.olean` itself;
+* the compiled code: `.ir.sig`, and `.ir` when `.ir.sig` is there (for any file: the import looks
+  for `.ir.sig` by its existence).
 
-The `.olean` file comes first. A part that is not there is not read, and its arrival is a change. -/
-def importParts (olean : System.FilePath) : Array System.FilePath :=
-  #[olean, OLeanLevel.server.adjustFileName olean, OLeanLevel.private.adjustFileName olean,
-    olean.withExtension "ir.sig", olean.withExtension "ir"]
+The `.olean` file comes first, the compiled code last. A part that is not there is not read, and
+its arrival is a change. -/
+def importParts (olean : System.FilePath) (isModule : Bool := true) : Array System.FilePath :=
+  if isModule then
+    #[olean, OLeanLevel.server.adjustFileName olean, OLeanLevel.private.adjustFileName olean,
+      olean.withExtension "ir.sig", olean.withExtension "ir"]
+  else #[olean, olean.withExtension "ir.sig", olean.withExtension "ir"]
 
 /-- The `.olean` files that the messages of a header name when its imports did not load
 ("object file 'F' of module M does not exist"), as (module, file). -/
@@ -548,8 +554,9 @@ def libChangedWhy (p : System.FilePath) : String :=
 
 /-- The build products that the finished header of `d` imported, outside the library of the
 toolchain. For each module, these are the files that its import reads (`importParts`: the
-`.olean`, the private and server parts of a `module` file, the compiled code) as the search path
-finds them now, each with its modification time and size, or as absent. A file is the toolchain's
+`.olean`, the private and server parts of a `module` file, the compiled code, `.ir` only when
+`.ir.sig` is there) as the search path finds them now, each with its modification time and size,
+or as absent. A file is the toolchain's
 by the folder that it is in (the `lib/lean` of the sysroot, `inToolchainLib`), never by the name
 of its module: a project may name its own modules under `Lean`, `Std` or the name of a package
 that it depends on. A file modified at or after `importAt` (the start of the import) taints the
@@ -568,15 +575,21 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
   let mut gap? : Option String := none
-  for m in hps.cmdState.env.header.moduleNames do
+  let header := hps.cmdState.env.header
+  for h : i in [0:header.moduleNames.size] do
+    let m := header.moduleNames[i]
     let path? ← try some <$> Lean.findOLean m catch _ => pure none
     let some path := path? | do
       if gap?.isNone then gap? := some (notFoundWhy m)
       continue
     if inToolchainLib sysLib path then continue
-    let parts := importParts path
+    -- (the `.olean` the import read records whether the module is a `module` file)
+    let parts := importParts path ((header.moduleData[i]?.map (·.isModule)).getD true)
+    let mut irSig := true
     for h : k in [0:parts.size] do
       let part := parts[k]
+      -- (`.ir` is read only when `.ir.sig` is there, whose arrival is watched)
+      if k + 1 == parts.size && !irSig then continue
       match ← fileStamp part with
       | some (mtimeNs, size) =>
         if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
@@ -584,6 +597,7 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
       -- a part the module does not have is watched for its arrival; the `.olean` itself was
       -- read, so without it the list is of files no longer there
       | none =>
+        if k + 2 == parts.size then irSig := false
         if k != 0 then
           files := files.push { module := toString m, path := part, mtimeNs := 0, size := 0,
                                 absent := true }

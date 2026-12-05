@@ -228,9 +228,10 @@ PLANTS = {
     "toolchain-names": ("the engine takes a module whose name begins with a toolchain library's name "
                         "(Lean, Std, LeanSearchClient) for the toolchain's: a project's own module "
                         "of such a name is not an input of the check", [
-                            (EMBEDDED, "  for m in hps.cmdState.env.header.moduleNames do\n",
-                             "  for m in hps.cmdState.env.header.moduleNames.filter (fun m =>\n"
-                             "      ![`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains m.getRoot) do\n")]),
+                            (EMBEDDED, "    let m := header.moduleNames[i]\n",
+                             "    let m := header.moduleNames[i]\n"
+                             "    if [`Init, `Std, `Lean, `Lake, `LeanSearchClient].contains m.getRoot then "
+                             "continue\n")]),
     "toolchain-names-looked-for": ("a header whose imports did not load lists what it looked for "
                                    "without a module whose name begins with a toolchain library's "
                                    "name: the build of a project's own module of such a name goes "
@@ -245,9 +246,9 @@ PLANTS = {
                                 "why\n", "")]),
     "olean-only": ("the engine watches only the .olean of an import: a private part rebuilt outside "
                    "the editor, with the .olean kept, leaves the double tick", [
-                       (EMBEDDED, "  #[olean, OLeanLevel.server.adjustFileName olean, "
-                        "OLeanLevel.private.adjustFileName olean,\n    olean.withExtension "
-                        "\"ir.sig\", olean.withExtension \"ir\"]", "  #[olean]")]),
+                       (EMBEDDED, "    #[olean, OLeanLevel.server.adjustFileName olean, "
+                        "OLeanLevel.private.adjustFileName olean,\n      olean.withExtension "
+                        "\"ir.sig\", olean.withExtension \"ir\"]", "    #[olean]")]),
     "lists-nothing-ready": ("the bridge reads one of IDEiL's own engines that lists nothing for a "
                             "check it states finished as confirmed: the double tick stands on "
                             "inputs nothing watches", [

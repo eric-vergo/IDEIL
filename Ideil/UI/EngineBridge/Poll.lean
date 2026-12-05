@@ -397,8 +397,9 @@ A document shows as checked only when these conditions are true:
   `EngineRun.uncovered` with the reason (`Local.inputsGap?`, `Guard.settingsGapOf`).
 
 The bridge asks the active engine one time in each op epoch before it reports `EngineRun.ready`,
-then every `Config.inputsPollMs`. It asks each engine immediately when a build ends. The kept
-engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
+then every `inputsIntervalMs` (`Config.inputsPollMs`, longer when the last round took more than
+one part in `Config.inputsCoreShare` of it). It asks each engine immediately when a build ends.
+The kept engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
 engine is asked when its tab is shown. Each round also compares the settings of the project of each
 engine.
 
@@ -498,6 +499,7 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
+      let t0 ← IO.monoMsNow
       -- one reading per folder in a round
       let mut seen : Array (Option System.FilePath × UInt64) := #[]
       for (k, p, t) in tokens do
@@ -515,14 +517,19 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       -- (each question with a cell its task fills when the engine has answered, before the task
       -- takes the engine off the list of silent ones: the round reads the cell, so an engine
       -- that the round puts on that list is always taken off it by its own task afterwards)
+      let settingsMs := (← IO.monoMsNow) - t0
+      -- (the time the engine in front took to answer, for the interval of the periodic rounds)
+      let frontMs ← IO.mkRef 0
       let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
         let e := a.engine
         let cell ← IO.mkRef (none : Option (Option Engine.InputsState))
         let _ ← IO.asTask (prio := .dedicated) do
+          let s0 ← IO.monoMsNow
           -- (an engine that throws gave no answer)
           let i ← try some <$> e.inputs catch _ => pure none
+          if a.front then frontMs.set ((← IO.monoMsNow) - s0)
           cell.set (some i)
           br.sh.inputsSilent.modify (·.filter (· != k))
         waiting := waiting.push (a, cell)
@@ -544,6 +551,7 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
           -- there, so it is taken off here; a task that answers after this takes it off itself)
           if (← cell.get).isSome then br.sh.inputsSilent.modify (·.filter (· != a.key))
           br.sh.inputsAnswers.modify (·.push (answer none))
+      br.sh.inputsCostMs.set (settingsMs + (← frontMs.get))
       br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
@@ -682,7 +690,9 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
 in flight. It asks these engines:
 
 * the active engine (`active?`, given only when it states its check finished): immediately when its
-  epoch is not confirmed, else every `Config.inputsPollMs`;
+  epoch is not confirmed, else every `inputsIntervalMs`: `Config.inputsPollMs`, stretched so that
+  the periodic round takes at most one part in `Config.inputsCoreShare` of one core
+  (`Shared.inputsCostMs`);
 * after a build (`Local.inputsSweep`): each kept engine of a different tab that claims a finished
   check (`Guard.claims`).
 
@@ -695,7 +705,9 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   if ← br.sh.inputsBusy.get then return loc
   let epoch ← br.sh.opEpoch.get
   let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
-  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + br.cfg.inputsPollMs then
+  let interval := inputsIntervalMs br.cfg.inputsPollMs br.cfg.inputsCoreShare
+    (← br.sh.inputsCostMs.get)
+  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + interval then
     return loc
   let activeKey ← shownKey br loc
   -- (an engine whose last question is still out is not asked another; the engine in front is
@@ -712,7 +724,7 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
     some m.key != activeKey && !silent.contains m.key
   let hidden ← others.filterM fun m => Guard.claims m.state.guard
   -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting
-  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + br.cfg.inputsPollMs
+  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + interval
   -- the kept engines of the other tabs are asked only when a build ends: such a tab shows no
   -- positive mark, and its engine is asked before anything is said of it once it is shown
   let picked : Array (Engine.Pool.Member DocMember) := if loc.inputsSweep then hidden else #[]

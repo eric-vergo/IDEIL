@@ -485,6 +485,11 @@ structure Shared where
   (`startInputs`). The periodic question continues when the bridge is at rest (`quiescent`). A
   reader that waits until each engine was asked counts the rounds. -/
   inputsRounds : IO.Ref Nat
+  /-- The measured duration (ms) of the periodic work of the last round of questions about the
+  inputs: the reading of the projects' settings, and the time the engine in front took to answer
+  (`startInputs`). An engine that gave no answer adds nothing. The next periodic round waits for
+  `inputsIntervalMs` of it. -/
+  inputsCostMs : IO.Ref Nat
   /-- The record of the engine in `engine` (`Guard.wrap`): set and cleared with it. -/
   guard : IO.Ref (Option (IO.Ref Guard))
   /-- The version counter of the records of the bridge. Each guard moves it with each change of what
