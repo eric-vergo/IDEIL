@@ -12,6 +12,10 @@ properties of the definitions the app runs, imported unchanged; nothing in IDEiL
 the app's build gains no dependency from it. `bash scripts/proofs-check.sh` builds it and checks
 it (the `proofs` stage of `scripts/qa.sh`).
 
+The package reads its dependencies (LeAnTeX, PILean) from the root's `.lake/packages`
+(`packagesDir`), the folders the app is built from, so the check reads the same dependency
+sources and build outputs that the app links.
+
 ## Targets
 
 * `IdeilProofs` (library, the default target): every module under `IdeilProofs/`, found by a glob,
@@ -27,6 +31,7 @@ it (the `proofs` stage of `scripts/qa.sh`).
 open Lake DSL
 
 package «ideil-proofs» where
+  packagesDir := "../.lake/packages"
   leanOptions := #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩]
 
 require ideil from ".."
