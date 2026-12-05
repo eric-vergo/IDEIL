@@ -98,7 +98,16 @@ stay empty (`scripts/home-leak-check.sh`).
 `scripts/reference-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through
 the Objective-C runtime:
 
-- the activation methods of `NSApplication` and `NSRunningApplication` by no-ops;
+- the activation methods of `NSApplication` and `NSRunningApplication` by no-ops, and the two
+  methods through which AppKit asks the window server to be in front by its own decision
+  (`_activateWithInfo:` and `_activateUnconditionally`: the request at the end of the launch, and its
+  retry when a window is ordered in after a refusal) by no-ops that count the request. AppKit makes
+  the launch request in every run; when a regular app is frontmost the window server drops it without a
+  line, but when the login window is frontmost (the screen locked) it logs `Denying … the right to be
+  in front`, and AppKit then keeps the refusal and retries it, so the hidden instance's state differs
+  from the usual one. Without the request there is nothing to refuse, and `tests/gui/native_view.sh`
+  fails when the system log shows any front request of its program's pid
+  (`tests/gui/front_requests.py`);
 - the activation policy by Prohibited, always (no Dock tile, no menu bar; an Accessory app started from a
   terminal of the frontmost application is made frontmost for a moment, and the user's keys and the input
   methods then reach it; a watched instance stays Accessory);

@@ -75,7 +75,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    become the active or the frontmost app (`activations`); the first time it has, the run fails
    with a line that names the focus steal, so a key typed in another app that reached the hidden
    window is not taken for a defect of the view. The watch cannot see a time in front that ended
-   before it started (at the process start, before Lean's `main`).
+   before it started (at the process start, before Lean's `main`). The program also prints the
+   count of AppKit's own front requests that the background instance dropped (`frontAsks`), and
+   `tests/gui/native_view.sh` fails the run when the system log shows a front request of its pid.
 
 It prints `FAIL: …` lines and a count, and exits with 1 on a failure. Run it from the checkout:
 `.lake/build/bin/ideil-native-test`.
@@ -101,6 +103,11 @@ one when it is so now (`c/ideil_native_activewatch.m`, a test object); 0 while i
 background instance never comes in front: when it does, keys typed in another app reach the hidden
 window, and the key checks after it are no evidence about the view. -/
 @[extern "ideil_native_test_activations"] opaque activations : IO UInt32
+
+/-- The front requests of AppKit's own (the launch's, a window ordered in) that the background
+instance dropped before they reached the window server (`c/ideil_gui_bg.m`, a test object). The
+program prints the count: the requests that a hidden instance makes and never sends. -/
+@[extern "ideil_gui_bg_drops"] opaque frontAsks : IO UInt32
 
 /-- The count of the commits that the view refused since the program started
 (`c/ideil_native_inject_doc.m`, a test object, reads it from `c/ideil_native_text.c`): text that
@@ -169,9 +176,11 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let mut withdrawn : Array Nat := #[]
   for (mac, g) in NativeKeys.table do
     let (w, _) ← drive [s!"key {mac} 0 0"]
-    -- AppKit keeps the context-menu key (110) from `keyDown:`: the view never sees it
-    let want := if mac == 110 then #[] else #[g.toUInt32]
-    ck s!"key: macOS {mac} gives GLFW {g}" (same (keysOf w) want) s!"{w}"
+    -- AppKit may keep the context-menu key (110) from `keyDown:` (its routing of that key depends
+    -- on the app's activation state, which a hidden instance does not control): the view sees the
+    -- key's own word or nothing, never another word
+    let ok := same (keysOf w) #[g.toUInt32] || (mac == 110 && (keysOf w).isEmpty)
+    ck s!"key: macOS {mac} gives GLFW {g}" ok s!"{w}"
     if w.contains Compose.takenWord then withdrawn := withdrawn.push mac
   -- with each modifier too: AppKit gives a key with Shift back; a key with Command, Control or
   -- Option is never taken without marked text (AppKit gives Control-Q, Control-/ and
@@ -950,6 +959,7 @@ def main : IO UInt32 := do
     max {pct 100}"
   images ck
   ck "focus: the test program stayed behind for the whole run" ((← activations) == 0) ""
+  IO.println s!"front requests of AppKit's own dropped before the window server: {← frontAsks}"
   IdeilGui.NativeView.close
   let res ← r.get
   IO.println s!"native view: {res.passed} passed, {res.failed} failed"

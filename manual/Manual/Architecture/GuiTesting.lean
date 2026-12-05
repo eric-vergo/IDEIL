@@ -313,6 +313,11 @@ these items:
   ({file}`c/ideil_native_activewatch.m`). If it does, the program fails and names the focus
   steal, because keys from another app then go to the hidden window. The watch starts before the
   window opens. It cannot see a time in front that ended before the watch started.
+* the app never asks the window server to be in front. AppKit asks one time at launch and again
+  when a window comes in after a refused request. The background instance drops these requests
+  ({file}`c/ideil_gui_bg.m`), and the program prints their count. After the program stops, the
+  script reads the system log ({file}`tests/gui/front_requests.py`). A line of the window server
+  about a front request of the pid of the program fails the run, also a refused request.
 
 The lines `mark`, `unmark`, `markover`, `commit`, `before`, `took` and `script` of the test program
 ({file}`c/ideil_native_inject_ime.m`) call the text input of the view as an input method does. The
