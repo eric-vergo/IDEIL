@@ -251,8 +251,8 @@ use `$1`, `$&` and `$$` when `.*` is on.
 IDEiL changes open files in their tabs, as one undo step each. They stay unsaved until you save
 them. IDEiL rewrites the other files on disk directly, and keeps their line endings. IDEiL does not
 change a file that is open in a read-only tab. The dialog counts the matches of such a file, and a
-second line names the file: `Not replaced (open read-only): 1 match in Notes.lean`. The button counts only the matches that
-IDEiL replaces.
+second line names the file: `Not replaced (open read-only): 1 match in Notes.lean`. The button
+counts only the matches that IDEiL replaces.
 
 The message then counts the matches and the files that IDEiL changed:
 `Replaced 12 matches in 3 files`. Then the message names each file where IDEiL did not replace all
