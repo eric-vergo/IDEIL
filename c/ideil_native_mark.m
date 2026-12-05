@@ -17,14 +17,16 @@
  * ends the composition without text; unmarkText commits the marked text, as NSTextView does. A click, the focus
  * going and a key with Command (c/ideil_native_view.m, c/ideil_native_keys.m) commit the marked text first
  * (ideil_native_mark_commit), as VS Code does: the text goes in at the caret, then the click or the command acts.
- * Text committed while text was marked never carries Command, so a command key that ends a composition keeps its
- * text. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * Committed text has the modifiers of the key event that the view handles, never AppKit's current event; outside a
+ * key event it has none. Text committed while text was marked never carries Command, so a command key that ends a
+ * composition keeps its text. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
 enum { CAP = 4096 };  /* the most code points of a composition that Lean shows */
 static NSString *g_marked; static NSRange g_sel;  /* the marked text (nil: none), its selected UTF-16 units */
 static int g_back, g_plain, g_ending, g_key;  /* for the key: a command came back, text without a range; ending; in a key */
+static uint32_t g_km; static double g_kts;  /* the modifiers and the time of the key event that the view handles */
 NSString *ideil_native_marked(NSRange *sel) { if (sel) *sel = g_sel; return g_marked; }  /* nil: none */
 /* The marked text is now t (nil or empty: none, the plain end, which takes the place of nothing), with the
  * UTF-16 range sel of it selected, in the place of the k code points before the caret; Lean gets it. */
@@ -56,19 +58,20 @@ static NSString *plain(id s) {  /* the characters of a string or an attributed s
 /* A key press after its key word (k: one was queued) to the input method; a taken key's word withdrawn (the
  * header says when), a command's key word after the input method's words. */
 void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
-  int was = g_marked != nil; g_back = g_plain = 0; g_key = 1;
+  int was = g_marked != nil; g_back = g_plain = 0; g_key = 1; g_km = ideil_native_mods(e.modifierFlags); g_kts = e.timestamp;
   ideil_native_hold(k); [v interpretKeyEvents:@[e]];
   int bare = e.characters.length && !(e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
     NSEventModifierFlagOption));
   ideil_native_release(k && !g_back && (was || (!g_plain && bare)) ? 0xc0000000u : 0, k && g_back); g_key = 0;
 }
 @implementation IdeilView (Compose)
-/* Committed text, with its event's modifiers; a replacement range before the caret is erased first. */
+/* Committed text; a replacement range before the caret is erased first. Inside a key event it has that key's
+ * modifiers and time; outside one (dictation, the Character Viewer) none and the time now: AppKit's current
+ * event can then be another, with a modifier whose release went to another app (Spotlight). */
 - (void)insertText:(id)s replacementRange:(NSRange)r {
   if (g_ending) return;
-  NSEvent *e = NSApp.currentEvent;
   g_plain |= r.location == NSNotFound && plain(s).length;  /* the key's own text: passed through */
-  commit(plain(s), r, e ? ideil_native_mods(e.modifierFlags) : 0, e ? e.timestamp : 0);
+  commit(plain(s), r, g_key ? g_km : 0, g_key ? g_kts : NSProcessInfo.processInfo.systemUptime);
 }
 /* A command back from the input method: the key's word stays, but Escape while text is marked cancels. */
 - (void)doCommandBySelector:(SEL)s {

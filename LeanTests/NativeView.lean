@@ -533,6 +533,27 @@ def breaks (ck : String → Bool → String → IO Unit) : IO Unit := do
   ck "line break: a paste (Command-V) brings its key word and no text"
     (same w #[86 ||| keyMods 8] && (← refusals) == r1) s!"{w}"
 
+/-- The checks of committed text outside a key event after a modifier key went down and its release
+went to another app (Spotlight, the Character Viewer): the commit carries no modifier, so a stale
+Command does not drop its text and a stale Control does not make the decoder drop it. -/
+def staleModifiers (ck : String → Bool → String → IO Unit) : IO Unit := do
+  settle
+  let r0 ← refusals
+  let (w0, _) ← drive ["flags 55 8"]
+  let (w, _) ← drive ["commit -1 0 abc"]
+  ck "stale modifier: after a Command press, a commit outside a key event sends its text"
+    (same w0 #[343 ||| keyMods 8] && same w #[0x40000061, 0x40000062, 0x40000063] &&
+      (← refusals) == r0) s!"{w0} {w} refusals +{(← refusals) - r0}"
+  discard <| drive ["flags 55 0"]
+  settle
+  let (w0, _) ← drive ["flags 59 2"]
+  let (w, _) ← drive ["commit -1 0 abc"]
+  ck "stale modifier: after a Control press, a commit outside a key event decodes to its text"
+    (same w0 #[341 ||| keyMods 2] &&
+      Compose.decode w == #[.key (.char 'a') {}, .key (.char 'b') {}, .key (.char 'c') {}] &&
+      (← refusals) == r0) s!"{w0} {w} {repr (Compose.decode w)}"
+  discard <| drive ["flags 59 0"]
+
 /-- The text words of the first `n` code points of `p` repeated (`p` of BMP characters, as the
 inject lines' count repeats it by UTF-16 units). -/
 def cycled (p : String) (n : Nat) : Array UInt32 :=
@@ -840,6 +861,7 @@ def main : IO UInt32 := do
   keys ck
   emptyMarked ck
   breaks ck
+  staleModifiers ck
   commits ck
   mouse ck st.scalePct
   window ck
