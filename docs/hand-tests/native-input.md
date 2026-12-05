@@ -164,3 +164,24 @@ reference: when unsure, try the same keys in VS Code and compare.
    line gets the indentation that the Tab key gives. If dictation types the words instead, write "tab
    typed as words". If dictation does not start or types nothing, write "no
    dictation" for this check.
+   Part 2, with the completion popup open: in a Lean file with a running engine, on a new line inside
+   a proof, type `Nat.su` and wait for the completion popup (it lists `sub`, `succ` and more). Then
+   dictate "new line". Pass: the popup closes, the line still ends with `Nat.su` (no suggestion is
+   inserted), and the caret is at the start of a new line with the editor's indentation. A fail:
+   `Nat.sub` or another suggestion goes in (the break acted as the Return key), or the popup stays
+   open. If no popup opens, write "no popup" for this part.
+   Part 3, a correction after the break: dictate "hello new line world", then, before you stop
+   dictation, select `world` with dictation's own correction ("replace world with planet", or the
+   correction that your dictation version offers). Pass: the second line holds `planet` in the place
+   of `world`, once. A fail: `worldplanet` or `world planet` (the correction was refused). If your
+   dictation has no spoken correction, write "no correction" for this part.
+21. **A modifier released in another app.** Part 1: in the editor, press Command-Space to open
+   Spotlight, then press Escape to close it, so that the release of Command goes to Spotlight. Open
+   the Character Viewer (Edit > Emoji & Symbols, or Control-Command-Space) and double-click a symbol,
+   such as 🟢 or `→`. Pass: the symbol goes in at the caret, with no beep. A fail: nothing goes in,
+   or a beep. Part 2: press Control-Command-Space in the editor (the macOS shortcut for the Character
+   Viewer), then double-click a symbol in the viewer. What should happen: the viewer opens, and the
+   symbol goes in at the caret, once, with no beep. Report three things: whether the viewer opened;
+   whether the symbol arrived (or nothing, or a beep); and anything else that the key press did in
+   IDEiL (a completion popup, a message in the status bar, a moved caret). If the viewer does not
+   open from the key, write "no viewer from the key" and open it from the Edit menu for this part.

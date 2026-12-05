@@ -20,6 +20,7 @@ packing into words, the arrival stamps),
 `c/ideil_gui_ninput.m` (mouse, clipboard, pointer, the candidate window's rectangle), `c/ideil_r_metal*` (the Metal backend),
 `IdeilGui/Native.lean` (the backend module: the bindings and the `Backend` the loop draws on),
 `IdeilGui/Shot.lean` (the shots' PNG files). Tests: `LeanTests/NativeKeys.lean` and `LeanTests/InlineCompose.lean` (stub suite),
+`LeanTests/TypedBreaks.lean` (stub suite: a line break or tab typed outside a key event),
 `LeanTests/NativeView.lean` with `c/ideil_native_inject.m`, `c/ideil_native_inject_ime.m`,
 `c/ideil_native_inject_doc.m` and `c/ideil_native_alone.c` (the program
 `ideil-native-test`, run by `tests/gui/native_view.sh`), `tests/gui/inline_ime_check.sh` (marked text
@@ -59,8 +60,10 @@ through the app's window), the goldens `ime_composition` and `ime_composition_ov
     left or right) was not held. So a right Shift pressed while the left is held is a press, and the
     keys held are forgotten when the window loses the focus (the first Command after Command-Tab away
     and back is a press).
-  - Text: each code point of committed text with bit 30 and the modifier bits of the event that brought
-    it; none with Command, none below 32 or in 127-159, none in AppKit's function-key range
+  - Text: each code point of committed text with bit 30 and the modifier bits of the key event that
+    the view handles when the text comes (none outside a key event: "Modifiers of committed text"
+    below); none with Command, none below 32 or in 127-159 (but a line break or tab outside a key
+    event: "Line breaks and tabs" below), none in AppKit's function-key range
     (`0xF700`-`0xF7FF`, exactly: the test is on the whole code point, so the same block in every
     other plane, such as 🟢 `U+1F7E2`, 🟰 `U+1F7F0` and the private use planes, is text; the native
     suite commits all 17 blocks).
@@ -142,7 +145,7 @@ goes. VS Code is the reference for what is shown.
   keys), and outside a key event its line breaks and tabs ("Line breaks and tabs" below). Then, as
   one message (`ideil_native_commit`, `c/ideil_native_commit.m`; `ideil_native_text`,
   `c/ideil_native_text.c`), the erase message for the code points before the caret that the range
-  covers, the kept code points and the key words of the breaks go to the queue, or to the hold,
+  covers, the kept code points and the typed breaks and tabs go to the queue, or to the hold,
   whole or not at all, in the order they came. So:
   - an empty text over a range sends the erase message alone: `NSTextView` treats an empty
     replacement as a deletion, and some input methods delete so (`insertText:@""` over the `A`
@@ -158,9 +161,9 @@ goes. VS Code is the reference for what is shown.
     one, so a commit of more than 65532 words never goes in. No known input method commits that much
     on one key; dictation and the Character Viewer insert outside a key event;
   - the view's copy and its count of text messages (`ideil_native_replaced`) change only for a commit
-    that has something to send, and the count adds what the commit sends (the kept code points and
-    the erase message; a break's key word is no text message, as in Lean's count), so text with a
-    filtered code point does not read as a drop; a commit that
+    that has something to send, and the count adds what the commit sends (the kept code points, the
+    typed breaks and tabs, and the erase message, as in Lean's count), so text with a filtered code
+    point does not read as a drop; a commit that
     the queue refuses is still counted, so Lean's count then says that the editor dropped a message
     and no range is taken until a plain commit (see "Replacement ranges").
 
@@ -179,27 +182,60 @@ goes. VS Code is the reference for what is shown.
   lost without a sign). The order of the hold (below) is the other half of the rule.
 - **Line breaks and tabs.** Text can reach `insertText:` outside a key event: dictation's spoken
   commands ("new line", "tab") and some input methods (the view takes no text from a service or a
-  drop). A text view inserts the break. So
-  in a commit outside a key event each line break goes in as the key word of Return and each tab as
-  the key word of Tab, without a modifier, in its place among the code points
-  (`ideil_native_breaks`, `ideil_native_text`; the key numbers come from Lean's key map through the
-  macOS key codes 36 and 48, `ideil_native_keyword`). The editor then acts as for the key: dictating
-  "hello new line world" gives two lines, the second with the editor's indentation. A line break is
-  LF, CR, or CR LF (one break). U+2028 and U+2029 are text: VS Code keeps them as characters in the
-  line (it treats only CR and LF as line ends), and the editor does the same. Other control
-  characters are left out, and they are no refusal when other text is sent; a commit of breaks alone
-  is sent, with no beep. Inside a key event (`interpretKeyEvents:`) nothing changes: the key's own
-  word acts (Return's `insertNewline:` comes back as a command), and a break in the input method's
-  text is left out as before. A paste is Command-V: its key word goes to the key map and the text
-  input commits nothing. After a commit with a break, the view's copy of the text before the caret
-  is the text after the last break, held as the view's addition, so a range erases nothing until
-  Lean's text; Lean counts the break's caret move as a move ("Replacement ranges"), so ranges then
-  wait for a plain commit. Alternatives not taken: a new message kind for a break (a new decoder
-  path and theorem for what the Return key word already does); the line feed as a character word
-  (the editor would split the line without its indentation rule, and the break would not act on
-  a completion or a snippet as Return does); the break key words with the event's modifiers (a held
-  Shift would turn a dictated tab into Shift-Tab, an outdent); breaks also inside a key event (the
-  key's own word already breaks the line, so it would break twice).
+  drop). VS Code, the reference, puts such text through the editor's type path: a dictated "\n" is
+  a new line with the editor's indentation, the suggestion popup closes without accepting, and a
+  single-line input drops it. IDEiL does the same. In a commit outside a key event each line break
+  goes in as the text word of U+000A and each tab as the text word of U+0009, with bit 30 and no
+  modifier, in its place among the code points (`ideil_native_breaks`, `ideil_native_text`). A
+  line break is LF, CR, or CR LF (one break, one U+000A). U+2028 and U+2029 are text: VS Code
+  keeps them as characters in the line (it treats only CR and LF as line ends), and the editor does
+  the same. Other control characters are left out, and they are no refusal when other text is
+  sent; a commit of breaks alone is sent, with no beep. Lean decodes U+000A to `Event.typedBreak`
+  and U+0009 to `Event.typedTab` (`Keys.decodeEvents`; `decode_charWord`), never to the Return or
+  Tab key, and the reducer (`State.typedBreak`) treats them as typed text:
+  - typed text cancels a pending chord (as `Event.replace` does);
+  - where the editor takes the text (`State.editorTakesText`), an open completion popup closes
+    without its suggestion, and the editor makes the edit of its Return or Tab key without a
+    popup: the line breaks with the indent rule (`Indent.insertNewline`), the tab goes in
+    (`Indent.tab`: the indent stop in the leading spaces, else two spaces), over the selection when
+    there is one. Dictating "hello new line world" gives two lines, the second with the editor's
+    indentation; with the popup open on `Nat.su`, "new line" keeps `Nat.su` and breaks the line;
+  - the terminal, when it has the keys, gets Return or Tab as from the keyboard, as VS Code's
+    terminal gets the dictated line feed;
+  - elsewhere nothing happens: the quick pick and its inputs (rename among them), the find widget,
+    the Explorer's name input, a dialog and the panes ignore a typed break, so dictation never
+    accepts a pick, submits a rename or runs a search.
+
+  Inside a key event (`interpretKeyEvents:`) nothing changes: the key's own word acts (Return's
+  `insertNewline:` comes back as a command), and a break in the input method's text is left out
+  as before. A paste is Command-V: its key word goes to the key map and the text input commits
+  nothing. A typed break or tab is one of the view's text messages, counted on both sides
+  ("Replacement ranges"): after the commit, the view's copy of the text before the caret is the
+  text after the last break, held as the view's addition (the indentation that the editor puts
+  before it is not known to the view), so a range erases nothing until Lean's text; Lean counts
+  the break as taken when the caret went to the next line and the buffer has one line more
+  (`Composition.tookText`), so its next text, the new line's text before the caret, takes ranges
+  again: a correction that dictation sends after "new line" replaces the words after the break.
+  Alternatives not taken: the key words of Return and Tab (a dictated break accepted an open
+  completion, submitted the quick pick, the find widget or a rename, ran the terminal's line, and
+  its caret move counted as a move, so a correction right after it was refused and its words came
+  twice); a new message kind with bit 31 (a new branch in `scan` and `events` and a new theorem,
+  where a text word only widens what `decodeEvents` keeps, and `decode_plain` and `decode_replace`
+  stand unchanged); `Event.key (.char '\n')` (every path that takes a typed character, the quick
+  pick's query among them, would take the line feed as text); the line feed inserted as a
+  character (the line would split without the indent rule); breaks with the event's modifiers (a
+  held Shift would turn a dictated tab into Shift-Tab, an outdent); breaks also inside a key event
+  (the key's own word already breaks the line, so it would break twice).
+- **Modifiers of committed text.** Committed text carries the modifiers of the key event that the
+  view handles (`ideil_native_interpret` keeps them, with its time, while the input method has the
+  key). Outside a key event (dictation, the Character Viewer, the input method's own commit) the
+  text has no modifier, and its arrival stamp is the time now (`NSProcessInfo.systemUptime`, the
+  clock of `NSEvent.timestamp`). Alternative not taken: the modifiers and time of AppKit's current
+  event (`NSApp.currentEvent`). Outside a key event that is the last event the app dispatched,
+  which can be stale: a modifier pressed whose release went to another app (Command-Space opens
+  Spotlight; the Character Viewer) stays in it. With a stale Command the commit was dropped with
+  no refusal and no beep; with a stale Control its words carried the Control bit and the decoder
+  dropped every character; with a stale Shift a dictated tab would be Shift-Tab.
 - **Keys that the input method takes.** A key word goes into the queue before the text input sees the
   key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
   what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
@@ -336,9 +372,12 @@ goes. VS Code is the reference for what is shown.
     came between; questions in the same poll see the view's additions;
   - with its text Lean sends a count: the number of the view's text messages whose text the editor
     took, since the start (`Shell.imeTaken`). A message is one committed code point (a character
-    word) or one erase message; the editor took a code point when the caret moved one code point
-    along its line and the line grew by that code point's bytes, and a replacement of `k` when the
-    caret moved `k` back on its line (`Composition.tookText`). The view counts the messages that it
+    word), one typed break or tab (the character word of U+000A or U+0009) or one erase message;
+    the editor took a code point when the caret moved one code point along its line and the line
+    grew by that code point's bytes, a replacement of `k` when the caret moved `k` back on its line,
+    a typed break, without a selection, when the caret went to the next line and the buffer has one
+    line more, and a typed tab, without a selection, when the caret moved right on its line and the
+    line grew by one byte a column (`Composition.tookText`). The view counts the messages that it
     sends in the same unit, also text that never reaches Lean (a commit with Command, a control
     character). Lean reads every message of a step before it sends its text: the view gets AppKit's
     events in the poll at the start of a step and in the idle wait after the frame. (A run loop
@@ -377,12 +416,15 @@ goes. VS Code is the reference for what is shown.
     ranges refused until a plain commit;
   - so a range is taken only on a copy that the caret's own text made. In every state the view's copy
     is Lean's text before the caret, with the caret moved since the last plain commit by the view's
-    taken messages alone, or the empty text after a counted move. The view's additions never move
-    the start of its copy (they go at its end, up to 512 UTF-16 units; text past them is not added),
-    so a range that the input method took before Lean's next text keeps its place. Lean's text, with
-    the caret moved by the view's taken messages alone, moves the start only right (the copy is at
-    most 64 code points before the caret); a copy that grows at its start comes after a counted move.
-    So a range taken before names the text it named or text after it: it covers less, never more.
+    taken messages alone, or the empty text after a counted move. The view's additions go at the end
+    of its copy, up to 512 UTF-16 units (text past them is not added), so a range that the input
+    method took before Lean's next text keeps its place; a typed break moves the start of the copy
+    right, to the new line, and the copy is then all the view's addition, which no range erases.
+    Lean's text, with the caret moved by the view's taken messages alone, moves the start only right
+    (the copy is at most 64 code points before the caret; after a taken break it is the new line's
+    text before the caret, which starts after the old line); a copy that grows at its start comes
+    after a counted move. So a range taken before names the text it named or text after it: it
+    covers less, never more.
 
   **What a refusal costs the user.** A refused range does not erase: the chosen letter goes in beside
   the base letter. For example, when text typed over a selection and the held key fall in one poll,
@@ -400,7 +442,13 @@ goes. VS Code is the reference for what is shown.
   chosen: an erase over text that is not in the document, or at another caret, would delete a real
   code point. Press-and-hold in the quick pick, the find widget or the terminal costs the same:
   Lean's text is empty there, so the accent menu's range erases nothing and the input gets `eé`, if
-  the menu opens at all.
+  the menu opens at all. After a typed line break, a range erases nothing until Lean's next text,
+  because the view does not know the indentation that the editor put on the new line: a correction
+  that dictation sends in the same event poll as the break inserts its words beside the words it
+  meant to replace. Lean's next text comes with the frame after the break, so a correction in a
+  later poll replaces as usual (`tests/gui/inline_ime_check.sh` step 16). A break that the editor
+  did not take (a single-line input had the keys) counts as dropped, and ranges then wait for a
+  plain commit.
 
   With a key that the chord dropped, the `é` that the user then chooses goes in at the caret and the
   `b` stays: `abé`, in each order of the calls (`tests/gui/inline_ime_check.sh` step 11, the native
@@ -465,7 +513,10 @@ goes. VS Code is the reference for what is shown.
   decodes to nothing, except Alt-`), `decode_replace` (two runs of words without bit 31, of any
   length, with an erase word between them decode to the first run's events, `Event.replace k`, then
   the second run's events: the replacement keeps its place) and `decode_plain` (words without bit 31 decode as
-  `Keys.decodeEvents` decodes them), in `proofs/IdeilProofs/Gui/Compose.lean`.
+  `Keys.decodeEvents` decodes them), in `proofs/IdeilProofs/Gui/Compose.lean`; `decode_charWord`
+  (`proofs/IdeilProofs/Gui/Keys.lean`: a character word decodes to nothing with Ctrl or Cmd, U+000A
+  to `Event.typedBreak` and U+0009 to `Event.typedTab`, another control character to nothing, any
+  other code point to typed text), which with `decode_plain` is about the function the GUI calls.
 - **The frame.** `Ideil.UI.Composition.apply` puts the text into the cell row at the editor's caret
   (`editorCaret?`), in the editor's foreground on the caret cell's background, and moves the rest of
   the row to the right up to the right edge of the text area (cells past it are not shown; a wide glyph

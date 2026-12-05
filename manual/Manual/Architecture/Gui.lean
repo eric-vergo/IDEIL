@@ -504,7 +504,10 @@ The design note is {file}`docs/design/native-view.md`.
   U+F700 to U+F7FF, because AppKit uses these code points for the function keys. The same block in
   each other plane is text (for example 🟢, U+1F7E2). The marked text of an input method goes to
   Lean as messages ({ref "arch-gui-marked-text"}[Marked Text]). A modifier key gives a press when
-  that key goes down, also the right key while the left key is held.
+  that key goes down, also the right key while the left key is held. Committed text gets the
+  modifiers of the key event that the view handles. Outside a key event, the text gets no modifier,
+  and its stamp is the time of its arrival. The view does not read the current event of AppKit. That
+  event can be old: for example, Spotlight can get the release of Command.
 
 : The arrival stamps
 
@@ -593,13 +596,25 @@ Code is the reference for what the editor shows. The design note is
 
   Dictation or an input method can commit text outside a key event. For example, the
   dictation of "hello new line world" commits `hello`, a line feed and `world`. Outside a key
-  event, the view sends each line break as the key word of Return. It sends each tab as the key
-  word of Tab. These words have no modifier, and they stay in the order of the text. Thus, the
-  editor makes a new line with its indentation rule, as for the Return key. CR, LF and CR LF are
-  each one line break. U+2028 and U+2029 are text, as in VS Code. The view does not send other
-  control characters. They do not cause a refusal when the commit has other text. In a key event,
-  the view does not send a line break or a tab, because the key word acts. A paste is a key with
-  Command, so it does not commit text.
+  event, the view sends each line break as the character word of U+000A. It sends each tab as the
+  character word of U+0009. These words have no modifier, and they stay in the order of the text.
+  {name}`IdeilGui.Keys.decodeEvents` changes them into {name}`Ideil.Term.Event.typedBreak` and
+  {name}`Ideil.Term.Event.typedTab`, not into the Return key or the Tab key. As in VS Code, the
+  reducer uses them as typed text ({name}`Ideil.UI.State.typedBreak`):
+
+  * The reducer cancels a pending chord.
+  * In the editor, the completion popup closes and does not insert its suggestion. Then the editor
+    makes the edit of its Return key or Tab key without a popup. Thus, the line breaks with the
+    indentation rule.
+  * The terminal gets Return or Tab, as from the keyboard.
+  * The quick pick, the rename input, the find widget and the name input of the Explorer ignore a
+    typed line break.
+
+  CR, LF and CR LF are each one line break. U+2028 and U+2029 are text, as in VS Code. The view
+  does not send other control characters. They do not cause a refusal when the commit has other
+  text. In a key event, the view does not send a line break or a tab, because the key word acts. A
+  paste is a key with Command, so it does not commit text. A typed line break or tab is one text
+  message of the view (refer to "Replacement ranges").
 
 : The end of a composition with its text
 
@@ -642,8 +657,13 @@ Code is the reference for what the editor shows. The design note is
   nothing. The text from Lean
   replaces the copy, and the view then has no added text. With the text, Lean sends a count: the
   number of text messages of the view that the editor used ({name}`Ideil.UI.Shell.imeTaken`). A text
-  message is one committed code point or one word with bits 31 and 29. The editor used the text of
-  a message when the caret moved by that text on its line ({name}`Ideil.UI.Composition.tookText`).
+  message is one committed code point, one typed line break or tab, or one word with bits 31 and
+  29. The editor used the text of a message when the caret moved by that text on its line
+  ({name}`Ideil.UI.Composition.tookText`). The editor used a typed line break when the caret went
+  to the next line and the buffer got one more line. After a line break, the copy of the view is the
+  text after the break, as added text. The view does not know the indentation of the new line, so a
+  replacement range deletes nothing until the next text from Lean. That text is the text of the new
+  line, and then a correction of dictation replaces the words after the break.
   The view counts the text messages that it sends. Lean reads all the messages of a step before it
   sends its text. Thus, the view sent a dropped commit when its count minus the count from Lean
   becomes larger than at the last text from Lean. The count does not use the text, so a dropped
@@ -683,7 +703,9 @@ Code is the reference for what the editor shows. The design note is
   run of a length) gives the events of the first run, its {name}`Ideil.Term.Event.replace`, then
   the events of the second run; and a
   key word that the input method took gives nothing, but the key word of Alt with the grave accent
-  key stays.
+  key stays. The theorem `IdeilProofs.Gui.Keys.decode_charWord` shows that a character word of
+  U+000A gives {name}`Ideil.Term.Event.typedBreak`, and a character word of U+0009 gives
+  {name}`Ideil.Term.Event.typedTab`.
 
 : The frame
 
