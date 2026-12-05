@@ -2624,8 +2624,30 @@ def silentText (check : Check) : IO Unit := do
       moving: the tab keeps no positive mark (a statement is of the lines the engine was handed)"
     (!positive m) s!"{repr m}"
 
+/-- The settle check (`EngineBridge.unrest?`) does not call the bridge at rest while an answer of a
+round of questions about the inputs waits to be read (`Shared.inputsAnswers`), even for a key that
+gave no answer before: a no-answer not yet read would take back a statement only at the next poll,
+and a reader that asserted rest in between would read a mark of an earlier confirmation. -/
+def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
+  let path := tmp / "A.lean"
+  IO.FS.writeFile path "def a := 1\n"
+  let br ← EngineBridge.new { kind := .supervised, checker := .off } path
+  let s : State := { tree := { root := tmp } }
+  let before ← EngineBridge.unrest? br s
+  br.sh.inputsSilent.modify (·.push "")
+  br.sh.inputsAnswers.modify (·.push
+    { key := "", front := true, epoch := 0, afterBuild := false, guard? := none, answer := none })
+  let waits ← EngineBridge.unrest? br s
+  check "verdict oracle: a no-answer about the inputs not read yet keeps the bridge from rest"
+    (waits == some "an answer about the inputs waits" && before != waits) s!"{before} {waits}"
+  discard <| br.sh.inputsAnswers.swap #[]
+  let after ← EngineBridge.unrest? br s
+  check "verdict oracle: … and once it is read, that reason is gone"
+    (after != some "an answer about the inputs waits") s!"{after}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
+  settleAnswers check
   silentText check
   diskUnits check
   forced check

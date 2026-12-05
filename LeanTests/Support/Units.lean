@@ -144,9 +144,28 @@ def holdChecks (act : IO Unit) : IO (Array Held) := do
 without it. -/
 initialize lockTriesLeft : IO.Ref (Option Nat) ← IO.mkRef none
 
+/-- The load an attempt ran under: the larger of the 1-minute load averages read before and after
+it. The average follows the machine's work with a delay of about a minute, so a burst of load that
+ends during the attempt shows only in the reading before it, and one that starts during it only in
+the reading after it. -/
+def attemptLoad (before after : Float) : Float := max before after
+
+/-- `act` with the load it ran under (`attemptLoad` of the readings of `sample` before and after
+it). -/
+def sampledAround {α : Type} (sample : IO Float) (act : IO α) : IO (α × Float) := do
+  let before ← sample
+  let a ← act
+  let after ← sample
+  return (a, attemptLoad before after)
+
+/-- True if the failures of an attempt are not comparable: it ran under a load above `maxLoad`
+(`attemptLoad`), or without the timing lock. -/
+def unfairAttempt (load maxLoad : Float) (locked : Bool) : Bool := load > maxLoad || !locked
+
 /-- One attempt at a timing unit: under the timing lock when it can be had within the tries left
 (else without it, `timingLockHeld` set so the unit's own lock calls do not wait either), its checks
-held back; the checks, the load after it, and whether it held the lock. -/
+held back; the checks, the load it ran under (`sampledAround`: the larger of the readings before
+and after it), and whether it held the lock. -/
 def timingAttempt (name : String) (act : IO Unit) : IO (Array Held × Float × Bool) := do
   let left ← match ← lockTriesLeft.get with
     | some n => pure n
@@ -158,8 +177,8 @@ def timingAttempt (name : String) (act : IO Unit) : IO (Array Held × Float × B
   if !locked then IO.eprintln s!"timing lock busy: {name} measured without it"
   timingLockHeld.set true
   try
-    let hs ← holdChecks act
-    return (hs, ← loadAvg, locked)
+    let (hs, load) ← sampledAround loadAvg (holdChecks act)
+    return (hs, load, locked)
   finally
     timingLockHeld.set false
     if locked then releaseTimingLock
@@ -184,7 +203,7 @@ def runTimingUnit (name : String) (act : IO Unit) : IO Unit := do
     | some c => min stage c
     | none => stage
   unitLoadCap.set none
-  let unfair (r : Array Held × Float × Bool) := r.2.1 > maxLoad || !r.2.2
+  let unfair (r : Array Held × Float × Bool) := unfairAttempt r.2.1 maxLoad r.2.2
   let (hs, load, locked) ← if first.1.any (!·.ok) && unfair first then timingAttempt name act
     else pure first
   for h in hs do

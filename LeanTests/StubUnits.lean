@@ -178,6 +178,7 @@ import LeanTests.ThTermColors
 import LeanTests.ThemeDesignerMouse
 import LeanTests.ThemeDesignerRegressions
 import LeanTests.ThemeSampleMarks
+import LeanTests.TimingGuard
 import LeanTests.ToolchainCommitRegressions
 import LeanTests.TreeWalks
 import LeanTests.TrustFixes
@@ -344,6 +345,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
   LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   LeanTests.QuitRuleChecks.run ck  -- every quit route names unsaved text before it is lost
+  LeanTests.TimingGuard.run ck  -- the timing stage's load guard reads the load before and after
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row

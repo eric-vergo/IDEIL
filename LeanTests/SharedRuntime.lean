@@ -132,16 +132,29 @@ def standInLibs (dir : System.FilePath) (skip swap : Option String := none) : IO
     place src (dir / n) (clone := true)
 
 /-- The diagnostics of `file` from a supervised engine with worker `cmd`, its status note and
-its label. -/
-def runWith (file : System.FilePath) (cmd : WorkerCmd) :
+its label, once the engine is idle with an answer that `settled` accepts (default: any). An engine
+whose worker fails to start reports idle before the built-in engine that takes over has answered,
+so a check of the takeover names the state it waits for (diagnostics and the note), not a time;
+the wait asks again, at most `tries` times. -/
+def runWith (file : System.FilePath) (cmd : WorkerCmd)
+    (settled : Array Ideil.Engine.Diagnostic → Option String → Bool := fun _ _ => true)
+    (tries : Nat := 20) :
     IO (Array Ideil.Engine.Diagnostic × Option String × String) := do
   let (eng, _) ← Ideil.Project.createSupervised (← LeanTests.Support.permit .engine)
     file (interp := false) (worker? := some cmd)
   try
     eng.openDoc file (← IO.FS.readFile file)
-    let idle ← eng.waitIdle 120000
-    let st ← eng.status
-    return (← eng.diagnostics, st.note?, s!"{st.label} idle={idle} error={st.lastError}")
+    let mut idle := false
+    -- (a status carries the fallback's message once: the first one that has it is kept)
+    let mut st ← eng.status
+    let mut note? : Option String := st.note?
+    for _ in [0:tries] do
+      idle ← eng.waitIdle 120000
+      st ← eng.status
+      note? := note? <|> st.note?
+      if idle && settled (← eng.diagnostics) note? then break
+      IO.sleep 50
+    return (← eng.diagnostics, note?, s!"{st.label} idle={idle} error={st.lastError}")
   finally eng.shutdown
 
 /-- The message of each diagnostic. -/
@@ -197,7 +210,8 @@ def worker (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll (tmp / "empty")
   let failing : WorkerCmd :=
     { cmd with pre := #[(tmp / "empty").toString, lib.toString] }
-  let (dLate, noteLate?, lLate) ← runWith file failing
+  let (dLate, noteLate?, lLate) ← runWith file failing (settled := fun ds n =>
+    !ds.isEmpty && n.any (fun n => (n.splitOn "the shared runtime did not load").length > 1))
   check "launch failure: the built-in engine takes over the file, with the message"
     (msgs dLate == msgs dStatic &&
       noteLate?.any (fun n => (n.splitOn "the shared runtime did not load").length > 1))

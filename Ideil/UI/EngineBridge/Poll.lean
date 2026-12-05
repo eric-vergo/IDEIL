@@ -1719,7 +1719,9 @@ This is something that it owes the marks, which is pending, in flight or queued:
 * a re-check or declaration-status request runs, or is wanted of an engine that is not stopped. A
   stopped engine is asked nothing until its restart. The bridge also does not wait for an engine
   that gave no answer about its inputs when that question is out;
-* one of their answers waits to be taken;
+* one of their answers waits to be taken, or an answer of a round of questions about the inputs
+  (`Shared.inputsAnswers`: the next poll reads it; an engine that gave no answer takes back what it
+  said only then);
 * the answer of Lake for the file itself is still to come.
 
 The periodic question about the inputs continues at rest, and it is not part of this.
@@ -1732,6 +1734,9 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
   let sh := br.sh
   let epoch ← sh.opEpoch.get
   if ← sh.opBusy.get then return some "an op is in flight"
+  -- a round's answers not read yet: a no-answer among them takes back what an engine said, so
+  -- the marks are not settled before the next poll reads them
+  if !(← sh.inputsAnswers.get).isEmpty then return some "an answer about the inputs waits"
   if loc.switchWanted || epoch < loc.switchEpoch then return some "a tab switch is under way"
   if loc.inputsSweep then return some "the engines are to be asked about their inputs"
   if ← sh.trustDue.get then return some "trust is to be asked again for the tabs"
