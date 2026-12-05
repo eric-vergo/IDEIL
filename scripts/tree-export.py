@@ -23,6 +23,13 @@
 
 A PATH is a folder (`Ideil/`), a file (`lakefile.lean`), `*.lean` (the `.lean` files at the top
 level) or `.` (every tracked file). A selected entry that is a symbolic link (mode 120000) or a submodule (160000) is a fault.
+Every path the export reads from git (each selected entry and each `.gitattributes` file) is
+checked before anything is written (`path_fault`): no component may be empty, `.`, `..` or `.git`
+in any letter case, or hold a NUL, a backslash or a control character, and no path may start
+with `/`; two paths that are equal after case folding and Unicode normalisation (NFD, as this
+file system compares names) are a fault. Each file is then written under DEST only: every folder
+on its way is made by `os.mkdir` and checked with `lstat` to be a folder and not a symbolic link,
+the resolved path must lie under DEST, and the file is opened with `O_EXCL | O_NOFOLLOW`.
 Then the attributes: every `.gitattributes` file of the source (the commit's blobs, or the tracked
 files on disk with `--worktree`; from `--attr-root` when given, a tree of the same files) is
 copied into a new, empty repository, and `git check-attr` there (no global, system or
@@ -41,9 +48,11 @@ binary stream.
 """
 import hashlib
 import os
+import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 ATTRS = ["export-ignore", "export-subst", "filter", "eol", "text", "working-tree-encoding", "ident"]
 
@@ -128,9 +137,7 @@ def attr_faults(files, paths):
     with tempfile.TemporaryDirectory(prefix="tree-export-attr.") as t:
         git(t, "init", "-q", "--template=")
         for p, d in gas.items():
-            os.makedirs(os.path.dirname(os.path.join(t, p)), exist_ok=True)
-            with open(os.path.join(t, p), "wb") as f:
-                f.write(d)
+            write(t, p, d, "100644")
         out = git(t, "check-attr", "-z", "--stdin", *ATTRS,
                   data=b"".join(p.encode() + b"\0" for p in paths))
     f = out.split(b"\0")
@@ -143,10 +150,64 @@ def attr_faults(files, paths):
     return faults
 
 
+def path_fault(path):
+    """Why a path read from git may not be written or read under a folder (None when it may): a
+    component that is empty, `.`, `..` or `.git` in any letter case, or holds a NUL, a backslash or
+    a control character; a path that starts with `/`."""
+    if path.startswith("/"):
+        return "an absolute path"
+    for part in path.split("/"):
+        if part in ("", ".", ".."):
+            return f"the path component {part!r}"
+        if part.casefold() == ".git":
+            return "a .git component"
+        if any(c in "\\\0" or ord(c) < 0x20 or 0x7F <= ord(c) < 0xA0 for c in part):
+            return "a NUL, a backslash or a control character"
+    return None
+
+
+def fold(path):
+    """The form under which this file system's default (case-insensitive, normalisation-
+    insensitive) comparison takes two names as one."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
+
+
+def path_faults(paths):
+    """Fault lines for the paths that path_fault refuses and for paths that fold to one."""
+    out, seen = [], {}
+    for p in paths:
+        why = path_fault(p)
+        if why:
+            out.append(f"{p!r}: {why}; the export refuses it")
+            continue
+        k = fold(p)
+        if k in seen and seen[k] != p:
+            out.append(f"{p!r} and {seen[k]!r}: the same name on this file system; the export refuses both")
+        seen.setdefault(k, p)
+    return out
+
+
 def write(dest, path, data, mode):
-    """data into dest/path, executable when mode is 100755."""
-    full = os.path.join(dest, path)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
+    """data into dest/path, executable when mode is 100755: path must pass path_fault; each folder
+    on the way is made under dest and must be a folder, not a symbolic link; the resolved path must
+    lie under dest; the file is created new (O_EXCL) and no link is followed (O_NOFOLLOW)."""
+    why = path_fault(path)
+    if why:
+        raise ValueError(f"{path!r}: {why}")
+    base = os.path.realpath(dest)
+    parts = path.split("/")
+    cur = base
+    for part in parts[:-1]:
+        cur = os.path.join(cur, part)
+        try:
+            os.mkdir(cur, 0o755)
+        except FileExistsError:
+            pass
+        if not stat.S_ISDIR(os.lstat(cur).st_mode):
+            raise ValueError(f"{path!r}: {cur} is not a folder (a symbolic link?)")
+    full = os.path.join(cur, parts[-1])
+    if os.path.commonpath([base, os.path.realpath(os.path.dirname(full))]) != base:
+        raise ValueError(f"{path!r}: resolves outside {dest}")
     fd = os.open(full, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                  0o755 if mode == "100755" else 0o644)
     with os.fdopen(fd, "wb") as f:
@@ -165,6 +226,12 @@ def export(args):
     if args["commit"]:
         commit = git(repo, "rev-parse", "--verify", args["commit"] + "^{commit}").decode().strip()
         ents = entries(git(repo, "ls-tree", "-r", "-z", "--full-tree", commit))
+        faults += path_faults([e[3] for e in ents if selected(e[3], specs)
+                               or e[3].endswith(".gitattributes")])
+        if faults:
+            for f in faults:
+                print("tree-export: fault: " + f)
+            return 1
         chosen = [e for e in ents if selected(e[3], specs)]
         for mode, _, _, path in chosen:
             if mode not in ("100644", "100755"):
@@ -179,6 +246,12 @@ def export(args):
         head = {e[3]: e[1] for e in entries(git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD"))}
         top = git(repo, "rev-parse", "--show-toplevel").decode().strip()
         files, chosen, worktree, staged = {}, [], False, False
+        faults += path_faults([e[3] for e in index if selected(e[3], specs)
+                               or e[3].endswith(".gitattributes")])
+        if faults:
+            for f in faults:
+                print("tree-export: fault: " + f)
+            return 1
         for mode, oid, stage, path in index:
             want = selected(path, specs)
             if not want and not path.endswith(".gitattributes"):
@@ -235,8 +308,10 @@ def selftest():
     """Plants in a scratch repository: a smudge filter and export-subst through the repository's
     configuration and info/attributes (no effect, nothing runs), export-ignore in a tracked
     .gitattributes (refused), assume-unchanged and skip-worktree on an edited file (labelled
-    worktree-modified), a staged edit (staged-modified), a symbolic link (refused). Returns the
-    exit status."""
+    worktree-modified), a staged edit (staged-modified), a symbolic link (refused), crafted trees
+    with `..`, `.`, `.GiT`, a backslash, a control character and names that fold to one (refused
+    before any write), and a write through `..` or a linked folder (refused). Returns the exit
+    status."""
     bad = []
     with tempfile.TemporaryDirectory(prefix="tree-export-selftest.") as t:
         r = os.path.join(t, "repo")
@@ -331,6 +406,55 @@ def selftest():
         rc, out = run("c3", "HEAD")
         if rc != 1 or "symbolic link" not in out:
             bad.append(f"a symbolic link was not refused: {out!r}")
+        # crafted trees (git mktree accepts these names; ls-tree prints them as paths)
+        blob = git(r, "hash-object", "-w", "--stdin", data=b"ESCAPED\n").decode().strip()
+        ok_blob = git(r, "hash-object", "-w", "--stdin", data=b"def a := 1\n").decode().strip()
+
+        def tree(*ents):
+            """A tree object of (mode, kind, id, name) entries."""
+            spec = b"".join(f"{m} {k} {i}\t".encode() + n.encode() + b"\0" for m, k, i, n in ents)
+            return git(r, "mktree", "-z", data=spec).decode().strip()
+
+        def crafted(name, inner):
+            """A commit whose Lib/ holds the tree inner beside a plain file; the export into t/name
+            (status, output), and whether anything was written outside that folder."""
+            top = tree(("040000", "tree", inner, "Lib"), ("100644", "blob", ok_blob, "B.lean"))
+            c = git(r, *env_id, "commit-tree", top, "-m", name).decode().strip()
+            rc, out = run(name, c)
+            escaped = [os.path.join(d, f) for d, _, fs in os.walk(t) for f in fs
+                       if f == "planted.txt" and not d.startswith(os.path.join(t, name))]
+            return rc, out, escaped
+        victim = tree(("100644", "blob", blob, "planted.txt"))
+        vdir = tree(("040000", "tree", victim, "victimdir"))
+        up = tree(("040000", "tree", tree(("040000", "tree", vdir, "..")), ".."))
+        for name, inner, word in (
+                ("dotdot", tree(("040000", "tree", up, ".."), ("100644", "blob", ok_blob, "A.lean")), ".."),
+                ("dot", tree(("040000", "tree", vdir, "."), ("100644", "blob", ok_blob, "A.lean")), "'.'"),
+                ("gitdir", tree(("040000", "tree", victim, ".GiT"), ("100644", "blob", ok_blob, "A.lean")), ".git"),
+                ("backslash", tree(("100644", "blob", blob, "x\\..\\planted.txt")), "backslash"),
+                ("control", tree(("100644", "blob", blob, "x\x1bplanted.txt")), "control"),
+                ("casefold", tree(("100644", "blob", ok_blob, "A.lean"), ("100644", "blob", blob, "a.lean")),
+                 "same name"),
+                ("nfd", tree(("100644", "blob", ok_blob, "\u00e9.lean"), ("100644", "blob", blob, "e\u0301.lean")),
+                 "same name")):
+            rc, out, escaped = crafted(name, inner)
+            if rc != 1 or word not in out or escaped or os.listdir(os.path.join(t, name)):
+                bad.append(f"the crafted tree {name} was not refused before any write: rc {rc}, "
+                           f"{out!r}, written outside {escaped}")
+        try:
+            write(os.path.join(t, "w"), "a/../../planted.txt", b"x", "100644")
+            bad.append("write accepted a path with ..")
+        except ValueError:
+            pass
+        os.makedirs(os.path.join(t, "lnk"))
+        os.symlink(t, os.path.join(t, "lnk", "link"))
+        try:
+            write(os.path.join(t, "lnk"), "link/planted-through-link.txt", b"x", "100644")
+            bad.append("write followed a symbolic link to a folder")
+        except ValueError:
+            pass
+        if os.path.exists(os.path.join(t, "planted-through-link.txt")):
+            bad.append("a write went through a symbolic link")
     for b in bad:
         print("tree-export selftest: " + b)
     print("tree-export selftest: " + ("FAIL" if bad else "PASS"))
