@@ -27,7 +27,9 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    text (🟢 and 🟰 among them); marked
    text gives the composition's message, and a key, a click, a key with Command and the focus going
    commit it first (a commit keeps its text when Command is held, and text that an input method
-   commits on Control-J, Control-M or Control-I goes in); text that the input method
+   commits on Control-J, Control-M or Control-I goes in, also after the empty marked text, while
+   an input method's text for a Control chord without marked text is not sent and is no refusal);
+   text that the input method
    commits for a key that comes back as a command goes in before the key; a key that the input
    method takes without marked text (press-and-hold's accent menu: an arrow, Return or a digit
    that picks a letter) is withdrawn, and no key of the map that AppKit's text input gives back
