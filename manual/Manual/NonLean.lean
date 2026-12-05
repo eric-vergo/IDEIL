@@ -1225,8 +1225,9 @@ file := "Build-bundle-and-gate-scripts"
   `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `stamped_slot`,
   `editor_problems`, `codesign_problem`, `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`,
   `lake_packages`, `generator_packages`, `inputs`, `write_json`, `value_problems`, `extras`,
-  `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `user_strings`,
-  `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
+  `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `beside_problems`,
+  `beside`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
+  `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -2378,6 +2379,18 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `compare`.
 
+: `tests/pty/test_terminal_beside_bundle.py` (code)
+
+  Terminal tests of the terminal editor beside a stand-in app bundle made from the built binaries:
+  with the bundle step's links beside it, it runs the bundle's supervised worker; moved away from
+  the bundle, it uses the embedded engine and says so once.
+
+  Why not Lean: Python because the tests control the real binary through a pseudo-terminal from
+  outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `TerminalBesideBundleTest`.
+
 : `tests/pty/test_verify_build.py` (code)
 
   Terminal tests of Help: Verify This Build. The terminal editor beside a test app runs the command
@@ -3158,7 +3171,8 @@ file := "Test-suites-and-harness"
   from outside the process under test. They also run the `lake` of the toolchain beside it. In this
   repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
 
-  License: Apache-2.0. The file defines `tab_mark`, `watch_marks`, `VerdictCurrencyTest`.
+  License: Apache-2.0. The file defines `tab_mark`, `watch_marks`, `Sighting`,
+  `VerdictCurrencyTest`.
 
 : `tests/pty/test_verdict_ground.py` (code)
 

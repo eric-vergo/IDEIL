@@ -641,6 +641,7 @@ behaviour	Only the tab you are working in shows a tick	marks-editor
 behaviour	A worker the engine replaced by itself	marks-editor
 behaviour	The gutter's dash and its mark of a declaration still being elaborated	marks-editor
 behaviour	An editor that cannot start the supervised engine	engines
+behaviour	The terminal editor `bundle-app.sh` writes beside the app runs	terminal-editor
 behaviour	The one second checker, con-leche, judges	marks
 behaviour	A save never writes over a file IDEiL has not seen	saving
 behaviour	Save As of an untitled tab onto an existing file	saving
