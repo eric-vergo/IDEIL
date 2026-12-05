@@ -10,7 +10,8 @@ import Lean
 Planted for the proofs check's self-test: the compiler compiles a call of a projection as a field
 read, a call of a `noConfusion` by its table entry and a `casesOn` as a case split, whatever the
 callee's value. Here a metaprogram makes `first` (the field `a` to the kernel) a projection of
-the field `b`, gives `same` a `noConfusion` entry, and tags `other` as an auxiliary recursor. The check must refuse each entry.
+the field `b`, gives `same` a `noConfusion` entry, and tags `other` as an auxiliary recursor.
+The check must refuse each entry.
 -/
 
 namespace ProofsPlanted.TableEntries

@@ -49,8 +49,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   (`compiledFaults`): no `csimp` rewrite, nothing of the form of a `csimp` lemma, no `export`; an
   `implemented_by` only on `allowedReplacements` (each with its reason) or as the compiler's own
   constructor index (`compilerCtorIdx`); an `extern` only on an `opaque` whose type takes no type,
-  with its C code under `c/`; a `_unsafe_rec` only in the elaborator's form; the compiler's tables of
-  auxiliary recursors, `noConfusion` and projections only in the elaborator's form
+  with its C code under `c/`; a `_unsafe_rec` only in the elaborator's form; the compiler's
+  tables of auxiliary recursors, `noConfusion` and projections only in the elaborator's form
   (`tableFaults`); and no attribute entry of a module for another module's declaration (each read
   from the module's own entries). No
   program root imports a test module (`testModuleFaults`).
@@ -80,8 +80,9 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   set while a module compiles and removed before it is written) is not read; C code is read only
   for the reference's symbol; that the `_unsafe_rec` copy of a recursive definition is its
   equations is the elaborator's promise; the arity of a `noConfusion` entry is not recomputed and
-  the sparse `casesOn` table, private to Lean, is not read; a metaprogram runs at build time with the rights of the
-  build and could change what this check reads; the toolchain's compiled code is trusted.
+  the sparse `casesOn` table, private to Lean, is not read; a metaprogram runs at build time with
+  the rights of the build and could change what this check reads; the toolchain's compiled code is
+  trusted.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -673,8 +674,9 @@ def unsafeRecFault? (env : Environment) (i : Nat) (n : Name) : Option String := 
       is neither a partial nor a recursive definition of the same module and type"
 
 /-- Whether a prefix of `n`, with or without its private prefix (`n` itself excluded), is an
-inductive type declared in module `i`: the type whose machinery a generated declaration is (`casesOn`, `noConfusion`, a constructor's
-`elim`, the `match_on_same_ctor` of a derived instance). -/
+inductive type declared in module `i`: the type whose machinery a generated declaration is
+(`casesOn`, `noConfusion`, a constructor's `elim`, the `match_on_same_ctor` of a derived
+instance). -/
 def ofInductiveIn (env : Environment) (i : Nat) (n : Name) : Bool :=
   go n.getPrefix || go (privateToUserName n).getPrefix
 where
