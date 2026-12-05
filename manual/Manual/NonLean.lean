@@ -3012,9 +3012,10 @@ file := "Test-suites-and-harness"
   test. In this repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of
   Python.
 
-  License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`, `App`,
-  `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`, `user_temp_dir`,
-  `recovery_path`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
+  License: Apache-2.0. The file defines `timing_max_load`, `load_bound`, `quiet_crashes`,
+  `engine_lib_stale`, `App`, `unescape`, `settings_folder`, `no_settings_folder`, `run_tmpdir`,
+  `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`, `make_copy`, `ScenarioError`,
+  `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
