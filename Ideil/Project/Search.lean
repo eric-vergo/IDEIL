@@ -166,28 +166,30 @@ The result is the number of files changed, the number of hits replaced, and each
 did not change with the reason (`outside the workspace`, `not readable`, `read-only`,
 `changed since the search`, `changed on disk`, `not written`), in the order of the files. -/
 def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : String)
-    (q : SearchQuery := {}) : IO (Nat × Nat × Array (System.FilePath × String)) := do
+    (q : SearchQuery := {}) : IO (Nat × Nat × Array NotReplaced) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
   let mut files := 0
   let mut hits := 0
-  let mut skipped : Array (System.FilePath × String) := #[]
+  let mut skipped : Array NotReplaced := #[]
   for (p, hs) in Search.byFile edits do
+    let skip (why : String) : NotReplaced :=
+      { path := p, missed := hs.size, planned := hs.size, why }
     try
       unless ← insideWorkspace rootReal p do
-        skipped := skipped.push (p, "outside the workspace"); continue
+        skipped := skipped.push (skip "outside the workspace"); continue
       let (d, b) ← Document.load p
-      if d.loadError.isSome then skipped := skipped.push (p, "not readable"); continue
+      if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
-      if n == 0 then skipped := skipped.push (p, "changed since the search"); continue
+      if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
       unless ← insideWorkspace rootReal p do
-        skipped := skipped.push (p, "outside the workspace"); continue
+        skipped := skipped.push (skip "outside the workspace"); continue
       -- (`writeChecked` refuses such a file too; this names the reason)
       unless ← Ideil.Rt.IO.sysWritable p.toString do
-        skipped := skipped.push (p, "read-only"); continue
+        skipped := skipped.push (skip "read-only"); continue
       match ← Document.save d { b with lines } with
       | .saved _ => files := files + 1; hits := hits + n
-      | .changedOnDisk _ => skipped := skipped.push (p, "changed on disk")
-    catch _ => skipped := skipped.push (p, "not written")
+      | .changedOnDisk _ => skipped := skipped.push (skip "changed on disk")
+    catch _ => skipped := skipped.push (skip "not written")
   return (files, hits, skipped)
 
 /-- `replaceOnDiskReport` without the files that it did not change: the number of files changed

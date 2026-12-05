@@ -6,6 +6,8 @@ import LeanTests.Support.TempDir
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import Ideil.UI.Panel
+import Ideil.UI.PxDialog
+import Ideil.Project.Search
 
 /-!
 # Replace in Files: the buttons of its confirmation, through the shared loop
@@ -90,7 +92,7 @@ def checksFor (check : Check) (gui : Bool) : IO Unit := withRtTempDir fun root =
     (tb == "theorem_or_def b := 2\n" && tro == "def r := 3\n" &&
       tst == "-- a line above\ndef s := 4\n") s!"{tb.quote} {tro.quote} {tst.quote}"
   check s!"replace dialog ({tag}): the message counts the replaced and names the files not changed"
-    (sh.st.message == "Replaced 2 matches in 2 files; not changed: ro.lean (read-only), \
+    (sh.st.message == "Replaced 2 matches in 2 files; not replaced: ro.lean (read-only), \
       stale.lean (changed since the search)") sh.st.message
   let sh2 ← shellDrive sh #[.key (.fn 1) {}]
   check s!"replace dialog ({tag}): the app takes the next key (F1 opens the palette)"
@@ -99,17 +101,159 @@ def checksFor (check : Check) (gui : Bool) : IO Unit := withRtTempDir fun root =
 /-- The message of a replace names at most three files that it did not change, then the count of
 the rest. -/
 def textChecks (check : Check) : IO Unit := do
-  let sk : Array (System.FilePath × String) :=
-    #[("/w/a.lean", "read-only"), ("/w/s/b.lean", "changed on disk"),
-      ("/w/c.lean", "not readable"), ("/w/d.lean", "read-only"), ("/w/e.lean", "read-only")]
+  let e (p why : String) : NotReplaced := { path := p, missed := 1, planned := 1, why }
+  let sk : Array NotReplaced :=
+    #[e "/w/a.lean" "read-only", e "/w/s/b.lean" "changed on disk", e "/w/c.lean" "not readable",
+      e "/w/d.lean" "read-only", { e "/w/e.lean" "read-only" with missed := 2, planned := 2 }]
   check "replace message: none skipped adds nothing" (State.notChangedText "/w" #[] == "") ""
-  check "replace message: three files named, then the count of the rest"
-    (State.notChangedText "/w" sk == "; not changed: a.lean (read-only), s/b.lean (changed on \
-      disk), c.lean (not readable), and 2 more") (State.notChangedText "/w" sk)
+  check "replace message: three files named, then the count of the rest and of their matches"
+    (State.notChangedText "/w" sk == "; not replaced: a.lean (read-only), c.lean (not readable), \
+      d.lean (read-only), and 2 more (3 matches)") (State.notChangedText "/w" sk)
+
+/-- The matches that the message of a replace accounts for: the count after `Replaced`, and for
+each file that it names, the matches that IDEiL did not replace (`(k of n matches: …)`,
+`(k matches: …)`, otherwise one), and the matches of `and N more (K matches)`. -/
+def accounted (msg : String) : Nat := Id.run do
+  let num (t : String) : Nat := (t.takeWhile Char.isDigit).copy.toNat!
+  let replaced := num ((msg.drop "Replaced ".length).copy)
+  let some rest := (msg.splitOn "; not replaced: ")[1]? | return replaced
+  let (named, more) := match rest.splitOn ", and " with
+    | [n, m] => (n, some m)
+    | _ => (rest, none)
+  let mut n := replaced
+  for item in named.splitOn "), " do
+    let inner := (item.splitOn " (").getLast!
+    n := n + (if inner.front.isDigit then num inner else 1)
+  if let some m := more then
+    n := n + num ((m.splitOn "(")[1]!)
+  return n
+
+/-- A file deleted between the search and the replace is named `no longer there`, and the replace
+does not create it again. -/
+def goneChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  IO.FS.writeFile (root / "a.lean") "needle a\n"
+  IO.FS.writeFile (root / "gone.lean") "needle gone\n"
+  let q : SearchQuery := { text := "needle" }
+  let (hits, _) ← Ideil.Project.Search.searchFiles root q
+  IO.FS.removeFile (root / "gone.lean")
+  let (files, n, sk) ← Ideil.Project.Search.replaceOnDiskReport root hits "pin" q
+  check "replace on disk: a file deleted after the search is named no longer there"
+    (files == 1 && n == 1 && sk.map (·.why) == #["no longer there"] &&
+      State.notChangedText root sk == "; not replaced: gone.lean (no longer there)")
+    s!"{files} {n} {repr sk}"
+  check "replace on disk: a file deleted after the search is not created again"
+    (!(← (root / "gone.lean").pathExists) &&
+      (← IO.FS.readFile (root / "a.lean")) == "pin a\n") ""
+
+/-- The case of a review: a search finds 13 matches in 9 files (two in the open tab, one of them
+only in its buffer). Then, on disk, a line goes above the hit of `allstale.lean`, the first of the
+two hits of `partstale.lean` changes, and `becomes.lean` becomes a link to a file outside the
+workspace; `ro.lean` is read-only. The replace changes 9 matches in 6 files. Its message names the
+partly replaced file first, with its count, and the replaced matches and the matches of the named
+files add up to the 13 of the dialog. -/
+def partStaleChecks (check : Check) : IO Unit := withRtTempDir fun base => do
+  let root := base / "proj"
+  IO.FS.createDirAll root
+  IO.FS.createDirAll (base / "outside")
+  IO.FS.writeFile (base / "outside" / "target.lean") "needle becomes\n"
+  let w (n t : String) := IO.FS.writeFile (root / n) t
+  w "a.lean" "def needle := 1\n"
+  w "allstale.lean" "needle one\n"
+  w "partstale.lean" "needle top\nkeep\nneedle bottom\n"
+  w "ro.lean" "needle ro\n"
+  w "crlf.txt" "needle\r\nneedle two\r\n"
+  w "nofinal.txt" "last needle"
+  w "twice.lean" "needle needle\n"
+  w "becomes.lean" "needle becomes\n"
+  w "long.txt" (String.ofList (List.replicate 2000 'x') ++ " needle tail\n")
+  let r : IO.AccessRight := { read := true }
+  IO.setAccessRights (root / "ro.lean") { user := r, group := r, other := r }
+  let (d, buf) ← Document.load (root / "a.lean")
+  let buf := { buf with lines := #["def needle := 1", "needle added"] }
+  let s : State := { docs := #[{ buf, doc := d }], cols := 200, rows := 30,
+                     tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "needle" ++ #[.key .enter {}])
+  w "allstale.lean" "inserted\nneedle one\n"
+  w "partstale.lean" "needle TOP CHANGED\nkeep\nneedle bottom\n"
+  IO.FS.removeFile (root / "becomes.lean")
+  discard <| IO.Process.output
+    { cmd := "/bin/ln", args := #["-s", "../outside/target.lean", (root / "becomes.lean").toString] }
+  let sh ← openConfirm sh false "pin"
+  check "replace arithmetic: the dialog counts 13 matches in 9 files"
+    (dialogOf sh.st == some ("Replace in Files", #["Replace 13", "Cancel"])) s!"{dialogOf sh.st}"
+  let sh ← shellDrive sh #[.key .enter {}]
+  let msg := sh.st.message
+  check "replace arithmetic: the message names the partly replaced file first, with its count"
+    (msg == "Replaced 9 matches in 6 files; not replaced: partstale.lean (1 of 2 matches: lines \
+      changed since the search), allstale.lean (changed since the search), becomes.lean (outside \
+      the workspace), and 1 more (1 match)") msg
+  check "replace arithmetic: replaced and named matches add up to the dialog's 13"
+    (accounted msg == 13) s!"{accounted msg} {msg}"
+  check "replace arithmetic: the partly stale file has its current hit replaced, the changed not"
+    ((← IO.FS.readFile (root / "partstale.lean")) == "needle TOP CHANGED\nkeep\npin bottom\n" &&
+      (← IO.FS.readFile (base / "outside" / "target.lean")) == "needle becomes\n") ""
+
+/-- A tab open read-only (here a definition target) is in the dialog's count, which says how many
+of its matches IDEiL does not replace; the button and the message count only what is replaced, and
+the message names the tab's file `open read-only`. -/
+def readOnlyTabChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let (a, ro, b) := (root / "a.lean", root / "rotab.lean", root / "b.lean")
+  IO.FS.writeFile a "def a := 1\n"
+  IO.FS.writeFile ro "def r := 1\n"
+  IO.FS.writeFile b "def b := 2\n"
+  let (da, ba) ← Document.load a
+  let (dr, br) ← Document.load ro
+  let s : State := { docs := #[{ buf := ba, doc := da }, { buf := br, doc := dr, readOnly := true }],
+                     cols := 160, rows := 30, tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "def" ++ #[.key .enter {}])
+  let sh ← openConfirm sh false "theorem_or_def"
+  let body := (sh.st.dialog?.map (·.body)).getD #[]
+  check "replace read-only tab: the dialog counts every match and names the read-only part"
+    (body == #["Replace \"def\" → \"theorem_or_def\": 3 matches in 3 files?",
+      "Not replaced (open read-only): 1 match in rotab.lean"]) s!"{body}"
+  check "replace read-only tab: the button counts what is replaced"
+    (dialogOf sh.st == some ("Replace in Files", #["Replace 2", "Cancel"])) s!"{dialogOf sh.st}"
+  let sh ← shellDrive sh #[.key .enter {}]
+  check "replace read-only tab: the message names the read-only file, the counts add up"
+    (sh.st.message == "Replaced 2 matches in 2 files; not replaced: rotab.lean (open read-only)" &&
+      accounted sh.st.message == 3) sh.st.message
+  check "replace read-only tab: the tab and its file keep their text"
+    (sh.st.docs[1]!.buf.lines == #["def r := 1"] && (← IO.FS.readFile ro) == "def r := 1\n" &&
+      (← IO.FS.readFile b) == "theorem_or_def b := 2\n") s!"{sh.st.docs[1]!.buf.lines}"
+
+/-- A file name in the message: at most `State.nameMax` characters (the middle cut with `…`), and
+no control character, in the text that both front ends draw (the message, and the lines of the
+toast of the GUI). -/
+def nameChecks (check : Check) : IO Unit := do
+  let long := String.ofList (List.replicate 300 'n') ++ ".lean"
+  let e (p why : String) : NotReplaced := { path := p, missed := 1, planned := 1, why }
+  let sk := #[e "/w/ev\x1b[31mil.lean" "read-only", e "/w/bell\x07x.lean" "read-only",
+    e "/w/nl\nname.lean" "read-only", e s!"/w/{long}" "read-only"]
+  let t1 := State.notChangedText "/w" sk
+  let t2 := State.notChangedText "/w" (sk.extract 3 4)
+  let ctl (c : Char) := c.toNat < 0x20 || c.toNat == 0x7f
+  check "replace message: ESC, BEL and newline in a name show as their pictures"
+    (!t1.any ctl && (t1.splitOn "ev␛[31mil.lean").length == 2 &&
+      (t1.splitOn "bell␇x.lean").length == 2 && (t1.splitOn "nl␊name.lean").length == 2) t1
+  let shown := ((t2.drop "; not replaced: ".length).copy.splitOn " (")[0]!
+  check s!"replace message: a 300-character name shows as {State.nameMax} characters with …"
+    (shown.length == State.nameMax && shown.startsWith "nnn" && shown.endsWith "n.lean" &&
+      (shown.splitOn "…").length == 2) shown
+  let s : State := { isGui := true, cols := 120, rows := 30 }
+  let msg := "Replaced 1 match in 1 file" ++ t1
+  let ls := PxDialog.toastLines s msg 600 6
+  check "replace message: the toast lines of the GUI hold no control character"
+    (!ls.any (·.any ctl) && ls.any (fun l => (l.splitOn "␛").length > 1)) s!"{ls}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   textChecks check
+  nameChecks check
+  goneChecks check
+  partStaleChecks check
+  readOnlyTabChecks check
   checksFor check false
   checksFor check true
 

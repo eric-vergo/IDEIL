@@ -259,7 +259,8 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
     let (s2, c) := s1.startSearch s1.search.query
     return (s2, cmds ++ c)
   let id := s.search.nextId
-  s := s.setSearch fun st => { st with nextId := id + 1, pendingReplace := some (id, nb, fb) }
+  s := s.setSearch fun st =>
+    { st with nextId := id + 1, pendingReplace := some (id, nb, fb, #[]) }
   return (s.withMessage "Replacing in files…",
     cmds.push (.io (.replaceInFiles id s.search.root disk r s.search.toQuery)))
 
@@ -294,13 +295,16 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
     | .confirm =>
       (s.setSearch fun st => { st with phase := .idle }).doReplace
 
+/-- The most characters that the message of a replace shows of one file name. -/
+def nameMax : Nat := 48
+
 /-- The end of the message of a replace for the files on disk that it did not change: empty when
 there are none, else `; not changed: <file> (<reason>), …` with the paths relative to `root`. It
 names at most three files, then says how many more there are. -/
-def notChangedText (root : System.FilePath) (skipped : Array (System.FilePath × String)) :
+def notChangedText (root : System.FilePath) (skipped : Array NotReplaced) :
     String :=
   if skipped.isEmpty then "" else
-  let named := (skipped.extract 0 3).toList.map fun (p, why) => s!"{Path.relToOr p root} ({why})"
+  let named := (skipped.extract 0 3).toList.map fun e => s!"{Path.relToOr e.path root} ({e.why})"
   let more := if skipped.size > 3 then s!", and {skipped.size - 3} more" else ""
   s!"; not changed: {", ".intercalate named}{more}"
 
@@ -333,7 +337,7 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
         " (cut short)" else ""}", #[])
   | .replacedOnDisk id files hits skipped =>
     match s.search.pendingReplace with
-    | some (pid, nb, fb) =>
+    | some (pid, nb, fb, _) =>
       if pid != id then some (s, #[]) else
       let s := s.setSearch fun st => { st with pendingReplace := none }
       let s := s.withMessage
