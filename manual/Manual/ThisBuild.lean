@@ -98,6 +98,8 @@ link (not followed)*):
   checks three things that the normalization leaves out. Its identity slot holds exactly the
   identity of the app. Nothing follows its code signature. `codesign --verify --strict` accepts it.
   The line then shows `ideil beside the app, its signature valid`.
+  The check reads the program files only. The three links beside the terminal editor are checked when
+  the bundle is built.
 * *Signature*: `codesign --verify --deep --strict` accepts the app.
 
 The Lean toolchain is not part of the app. The worker of the engine runs on the runtime libraries

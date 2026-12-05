@@ -133,13 +133,15 @@ outside the bundle, so the bundle's signature does not cover them and they chang
 checks the signature of the file a link leads to when it starts it. A copy of the `dist` folder (`cp -R`,
 the Finder) keeps them. The disk image holds only the app, not the terminal editor. The provenance step of
 the bundle (`--provenance-only`, run after every build) checks that each link is relative and leads to the
-bundle's own file. When `dist/ideil` is moved away from the app (alone, or with links that then lead
+bundle's own file. Help ▸ Verify This Build checks the program files (`dist/ideil` among them), not
+the three links beside it: the links are checked when the bundle is built. When `dist/ideil` is moved away from the app (alone, or with links that then lead
 nowhere), it finds no worker: it checks files with the embedded engine, in its own process, and says so once
 on the message line when it starts ("Supervised engine unavailable (ideil-engine (the engine worker) not
 found beside this program): using the embedded engine. Lean runs inside the editor's own process: one file
 is checked at a time (a hidden tab is checked again when shown), the Scratchpad runs no #eval, and a crash
 in a file's code ends the editor"; `Ideil/UI/EngineBridge/Config.lean` `supervisedFallbackMessage`). The
 terminal editor of a checkout (`.lake/build/bin/ideil`) has the worker beside it too.
+What a person checks by hand on a real bundle is in `docs/hand-tests/bundled-terminal.md`.
 
 ## How a launch works
 

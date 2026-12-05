@@ -49,5 +49,10 @@ says what to do, what to look for, and what "pass" means. Answer by number.
    tab leaves `✓✓` within about 20 s of the touch, as in check 2. When it leaves `✓✓` at once after
    the click back, the periodic round may have fallen there: repeat; pass only when one run kept the
    tick for some seconds after the click back and every run left it within about 20 s.
+4. **A rebuilt import in a folder that is not trusted says nothing of a check.** Quit, and start the
+   GUI as in step 3 of the set-up. Wait for `✓✓`. Then run the touch of check 1 and, at once,
+   open Workspace: Manage Trust and choose Stop Trusting (so that the folder is not trusted when the engine restarts). Pass:
+   when the status bar's engine item reads `restricted`, its hover does not say "Checking again". Trust the folder
+   again afterwards if you go on.
 
 Quit with Command-Q, and remove the workspace: `rm -rf /tmp/ideil-marks-hand`.

@@ -181,9 +181,10 @@ or one asked for at once, not an engine that threw or never returned, and not th
 projects' settings. A round that the engine answers after the round stopped waiting for it (1.5 s,
 `Config.inputsAnswerMs`: for that round the engine counts as not answering) counts with its whole
 time when its answer comes, and no round asks that engine while its question is out. The times
-count only for the followed document they were measured for (`PartCosts`, `PartCosts.of`): a
-document that becomes the followed one starts at 2 s, whatever the rounds of the document before it
-took. When both parts are due the part `own` goes first and the part `packages` follows in the next
+count only for the followed document and the op epoch they were measured for (`PartCosts`,
+`PartCosts.of`): a document that becomes the followed one starts at 2 s, whatever the rounds of the
+document before it took, and so does a new epoch of the same document (an edit that removes a large
+import restarts its engine), so the long interval of the old imports does not outlast the edit. When both parts are due the part `own` goes first and the part `packages` follows in the next
 round. So, once four rounds of the followed document were measured and while they take the same
 time, each part takes at most 1 % of one core while 100 T is at most 30 s (together at most 2 %, of
 the app's idle budget of 3 %, `tests/gui/idle_cpu.sh`). Two cases take more: the first four
@@ -340,7 +341,9 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   marked, a re-check that is owed). A re-check that was asked for or runs when a tab is left stays owed and
   runs when the tab is shown again.
 - For the shown tab a changed import restarts its engine at once with the message "Checking again: P.A was
-  rebuilt since this file was checked" (`inputsChangedMessage`). Every restart of the shown tab's engine
+  rebuilt since this file was checked" (`inputsChangedMessage`). The reason stays in the hover of the tab and of the engine item
+  only while the engine's run is busy (`State.recheckWhy`, never read by a mark): it is cleared when the engine
+  states a finished check, stops, has no engine (restricted mode included), is taken back or waits for Lake. Every restart of the shown tab's engine
   forgets the kernel and re-check verdicts and the declaration statuses of the run before (`forgetCheck`; the
   tab is sent empty statuses), and so does a worker its engine replaced by itself (its memory limit, a loop
   that did not stop), found at the next read of the engine's status by the engine's own run number
