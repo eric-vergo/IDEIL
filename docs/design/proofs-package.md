@@ -16,7 +16,10 @@ The parts:
   (`proofs/IdeilProofs/Core/Undo.lean` is about `Ideil.Core.Undo`; `Gui/` for the GUI shell's `IdeilGui`
   modules), and `proofs/IdeilProofs/Support.lean`, the lemmas several modules share.
 - `proofs/ProofsCheck.lean`: the axiom, docstring and source check, and the generator of the chapter and of
-  its index.
+  its index; `proofs/ProofsCheck/Digest.lean` (SHA-256 and the digest of a declaration) and
+  `proofs/ProofsCheck/Pins.lean` (the closed lists of C bindings, `unsafe` declarations, pinned digests and
+  the source files of build-time code), the library `ProofsCheckParts`. The checker imports only Lean's own
+  modules.
 - `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`.
 - `manual/Manual/ProvedProperties.lean` (generated): the chapter; `manual/proved.tsv` (generated): the index
   from which `scripts/api-coverage.sh` adds a line to each API page naming the theorems about its module.
@@ -73,7 +76,10 @@ Which definitions a theorem may be about is constrained in four ways:
     can be read), and no `@[export]` (a symbol of its own choosing could stand for a function of the toolchain
     at link time);
   - an `implemented_by` only as the compiler's constructor index (below) or on `allowedReplacements`, each with
-    its reason, and its target of the declaration's own type: `Ideil.Core.sameOrEq` (`decide (a = b)` to the
+    its reason, its target of the declaration's own type, and both declarations pinned by their digests
+    (`Digest.declDigest`: SHA-256 over the kind, safety, level parameters, type and value, every node of the
+    expression tagged; `Pins.digests`), so that a change of either body (the attack that rewrote
+    `samePtrImpl`) needs a deliberate edit of the pins: `Ideil.Core.sameOrEq` (`decide (a = b)` to the
     kernel; run, a pointer comparison first and then `decide (a = b)`, the same value for a type whose values
     hold no types, the condition its docstring sets; no test compares its two forms, the suites run it through
     its callers, and nothing proves the runtime's pointer comparison), `Ideil.Core.samePtr` (`false` to the
@@ -82,14 +88,37 @@ Which definitions a theorem may be about is constrained in four ways:
     four `unsafe` blocks, which Lean elaborates to an `opaque` implemented by an unsafe definition:
     `Lean.enableInitializersExecution` before the engine imports a project (`Ideil.Engine.Embedded`, twice, and `autoBlueprintHandler` in
     `EngineMain.lean`) and the blueprint extraction (`AutoBlueprintCore.extract`, from `autoBlueprintHandler`).
-    No theorem may reach any of them (`replacedBy?`);
+    No theorem may reach any of them (`replacedBy?`). `samePtr` keeps its deliberately different compiled
+    value: nothing a theorem reaches may use it, and its pointer comparison is pinned;
+  - every `unsafe` declaration other than the compiler's constructor index and a pinned replacement's
+    compiled code on the closed list `Pins.unsafeDecls` with its digest: `AutoBlueprintCore.extract` and
+    `scriptMain` (`unsafeFault?`). Safe code reaches unsafe code only through an unsafe declaration, an
+    `implemented_by` or a `_unsafe_rec`, so the unsafe code of the walked modules is exactly the pinned
+    bodies;
   - an `extern` only on an `opaque` whose type takes no type and no universe (so the C code cannot give a value
-    of a type of the caller's choosing), with no inline C code (the C code is in a file under `c/`, where the
-    ledger and the scan see it);
+    of a type of the caller's choosing), with no inline C code, on the closed list `Pins.externs` (its
+    declaration, its C symbol, its digest), and bound to a symbol that an object built from `c/` defines (the
+    `D` lines of `scripts/c-symbols.txt`, which the reach gate holds to the built objects) and that is not
+    the toolchain runtime's (named `lean_`, `l_`, `lp_` or `initialize_`, or exported by `libleanshared`,
+    whose symbols the script lists with `nm`) (`externFault?`). So no binding can name `lean_st_ref_put`,
+    `memcpy` or another function of the runtime or the system, and all C code that Lean code outside the
+    toolchain calls is under `c/`: 131 bindings today, each to a function of `c/`;
   - a constant `p._unsafe_rec`, which the compiler compiles in place of `p` whenever it exists, only in the
-    elaborator's form: an unsafe or `partial` definition of the module and type of `p`, beside a `partial`
+    elaborator's form (`Lean.Elab.addAndCompilePartialRec`): a definition of safety `partial`, never `unsafe`,
+    of the module and type of `p`, whose value names no unsafe constant (the kernel's rule for a `partial`
+    declaration, read again on the declaration, since a metaprogram can add one past the kernel) and names a
+    `_unsafe_rec` of its module (the elaborator makes one only for a recursive clique), beside a `partial`
     definition (an `opaque`) or a recursive definition of that module (`isRecursiveDef`: its value names a
-    recursor, `brecOn`, `binductionOn` or `WellFounded.fix`, directly or through its `_unary` form);
+    recursor, `brecOn`, `binductionOn` or `WellFounded.fix`, directly or through its `_unary` form). A planted
+    `pick._unsafe_rec` that compares pointers beside a `pick` that names `Nat.rec` on a literal is refused
+    by its safety;
+  - every `initialize` (a regular initializer, which runs when a program starts and also in every `lean`
+    process that builds a module importing its module) only as `initialize r : IO.Ref T ← IO.mkRef e`
+    (`isMkRefInit`); start-up code of any other form is a `builtin_initialize`, which runs only when a
+    program starts (`initFault?`);
+  - no declaration that names a constant through which code writes an environment, its extensions or the
+    compiler's tables (`envWriters`: `addDecl`, `modifyEnv`, the extensions' `modifyState` and `addEntry`, the
+    LCNF and IR tables, `elabCommand`, and others), unless it is on `Pins.envWriterUsers` (empty today);
   - no entry of the tables by which the compiler compiles a call from something other than the callee's value
     that is not the elaborator's (`tableFaults`, the planted case `ProofsPlanted.TableEntries`): the
     auxiliary-recursor tag (a `casesOn` becomes a case split) and the `noConfusion` table only on machinery of
@@ -150,10 +179,22 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 `scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
 downloaded):
 
-1. **Build** the library and the checker with warnings as errors (`lake build --wfail`), then the roots of
-   every program (`+IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main +EngineProductMain
-   +EngineTestMain`), which step 4 reads.
-2. **Second check**: every constant the package declares (the names come from `ideil-proofs-check
+The steps run in this order (the process layout): the checker is built and copied out of the tree; the
+source scan; the build of the theorems, the program roots and the plants; the self-test; the verdict and the
+comparison of the generated files; the second check. Each step that runs the checker first compares the
+copy's SHA-256 with the one recorded when it was built. The script is one function called at its end, so
+bash has read all of it before any step runs.
+
+1. **Checker, scan, build.** The checker (`lake build --wfail ideil-proofs-check`) imports only Lean's own
+   modules, so its build compiles and runs nothing of IDEiL's; it is built before anything of IDEiL is, copied
+   into the scratch directory (outside the repository, mode `500`) and its SHA-256 recorded. The
+   toolchain runtime's symbols are listed (`nm -gjU` of `libleanshared.dylib`). Then the **source scan before
+   the build** (`--scan`, below) reads the sources of every module the program roots and the theorems import.
+   Only then are the library (warnings as errors), the roots of every program (`+IdeilGui.ProductMain
+   +IdeilGui.Main +ProductMain +Main +EngineProductMain +EngineTestMain`) and the plants built: the build is
+   where code of the walked modules first runs.
+2. **Second check** (run last, after step 5: the engine is IDEiL's own program, so it runs only after the
+   verdict and the comparison are done): every constant the package declares (the names come from `ideil-proofs-check
    --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
    `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
    must accept every named constant. The IDEiL modules the package imports are taken as checked (they were
@@ -207,9 +248,16 @@ downloaded):
    `unsafe` instance used implicitly (`GenericCast`); writes in the allowed forms through a lift of the
    module's own (`WriteLift`); an `extern` whose type names the state (`ExternForms`). It also checks the C
    scan on two inline sources and the test-module rule on a planted import.
-4. **Check** (`ideil-proofs-check --out DIR`):
+4. **Check** (`ideil-proofs-check --out DIR`, the verdict; the script takes the stage's exit status and the
+   fault count from this process alone). The process imports the modules' `.olean` data only:
+   `importModules` without `loadExts`, initializers never enabled (`main` refuses to start if they are), no
+   `evalConst`, no plugin, so no initializer, elaborator, attribute handler or other code of the walked
+   modules runs in it. What the extensions would compute is read from each module's own entries: the
+   instances (`instanceNames`), the docstrings, the declaration ranges. The axioms are walked through the
+   definitions (`axiomsOf`), not read from the axiom lists each module records (which a metaprogram could
+   write). Its output is the same as the extension-loading import's, byte for byte, on the product:
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
-     does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
+     does (`axiomsOf`, through the definitions) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
      `Quot.sound`); `sorryAx` is refused even if it were put on the list (`axiomAllowed`);
    - every source file is scanned (`scanSource`, comments, docstrings, strings and character and name literals
      skipped, interpolation holes scanned) for what the rule bans (`refusal?`): `sorry`, `native_decide` and
@@ -318,10 +366,24 @@ downloaded):
          its attribute and pinned by rule 2. Generated declarations (`casesOn`, `noConfusion`, `match_1`,
          `_proof_1`) are listed like the others, so a declaration named like one of them is no escape.
          `lake exe ideil-proofs-check --closed` prints both lists as they are, for a deliberate edit.
+     13. no declaration of the walked code with compiled code of its own (an `extern`, an `export`, an
+         `implemented_by` on either side, `unsafe` code other than the compiler's constructor index) names a
+         type of the state's content (`contentTypes`: the least set of the walked code's types named by the
+         fields of `State`, of their constructors and of their aliases, to any depth: `View`, `Atlas.Cache`,
+         `Atlas.Glyph`, `MaskStore.Store`, `Mono` and the others). The readers hand out values of these
+         types; an `extern` that takes a `View` could write the live state's object in place (the attack
+         `viewGlyphsSet`, bound to `lean_st_ref_put`). Built-in containers that are also content
+         (`ByteArray`, `String`, `Array`, `Std.TreeMap`) cannot be refused by name: no reader-derived value of
+         them reaches a binding today (the binding calls in `IdeilGui.Caches` and `IdeilGui.Native` pass fresh
+         values: the texture commands an operation gives, the requests built for the call, the bytes the
+         shell read, the lowered frame), every binding takes its objects borrowed (`@&`), and the C functions
+         of `c/` treat a borrowed object as read-only, which is part of the review of C code (the trusted
+         base, below).
 
      The C sources under `c/` are scanned for the reference's compiled symbol (its user name mangled, which
      every form of the symbol contains: `lp_ideil___private_IdeilGui_Caches_0__IdeilGui_Caches_state`); no
-     `extern` may carry inline C code, so all C code is under `c/`. The C functions the caches call are in
+     `extern` may carry inline C code or name a symbol that `c/` does not define, so all C code that Lean
+     code outside the toolchain calls is under `c/`. The C functions the caches call are in
      their own module, `IdeilGui.CacheNative`, because rule 10 refuses an `extern` in the reference's module.
      Together these give the property by construction: the reference starts as the empty state and every
      change of it is one application of `run op` or `runGet op` to the state it holds, so each change keeps
@@ -337,8 +399,45 @@ downloaded):
      source; not private, not an instance, not a projection of a `Prop` field), with Lean's exact internal forms
      (`eq_1`, `proof_2`) and reserved names (`f.induct`, `g.congr_simp`) as a second filter; their axioms are
      still checked.
-5. **Compare** the generated `ProvedProperties.lean` and `proved.tsv` with the committed ones; a difference
-   fails the gate. `--update` writes them instead.
+5. **Compare** the generated `ProvedProperties.lean`, `proved.tsv` and `proved-subjects.tsv` with the committed
+   ones, right after the verdict; a difference fails the gate. `--update` writes them instead (and skips the
+   second check).
+
+### The source scan before the build
+
+A metaprogram of a walked module runs while the modules are built, with the rights of the build, before any
+check of the built declarations: it could rewrite the checker, its inputs or the script, or the `.olean` files
+the verdict reads (the review planted `run_cmd` blocks that added a `_unsafe_rec` past the elaborator and that
+patched the compiler's LCNF table, and an initializer that forged the verdict). So the walked modules' sources
+are scanned before anything of them is built (`ideil-proofs-check --scan`, `scanFaults`): the modules the
+program roots and the theorems import, found from the sources' headers (`Lean.Elab.parseImports`) on the
+package's source path, without the toolchain's. In each source's code (comments, docstrings, strings,
+character and name literals skipped):
+
+- a command that runs code while a module is built, or defines syntax that can expand to one, at the start of a
+  command (`entryCommands`: `run_cmd`, `run_elab`, `run_meta`, `#eval`, `elab`, `elab_rules`, `macro`,
+  `macro_rules`, `syntax`, `notation`, the `infix` forms, `simproc`, `register_option` and the like), an
+  attribute that makes a declaration run at build time or replaces compiled code (`entryAttrs`:
+  `implemented_by`, `term_elab`, `command_elab`, `tactic`, `macro`, `csimp`, `env_linter`, the `builtin_`
+  forms), or `native_decide` and `run_tac` anywhere, pins the file whole: its text's SHA-256 is on
+  `Pins.metaFiles`, and so is every walked file it imports. Today: `Ideil/Core/LineDiff.lean` (the two
+  `implemented_by`), `Ideil/Engine/RuntimePins.lean` and `Ideil/Kernel/CheckerPins.lean` (two term elaborators
+  that read the toolchain's libraries at build time) and `Ideil/Kernel/BuildHash.lean`, which they import;
+- `initialize`, `builtin_initialize`, `unsafe` and the attributes `extern`, `export` and `init` are counted per
+  file (`Pins.metaSites`); a new one needs a deliberate edit;
+- every `initialize` is `initialize r : T ← IO.mkRef e` with a term `e` that binds nothing (`initShapeFault?`):
+  such an initializer allocates a reference and evaluates a pure term when an importing module is built. The
+  product's other initializers (trace switches read from the environment, a mutex, the installation of the
+  trust decision) are `builtin_initialize`, which runs when a program starts and never in a build;
+- every `extern` names a symbol that an object built from `c/` defines and that is not the runtime's
+  (`externSymsAt`), so no binding of the runtime can be called at build time.
+
+A token hidden by a macro is not seen by a text scan; a macro needs a file that defines one, and that file is
+pinned whole. Pure code cannot run an action: an action runs at build time only through an initializer (held to
+`IO.mkRef`), an elaborator or macro (pinned files), an unsafe declaration or replacement (counted, and pinned
+after the build), or an `extern` (only symbols of `c/`, which no `lean` process has). After the build the verdict
+holds the same surface on the declarations (`compiledFaults`: the initializer form, the closed lists, the digests,
+the environment writers), so a declaration that a hidden token made is refused there too.
 
 `IdeilProofs.Support` sits inside the library's glob, so it is exported, axiom-checked and scanned like every
 module; it is not listed in the chapter. A library outside the glob would escape the second check and the scan, and a
@@ -465,9 +564,32 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - **Comparing the `_unsafe_rec` copy of a recursive definition with its equations.** Lean makes the equation
   lemmas on demand, and only with the elaborator's extensions loaded. Not taken: the copy is held to the
   elaborator's form and, near the state, to rule 11; that its body is the equations is a stated limit.
-- **Running the imported modules' initializers for every rule.** The rules on declarations need none, and a
-  module's initializer is code of the walked modules running inside the checker. Taken: the rules read an
-  import that runs none; only the theorems' docstrings and instances load the extensions.
+- **Running the imported modules' initializers, or loading the extensions, in the checker.** The theorems'
+  docstrings and instances were read with the extensions loaded, which ran the walked modules' initializers
+  in the checker's process; a product initializer detected the checker, wrote the generated files, printed
+  "0 faults" and exited 0. Rejected: the verdict process loads no extension and runs no initializer, and
+  reads instances, docstrings and axioms from the modules' own data. A second process with the extensions
+  loaded was not needed: the chapter is the same, byte for byte.
+- **Comparing compiled code with a fresh compilation** (the strongest defence against code handed to the
+  compiler by a metaprogram). Tried on `IdeilGui.Caches` with Lean 4.36's own `leanir` path: the module's
+  kernel declarations compiled again in source order from the imported data, with the module's stored LCNF
+  and IR emptied, and the C emitted (`Lean.Compiler.LCNF.emitC`) compared with `.lake/build/ir/IdeilGui/Caches.c`.
+  A line diff of the two (about 158 KB each) has 5831 changed lines: the stored code reuses specializations from other
+  modules' caches (`specCacheExt`, filled only by the extensions' import functions), names and orders its
+  auxiliary declarations by the order the elaborator compiled them (not recorded for a module outside the
+  module system), and the emitter needs that order (it panicked without it). Not taken: a comparison needs the
+  compiler's imported caches and the original order of compilation, which Lean 4.36 records only for modules
+  that postpone their compilation to `leanir`. The source scan and the declaration rules refuse the code that
+  could hand the compiler anything instead.
+- **Checking each `_unsafe_rec` against its definition's equations.** Without the elaborator's extensions
+  Lean 4.36 made the unfolding lemma of 5 of the product's 67 recursive definitions. Not taken; the copy is
+  held to the elaborator's form, and it can hold no unsafe code.
+- **Tracing each argument of each C binding call back to a reader.** Exact only with a data-flow analysis of
+  every caller. Rejected for the closed list of bindings to functions of `c/` and rule 13, which refuses
+  every binding that takes a type of the state's content.
+- **Running the build in a sandbox** (`sandbox-exec`, writes only into the build folders). A metaprogram could
+  still rewrite another module's `.olean` inside the build folder. Not taken; the source scan keeps such code
+  out before the build.
 
 ## What is tested and what is proved
 
@@ -501,6 +623,31 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - The theorems themselves, by file: `manual/Manual/ProvedProperties.lean` lists them with their statements;
   `docs/SECURITY.md` names, per security row, the theorems that state part of it.
 
+## The trusted base
+
+The guarantee (the caches' state changes only by `run` or `runGet` of an operation, each keeping the view or
+raising its generation, and compiled code computes what the theorems are about) rests on these, and on nothing
+else the check could read:
+
+1. **The Lean toolchain** (`lean-toolchain`: its kernel, elaborator, compiler, runtime and libraries, and the
+   `.olean` format it writes), and con-leche for the second check.
+2. **The check's own sources and build**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/`, `proofs/lakefile.lean`,
+   `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`, `scripts/env.sh`, the
+   root `lakefile.lean` and `lake-manifest.json` (Lake runs them to build anything), and the plants under
+   `tests/fixtures/proofs/` (their metaprograms run when the plants are built). `scripts/trusted-base.txt`
+   lists these files; `scripts/release-check.sh` prints the ones a branch changed.
+3. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
+   C function computes, that it treats borrowed objects as read-only, and that no C file reaches the state by
+   another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is.
+4. **The pinned build-time code**: the files on `Pins.metaFiles` (`Ideil/Core/LineDiff.lean`,
+   `Ideil/Engine/RuntimePins.lean`, `Ideil/Kernel/CheckerPins.lean`, `Ideil/Kernel/BuildHash.lean`), whose code
+   runs while modules are built, and the bodies of the pinned replacements and unsafe declarations. A change
+   of one is a deliberate edit of the pins.
+5. **What could not be closed in Lean 4.36**: the `_unsafe_rec` copy of a recursive definition computes that
+   definition (the equation lemmas need the elaborator's extensions, which the verdict process does not
+   load), and compiled code is the toolchain's compilation of the declarations the check reads (a fresh
+   compilation in Lean 4.36 does not give back the stored code: below).
+
 ## Known limits
 
 1. **A theorem is about the logical value of a definition.** The app runs it compiled. The compiled-code trust
@@ -511,19 +658,27 @@ root's toolchain and the git packages they share with the root's manifest to be 
      `LeanTests/EditDiff.lean` tests the editor's path through them;
    - the compiler's own forms in the walked code: the constructor index (`compilerCtorIdx`, recognised exactly)
      and the `_unsafe_rec` copy of a recursive definition, which the elaborator makes from the definition's
-     equations and the compiler compiles in its place. The check holds the copy to the elaborator's form (an
-     unsafe or `partial` definition of the module and type, beside a recursive or `partial` definition), not to
-     the equations: Lean keeps no other copy of them that the check could compare without the elaborator;
-   - the six listed replacements (`allowedReplacements`, each with its reason above); no theorem reaches one;
-   - C code bound by `extern` to an `opaque` (limit 2): a statement over it holds for any function the C code
-     computes, and that it computes one is the trust in C;
+     equations and the compiler compiles in its place. The check holds the copy to the elaborator's form (a
+     `partial` definition of the module and type that names no unsafe constant and recurses, beside a
+     recursive or `partial` definition), not to the equations: the equation lemmas (`f.eq_def`) are made on
+     demand by the elaborator, which needs the elaborator's extensions loaded, and the verdict process loads
+     none (without them Lean 4.36 made 5 of the product's 67 unfolding lemmas). A copy that computes another
+     safe function than its definition is refused nowhere; it can hold no unsafe code;
+   - the six listed replacements (`allowedReplacements`, each with its reason above, both sides pinned by
+     digest) and the two listed unsafe declarations (`Pins.unsafeDecls`); no theorem reaches one;
+   - C code bound by `extern` to an `opaque` (limit 2): every binding is on `Pins.externs` and names a function
+     defined under `c/`; a statement over it holds for any function the C code computes, and that it computes
+     one, and treats its borrowed objects as read-only, is the trust in C;
    - code handed to the compiler without a kernel declaration: an IR or LCNF declaration (the compiled form a
      module keeps for inlining), or an attribute entry that a metaprogram sets while its module compiles and
-     removes before the module is written, so that its compiled code followed it and the module's data does
-     not show it. The check reads declarations and the attributes a module keeps, not the compiler's tables;
-   - the build itself: a metaprogram of a walked module runs at build time with the rights of the build, so it
-     could change the files this check reads, the check's own source included. The check holds against code
-     whose effect is in the declarations it reads, not against a build that tampers with the checker;
+     removes before the module is written. Writing one needs code that runs while the module is built: the
+     source scan refuses such code outside the pinned files, and the verdict refuses a declaration that names
+     the compiler's tables or an environment writer. The compiled code itself is not compared with a fresh
+     compilation (see "Alternatives considered"), so the pinned files' build-time code is trusted;
+   - the build itself: code of the walked modules runs while they are built only as the source scan allows (the
+     pinned files, `IO.mkRef` initializers), the checker is built before any of it and run from a copy outside
+     the tree, checked by digest, and the verdict process runs none of it. A pinned file's code (the two
+     term elaborators and what they import) runs with the rights of the build and is trusted as reviewed code;
    - `@[inline]`, `@[macro_inline]` and `@[specialize]`, which change how a definition is compiled, not what a
      terminating pure definition computes, and are not refused.
 2. **C code is a model read off the source.** The theorems about the packed words prove the decoder against the
@@ -564,10 +719,13 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
    What the rules do not read:
    - C code, except a text scan of `c/` for the reference's compiled symbol: C code that reached the
-     reference another way (an address computed at run time, a symbol looked up by a string built in pieces)
-     is not found. No `extern` carries inline C code, so the C code is all under `c/`;
+     reference another way (a symbol whose name is pasted from pieces by the preprocessor, an address
+     computed at run time, a constructor function that runs at load without any binding) is not found. Every
+     `extern` binds a function defined under `c/` (`Pins.externs`, `scripts/c-symbols.txt`), so the C code that
+     Lean code outside the toolchain calls is all under `c/`, read in review like code;
    - the compiler's tables (limit 1): an IR or LCNF declaration a metaprogram writes, and an attribute entry
-     set and removed while a module compiles;
+     set and removed while a module compiles, are refused only through the code that would write them (the
+     source scan, the environment writers);
    - values forged by unsafe code far from the state: rule 9 and rule 11 refuse a cast that names the state or
      a type that holds one, and any unsafe code that names them, but an operation whose number or string is
      cast from another object (`unsafeCast () : Nat`) far from the state is not refused. The theorems hold for

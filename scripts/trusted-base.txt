@@ -1,0 +1,19 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The trusted base of the proofs check (docs/design/proofs-package.md, "The trusted base"): the
+# check's own sources and build, which the check cannot judge because they are the check. A change
+# of one is read in review as a change of the check; `bash scripts/release-check.sh --tracked`
+# prints the ones this branch changed. One path a line; a folder ends with `/`.
+proofs/ProofsCheck.lean
+proofs/ProofsCheck/
+proofs/lakefile.lean
+proofs/lake-manifest.json
+proofs/lean-toolchain
+scripts/proofs-check.sh
+scripts/env.sh
+scripts/c-symbols.txt
+scripts/trusted-base.txt
+lakefile.lean
+lake-manifest.json
+lean-toolchain
+tests/fixtures/proofs/

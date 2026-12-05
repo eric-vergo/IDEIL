@@ -1356,7 +1356,7 @@ file := "Build-bundle-and-gate-scripts"
   without a build.
 
   License: Apache-2.0. The file defines `tracked_list`, `list_selftest`, `ignored_tracked`,
-  `ignored_selftest`.
+  `ignored_selftest`, `trusted_changes`.
 
 : `scripts/release_check.py` (code)
 
@@ -1427,6 +1427,16 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Data, not Lean: one line for each symbol, so that the additions of two branches
   merge.
+
+  License: Apache-2.0.
+
+: `scripts/trusted-base.txt` (data)
+
+  The files of the trusted base of the proofs check: the sources and the build of the check itself,
+  which the check cannot judge. `bash scripts/release-check.sh --tracked` prints the files of the
+  list that a branch changed.
+
+  Why not Lean: Data, not Lean: one path for each line, read by a shell script.
 
   License: Apache-2.0.
 
@@ -1581,29 +1591,27 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/proofs-check.sh` (code)
 
-  The proofs gate (stage `proofs` of `scripts/qa.sh`). It builds the theorems about the code of
-  IDEiL (the Lake package proofs/, warnings as errors) with the pinned toolchain by full path. It
-  exports the built modules with leanexport, and con-leche checks the export. It runs the self-test
-  of the check on the planted faults. The re-check must reject the fault that the kernel never
-  checked.
+  The proofs gate (stage `proofs` of `scripts/qa.sh`). First it builds the checker, which imports
+  only the modules of Lean, before it builds code of IDEiL. It copies the checker out of the tree
+  and records its SHA-256. Then the checker scans the sources of each module that the programs and
+  the theorems import, before the build. The code that runs during a build must be in files that
+  the check pins, and each `initialize` must make a reference. Then the gate builds the theorems
+  (warnings as errors), the root of each program and the planted faults, and runs the self-test of
+  the check.
 
-  The gate checks the axioms of each declaration against the allow-list. It examines the sources
-  for banned tactics and options, and the docstring of each theorem. It builds the root of each
-  program, in its product and its test build. In the two builds of the GUI, it checks the rules of
-  the state of the texture caches. The reference has its exact private name, and each use of it is
-  a read of the view or a write by `run op` or `runGet op`. Outside the module of the state, no
-  declaration other than the reference, its initializer and a proof has a type that can keep a
-  state. Near the state, no declaration has compiled code of its own or is `unsafe`. The module of
-  the state and the module of the reference hold exactly the declarations of two lists in the
-  check. The two interpreters have their theorems with the exact statement. In the imports of each
-  program, it refuses compiled code outside the toolchain that replaces a function (`csimp`, an
-  `implemented_by` that is not on the list of the check, an `extern` that is not a C binding) or
-  gives a symbol (`export`). It compares the generated chapter and index with the committed ones.
+  The verdict process reads the data of the modules and runs none of their code. It checks the
+  axioms of each declaration against the allow-list, the sources for banned tactics and options,
+  and the docstring of each theorem. In the two builds of the GUI, it checks the rules of the state
+  of the texture caches. In the imports of each program, it refuses compiled code outside the
+  toolchain that is not on a closed list of the check: each `extern` must bind a function under c/,
+  and each `unsafe` declaration and replacement has a pinned digest. It compares the generated
+  chapter and index with the committed ones. At the end, con-leche checks an export of the
+  theorems.
 
-  Why not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files.
-  The Lean program `proofs/ProofsCheck.lean` does the checks.
+  Why not Lean: Shell, not Lean: it orders the builds and processes of a second Lake package and
+  compares files. The Lean program `proofs/ProofsCheck.lean` does the checks.
 
-  License: Apache-2.0. The file defines `step`, `modules`, `recheck`.
+  License: Apache-2.0. The file defines `main`, `step`, `modules`, `checked`, `verdict`, `recheck`.
 
 
 # GUI shims (C, CoreFoundation)

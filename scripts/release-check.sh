@@ -9,7 +9,10 @@
 #                                                         in the working folder (a gate stage);
 #                                                         a tracked path that .gitignore ignores
 #                                                         is also a finding (release-tree.sh
-#                                                         refuses to export such a commit)
+#                                                         refuses to export such a commit); it also
+#                                                         prints the files of the proofs check's
+#                                                         trusted base (scripts/trusted-base.txt)
+#                                                         that the branch changed since main
 #   bash scripts/release-check.sh --selftest              the planted faults, and a planted fault in
 #                                                         a tracked file with a non-ASCII name
 # Exit status: the checker's (0 pass, 1 findings, 2 usage).
@@ -67,11 +70,22 @@ ignored_selftest() {
   echo "release-check ignored selftest: FAIL (a tracked ignored path was not reported): $got"
   return 1
 }
+# trusted_changes ROOT: print each file of the proofs check's trusted base (scripts/trusted-base.txt)
+# that the checkout ROOT changed since it left main (committed or not), as a notice for review; it
+# changes no exit status.
+trusted_changes() {
+  local r="$1" base paths
+  base="$(git -C "$r" merge-base HEAD main 2>/dev/null)" || return 0
+  paths="$(grep -v '^#' "$r/scripts/trusted-base.txt" 2>/dev/null)" || return 0
+  # shellcheck disable=SC2086
+  git -C "$r" diff --name-only "$base" -- $paths | sed 's/^/trusted base changed (review it as the check): /'
+}
 if [ "${1:-}" = "--tracked" ]; then
   list="$(mktemp /tmp/ideil-release-files.XXXXXX)"; trap 'rm -f "$list"' EXIT
   tracked_list "$root" "$list"
   python3 -I "$here/release_check.py" "$root" --files-from "$list"; rc=$?
   ignored_tracked "$root" || rc=1
+  trusted_changes "$root"
   exit $rc
 fi
 if [ "${1:-}" = "--selftest" ]; then
