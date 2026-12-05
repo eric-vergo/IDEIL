@@ -2455,6 +2455,30 @@ def recheckWhyRun : IO (String × Option String × String × Array String) :=
     sh ← run.tillPassed sh "the check let go" sh.st.active
     return (tip, engine, message ++ "|" ++ sh.st.recheckWhy, ← run.bad.get)
 
+/-- The reason of a check that runs again, when the folder stops being trusted meanwhile: the
+import of the shown tab is rebuilt while its worker is held busy, then trust is taken back, so the
+restart ends in restricted mode with no engine. Returns the hover of the engine item and the
+reason the state holds after the restart, and what the oracle found. -/
+def recheckWhyRestrictedRun : IO (Option String × String × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let sims ← registry.get
+    let some (_, simA) := sims[0]? | throw (IO.userError "the scene has two stand-ins")
+    run.w.inputs.modify (· + 1)
+    let (sh, _) ← run.till sh "an import rebuilt" fun _ =>
+      return !(← run.br.loc.get).recheckWhy.isEmpty
+    simA.modify ({ · with holdFinish := true })
+    let (sh, _) ← run.till sh "the check again" fun sh =>
+      return !sh.st.recheckWhy.isEmpty && (sh.st.tabCheck? sh.st.active matches some (.checking _))
+    let mut sh ← run.stopTrusting sh
+    for _ in [0:stepCap] do
+      if sh.st.engineRun matches .restricted then break
+      IO.sleep 1
+      sh ← run.step sh
+    for _ in [0:20] do
+      IO.sleep 1
+      sh ← run.step sh
+    return (PxTargets.engineTip sh.st, sh.st.recheckWhy, ← run.bad.get)
+
 /-- The checks of the runs above. -/
 def ground (check : Check) : IO Unit := do
   let (a, a2, bad) ← aliasedRun
@@ -2540,6 +2564,11 @@ def ground (check : Check) : IO Unit := do
       engine.any (·.startsWith (State.checkingAgainText why none)) &&
       after == "Reloaded from disk: B.lean|" && bad.isEmpty)
     s!"{tip} / {engine} / {after} {bad.toList.take 2}"
+  let (engine, kept, bad) ← recheckWhyRestrictedRun
+  check "verdict oracle: after a restart into restricted mode the hover of the engine item does \
+      not say that the engine checks again, and the state holds no reason"
+    (!(engine.any (·.contains "Checking again")) && kept.isEmpty && bad.isEmpty)
+    s!"{engine} / {kept} {bad.toList.take 2}"
 
 /-! ## The loop's look at the disk -/
 

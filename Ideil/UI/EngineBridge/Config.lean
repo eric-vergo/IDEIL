@@ -417,26 +417,32 @@ def leastCost (window : Nat) (costs : Array Nat) : Nat :=
   else (costs.extract (costs.size - w) costs.size).foldl min (costs.back?.getD 0)
 
 /-- The times (ms) of the last periodic rounds of one part of the inputs, with the followed
-document they were measured for (`Shared.ownCosts`, `Shared.pkgCosts`). The time of a part depends
-on what the followed document imports, so the rounds of one document never set the interval of a
-different one (`PartCosts.of`). -/
+document and the op epoch they were measured for (`Shared.ownCosts`, `Shared.pkgCosts`). The time
+of a part depends on what the followed document imports, and a new epoch of the same document is a
+new engine run with possibly different imports, so the rounds of one document in one epoch never
+set the interval of a different one (`PartCosts.of`). -/
 structure PartCosts where
   /-- The followed document (its path) that `costs` were measured for. -/
   doc : String := ""
+  /-- The op epoch (`Shared.opEpoch`) in which `costs` were measured. -/
+  epoch : Nat := 0
   /-- The times of its last periodic rounds, the oldest first (`pushCost`). -/
   costs : Array Nat := #[]
 deriving BEq, Repr, Inhabited
 
-/-- The times of the rounds that `pc` holds for the followed document `doc`: none when they were
-measured for a different document. Thus the first rounds of a document that just became the
-followed one come every `Config.inputsPollMs`, whatever the rounds of the document before took. -/
-def PartCosts.of (pc : PartCosts) (doc : String) : Array Nat :=
-  if pc.doc == doc then pc.costs else #[]
+/-- The times of the rounds that `pc` holds for the followed document `doc` in the op epoch
+`epoch`: none when they were measured for a different document or in a different epoch. Thus the
+first rounds of a document that just became the followed one, or whose engine run is new (an edit
+that removed a large import), come every `Config.inputsPollMs`, whatever the rounds before took. -/
+def PartCosts.of (pc : PartCosts) (doc : String) (epoch : Nat := 0) : Array Nat :=
+  if pc.doc == doc && pc.epoch == epoch then pc.costs else #[]
 
-/-- `pc` with the time `ms` of one more round for the followed document `doc` (`pushCost` of the
-last `window`). The rounds of a different document that `pc` held are dropped. -/
-def PartCosts.push (window : Nat) (pc : PartCosts) (doc : String) (ms : Nat) : PartCosts :=
-  { doc, costs := pushCost window (pc.of doc) ms }
+/-- `pc` with the time `ms` of one more round for the followed document `doc` in the op epoch
+`epoch` (`pushCost` of the last `window`). The rounds of a different document or epoch that `pc`
+held are dropped. -/
+def PartCosts.push (window : Nat) (pc : PartCosts) (doc : String) (ms : Nat)
+    (epoch : Nat := 0) : PartCosts :=
+  { doc, epoch, costs := pushCost window (pc.of doc epoch) ms }
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

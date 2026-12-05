@@ -322,8 +322,16 @@ def checkCostsFollowDoc (check : Check) : IO Unit := do
     l := l'
   delay.set fun _ => 0
   let (aEarly, _) ← ask l 20000
-  -- the followed document becomes `b` (same epoch here, so only the periodic rounds are asked)
-  let (bAsked, lb) ← ask { l with path := "/w/b.lean" } 20000
+  -- a new epoch of the same document (an edit that removed a large import restarts its engine):
+  -- the four slow rounds count for nothing, so the part is asked 2 s after the last round
+  br.sh.opEpoch.modify (· + 1)
+  let epoch ← br.sh.opEpoch.get
+  let (newEpoch, _) ← ask { l with inputsEpoch? := some epoch } 20000
+  check "engine inputs: a new op epoch of the same followed document starts a fresh window: the \
+      part is asked 2 s after its last round, not after the interval its slow rounds gave"
+    newEpoch s!"{newEpoch}"
+  -- the followed document becomes `b` (its epoch confirmed, so only the periodic rounds are asked)
+  let (bAsked, lb) ← ask { l with path := "/w/b.lean", inputsEpoch? := some epoch } 20000
   let (bNext, lb2) ← ask lb 22000
   -- back to `a`: its own rounds are gone with the switch, so it is not stretched either
   let (aBack, _) ← ask { lb2 with path := "/w/a.lean" } 24000

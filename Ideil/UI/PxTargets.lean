@@ -240,10 +240,11 @@ def tabCheckTip (s : State) (i : Nat) : Option String := do
   return "\n".intercalate (c :: items ++ ws)
 
 /-- The hover of the engine item of the status bar: why the engine checks the active document
-again, while it does (`State.recheckWhy`), then the kept workers (`EngineWorkers.hoverText`). It is
-`none` when there is neither. -/
+again, while its run is busy (`State.recheckWhy`, `State.engineRun`), then the kept workers
+(`EngineWorkers.hoverText`). It is `none` when there is neither. -/
 def engineTip (s : State) : Option String :=
-  let why := if s.recheckWhy.isEmpty then [] else [State.checkingAgainText s.recheckWhy none]
+  let why := if s.recheckWhy.isEmpty || !(s.engineRun matches .busy) then []
+    else [State.checkingAgainText s.recheckWhy none]
   match why ++ (EngineWorkers.hoverText s).toList with
   | [] => none
   | ls => some ("\n".intercalate ls)

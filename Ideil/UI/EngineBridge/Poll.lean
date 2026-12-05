@@ -125,7 +125,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
                    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]
   if loc.noEngineShown then return nav
-  br.loc.set { loc with noEngineShown := true }
+  br.loc.set { loc with noEngineShown := true, recheckWhy := "", recheckWhySent := some "" }
   -- an untitled tab gets its engine once saved
   let why := if loc.restricted then "restricted"
     else if loc.noToolchain.isSome then "no toolchain"
@@ -141,6 +141,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              engineRefusals := some #[],
              checkLabel := some "check: -", diagnostics := some #[],
              engineRun := some (if loc.restricted then .restricted else .none),
+             recheckWhy := some "",
              checkRun := some .none,
              goalsText := some #[note],
              goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
@@ -513,15 +514,15 @@ number from the creation of the engine. The keys whose number is different now a
 `Shared.settingsChanged`, with the number compared.
 
 `cost?` is where the time the engine in front took to answer goes (`Shared.ownCosts` or
-`Shared.pkgCosts`, through `PartCosts.push`), with the followed document it is measured for, for a
-periodic round of one part; `none` for every other round. The reading of the settings is not part
+`Shared.pkgCosts`, through `PartCosts.push`), with the followed document and op epoch it is measured
+for, for a periodic round of one part; `none` for every other round. The reading of the settings is not part
 of it. An engine in front that answers after the round stopped waiting (`Config.inputsAnswerMs`)
 adds its whole time when its answer comes: its question ran to the end, and the next round is
 asked once it has returned, so the interval stretches by what the round really took. An engine
 that threw, or never returns, adds nothing. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true)
-    (cost? : Option (IO.Ref PartCosts × String) := none) : IO Unit := do
+    (cost? : Option (IO.Ref PartCosts × String × Nat) := none) : IO Unit := do
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -551,11 +552,11 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       let over ← IO.mkRef false
       let taken ← IO.mkRef false
       let takeCost : IO Unit := do
-        if let some (cost, doc) := cost? then
+        if let some (cost, doc, epoch) := cost? then
           if let some ms ← measured.get then
             if !(← taken.modifyGet fun t => (t, true)) then
               let floor ← costFloor doc
-              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc (max ms floor))
+              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc (max ms floor) epoch)
       let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
@@ -770,11 +771,11 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   -- (each part from the shortest of its last rounds, so one slow round stretches nothing)
   let iv (costs : Array Nat) : Nat := inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare
     cfg.inputsCeilingMs (leastCost cfg.inputsCostWindow costs)
-  -- (only the rounds measured for the document followed now count)
+  -- (only the rounds measured for the document followed now, in this op epoch, count)
   let doc := loc.path.toString
-  let ownIv := iv ((← br.sh.ownCosts.get).of doc)
+  let ownIv := iv ((← br.sh.ownCosts.get).of doc epoch)
   let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0)
-    (iv ((← br.sh.pkgCosts.get).of doc))
+    (iv ((← br.sh.pkgCosts.get).of doc epoch))
   -- (the settings are compared every `inputsPollMs`, whatever the intervals of the inputs)
   let settingsDue := now ≥ loc.lastSettingsMs + cfg.inputsPollMs
   -- every input at once: the first question of an epoch, after a build, or asked for
@@ -831,7 +832,8 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
        guard? := some m.state.guard } : InputsAsk)
   -- only a periodic round of one part is measured, for the interval of that part
   let cost? := if whole then none
-    else if scope == .own then some (br.sh.ownCosts, doc) else some (br.sh.pkgCosts, doc)
+    else if scope == .own then some (br.sh.ownCosts, doc, epoch)
+    else some (br.sh.pkgCosts, doc, epoch)
   startInputs br asks sweep tokens counts cost?
   return loc
 
@@ -1213,7 +1215,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         detach br
       -- (nothing its engine said stands from here on: no confirmation of this visit either)
       loc := { loc with restartAt := none, relookup := false, pending := false, noEngine := true,
-                        noEngineShown := false, restricted := true, said := {} }
+                        noEngineShown := false, restricted := true, said := {},
+                        recheckWhy := "" }
     else if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
       let edited := loc.pending
@@ -1521,9 +1524,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label, engineRun := some item }
-  -- why the engine checks the file again, while it does: until it states a finished check
-  -- again, stops or fails (the message line may say something else by then)
-  let recheckWhy := if finished || err.isSome || stopped then "" else loc.recheckWhy
+  -- why the engine checks the file again, while it does: only while the engine run is busy (not
+  -- once it states a finished check, stops, fails, has no engine, is taken back or waits for
+  -- Lake's answer; the message line may say something else meanwhile)
+  let recheckWhy := if item matches .busy then loc.recheckWhy else ""
   loc := { loc with recheckWhy }
   if loc.recheckWhySent != some recheckWhy then
     loc := { loc with recheckWhySent := some recheckWhy }
