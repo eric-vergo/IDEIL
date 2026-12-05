@@ -393,14 +393,23 @@ tag := "arch-testing-gates"
   has these parts:
 
   * The check runs in a sealed build ({file}`scripts/sealed-build.sh`). The script makes a new
-    private directory for each run. It copies only the tracked sources of the checked libraries into
-    it. It puts each dependency there at its pinned revision, from the git objects of the package.
-    The check never reads the build folders of the checkout.
+    private directory for each run. It writes only the tracked sources of the checked libraries into
+    it, each file from its git blob. It puts each dependency there at its pinned revision, from the
+    git objects of the package. The check never reads the build folders of the checkout.
+  * Before a program of the toolchain runs, the script compares each file of the toolchain with its
+    digest in {file}`scripts/toolchain-pins.txt`.
+  * The script gives its directory to the caller only in a result file that the caller made. It
+    removes a directory only directly under its root, with its marker, and it follows no link.
   * In the sealed directory, Lake builds the checker first. Lake then names the source file of each
     checked module. The checker scans those files before Lake builds anything of IDEiL. Lake then
     builds the theorems and the product programs, and the checker reads the built modules.
-  * The script writes a seal manifest with the SHA-256 of each built file. The bundle script copies
-    the product programs only from a sealed directory whose manifest says PASS.
+  * The script writes a seal manifest with the SHA-256 of each built file.
+  * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not read
+    in a sandbox first ({file}`scripts/phase-a.sb`). Then it runs the sealed build. Then trusted
+    scripts make the bundle. As its last step, the release script compares each program of the
+    bundle and of the disk image with its digest in the seal manifest.
+  * The gate and the release run the same proofs stage on the sealed directory. The proofs stage
+    compares the generated chapter with the committed one. It runs the self-test and con-leche.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and
