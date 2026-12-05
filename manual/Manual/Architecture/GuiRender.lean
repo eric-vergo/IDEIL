@@ -313,8 +313,9 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   that the store gets. They do not prove that the GUI gives the store the current view. They
   also do not prove that the view names only live textures. The GUI suites and the goldens test
   these properties. Each change of the caches is an operation, a value of
-  {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The fields of an operation are plain data: an operation cannot hold a state or a function. The
-  function {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
+  {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The fields of an
+  operation are plain data: an operation cannot hold a state or a function. The function
+  {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
   operation. One theorem for each of these functions says that each operation keeps the view or
   makes a larger generation (`IdeilProofs.Gui.Caches.run_view`,
   `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
