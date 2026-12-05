@@ -496,7 +496,16 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take lr
   check r "loop: title follows dirty" (log.contains "title untitled.lean • — IDEiL") s!"{log}"
   let log := log.filter (!·.startsWith "title ")
-  check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
+  -- After the frame the loop gives the input method the place of its candidate window and the
+  -- text before the caret (`Composition.push?`, due after typed text). This stub has no pixel
+  -- chrome, so there is no place: the call gives the last place (0 0 1 1) and the empty text.
+  -- It is one call after the frame's end, not a second frame.
+  let ends := log.filter (· == "end")
+  let after := log.extract ((log.findIdx? (· == "end")).getD log.size + 1) log.size
+  check r "loop: one frame presented"
+    (log[0]? == some "begin" && (log.filter (· == "begin")).size == 1 && ends.size == 1 &&
+      after.size == 1 && after.all fun l => l.startsWith "ime-rect 0 0 1 1 " && l.endsWith " ")
+    s!"{log.filter (!·.startsWith "run ")}"
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return
   check r "gui loop: a resize changes the size and repaints"
