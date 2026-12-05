@@ -2,7 +2,7 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The host view of each tab's WKWebView (c/ideil_gui_webview.m): it keeps the keys, clicks and scrolls the
  * page leaves from the editor's view (its next responder: letters would type into the editor), reports a click in
- * the page ("focus id"), and with the page holding the keys sends Cmd-C/V/X/A/Z/Shift-Z to the page (Cmd-F:
+ * the page ("focus id", one time for each press that AppKit dispatches there), and with the page holding the keys sends Cmd-C/V/X/A/Z/Shift-Z to the page (Cmd-F:
  * the find bar), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for IDEiL ("key id
  * <packed>": WebKit would keep them, the editor's view never sees them). Main thread. Objective-C (ARC): NSView
  * subclassing and the responder chain are AppKit API. */
@@ -24,8 +24,16 @@ static uint32_t packed(NSEvent *e) {
   return k | (mod ? 1u << 24 : 0) | (m & NSEventModifierFlagShift ? 1u << 25 : 0) |
     (m & NSEventModifierFlagOption ? 1u << 26 : 0) | (m & NSEventModifierFlagCommand ? 1u << 27 : 0);
 }
-@interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @end
+@interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @property (weak) NSEvent *seen; @end
 @implementation IdeilWebHost
+/* YES once for the left press e when it is at point p (the superview's coordinates) in this view's window: AppKit
+ * also calls hitTest: outside a click (cursor updates, layout, accessibility) while an old press is current. */
+- (BOOL)press:(NSEvent *)e at:(NSPoint)p {
+  if (e.type != NSEventTypeLeftMouseDown || e.window != self.window || e == self.seen) return NO;
+  NSPoint q = [self.superview convertPoint:e.locationInWindow fromView:nil];
+  if (fabs(q.x - p.x) > 0.5 || fabs(q.y - p.y) > 0.5) return NO;
+  self.seen = e; return YES;
+}
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
   if (k && ideil_gui_editor_view(self.window.contentView)) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
 - (void)keyDown:(NSEvent *)e { [self forward:e]; }  /* WebKit passes on what the page did not take */
@@ -53,7 +61,7 @@ static uint32_t packed(NSEvent *e) {
    * to mouseDown {} above; the event says which view took it ("focus <id> host|page") */
   BOOL host = h == self && self.subviews.count > 0;
   if (host) { NSView *w = self.subviews.firstObject; w.frame = self.bounds; h = [w hitTest:q] ?: w; }
-  if (h && NSApp.currentEvent.type == NSEventTypeLeftMouseDown) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
+  if (h && [self press:NSApp.currentEvent at:p]) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
   return h;
 }
 @end

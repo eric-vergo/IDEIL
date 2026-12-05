@@ -1991,11 +1991,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_webtest.m` (code)
 
-  A test hook: the page queries of the scripted GUI.
+  A test hook: the page queries of the scripted GUI, and an old press that the host view of a page
+  gets hit tests for outside a click.
 
   Why not Lean: Objective-C (ARC): WKWebView and NSWindow are WebKit / AppKit API.
 
-  License: Apache-2.0. The file defines `answer`, `buttonIn`, `winInfo`, `ideil_gui_webview_query`.
+  License: Apache-2.0. The file defines `answer`, `buttonIn`, `winInfo`, `oldPress`,
+  `ideil_gui_webview_query`.
 
 : `c/ideil_gui_webview.m` (code)
 
@@ -2023,8 +2025,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_webview3.m` (code)
 
   The host view of the WKWebView of each tab. It keeps what the page does not use (keys, clicks,
-  scrolls) away from the view of the editor. It reports clicks in the page. It sends Cmd keys to
-  the page, the menu bar or IDEiL.
+  scrolls) away from the view of the editor. It reports a click in the page one time for each press
+  that AppKit dispatches there, not for its hit tests outside a click. It sends Cmd keys to the
+  page, the menu bar or IDEiL.
 
   Why not Lean: Objective-C (ARC): NSView subclasses and the responder chain are AppKit API.
 

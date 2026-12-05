@@ -637,7 +637,11 @@ web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, cli
                                     detached window's strip buttons / close button); click and
                                     clicktext send IDEiL a press in the page first (the user's
                                     hand: a `lean:` link or a link to another site acts only after
-                                    one, Ideil.UI.WebGate), eval sends none (a page script)
+                                    one, Ideil.UI.WebGate), eval sends none (a page script);
+                                    hit out|in: an old press made current without its dispatch,
+                                    then hitTest: calls on the page's host view, as AppKit makes
+                                    them outside a click (a `focus` line comes only for a press at
+                                    the point of the call, one time)
 web <id> flood <n> <link>           test build only: queue in one native call `n` lines a page can
                                     cause in bulk, then a press in the page and a jump to <link>
                                     (`ideil_gui_webview_flood`, `Driver.flood`): the web gate's
@@ -653,7 +657,7 @@ the formulas laid out and rejected, and the ones drawn in the frame), `masks` (`
 refused R within caps`: the formula mask store), `store` (`ops N pool B dropped D cut C`: the frame's
 pixel-chrome store, ops dropped for want of room, formulas left out), `themeslot` (the theme designer's
 selection, as its probe line names it), `target <name>`, `filecount <path|$VAR> <text>`, `log <text>` (a
-web event line seen), `webholes <id>` (the holes web view `id`'s mask was last given), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
+web event line seen), `logcount <text>` (how many of them), `webholes <id>` (the holes web view `id`'s mask was last given), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
 `attr <name> <css>`, `js <expr>`. `expect` reads the frame after the steps before it (it waits for a
 frame without injected events), so most `wait` guesses can go: write `menu Blueprint Open` then `expect
 20000 page 1 title = …`.

@@ -9,6 +9,9 @@
  *   @find           the in-page find bar (c/ideil_gui_webfind.m) as Cmd-F on the focused page opens it
  *   @button:<title> performClick on the detached window's strip button titled so (◀ ▶ ⟳ Lean Dock)
  *   @close          the detached window's close button (performClose:)
+ *   @hit:out|in     an old left press made AppKit's current event (posted and taken, not dispatched): outside
+ *                   the page's host view (out) or at its middle (in); then hitTest: on the host at its middle,
+ *                   two calls (out) or three (in), as AppKit calls it outside a click; "old press out|in"
  * Tabs and newlines in an answer become spaces; answers are cut at 2000 characters. No view: "(no view)".
  * Main thread. Objective-C (ARC): WKWebView and NSWindow are WebKit / AppKit API. */
 #ifdef __APPLE__
@@ -37,6 +40,18 @@ static NSString *winInfo(WKWebView *v) {
   return [NSString stringWithFormat:@"win=%@ visible=%d hidden=%d key=%d title=%@", kind, w.isVisible ? 1 : 0,
     hidden ? 1 : 0, w.isKeyWindow ? 1 : 0, w.title ?: @""];
 }
+/* @hit (above) on a tab's host view h: the press, then the calls; its answer. */
+static NSString *oldPress(NSView *h, BOOL in) {
+  if (!h.window) return @"(no host)";
+  NSRect f = h.frame; NSPoint m = NSMakePoint(NSMidX(f), NSMidY(f));
+  NSPoint p = in ? m : NSMakePoint(NSMinX(f) > 2 ? NSMinX(f) - 2 : NSMaxX(f) + 2, NSMidY(f));
+  [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:[h.superview convertPoint:p
+    toView:nil] modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:h.window.windowNumber
+    context:nil eventNumber:0 clickCount:1 pressure:1] atStart:YES];
+  [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDown untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES];
+  for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:m];
+  return in ? @"old press in" : @"old press out";
+}
 /* Run query `js` (an expression or a native verb, above) in tab i on the main thread; answered later. */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js, lean_obj_arg wo) {
   NSString *t = @(lean_string_cstr(tag)), *q = @(lean_string_cstr(js));
@@ -50,6 +65,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag,
       else answer(i, t, @"(not detached)");
       return;
     }
+    if ([q hasPrefix:@"@hit:"]) { answer(i, t, oldPress(ideil_webview_host(i), [q hasSuffix:@"in"])); return; }
     if ([q hasPrefix:@"@button:"]) {
       NSButton *b = v.window ? buttonIn(v.window.contentView, [q substringFromIndex:8]) : nil;
       if (b) { [b performClick:nil]; answer(i, t, @"pressed"); } else answer(i, t, @"(no button)");

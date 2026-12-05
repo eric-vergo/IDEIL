@@ -113,6 +113,7 @@ and the named targets.
   missing). A path that starts with `$NAME` takes that variable from the environment, with the
   rest added: `$IDEIL_TRUST.restricted`.
 * `log <text>`: `true` after a web event line that contains `text` was seen.
+* `logcount <text>`: how many of the web event lines seen (the last 400) contain `text`.
 * `webholes <id>`: how many holes the mask of web view `id` last got (`0`: none). A scripted shot
   shows the window through each.
 
@@ -427,6 +428,10 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "log" :: words =>
     let t := " ".intercalate words
     return b2s ((← webLines.get).any (·.contains t))
+  | "logcount" :: words =>
+    -- how many of the web event lines seen contain the text
+    let t := " ".intercalate words
+    return toString ((← webLines.get).filter (·.contains t)).size
   | ["store"] =>
     -- the op store after the last frame that sent the chrome, and the formulas the frame left out
     let (n, b, d) ← IdeilGui.storeLast.get
