@@ -369,13 +369,14 @@ the mark from before.
   packages under `.lake/packages`, for example Mathlib. IDEiL measures how long one examination of
   this part takes. It then waits 100 times that time before the next one, but at least two
   seconds. Thus the examination of each part uses at most 1 % of one processor core. For a file
-  that imports all of Mathlib (about 45,600 files), one examination of the packages takes about
-  150 ms. IDEiL then finds a changed package in about 15 seconds and one examination. On a busy
-  machine, an examination takes longer, and the wait grows with it. IDEiL examines both parts at
-  once when its window comes back to the front and when you save a file. It also does this when a
-  build that IDEiL ran ends, and when `lake-manifest.json` or a lakefile changes. Thus, when you build in a terminal and
-  then go back to IDEiL, IDEiL examines all imports at once. This is also true if Lean checked the file while the build still wrote its
-  imports, and the check was not able to load them. IDEiL watches what the check looked for. When
+  that imports all of Mathlib (about 45,600 files), one examination of the packages took 146 to
+  186 ms on a machine with 24 cores at a load average of 6 to 12. IDEiL then found a changed
+  package in 15 to 19 seconds and one examination. On a busier machine, an examination takes
+  longer, and the wait grows with it. IDEiL examines both parts at once when its window comes back
+  to the front and when you save a file. It also does this when a build that IDEiL ran ends, and
+  when `lake-manifest.json` or a lakefile changes. Thus, when you build in a terminal and then go
+  back to IDEiL, IDEiL examines all imports at once. This is also true if Lean checked the file
+  while the build still wrote its imports, and the check was not able to load them. IDEiL watches what the check looked for. When
   the build writes it, IDEiL checks the file again automatically, with no Restart Engine. An
   imported source that you edit but do not build changes no mark. Lean itself still uses the built
   file. IDEiL watches each part of a built module that Lean reads, also the private part of a
