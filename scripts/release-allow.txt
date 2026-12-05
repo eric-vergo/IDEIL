@@ -240,3 +240,5 @@ tag docs/measurements/metal-colour.md ^b24b43$
 tag docs/measurements/metal-parity.md ^M[123469]$
 # The parity metrics of docs/measurements/vscode-parity.md, measured on the app drawn with Metal, and those not measured.
 tag docs/measurements/port-parity.md ^M\d{1,2}$
+# The planted tree of feature-coverage.py's run-by-a-runner self-test (made in a scratch folder).
+dangling scripts/feature-coverage.py ^(scripts/inner\.sh|tests/gui/(reached|orphan|from_pty)\.sh|tests/gui/flow_(reached|orphan)\.txt|tests/pty/test_a\.py|docs/hand-tests/(display|none)\.md)$

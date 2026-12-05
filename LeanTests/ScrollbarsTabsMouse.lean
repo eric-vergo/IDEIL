@@ -61,7 +61,7 @@ private def dialogButtonCell (s : State) (i : Nat) : Nat × Nat :=
 def scrollText : String :=
     "\n".intercalate ((List.range 200).map fun i => s!"def x{i + 1} : Nat := {i + 1}") ++ "\n"
 
-/-- The tree root's listing in the GUI script's work directory (gui-drive keeps its log beside it). -/
+/-- The tree root's listing in the GUI script's work directory (gui-drive keeps its log outside). -/
 def workEntries : Array (String × Bool) :=
   #[("ok.lean", false), ("scroll.lean", false), ("type_error.lean", false),
     ("very_long_tab_name_number_1.lean", false), ("very_long_tab_name_number_2.lean", false),

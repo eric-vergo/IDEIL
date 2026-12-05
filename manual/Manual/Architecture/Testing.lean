@@ -659,9 +659,10 @@ tag := "arch-testing-gates"
 
   A check that the run cannot make (a missing fixture, a tool that is not there) is a `SKIPPED` row
   with its reason. It is never a silent pass, and the last line counts it as not passed:
-  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. A check that failed and then
-  passed alone is a `RETRIED` row when it is in {file}`scripts/timing-bound.txt`, and a `FLAKY` row
-  otherwise. A `FLAKY` row is not a pass. The last line is `ACCEPT PASS` only when each check passed.
+  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. A check that failed and
+  then passed alone is a `RETRIED` row when it is in {file}`scripts/timing-bound.txt`, and a
+  `FLAKY` row otherwise. A `FLAKY` row is not a pass. The last line is `ACCEPT PASS` only when each
+  check passed.
 
   `bash scripts/accept.sh --selftest` checks those rows and the last line on made-up rows. It also
   checks the hand-over between the bundle checks, and runs no check (the `accept-selftest` stage of
@@ -687,10 +688,10 @@ tag := "arch-testing-gate-run"
 * Each stage has a limit of at least one and a half times the longest run seen next to other gates.
 * A failed test binary runs one more time alone, again through `par.py`
   ({file}`scripts/retry_rule.py`). If that run passes, and each check that failed the first time is
-  in {file}`scripts/timing-bound.txt`, the stage is `RETRIED`. This is a pass, and the summary counts
-  it. Each line of the list names a check that measures a duration, a rate or a CPU budget, and gives
-  the reason. If another check failed the first time, the stage is `FLAKY`. This is a failure, and
-  the log of the first run stays as `<stage>.first.log`. All runners use the same rule.
+  in {file}`scripts/timing-bound.txt`, the stage is `RETRIED`. This is a pass, and the summary
+  counts it. Each line of the list names a check that measures a duration, a rate or a CPU budget,
+  and gives the reason. If another check failed the first time, the stage is `FLAKY`. This is a
+  failure, and the log of the first run stays as `<stage>.first.log`. All runners use the same rule.
 * It runs each job in its own process group, and ends the group when the job ends. Thus no child of
   a finished or timed-out stage continues to run. The stage `par-selftest`
   ({file}`tests/build/par_groups.sh`) checks this.

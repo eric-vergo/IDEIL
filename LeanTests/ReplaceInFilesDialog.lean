@@ -283,7 +283,8 @@ def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
     title
   -- the confirmation of a plan with the query's one hit and the replacement `r␇r`
   let hit : SearchHit := { path := root / "a.lean", pos := ⟨0, 14⟩, len := q.length, text := line }
-  let st := s.setSearch ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root })
+  let st := s.setSearch
+    ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root })
   let body := match st.replaceConfirmText with
     | .ok (b, _) => b
     | .error e => #[e]
