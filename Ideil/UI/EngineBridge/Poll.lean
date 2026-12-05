@@ -516,10 +516,10 @@ number from the creation of the engine. The keys whose number is different now a
 `cost?` is where the time the engine in front took to answer goes (`Shared.ownCosts` or
 `Shared.pkgCosts`, through `PartCosts.push`), with the followed document and op epoch it is measured
 for, for a periodic round of one part; `none` for every other round. The reading of the settings is
-not part of it. An engine in front that answers after the round stopped waiting (`Config.inputsAnswerMs`)
-adds its whole time when its answer comes: its question ran to the end, and the next round is
-asked once it has returned, so the interval stretches by what the round really took. An engine
-that threw, or never returns, adds nothing. -/
+not part of it. An engine in front that answers after the round stopped waiting
+(`Config.inputsAnswerMs`) adds its whole time when its answer comes: its question ran to the end,
+and the next round is asked once it has returned, so the interval stretches by what the round
+really took. An engine that threw, or never returns, adds nothing. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true)
     (cost? : Option (IO.Ref PartCosts × String × Nat) := none) : IO Unit := do
