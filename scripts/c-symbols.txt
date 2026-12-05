@@ -2204,11 +2204,11 @@ ideil_native_lean.o	D	_ideil_native_set_size
 ideil_native_lean.o	D	_ideil_native_set_title
 ideil_native_lean.o	D	_ideil_native_stamps
 ideil_native_lean.o	D	_ideil_native_window_state
-ideil_native_mark.o	U	_NSApp
 ideil_native_mark.o	U	_OBJC_CLASS_$_IdeilView
 ideil_native_mark.o	U	_OBJC_CLASS_$_NSArray
 ideil_native_mark.o	U	_OBJC_CLASS_$_NSAttributedString
 ideil_native_mark.o	U	_OBJC_CLASS_$_NSMutableData
+ideil_native_mark.o	U	_OBJC_CLASS_$_NSProcessInfo
 ideil_native_mark.o	U	___CFConstantStringClassReference
 ideil_native_mark.o	U	___stack_chk_fail
 ideil_native_mark.o	U	___stack_chk_guard
@@ -2229,7 +2229,6 @@ ideil_native_mark.o	U	_objc_msgSend$bytes
 ideil_native_mark.o	U	_objc_msgSend$characters
 ideil_native_mark.o	U	_objc_msgSend$contentView
 ideil_native_mark.o	U	_objc_msgSend$copy
-ideil_native_mark.o	U	_objc_msgSend$currentEvent
 ideil_native_mark.o	U	_objc_msgSend$dataUsingEncoding:
 ideil_native_mark.o	U	_objc_msgSend$dataWithLength:
 ideil_native_mark.o	U	_objc_msgSend$discardMarkedText
@@ -2239,7 +2238,9 @@ ideil_native_mark.o	U	_objc_msgSend$interpretKeyEvents:
 ideil_native_mark.o	U	_objc_msgSend$length
 ideil_native_mark.o	U	_objc_msgSend$modifierFlags
 ideil_native_mark.o	U	_objc_msgSend$mutableBytes
+ideil_native_mark.o	U	_objc_msgSend$processInfo
 ideil_native_mark.o	U	_objc_msgSend$string
+ideil_native_mark.o	U	_objc_msgSend$systemUptime
 ideil_native_mark.o	U	_objc_msgSend$timestamp
 ideil_native_mark.o	U	_objc_opt_class
 ideil_native_mark.o	U	_objc_opt_isKindOfClass
@@ -2269,7 +2270,6 @@ ideil_native_queue.o	D	_ideil_native_drain_mouse
 ideil_native_queue.o	D	_ideil_native_drain_stamps
 ideil_native_queue.o	D	_ideil_native_key
 ideil_native_queue.o	D	_ideil_native_keymods
-ideil_native_queue.o	D	_ideil_native_keyword
 ideil_native_queue.o	D	_ideil_native_motion
 ideil_native_queue.o	D	_ideil_native_moved
 ideil_native_queue.o	D	_ideil_native_note
@@ -2286,7 +2286,6 @@ ideil_native_text.o	U	_fprintf
 ideil_native_text.o	U	_free
 ideil_native_text.o	U	_getenv
 ideil_native_text.o	U	_ideil_native_keymods
-ideil_native_text.o	U	_ideil_native_keyword
 ideil_native_text.o	U	_ideil_native_note
 ideil_native_text.o	U	_ideil_native_pop
 ideil_native_text.o	U	_ideil_native_push
