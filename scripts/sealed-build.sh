@@ -11,6 +11,7 @@
 #   bash scripts/sealed-build.sh recheck SEALED NAME MODULE...
 #   bash scripts/sealed-build.sh packages MANIFEST PACKAGES-DIR FROM-DIR
 #   bash scripts/sealed-build.sh toolchain-pins --print | --check
+#   bash scripts/sealed-build.sh rules-selftest
 #
 # build: makes a new directory `<root>/seal.XXXXXX` holding only the files below. The root (default
 # `$(getconf DARWIN_USER_TEMP_DIR)ideil-sealed`, the account's own temporary folder) must be a
@@ -76,6 +77,7 @@
 # toolchain-pins --print: the lines of scripts/toolchain-pins.txt for the installed toolchain that
 # lean-toolchain names (for a deliberate update: docs/design/proofs-package.md, "Pins"); --check:
 # that toolchain against this checkout's scripts/toolchain-pins.txt.
+# rules-selftest: the rules above on scratch files, without a build (see rules_selftest).
 # Exit status: 0 PASS, 1 a fault or a failed step, 2 usage.
 # Shell, not Lean: it makes the directory and runs git, Lake and the checker before any IDEiL
 # program exists.
@@ -95,7 +97,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"; checkout="$(cd "$here/.
 source "$here/release-lib.sh"
 
 # usage: the header's usage lines on stderr, exit 2.
-usage() { sed -n '8,13p' "$0" >&2; exit 2; }
+usage() { sed -n '8,14p' "$0" >&2; exit 2; }
 # say <text...>: one line of progress.
 say() { echo "sealed-build: $*"; }
 # die <text...>: the failure line, the result file written (FAIL) when the build made a directory,
@@ -741,6 +743,56 @@ recheck_here() {
   return $rc
 }
 
+# rules_selftest: the rules of this script on scratch files, without a build: the toolchain's
+# pins (a changed, an extra and a missing file are each named), the response files (a quoted path
+# with a blank is one input; a relative path, an unknown option and an unknown linker argument are
+# faults), the sealed root (a symbolic link and a root writable by others are refused), the result
+# file (a symbolic link is refused), the shown logs (a line of built code that reads like this
+# script's is prefixed), and that no caller reads control data from the output.
+rules_selftest() {
+  local T bad=0 out
+  T="$(rl_private_dir "$(rl_user_tmp)" ideil-sealed-rules)" || return 1
+  mkdir -p "$T/tc/bin" "$T/tc/lib" && echo a >"$T/tc/bin/lean" && echo b >"$T/tc/lib/x.olean"
+  { echo "toolchain t:v1"; toolchain_files "$T/tc"; } >"$T/pins"
+  toolchain_check "$T/tc" "$T/pins" t:v1 >/dev/null || { echo "rules selftest: the pinned toolchain failed"; bad=1; }
+  echo c >>"$T/tc/lib/x.olean"
+  out="$(toolchain_check "$T/tc" "$T/pins" t:v1)" && bad=1
+  case "$out" in *"lib/x.olean: not the pinned digest"*) ;; *) echo "rules selftest: a changed toolchain file was not named"; bad=1 ;; esac
+  echo b >"$T/tc/lib/x.olean"; echo d >"$T/tc/lib/y.olean"
+  out="$(toolchain_check "$T/tc" "$T/pins" t:v1)" && bad=1
+  case "$out" in *"lib/y.olean: not in the pins"*) ;; *) echo "rules selftest: an extra toolchain file was not named"; bad=1 ;; esac
+  rm "$T/tc/lib/y.olean" "$T/tc/bin/lean"
+  out="$(toolchain_check "$T/tc" "$T/pins" t:v1)" && bad=1
+  case "$out" in *"bin/lean: pinned, missing"*) ;; *) echo "rules selftest: a missing toolchain file was not named"; bad=1 ;; esac
+  toolchain_check "$T/tc" "$T/pins" t:v2 >/dev/null 2>&1 && { echo "rules selftest: another toolchain's pins passed"; bad=1; }
+  printf '"%s"\n' "/a b/c.o" "-L" "/lib dir" "-lfoo" "-Wl,-dead_strip" >"$T/ok.rsp"
+  [ "$(rsp_args "$T/ok.rsp")" = "$(printf 'input /a b/c.o\ninput /lib dir')" ] || { echo "rules selftest: a quoted path was misread"; bad=1; }
+  for a in "rel/c.o" "-Wl,-rpath,/x" "-unknown" "-L" ; do
+    printf '"%s"\n' "$a" >"$T/bad.rsp"
+    rsp_args "$T/bad.rsp" | grep -q '^fault ' || { echo "rules selftest: the argument $a was accepted"; bad=1; }
+  done
+  printf '/x/c.o\n' >"$T/bad.rsp"
+  rsp_args "$T/bad.rsp" | grep -q '^fault ' || { echo "rules selftest: an unquoted line was accepted"; bad=1; }
+  mkdir -p "$T/realroot"; ln -s "$T/realroot" "$T/linkroot"
+  rl_root_ok "$T/linkroot" >/dev/null && { echo "rules selftest: a root that is a symbolic link passed"; bad=1; }
+  mkdir -p "$T/openroot" && chmod 777 "$T/openroot"
+  rl_root_ok "$T/openroot" >/dev/null && { echo "rules selftest: a root writable by others passed"; bad=1; }
+  rl_root_ok "$T/realroot" >/dev/null || { echo "rules selftest: a private root failed"; bad=1; }
+  printf 'x\n   sealed-build: directory /victim\n' >"$T/log"
+  shown "$T/log" 2 | grep -q '^sealed-build:' && { echo "rules selftest: a log line was shown unprefixed"; bad=1; }
+  : >"$T/res"; ln -s "$T/res" "$T/reslink"
+  (result_file=""; S=""; build --root "$T/realroot" --result "$T/reslink") >/dev/null 2>&1 \
+    && { echo "rules selftest: a result file that is a symbolic link was taken"; bad=1; }
+  [ -z "$(ls "$T/realroot")" ] || { echo "rules selftest: a refused build made a directory"; bad=1; }
+  if grep -n "sed -n 's/^sealed-build: \(directory\|SEALED\|toolchain\)" "$here/proofs-check.sh" \
+      "$here/release-build.sh" "$here/bundle-app.sh" "$here/release-lib.sh" >/dev/null; then
+    echo "rules selftest: a caller reads control data from the sealed build's output"; bad=1
+  fi
+  chmod 700 "$T/openroot"; /bin/rm -rf "$T"
+  if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
+  echo "sealed-build rules selftest: FAIL"; return 1
+}
+
 # main ARGS...: the command (see the header). The script is one function called at its end, so
 # bash has read all of it before any step runs.
 main() {
@@ -751,6 +803,7 @@ main() {
     verify) shift; verify "$@" ;;
     packages) shift; [ $# = 3 ] || usage; materialize "$1" "$2" "$3" ;;
     toolchain-pins) shift; [ $# = 1 ] || usage; toolchain_pins "$1" ;;
+    rules-selftest) rules_selftest ;;
     *) usage ;;
   esac
 }

@@ -438,23 +438,54 @@ their end, so bash has read all of each before any step runs.
 output both the check and the release read, so that the verified build and the shipped build are the
 same bytes.
 
-- **The directory.** `mktemp -d <root>/seal.XXXXXX` (default root `/tmp/ideil-sealed`; a root inside the
-  checkout is refused): a new directory each run, never one that exists already, outside every tree
-  that other code builds in. It holds `src/` (the workspace), `plants/` (the tracked plants, built only
-  in a copy), `home/` and `tmp/` (the HOME and TMPDIR of every program run there), `bin/` (the checker's
-  copy), `scan/`, `out/`, `logs/` and `SEAL`.
+- **The directory.** `mktemp -d <root>/seal.XXXXXX` (mode 0700): a new directory each run, never one
+  that exists already, outside every tree that other code builds in. The root defaults to
+  `$(getconf DARWIN_USER_TEMP_DIR)ideil-sealed`, the account's own temporary folder (not the shared
+  `/tmp`); it must be a folder owned by the account, not a symbolic link and not writable by its group
+  or by others, and it may not lie inside the checkout. The directory holds `src/` (the workspace),
+  `plants/` (the tracked plants, built only in a copy), `home/` and `tmp/` (the HOME and TMPDIR of every
+  program run there), `bin/` (the checker's copy), `scan/`, `out/`, `logs/`, `SEAL` and the marker
+  `.sealed-build` (its name, the process that made it and that process's start time).
+- **The result and the removal.** The caller makes an empty result file in a private folder of its own
+  (`rl_result_new` of `scripts/release-lib.sh`, outside the root and the checkout) and names it with
+  `--result`; the sealed build writes it once, when the build has ended: the directory, `result PASS` or
+  `FAIL`, the seal's digest, the commit, the export and the toolchain. No caller reads control data from
+  the output, and every line of a log that the script shows is prefixed with `   | `, so a line that
+  built code prints (a `#guard dbgTrace` is allowed code) cannot pass for one of the script's own. A
+  directory is removed only by `rl_bounded_remove`: it must lie directly under the root the script made
+  or was given, be named `seal.XXXXXX`, `plants.XXXXXX` or `recheck.XXXXXX`, hold the marker written for
+  that name, and neither it nor the marker may be a symbolic link; `find -P` and `rm -rf` follow no link.
+  A folder of the root that a killed run left (no `SEAL`, its maker gone) is removed at the start of the
+  next run by the same rule. The other removals of a computed path in the scripts the release runs: the
+  release's own work folder (`release-build.sh` `finish`: directly under the account's temporary
+  folder, its `ideil-release.XXXXXX` name and marker, no link followed), a result file's private folder
+  (`rl_result_drop`: only the `ideil-seal-result.XXXXXX/result` shape), the disk image's scratch
+  (`dmg-build.sh` `cleanup`: the folder its own `mktemp -d` made under `/tmp`, after the detach), the
+  self-test's scratch folders (each a `mktemp -d` of the same process) and the bundle's copies inside
+  the output folder (`rm -rf "$app"`, a fixed name under the output folder).
 - **What goes in.** `src/` gets the tracked files of the root's lakefile, manifest, toolchain and
   licence, the root modules, `Ideil/`, `IdeilGui/`, `c/`, `generator/lake-manifest.json` (which
-  `Ideil/Project/Scaffold.lean` embeds), `proofs/`, `scripts/c-symbols.txt` and
-  `scripts/dependency-pins.txt`: with `--commit`, `git archive` of that commit; without it, the files
-  `git ls-files` lists, as they are on disk, so a gate before a commit checks the edits it will commit.
+  `Ideil/Project/Scaffold.lean` embeds), `proofs/`, `scripts/c-symbols.txt`,
+  `scripts/dependency-pins.txt` and `scripts/toolchain-pins.txt`, written by `scripts/tree-export.py`.
+  With `--commit`, each file comes from its blob (`git ls-tree -r -z` and `git cat-file --batch`): no
+  attribute, filter (`clean`, `smudge`, `process`), end-of-line conversion, `export-ignore`,
+  `export-subst` or `ident` applies, because nothing but the object's bytes is read, so the checkout's
+  configuration and `info/attributes` change nothing. Without it, the files the index lists, read from
+  the disk as they are, so a gate before a commit checks the edits it will commit; each file's blob id is
+  computed from its bytes and compared with the index's and with `HEAD`'s, so an `assume-unchanged` or
+  `skip-worktree` bit hides nothing, and the export is labelled `committed`, `staged-modified` or
+  `worktree-modified`. In both modes an attribute that would make a checkout differ from the blobs
+  (`export-ignore`, `export-subst`, `filter`, `eol`, `text`, `working-tree-encoding`, `ident`) on an
+  exported path is a fault: the `.gitattributes` files are copied into a new, empty repository and
+  `git check-attr` there decides (no global, system or `info/attributes` file). The published tree
+  (`scripts/release-tree.sh`) is written the same way, so the release commit holds the blobs.
   An untracked `.lean` file (ignored ones included) at the checkout's top level, or under a walked
   top-level name at the top level or in `proofs/`, is then a fault: it is not copied, and it is a file
   a search path over the checkout could read (the bundle's own copy of the sources under `dist/` is no
   such place). So is a tracked `.lean` file under
   a walked top-level name (in any letter case) that the sealed build does not copy, such as a
-  root-level `IdeilProofs/` beside `proofs/IdeilProofs/`. The seal records which (`exported
-  commit`, `exported worktree`, or `exported worktree-modified` when tracked files differ from HEAD).
+  root-level `IdeilProofs/` beside `proofs/IdeilProofs/`. The seal records the mode and the label
+  (`exported commit committed`, `exported worktree staged-modified`, ...).
   Each git package of the root's manifest goes to `src/.lake/packages/<p>` at its manifest revision from
   the git objects of the package folder in `--packages-from` (default the checkout): only the object
   files (packs and loose objects; never `objects/info`, so no alternates; a `.git` file or an alternates
@@ -463,6 +494,11 @@ same bytes.
   command runs in it. So a working-copy edit, an untracked file and a build product of a package folder
   cannot enter, and Lake finds each package at its revision without fetching (it needs a git repository
   at the revision). Every package checkout here held its pinned revision's objects locally.
+- **The toolchain.** Before any of its programs runs, every file of the toolchain's folder is compared
+  with `scripts/toolchain-pins.txt` (the exported copy): each listed file must have its SHA-256 and no
+  other file may be there (18 224 files, about 3 s with eight `shasum` processes); a difference names
+  the file. The seal records the pin file's digest. So a toolchain that repository code changed in an
+  earlier, unrelated run is found before the sealed build uses it.
 - **The clean environment.** The script itself starts again under `env -i` with the system's
   `/bin/bash` (the dynamic loader's variables do not reach a system program's start), keeping only
   `LEAN_NUM_THREADS`; the toolchain is `<home>/.elan/toolchains/<lean-toolchain>` with the account's home
@@ -478,15 +514,19 @@ same bytes.
   not reach it. Nothing else runs there: no test library, no `IdeilArt`, no manual or generator build,
   no default target (only named targets are built; the root lakefile and the packages have no
   `extraDepTargets`), no suite.
-- **The order** is the gate's step 1 above, then: the link inputs of each product executable (every
-  path its `.rsp` names: the objects, archives, `-L` and `-F` folders) must be under `src/`, the
-  toolchain or the SDK's folder; the verdict (`--out out/`) on the sealed `.olean` files; the **seal
+- **The order** is the gate's step 1 above, then: the link inputs of each product executable and of
+  the engine library (every path its `.rsp` names: the objects, archives, `-L` and `-F` folders, the
+  sysroot) must be under `src/`, the toolchain or the SDK's folder. The response file is parsed as Lake
+  writes it (one argument a line, in double quotes, `\` and `"` escaped), so a quoted path with a blank
+  is one path; a line of another form, a relative path, an option the check does not know and a `-Wl,`
+  argument outside its short list (`-dead_strip`, `-e,<symbol>`, `-install_name,@rpath/<name>`,
+  `-undefined,dynamic_lookup`, `-no_fixup_chains`, `-export_dynamic`) are faults; the verdict (`--out out/`) on the sealed `.olean` files; the **seal
   manifest** `SEAL`: the commit, the export's kind and the digest of the exported files, the toolchain
   and the SHA-256 of its `lean`, the C compiler's path and version, the SDK, the checker's SHA-256, the
   scan's and the verdict's lines, `result PASS` or `result FAIL`, and the SHA-256 of every `.olean`,
   `.ilean`, `.ir`, `.c`, `.o`, archive and library under the three build folders and of each product
-  executable and library; then `chmod -R a-w`. The last line names the directory and the seal's
-  SHA-256.
+  executable and library, each product file's normalised SHA-256 (`normal`: below), the pin file's
+  digest and the system tools' versions; then `chmod -R a-w`.
 - **Time.** The whole sealed build takes 227 s on this machine (M2 Ultra, `LEAN_NUM_THREADS=8`): the
   checker, Lake's answers and the scan about 25 s, the build of the theorems, the roots and the product
   from nothing 169 s, the verdict 17 s; the self-test in its copy 54 s and the second check 25 s more.
@@ -494,15 +534,76 @@ same bytes.
   169 s). A cache of sealed builds was not made: it would add the file system it lives in to the trust,
   and the time does not need it.
 - **What the release takes from it.** `scripts/sealed-build.sh verify SEALED --commit SHA --digest D
-  FILE…` passes only when `SEAL` has the digest `D` (given by the caller that ran the sealed build),
-  says PASS for that commit (and was exported from the commit's files, unless `--allow-modified`), and
-  each `FILE` and every file its link response file names under `src/` has its sealed digest.
-  `scripts/release-build.sh` runs a sealed build of the release commit (`--commit`), and
-  `scripts/bundle-app.sh --sealed DIR --seal-digest D` copies the product's five programs and libraries
-  from it only after `verify`, and checks each copy's digest again before it stamps it;
-  `bundle-app.sh` without `--sealed` runs a sealed build of the checkout's tracked files first. The
-  test flavour still builds from the checkout's `.lake`; it is never bundled into an image or
-  installed.
+  FILE…` passes only when `SEAL` has the digest `D` (the one the caller read from the result file and
+  kept in memory), says PASS for that commit (and was exported from the commit's files, label
+  `committed`, unless `--allow-modified`), and each `FILE` and every file its link response file names
+  under `src/` has its sealed digest. The release's phases are below.
+
+### The release in three phases
+
+`scripts/release-build.sh` cuts a release from one commit, and with `--bundle` it is the assembly of
+`scripts/bundle-app.sh` on the checkout's tracked files. Its order is enforced by the script; the
+adversary is hostile repository content (product, tests, manual, tools, dependency working copies,
+build-time code), and the building account, its home, its toolchain installation and the operating
+system are trusted, with the condition that no other process of that account writes the sealed
+directory, the toolchain or the release's output while a release runs.
+
+- **Phase A, untrusted, before any sealed build exists.** Every step that builds or runs repository code
+  the check does not scan: the release check (`scripts/release-check.sh`, `release_check.py`), the art
+  tool (`ideil-art`: the icon set, `logo.png`, `file-icons.bin`, the disk image's two pictures), the
+  manual (`scripts/docs-build.sh` and its fingerprint), the Reference (`scripts/books-build.sh`), the
+  generator (`scripts/generator-build.sh`: `libideil_vbp.dylib` and its fonts), and for the test flavour
+  the test programs. Each runs under `/usr/bin/sandbox-exec -f scripts/phase-a.sb` with a clean
+  environment, a scratch HOME and TMPDIR, and the phase's random token in its environment. The profile
+  allows reads and denies every write except in phase A's own tree (a release works in an APFS copy of
+  the release checkout; `--bundle` also in the checkout's `.lake`, `manual/.lake`, `manual/_out`,
+  `generator/.lake` and the books folder), the terminal devices and `/dev/null`; writes to the sealed
+  root, the toolchain, phase C's folder and the trusted scripts are denied again after those rules (the
+  later rule wins), and so are the network, Apple events and the LaunchServices services. On macOS 26.6
+  this holds for Lake, `lean`, `clang`, the linker and Python; `launchctl submit` from inside the
+  sandbox fails (outside it, the same call starts a job), and a write outside the allowed folders fails
+  with "Operation not permitted" (the step's log shows it; the kernel logs the denial). `iconutil`
+  cannot run inside it (it needs the LaunchServices database), so the icon set is joined in phase C,
+  where `iconutil` and `tiffutil` are system tools reading data. When the steps have ended, no process
+  may be left that carries the token in its environment (`ps -E`) or has its current folder or program
+  under phase A's trees (`lsof -d cwd,txt`); a daemon that drops both is still confined by the sandbox
+  to phase A's tree, whose files are checked against the manifest again at the end. Then the release
+  writes the phase-A manifest (each output file's SHA-256, and a Mach-O file's normalised one) into
+  phase C's private folder and keeps its digest. Phase A's output is data: its files are copied into the
+  bundle by name, never as the bundle's programs.
+- **Phase B, the sealed build.** The toolchain against its pins, then the sealed build of the commit
+  (above); its directory and digest come from the result file. Nothing else runs.
+- **Phase C, trusted scripts and system tools only.** No `lake` and no repository program runs but the
+  sealed product's own self-check. In order: the proofs stage on the sealed directory (`rl_proofs_stage`
+  of `scripts/release-lib.sh`, the function the gate runs too: the generated files of `out/` against the
+  committed ones, the self-test, con-leche's check), so a module the release never checked cannot be
+  listed in its manual; `verify`; a private copy of phase A's output, checked against the manifest; the
+  bundle assembled from the sealed programs by an explicit list (each copy's SHA-256 against `SEAL`) and
+  from that copy's data; the identity stamped (`scripts/identity.sh`); `scripts/product-check.sh static`
+  (the test objects' symbols from `scripts/c-symbols.txt`); the output manifest
+  (`scripts/build-manifest.py`, run as `/usr/bin/python3 -I -S`); the signature. Then `ideil
+  --verify-build` on a copy of the bundle in a scratch folder, in the same sandbox, so it cannot write
+  the artifacts. Then the **final verification**, the last step that touches the artifacts: `verify`
+  against the digest kept in memory; every Mach-O file of the bundle and the editor beside it against
+  `SEAL`'s normalised digest of its sealed file (the generator against the phase-A manifest's; any
+  other Mach-O file, such as a data file named like a program, is a fault); phase A's data against the
+  manifest (the files copied unchanged compared in the bundle too); the bundle against
+  `BUILD-OUTPUTS.json`; the disk image built (`scripts/dmg-build.sh --background` with the checked
+  picture), attached read-only and checked the same way; only then the image's SHA-256 is printed.
+  `--final-check` repeats this on a bundle or an image afterwards.
+- **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
+  its sealed file is linker-signed. `scripts/build-manifest.py normal` hashes the bytes before the code
+  signature with the fields that describe the signature zeroed (`LC_CODE_SIGNATURE`'s offset and size,
+  `__LINKEDIT`'s sizes) and the identity slot reset; the seal records that hash for each product file
+  and the release compares it. A re-signature alone keeps it; a changed byte of code changes it
+  (`release-build.sh --selftest` checks both on a compiled program). The alternative, signing inside the
+  sealed build, was rejected: the identity is stamped after the build, so the signature must come last.
+- **The test flavour** (`--bundle --flavour test`) takes its programs from the checkout's build folder,
+  built in phase A: it is not covered by the claim, writes no disk image and is never written into
+  `dist/` itself.
+- **Reproducibility.** Two releases of the same commit from clean scratch roots give the same commit and
+  the same sealed product files; the disk image is not byte-reproducible (`scripts/dmg-build.sh`: its
+  HFS+ dates).
 
 ### What the release bundles
 

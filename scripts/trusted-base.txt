@@ -1,12 +1,25 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The trusted base of the proofs check (docs/design/proofs-package.md, "The trusted base"): the
-# check's own sources and build, the sealed build that makes the checked and the shipped binaries
-# the same bytes, and the release scripts that bundle them, which the check cannot judge because
-# they are the check. A change of one is read in review as a change of the check; `bash
-# scripts/release-check.sh --tracked` prints the ones this branch changed, and the gate runs the
-# proofs when one changed. Outside the repository the trusted base is the Lean toolchain, con-leche,
-# the system's C compiler and SDK (xcrun's), git, and the file system outside the sealed step.
+# The trusted base of the proofs check and of the release (docs/design/proofs-package.md, "The
+# trusted base"): the check's own sources and build, the sealed build that makes the checked and
+# the shipped binaries the same bytes, and every script, profile and pin file that the release's
+# phases B and C run or read (the sealed build, the proofs stage, the assembly, the signature, the
+# final verification, the disk image), which the check cannot judge because they are the check. A
+# change of one is read in review as a change of the check; `bash scripts/release-check.sh
+# --tracked` prints the ones this branch changed. The release refuses to run when a script of this
+# list differs from the release commit's.
+# Outside the repository the trusted base is the building account, its home and the operating
+# system, with the condition that no other process of that account writes the sealed directory,
+# the toolchain or the release's output while a release runs; the Lean toolchain as pinned by
+# digest in scripts/toolchain-pins.txt (the first pin trusts the installation it was taken from),
+# con-leche, and the system tools named by absolute path: /usr/bin/cc and the SDK (xcrun's),
+# /usr/bin/git, /usr/bin/shasum, /usr/bin/python3, /usr/bin/sandbox-exec, /usr/bin/codesign,
+# /usr/bin/hdiutil, /usr/bin/iconutil, /usr/bin/tiffutil, /usr/bin/otool, /usr/bin/nm.
+# Not in it (untrusted, confined): the release's phase A, which builds or runs code the check
+# does not scan (IdeilArt/, manual/, generator/, scripts/release-check.sh, scripts/release_check.py,
+# scripts/docs-build.sh, scripts/books-build.sh, scripts/generator-build.sh and what they run). It
+# runs in the sandbox of scripts/phase-a.sb, before any sealed directory exists, and gives only
+# data files whose digests the release records and checks again at the end.
 # One path a line; a folder ends with `/`.
 proofs/ProofsCheck.lean
 proofs/ProofsCheck/
@@ -15,16 +28,24 @@ proofs/lake-manifest.json
 proofs/lean-toolchain
 scripts/proofs-check.sh
 scripts/sealed-build.sh
+scripts/release-lib.sh
+scripts/tree-export.py
 scripts/release-build.sh
 scripts/bundle-app.sh
 scripts/identity.sh
 scripts/build-manifest.py
+scripts/product-check.sh
 scripts/release-tree.sh
 scripts/dmg-build.sh
+scripts/dmg-layout.py
+scripts/dmg-layout-read.py
+scripts/phase-a.sb
 scripts/env.sh
 scripts/c-symbols.txt
 scripts/dependency-pins.txt
+scripts/toolchain-pins.txt
 scripts/trusted-base.txt
+.gitattributes
 lakefile.lean
 lake-manifest.json
 lean-toolchain

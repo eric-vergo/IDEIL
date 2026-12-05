@@ -10,6 +10,7 @@
 #        [--generator-sources LIST | --no-generator] [--phase-a-builds CHECKOUT] [--commit-only]
 #   bash scripts/release-build.sh --bundle [--flavour product|test] [--out DIR] [--dmg]
 #        [--no-docs] [--no-books] [--no-generator]
+#   bash scripts/release-build.sh --final-check APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]
 #   bash scripts/release-build.sh --selftest
 #
 #   <folder>   must not exist or must be empty; it becomes the release checkout
@@ -69,6 +70,9 @@
 # the trusted scripts this run uses must equal the commit's, the pinned package folders sources
 # only from their git objects. It never pushes, adds no remote, publishes nothing, installs nothing
 # and never opens the app.
+# --final-check: the final verification again, on a bundle or a disk image (attached read-only)
+# that a release made: SEALED's manifest has DIGEST and says PASS for COMMIT, every program is
+# the checked one, the copied data are as the phase-A MANIFEST (the release's logs keep it) lists.
 # --selftest: the checks of this script on scratch files (the normalised comparison across a
 # re-signature, the Mach-O inventory, the sandbox's denials, the phase-A exit check, the bounded
 # removal and the result file); no build.
@@ -92,7 +96,7 @@ source "$here/release-lib.sh"
 PY=(/usr/bin/python3 -I -S)
 
 # usage: print the header's usage lines on stderr and exit 2.
-usage() { sed -n '8,13p' "$0" >&2; exit 2; }
+usage() { sed -n '8,14p' "$0" >&2; exit 2; }
 # fail <message...>: print `release-build: FAIL (<message>)` and exit 1.
 fail() { echo "release-build: FAIL ($*)"; exit 1; }
 # step <text>: print the heading of a step.
@@ -255,6 +259,11 @@ selftest() {
     "echo x >'$T/a/out/ok'; (echo x >'$T/victim/x') 2>/dev/null; (echo x >'$T/sealroot/x') 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
   [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
   [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
+  # a step of phase A (pa_run) runs in that sandbox
+  R="$T"; A="$T/a"; C="$T/c"; work="$T/a"; pa_builds="$T/a"; sealroot="$T/sealroot"; tc="$T/tc"
+  token=probe; version=0; books_dir=""; gensrc=""; mkdir -p "$T/logs"
+  pa_run probe "(echo x >'$T/victim/y') 2>/dev/null; echo x >\"\$OUT/ok2\"" >/dev/null
+  [ -f "$T/a/out/ok2" ] && [ ! -e "$T/victim/y" ] || { echo "selftest: a step of phase A ran outside the sandbox"; bad=1; }
   # the exit check: a process left with the token, and one with its folder in the tree, are found
   token="selftest$$"
   (cd "$T/a" && exec /usr/bin/env IDEIL_PHASE_A="$token" /bin/sleep 30) & local pid=$!
@@ -272,11 +281,66 @@ selftest() {
   [ -d "$T/victim" ] && [ -d "$T/root/seal.aaaaaa" ] || { echo "selftest: the victim was removed"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.bbbbbb" >/dev/null && [ ! -e "$T/root/seal.bbbbbb" ] \
     || { echo "selftest: a sealed build's own folder was not removed"; bad=1; }
+  # the proofs stage compares the generated files before anything else: a stale one stops it
+  mkdir -p "$T/ck/manual/Manual" "$T/s/out" "$T/stub"
+  for f in "${rl_generated[@]}"; do echo committed >"$T/ck/$f"; echo verdict >"$T/s/out/${f##*/}"; done
+  printf 'echo STUB-RAN\n' >"$T/stub/sealed-build.sh"
+  out="$(rl_proofs_stage "$T/ck" "$T/s" "$T/stub" 2>&1)" && { echo "selftest: a stale generated file passed the proofs stage"; bad=1; }
+  case "$out" in *STUB-RAN*) echo "selftest: the proofs stage ran on past a stale generated file"; bad=1 ;; esac
+  # the product's self-check runs in the sandbox: it cannot write the bundle or the sealed root
+  mkdir -p "$T/v" "$T/dist/IDEiL.app"
+  rl_sandboxed "$here/phase-a.sb" "$T/v" "$T/v" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
+    "(echo x >'$T/dist/IDEiL.app/forged') 2>/dev/null; (echo x >'$T/sealroot/forged') 2>/dev/null; true"
+  [ ! -e "$T/dist/IDEiL.app/forged" ] && [ ! -e "$T/sealroot/forged" ] \
+    || { echo "selftest: the self-check's sandbox let it write the bundle or the sealed root"; bad=1; }
+  # every untrusted step goes through pa_run (the sandbox): its commands appear nowhere else
+  out="$("${PY[@]}" - "$0" <<'PY'
+import re, sys
+text = re.sub(r"^selftest\(\) \{.*?^\}\n", "", open(sys.argv[1]).read(), flags=re.M | re.S)
+calls = re.findall(r"^\s*pa_run [a-z-]+ '(.*?)'", text, re.M | re.S)
+rest = re.sub(r"^\s*pa_run [a-z-]+ '(.*?)'", "", text, flags=re.M | re.S)
+rest = "\n".join(l for l in rest.split("\n") if not l.lstrip().startswith("#"))
+for word in ("docs-build.sh", "books-build.sh", "generator-build.sh", "release-check.sh",
+             "bin/ideil-art", "bin/lake", "test-build"):
+    if not any(word in c for c in calls):
+        print(f"{word}: in no sandboxed step")
+    for line in rest.split("\n"):
+        if word in line and "out/" not in line and "$data" not in line and "selftest" not in line \
+                and "OUT/" not in line and "dmg/" not in line:
+            print(f"{word}: outside the sandboxed steps: {line.strip()}")
+PY
+)"
+  [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
   rm -rf "$T/victim" "$T/root" && /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "release-build selftest: PASS"; return 0; fi
   echo "release-build selftest: FAIL"; return 1
 }
 
+# recheck_release APP|IMAGE SEALED DIGEST COMMIT MANIFEST [EDITOR]: the `--final-check` command.
+recheck_release() {
+  local target="$1" ed="${6:-}" rc mnt T
+  sealed="$2"; C="$(cd "$(dirname "$5")" && pwd -P)"
+  [ "$(basename "$5")" = phase-a.manifest ] || { T="$(rl_private_dir "$(rl_user_tmp)" ideil-final)"; cp "$5" "$T/phase-a.manifest"; C="$T"; }
+  bash "$here/sealed-build.sh" verify "$sealed" --commit "$4" --digest "$3" "${bundle_programs[@]#*=}" \
+    .lake/build/bin/ideil-product | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "release-build: FAIL (the sealed build)"; return 1; }
+  case "$target" in
+    *.dmg)
+      mnt="$(rl_private_dir "$(rl_user_tmp)" ideil-final-mnt)"
+      /usr/bin/hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mnt" "$target" || return 1
+      final_check "$mnt/IDEiL.app"; rc=$?
+      /usr/bin/hdiutil detach -quiet "$mnt" || /usr/bin/hdiutil detach -quiet -force "$mnt"
+      /bin/rmdir "$mnt" ;;
+    *) final_check "$target" ${ed:+"$ed"}; rc=$? ;;
+  esac
+  [ -z "${T:-}" ] || /bin/rm -rf "$T"
+  [ $rc = 0 ] && echo "release-build: FINAL CHECK PASS ($target)" || echo "release-build: FAIL (the final check of $target)"
+  return $rc
+}
+
+# main ARGS...: the run (see the header). The script is one function called at its end, so bash has
+# read all of it before any step runs.
+main() {
 dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
 mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""
 while [ $# -gt 0 ]; do
@@ -298,6 +362,7 @@ while [ $# -gt 0 ]; do
     --out) out="${2:-}"; shift 2 ;;
     --dmg) dmg=1; shift ;;
     --selftest) selftest; exit $? ;;
+    --final-check) shift; [ $# -ge 5 ] || usage; recheck_release "$@"; exit $? ;;
     -*) usage ;;
     *) [ -z "$dest" ] || usage; dest="$1"; shift ;;
   esac
@@ -564,3 +629,7 @@ echo "release-build: binary   $app/Contents/MacOS/IDEiL: $(size_hash "$macos/IDE
 echo "release-build: times    phase A $(( t_b - t_a )) s, phase B $(( t_c - t_b )) s, phase C $(( $(date +%s) - t_c )) s, all $(( $(date +%s) - t_all )) s"
 echo "release-build: logs     $R/logs"
 echo "release-build: DONE (nothing pushed, published or installed; signed ${sign/#-/ad hoc})"
+}
+
+main "$@"
+exit
