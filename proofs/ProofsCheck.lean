@@ -481,7 +481,8 @@ whose real path is not its path (a symbolic link, listed as a file instead so th
 it). -/
 partial def leanFilesUnder (r : System.FilePath) (skip : Array System.FilePath) :
     IO (Array (System.FilePath × List String)) := do
-  let rec go (d : System.FilePath) (rel : List String) : IO (Array (System.FilePath × List String)) := do
+  let rec go (d : System.FilePath) (rel : List String) :
+      IO (Array (System.FilePath × List String)) := do
     let mut out := #[]
     for e in ← d.readDir do
       if e.fileName.startsWith "." || skip.contains e.path then continue
@@ -3300,7 +3301,8 @@ def resolvePlants : List ResolvePlant :=
    { name := "a file Lake does not build, under a walked name",
      edit := fun t => writeFileIn (t / "a" / "Ideil" / "Stray.lean"), want := "does not build" },
    { name := "a file at another place than its module's name",
-     edit := fun t => IO.FS.rename (t / "a" / "Ideil" / "Core.lean") (t / "a" / "Ideil" / "Core2.lean"),
+     edit := fun t =>
+       IO.FS.rename (t / "a" / "Ideil" / "Core.lean") (t / "a" / "Ideil" / "Core2.lean"),
      answers := [("Ideil.Core", "a/Ideil/Core2.lean"), ("Ideil.Core2", "a/Ideil/Core2.lean")],
      want := "is not at" },
    { name := "a file outside every source root",

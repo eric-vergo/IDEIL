@@ -156,7 +156,7 @@ check() {
 }
 
 # The exported paths (see the header).
-export_paths=(lakefile.lean lake-manifest.json lean-toolchain LICENSE ':(glob)*.lean' Ideil IdeilGui c
+export_paths=(lakefile.lean lake-manifest.json lean-toolchain LICENSE ':(glob)*.lean' Ideil/ IdeilGui/ c/
   generator/lake-manifest.json proofs scripts/c-symbols.txt scripts/dependency-pins.txt)
 # The product executables, as Lake names them, and the files they are, under src/.
 product_targets=(ideil-gui-product ideil-product ideil-engine ideil-engine-lib ideil-engine-rt)
