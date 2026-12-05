@@ -45,15 +45,19 @@ def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 /-- The name that the quit question gives the input of the Scratchpad (`State.scratchUnkept`). -/
 def State.scratchInputName : String := "the Scratchpad's input"
 
-/-- True if a quit will lose the input of the Scratchpad without a word. This is true when these
-conditions are true:
+/-- True if a quit will lose the input of the Scratchpad unless a dialog names it. This is true when
+these conditions are true:
 
-* recovery copies are on, but IDEiL cannot write them now (`recoveryOn` and not `backupsOn`);
-* the input is not empty, and is not the code of a page (no copy keeps that code).
-
-When the user set copies to off, the input was never kept. -/
+* no recovery copy can keep the input now: copies are off or there is no recovery folder (not
+  `recoveryOn`), or IDEiL cannot write copies now (not `backupsOn`);
+* the input is not empty, and is not the code of a page (no copy keeps that code, and it is not the
+  user's text). -/
 def State.scratchUnkept (s : State) : Bool :=
-  s.recoveryOn && !s.backupsOn && !s.scratch.fromPage && !s.scratch.input.isEmpty
+  (!s.recoveryOn || !s.backupsOn) && !s.scratch.fromPage && !s.scratch.input.isEmpty
+
+/-- Why no recovery copy keeps the Scratchpad's input now (`scratchUnkept`), as a dialog says it. -/
+def State.scratchUnkeptWhy (s : State) : String :=
+  if s.recoveryOn then "recovery copies cannot be written now" else "recovery copies are off"
 
 /-- What the quit question names: the unsaved tabs, then the input of the Scratchpad when a quit
 will lose it (`scratchUnkept`). Nothing with `unsaved := false`. -/
@@ -62,10 +66,40 @@ def State.quitNames (s : State) (unsaved : Bool := true) : Array String :=
   (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName) ++
     (if s.scratchUnkept then #[State.scratchInputName] else #[])
 
+/-- The key of tab `d` in the record of a quit (`QuitRule.Item.tab`): the normalized absolute path
+of its file, or the name of an untitled tab. The shell names the tab's copy by the same key
+(`copyPlan`). -/
+def State.quitKey (s : State) (d : EditorDoc) : String :=
+  if d.isUntitled then d.doc.path.toString
+  else (Path.normPath (Path.absOf d.doc.path s.tree.cwd)).toString
+
+/-- The record of what the quit question names (`quitNames`), taken when it opens: the unsaved tabs
+by their paths, and the Scratchpad's input when a quit will lose it. The empty record with
+`unsaved := false`. -/
+def State.quitNamedNow (s : State) (unsaved : Bool := true) : QuitRule.Named :=
+  if !unsaved then {} else
+  { tabs := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map s.quitKey,
+    input := s.scratchUnkept }
+
+/-- The quit dialog when the only unsaved text is the Scratchpad's input, which no recovery copy
+keeps (`why`) and Save All cannot save: `[Quit] [Cancel]`, with Cancel selected. Ctrl-Q quits and
+loses the input. `extra` comes after the two lines (the terminal's command). -/
+def State.inputOnlyDialog (why : String) (extra : Array String := #[]) : Dialog :=
+  { title := "Quit",
+    body := #[s!"The Scratchpad's input has no recovery copy ({why}).",
+              "It cannot be saved to a file. Quitting loses it."] ++ extra,
+    buttons := #[("Quit", .discard), ("Cancel", .cancel)], sel := 1, keys := #[(.ctrl 'q', 0)] }
+
+/-- The message line of `inputOnlyDialog`. -/
+def State.inputOnlyPrompt (s : State) : String :=
+  s!"The Scratchpad's input has no recovery copy and cannot be saved. {s.keyOf .quit} again \
+    quits and loses it, Esc cancels"
+
 /-- The quit confirmation. It names the unsaved files (two, then a count), and the input of the
 Scratchpad when a quit will lose it (`quitNames`). It offers Save All (`Ctrl-S` when the
-confirmation is shown). With `unsaved := false`, the unsaved buffers are kept for the next start,
-and the confirmation names only the command of the terminal. -/
+confirmation is shown). When the input is the only unsaved text, it says that the input cannot be
+saved (`inputOnlyPrompt`). With `unsaved := false`, the unsaved buffers are kept for the next
+start, and the confirmation names only the command of the terminal. -/
 def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
   let names := s.quitNames unsaved
   let shown := ", ".intercalate (names.toList.take 2)
@@ -73,15 +107,17 @@ def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
   -- a command running in the terminal panel is named too (quitting ends it)
   let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
   if names.isEmpty then s!"{term}{s.keyOf .quit} again quits and ends it, Esc cancels" else
+  if names == #[State.scratchInputName] then s!"{term}{s.inputOnlyPrompt}" else
   s!"{term}Unsaved changes in {shown}{more}. {s.keyOf .quit} again discards, \
     {s.keyOf .save} saves all, Esc cancels"
 
 -- the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
 
 /-- The quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`, or
-`[Quit] [Cancel]` when only the command of the terminal is in the way. Ctrl-Q discards, and Ctrl-S
-saves all and then quits when each save succeeded. With `unsaved := false`, the dialog is as for
-`quitPromptFor`. -/
+`[Quit] [Cancel]` when only the command of the terminal is in the way, or when the only unsaved
+text is the Scratchpad's input (`inputOnlyDialog`: Save All cannot save it). Ctrl-Q discards, and
+Ctrl-S saves all and then quits when each save succeeded. With `unsaved := false`, the dialog is as
+for `quitPromptFor`. -/
 def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
   let names := s.quitNames unsaved
   let shown := ", ".intercalate (names.toList.take 2)
@@ -92,6 +128,7 @@ def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
     { title := "Quit", body := term, buttons := #[("Quit", .discard), ("Cancel", .cancel)], sel :=
       1,
       keys := #[(.ctrl 'q', 0)] }
+  else if names == #[State.scratchInputName] then State.inputOnlyDialog s.scratchUnkeptWhy term
   else
     { title := "Quit", body := #[s!"Unsaved changes in {shown}{more}."] ++ term,
       buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],

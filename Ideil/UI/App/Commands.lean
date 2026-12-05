@@ -79,14 +79,13 @@ def saveFailReason (name : String) (e : IO.Error) : String :=
   let t := if t.startsWith (name ++ " ") then (t.drop (name.length + 1)).copy else t
   if t.endsWith "; nothing was written" then (t.dropEnd "; nothing was written".length).copy else t
 
-/-- `Cmd.quit`: ends the editor. A quit that keeps the unsaved buffers writes their copies first,
-and asks instead about the tabs whose current text is in no copy (`quitKeeping`). A quit that
-discards the unsaved changes the quit dialog named writes the copies it keeps first (the
-Scratchpad's input, `quitDiscarding`). A signal's quit never waits. The viewer window of the
-terminal, the site servers and a running Library download end with the editor. -/
+/-- `Cmd.quit`: ends the editor. Every quit but a signal's first passes the check of the shell
+(`quitChecked`): each unsaved item that the record of the quit dialog does not name gets a current
+copy, or a dialog that names it stops the quit; the copies of what the record names are removed,
+and a copy that cannot be removed is told about. A signal's quit never waits. The viewer window of
+the terminal, the site servers and a running Library download end with the editor. -/
 private def quitNow (sh : Shell) : IO Shell := do
-  let (sh, go) ← if sh.sigQuit then pure (sh, true)
-    else if sh.st.quitKeeps then quitKeeping sh else quitDiscarding sh
+  let (sh, go) ← if sh.sigQuit then pure (sh, true) else quitChecked sh
   if !go then return sh
   Ideil.Project.Viewer.stop
   Ideil.Project.Serve.stopAll
@@ -250,17 +249,14 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- a Markdown preview's http(s)/mailto link
   | .quitIfSaved =>
-    -- the Save All of a quit question: quit when it left nothing unsaved, else stay open and say
+    -- the Save All of a quit question: quit when it left no tab unsaved, else stay open and say
     -- what was not saved (`Cmd.saveAll` ran just before)
-    -- (the Scratchpad's input that a quit would lose cannot be saved: it keeps IDEiL open too)
-    let input := if sh.st.scratchUnkept then #[(State.scratchInputName, "cannot be saved")] else #[]
-    let left := (sh.st.allDocs.filter fun d => d.doc.dirty && !d.readOnly).size + input.size
+    let left := (sh.st.allDocs.filter fun d => d.doc.dirty && !d.readOnly).size
     if left > 0 then
-      sh := { sh with st :=
-        sh.st.withMessage (State.notSavedQuitText (sh.saveAllFailed ++ input) left) }
-    -- every tab is saved: what is left with a copy (the Scratchpad's input) is kept, as by a hot
-    -- exit, and its copy is checked again
-    else sh ← quitNow { sh with st := { sh.st with quitKeeps := sh.st.backupsOn,
+      sh := { sh with st := sh.st.withMessage (State.notSavedQuitText sh.saveAllFailed left) }
+    -- every tab is saved: the quit checks again with nothing named, so what is left (the
+    -- Scratchpad's input) keeps a current copy, or a dialog asks about it alone
+    else sh ← quitNow { sh with st := { sh.st with quitKeeps := true, quitNamed := {},
                                                    quitUncopiedAsked := false } }
   | .quit => sh ← quitNow sh
   | .redraw => sh := { sh with prev := none }

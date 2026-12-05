@@ -350,6 +350,58 @@ def orphan? (p : System.FilePath) : IO (Option Ideil.UI.Backup) := do
     | _ => return none
   catch _ => return none
 
+/-! ## Copies the user discarded that could not be removed
+
+A quit removes the copies of the changes the user discarded, and a save removes the copy of the
+saved file. When such a removal fails (a folder that cannot be changed, a disk error), the copy is
+still there, and the next start would restore it: text the user discarded, or an older text over the
+saved file. So the quit records each such copy in the marker beside the recovery directory
+(`markerOf`), and the next start neither restores a copy the marker names nor keeps it when it can
+remove it (`loadFor`). The marker names a copy by its file name, its `time` and the hash of its
+text, so a later copy at the same name is restored as usual. -/
+
+/-- The marker of discarded copies of the recovery directory `d`: `<d>.discarded`, beside it, so
+that it can be written when the directory itself cannot be changed. -/
+def markerOf (d : System.FilePath) : System.FilePath := ⟨d.toString ++ ".discarded"⟩
+
+/-- The largest marker read back, in bytes. -/
+def markerMaxBytes : Nat := 1048576
+
+/-- The line of the marker that names the copy `b` kept under the file name `name`: the name, the
+copy's `time` and 16 hex digits of the FNV-1a hash of its text, separated by tabs. -/
+def markLine (name : String) (b : Ideil.UI.Backup) : String :=
+  s!"{name}\t{b.time}\t{Ideil.Core.Hex.hexLower (fnv1a64 b.text).toNat 16}"
+
+/-- The lines of the marker of the recovery directory `d` (empty when there is none, or it cannot
+be read as a regular file of at most `markerMaxBytes`). -/
+def readMarker (d : System.FilePath) : IO (Array String) := do
+  let t ← Ideil.Rt.IO.readControlText (markerOf d) markerMaxBytes
+  return ((t.splitOn "\n").filter (!·.isEmpty)).toArray
+
+/-- Writes `lines` as the marker of `d` durably (`Rt.IO.writeDurable`), or removes the marker when
+`lines` is empty. True when that succeeded. -/
+def writeMarker (d : System.FilePath) (lines : Array String) : IO Bool := do
+  try
+    if lines.isEmpty then
+      if ← Ideil.Rt.IO.fileExists (markerOf d) then Ideil.Rt.IO.remove (markerOf d)
+    else
+      discard <| Ideil.Rt.IO.writeDurable (markerOf d) ("\n".intercalate lines.toList ++ "\n").toUTF8
+    return true
+  catch _ => return false
+
+/-- Records in the marker each copy of `paths` that is still there, so that the next start does
+not restore it (the user discarded its text, or its file was saved). True when the marker now
+names every such copy that can be read. A copy that cannot be read is not named: the next start
+sets it aside anyway. False when the marker could not be written. -/
+def markDiscarded (paths : Array System.FilePath) : IO Bool := do
+  let some d ← dir | return false
+  let mut lines ← readMarker d
+  for p in paths do
+    if let .ok (some b) ← readCopy p then
+      let l := markLine (p.fileName.getD "") b
+      unless lines.contains l do lines := lines.push l
+  writeMarker d lines
+
 /-- The copies of the workspace root `root` (canonical, or `""` for no folder) in the recovery
 directory of this process, ready to restore (`State.applyBackups`). Each comes with its file as it
 is on disk now. The result also has the refused copies (`readCopy`) set aside (`setAside`), with
@@ -367,6 +419,7 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
   let mut items := #[]
   let mut refused := #[]
   let names ← try Ideil.Rt.IO.listDir d catch _ => return (#[], #[])
+  let marked ← readMarker d
   for n in names do
     -- the temporary file of a write that never finished
     -- (only a dot name: a copy's own name never starts with a dot, whatever its file is called)
@@ -385,6 +438,10 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
         | some b => pure b
         | none => continue
       | .ok (some b) => pure b
+    -- a copy the user discarded (or whose file was saved) that a quit could not remove
+    if !marked.isEmpty && marked.contains (markLine n b) then
+      try Ideil.Rt.IO.remove p catch _ => pure ()
+      continue
     let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
       try
         if !(← Ideil.Rt.IO.fileExists b.path) then pure (none, none) else
@@ -393,6 +450,11 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
       catch _ => pure (none, ← try Ideil.Core.Document.mtimeOf b.path catch _ => pure none)
     items := items.push
       { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp }
+  -- the marker keeps only the lines of copies that are still there
+  unless marked.isEmpty do
+    let left ← marked.filterM fun l => do
+      Ideil.Rt.IO.fileExists (d / ((l.splitOn "\t").headD ""))
+    if left.size != marked.size then discard <| writeMarker d left
   return (items, refused)
 
 end Ideil.Project.Recovery

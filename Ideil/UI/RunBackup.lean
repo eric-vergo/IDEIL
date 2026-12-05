@@ -231,7 +231,8 @@ log-out or restart).
   value is `none`. -/
 def closeRequestQuit (s : State) : Option (State × Array Cmd) :=
   if s.backupsOn then
-    some ({ s with quitKeeps := true, quitUncopiedAsked := false, mode := .normal,
+    some ({ s with quitKeeps := true, quitUncopiedAsked := false, quitNamed := {},
+                   quitRemoveTold := false, mode := .normal,
                    overlay := none }, #[.quit])
   else none
 
