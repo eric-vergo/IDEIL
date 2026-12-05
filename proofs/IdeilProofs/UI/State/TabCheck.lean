@@ -47,23 +47,39 @@ private theorem kernelOf_accepted {gen : Nat} {dirty : Bool} {c? : Option (Check
   simp only at h
   split at h <;> simp_all
 
-/-- A verdict as a tab that is not followed reads it (`DocVerdict.notFollowed`) has no engine item
-`ready`. -/
-private theorem notFollowed_engine (v : DocVerdict) (g : Nat) :
+/-- The verdict `v` as a tab that is not followed reads it (`DocVerdict.notFollowed`) has no engine
+item `ready`, of any generation `g`. -/
+theorem notFollowed_engine (v : DocVerdict) (g : Nat) :
     v.notFollowed.engine ≠ some (.ready, g) := by
   unfold DocVerdict.notFollowed
   rcases v.engine with _ | ⟨e, n⟩
   · simp
   · cases e <;> simp
 
-/-- Only the followed tab reads the engine item `ready` (`State.verdictOf`). -/
-private theorem follows_of_ready {s : State} {d : EditorDoc} {g : Nat}
+/-- If the verdict that state `s` gives tab `d` (`State.verdictOf`) has the engine item `ready`
+of generation `g`, then `d` is the followed tab (`State.follows`). -/
+theorem follows_of_ready {s : State} {d : EditorDoc} {g : Nat}
     (h : (s.verdictOf d).engine = some (.ready, g)) : s.follows d = true := by
   unfold State.verdictOf at h
   cases hf : s.follows d
   · simp only [hf] at h
     exact absurd h (notFollowed_engine _ g)
   · rfl
+
+/-- If the engine item of verdict `v` is `ready` for generation `g` by its own test
+(`DocVerdict.finishedAt`), then it is `ready` of generation `g`. -/
+theorem engine_of_finishedAt {v : DocVerdict} {g : Nat} (h : v.finishedAt g = true) :
+    v.engine = some (.ready, g) := by
+  unfold DocVerdict.finishedAt at h
+  rcases he : v.engine with _ | ⟨e, n⟩
+  · simp [he] at h
+  · rw [he] at h
+    -- (the engine items compare by their derived `==`)
+    change ((e == EngineRun.ready) && (n == g)) = true at h
+    rw [Bool.and_eq_true] at h
+    have hn := beq_iff_eq.mp h.2
+    subst hn
+    cases e <;> first | rfl | exact absurd h.1 Bool.false_ne_true
 
 /-- If the tab of document `i` shows the double tick (`tabCheck?` is `passed`), then the document
 `d` at `i` is the followed tab, the engine item of its verdict is `ready` for its current text
