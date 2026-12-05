@@ -31,7 +31,7 @@ position or a path join without a containment check.
   reaches an option position: every consumer joins it under an absolute folder), no name is `.`
   or `..` or longer than 200 bytes, no path is longer than 1024 bytes or deeper than 32 folders,
   and the totals stay under `MAX_ENTRIES` entries and `MAX_BYTES` bytes. It copies each file's
-  bytes into DEST (new files, `O_EXCL | O_NOFOLLOW`, mode 0644 or 0755 by the owner's execute bit;
+  bytes into DEST (new files, `O_EXCL | O_NOFOLLOW`, mode 0644 or 0755 by the file's user execute bit;
   no extended attribute is copied, so the copy carries none), hashing the bytes it copies, and
   writes MANIFEST: JSON with every folder and, for every file, its SHA-256, its size, its execute
   bit and, for a Mach-O file, its normalised SHA-256 (`build-manifest.py`'s `file_entry`). Then it

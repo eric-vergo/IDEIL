@@ -373,8 +373,8 @@ selftest() {
     || { echo "selftest: bundle-app.sh did not run its assembly exactly once with its arguments: $(/bin/cat "$T/ba/calls" 2>/dev/null)"; bad=1; }
   /bin/rm -rf "$T/ba/dist" "$T/ba/calls"
   (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" PATH=/usr/bin:/bin \
-    /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out2.log" 2>&1)
-  [ ! -e "$T/ba/calls" ] && /usr/bin/grep -q 'no .* to test' "$T/ba/out2.log" \
+    /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out-test.log" 2>&1)
+  [ ! -e "$T/ba/calls" ] && /usr/bin/grep -q 'no .* to test' "$T/ba/out-test.log" \
     || { echo "selftest: bundle-app.sh --test-only lost its arguments when it re-executed"; bad=1; }
   # every untrusted step goes through pa_run (the sandbox): its commands appear nowhere else
   out="$("${PY[@]}" - "$0" <<'PY'
