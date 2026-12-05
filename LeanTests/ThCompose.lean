@@ -40,7 +40,7 @@ with the scene's palette and embedded in the window frame (`Draw.frame`, `Draw.d
 namespace ThCompose
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
-open LeanTests.Support (Check)
+open LeanTests.Support (Check Span)
 open ThDesigner (ted cacheOf)
 open ThPixel (openAt feedG)
 
@@ -394,16 +394,16 @@ def runTiming (ck : Check) : IO Unit := do
       let f ← ThProv.timeRuns 40 frame
       let g ← ThProv.timeRuns 40 bare
       return (← ThProv.loadAvg, #[a, b, c, d, e, f, g].map ThProv.stats)
-    let fmt (i : Nat) : String := let (a, b) := r.getD i (0, 0); s!"{a} / {b} ms"
-    let added := (r.getD 5 (0, 0)).1 - (r.getD 6 (0, 0)).1
-    let over (i : Nat) (budget : Float) : String :=
-      if (r.getD i (0, 0)).2 > budget then s!" (p95 over the {budget} ms budget)" else ""
+    let fmt (i : Nat) : String :=
+      let (a, b) := r.getD i (.zero, .zero); s!"{a.msFloatText} / {b.msFloatText} ms"
+    let added := (r.getD 5 (.zero, .zero)).1 - (r.getD 6 (.zero, .zero)).1
+    let budget (ms : String) : String := s!" (p95 budget {ms} ms)"
     lines := lines.push s!"timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, median / p95, load {load}): seed nudge {fmt 0}\
-      {over 0 4}; probes on a value-key change {fmt 1}{over 1 10}; all-scene re-score {fmt 2}; \
-      reach {fmt 3}{over 3 4}; live resize of the preview {fmt 4}{over 4 4}; window frame \
-      {fmt 5}, without the embed {fmt 6}, the embed adds {added} ms\
-      {if added > 0.5 then " (over the 0.5 ms budget)" else ""}"
+      {budget "4"}; probes on a value-key change {fmt 1}{budget "10"}; all-scene re-score \
+      {fmt 2}; reach {fmt 3}{budget "4"}; live resize of the preview {fmt 4}{budget "4"}; \
+      window frame {fmt 5}, without the embed {fmt 6}, the embed adds {added.msFloatText} ms \
+      (budget 0.5 ms)"
   for l in lines do IO.println l
   ck "composed preview timing reported" true ""
 

@@ -167,7 +167,8 @@ def inputOnlyChecks (check : Check) : IO Unit := do
     ((u.dialog?.map (·.body)) == some #[
       "The Scratchpad's input has no recovery copy (permission denied).",
       "It cannot be saved to a file. Quitting loses it."] &&
-      (u.dialog?.map (·.buttons.map (·.1))) == some #["Quit", "Cancel"]) s!"{u.dialog?.map (·.body)}"
+      (u.dialog?.map (·.buttons.map (·.1))) == some #["Quit", "Cancel"])
+    s!"{u.dialog?.map (·.body)}"
   let t : Entry := { item := .tab "/p/a.lean", name := "a.lean", copy := .failed, why := "full" }
   let u2 := { both with recoveryOn := true, backupsOn := true }.uncopiedQuit #[t, e]
   check "quit rule: the no-copy dialog for a tab and the input keeps Save All"

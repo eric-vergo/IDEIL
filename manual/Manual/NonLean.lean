@@ -1046,8 +1046,9 @@ file := "Build-bundle-and-gate-scripts"
 
   Each script that starts IDEiL or a test executable sources this file. HOME and
   `CFFIXED_USER_HOME` become a scratch directory for each run. `ELAN_HOME`, the Python user base
-  and the Playwright browsers continue to name the real ones. Thus no test or QA run can write the
-  real home.
+  and the Playwright browsers continue to name the real ones. ZDOTDIR names the scratch directory,
+  and every other variable that names the real home is cleared, so a shell that a suite starts
+  reads no start-up file of the real home. Thus no test or QA run can write the real home.
 
   Why not Lean: Shell, not Lean: it sets the environment of the calling shell before a program
   starts, and only a sourced file can do that.
@@ -1070,14 +1071,15 @@ file := "Build-bundle-and-gate-scripts"
 
   The Python side of home-isolate.sh. Before the pty and QA suites start anything, they set HOME to
   a scratch directory for each run. They also name the workspace trust of the suites. They put the
-  toolchain of the checkout first on PATH (the twin of env.sh).
+  toolchain of the checkout first on PATH (the twin of env.sh). They point ZDOTDIR at the scratch
+  directory and clear every other variable that names the real home (`scrub`).
 
   Why not Lean: Python, not Lean: the pty and QA suites are Python, and must set the environment of
   their own process before they start anything.
 
-  License: Apache-2.0. The file defines `isolate`, `toolchain_name`, `toolchain_dir`,
-  `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`, `processes`, `users_of`,
-  `group_of`, `release`, `holder_alive`, `sweep`, `selftest`, `main`.
+  License: Apache-2.0. The file defines `names_home`, `scrub`, `isolate`, `toolchain_name`,
+  `toolchain_dir`, `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`,
+  `processes`, `users_of`, `group_of`, `release`, `holder_alive`, `sweep`, `selftest`, `main`.
 
 : `scripts/identity.sh` (code)
 
@@ -1404,17 +1406,16 @@ file := "Build-bundle-and-gate-scripts"
   The retry rule of the test runners. A check that failed beside other work runs once more alone.
   When that run passes, the check is RETRIED (a counted pass) only if `scripts/timing-bound.txt`
   marks it, and FLAKY (a failure, its first log kept) otherwise. The self-test runs planted checks
-  through par.py and the pty runner.
+  through par.py and the pty runner, and holds every function a timing unit reaches to reading no
+  clock outside the support module of LeanTests, with planted units.
 
   Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
   anything is built.
 
   License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `abnormal_end`,
   `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
-  `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_split`,
-  `lean_outer`, `lean_number_structures`, `lean_returns`, `lean_clock_defs`, `names_of_clocks`,
-  `lean_unless_conditions`, `lean_scan`, `lean_assertions`, `lean_bounds_outside_helper`,
-  `selftest_timing_stages`, `selftest_pty`, `main`.
+  `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_reached`,
+  `quoted_name`, `lean_clocks_outside_support`, `selftest_timing_stages`, `selftest_pty`, `main`.
 
 : `scripts/release-allow.txt` (data)
 

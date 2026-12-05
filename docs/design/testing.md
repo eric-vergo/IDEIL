@@ -363,27 +363,50 @@ the kinds of oracle. The design choices:
   more; failing again so, each failed check is reported `NOT COMPARABLE` instead of failed. At or
   below that load under the lock, a failure fails the gate. The same rule applies wherever the unit
   runs.
-- A timing unit asserts each time, CPU or memory bound through `boundCheck`
-  (`LeanTests/Support/Check.lean`): a failed bound is named `time bound exceeded: <name>`, as the
-  terminal suite's `load_bound` words it, and a state of the same run (a count, a cursor, a text) is an
-  ordinary check of its own. `measureTwice` measures once more when a bound of the first try failed; a
-  state holds only when it held in both tries. So the retry rule decides on the checks themselves: a
-  failed `unit-timing` or `gui-timing` stage is RETRIED only when every failed check of its first run
-  carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. The self-test of
-  `scripts/retry_rule.py` (`lean_bounds_outside_helper`) reads every function a timing unit reaches and
-  refuses an ordinary check (its condition, a `(verdict, detail)` handed to one, a `Measured` record's
-  states) that holds an order comparison on a measured value or a verdict computed from one. A measured
-  value is a name bound from a clock (`IO.monoMsNow`, `IO.monoNanosNow`, `cpuMs`, the time components of
-  `timed` and `timedPure`, `timeRuns`), from a time component of a def that reads one (the components
-  its own returns build from a measured value), from a local function that reads one, or from an
-  expression with a measured name; a comparison in a branch's condition (a deadline, a load limit, the
-  least of three runs) is no verdict. It does not follow a time through a structure of IDEiL's own code
-  (a field such as `ms` of a product record) or through a function outside LeanTests; those bounds were
-  converted by reading the units. Deciding by a list of stage names was rejected: a state check of a
-  timing unit that failed once passed on its retry.
-- A latency bound inside a flow of real processes (the engine suite's) goes through `loadBoundCheck`
-  with the same rule; the functional half of the property is a check of its own, with a wait that
-  does not measure the machine.
+- A timing unit gets a measured time only as a `Span` (`LeanTests/Support/Timing.lean`: `Stamp.now`
+  and `Stamp.span`, `timeOf`, `timeOfPure`, `timed`, `timedPure`, `cpuNow`). Its value is private to
+  that module: a test can add, subtract (a span less a longer one is no time), scale and sum spans,
+  take their median, a percentile, the least or the largest, and show one as text, but a comparison
+  of a span does not compile. Only the support module compares: `boundCheck` (one bound),
+  `boundCheckAll` (many rows as one check), `Measured.report` (a record's bounds and its slow-run
+  bounds), `loadBoundTime` (a latency bound outside the timing stages). A failed bound is named
+  `time bound exceeded: <name>`, as the terminal suite's `load_bound` words it, and a state of the
+  same run (a count, a cursor, a text) is an ordinary check of its own; a bound on a count or a size
+  goes through `countBound`. `measureTwice` and `measureTries` measure again while a bound of the last
+  try failed; a state holds only when it held in every try. So the retry rule decides on the checks
+  themselves: a failed `unit-timing` or `gui-timing` stage is RETRIED only when every failed check of
+  its first run carries that prefix (`scripts/timing-bound.txt`), never by the stage's name. Deciding
+  by a list of stage names was rejected: a state check of a timing unit that failed once passed on
+  its retry.
+- **The clock rule.** No function that a timing unit reaches in `LeanTests` reads a clock itself
+  (`IO.monoMsNow`, `IO.monoNanosNow`, the time of day, the heartbeat count); only the support module
+  does. A wait for a state goes through `waitUntil` (the limit ends a wait that never sees the
+  state, and decides no bound), and a number the compiler must not fold through `runtimeBit` (one
+  bit). The self-test of `scripts/retry_rule.py` (`lean_clocks_outside_support`) holds the source to
+  that rule, and to no recursor or cast in `LeanTests` outside the support module that could open a
+  span (`casesOn`, `rec`, `unsafeCast` and the like); its plants (a clock read in a unit, in a
+  helper it calls, a verdict accumulated in a loop or set in a branch, a bound handed to
+  `countPair`, a span opened by its recursor) must each be found. The comparisons of a span (in an
+  `if`, by `Nat.ble` or `Nat.blt`, `==`, a subtraction, through an alias of `check`, through a
+  function outside `LeanTests`, in a flag set in a branch, handed to `countPair`) are
+  `LeanTests/OpaqueTimes.lean`'s `#check_failure` lines, which fail the build if one elaborates;
+  beside each, the same term on a number that is not a time elaborates.
+- **What the clock rule does not cover.** Which functions a timing unit reaches is read from the
+  names in its body, every def a name can mean (so the set is never smaller than the calls; a
+  function value built outside `LeanTests` and called through a variable is not followed). The
+  untimed units' clock reads (deadline loops, printed benchmarks) are outside the rule. A test can
+  still learn the outcome of a comparison it should not make: from the text a span shows as (parsed
+  back to a number), from a check callback of its own handed to `boundCheck`, or from whether
+  `measureTwice` retried. Each takes a deliberate step that a review sees; the rule refuses the
+  accidental bound in an ordinary check.
+- A latency bound inside a flow of real processes (the engine suite's) goes through
+  `loadBoundCheck` (on a condition) or `loadBoundTime` (on a span) with the same rule; the
+  functional half of the property is a check of its own, with a wait that does not measure the
+  machine.
+- The load guard of the timing stage reads the 1-minute load average before and after each attempt
+  and uses the larger (`sampledAround`, `attemptLoad`): the average follows the machine's work with
+  a delay of about a minute, so a reading after the attempt alone missed a burst that ended during
+  it (a bound failed twice at a load of 7.86 read after the attempt, against a limit of 8).
 - Waits are by time, not by count of polls, and a terminal scenario's alarm is the larger of 90 s
   and three times its longest `timeout` step: the alarm guards against hangs, the steps bound the
   waits.

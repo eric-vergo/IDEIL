@@ -6,9 +6,10 @@ Code's `files.hotExit` default `onExit` does). Around that: unsaved work is neve
 word, a project's open tabs and layout come back per project (the session), saving refuses to
 overwrite a file that changed on disk, and IDEiL's log files and its readers of other programs'
 output are bounded. Where it lives: `Ideil/Project/Recovery.lean` (where copies live and how they are
-named), `Ideil/UI/BackupText.lean` (the copy's format), `Ideil/UI/App/Files.lean` (the shell's writes,
-`syncRecovery`, `quitKeeping`), `Ideil/UI/RunBackup.lean` and `Ideil/UI/RunCore.lean` (restore and
-quit in the reducer), `Ideil/Rt/IO.lean` (`writeDurable`, `LineReader`), `c/ideil_flush.c`,
+named, and the marker of discarded copies), `Ideil/UI/BackupText.lean` (the copy's format),
+`Ideil/UI/QuitRule.lean` (the quit rule's pure decision), `Ideil/UI/App/Files.lean` (the shell's
+writes, `syncRecovery`, `quitChecked`), `Ideil/UI/RunBackup.lean` and `Ideil/UI/RunCore.lean`
+(restore and quit in the reducer), `Ideil/Rt/IO.lean` (`writeDurable`, `LineReader`), `c/ideil_flush.c`,
 `c/ideil_errlog.c`, `c/ideil_term.c` (the terminal's crash handler), `Ideil/Project/Session.lean`,
 `Ideil/UI/SessionText.lean`, `Ideil/UI/Session.lean`, `Ideil/Project/Document.lean` and
 `Ideil/Core/Document.lean`. The `docs/SECURITY.md` rows are S-8 and S-11.
@@ -142,45 +143,80 @@ only place that text exists.
 
 ### Quitting
 
+**The rule: unsaved text is never lost without a word.** At every quit route, each piece of
+unsaved text (an unsaved tab, the Scratchpad's input) ends in one of three places before IDEiL
+ends: a saved file, a current recovery copy that the next start restores, or a quit dialog that
+named it and that the user answered. The pure part is `Ideil/UI/QuitRule.lean`; the shell applies it
+in `quitChecked` (`Ideil/UI/App/Files.lean`), which every quit but a signal's passes.
+
+**What a dialog names is recorded when it opens** (`State.quitNamed`, a `QuitRule.Named`: the tabs by
+their paths, and whether it named the input). Discard and Save All act on that record, never on
+what is true when the button is pressed: a copy write that fails while the dialog is open does not
+make the dialog name something it did not show.
+
 `State.quitAsks` (`Ideil/UI/RunCore.lean`): a quit asks first when a command runs in the terminal
-panel, or there are unsaved buffers and either copies cannot be written now (`backupsOn` off) or the
-setting `askToSaveOnQuit` is on (off by default), or the Scratchpad's input would be lost because
-copies are on but cannot be written (`scratchUnkept`). Otherwise the quit keeps the copies
-(`quitKeeps`).
+panel; when there are unsaved buffers and either copies cannot be written now (`backupsOn` off) or
+the setting `askToSaveOnQuit` is on (off by default); or when no recovery copy keeps the
+Scratchpad's input (`scratchUnkept`: copies are off, there is no recovery folder, or copies cannot be
+written now). Otherwise the quit keeps the copies and records nothing (the empty record).
 
-A quit that keeps the copies is checked where it runs, because the copy of the last keystrokes is
-written at the quit itself: the shell (`quitKeeping`, from `Cmd.quit`) writes every copy that is not
-current, waits for the chain, and compares each unsaved tab with the outcome of its copy's last
-write. Any unsaved tab whose current text is in no copy that was written durably and read back the
-same stops the quit and opens the quit dialog naming those tabs (`State.uncopiedQuit`: "No recovery
-copy could be written for a.lean.", the first tab's reason, "Your changes will be lost if you don't
-save them.", `[Save All] [Discard] [Cancel]`). Its Discard quits, keeping the other tabs' copies. Its
-Save All (as the Save All of every quit dialog) saves each unsaved tab and then quits, as VS Code's
-does (`Cmd.saveAll`, then `Cmd.quitIfSaved`); the saves drop the tabs' copies. When a save fails, or
-the Scratchpad's input would be lost, it stays open and its message names what was not saved
-(`State.notSavedQuitText`, at most three names); staying open after every save was rejected for VS
-Code's behaviour.
+**The check of every quit** (`quitChecked`, from `Cmd.quit` and from the Save All of a quit
+dialog):
 
-**A quit never removes the copy of something it did not save to a file and the quit dialog did not
-name** (`keptAtQuit`, `Ideil/UI/App/Files.lean`). After a Save All that saved every tab, the quit is a
-hot exit for what is left: the Scratchpad's input keeps its copy, written current and read back at
-the quit (`quitKeeping`), and comes back at the next start. The Discard of a dialog that asked about
-unsaved changes (`askToSaveOnQuit`, or copies that cannot be written) discards the changes it named
-and removes their copies (`discardNamed`, at the exit). The dialog names every unsaved tab that has a
-copy, but the Scratchpad's input only when its copy cannot be written (`scratchUnkept`); an input it
-did not name keeps its copy, written current first (`quitDiscarding`), and when that write fails the
-quit stops and the no-recovery-copy dialog names the input. Naming the input in every asking dialog
-was rejected: its Save All could not save the input, so the dialog would keep IDEiL open after every
-save succeeded. The
-same path serves Cmd-Q, the menu, the terminal UI's Ctrl-Q, the window's close button and a quit
-request from the system. With copies off (`IDEIL_RECOVERY=off`, the test suites' default) or no
-recovery folder, the quit asks as it always did. So unsaved text is never lost without a word.
+1. Each unsaved item that the record does not name gets its copy written when its text changed
+   since its last copy; the writes are waited for and each is read back (`writeWanted`,
+   `waitRecoveryWrites`, `copyOutcomes`).
+2. Each such item without a current copy (`QuitRule.mustName` of `quitEntries`: its copy holds an
+   older text, its last write failed, it can have no copy, or copies are off) stops the quit. The
+   no-recovery-copy dialog (`State.uncopiedQuit`) names it, and the record then names it too. When
+   the only such item is the Scratchpad's input, which Save All cannot save, the dialog says so and
+   offers Quit and Cancel (`State.inputOnlyDialog`); else it offers Save All, Discard and Cancel.
+3. The copies of what the record names are removed (the user chose to discard that text), and so
+   is every copy of this shell that nothing keeps (`clearRecovery`). No other copy is removed.
+4. A copy that cannot be removed (below) is told about before the quit ends.
+
+**The routes.** Each ends in the check above:
+
+- *Hot exit* (`askToSaveOnQuit = off`, copies writable): the quit records nothing, so every unsaved
+  item needs a current copy; one that has none is asked about by name.
+- *The quit dialog's Discard* (Ctrl-Q again in the terminal UI, the button in the GUI): the record
+  names the unsaved tabs, and the Scratchpad's input when no copy keeps it; every other item needs
+  a current copy (step 2 names the input when its copy failed while the dialog was open).
+- *Save All* (of the quit dialog or of the no-recovery-copy dialog): saves each unsaved tab, as VS
+  Code's does (`Cmd.saveAll`, then `Cmd.quitIfSaved`); when a save fails IDEiL stays open and the
+  message names what was not saved (`State.notSavedQuitText`). When every tab is saved, the quit is
+  checked again with nothing named: the input keeps a current copy, or a dialog asks about the
+  input alone.
+- *Copies off* (`IDEIL_RECOVERY=off`, no recovery folder): the quit asks about every unsaved tab and
+  about the input, which the dialog names beside the tabs ("Unsaved changes in a.lean, the
+  Scratchpad's input."); a quit with only the input asks too ("The Scratchpad's input has no
+  recovery copy (recovery copies are off)." / "It cannot be saved to a file. Quitting loses it.",
+  `[Quit] [Cancel]` with Cancel selected).
+- *The window's close button and a quit request of the system*: below. *The menu's Quit, Cmd-Q and
+  the terminal UI's Ctrl-Q* are the quit command.
+- *A signal* (SIGTERM, SIGHUP) never waits: the copies are written at once (`keepCopies`); with
+  copies off or a folder that cannot be written, a signal loses what no copy keeps.
+
+**A copy that cannot be removed.** A quit removes the copies of the changes the user discarded,
+and a save removes the copy of the saved file (`dropRecoveryOf`). When such a removal fails (a
+folder that cannot be changed, a disk error), the copy stays, and the next start would restore it:
+text the user discarded, or an older text over the saved file (with a "changed on disk" notice).
+Each failed removal is recorded (`removeFailures`) and tried again at the quit. When a copy is
+still there, the quit records it in the marker beside the recovery folder
+(`<recovery folder>.discarded`, `Recovery.markDiscarded`; beside it, so that it can be written when
+the folder itself cannot be changed) and tells the user before it ends (`State.removeFailedQuit`:
+"IDEiL could not remove the recovery copies of a.lean." and "The next start does not restore
+them.", or, when the marker could not be written either, "The next start restores them, because
+IDEiL could not record this.", `[Quit] [Cancel]`). The marker names a copy by its file name, its
+`time` and the FNV-1a hash of its text, so a later copy at the same name is restored as usual. The
+next start (`Recovery.loadFor`) neither restores a copy the marker names nor keeps it when it can
+remove it, and keeps in the marker only the lines of copies that are still there.
 
 **The close button** cannot be told from a quit request of the system (log-out, restart): both arrive
 as one close request. Since a system quit should not wait on a dialog, the close request quits at
-once with copies kept (`closeRequestQuit`), without the setting's question and even when a command
-runs in the terminal panel; the uncopied-tab check above still applies, because losing text without a
-word is the worse outcome. A dialog open at that moment closes without an answer, except the quit
+once with copies kept (`closeRequestQuit`, which records nothing), without the setting's question
+and even when a command runs in the terminal panel; the check above still applies, because losing
+text without a word is the worse outcome. Without copies a close request is the quit command. A dialog open at that moment closes without an answer, except the quit
 question itself (`closeRequestDialog`). A quit on a signal (SIGTERM, SIGHUP) never waits.
 
 ### Sessions
@@ -300,6 +336,16 @@ diagnostics push always reaches the editor.
   folder writable.
 - **VS Code's second form** (an error dialog, OK / Quit Anyway, when the backup throws). One form,
   the quit dialog's, serves both cases.
+- **Acting on the state when a button is pressed** (what the dialog would name now) instead of the
+  record taken when it opened: a copy write that fails while the dialog is open then made the
+  dialog's Discard drop the Scratchpad's newest input, which the dialog on screen had not named.
+- **Naming the Scratchpad's input in every asking dialog**: with copies writable the input keeps a
+  current copy, so naming it would ask about text that is not at risk, and Save All could not save
+  it. It is named when no copy keeps it (copies off, or copies that cannot be written).
+- **Removing a copy and saying nothing when the removal fails**: the next start then restored text
+  the user discarded, or an older text over a saved file. Skipping, at the start, every copy older
+  than its file was rejected too: after a crash the user's unsaved text in a copy is older than a
+  file another program changed, and it must still come back.
 - **Ageing out copies of a folder that is gone.** It deletes text that may exist nowhere else.
 - **Reading other workspaces' copies in a task after the first frame.** The opened root's copies are
   needed before it, and the others need only their headers.
@@ -345,8 +391,15 @@ Tested:
 - copies, restore and hot exit: `LeanTests/HotExit.lean` (the format both ways, damaged and hostile
   copies, durability through a stand-in that fails at each step, `TestHooks.durableStandIn`),
   `LeanTests/UnsavedWork.lean` (the uncopied-tab quit, `backupsOn`, restoring a file that cannot be
-  read as text, which copies each quit route removes), `tests/pty/test_unsaved_work.py` (the
-  Scratchpad's input after the quit dialog's Save All and Discard), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  read as text, which copies each quit route removes, a full disk and a read-only folder while the
+  quit dialog is open, copies off, a copy that cannot be removed and the marker),
+  `LeanTests/QuitRule.lean` (the quit rule over every combination of a tab unsaved or not, the input
+  or not, copies on or off, a current, stale or failed copy, a removal that works or fails, and the
+  route), `tests/pty/test_unsaved_work.py` (the Scratchpad's input after the quit dialog's Save All
+  and Discard), `tests/pty/test_quit_names_unsaved.py` (each case ends with a start on the same
+  settings folder: Discard after the input's copy failed while the dialog was open, copies off, a
+  copy that cannot be removed after Discard, after Save All and after the no-recovery-copy dialog,
+  and nothing writable), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,
@@ -395,6 +448,12 @@ the swap checks what it moved aside is the system's part, tested, not proved.
   hundred milliseconds after an edit its text may be older than the chain's last durable copy; a
   fatal signal in that window replaces the newer copy with the older text, whole.
 - Two IDEiL instances on the same folder: the second start restores the first one's live copies too.
+- A quit on a signal never waits: with copies off, or a recovery folder that cannot be written, it
+  loses what no copy keeps, without a word.
+- A copy that the marker names is not restored at a start, but a file's open message still names a
+  leftover copy and File ▸ Restore from Recovery Copy still reads it, until a start removes it.
+- When nothing can be written (the recovery folder and its parent), the quit says so and the next
+  start restores the discarded copies, as the quit said.
 - Revert on a restored tab whose file cannot be read does nothing; Overwrite and Cancel work.
 - A save replaces the file by a new one (a new inode): a program that holds the old file open and
   writes to it after the swap writes into the file set aside, which is removed. A file with several

@@ -425,24 +425,23 @@ def pasteTests (ck : Check) : IO Unit := do
     { label := s!"Complex.weierstrassFactor_lemma_{i}",
       detail := s!"P/Analysis/File{i % 37}.lean" }
   -- built at run time (a constant paste would be computed once, before the measurement)
-  let salt := (← IO.monoMsNow) % 2
+  let salt ← LeanTests.Support.runtimeBit
   let paste := String.join (List.replicate (30000 + salt) "zeta bound")
   let cut := (paste.take FuzzyScore.maxQueryLen).toString
   ck "picker paste: a long query ranks as its first part"
     (QuickPick.wsRank paste items == QuickPick.wsRank cut items &&
      (FuzzyScore.symbolQuery paste).whole.original.length == FuzzyScore.maxQueryLen) ""
   let (n, ms, _) ← LeanTests.Support.timedPure fun _ => (QuickPick.wsRank paste items).size
-  LeanTests.Support.loadBoundCheck ck
+  LeanTests.Support.loadBoundTime ck
     "picker paste: 1,000 workspace symbols ranked for a 300,000-character paste within 1 s"
-    (ms ≤ 1000) s!"{ms} ms, {n} rows"
+    ms (.ofMs 1000) s!"{n} rows"
   let paths := (Array.range 1000).map fun i => s!"PrimeNumberTheoremAnd/Mathlib/File{i}.lean"
   let (m, ms2, _) ← LeanTests.Support.timedPure fun _ => (Fuzzy.rank paste paths true).size +
     (Fuzzy.rank paste paths).size
   ck "picker paste: Go to File's scorer matches no path shorter than the query"
     (m == 0 && (Fuzzy.rank "File7.lean" paths true).size > 0) s!"{m}"
-  LeanTests.Support.loadBoundCheck ck
-    "picker paste: 1,000 paths ranked for a 300,000-character paste within 1 s"
-    (ms2 ≤ 1000) s!"{ms2} ms"
+  LeanTests.Support.loadBoundTime ck
+    "picker paste: 1,000 paths ranked for a 300,000-character paste within 1 s" ms2 (.ofMs 1000)
 
 /-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
 scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
@@ -457,21 +456,21 @@ def timing (ck : Check) : IO Unit := do
   let owner := "WorkspaceSymbols.timing"
   let (worst, load, rows) ← LeanTests.Support.withTimingLock (owner := owner) do
     let load ← LeanTests.Support.loadAvg
-    let mut worst := 0
+    let mut bests := #[]
     let mut rows := 0
     for q in ["w", "weier", "wfz", "zeta bound", "Complex.weierstrassFactor_lemma_999"] do
-      let mut best := 1000000
+      let mut tries := #[]
       for _ in [0:3] do
         -- ten rankings in one reading (the query passed in each time, so none is shared)
         let (n, ms, _) ← LeanTests.Support.timedPure fun _ =>
           (List.replicate 10 q).foldl (fun acc q => acc + (QuickPick.wsRank q items).size) 0
         rows := max rows n
-        best := min best ((ms + 9) / 10)
-      worst := max worst best
-    return (worst, load, rows)
+        tries := tries.push (ms / 10)
+      bests := bests.push (LeanTests.Support.Span.least tries)
+    return (LeanTests.Support.Span.largest bests, load, rows)
   LeanTests.Support.boundCheck ck
-      "workspace symbols timing: 1,000 rows ranked in at most 16 ms" worst 16
-    s!"slowest query's best of 3, ms; load {load}"
+      "workspace symbols timing: 1,000 rows ranked in at most 16 ms" worst (.ofMs 16)
+    s!"slowest query's best of 3; load {load}"
   ck "workspace symbols timing: a ranking of the 1,000 rows gives at most 1,000"
     (rows ≤ 10 * 1000) s!"{rows} in ten rankings"
 

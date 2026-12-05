@@ -752,18 +752,25 @@ wait for a core, and a measured time measures the wait. In this case, the unit r
 If it fails again above that load, it is reported *not comparable*, not failed. The stage passes and
 names it. At or below that load, a failure fails the gate.
 
-A timing unit asserts each time bound through `boundCheck` ({file}`LeanTests/Support/Check.lean`).
-A failed bound has the name `time bound exceeded: <name>`. A state of the same run (a count, a
-cursor, a text) is an ordinary check, without that prefix. `measureTwice` measures one time more
-when a bound fails. A state passes only when it passed in the two tries. The retry rule lets a
-failed timing stage pass on its retry only when each failed check of the stage is a bound. The
-self-test of {file}`scripts/retry_rule.py` reads the timing units and refuses a bound in an
-ordinary check.
+A timing unit gets a measured time only as a `Span` ({file}`LeanTests/Support/Timing.lean`). The
+value of a span is private to that module. A test can add, scale and sum spans, take their median,
+and show them as text. A test cannot compare a span. Only `boundCheck` compares a span with its
+limit. A failed bound has the name `time bound exceeded: <name>`. A state of the same run (a
+count, a cursor, a text) is an ordinary check, without that prefix. `measureTwice` measures one
+time more when a bound fails. A state passes only when it passed in the two tries. The retry rule
+lets a failed timing stage pass on its retry only when each failed check of the stage is a bound.
 
-A latency bound checked outside the timing stages goes through `loadBoundCheck`
-({file}`LeanTests/Support/Units.lean`). This function reports a failure above that load in the same
-way. The functional half of such a property is a separate check, with a wait that does not measure
-the machine.
+The self-test of {file}`scripts/retry_rule.py` reads each function that a timing unit reaches. It
+refuses a clock read outside the support module, and a recursor that opens a span. The type system
+refuses a comparison of a span: {file}`LeanTests/OpaqueTimes.lean` holds such comparisons, and the
+build must refuse each one. A wait for a state uses `waitUntil`, which reads the clock in the
+support module.
+
+The load guard reads the 1-minute load average before and after each attempt of a timing unit, and
+uses the larger value (`sampledAround`). A latency bound checked outside the timing stages goes
+through `loadBoundTime` ({file}`LeanTests/Support/Timing.lean`). This function reports a failure
+above that load in the same way. The functional half of such a property is a separate check, with a
+wait that does not measure the machine.
 
 The scheduling checks of the engine suite (`ideil-engine-test --spawn-class`, the pool bridge)
 measure the class at which a child runs. They fail, with the reason, at a raised nice level. A shell

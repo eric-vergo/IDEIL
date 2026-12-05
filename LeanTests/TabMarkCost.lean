@@ -45,9 +45,9 @@ def passed (s : State) : Nat :=
 /-- How often one measurement derives the window's marks. -/
 def reps : Nat := 200
 
-/-- The median time (ns) of deriving every mark of `s` `reps` times, over 31 measurements, and
-whether every tab showed the double tick each time. -/
-def cost (s : State) : IO (Nat × Bool) := do
+/-- The median time of deriving every mark of `s` `reps` times, over 31 measurements, and whether
+every tab showed the double tick each time. -/
+def cost (s : State) : IO (LeanTests.Support.Span × Bool) := do
   let ok ← IO.mkRef true
   let t ← LargeFileKeys.medianTime 31 do
     let mut n := 0
@@ -65,11 +65,11 @@ def timing (check : Check) : IO Unit := do
     -- (20 µs for the timer and the scheduler over one measurement of `reps` drawings)
     return { bounds := #[("tab marks: deriving the marks of a 20-tab window reads no tab's text: \
                with tabs of 100,000 lines at most 4 × the time with tabs of 10 lines", b,
-               4 * a + 20000)]
+               4 * a + .ofUs 20)]
              states := #[("tab marks: every tab of the 20-tab windows shows the double tick",
                okA && okB)]
-             detail := s!"{a / reps} ns per drawing of 20 marks with 10-line tabs, {b / reps} ns \
-               with 100,000-line tabs" }
+             detail := s!"{(a / reps).nsText} ns per drawing of 20 marks with 10-line tabs, \
+               {(b / reps).nsText} ns with 100,000-line tabs" }
   IO.println s!"timing tab marks: {m.detail}"
   m.report check
 

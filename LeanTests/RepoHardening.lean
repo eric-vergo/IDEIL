@@ -186,16 +186,15 @@ private def randomStrings (alpha : Array Char) (maxLen n : Nat) (seed : UInt64) 
     out := out.push s
   return out
 
-/-- Wall time of `f ()` in nanoseconds, the least of `k` runs. -/
-private def leastNs (k : Nat) (f : Unit → Bool) : IO (Nat × Bool) := do
-  let mut best := 0
+/-- Wall time of `f ()`, the least of `k` runs. -/
+private def leastNs (k : Nat) (f : Unit → Bool) : IO (LeanTests.Support.Span × Bool) := do
+  let mut times := #[]
   let mut r := false
-  for i in [0:k] do
-    let t0 ← IO.monoNanosNow
-    r := f ()
-    let t1 ← IO.monoNanosNow
-    if i == 0 || t1 - t0 < best then best := t1 - t0
-  return (best, r)
+  for _ in [0:k] do
+    let (r', t) ← LeanTests.Support.timeOfPure f
+    r := r'
+    times := times.push t
+  return (.least times, r)
 
 /-- The pathological pattern, decided fast: against HARDENING's name (refused by its last
 letter), against names that end in `b` (so every position is followed: one too short to match,
@@ -208,13 +207,13 @@ def globTiming (check : Check) : IO Unit := do
     let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
     LeanTests.Support.boundCheck check
         s!"glob: `*a` × 20 + `*b` against {name.length} letters ending \
-      `{name.takeEnd 1}` is decided in under 1 ms" ns 1000000 "ns" (strict := true)
+      `{name.takeEnd 1}` is decided in under 1 ms" ns (.ofMs 1) (strict := true)
     check s!"glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
       is decided {want}" (r == want) s!"matched {r}"
   let rules := Ignore.parse (pat ++ "\n")
   let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ as 19 ++ "b") false
   LeanTests.Support.boundCheck check
-      "glob: the same pattern in a `.gitignore`, one path, under 1 ms" ns 1000000 "ns"
+      "glob: the same pattern in a `.gitignore`, one path, under 1 ms" ns (.ofMs 1)
     (strict := true)
   check "glob: the same pattern in a `.gitignore` does not ignore the path" (!r) s!"ignored {r}"
 

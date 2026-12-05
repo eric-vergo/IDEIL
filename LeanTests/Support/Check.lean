@@ -33,9 +33,6 @@ What every test module and test main shares for checking.
 
 namespace LeanTests.Support
 
-/-- A test module's check callback: the check's name, whether it held, a detail shown on failure. -/
-abbrev Check := String → Bool → String → IO Unit
-
 /-- The pass / fail counters of a test main. -/
 structure Result where
   /-- The number of checks that passed. -/
@@ -73,56 +70,6 @@ def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : 
   else
     r.modify fun (p, f) => (p, f + 1)
     IO.eprintln (failLine ())
-
-/-- The words before the name of a failed bound (`boundCheck`): its `FAIL` line reads
-`FAIL: time bound exceeded: <name>`, as a failed `load_bound` of the terminal suite reads
-(`tests/pty/harness_py.py`). The retry rule (`scripts/timing-bound.txt`) lets a failed timing stage
-pass on its retry only when each of its failed checks starts with them. -/
-def timeBoundWords : String := "time bound exceeded: "
-
-/-- A time, CPU or memory bound of a timing unit: the check `name` holds when `measured ≤ limit`
-(`measured < limit` with `strict`). This is the one way a test asserts such a bound; a state of
-the same run (a count, a cursor, a text) is a check of its own, through `check`. A failed bound is
-named `timeBoundWords ++ name`, a bound that holds `name`; the detail gives both values, then
-`detail`. -/
-def boundCheck {α : Type} [LE α] [LT α] [DecidableRel (α := α) (· ≤ ·)]
-    [DecidableRel (α := α) (· < ·)] [ToString α] (check : Check) (name : String)
-    (measured limit : α) (detail : String := "") (strict : Bool := false) : IO Unit :=
-  let ok := if strict then decide (measured < limit) else decide (measured ≤ limit)
-  let rel := if strict then "<" else "≤"
-  let more := if detail.isEmpty then "" else s!"; {detail}"
-  check (if ok then name else timeBoundWords ++ name) ok
-    s!"measured {measured}, bound {rel} {limit}{more}"
-
-/-- One try of a timed measurement: the bounds it measured (a name, the measured value, the limit:
-the bound holds when the value is at most the limit) and the states of the same run (a name,
-whether it holds), with a detail for the report. -/
-structure Measured where
-  /-- The bounds: name, measured value, limit. -/
-  bounds : Array (String × Nat × Nat) := #[]
-  /-- The states: name, whether it holds. -/
-  states : Array (String × Bool) := #[]
-  /-- The numbers, for the report. -/
-  detail : String := ""
-
-/-- Whether every bound of `m` holds. -/
-def Measured.boundsHold (m : Measured) : Bool := m.bounds.all fun (_, v, l) => v ≤ l
-
-/-- Reports `m` through `check`: each bound through `boundCheck`, each state as an ordinary check,
-each with the detail. -/
-def Measured.report (check : Check) (m : Measured) : IO Unit := do
-  for (n, v, l) in m.bounds do boundCheck check n v l m.detail
-  for (n, ok) in m.states do check n ok m.detail
-
-/-- `measure` once, and once more when a bound of the first try failed (a busy moment of the
-machine): the second try, its detail naming the first's. A state holds only when it held in both
-tries, so a second try never hides a state that failed. -/
-def measureTwice (measure : IO Measured) : IO Measured := do
-  let m ← measure
-  if m.boundsHold then return m
-  let m2 ← measure
-  let states := m2.states.mapIdx fun i (n, ok) => (n, ok && (m.states[i]?.map (·.2)).getD true)
-  return { m2 with states, detail := s!"{m2.detail} (first try: {m.detail})" }
 
 /-- `FAIL: <name>` and, when there is one, the detail on the next line, indented (the stub suite's
 format). -/

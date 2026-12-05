@@ -495,21 +495,31 @@ lost if you don't save them.". It has {menu}[Save All], {menu}[Discard] and {men
 the copies of the other tabs. If no copy can be written at all (the folder cannot be written, the
 disk is full), the quit asks about every unsaved tab.
 
-IDEiL keeps the input line of the Scratchpad in a recovery copy too. If its copy is not current, the
+IDEiL keeps the input line of the Scratchpad in a recovery copy too. If no copy keeps the input, the
 question names the input after the tabs ("Unsaved changes in a.lean, the Scratchpad's input."). This
-happens when copies are on but cannot be written. The quit then asks also when no tab is unsaved.
-The quit does not ask in these cases:
+happens when copies are off, or when IDEiL cannot write them. The quit then asks also when no tab is
+unsaved. The quit does not ask in these cases:
 
 * an empty input
-* the code of a page in the input
-* recovery copies that you set to off.
+* the code of a page in the input.
 
-{menu}[Save All] saves the tabs. IDEiL cannot save the input, so IDEiL stays open and names the
-input. {menu}[Discard] quits.
+IDEiL cannot save the input to a file. When the input is the only unsaved text, the dialog says "The
+Scratchpad's input has no recovery copy" and gives the reason. It also says "It cannot be saved to
+a file. Quitting loses it.". It has {menu}[Quit] and {menu}[Cancel], and {menu}[Cancel] is selected.
+{kbd}[Cmd-Q] again quits.
 
-{menu}[Save All] in a quit dialog saves each unsaved tab. When all the saves succeed, IDEiL quits,
-as VS Code does. IDEiL keeps the recovery copy of the Scratchpad's input, and restores the input
-the next time that you open IDEiL.
+{menu}[Save All] in a quit dialog saves each unsaved tab. When all the saves succeed, IDEiL checks
+again before it quits, as VS Code does. If a recovery copy keeps the input, IDEiL quits, and the
+next start restores the input. Otherwise IDEiL asks about the input alone.
+
+A dialog acts on the text that it names when it opens. Example: a copy write fails while the
+dialog is open. Then {menu}[Discard] does not discard the input that the dialog did not name.
+IDEiL asks about the input first.
+
+If IDEiL cannot remove a recovery copy of text that you discarded or saved, IDEiL tells you before
+it quits. The dialog names the copies. It says "The next start does not restore them.". IDEiL
+records this in a file beside the folder of the copies. If IDEiL cannot write that file either, the
+dialog says that the next start restores them.
 
 When a save fails, IDEiL stays open. The dialog closes, and the message names the
 files that IDEiL did not save, with the reasons. Example: "Not saved, IDEiL stays open: b.lean
@@ -526,10 +536,11 @@ command. Before a quit, IDEiL saves the layout of the window and the session of 
 To be asked about every unsaved file on a quit, set `askToSaveOnQuit = on` in the settings file
 ({ref "settings"}[Settings]). {kbd}[Cmd-Q] then shows a dialog that names the files. The dialog
 offers {menu}[Save All], {menu}[Discard] and {menu}[Cancel]. Discard also drops the recovery
-copies of the files. The dialog does not name the input of the Scratchpad, so IDEiL keeps its
-recovery copy.
+copies of the files. When a recovery copy keeps the input of the Scratchpad, the dialog does not
+name the input, and IDEiL keeps its recovery copy.
 
-If IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), a quit with unsaved files always asks.
+If IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), a quit with unsaved files or an input in
+the Scratchpad always asks.
 Then the close button of the window closes a dialog that is open (the trust prompt, a delete
 question) unanswered, and quits. It asks first only about unsaved files.
 

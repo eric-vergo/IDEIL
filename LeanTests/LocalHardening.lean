@@ -49,10 +49,11 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 /-- Read every line of `sh -c script` with a `LineReader`, within `ms` milliseconds; `none` when
 the reader did not finish in time (the shell and its children are killed then). Also the time it
 took. -/
-private def readLines (script : String) (ms : Nat) : IO (Option (Array String) × Nat) := do
+private def readLines (script : String) (ms : Nat) :
+    IO (Option (Array String) × LeanTests.Support.Span) := do
   let c ← Ideil.Rt.IO.spawnUngated { cmd := "sh", args := #["-c", script], stderr := .null }
-  let some out := c.stdout? | return (none, 0)
-  let t0 ← IO.monoMsNow
+  let some out := c.stdout? | return (none, .zero)
+  let t0 ← LeanTests.Support.Stamp.now
   let task ← IO.asTask (prio := .dedicated) do
     let r ← Ideil.Rt.IO.LineReader.new out
     let mut acc := #[]
@@ -61,12 +62,8 @@ private def readLines (script : String) (ms : Nat) : IO (Option (Array String) �
       | some l => acc := acc.push l
       | none => break
     return acc
-  let deadline := t0 + ms
-  repeat
-    if ← IO.hasFinished task then break
-    if (← IO.monoMsNow) > deadline then break
-    IO.sleep 20
-  let dt := (← IO.monoMsNow) - t0
+  discard <| LeanTests.Support.waitUntil (IO.hasFinished task) ms (stepMs := 20)
+  let dt ← t0.elapsed
   unless ← IO.hasFinished task do
     Ideil.Rt.IO.killAll ((← Ideil.Rt.IO.descendants c.pid.toNat) ++ #[c.pid.toNat])
     discard <| c.wait
@@ -83,13 +80,13 @@ def lineCap (check : Check) : IO Unit := do
   let mib := 1024 * 1024
   let marker := " [line truncated at 16 MiB]"
   match ls with
-  | none => check "child line: a 1 GiB line is read within 90 s" false s!"{dt} ms"
+  | none => check "child line: a 1 GiB line is read within 90 s" false s!"{dt.msText} ms"
   | some ls =>
     let first := ls[0]?.getD ""
     check "child line: a 1 GiB line arrives cut to 16 MiB with the marker"
       (ls.size == 2 && first.utf8ByteSize == 16 * mib + marker.utf8ByteSize &&
         first.endsWith marker && ls[1]? == some "after")
-      s!"{ls.size} lines, the first {first.utf8ByteSize} bytes, {dt} ms"
+      s!"{ls.size} lines, the first {first.utf8ByteSize} bytes, {dt.msText} ms"
 
 /-- A 15 MiB line (under the cap) in pipe-sized reads: read in well under a second (the
 re-appending reader took several, rescanning and copying the whole line on every read). -/
@@ -99,7 +96,7 @@ def lineLinear (check : Check) : IO Unit := do
     | some ls => ls.size == 2 && (ls[0]?.map (·.utf8ByteSize)) == some 15728640
     | none => false
   LeanTests.Support.boundCheck check
-      "child line: a 15 MiB line is split in linear time (under 1.5 s)" dt 1500 "ms"
+      "child line: a 15 MiB line is split in linear time (under 1.5 s)" dt (.ofMs 1500)
     (strict := true)
   check "child line: a 15 MiB line is read whole, then the next line" ok
     s!"{ls.map (·.size)} lines"

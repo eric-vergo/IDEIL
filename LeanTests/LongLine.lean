@@ -78,20 +78,20 @@ def longState (n : Nat) (p : Pos := ⟨0, 0⟩) (utf8 : Bool := false) : State :
 new state and the phases' times (the reducer, `prepareFrame`, the composed screen, the hit map's
 named targets). -/
 def frameWith (s : State) (now : Nat) (evs : State → Array Event) : IO (State × Phases) := do
-  let t0 ← IO.monoNanosNow
+  let t0 ← LeanTests.Support.Stamp.now
   let s ← IO.lazyPure fun _ =>
     (evs s).foldl (fun s e => (update s e).1) (update s (.tick now)).1
-  let t1 ← IO.monoNanosNow
+  let t1 ← LeanTests.Support.Stamp.now
   let s ← IO.lazyPure fun _ => s.prepareFrame
-  let t2 ← IO.monoNanosNow
+  let t2 ← LeanTests.Support.Stamp.now
   let h := VM.Hit.Map.of s
   let scr ← IO.lazyPure fun _ => screenOf s h.l
   let k := scr.cells.size
-  let t3 ← IO.monoNanosNow
+  let t3 ← LeanTests.Support.Stamp.now
   let n := h.lines.size + k % 1
-  let t4 ← IO.monoNanosNow
+  let t4 ← LeanTests.Support.Stamp.now
   let ph : Phases :=
-    { update := t1 - t0, prepare := t2 - t1, screen := t3 - t2, targets := t4 - t3 }
+    { update := t0.span t1, prepare := t1.span t2, screen := t2.span t3, targets := t3.span t4 }
   return ({ s with nowMs := now + n % 1 }, ph)
 
 /-- `k` frames on `s`, 60 ms apart on the state's clock, the `i`-th with the events `evs i s`. -/
@@ -483,7 +483,7 @@ def run (check : Check) : IO Unit := do
 /-! ### Timing -/
 
 /-- The keystroke budget a frame showing a very long line keeps (µs): 8 ms. -/
-def budgetUs : Nat := 8000
+def budgetUs : LeanTests.Support.Span := .ofUs 8000
 
 /-- The frame kinds the timing unit measures, by name, with their frames on a line of `n`
 characters: a cursor move, a typed character elsewhere, a horizontal wheel step, a live-resize
@@ -535,14 +535,13 @@ count, when frames land on the efficiency cores. -/
 def timing (check : Check) : IO Unit := do
   LeanTests.Support.capTimingLoad 8
   for (name, frames) in frameKinds do
-    let med (n : Nat) : IO Nat := do
-      return (LargeFileKeys.median ((← frames n).map Phases.total)) / 1000
+    let med (n : Nat) : IO LeanTests.Support.Span := do
+      return LargeFileKeys.median ((← frames n).map Phases.total)
     let small ← med 2000
     let mid ← med 200000
     let big ← med 2000000
-    IO.println s!"long line timing, {name}: {small} / {mid} / {big} µs at 2,000 / 200,000 / \
-      2,000,000 characters"
-    let detail := s!"{small} / {mid} / {big} µs"
+    let detail := s!"{small.usText} / {mid.usText} / {big.usText} µs"
+    IO.println s!"long line timing, {name}: {detail} at 2,000 / 200,000 / 2,000,000 characters"
     LeanTests.Support.boundCheck check
         s!"long line: {name} with 2,000,000 characters on screen within the keystroke \
       budget" big budgetUs detail
@@ -557,7 +556,7 @@ def timing (check : Check) : IO Unit := do
     -- or a few more copies of it fails the check
     let edit := (name.splitOn "non-ASCII").length > 1
     let k := if name == "the infoview and Problems quoting it" then 8 else if edit then 2 else 4
-    let slack := if edit then 1500 else 1000
+    let slack := LeanTests.Support.Span.ofUs (if edit then 1500 else 1000)
     LeanTests.Support.boundCheck check
         s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character \
       frame" big (k * small + slack) detail
@@ -566,10 +565,10 @@ def timing (check : Check) : IO Unit := do
       frame" mid (k * small + slack) detail
 
 /-- The median frame of 10 characters typed on the long line of `n` characters (not ASCII with
-`utf8`) from column `col` on, in µs. -/
-def typeOnMedian (n col : Nat) (utf8 : Bool) : IO Nat := do
+`utf8`) from column `col` on. -/
+def typeOnMedian (n col : Nat) (utf8 : Bool) : IO LeanTests.Support.Span := do
   let ps ← framesOn (longState n ⟨0, col⟩ utf8) 10 fun _ _ => #[key (.char 'x')]
-  return LargeFileKeys.median (ps.map Phases.total) / 1000
+  return LargeFileKeys.median (ps.map Phases.total)
 
 /-- Prints the median frame of a character typed on the long line at its start, middle and end,
 ASCII and not, at 20,000 to 20,000,000 characters (`IDEIL_LONG_LINE_TYPE=1`; the sizes from
@@ -581,7 +580,7 @@ def typeTable : IO Unit := do
     for utf8 in [false, true] do
       let mut row := s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
       for (nm, col) in [("start", 5), ("middle", n / 2), ("end", n)] do
-        row := row ++ s!" {nm} {← typeOnMedian n col utf8} µs"
+        row := row ++ s!" {nm} {(← typeOnMedian n col utf8).usText} µs"
       IO.println row
 
 /-- With `IDEIL_LONG_LINE_BENCH=1`, prints the table and answers true (the test binary then stops);

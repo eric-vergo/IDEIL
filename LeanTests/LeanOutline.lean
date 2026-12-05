@@ -378,7 +378,7 @@ def run (check : Check) : IO Unit := do
 /-- The scanner's time on 50k lines (the template of `50k first frame` in LeanTests/Unit.lean): a
 timing unit, the timing stage of `scripts/qa.sh` runs it. -/
 def timing (check : Check) : IO Unit := do
-  let t := (← IO.monoMsNow) % 2
+  let t ← LeanTests.Support.runtimeBit
   let tmpl : Array String := #[
     "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
     "  simp [Nat.add_comm] -- done",
@@ -391,11 +391,11 @@ def timing (check : Check) : IO Unit := do
   let big := (Array.range (50000 + t)).map fun i => tmpl[i % tmpl.size]!
   -- CPU time, so a loaded machine does not fail it
   let (bs, ms, wall) ← LeanTests.Support.timedPure fun _ => Outline.symbols .lean big
-  IO.println s!"syntactic Lean outline: 50k lines, {bs.size} symbols in {ms} ms CPU ({wall} ms \
-    wall)"
+  IO.println s!"syntactic Lean outline: 50k lines, {bs.size} symbols in {ms.msText} ms CPU \
+    ({wall.msText} ms wall)"
   -- 150 ms: the bound for a full pass over 50k lines, measured on an Apple M2 Ultra
   LeanTests.Support.boundCheck check
-      "scanner: 50k lines < 150 ms" ms 150 s!"CPU time in ms; {wall} ms wall"
+      "scanner: 50k lines < 150 ms" ms (.ofMs 150) s!"CPU time; {wall.msText} ms wall"
     (strict := true)
   check "scanner: 50k lines give one symbol for every two lines" (bs.size == (big.size + 1) / 2)
     s!"{bs.size} symbols"

@@ -4,15 +4,146 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# CPU time for timing checks
+# Measured times, opaque outside this module
 
-The CPU time of the test process, for timing checks that must not fail because other processes
-load the machine (a wall-clock bound measured the load: `50k first frame < 150 ms` failed at
-169 ms under a parallel build and passed at 122 ms alone). Read from `ps -o cputime=` (user plus
-system time, centiseconds on macOS and procps); `none` when `ps` cannot be run.
+The one place where a timing unit reads a clock, and the one place where a measured time is
+compared with a bound. A test gets a time only as a `Span` (from `Stamp.now` and `Stamp.span`,
+`timeOf`, `timeOfPure`, `timed`, `timedPure`), whose value is private to this module: a test can
+add, subtract, scale, sum and take medians, percentiles, the least or the largest of spans, and show
+one as text, but it cannot compare one with anything. The comparison happens only in `boundCheck`,
+`boundCheckAll`, `loadBoundTime` and `Measured.report`, which name a failed bound
+`time bound exceeded: <name>` (`timeBoundWords`). The static check `lean_clocks_outside_support`
+(`scripts/retry_rule.py`) holds every function a timing unit reaches in `LeanTests` to reading no
+clock itself (`IO.monoMsNow`, `IO.monoNanosNow` and the like) and using no recursor that could open
+a `Span`. A wait for a state
+uses `waitUntil`, which reads the clock here and returns whether the state came.
+
+The CPU time of the test process is read from `ps -o cputime=` (user plus system time, centiseconds
+on macOS and procps): a wall-clock bound measured the load (`50k first frame < 150 ms` failed at
+169 ms under a parallel build and passed at 122 ms alone).
 -/
 
 namespace LeanTests.Support
+
+/-- A check's callback: the check's name, whether it held, a detail shown on failure. -/
+abbrev Check := String → Bool → String → IO Unit
+
+/-- A measured time. Its value is private to this module: outside it, a span can be added,
+subtracted, scaled, summed and shown, never compared (see the module doc). -/
+structure Span where
+  private mk ::
+  /-- The time in nanoseconds. -/
+  private ns : Nat
+
+namespace Span
+
+/-- No time. -/
+def zero : Span := ⟨0⟩
+
+/-- `n` nanoseconds (a limit, or a constant of a bound). -/
+def ofNs (n : Nat) : Span := ⟨n⟩
+
+/-- `n` microseconds. -/
+def ofUs (n : Nat) : Span := ⟨n * 1000⟩
+
+/-- `n` milliseconds. -/
+def ofMs (n : Nat) : Span := ⟨n * 1000000⟩
+
+/-- `x` milliseconds (a fractional limit), rounded down to a nanosecond. -/
+def ofMsFloat (x : Float) : Span := ⟨(x * 1000000).toUInt64.toNat⟩
+
+instance : Add Span := ⟨fun a b => ⟨a.ns + b.ns⟩⟩
+instance : Sub Span := ⟨fun a b => ⟨a.ns - b.ns⟩⟩
+instance : HMul Nat Span Span := ⟨fun k a => ⟨k * a.ns⟩⟩
+instance : HMul Span Nat Span := ⟨fun a k => ⟨a.ns * k⟩⟩
+instance : HDiv Span Nat Span := ⟨fun a k => ⟨a.ns / k⟩⟩
+instance : Inhabited Span := ⟨zero⟩
+
+/-- The sum of `xs`. -/
+def sum (xs : Array Span) : Span := ⟨xs.foldl (fun a x => a + x.ns) 0⟩
+
+/-- `xs` sorted from the shortest. -/
+private def sorted (xs : Array Span) : Array Nat := (xs.map (·.ns)).qsort (· < ·)
+
+/-- The median of `xs` (the upper one of an even count; zero for none). -/
+def median (xs : Array Span) : Span := ⟨(sorted xs).getD (xs.size / 2) 0⟩
+
+/-- The value at `num / den` of `xs` sorted from the shortest (`percentile xs 9 10`: the 90th
+percentile), zero for none. -/
+def percentile (xs : Array Span) (num den : Nat) : Span :=
+  ⟨(sorted xs).getD (xs.size * num / den) 0⟩
+
+/-- The shortest of `xs` (zero for none). -/
+def least (xs : Array Span) : Span := ⟨(sorted xs).getD 0 0⟩
+
+/-- The longest of `xs` (zero for none). -/
+def largest (xs : Array Span) : Span := ⟨xs.foldl (fun a x => max a x.ns) 0⟩
+
+/-- The span in whole milliseconds, as text (`"12"`). -/
+def msText (a : Span) : String := toString (a.ns / 1000000)
+
+/-- The span in whole microseconds, as text (`"1234"`). -/
+def usText (a : Span) : String := toString (a.ns / 1000)
+
+/-- The span in nanoseconds, as text. -/
+def nsText (a : Span) : String := toString a.ns
+
+/-- The span in milliseconds with a fraction, as text (`"1.234500"`). -/
+def msFloatText (a : Span) : String := toString (a.ns.toFloat / 1000000)
+
+/-- The span in microseconds with a fraction, as text. -/
+def usFloatText (a : Span) : String := toString (a.ns.toFloat / 1000)
+
+/-- `n` items in `a`, as items per second, as text (`"1234"`; `"∞"` for no time). -/
+def perSecondText (a : Span) (n : Nat) : String :=
+  if a.ns == 0 then "∞" else toString (n * 1000000000 / a.ns)
+
+/-- A span shows as whole microseconds with ` µs`. -/
+instance : ToString Span := ⟨fun a => s!"{a.usText} µs"⟩
+
+end Span
+
+/-- A reading of the monotonic clock. Like `Span`, its value is private to this module. -/
+structure Stamp where
+  private mk ::
+  /-- The clock's nanoseconds. -/
+  private ns : Nat
+
+/-- The monotonic clock now. -/
+def Stamp.now : IO Stamp := return ⟨← IO.monoNanosNow⟩
+
+/-- The time from `t0` to `t1` (zero when `t1` is earlier). -/
+def Stamp.span (t0 t1 : Stamp) : Span := Span.ofNs (t1.ns - t0.ns)
+
+/-- The time from `t0` to now. -/
+def Stamp.elapsed (t0 : Stamp) : IO Span := return t0.span (← Stamp.now)
+
+/-- `act` and its wall time. -/
+def timeOf {α : Type} (act : IO α) : IO (α × Span) := do
+  let t0 ← Stamp.now
+  let a ← act
+  return (a, t0.span (← Stamp.now))
+
+/-- `f ()` evaluated and its wall time: a thunk, so the work happens between the two readings. -/
+def timeOfPure {α : Type} (f : Unit → α) : IO (α × Span) := do
+  let t0 ← Stamp.now
+  let a ← IO.lazyPure f
+  return (a, t0.span (← Stamp.now))
+
+/-- Waits until `cond` holds, asking every `stepMs` milliseconds and at most `limitMs`
+milliseconds in all: whether it held. The wait is for a state; the limit only ends a wait that
+never sees it, and decides no bound. -/
+def waitUntil (cond : IO Bool) (limitMs : Nat) (stepMs : Nat := 10) : IO Bool := do
+  let deadline := (← IO.monoMsNow) + limitMs
+  repeat
+    if ← cond then return true
+    if (← IO.monoMsNow) ≥ deadline then return false
+    IO.sleep stepMs.toUInt32
+  return false
+
+/-- `0` or `1`, which the compiler cannot know: a unit sizes its work with it so that the work is
+not computed once at compile time. (One bit, so that no time can be read through it.) -/
+def runtimeBit : IO Nat := return (← IO.monoMsNow) % 2
 
 /-- `[[H:]M:]S.cc` (ps's `cputime`) in milliseconds. -/
 def parseCpuTime (t : String) : Option Nat := do
@@ -27,33 +158,124 @@ def parseCpuTime (t : String) : Option Nat := do
   return ((h * 60 + m) * 60 + s) * 1000 + cs * 10
 
 /-- This process's CPU time so far (ms), `none` when unknown. -/
-def cpuMs : IO (Option Nat) := do
+private def cpuMs : IO (Option Nat) := do
   try
     let out ← IO.Process.output
       { cmd := "ps", args := #["-o", "cputime=", "-p", toString (← IO.Process.getPID)] }
     return if out.exitCode == 0 then parseCpuTime out.stdout else none
   catch _ => return none
 
-/-- Run `act`; its CPU time (ms) when known, else its wall time, with the wall time. -/
-def timed {α : Type} (act : IO α) : IO (α × Nat × Nat) := do
-  let c0 ← cpuMs
-  let w0 ← IO.monoMsNow
-  let a ← act
-  let w1 ← IO.monoMsNow
-  let c1 ← cpuMs
-  let cpu := match c0, c1 with | some x, some y => y - x | _, _ => w1 - w0
-  return (a, cpu, w1 - w0)
+/-- This process's CPU time so far, `none` when unknown. -/
+def cpuNow : IO (Option Span) := return (← cpuMs).map Span.ofMs
 
-/-- Evaluate `f ()`; its CPU time (ms) when known, else its wall time, with the wall time. A
-thunk, so the work happens between the two readings. -/
-def timedPure {α : Type} (f : Unit → α) : IO (α × Nat × Nat) := do
+/-- Run `act`; its CPU time when known, else its wall time, with the wall time. -/
+def timed {α : Type} (act : IO α) : IO (α × Span × Span) := do
   let c0 ← cpuMs
-  let w0 ← IO.monoMsNow
-  let a := f ()
-  let w1 ← IO.monoMsNow
+  let w0 ← Stamp.now
+  let a ← act
+  let w1 ← Stamp.now
   let c1 ← cpuMs
-  let cpu := match c0, c1 with | some x, some y => y - x | _, _ => w1 - w0
-  return (a, cpu, w1 - w0)
+  let wall := w0.span w1
+  let cpu := match c0, c1 with | some x, some y => Span.ofMs (y - x) | _, _ => wall
+  return (a, cpu, wall)
+
+/-- Evaluate `f ()`; its CPU time when known, else its wall time, with the wall time. A thunk, so
+the work happens between the two readings. -/
+def timedPure {α : Type} (f : Unit → α) : IO (α × Span × Span) := timed (IO.lazyPure f)
+
+/-- The words before the name of a failed bound (`boundCheck`): its `FAIL` line reads
+`FAIL: time bound exceeded: <name>`, as a failed `load_bound` of the terminal suite reads
+(`tests/pty/harness_py.py`). The retry rule (`scripts/timing-bound.txt`) lets a failed timing stage
+pass on its retry only when each of its failed checks starts with them. -/
+def timeBoundWords : String := "time bound exceeded: "
+
+/-- A time bound of a timing unit: the check `name` holds when `measured ≤ limit`
+(`measured < limit` with `strict`). This is the one way a test asserts a time bound; a state of the
+same run (a count, a cursor, a text) is a check of its own, through `check`. A failed bound is named
+`timeBoundWords ++ name`, a bound that holds `name`; the detail gives both values, then `detail`. -/
+def boundCheck (check : Check) (name : String) (measured limit : Span) (detail : String := "")
+    (strict : Bool := false) : IO Unit :=
+  let ok := if strict then measured.ns < limit.ns else measured.ns ≤ limit.ns
+  let rel := if strict then "<" else "≤"
+  let more := if detail.isEmpty then "" else s!"; {detail}"
+  check (if ok then name else timeBoundWords ++ name) ok
+    s!"measured {measured.usFloatText} µs, bound {rel} {limit.usFloatText} µs{more}"
+
+/-- Many time bounds as one check `name`: it holds when each row's measured time is at most its
+limit (a row: what is measured, the time, the limit). A failed one is named as `boundCheck` names
+it, and its detail names each row over its limit, then `detail`. -/
+def boundCheckAll (check : Check) (name : String) (rows : Array (String × Span × Span))
+    (detail : String := "") : IO Unit :=
+  let over := rows.filter fun (_, v, l) => v.ns > l.ns
+  let ok := over.isEmpty
+  let shown := over.toList.map fun (n, v, l) => s!"{n}: {v.msFloatText} ms (bound {l.msFloatText})"
+  let more := if detail.isEmpty then "" else s!"; {detail}"
+  check (if ok then name else timeBoundWords ++ name) ok
+    s!"{rows.size} bounds, over: {shown}{more}"
+
+/-- A bound of a timing unit on something other than a time (a count, a size, a memory figure):
+the check `name` holds when `measured ≤ limit`, named as `boundCheck` names a time bound. -/
+def countBound (check : Check) (name : String) (measured limit : Nat) (detail : String := "") :
+    IO Unit :=
+  let ok := measured ≤ limit
+  let more := if detail.isEmpty then "" else s!"; {detail}"
+  check (if ok then name else timeBoundWords ++ name) ok
+    s!"measured {measured}, bound ≤ {limit}{more}"
+
+/-- One try of a timed measurement: the bounds it measured (a name, the measured time, the limit:
+the bound holds when the time is at most the limit), its bounds on slow runs (`outliers`), and the
+states of the same run (a name, whether it holds), with a detail for the report. -/
+structure Measured where
+  /-- The bounds: name, measured time, limit. -/
+  bounds : Array (String × Span × Span) := #[]
+  /-- The bounds on slow runs: name, the runs measured, the runs of the reference, a factor `k`
+  and a slack `e`. The bound holds when at most `e` more of the runs measured than of the
+  reference's are slower than `k` times the reference's median (a run that a stall of the machine
+  slows hits both alike). -/
+  outliers : Array (String × Array Span × Array Span × Nat × Nat) := #[]
+  /-- The states: name, whether it holds. -/
+  states : Array (String × Bool) := #[]
+  /-- The numbers, for the report. -/
+  detail : String := ""
+
+/-- The runs of `xs` slower than `k` times the median of `ref`. -/
+private def slowRuns (xs ref : Array Span) (k : Nat) : Nat :=
+  let line := k * (Span.median ref).ns
+  (xs.filter (·.ns > line)).size
+
+/-- Whether the slow-run bound `(xs, ref, k, e)` holds, and its numbers. -/
+private def outlierHolds (xs ref : Array Span) (k e : Nat) : Bool × String :=
+  let (a, b) := (slowRuns xs ref k, slowRuns ref ref k)
+  (a ≤ b + e, s!"{a} runs over {k} × the reference's median, {b} of the reference's, slack {e}")
+
+/-- Whether every bound of `m` holds. -/
+private def Measured.boundsHold (m : Measured) : Bool :=
+  m.bounds.all (fun (_, v, l) => v.ns ≤ l.ns) &&
+    m.outliers.all fun (_, xs, ref, k, e) => (outlierHolds xs ref k e).1
+
+/-- Reports `m` through `check`: each bound through `boundCheck` (a slow-run bound named as
+`boundCheck` names a failed one), each state as an ordinary check, each with the detail. -/
+def Measured.report (check : Check) (m : Measured) : IO Unit := do
+  for (n, v, l) in m.bounds do boundCheck check n v l m.detail
+  for (n, xs, ref, k, e) in m.outliers do
+    let (ok, nums) := outlierHolds xs ref k e
+    check (if ok then n else timeBoundWords ++ n) ok s!"{nums}; {m.detail}"
+  for (n, ok) in m.states do check n ok m.detail
+
+/-- `measure`, and again while a bound of the last try failed (a busy moment of the machine), at
+most `tries` times in all: the last try, its detail naming the earlier ones'. A state holds only
+when it held in every try, so a later try never hides a state that failed. -/
+def measureTries (tries : Nat) (measure : IO Measured) : IO Measured := do
+  let mut m ← measure
+  for _ in [1:tries] do
+    if m.boundsHold then break
+    let m2 ← measure
+    let states := m2.states.mapIdx fun i (n, ok) => (n, ok && (m.states[i]?.map (·.2)).getD true)
+    m := { m2 with states, detail := s!"{m2.detail} (an earlier try: {m.detail})" }
+  return m
+
+/-- `measure` once, and once more when a bound of the first try failed (`measureTries 2`). -/
+def measureTwice (measure : IO Measured) : IO Measured := measureTries 2 measure
 
 /-- The 1-minute load average, from `sysctl` (0 when it cannot be read). -/
 def loadAvg : IO Float := do
@@ -67,6 +289,35 @@ def loadAvg : IO Float := do
       return i.toNat!.toFloat + f.toNat!.toFloat / den
     | none => return 0
   catch _ => return 0
+
+/-- The failed checks of timing units that were reported not comparable (the load stayed high). -/
+initialize notComparable : IO.Ref Nat ← IO.mkRef 0
+
+/-- The 1-minute load average limit of the timing stage (`IDEIL_TIMING_MAX_LOAD`, default the
+number of cores: above it the processes wait for a core, and a measured time measures the wait). -/
+def timingMaxLoad : IO Float := do
+  match (← IO.getEnv "IDEIL_TIMING_MAX_LOAD").bind String.toNat? with
+  | some n => return n.toFloat
+  | none =>
+    try
+      let out ← IO.Process.output { cmd := "/usr/sbin/sysctl", args := #["-n", "hw.ncpu"] }
+      return (out.stdout.trimAscii.toString.toNat?.getD 8).toFloat
+    catch _ => return 8
+
+/-- `boundCheck` outside the timing stage (a suite without timing units, such as the engine suite,
+whose bound is on a round trip between processes): a failure while the 1-minute load average is
+above `timingMaxLoad` prints `NOT COMPARABLE: <name> (load <l> > <max>; <detail>)` on stderr and
+counts as not comparable instead of failed. -/
+def loadBoundTime (check : Check) (name : String) (measured limit : Span) (detail : String := "") :
+    IO Unit := do
+  if measured.ns ≤ limit.ns then return ← boundCheck check name measured limit detail
+  let load ← loadAvg
+  let maxLoad ← timingMaxLoad
+  if load > maxLoad then
+    IO.eprintln s!"NOT COMPARABLE: {name} (load {load} > {maxLoad}; measured \
+      {measured.usFloatText} µs, bound ≤ {limit.usFloatText} µs; {detail})"
+    notComparable.modify (· + 1)
+  else boundCheck check name measured limit detail
 
 /-- Whether this process holds the machine-wide timing lock, or measures without it because it
 gave up waiting (`withTimingLock` inside either runs its action at once). -/

@@ -54,9 +54,6 @@ namespace LeanTests.Support
 /-- The checks counted so far by `count` and `countPair` (a unit's count is the difference). -/
 initialize checksSeen : IO.Ref Nat ← IO.mkRef 0
 
-/-- The failed checks of timing units that were reported not comparable (the load stayed high). -/
-initialize notComparable : IO.Ref Nat ← IO.mkRef 0
-
 /-- One check held back while a timing unit runs: its name, whether it held, and what counting it
 does (`count`'s ordinary work). -/
 structure Held where
@@ -114,17 +111,6 @@ def UnitPick.runs (p : UnitPick) (name : String) (i : Nat) : Bool :=
     let parts := name.splitOn "."
     let short := ".".intercalate (parts.drop (parts.length - 2))
     ns.contains name || ns.contains short
-
-/-- The 1-minute load average limit of the timing stage (`IDEIL_TIMING_MAX_LOAD`, default the
-number of cores: above it the processes wait for a core, and a measured time measures the wait). -/
-def timingMaxLoad : IO Float := do
-  match (← IO.getEnv "IDEIL_TIMING_MAX_LOAD").bind String.toNat? with
-  | some n => return n.toFloat
-  | none =>
-    try
-      let out ← IO.Process.output { cmd := "/usr/sbin/sysctl", args := #["-n", "hw.ncpu"] }
-      return (out.stdout.trimAscii.toString.toNat?.getD 8).toFloat
-    catch _ => return 8
 
 /-- Run `act` holding its checks back; the held checks. When `act` throws, the checks it made are
 counted as they are and the error goes on. -/

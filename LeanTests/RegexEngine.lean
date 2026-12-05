@@ -119,9 +119,9 @@ def errors : Array (String × String) := #[
 private def showE (e : Except String Regex) : String :=
   match e with | .ok _ => "ok" | .error m => m
 
-/-- The CPU milliseconds `f` takes (forced through its result's size), so a loaded machine does
+/-- The CPU time `f` takes (forced through its result's size), so a loaded machine does
 not fail a bound; the wall time when the CPU time is unknown. -/
-def timeMs (f : Unit → Nat) : IO (Nat × Nat) := do
+def timeMs (f : Unit → Nat) : IO (LeanTests.Support.Span × Nat) := do
   let (n, ms, _) ← LeanTests.Support.timedPure f
   return (ms, n)
 
@@ -199,7 +199,7 @@ def timing (check : Check) : IO Unit := do
     | .ok r =>
       let (ms, n) ← timeMs fun _ => (r.findAll as10k).1.size
       LeanTests.Support.boundCheck check
-          s!"regex: the pathological pattern {p} on 10k chars < 50 ms" ms 50 "ms"
+          s!"regex: the pathological pattern {p} on 10k chars < 50 ms" ms (.ofMs 50)
         (strict := true)
       if n != 0 then wrong := wrong.push s!"{p}: {n} matches"
   check s!"regex: {pats.size} pathological patterns on 10k chars compile and find no match"
@@ -207,7 +207,7 @@ def timing (check : Check) : IO Unit := do
   let some r2 := (Regex.compile "(a*)*a" true).toOption | check "compile" false ""
   let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).1.size
   LeanTests.Support.boundCheck check
-      "regex: (a*)*a on 10k chars: one greedy match < 50 ms" ms2 50 "ms" (strict := true)
+      "regex: (a*)*a on 10k chars: one greedy match < 50 ms" ms2 (.ofMs 50) (strict := true)
   check "regex: (a*)*a on 10k chars gives one greedy match" (n2 == 1) s!"{n2}"
   -- the quadratic case is time-boxed
   let some r3 := (Regex.compile "a*x|a" true).toOption | check "compile" false ""
@@ -215,14 +215,14 @@ def timing (check : Check) : IO Unit := do
   let (_, cut) := r3.scan as10k.toList.toArray
   check "regex: a*x|a on 10k chars is cut by the step budget" cut ""
   LeanTests.Support.boundCheck check
-      "regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" ms3 2000 "ms"
+      "regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" ms3 (.ofMs 2000)
     (strict := true)
   -- a 50k-line file
   let lines := (Array.range 50000).map fun i => s!"theorem t{i} : {i} + 0 = {i} := by simp"
   let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "compile" false ""
   let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).1.size) 0
   LeanTests.Support.boundCheck check
-      "regex: 50k lines searched in under 3000 ms" ms4 3000 "ms" (strict := true)
+      "regex: 50k lines searched in under 3000 ms" ms4 (.ofMs 3000) (strict := true)
   check "regex: 50k lines searched give 5000 hits" (n4 == 5000) s!"{n4}"
 
 end RegexEngine

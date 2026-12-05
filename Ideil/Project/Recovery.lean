@@ -385,7 +385,8 @@ def writeMarker (d : System.FilePath) (lines : Array String) : IO Bool := do
     if lines.isEmpty then
       if ← Ideil.Rt.IO.fileExists (markerOf d) then Ideil.Rt.IO.remove (markerOf d)
     else
-      discard <| Ideil.Rt.IO.writeDurable (markerOf d) ("\n".intercalate lines.toList ++ "\n").toUTF8
+      let text := "\n".intercalate lines.toList ++ "\n"
+      discard <| Ideil.Rt.IO.writeDurable (markerOf d) text.toUTF8
     return true
   catch _ => return false
 

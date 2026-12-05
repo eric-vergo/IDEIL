@@ -577,8 +577,8 @@ def realTiming (check : Check) : IO Unit := do
     forget ws.root
     let c ← compute ws info #[]
     let w ← compute ws info #[]
-    LeanTests.Support.boundCheck check s!"real {name}: fingerprint cold < 1 s" c.ms 1000
-      s!"ms, {c.files.size} files; warm {w.ms} ms" (strict := true)
+    LeanTests.Support.boundCheck check s!"real {name}: fingerprint cold < 1 s" (.ofMs c.ms)
+      (.ofMs 1000) s!"{c.files.size} files; warm {w.ms} ms" (strict := true)
     check s!"real {name}: fingerprint warm reads nothing, chapters found"
       (w.reads == 0 && c.total == w.total && c.chapters.size ≥ 5 && !c.generator.isEmpty)
         s!"warm {w.reads} read, {c.chapters.size} chapters"

@@ -33,7 +33,7 @@ namespace ThRecipeJobs
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
 open Ideil.Core.Color (Rgb)
 open Ideil.Project
-open LeanTests.Support (Check withRtTempDir)
+open LeanTests.Support (Check Span withRtTempDir)
 open ThDesigner (base openD feed key runJobs ted cacheOf)
 
 /-! ## Helpers -/
@@ -443,9 +443,9 @@ def actions (s : State) : Array (String × Event) := Id.run do
 the first edit included, on Dark 2026 in a 140 × 40 terminal: a colour edit at most 4 ms (p95), the
 first one included, and nothing more than 10 ms (the record's budget for a step that decodes the
 visible scene again); and the start-up read of a theme file with and without a recipe. Under the
-timing lock with the load (the higher of the stretch's start and end); a stretch over budget is
-measured once more, each row keeping its better run; above load 33 it retries once
-and then logs `not comparable` instead of failing. -/
+timing lock with the load (the higher of the stretch's start and end); the stretch is measured
+twice, each row keeping its better run (preemption by other work only adds time); above load 33 it
+logs `not comparable` instead of failing. -/
 def runTiming (ck : Check) : IO Unit := do
   -- the designer just opened: no recipe yet (the first edit is kept), and with its recipe
   let (s0, cs0) := openD (base 140 40 .dark2026Term)
@@ -493,15 +493,14 @@ def runTiming (ck : Check) : IO Unit := do
   let recipeF := dir / "recipe.conf"
   let _ ← ConfigDir.writeText plainF (ThemeFile.toText ThemeSpec.dark2026Term)
   let _ ← ConfigDir.writeText recipeF (ThemeFile.toText ThemeSpec.dark2026Term (some r))
-  let readOnce (f : System.FilePath) : IO Float := do
-    let t0 ← IO.monoNanosNow
-    let (st, _) ← ThemeFile.choose (some f.toString) none
-    let t1 ← IO.monoNanosNow
-    return (t1 - t0).toFloat / 1e6 + (if st.isNone then 1000 else 0)
-  let measure : IO (Float × Array (String × Float × Float) × Array (Float × Float)) :=
+  -- (a read that finds no theme counts a second, so that it shows)
+  let readOnce (f : System.FilePath) : IO Span := do
+    let ((st, _), t) ← LeanTests.Support.timeOf (ThemeFile.choose (some f.toString) none)
+    return t + .ofMs (if st.isNone then 1000 else 0)
+  let measure : IO (Float × Array (String × Span × Span) × Array (Span × Span)) :=
     ThProv.withTimingLock (owner := "LeanTests/ThRecipeJobs.lean timing") do
       let load0 ← ThProv.loadAvg
-      let mut rows : Array (String × Float × Float) := #[]
+      let mut rows : Array (String × Span × Span) := #[]
       let _ ← ThProv.timeRuns 3 firstReady
       for (n, e) in acts do
         let xs ← ThProv.timeRuns 30 (step ready e)
@@ -517,43 +516,43 @@ def runTiming (ck : Check) : IO Unit := do
       rows := rows.push ("a fixing the Terminal page", ThProv.stats (← ThProv.timeRuns 30 fixAll))
       let old := ThProv.stats (← ThProv.timeRuns 5 before)
       let c ← ThProv.timeRuns 10 arrive
-      let mut plain : Array Float := #[]
-      let mut withR : Array Float := #[]
+      let mut plain : Array Span := #[]
+      let mut withR : Array Span := #[]
       for _ in [0:30] do
         plain := plain.push (← readOnce plainF)
         withR := withR.push (← readOnce recipeF)
       let load := max load0 (← ThProv.loadAvg)
       return (load, rows, #[ThProv.stats c, ThProv.stats plain, ThProv.stats withR, old])
-  -- preemption by other work only adds time: a stretch over budget is measured once more and
-  -- each row keeps its better run
-  let overBudget (rows : Array (String × Float × Float)) : Bool :=
-    rows.any fun (n, _, p) => p > 10 || (n.startsWith "first edit" && p > 4)
-  let first ← measure
-  let (load, rows, extra) ← if first.1 > 33 then measure else pure first
-  let (load, rows, extra) ← if !overBudget rows then pure (load, rows, extra) else do
-    let (load', rows', extra') ← measure
-    let pick (a b : String × Float × Float) : String × Float × Float :=
-      if b.2.2 < a.2.2 then b else a
-    pure (max load load', (rows.zip rows').map fun (a, b) => pick a b,
-      (extra.zip extra').map fun (a, b) => if b.2 < a.2 then b else a)
+  -- preemption by other work only adds time: the stretch is measured twice and each row keeps its
+  -- better run
+  let (l1, rows1, extra1) ← measure
+  let (l2, rows2, extra2) ← measure
+  let load := max l1 l2
+  let better (a b : Span × Span) : Span × Span := (Span.least #[a.1, b.1], Span.least #[a.2, b.2])
+  let rows := (rows1.zip rows2).map fun ((n, m1, p1), (_, m2, p2)) =>
+    let (m, p) := better (m1, p1) (m2, p2)
+    (n, m, p)
+  let extra := (extra1.zip extra2).map fun (a, b) => better a b
   try Ideil.Rt.IO.removeAll dir catch _ => pure ()
-  let worst := rows.foldl (fun a (_, _, p) => max a p) (0 : Float)
-  let worstFirst := rows.foldl (init := (0 : Float)) fun a (n, _, p) =>
-    if n.startsWith "first edit" then max a p else a
-  let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
-  let ex := s!"recipe arrival with a kept edit {extra[0]!.1}/{extra[0]!.2} ms; start-up read \
-    {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a \
-    recipe); before the job, the first edit's fit and derive on the main thread \
-    {extra[3]!.1}/{extra[3]!.2} ms"
+  let firsts := (rows.filter fun (n, _, _) => n.startsWith "first edit").map fun (n, _, p) =>
+    (n, p, Span.ofMs 4)
+  let all := rows.map fun (n, _, p) => (n, p, Span.ofMs 10)
+  let line := ", ".intercalate (rows.toList.map fun (n, m, p) =>
+    s!"{n} {m.msFloatText}/{p.msFloatText}")
+  let two (i : Nat) : String :=
+    let (m, p) := extra.getD i (.zero, .zero); s!"{m.msFloatText}/{p.msFloatText}"
+  let ex := s!"recipe arrival with a kept edit {two 0} ms; start-up read {two 1} ms (slot lines \
+    only), {two 2} ms (with a recipe); before the job, the first edit's fit and derive on the main \
+    thread {two 3} ms"
   IO.println s!"timing (median/p95 ms, load {load}): {line}; {ex}"
   if load > 33 then
     IO.println s!"timing: not comparable (load {load})"
     ck "designer key and click timing (not comparable above load 33)" true ""
   else
-    LeanTests.Support.boundCheck ck
+    LeanTests.Support.boundCheckAll ck
         "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not"
-      worstFirst 4 line
-    LeanTests.Support.boundCheck ck
-        "no designer key or click costs the main thread more than 10 ms (p95)" worst 10 line
+      firsts line
+    LeanTests.Support.boundCheckAll ck
+        "no designer key or click costs the main thread more than 10 ms (p95)" all line
 
 end ThRecipeJobs

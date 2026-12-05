@@ -89,6 +89,7 @@ import LeanTests.MessageCaret
 import LeanTests.MessageCut
 import LeanTests.NativeKeys
 import LeanTests.NoSettingsFolder
+import LeanTests.OpaqueTimes
 import LeanTests.OutlineHelpScratch
 import LeanTests.OutlineSash
 import LeanTests.OwnSourceLinks
@@ -346,6 +347,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   LeanTests.QuitRuleChecks.run ck  -- every quit route names unsaved text before it is lost
   LeanTests.TimingGuard.run ck  -- the timing stage's load guard reads the load before and after
+  LeanTests.OpaqueTimes.run ck  -- a measured time cannot be compared outside the bound helper
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row

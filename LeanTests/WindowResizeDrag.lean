@@ -84,8 +84,8 @@ def fillTiming (check : Check) : IO Unit := do
     for r in [0:300] do s := s.fill r 0 800 cell
     return s
   LeanTests.Support.boundCheck check
-      "Screen.fill: an 800 × 300 grid filled cell by cell in linear time" cpu 60
-    "CPU time in ms" (strict := true)
+      "Screen.fill: an 800 × 300 grid filled cell by cell in linear time" cpu (.ofMs 60)
+    "CPU time" (strict := true)
   check "Screen.fill: the last cell of the 800 × 300 grid is filled" (big.get 299 799 == cell) ""
 
 end WindowResizeDrag

@@ -2625,9 +2625,11 @@ def silentText (check : Check) : IO Unit := do
     (!positive m) s!"{repr m}"
 
 /-- The settle check (`EngineBridge.unrest?`) does not call the bridge at rest while an answer of a
-round of questions about the inputs waits to be read (`Shared.inputsAnswers`), even for a key that
-gave no answer before: a no-answer not yet read would take back a statement only at the next poll,
-and a reader that asserted rest in between would read a mark of an earlier confirmation. -/
+round of questions about the inputs that takes back a statement waits to be read
+(`Shared.inputsAnswers`: no answer, or an input that changed), even for a key that gave no answer
+before: such an answer takes the statement back only at the next poll, and a reader that asserted
+rest in between would read a mark of an earlier confirmation. An answer that confirms does not
+keep it from rest (the periodic round goes on at rest). -/
 def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
   let path := tmp / "A.lean"
   IO.FS.writeFile path "def a := 1\n"
@@ -2644,6 +2646,17 @@ def settleAnswers (check : Check) : IO Unit := withTempDir fun tmp => do
   let after ← EngineBridge.unrest? br s
   check "verdict oracle: … and once it is read, that reason is gone"
     (after != some "an answer about the inputs waits") s!"{after}"
+  let answer (a : Option Ideil.Engine.InputsState) : EngineBridge.InputsAnswer :=
+    { key := "", front := true, epoch := 0, afterBuild := false, guard? := none, answer := a }
+  br.sh.inputsAnswers.modify (·.push (answer (some (.changed "B"))))
+  let changed ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  br.sh.inputsAnswers.modify (·.push (answer (some (.unchanged 3))))
+  let confirms ← EngineBridge.unrest? br s
+  discard <| br.sh.inputsAnswers.swap #[]
+  check "verdict oracle: an unread answer that an input changed waits too; one that confirms not"
+    (changed == some "an answer about the inputs waits" &&
+      confirms != some "an answer about the inputs waits") s!"{changed} {confirms}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
