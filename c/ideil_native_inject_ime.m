@@ -14,7 +14,9 @@
  *   moved [<text>]                the same as `before`, the caret having moved by other input (Lean counts
  *                                 the move as one message not taken: Ideil.UI.Composition.count)
  *   script <text>                 the next key's input method commits text, then sends insertNewline: back,
- *                                 as a dead key's accent then Return does (not AppKit's own handling)
+ *                                 as a dead key's accent then Return does (not AppKit's own handling); a
+ *                                 text `!<text>` first ends the composition with the empty marked text,
+ *                                 then commits text, as an input method may end one on Control-J
  *   taken [<u> <text> [<c>]]      the next key's input method takes it and sends no command back: with text,
  *                                 it commits text over the u UTF-16 units before the caret, as press-and-hold's
  *                                 accent menu does on Return or a digit; without, it sends nothing (an arrow)
@@ -40,6 +42,10 @@ static IMP g_appkit;  /* the interpretKeyEvents: that the view inherits (AppKit'
 static void scripted(id v, SEL c, NSArray *es) {
   NSString *t = g_script; long u = g_over; NSUInteger at = [v selectedRange].location; g_script = nil;
   if (!t) { ((void (*)(id, SEL, NSArray *))g_appkit)(v, c, es); return; }
+  if (u < 0 && [t hasPrefix:@"!"]) {
+    [v setMarkedText:@"" selectedRange:NSMakeRange(0, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
+    t = [t substringFromIndex:1];
+  }
   if (u < 0) { [v insertText:t replacementRange:NSMakeRange(NSNotFound, 0)]; [v doCommandBySelector:@selector(insertNewline:)]; }
   else if (t.length) [v insertText:t replacementRange:NSMakeRange(at - MIN((NSUInteger)u, at), MIN((NSUInteger)u, at))];
 }

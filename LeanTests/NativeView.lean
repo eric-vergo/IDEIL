@@ -142,6 +142,25 @@ def keyMods (m : Nat) : UInt32 :=
 def evMods (m : Nat) : Mods :=
   { ctrl := m &&& 10 != 0, shift := m &&& 1 != 0, alt := m &&& 4 != 0, cmd := m &&& 8 != 0 }
 
+/-- The checks of text that an input method commits inside a Control chord: the chord's own text
+(no range, no text marked when the key came) is not sent and is no refusal; text that ends a
+composition is sent, also when the input method first ends the composition with the empty marked
+text. -/
+def chordText (ck : String → Bool → String → IO Unit) : IO Unit := do
+  let r0 ← refusals
+  let (w, _) ← drive ["script a", "key 18 2 0"]
+  let r1 ← refusals
+  ck "text: a Control chord's own text from the input method is not sent, the key word alone"
+    (same w #[49 ||| keyMods 2] && r1 == r0) s!"{w} {r1 - r0} refusals"
+  -- an input method that ends the composition with the empty marked text and then commits, in the
+  -- same Control-J: text was marked when the key came, so the commit is not the key's own text and
+  -- goes in
+  let (w, _) ← drive ["mark 3 0 abc", "script !a", "key 38 2 0"]
+  let r2 ← refusals
+  ck "marked text: text committed after the empty marked text during Control-J goes in"
+    (same w #[0x80000003, 0x61, 0x62, 0x63, 3, 0, 0x80000000, 0, 0, 0x40000061, 74 ||| keyMods 2] &&
+      r2 == r1) s!"{w} {r2 - r1} refusals"
+
 /-- The key and text checks. -/
 def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let r0 ← refusals
@@ -282,6 +301,7 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
   let r3 ← refusals
   ck "text: no text with Control, the key word alone" (same w #[49 ||| keyMods 2] && r3 == r2)
     s!"{w} {r3 - r2} refusals"
+  chordText ck
   let (w, _) ← drive ["mark 0 0 x", "focus 0"]
   let _ ← drive ["focus 1"]
   ck "marked text: the focus going commits it" (same w committed) s!"{w}"
