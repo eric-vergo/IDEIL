@@ -520,20 +520,23 @@ def scanVerdict (pe : Parse.ParseEnv) (mu : Parse.Mutation) (srcs : Array Src)
       if let some u := r.uses.find? (·.need == .own) then
         why := why.insert s.module s!"compiled code of its own: line {u.line}: {u.what}"
   let mut pinned := #[]
+  -- a file pinned for what it holds is reported before the files pinned because it imports them
+  let mut later := #[]
   for s in srcs do
     let r := reads.getD s.module {}
     for f in r.faults do out := out.push s!"{s.path}: {f}"
     if let some w := why[s.module]? then
       pinned := pinned.push (s, w)
       let d := Digest.sha256 s.text.toUTF8
-      match files.find? (·.1 == s.path) with
-      | some (_, want) =>
-        unless want == d do
-          out := out.push s!"{s.path}: must be pinned whole ({w}), and its text is not the one \
+      let line? := match files.find? (·.1 == s.path) with
+        | some (_, want) =>
+          if want == d then none
+          else some s!"{s.path}: must be pinned whole ({w}), and its text is not the one \
             pinned (ProofsCheck.Pins.metaFiles): change the pin deliberately"
-      | none =>
-        out := out.push s!"{s.path}: must be pinned whole ({w}), and is not pinned \
-          (ProofsCheck.Pins.metaFiles)"
+        | none => some s!"{s.path}: must be pinned whole ({w}), and is not pinned \
+            (ProofsCheck.Pins.metaFiles)"
+      if let some l := line? then
+        if w.startsWith "imported by" then later := later.push l else out := out.push l
       continue
     for p in walkedClosure imports walked s.module do
       if (reads.getD p {}).openSyntax then
@@ -563,7 +566,7 @@ def scanVerdict (pe : Parse.ParseEnv) (mu : Parse.Mutation) (srcs : Array Src)
       unless why.contains s.module do
         out := out.push s!"{p}: pinned (ProofsCheck.Pins.metaFiles) but holds nothing that \
           needs a pin (stale)"
-  return (out, pinned)
+  return (out ++ later, pinned)
 
 /-- The toolchain modules that the walked modules of `srcs` import directly. -/
 def toolImports (srcs : Array Src) (imports : Std.HashMap Name (Array Name)) : Array Name :=
