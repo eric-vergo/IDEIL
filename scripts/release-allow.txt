@@ -235,4 +235,4 @@ tag docs/measurements/metal-parity.md ^M[123469]$
 tag docs/measurements/port-parity.md ^M\d{1,2}$
 # The toolchain's pins: a digest for each file of the pinned Lean toolchain, which the sealed build
 # checks before it runs any of them (one line a file, so the file is larger than the rule's limit).
-size scripts/toolchain-pins.txt bytes
+size scripts/toolchain-pins.txt ^scripts/toolchain-pins\.txt$
