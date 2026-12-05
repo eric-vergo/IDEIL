@@ -768,7 +768,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     if a.diags then
       for d in ← eng.diagnostics do
         IO.println (fmtDiag d)
-    if a.inputs then IO.println (inputsLine (← eng.inputs))
+    if a.inputs then IO.println (inputsLine (← eng.inputs .all))
     if let some pos := a.goals? then
       match ← eng.goalsAt pos with
       | none => IO.println "none"
@@ -991,7 +991,9 @@ def createBlueprint (args : List String) : IO UInt32 := do
   | .refused m => IO.println s!"message: {m}"; return 2
 
 /-- `ideil-engine --serve …`, the worker of the supervised engine. It never returns, but ends the
-process: exit 0 on `shutdown` or EOF, 3 for the fault `worker-exit-on-goals` of the test build. Its
+process: exit 0 on `shutdown` or EOF, 1 with the reason on stderr when its start fails (lines of
+`--import-arts` that are missing or do not read, an engine that cannot be created), 3 for the
+fault `worker-exit-on-goals` of the test build. Its
 threads run at the user-initiated priority, or at utility after the parent parks it
 (`Ideil.Rt.Qos`). -/
 def serve (args : List String) : IO UInt32 := do
@@ -1005,8 +1007,14 @@ def serve (args : List String) : IO UInt32 := do
     -- a worker's permit is its start: the supervisor that started it held the folder's permit
     -- (`Supervised.State.gate`); the worker reads no trust store of its own
     let permit ← Ideil.Rt.Permit.ofInvocation .engine "a worker started by its supervisor"
-    Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
-      (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
+    -- an error ends the process at once: a return from `main` would wait for the task that
+    -- keeps the priorities, which never ends
+    try
+      Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
+        (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
+    catch e =>
+      IO.eprintln s!"worker: {e}"
+      IO.Process.exit 1
     return 0
 
 /-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>

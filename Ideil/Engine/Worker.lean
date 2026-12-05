@@ -141,6 +141,24 @@ def readImportArts (lines : Array String) : Except String (Lean.NameMap Lean.Imp
     out := m.foldl (init := out) fun acc k v => acc.insert k v
   return out
 
+/-- Reads the `n` lines of build products in Lake's artifact cache that come first on stdin
+(`--import-arts`, `readImportArts`) from `rd`. The error is the message the worker prints before it
+exits with code 1: the input ended before `n` lines, a line was longer than the reader takes whole
+(`Ideil.Rt.IO.maxLineBytes`), or a line is not such a JSON object. -/
+def readPreamble (rd : LineReader) (n : Nat) :
+    IO (Except String (Lean.NameMap Lean.ImportArtifacts)) := do
+  let mut lines := #[]
+  for _ in [0:n] do
+    let some line ← rd.next
+      | return .error s!"worker: --import-arts {n}: the input ended after {lines.size} lines"
+    if line.endsWith (truncationMarker rd.maxLine) then
+      return .error s!"worker: --import-arts line {lines.size + 1} is longer than \
+        {rd.maxLine} bytes"
+    lines := lines.push line
+  return match readImportArts lines with
+    | .ok m => .ok m
+    | .error e => .error s!"worker: bad --import-arts lines ({e})"
+
 /-- The worker's output side, shared by the reader thread, the query tasks and the poller. -/
 structure Out where
   /-- Held for every line written to stdout, so lines never interleave. -/
@@ -244,7 +262,7 @@ def query (eng : Engine) : Req → IO Resp
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
   | .evalScratch t => return .scratch (capMessages (← eng.evalScratch t))
-  | .inputs => return .inputs (← eng.inputs)
+  | .inputs scope => return .inputs (← eng.inputs scope)
   | r => return .error s!"not a query: {repr r}"
 
 /-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/
@@ -261,14 +279,16 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
   if (← Ideil.Rt.TestHooks.get .fault) == some "worker-hang-hello" then
     IO.sleep (← Ideil.Rt.TestHooks.nat .faultHangMs 60000).toUInt32
   let rd ← LineReader.new (Fd.mk 0)
-  -- the build products in Lake's artifact cache, the first `--import-arts` lines on stdin
-  let mut artsLines := #[]
-  for _ in [0:a.importArts] do
-    let some line ← rd.next | break
-    artsLines := artsLines.push line
-  let importArts ← match readImportArts artsLines with
+  -- the build products in Lake's artifact cache, the first `--import-arts` lines on stdin: lines
+  -- that are missing or that do not read end the worker with the reason (the parent shows it as
+  -- the worker's exit), before it starts anything
+  let importArts ← match ← readPreamble rd a.importArts with
     | .ok m => pure m
-    | .error e => throw <| IO.userError s!"worker: bad --import-arts lines ({e})"
+    | .error e => do
+      IO.eprintln e
+      exit 1
+      -- (`exit` ends the process; a caller's `exit` that returns gets the error)
+      throw (IO.userError e)
   let eng ← Embedded.create permit a.goalTimeoutMs (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
     (plugins := a.plugins) (importArts := importArts)
