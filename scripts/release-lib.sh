@@ -152,8 +152,9 @@ rl_sandboxed() {
 # (`lsof -d cwd,txt`); nothing when none is left.
 rl_left_processes() {
   local token="$1"; shift
-  /bin/ps -E -ww -x -o pid=,command= 2>/dev/null | /usr/bin/awk -v t="IDEIL_PHASE_A=$token" \
-    -v me="$$" 'index($0, t) && $1 != me { print "process " $1 " carries the phase-A token" }'
+  # (the name and the token are passed apart, so this awk's own command line does not match)
+  /bin/ps -E -ww -x -o pid=,command= 2>/dev/null | /usr/bin/awk -v n="IDEIL_PHASE_A=" -v t="$token" \
+    'index($0, n t) { print "process " $1 " carries the phase-A token" }'
   /usr/sbin/lsof -n -P -w -u "$(/usr/bin/id -u)" -a -d cwd,txt -F pn 2>/dev/null | /usr/bin/awk \
     -v trees="$(printf '%s\n' "$@")" 'BEGIN { n = split(trees, t, "\n") }
     /^p/ { pid = substr($0, 2) } /^n/ { f = substr($0, 2)
