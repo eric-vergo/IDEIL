@@ -733,7 +733,12 @@ checked, the rest matches").
 - `LeanTests/Unit.lean`, `LeanTests/GuiFeatures.lean`, `tests/scenarios/65_progress_lens.txt`: the progress bar
   and the error lens.
 
-No theorem of `proofs/` covers the marks; the property is tested, not proved.
+The theorems of `proofs/` hold each tick to its rule, about the functions the views call: the tab's
+double tick (`tabCheck?_passed`), the gutter's (`declMark_proved`) and the bar's check item
+(`checkForm_asIs_tick`, `checkForm_asIs_partlyJudged`) each imply the followed tab and the engine item
+`ready` for the current generation of its text, with the rule of the tick or of the judged part
+(`docs/proved/MARKS.md`, "What is proved of the ticks"). That the engine item `ready` is true of the
+world is the construction's, and it is tested, not proved.
 
 ## Known limits
 

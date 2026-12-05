@@ -329,6 +329,33 @@ that run's statuses the tab and the bar show the acceptance and the gutter shows
 restart still on hand when the engine reports its finished check), and holds every state at rest to "the
 shown tab's double tick comes with the tick beside its declaration".
 
+**What is proved of the ticks.** Three theorems in `proofs/` (standard axioms only, checked by
+`scripts/proofs-check.sh`; the manual's chapter "Proved properties") hold each tick to the rule
+behind it, about the functions the views call:
+
+- the tab's `✓✓` (T13): `IdeilProofs.UI.State.TabCheck.tabCheck?_passed`, about `State.tabCheck?`: a
+  tab whose check state is `passed` is the followed tab, the engine item of its verdict is `ready`
+  for its current generation, the rule of the tick holds for it (`EditorDoc.recheckAccepted`) and
+  its diagnostics count no error and no warning;
+- the gutter's `✓✓`: `IdeilProofs.UI.Chrome.declMark_proved`, about `Chrome.declMark`: a declaration
+  whose mark is of kind `proved` is of the active document, which is the followed tab, whose engine
+  item is `ready` for its current generation, under the rule of the judged part
+  (`EditorDoc.judgedAccepted`), with statuses of that run and generation (`EditorDoc.declCurrent`)
+  and of the confirmed visit (`DocVerdict.confirmsStatuses`), and the declaration shown is
+  `verified`, has constants and holds no item that was not judged;
+- the bar's `✓` and its `partly judged` label: `IdeilProofs.UI.View.StatusBar.checkForm_asIs_tick`
+  and `checkForm_asIs_partlyJudged`, about `checkForm`, which decides the form `checkShown` shows:
+  the label shown as it is (`asIs`) with a `✓` has the followed tab, the engine item `ready` for
+  its current generation, the rule of the tick, no `noProject` and no error; the label of a file
+  judged in part shown as it is has the same with the rule of the judged part. The other forms are
+  fixed texts without a `✓` and, for a file with an error, the label with `partial` in the place
+  of the `✓` (`String.replace`, read in `checkShown`, not proved).
+
+Each comes with evaluated examples each way: a ready document shows the tick, and an `uncovered`
+one and one that is not followed (`seen`) do not. What the theorems do not reach: that the engine
+item `ready` is true of the world (that is the construction above and its tests), and the marks
+that are not ticks.
+
 **The rule of the judged part.** con-leche's export leaves out `unsafe` constants, `partial` definitions
 (the helper `X._unsafe_rec` that holds a `partial def`'s body) and adds nothing for an `example`; the file's
 other declarations are judged. When the re-check accepted an export and the file holds such items, its answer is
