@@ -41,8 +41,8 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    with a count that says the editor took every message is the truth, also when it is unlike the
    copy; the view adds text at the end of
    its copy of the text before the caret and moves its start only at a break, and the copy holds
-   at most 512 UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
-   layout; on another the composed text is posted), which gives the toggle and a plain `e`
+   at most 512 UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US
+   or ABC layout; on another the composed text is posted), which gives the toggle and a plain `e`
    (`Keys.undoDeadGrave`); a commit is one edit: 🟢 over the `A` before the caret gives the erase
    and 🟢, an empty commit over it sends the erase alone, a commit of which no code point reaches
    Lean (a function key's, a lone surrogate) erases nothing and is a refusal (no key's own text
