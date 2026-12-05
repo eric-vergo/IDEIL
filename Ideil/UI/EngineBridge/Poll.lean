@@ -397,9 +397,9 @@ A document shows as checked only when these conditions are true:
   `EngineRun.uncovered` with the reason (`Local.inputsGap?`, `Guard.settingsGapOf`).
 
 The bridge asks the active engine one time in each op epoch before it reports `EngineRun.ready`,
-then every `inputsIntervalMs` (`Config.inputsPollMs`, longer when the last round took more than
-one part in `Config.inputsCoreShare` of it). It asks each engine immediately when a build ends.
-The kept engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
+then every `inputsIntervalMs` (`Config.inputsPollMs`, longer when the last round took more than one
+part in `Config.inputsCoreShare` of it). It asks each engine immediately when a build ends. The kept
+engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
 engine is asked when its tab is shown. Each round also compares the settings of the project of each
 engine.
 

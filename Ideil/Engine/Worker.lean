@@ -120,7 +120,8 @@ def importArtsPerLine : Nat := 256
 /-- The build products of `xs` (module, Lake's two groups of files) as lines of JSON objects in the
 shape of Lake's `importArts`, `importArtsPerLine` modules to a line: what the worker reads first on
 stdin (`--import-arts`). -/
-def importArtsLines (xs : Array (String × Array (Array System.FilePath))) : Array String := Id.run do
+def importArtsLines (xs : Array (String × Array (Array System.FilePath))) : Array String :=
+    Id.run do
   let mut out := #[]
   let mut i := 0
   while i < xs.size do

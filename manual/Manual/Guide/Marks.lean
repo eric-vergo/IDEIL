@@ -368,12 +368,12 @@ the mark from before.
   Thus the examination uses at most 1 % of one processor core. For a file that imports all of
   Mathlib (about 45,600 files), one examination takes about 150 ms. IDEiL then finds a change in
   about 15 seconds. This is also true if Lean checked the file while the build still wrote its
-  imports, and the check was not able to load them. IDEiL watches what the check looked for. When the build writes
-  it, IDEiL checks the file again automatically, with no Restart Engine. An imported source that you
-  edit but do not build changes no mark. Lean itself still uses the built file. IDEiL watches each
-  part of a built module that Lean reads, also the private part of a `module` file. IDEiL compares
-  the time and size of each part. {ref "marks-known-limits"}[Known Limits] gives what IDEiL does
-  not watch.
+  imports, and the check was not able to load them. IDEiL watches what the check looked for. When
+  the build writes it, IDEiL checks the file again automatically, with no Restart Engine. An
+  imported source that you edit but do not build changes no mark. Lean itself still uses the built
+  file. IDEiL watches each part of a built module that Lean reads, also the private part of a
+  `module` file. IDEiL compares the time and size of each part.
+  {ref "marks-known-limits"}[Known Limits] gives what IDEiL does not watch.
 * *A symbolic link on the path of the tab that you look at, with a new target*: IDEiL examines the
   path again every 250 ms. It then checks the file that the tab now names. In the terminal UI, this
   occurs in about a third of a second (250 ms, plus a poll at most 50 ms later). In the window,
@@ -454,12 +454,12 @@ These are the things that the marks above leave out. They do not change:
   record again. IDEiL then checks the file again with the new files.
 * IDEiL does not watch the files that a check reads while Lean elaborates the file. Examples are a
   file that `include_str` reads and a file that an elaborator or a tactic of the project opens.
-  IDEiL also does not watch what an `#eval`, `run_cmd` or `initialize` block reads when it runs. This
-  is true in the file and in each imported module. IDEiL does not watch the environment variables
-  of the engine. When one of these changes, IDEiL does not check the file again. The mark stays
-  until the file, an import or the settings change, or until you run {cmd}[Lean: Restart Engine].
-  The engine runs the `initialize` block of an imported module one time, when it imports the
-  module.
+  IDEiL also does not watch what an `#eval`, `run_cmd` or `initialize` block reads when it runs.
+  This is true in the file and in each imported module. IDEiL does not watch the environment
+  variables of the engine. When one of these changes, IDEiL does not check the file again. The mark
+  stays until the file, an import or the settings change, or until you run
+  {cmd}[Lean: Restart Engine]. The engine runs the `initialize` block of an imported module one
+  time, when it imports the module.
 * IDEiL identifies a file on disk by its modification time. IDEiL does not find a file replaced by
   a different file with the same time, to the nanosecond. Until the next look at the disk (about
   every two seconds), a tab still shows the mark from before. A file can change so that IDEiL can no

@@ -22,9 +22,10 @@ lookup runs Lake in the workspace root (`lakeFor`: the `lake` of the workspace t
    `{"importArts": {"<Mod>": [["/abs/.../Mod.olean", ...]]}, "dynlibs": [...], ...}`. The search
    path is the set of `lib/lean` roots of those oleans (the olean path without the path suffix of
    the module). A module whose `.olean` Lake names in its artifact cache (named by its content, so
-   not at the module's path) gives no root: it is kept with its files (`SetupResult.importArts`), and
-   the engines import it from them. `--no-build` makes it exit immediately (code 3) when an import is out of date. Thus
-   a project that was never built reports "run build", and does not hang in a long build.
+   not at the module's path) gives no root: it is kept with its files (`SetupResult.importArts`),
+   and the engines import it from them. `--no-build` makes it exit immediately (code 3) when an
+   import is out of date. Thus a project that was never built reports "run build", and does not hang
+   in a long build.
 2. Next to it, one `lake env printenv` (`lakeEnv`). This gives the `LEAN_PATH` of Lake (the library
    directory of each package: the project-wide roots) and `LEAN_SRC_PATH` (for go-to-definition,
    `SetupResult.srcPath`). When `setup-file` fails, `LEAN_PATH` replaces its roots.

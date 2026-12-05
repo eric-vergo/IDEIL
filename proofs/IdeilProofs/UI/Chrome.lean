@@ -8,9 +8,9 @@ import IdeilProofs.UI.State.TabCheck
 /-!
 # The double tick beside a declaration
 
-This is a property of `Ideil.UI.Chrome.declMark`, the function that gives the mark that the gutter of the
-active document shows beside the declaration that starts on a line. The double tick is its kind
-`proved`. The statement says what that mark rests on:
+This is a property of `Ideil.UI.Chrome.declMark`, the function that gives the mark that the gutter
+of the active document shows beside the declaration that starts on a line. The double tick is its
+kind `proved`. The statement says what that mark rests on:
 
 * the active document is the followed tab (`State.follows`);
 * the engine item of its verdict is `ready` for the current generation of its text, so it is not

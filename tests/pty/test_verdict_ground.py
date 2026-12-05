@@ -811,6 +811,7 @@ class VerdictGroundTest(unittest.TestCase):
             self.write("Main.lean", "import A\n\ntheorem fb : f = 1 := rfl\n", root=root)
 
         def build(root, *targets):
+            """The toolchain's `lake build` of `targets` in `root`, with the scratch cache."""
             r = subprocess.run([self.lake, "build"] + list(targets), cwd=root, env=env,
                                capture_output=True, text=True, timeout=600)
             return r.returncode
