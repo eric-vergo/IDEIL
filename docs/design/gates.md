@@ -264,14 +264,27 @@ records the gate's pid and start time: a folder whose gate still runs is refused
 aside, never deleted): the build with warnings as
 errors and the executables named; the change's own tests (stub units by name, always with the units
 that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
-engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
+engine suite's lookup lane); the whole stub suite (step `stub-suite`: its untimed units in four
+shards side by side that claim them as they go, as `qa.sh`'s `gui-<k>` stages run them, each under
+a home that must stay empty; it fails when a shard fails or the claims leave a unit out, with no
+retry, since a shard holds no timing unit); every fast static and documentation stage of `qa.sh --quick` (the
 checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages,
 `docs-coverage`); the proofs when the branch changed `proofs/` or a module they import; with
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
 the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its
-self-test (stage `gate-selftest`) checks the summary on stand-in steps and that every stage of
-`qa.sh` is named in it as run or as left out.
+self-test (stage `gate-selftest`) checks the summary on stand-in steps, that every stage of
+`qa.sh` is named in it as run or as left out, and the stub suite's step on a stand-in test program
+(a failed shard fails it, and so does a unit that no shard claimed).
+
+**The whole stub suite in every gate.** The change's own stub units alone let a check in another
+module stay broken until the next full run: a change to the GUI loop can fail the loop's own check
+in `LeanTests/Gui.lean` while every unit the change names passes. The suite
+costs about the time of its slowest unit, the verdict oracle (138 s of wall time for the four
+shards beside a load of 4 to 6, 268 s of unit time in all; a gate with a warm build otherwise takes
+about seven minutes). Running it only when the diff touches the loop, the native layer or the input
+path was rejected: a change to the reducer or a view model breaks stub checks as easily, and a list
+of paths would need its own upkeep.
 
 ### The check of the published tree
 
@@ -304,6 +317,9 @@ they would be published; `--selftest` plants one fault per rule.
   ledger records the reason per file.
 - **A shared shell library for the scripts.** Not built: the repeated pieces are one-liners, the
   isolation blocks differ per script, and the pass/fail lines are formats other tools read.
+- **The whole stub suite in the gate only when the diff touches the loop, the native layer or the
+  input path.** Rejected (see The gate a change runs before it is merged): other changes break stub
+  checks as easily, and the suite costs about its slowest unit.
 
 ## Measurements
 
@@ -315,6 +331,9 @@ Where a figure below names no machine or no date, it was not recorded.
 - Stub suite in one process, on a 24-core machine shared with other runs: 123 s at load average
   10–21 (125 units, 118.9 s in units; the slowest unit 33.3 s). This is the figure behind four
   claimed shards.
+- The gate's `stub-suite` step, four claimed shards side by side on an Apple M2 Ultra (24 cores),
+  December 2026, load average 4 to 6: 138 s of wall time, 225 untimed units, 268 s in units, the
+  slowest unit the verdict oracle (137.9 s), so the wall time is that unit's.
 
 ## What is tested and what is proved
 

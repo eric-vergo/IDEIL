@@ -14,8 +14,12 @@
 #    change touched what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
 #    pinned units below need it).
 # 2. The change's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
-#    scratch home), with the units that pin recorded values across themes (PINNED_UNITS) always
-#    added; each --test is one shell command run from the checkout (a unit-suite selector, a
+#    scratch home; a timing unit too), with the units that pin recorded values across themes
+#    (PINNED_UNITS) always added. Every time, also the whole stub suite (step stub-suite): its
+#    untimed units in STUB_SHARDS shards side by side that claim them as they go, as qa.sh's
+#    `gui-<k>` stages run them, each under a home that must stay empty; the step fails when a shard
+#    fails or the claims do not cover every untimed unit (no retry: a shard holds no timing unit).
+#    Each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
 #    piped into `tail` still fails when the command fails).
 #    A flow of tests/gui/app-flows.sh takes its output folder first: --test "bash tests/gui/app-flows.sh
@@ -73,8 +77,11 @@ par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-
 dmg-layout menu-check-guard feature-coverage api generator"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
+# the stub suite's shards, run every time (step stub-suite), and how many run side by side
+SUITE_STAGES="gui-<k>"
+STUB_SHARDS="${IDEIL_GUI_SHARDS:-4}"
 # the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
-LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
+LEFT_STAGES="unit unit-timing gui-timing engine-unit auto-blueprint fuzz pty provenance
 dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current), and the
 # umbrella modules that no executable imports
@@ -100,6 +107,37 @@ step() {
 
 # cover <stage>…: record qa.sh stages this run covered
 cover() { covered="$covered $*"; }
+
+# stub_suite <shards> <dir> <binary>: the stub suite's untimed units in <shards> shards side by side, each the
+# binary under scripts/home-leak-check.sh with IDEIL_TEST_SHARD=k/<shards> and the claims folder <dir>/claims
+# (LeanTests/Support/Units.lean: a unit runs in the shard that claims it first, the costliest first by the unit
+# times of the checkout's last qa.sh run when it left them), shard k's output in <dir>/shard-k.log; status 0 when
+# every shard passed and the claims cover every untimed unit the shards counted
+stub_suite() {
+  local n="$1" dir="$2" bin="$3" k bad=0 total claimed costs=.lake/qa/gui-unit-costs.tsv
+  local pids=()
+  rm -rf "$dir/claims"; mkdir -p "$dir"
+  [ -f "$costs" ] || costs=""
+  for k in $(seq 1 "$n"); do
+    # the scratch home and its trust records first (as qa.sh), then the home that must stay empty
+    bash -c 'source scripts/home-isolate.sh >/dev/null && "$@"' _ bash scripts/home-leak-check.sh env \
+      IDEIL_TEST_SHARD="$k/$n" IDEIL_TEST_CLAIMS="$dir/claims" ${costs:+IDEIL_TEST_COSTS="$costs"} \
+      IDEIL_TEST_UNIT_TIMES=1 "$bin" >"$dir/shard-$k.log" 2>&1 &
+    pids+=("$!")
+  done
+  for k in $(seq 1 "$n"); do
+    if ! wait "${pids[$((k - 1))]}"; then
+      bad=1; echo "stub-suite: shard $k/$n failed:"; grep -E '^(FAIL|  )' "$dir/shard-$k.log" | head -40
+    fi
+  done
+  total="$(sed -n 's/^units: [0-9]* claimed here of \([0-9]*\) untimed$/\1/p' "$dir"/shard-*.log | sort -u)"
+  claimed="$(find "$dir/claims" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
+  if [ -z "$total" ] || [ "$(echo "$total" | wc -l | tr -d ' ')" != 1 ] || [ "$claimed" != "$total" ]; then
+    bad=1; echo "stub-suite: the shards claimed $claimed units of ${total:-an unknown number of} untimed"
+  fi
+  [ "$bad" = 0 ] && echo "stub-suite: $n shards, $claimed units, every check passed"
+  return "$bad"
+}
 
 # qa_stages: the stage names of scripts/qa.sh (a shard stage `gui-$k` as `gui-<k>`; the helper's
 # own `stage "$@"` left out), one per line
@@ -190,10 +228,24 @@ if [ "$selftest" = 1 ]; then
   [ "$st" = 0 ] && [ "$(echo "$out" | tail -1)" = "GATE PASS" ] || { echo "selftest: all ok must pass"; bad=1; }
   names=(); results=(); out="$(summary)"; st=$?
   [ "$st" = 1 ] || { echo "selftest: a gate that ran nothing must not pass"; bad=1; }
+  # the whole stub suite's step on a stand-in for the test binary that claims what is left of three units:
+  # all shards passing with every unit claimed passes; a failed shard, or a unit no shard claimed, fails
+  sb="$logs/stub-bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'mkdir -p "$IDEIL_TEST_CLAIMS"; n=0' \
+    'for u in 0 1 2; do [ "${PLANT_SKIP:-}" = "$u" ] && continue' \
+    '  mkdir "$IDEIL_TEST_CLAIMS/$u" 2>/dev/null && n=$((n + 1)); done' \
+    'echo "units: $n claimed here of 3 untimed"' \
+    '[ "${PLANT_FAIL:-}" = "${IDEIL_TEST_SHARD%/*}" ] && { echo "FAIL: planted"; exit 1; }; exit 0' >"$sb"
+  chmod +x "$sb"
+  ( stub_suite 2 "$logs/suite-ok" "$sb" ) >/dev/null || { echo "selftest: a passing stub suite was failed"; bad=1; }
+  ( export PLANT_FAIL=2; stub_suite 2 "$logs/suite-fail" "$sb" ) >/dev/null &&
+    { echo "selftest: a failed shard must fail the stub suite"; bad=1; }
+  ( export PLANT_SKIP=1; stub_suite 2 "$logs/suite-gap" "$sb" ) >/dev/null &&
+    { echo "selftest: a unit no shard claimed must fail the stub suite"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
   # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
-  known=" $(echo $STATIC_STAGES $COND_STAGES $LEFT_STAGES) "
+  known=" $(echo $STATIC_STAGES $COND_STAGES $SUITE_STAGES $LEFT_STAGES) "
   for s in $(qa_stages); do
     case "$known" in *" $s "*) ;; *) echo "selftest: qa.sh stage $s is not named in gate.sh"; bad=1 ;; esac
   done
@@ -209,9 +261,10 @@ if [ "$selftest" = 1 ]; then
   qa_stages | grep -qx planted-check || { echo "selftest: a new qa.sh stage is not found"; bad=1; }
   unset QA_SH
   # the summary names what it did not cover
-  names=(); results=(); covered="$STATIC_STAGES"; step only true; out="$(summary)"
+  names=(); results=(); covered="$STATIC_STAGES $SUITE_STAGES"; step only true; out="$(summary)"
   echo "$out" | grep -q "^  not run (qa.sh --quick stages): .*pty" || { echo "selftest: the summary must name the stages not run"; bad=1; }
   echo "$out" | grep "^  not run" | grep -q " feature-coverage" && { echo "selftest: a covered stage is named as not run"; bad=1; }
+  echo "$out" | grep "^  not run" | grep -qF "gui-<k>" && { echo "selftest: the stub suite's shards are named as not run"; bad=1; }
   rm -rf "$logs"
   if [ "$bad" = 0 ]; then echo "gate selftest: PASS"; exit 0; fi
   echo "gate selftest: FAIL"; exit 1
@@ -237,6 +290,10 @@ if [ "$build" = 1 ]; then
 fi
 sel="${units:+$units,}$PINNED_UNITS"; [ "$frames" = 1 ] && sel="$sel,$FRAME_UNITS"
 step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
+# the whole stub suite, every time: a change to the loop, the reducer or the input path can break a check
+# in any module, which the units a change names do not reach
+step stub-suite stub_suite "$STUB_SHARDS" "$logs/stub-suite" ./.lake/build/bin/ideil-gui-test
+cover "$SUITE_STAGES"
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
 # (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the full run's, and a

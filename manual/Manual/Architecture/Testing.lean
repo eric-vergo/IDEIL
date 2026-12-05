@@ -633,6 +633,8 @@ tag := "arch-testing-gates"
 
   * the build, with warnings as errors
   * the own tests of the change, with the stub units that pin recorded values across themes
+  * the full stub suite, in four shards that run at the same time, as the `gui-<k>` stages of
+    `qa.sh` run it. The step fails when a shard fails or when the shards did not claim each unit.
   * each fast static and documentation check that `qa.sh --quick` runs: these checks and their
     self-tests, the syncs, `doc-check`, `feature-coverage` and the API pages
   * the proofs, when the branch changed {file}`proofs/` or a module that they import
@@ -640,7 +642,8 @@ tag := "arch-testing-gates"
 
   Its summary names the `qa.sh --quick` stages that it did not run. The full suites run in the full
   gate, {file}`scripts/qa.sh`. The second stage checks the summary on stand-in steps. It also checks
-  that the gate names each stage of `qa.sh` as run or as left out.
+  that the gate names each stage of `qa.sh` as run or as left out, and runs the stub suite's step on a
+  stand-in test program: with a failed shard, and with a unit that no shard claimed, the step fails.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 

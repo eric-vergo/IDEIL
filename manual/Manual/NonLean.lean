@@ -1327,8 +1327,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/gate.sh` (code)
 
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
-  the own tests of the change with the units that pin recorded values. It runs each fast static and
-  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them.
+  the own tests of the change with the units that pin recorded values. It runs the full stub suite
+  in four shards at the same time. It runs each fast static and documentation check of
+  `qa.sh --quick`. It runs the proofs if the branch changed them.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1336,8 +1337,8 @@ file := "Build-bundle-and-gate-scripts"
 
   Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.
 
-  License: Apache-2.0. The file defines `step`, `cover`, `qa_stages`, `not_run`, `summary`,
-  `main_branch`, `proofs_touched`, `claim_logs`.
+  License: Apache-2.0. The file defines `step`, `cover`, `stub_suite`, `qa_stages`, `not_run`,
+  `summary`, `main_branch`, `proofs_touched`, `claim_logs`.
 
 : `scripts/merge-marker-check.py` (code)
 
