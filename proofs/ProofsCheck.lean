@@ -376,11 +376,13 @@ def countOf (r : Parse.Read) (w : String) : Nat :=
   else 0
 
 /-- The modules that the modules `roots` import, read from their sources' headers by Lake's own
-header reader (`Lean.parseImports'`, whose imports Lake gives `lean`) through the source search
-path `sp` (the roots included), without the toolchain's (`tool`: those whose `.olean` is under
-the toolchain's library), each with its source file, and every module's imports. A module with
-no source on the path, or a header Lake cannot read, is reported. -/
-partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name → IO Bool) :
+header reader (`Lean.parseImports'`, whose imports Lake gives `lean`), each module's source being
+the file `find` gives (Lake's own answer, `readLakeFiles`), without the toolchain's modules
+(`tool`: those whose `.olean` is under the toolchain's library), each with its source file, and
+every module's imports. A module that `find` gives no file for, or a header Lake cannot read, is
+reported. -/
+partial def sourceClosure (find : Name → Option System.FilePath) (roots : Array Name)
+    (tool : Name → IO Bool) :
     IO (Array (Name × System.FilePath) × Std.HashMap Name (Array Name) × Array String) := do
   let mut seen : NameSet := {}
   let mut todo := roots.toList
@@ -395,8 +397,9 @@ partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name �
       if seen.contains m then continue
       seen := seen.insert m
       if ← tool m then continue
-      match ← sp.findWithExt "lean" m with
-      | none => missing := missing.push s!"{m}: no source on the search path, so it is not scanned"
+      match find m with
+      | none => missing := missing.push s!"{m}: Lake builds it from no source file it names, so \
+          it is not scanned"
       | some f =>
         out := out.push (m, f)
         match ← (do Lean.parseImports' (← IO.FS.readFile f) f.toString).toBaseIO with
@@ -406,6 +409,161 @@ partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name �
           todo := imps.toList ++ todo
         | .error e => missing := missing.push s!"{m}: Lake cannot read its header: {e}"
   return (out, imports, missing)
+
+/-! ### Where a walked source comes from
+
+The scan reads each module from the file Lake builds it from: `scripts/sealed-build.sh` asks Lake
+(`lake query +M:lean`, the module's source as the library that owns it resolves it) and hands the
+answers over as `module<TAB>path` lines (`readLakeFiles`), with the workspace's source roots
+(`lake env printenv LEAN_SRC_PATH`, one folder a line: `readRoots`). No search path is walked.
+On top, `resolutionFaults` refuses what could make a search path (an editor's, a tool's) find
+another file than Lake builds, or make Lake's answer depend on the file system's spelling:
+* a walked module's file outside every source root, or not at `<root>/<A>/<B>.lean` for module
+  `A.B`;
+* a symbolic link, or a letter case other than the module name's, on the way from the source root
+  to a walked file (the file's real path differs from Lake's path);
+* a top-level folder or file of a walked module's name (`A` or `A.lean` for module `A.…`, spelled
+  as the module) under another source root than the one Lake builds that name from (whatever it
+  holds, a search path that lists that root first finds it), or spelled otherwise in that root;
+* a walked module's file (`A/B.lean`) under another source root in any letter case (on a file
+  system that ignores letter case, a search path finds it). A folder of a walked name in another
+  letter case that holds no walked module's file is not refused: PILean's `leantex/` is one;
+* in the source root Lake builds a walked top-level name from, a `.lean` file under that name
+  that Lake builds for no module, or for its module from another file. -/
+
+/-- Lake's answer for the walked modules: the lines `module<TAB>path` of `f` (`-` for a module
+Lake names no file for, which is left out). -/
+def readLakeFiles (f : System.FilePath) : IO (Std.HashMap Name System.FilePath) := do
+  let mut out : Std.HashMap Name System.FilePath := {}
+  for l in (← IO.FS.readFile f).splitOn "\n" do
+    match l.splitOn "\t" with
+    | [m, p] =>
+      let p := p.trimAscii.toString
+      unless p.isEmpty || p == "-" do out := out.insert m.toName p
+    | _ => pure ()
+  return out
+
+/-- The source roots: one folder a line of `f`. -/
+def readRoots (f : System.FilePath) : IO (Array System.FilePath) := do
+  return ((← IO.FS.readFile f).splitOn "\n").toArray.filterMap fun l =>
+    let l := l.trimAscii.toString
+    if l.isEmpty then none else some l
+
+/-- Mutations of the rules of `resolutionFaults` for the self-test: each switches one rule off,
+and a plant must then pass that the real rules refuse. -/
+structure ResolveMutation where
+  /-- Do not compare the file's place with the module's name. -/
+  noPlace : Bool := false
+  /-- Do not compare the file's real path with Lake's path. -/
+  noLinks : Bool := false
+  /-- Do not look for a walked top-level name under another source root. -/
+  noDuplicates : Bool := false
+  /-- Do not look for `.lean` files Lake does not build under a walked top-level name. -/
+  noStrays : Bool := false
+  deriving Inhabited
+
+/-- The module name's path below a source root: `A/B.lean` for `A.B`. -/
+def modulePath (m : Name) : String :=
+  "/".intercalate (m.components.map (·.toString (escape := false))) ++ ".lean"
+
+/-- The longest of `roots` that holds `f`, or `none`. -/
+def rootOf (roots : Array System.FilePath) (f : System.FilePath) : Option System.FilePath :=
+  roots.foldl (init := none) fun best r =>
+    if f.toString.startsWith (r.toString ++ "/") then
+      match best with
+      | some b => if b.toString.length ≥ r.toString.length then best else some r
+      | none => some r
+    else best
+
+/-- Every `.lean` file under `r`, with its path below `r` split into components: folders whose
+name starts with `.` and the other source roots `skip` are not entered, and neither is a folder
+whose real path is not its path (a symbolic link, listed as a file instead so that the rules see
+it). -/
+partial def leanFilesUnder (r : System.FilePath) (skip : Array System.FilePath) :
+    IO (Array (System.FilePath × List String)) := do
+  let rec go (d : System.FilePath) (rel : List String) : IO (Array (System.FilePath × List String)) := do
+    let mut out := #[]
+    for e in ← d.readDir do
+      if e.fileName.startsWith "." || skip.contains e.path then continue
+      let real ← (IO.FS.realPath e.path).toBaseIO
+      let isLink := match real with
+        | .ok p => p != e.path
+        | .error _ => true
+      if ← e.path.isDir then
+        if isLink then out := out.push (e.path, rel ++ [e.fileName ++ "/"])
+        else out := out ++ (← go e.path (rel ++ [e.fileName]))
+      else if e.fileName.endsWith ".lean" then
+        out := out.push (e.path, rel ++ [(e.fileName.dropEnd 5).toString])
+    return out
+  if ← r.isDir then go r [] else return #[]
+
+/-- The path under `d` whose components equal `cs` without letter case (each looked up in its
+folder's listing), or `none`. -/
+partial def findNoCase (d : System.FilePath) : List String → IO (Option System.FilePath)
+  | [] => return some d
+  | c :: rest => do
+    unless ← d.isDir do return none
+    for e in ← d.readDir do
+      if e.fileName.toLower == c.toLower then
+        if let some p ← findNoCase e.path rest then return some p
+    return none
+
+/-- The faults of where the walked sources `files` (module, Lake's file) come from, with Lake's
+answers `lake` and the source roots `roots` (real paths), under mutation `mu`. See the section's
+docstring. -/
+def resolutionFaults (mu : ResolveMutation) (roots : Array System.FilePath)
+    (lake : Std.HashMap Name System.FilePath) (files : Array (Name × System.FilePath)) :
+    IO (Array String) := do
+  let mut out := #[]
+  -- each walked top-level name with the source root of its first walked file
+  let mut tops : Std.HashMap String (String × System.FilePath) := {}
+  for (m, f) in files do
+    let some r := rootOf roots f
+      | do out := out.push s!"{f}: the file Lake builds {m} from is outside every source root"
+           continue
+    if !mu.noPlace && f.toString != (r / modulePath m).toString then
+      out := out.push s!"{f}: the file Lake builds {m} from is not at {modulePath m} below \
+        its source root {r}"
+    if !mu.noLinks then
+      match ← (IO.FS.realPath f).toBaseIO with
+      | .ok real =>
+        if real != f then
+          out := out.push s!"{f}: a symbolic link, or a letter case other than the module \
+            name's, on the way from its source root (its real path is {real})"
+      | .error e => out := out.push s!"{f}: cannot be read: {e}"
+    let top := (m.components.headD .anonymous).toString (escape := false)
+    unless tops.contains top.toLower do tops := tops.insert top.toLower (top, r)
+  -- a walked top-level name under another source root (its exact spelling), and a walked
+  -- module's file under another source root in any letter case
+  unless mu.noDuplicates do
+    for r in roots do
+      unless ← r.isDir do continue
+      for e in ← r.readDir do
+        let key := if e.fileName.endsWith ".lean" then (e.fileName.dropEnd 5).toString
+          else e.fileName
+        if let some (top, owner) := tops[key.toLower]? then
+          if (owner != r && key == top) || (owner == r && key != top) then
+            out := out.push s!"{e.path}: the walked name {top} (from {owner}) also under the \
+              source root {r}, where a search path can find it"
+      for (m, f) in files do
+        if rootOf roots f == some r then continue
+        if let some p ← findNoCase r ((modulePath m).splitOn "/") then
+          out := out.push s!"{p}: the walked module {m} (from {f}) also under the source root \
+            {r} in some letter case, where a search path can find it"
+  -- in the source root Lake builds a walked top-level name from, a `.lean` file under that name
+  -- that Lake does not build as its module (the other roots are the rule above's)
+  unless mu.noStrays do
+    for r in roots do
+      for (p, rel) in ← leanFilesUnder r (roots.filter (· != r)) do
+        let top := (rel.headD "").toLower
+        let top := if top.endsWith "/" then (top.dropEnd 1).toString else top
+        let some (_, owner) := tops[top]? | continue
+        unless owner == r do continue
+        let m : Name := rel.foldl (fun n c => Name.str n c) .anonymous
+        unless lake[m]? == some p do
+          out := out.push s!"{p}: a source file under a walked name that Lake does not build as \
+            the module {m}, where a search path can find it"
+  return out
 
 /-- The path of `f` from the repository's root (`root`), or `f` itself outside it. -/
 def repoPath (root f : System.FilePath) : String :=
@@ -596,23 +754,30 @@ def scanFaults (root : System.FilePath) (files : Array (Name × System.FilePath)
   let (faults, _) ← scanVerdict pe {} srcs imports Pins.metaFiles Pins.metaSites cs
   return bad ++ faults
 
-/-- `--scan ROOT…`: the source scan before the build over the modules that the roots import (run
-from `proofs/`, with `LEAN_SRC_PATH` set by `lake env`), printing each fault, the pins as the
-sources have them (`--scan --print`), and the verdict. Exit 0 when nothing is refused. -/
-def scanMain (roots : Array Name) (cs : CSyms) (print : Bool) : IO UInt32 := do
-  let sp ← getSrcSearchPath
+/-- Whether the module `m` is the toolchain's: its `.olean` is found under the toolchain's
+library. -/
+def isToolchainModule (m : Name) : IO Bool := do
   let lib := ((← findSysroot) / "lib" / "lean").toString
-  let tool (m : Name) : IO Bool := do
-    match ← (findOLean m).toBaseIO with
-    | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
-    | .error _ => return false
-  let (files, imports, missing) ← sourceClosure sp roots tool
+  match ← (findOLean m).toBaseIO with
+  | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
+  | .error _ => return false
+
+/-- `--scan --lake-files MAP --source-roots ROOTS ROOT…`: the source scan before the build over
+the modules that the roots import, each read from the file Lake builds it from (`MAP`, see
+`readLakeFiles`; `ROOTS`, see `readRoots`; run from `proofs/` with the search path of `lake env`
+for the toolchain's modules), with the rules of `resolutionFaults`, printing each fault, the pins
+as the sources have them (`--scan --print`), and the verdict. Exit 0 when nothing is refused. -/
+def scanMain (roots : Array Name) (lakeFiles srcRoots : System.FilePath) (cs : CSyms)
+    (print : Bool) : IO UInt32 := do
+  let lake ← readLakeFiles lakeFiles
+  let dirs ← readRoots srcRoots
+  let (files, imports, missing) ← sourceClosure (lake[·]?) roots isToolchainModule
+  let resolution ← resolutionFaults {} dirs lake files
   let root ← IO.FS.realPath ".."
-  let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
   let (srcs, bad) ← loadSrcs root files
   let pe ← Parse.ParseEnv.load (toolImports srcs imports)
   let (faults, pinned) ← scanVerdict pe {} srcs imports Pins.metaFiles Pins.metaSites cs
-  let faults := missing ++ bad ++ faults
+  let faults := missing ++ resolution ++ bad ++ faults
   if print then
     let q (s : String) : String := (repr s).pretty
     let (reads, _) ← readAll pe {} srcs imports
@@ -2922,6 +3087,10 @@ def parsePlants : List (String × List (String × String) × List String × List
       "IO.mkRef 0\nend Zz")], [], ["`mkRef`"]),
    ("a walked IO.mkRef declared in a namespace", [("A", "namespace Zz\ndef IO.mkRef (a : Nat) " ++
       ": IO (IO.Ref Nat) := _root_.IO.mkRef a\nend Zz")], [], ["`IO.mkRef`"]),
+   ("a declared name ending in mkRef whose body names no mkRef", [("A", "namespace Zz\n" ++
+      "def IO.mkRef (a : Nat) : Nat := a\nend Zz")], [], ["the declared or aliased name"]),
+   ("a refused option", [("A", "set_option autoImplicit true in\ndef zzA := 1")], [],
+     ["the option `autoImplicit`"]),
    ("a configuration term", [("A", "example : True := by simp (config := { decide := true })")],
      [], ["must be pinned"]),
    ("an unknown attribute", [("A", "@[zz_attr] def zzU := 1")], [], ["`zz_attr`"]),
@@ -2943,6 +3112,8 @@ def parsePlants : List (String × List (String × String) × List String × List
       "def zzY : Nat := zz%")], ["Syn"], ["zzK"]),
    ("a pinned file's syntax, not used", [("Syn", synText), ("A", "import Plant.Syn\n" ++
       "def zzY : Nat := 1")], ["Syn"], []),
+   ("a use of a pinned file's syntax that also parses without it", [("Syn", synText),
+      ("A", "import Plant.Syn\ndef zzY (zz : Nat) : Nat := zz% 2")], ["Syn"], ["zzK"]),
    ("a pinned file whose rules change a toolchain kind", [("Rules", "import Lean\n" ++
       "macro_rules | `(tactic| trivial) => `(tactic| rfl)"), ("A", "import Plant.Rules\n" ++
       "example : True := True.intro")], ["Rules"], ["may change how this file parses"]),
@@ -2970,7 +3141,9 @@ def scanMutations : List (String × Parse.Mutation) :=
    ("every attribute allowed", { anyAttr := true }),
    ("terms and tactics not read", { noTerms := true }),
    ("identifiers not judged", { noIdents := true }),
-   ("the toolchain's scoped syntax not checked", { noScoped := true })]
+   ("the toolchain's scoped syntax not checked", { noScoped := true }),
+   ("the pinned files' syntax not added to their importers", { noImportedSyntax := true }),
+   ("declared names not judged", { noDeclaredNames := true })]
 
 /-- The scan's verdict on one planted set of sources `mods` (name under `Plant`, text), with the
 modules `pins` pinned by their digests, under mutation `mu`: the fault lines. -/
@@ -2993,7 +3166,7 @@ every planted source gets its verdict, each mutation of `scanMutations` lets som
 pass, and the change that broke the textual scan (an `#eval` after `open Lean in` in
 `IdeilGui/Native.lean`, applied to a copy of its text in memory, with its real imports) is
 refused. -/
-def scanSelftest (cs : CSyms) : IO Bool := do
+def scanSelftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool := do
   let mut ok := true
   let pe ← Parse.ParseEnv.load #[`Init, `Lean]
   let mut refused : Array (String × List (String × String) × List String) := #[]
@@ -3018,6 +3191,16 @@ def scanSelftest (cs : CSyms) : IO Bool := do
       {if faults.isEmpty then "passes" else "; ".intercalate faults.toList}"
     ok := ok && pass
     unless want.isEmpty do refused := refused.push (name, mods, pins)
+  -- a scoped parser indexed by a token class is tried at every token of that class
+  let (env0, _) ← pe.envFor #[`Init]
+  let toks := (Parser.parserExtension.getState env0).tokens
+  for (cls, p, text) in [("ident", Parser.ident, "def zzI := zzJ"),
+      ("num", Parser.numLit, "def zzN := 42")] do
+    let e : Parser.ParserExtension.Entry := .parser `term `zzClass true p 1000
+    let inert := Parse.inertFor text toks #[e]
+    IO.println s!"{if inert then "FAIL" else "ok  "} a scoped parser whose first token is the \
+      class `{cls}` is not inert for {repr text}"
+    ok := ok && !inert
   for (name, mu) in scanMutations do
     let mut caught := none
     for (plant, mods, pins) in refused do
@@ -3026,15 +3209,8 @@ def scanSelftest (cs : CSyms) : IO Bool := do
       {caught.getD "no plant"}"
     ok := ok && caught.isSome
   -- the change that broke the textual scan, on a copy of the real file in memory
-  let sp ← getSrcSearchPath
-  let lib := ((← findSysroot) / "lib" / "lean").toString
-  let tool (m : Name) : IO Bool := do
-    match ← (findOLean m).toBaseIO with
-    | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
-    | .error _ => return false
-  let (files, imports, _) ← sourceClosure sp #[`IdeilGui.Native] tool
+  let (files, imports, _) ← sourceClosure (lake[·]?) #[`IdeilGui.Native] isToolchainModule
   let root ← IO.FS.realPath ".."
-  let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
   let (srcs, _) ← loadSrcs root files
   let anchor := "/-- Changes the store of the frame (`lowerStore`) in place. -/"
   let line := "open Lean in #eval (IO.FS.writeFile \"/tmp/EVADED\" \"build-time code\" : " ++
@@ -3053,6 +3229,125 @@ def scanSelftest (cs : CSyms) : IO Bool := do
     IdeilGui/Native.lean: {if mine.isEmpty then "passes" else mine[0]!}"
   return ok && pass
 
+/-- One planted layout of source roots for `resolveSelftest`: under a fresh folder `t`, the roots
+`a` (the repository), `p` (the proofs) and `l` (a dependency) with the honest files of
+`resolveHonest`, then `edit t` (links, extra files), and Lake's answers changed by `answers t`.
+The fault lines must contain `want` (none: the layout must pass). -/
+structure ResolvePlant where
+  /-- What the plant is. -/
+  name : String
+  /-- Changes the honest layout under `t`. -/
+  edit : System.FilePath → IO Unit := fun _ => pure ()
+  /-- Lake's answers: replaced or added (module, path below `t`). -/
+  answers : List (String × String) := []
+  /-- Words a fault line must contain; empty: the plant must pass. -/
+  want : String := ""
+
+/-- The honest layout's walked modules and their files below the plant's folder. -/
+def resolveHonest : List (String × String) :=
+  [("ProductMain", "a/ProductMain.lean"), ("IdeilGui.Caches", "a/IdeilGui/Caches.lean"),
+   ("Ideil.Core", "a/Ideil/Core.lean"), ("IdeilProofs.Gui.Caches", "p/IdeilProofs/Gui/Caches.lean"),
+   ("LeAnTeX.Spec", "l/LeAnTeX/Spec.lean")]
+
+/-- Writes `text` to `f`, its folder made first. -/
+def writeFileIn (f : System.FilePath) (text : String := "def x := 1\n") : IO Unit := do
+  if let some d := f.parent then IO.FS.createDirAll d
+  IO.FS.writeFile f text
+
+/-- A symbolic link `link` to `target` (`/bin/ln -s`). -/
+def symlink (target link : System.FilePath) : IO Unit := do
+  if let some d := link.parent then IO.FS.createDirAll d
+  let o ← IO.Process.output { cmd := "/bin/ln", args := #["-s", target.toString, link.toString] }
+  unless o.exitCode == 0 do throw (IO.userError s!"ln -s: {o.stderr}")
+
+/-- The planted layouts of `resolutionFaults`: the reviews' two shadows (a copy of `ProductMain`
+under a dependency's root, a copy of `IdeilProofs/` at the repository's root), a copy of
+`IdeilGui/Caches.lean` under a dependency, a folder that differs only in letter case, a
+symbolic link to a source file and to a source folder, a file Lake does not build, a file at
+another place than its module's name, a file outside every root; and the honest layout. -/
+def resolvePlants : List ResolvePlant :=
+  [{ name := "the honest layout" },
+   { name := "a copy of ProductMain.lean under a dependency's root",
+     edit := fun t => writeFileIn (t / "l" / "ProductMain.lean"), want := "also under" },
+   { name := "a copy of IdeilProofs/ at the repository's root",
+     edit := fun t => writeFileIn (t / "a" / "IdeilProofs" / "Gui" / "Caches.lean"),
+     want := "also under" },
+   { name := "a copy of IdeilGui/Caches.lean under a dependency's root",
+     edit := fun t => writeFileIn (t / "l" / "IdeilGui" / "Caches.lean"), want := "also under" },
+   { name := "a walked module's file in a folder that differs only in letter case",
+     edit := fun t => writeFileIn (t / "l" / "ideilgui" / "Caches.lean"), want := "also under" },
+   { name := "a folder of a walked name in another letter case, holding no walked module",
+     edit := fun t => writeFileIn (t / "p" / "leantex" / "Other.lean") },
+   { name := "a symbolic link to a source file",
+     edit := fun t => do
+       IO.FS.removeFile (t / "a" / "IdeilGui" / "Caches.lean")
+       writeFileIn (t / "elsewhere" / "Caches.lean")
+       symlink (t / "elsewhere" / "Caches.lean") (t / "a" / "IdeilGui" / "Caches.lean"),
+     want := "symbolic link" },
+   { name := "a symbolic link to a source folder",
+     edit := fun t => do
+       IO.FS.rename (t / "a" / "Ideil") (t / "elsewhere")
+       symlink (t / "elsewhere") (t / "a" / "Ideil"),
+     want := "symbolic link" },
+   { name := "a file Lake does not build, under a walked name",
+     edit := fun t => writeFileIn (t / "a" / "Ideil" / "Stray.lean"), want := "does not build" },
+   { name := "a file at another place than its module's name",
+     edit := fun t => IO.FS.rename (t / "a" / "Ideil" / "Core.lean") (t / "a" / "Ideil" / "Core2.lean"),
+     answers := [("Ideil.Core", "a/Ideil/Core2.lean"), ("Ideil.Core2", "a/Ideil/Core2.lean")],
+     want := "is not at" },
+   { name := "a file outside every source root",
+     edit := fun t => writeFileIn (t / "out" / "Ideil" / "Core.lean"),
+     answers := [("Ideil.Core", "out/Ideil/Core.lean")], want := "outside every source root" }]
+
+/-- The mutations of `resolutionFaults` the self-test must catch. -/
+def resolveMutations : List (String × ResolveMutation) :=
+  [("the place not compared with the module's name", { noPlace := true }),
+   ("the real path not compared", { noLinks := true }),
+   ("other source roots not searched", { noDuplicates := true }),
+   ("files Lake does not build not searched", { noStrays := true })]
+
+/-- The faults of `resolutionFaults` (mutation `mu`) on plant `pl`, laid out in a fresh folder
+under `base`. -/
+def resolvePlantFaults (base : System.FilePath) (i : Nat) (mu : ResolveMutation)
+    (pl : ResolvePlant) : IO (Array String) := do
+  let t := base / s!"plant{i}"
+  if ← t.pathExists then IO.FS.removeDirAll t
+  for (_, f) in resolveHonest do writeFileIn (t / f)
+  IO.FS.createDirAll t
+  let t ← IO.FS.realPath t
+  pl.edit t
+  let answers := resolveHonest.filter (fun (m, _) => !pl.answers.any (·.1 == m)) ++ pl.answers
+  let lake : Std.HashMap Name System.FilePath :=
+    answers.foldl (fun acc (m, f) => acc.insert m.toName (t / f)) {}
+  let walked := resolveHonest.map fun (m, _) => (m.toName, lake.getD m.toName "")
+  resolutionFaults mu #[t / "a", t / "p", t / "l"] lake walked.toArray
+
+/-- The self-test of `resolutionFaults` on `resolvePlants`, and of `resolveMutations`: each must
+let some refused plant pass. Its folders are under the process's temporary folder. -/
+def resolveSelftest : IO Bool := do
+  let base ← IO.FS.createTempDir
+  let mut ok := true
+  let mut refused := #[]
+  let mut i := 0
+  for pl in resolvePlants do
+    i := i + 1
+    let faults ← resolvePlantFaults base i {} pl
+    let pass := if pl.want.isEmpty then faults.isEmpty
+      else faults.any fun f => (f.splitOn pl.want).length > 1
+    IO.println s!"{if pass then "ok  " else "FAIL"} source files from Lake, {pl.name}: \
+      {if faults.isEmpty then "passes" else "; ".intercalate faults.toList}"
+    ok := ok && pass
+    unless pl.want.isEmpty do refused := refused.push (i, pl)
+  for (name, mu) in resolveMutations do
+    let mut caught := none
+    for (j, pl) in refused do
+      if caught.isNone && (← resolvePlantFaults base j mu pl).isEmpty then caught := some pl.name
+    IO.println s!"{if caught.isSome then "ok  " else "FAIL"} mutation ({name}) caught by: \
+      {caught.getD "no plant"}"
+    ok := ok && caught.isSome
+  IO.FS.removeDirAll base
+  return ok
+
 /-- C sources and whether `cNamesRef` must find the reference of the caches in them. -/
 def cCases : List (String × Bool) :=
   [("extern lean_object* lp_ideil___private_IdeilGui_Caches_0__IdeilGui_Caches_state;", true),
@@ -3061,7 +3356,7 @@ def cCases : List (String × Bool) :=
 /-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
 `plantedListed` names, the scan reports the lines `scanCases` gives, the C scan finds the
 reference's symbol as `cCases` says, and `sorryAx` is refused even when it is on the allow-list. -/
-def selftest (cs : CSyms) : IO Bool := do
+def selftest (cs : CSyms) (lake : Std.HashMap Name System.FilePath) : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
     let r ← load #[m] allowedAxioms plantedRoot cs (ownRoots.push `ProofsPlanted)
@@ -3108,7 +3403,8 @@ def selftest (cs : CSyms) : IO Bool := do
     IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build of {m}: \
       {"; ".intercalate mine.toList}"
     ok := ok && pass
-  ok := (← scanSelftest cs) && ok
+  ok := (← scanSelftest cs lake) && ok
+  ok := (← resolveSelftest) && ok
   let env ← importModules #[{ module := `ProofsPlanted.CellRef }] {}
   let tests := testModuleFaults env #[`ProofsPlanted]
   let pass := tests.size == 2 && (testModuleFaults env #[`LeanTests]).isEmpty
@@ -3199,9 +3495,10 @@ def printPins : IO UInt32 := do
 
 /-- The usage text. -/
 def usage : String :=
-  "usage: lake exe ideil-proofs-check [--runtime-symbols FILE] --out DIR | --selftest | \
-    --names MODULE... | --closed | --closed-planted MODULE | --pins | --scan ROOT...   (run from \
-    proofs/)"
+  "usage: lake exe ideil-proofs-check [--runtime-symbols FILE] --out DIR | --selftest \
+    --lake-files MAP | --names MODULE... | --closed | --closed-planted \
+    MODULE | --pins | --scan [--print] --lake-files MAP --source-roots ROOTS ROOT...   (run from \
+    proofs/; MAP and ROOTS as scripts/sealed-build.sh writes them)"
 
 end ProofsCheck
 
@@ -3219,14 +3516,15 @@ def main (args : List String) : IO UInt32 := do
     | rest => ("", rest)
   let cs ← readCSyms "../scripts/c-symbols.txt" runtime
   match args with
-  | ["--selftest"] =>
-    return if ← selftest cs then 0 else 1
+  | ["--selftest", "--lake-files", m] =>
+    return if ← selftest cs (← readLakeFiles m) then 0 else 1
   | ["--closed"] => printClosed `IdeilGui.ProductMain guarded
   | ["--closed-planted", m] => printClosed m.toName (plantedGuarded m.toName)
   | ["--pins"] => printPins
-  | "--scan" :: "--print" :: roots@(_ :: _) =>
-    scanMain (roots.toArray.map String.toName) cs true
-  | "--scan" :: roots@(_ :: _) => scanMain (roots.toArray.map String.toName) cs false
+  | "--scan" :: "--print" :: "--lake-files" :: m :: "--source-roots" :: r :: roots@(_ :: _) =>
+    scanMain (roots.toArray.map String.toName) m r cs true
+  | "--scan" :: "--lake-files" :: m :: "--source-roots" :: r :: roots@(_ :: _) =>
+    scanMain (roots.toArray.map String.toName) m r cs false
   | "--names" :: mods@(_ :: _) =>
     for n in ← ownNames (mods.toArray.map String.toName) do IO.println n
     return 0

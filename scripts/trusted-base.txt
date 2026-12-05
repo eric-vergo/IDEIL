@@ -1,15 +1,26 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The trusted base of the proofs check (docs/design/proofs-package.md, "The trusted base"): the
-# check's own sources and build, which the check cannot judge because they are the check. A change
-# of one is read in review as a change of the check; `bash scripts/release-check.sh --tracked`
-# prints the ones this branch changed. One path a line; a folder ends with `/`.
+# check's own sources and build, the sealed build that makes the checked and the shipped binaries
+# the same bytes, and the release scripts that bundle them, which the check cannot judge because
+# they are the check. A change of one is read in review as a change of the check; `bash
+# scripts/release-check.sh --tracked` prints the ones this branch changed, and the gate runs the
+# proofs when one changed. Outside the repository the trusted base is the Lean toolchain, con-leche,
+# the system's C compiler and SDK (xcrun's), git, and the file system outside the sealed step.
+# One path a line; a folder ends with `/`.
 proofs/ProofsCheck.lean
 proofs/ProofsCheck/
 proofs/lakefile.lean
 proofs/lake-manifest.json
 proofs/lean-toolchain
 scripts/proofs-check.sh
+scripts/sealed-build.sh
+scripts/release-build.sh
+scripts/bundle-app.sh
+scripts/identity.sh
+scripts/build-manifest.py
+scripts/release-tree.sh
+scripts/dmg-build.sh
 scripts/env.sh
 scripts/c-symbols.txt
 scripts/dependency-pins.txt
@@ -18,3 +29,4 @@ lakefile.lean
 lake-manifest.json
 lean-toolchain
 tests/fixtures/proofs/
+c/

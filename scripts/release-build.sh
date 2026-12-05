@@ -14,11 +14,12 @@
 #   --date     its author and committer date, in a form git reads without the local time zone
 #              (`2026-01-31T12:00:00+0000`, or `@<seconds> +0000`); also the build date of the identity
 #   --message  the commit's message (default: `IDEiL <version>`, the version of Ideil/Core/Version.lean)
-#   --packages-from   the checkout whose pinned package folders (`.lake/packages`, which the
-#              proofs package shares, `manual/.lake/packages`, `generator/.lake/packages`) are
-#              copied into the release checkout (APFS copies, `cp -c -R`), so
-#              that Lake finds every pinned package on disk; default: this checkout. They are copied
-#              as they are, built files included; the commit holds none of them (git ignores them)
+#   --packages-from   the checkout whose package folders give the pinned packages' git objects
+#              (default: this checkout): the release checkout's `.lake/packages` and
+#              `manual/.lake/packages` and the sealed build's get each package at its manifest
+#              revision from those objects (`scripts/sealed-build.sh packages`: sources only, no
+#              working-copy edit, no build products); the generator takes its packages from that
+#              checkout's `generator/.lake/packages` among its sources (scripts/generator-build.sh)
 #   --books    the built books (IDEIL_BOOKS_DIR of scripts/bundle-app.sh); default: its default
 #   --generator-sources   IDEIL_GENERATOR_SOURCES of scripts/generator-build.sh
 #   --commit-only   stop after the commit and the release check: prints the hash and builds nothing
@@ -30,18 +31,23 @@
 #      signature, no hooks, no line-ending conversion): the same export with the same four values
 #      gives the same commit hash on any machine, so the hash is known before anything is pushed;
 #   3. scripts/release-check.sh on the commit's files (`--tracked`, in the release checkout);
-#   4. the package folders are copied in (--packages-from); from here on git may use local
-#      transports only (GIT_ALLOW_PROTOCOL=file), so a package that is missing stops the build
+#   4. the package folders, sources only at their pins (--packages-from); from here on git may use
+#      local transports only (GIT_ALLOW_PROTOCOL=file), so a package that is missing stops the build
 #      where it would have been fetched;
-#   5. scripts/bundle-app.sh --dmg in the release checkout: the product bundle and the disk image,
-#      signed ad hoc (CODESIGN_IDENTITY and IDEIL_SIGN_IDENTITY are cleared; a named identity and
-#      notarization are a separate step, with a Developer ID certificate);
-#   6. checks on what was built: the release checkout is still clean at the commit, the bundled
+#   5. the sealed build of the commit (scripts/sealed-build.sh build --commit, in a new directory
+#      under IDEIL_SEALED_ROOT, default /tmp/ideil-sealed): the proofs check and the product's
+#      binaries in one private directory; it must say PASS;
+#   6. scripts/bundle-app.sh --dmg --sealed in the release checkout: the product bundle and the disk
+#      image, with the sealed build's binaries only (verified against its seal manifest, whose
+#      digest step 5 printed), signed ad hoc (CODESIGN_IDENTITY and IDEIL_SIGN_IDENTITY are
+#      cleared; a named identity and notarization are a separate step, with a Developer ID
+#      certificate);
+#   7. checks on what was built: the release checkout is still clean at the commit, the bundled
 #      manual's Source links name that commit (scripts/identity.sh links), the signature is ad hoc,
 #      `ideil --verify-build` (the terminal editor beside the bundle, under a scratch home) and
 #      scripts/dmg-build.sh check on the image;
-#   7. it prints the commit hash, the build identity, and the path, size and SHA-256 of the bundle's
-#      executable and of the disk image.
+#   8. it prints the commit hash, the sealed directory and its seal's digest, the build identity,
+#      and the path, size and SHA-256 of the bundle's executable and of the disk image.
 # It never pushes, adds no remote, publishes nothing, installs nothing and never opens the app.
 # Exit status: 0 done, 1 a step failed, 2 usage or a folder that is not empty.
 # Shell, not Lean: it runs git, the export and the bundle script around a checkout that has no build yet.
@@ -108,24 +114,33 @@ step "3. the release check on the commit's files"
 (cd "$dest" && bash scripts/release-check.sh --tracked) || fail "the release check"
 if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
 
-step "4. the pinned package folders, copied from $from"
-for d in .lake/packages manual/.lake/packages generator/.lake/packages; do
-  [ -d "$from/$d" ] || { echo "release-build: no $d in $from (Lake will need it on disk)"; continue; }
-  mkdir -p "$dest/$(dirname "$d")" && cp -c -R "$from/$d/" "$dest/$d" || fail "copying $d"
-  echo "  $d"
+step "4. the pinned package folders, sources only, from the git objects of $from"
+for d in . manual; do
+  bash "$dest/scripts/sealed-build.sh" packages "$dest/$d/lake-manifest.json" "$dest/$d/.lake/packages" \
+    "$from/$d/.lake/packages" || fail "the packages of $d/lake-manifest.json"
 done
+gensrc="$from/generator/.lake/packages${gensrc:+:$gensrc}"
 [ -z "$(clean_git status --porcelain)" ] || fail "the release checkout is not clean after the copies: $(clean_git status --porcelain | head -3)"
 export GIT_ALLOW_PROTOCOL=file  # a missing package stops the build where it would be fetched
 
-step "5. the product bundle and the disk image, built from $commit"
+step "5. the sealed build of $commit"
+seal_log="$(mktemp /tmp/ideil-release-seal.XXXXXX)"
+(cd "$dest" && bash scripts/sealed-build.sh build --commit "$commit" --packages-from "$from" \
+  --root "${IDEIL_SEALED_ROOT:-/tmp/ideil-sealed}") 2>&1 | tee "$seal_log"
+[ "${PIPESTATUS[0]}" = 0 ] || { rm -f "$seal_log"; fail "the sealed build"; }
+read -r sealed seal_digest < <(sed -n 's/^sealed-build: SEALED //p' "$seal_log" | tail -1)
+rm -f "$seal_log"
+[ -n "$seal_digest" ] || fail "the sealed build named no sealed directory"
+
+step "6. the product bundle and the disk image, built from $commit with the sealed binaries"
 unset CODESIGN_IDENTITY IDEIL_SIGN_IDENTITY
 [ -z "$books" ] || export IDEIL_BOOKS_DIR="$books"
 [ -z "$gensrc" ] || export IDEIL_GENERATOR_SOURCES="$gensrc"
 epoch="$(TZ=UTC clean_git log -1 --format=%ct)"
-(cd "$dest" && SOURCE_DATE_EPOCH="$epoch" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" bash scripts/bundle-app.sh --dmg) \
-  || fail "the bundle (scripts/bundle-app.sh --dmg)"
+(cd "$dest" && SOURCE_DATE_EPOCH="$epoch" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" bash scripts/bundle-app.sh --dmg \
+  --sealed "$sealed" --seal-digest "$seal_digest") || fail "the bundle (scripts/bundle-app.sh --dmg --sealed)"
 
-step "6. what was built"
+step "7. what was built"
 app="$dest/dist/IDEiL.app"; img="$(ls "$dest"/dist/IDEiL-*.dmg 2>/dev/null | head -1)"
 [ -d "$app" ] && [ -n "$img" ] || fail "no bundle or no disk image in $dest/dist"
 [ "$(clean_git rev-parse HEAD)" = "$commit" ] && [ -z "$(clean_git status --porcelain)" ] \
@@ -141,8 +156,9 @@ rm -rf "$scratch"
 [ $vb = 0 ] || fail "ideil --verify-build"
 (cd "$dest" && bash scripts/dmg-build.sh check "$img") || fail "the disk image's check"
 
-step "7. the release"
+step "8. the release"
 echo "release-build: commit   $commit"
+echo "release-build: sealed   $sealed (seal $seal_digest)"
 echo "release-build: identity $identity"
 echo "release-build: links    $links"
 echo "release-build: bundle   $app ($(du -sk "$app" | awk '{printf "%.1f MB", $1 / 1024}'))"

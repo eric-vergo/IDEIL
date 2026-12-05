@@ -303,6 +303,8 @@ structure Mutation where
   noScoped : Bool := false
   /-- Do not add the pinned files' syntax to their importers' parser. -/
   noImportedSyntax : Bool := false
+  /-- Do not refuse a declared or aliased name that ends in `mkRef`. -/
+  noDeclaredNames : Bool := false
   deriving Inhabited
 
 /-- The line of `stx` in `fm`, or `dflt` when it has no position. -/
@@ -395,15 +397,18 @@ def addUse (line : Nat) (what : String) (need : Need) (parseSafe := false) : Sta
 /-- Reads one syntax tree of a command (see the module docstring): every node kind, attribute,
 `deriving` class, configuration item, option and identifier, the `initialize` and `extern`
 forms, the names a file may open, and its syntax declarations. `line` is the line of the
-nearest node with a position. -/
-partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax) :
-    StateM Read Unit := do
+nearest node with a position. `declared`: `stx` is inside a declared or aliased name, whose
+`mkRef` ending the rule of declared names judges (so the identifier rule judges only names that
+are used). -/
+partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax)
+    (declared : Bool := false) : StateM Read Unit := do
   match stx with
   | .ident _ _ v _ =>
     if !mu.noIdents then
       if let some c := v.components.find? fun c => refusedIdents.contains c.toString then
         addUse line s!"the identifier `{v}` (`{c}` evaluates compiled code in the kernel)" .build
-      if let some why := mkRefName? v then addUse line why .build
+      if !declared then
+        if let some why := mkRefName? v then addUse line why .build
   | .node _ k args =>
     let line := lineOf fm stx line
     if k == ``Lean.Parser.Command.syntax then
@@ -427,8 +432,9 @@ partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax) :
         modify fun r => { r with elabKinds := r.elabKinds ++ identsIn args[1]! }
       else if !allowedAttrs.contains n then addUse line s!"the attribute `{n}`" .build
     -- a declared name, or an alias, that ends in `mkRef` (`def IO.mkRef` in a namespace)
-    if !mu.noIdents && (k == ``Lean.Parser.Command.declId || k == ``Lean.Parser.Command.export ||
-        k == ``Lean.Parser.Command.openRenamingItem) then
+    let declNode := k == ``Lean.Parser.Command.declId || k == ``Lean.Parser.Command.export ||
+      k == ``Lean.Parser.Command.openRenamingItem
+    if !mu.noDeclaredNames && declNode then
       for n in identsIn stx do
         if let .str _ "mkRef" := n.eraseMacroScopes then
           addUse line s!"the declared or aliased name `{n}` (no walked name may end in `mkRef`)"
@@ -462,7 +468,7 @@ partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax) :
       modify fun r => { r with opens := r.opens ++ pre }
     if mu.noTerms && isTermKind k then return
     let args := if mu.noIn && k == ``Lean.Parser.Command.in then args.extract 0 2 else args
-    for a in args do walk mu fm line a
+    for a in args do walk mu fm line a (declared || declNode)
   | _ => pure ()
 
 /-- Tracks the namespace across a top-level command (`namespace`, `section`, `end`), as the
@@ -565,9 +571,17 @@ def addAtomSyntax (env : Environment) (s : AtomSyntax) : IO Environment := do
 
 /-! ## Reading a source -/
 
+/-- The first tokens by which Lean's parser indexes a parser that starts with a token class,
+not with a word (`Lean.Parser.mkAtomicInfo`): an identifier, a number of each kind, a string, a
+character, a name literal and a field index. A parser indexed by one of them is tried at every
+token of its class, whatever the text, so `inertFor` never takes such a first token as absent. -/
+def tokenClasses : Array String :=
+  #["ident", "num", "hexnum", "scientific", "str", "char", "name", "fieldIdx"]
+
 /-- Whether the scoped entries `es` are inert for the source `text` in a parser whose token
 table is `tokens`: every token they add is in `tokens` already or occurs nowhere in `text`, and
-every parser among them is indexed by first tokens none of which occurs in `text`. Lean's parser
+every parser among them is indexed by first tokens that are words (not `tokenClasses`) none of
+which occurs in `text`. Lean's parser
 tries an indexed parser only at one of its first tokens, and a token changes how text is split
 only where it occurs, so whether `lean` activates the entries or not, the file parses the same. -/
 def inertFor (text : String) (tokens : TokenTable) (es : Array ParserExtension.Entry) : Bool :=
@@ -579,7 +593,7 @@ def inertFor (text : String) (tokens : TokenTable) (es : Array ParserExtension.E
     | .category .. => false
     | .parser _ _ _ p _ =>
       match p.info.firstTokens with
-      | .tokens ts => !ts.isEmpty && ts.all absent
+      | .tokens ts => !ts.isEmpty && ts.all fun t => !tokenClasses.contains t && absent t
       | _ => false
 
 /-- Whether a file that opens the names `opens` (by `open` or as `namespace` prefixes) may make

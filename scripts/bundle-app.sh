@@ -5,7 +5,22 @@
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
 #                              [--no-docs] [--no-books] [--no-generator] [--out DIR]
-#                              [--provenance-only]
+#                              [--provenance-only] [--sealed DIR --seal-digest SHA256]
+#
+# The product's binaries come from a sealed build only (scripts/sealed-build.sh; docs/design/
+# proofs-package.md, "The sealed build"): the five programs and libraries the sealed build made and
+# checked (ideil-gui-product, ideil-product, ideil-engine, libideil_engine.dylib, ideil-engine-rt),
+# never this checkout's .lake. Without --sealed the product flavour runs a sealed build of this
+# checkout's tracked files first (in IDEIL_SEALED_ROOT, default /tmp/ideil-sealed; its path is kept
+# in <out>/.sealed, and the one an earlier bundle kept is removed); with --sealed (as
+# scripts/release-build.sh gives it) it takes that directory, whose seal manifest must have the
+# digest --seal-digest names. Either way `sealed-build.sh verify` must say the manifest is PASS for
+# this checkout's HEAD and that each copied file, and every object and library its link response
+# file names, has its sealed digest, before anything is copied; each copy is checked again before
+# it is stamped. The bundle's other files are data built here (the pictures by ideil-art, the
+# manual, the books, the catalogue, the licences, the source) or the blueprint site generator, a
+# library the shared-runtime launcher runs in its own process (docs/design/proofs-package.md, "What
+# the release bundles"). The test flavour is built from this checkout's .lake, as the suites run it.
 #
 # Two flavours of one tree (docs/design/product-build.md, lakefile.lean "Two builds of one
 # tree"): the product (the default; dist/) is what a user gets: it honours no test hook
@@ -202,12 +217,18 @@ if kind("tpil") != "link": print("the catalogue does not list Theorem Proving in
 # links where BUILD-INPUTS.json says, at the commit for a clean tree, while manual/_out links `main`.
 # Prints one `provenance:` line; status 1 on a failure.
 provenance_check() {
-  local app="$1" out="$2" bins want got
+  local app="$1" out="$2" bins want got b=.
+  # the product's binaries are the sealed build's (the one this bundle was made from)
+  if [ "$4" = ideil-gui-product ]; then
+    b="$(cat "$out/.sealed" 2>/dev/null)/src"
+    [ -n "${sealed:-}" ] && b="$sealed/src"
+    [ -d "$b/.lake/build/bin" ] || { echo "   provenance: FAIL (the sealed build this product bundle came from is gone: $b)"; return 1; }
+  fi
   python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
-    --same "Contents/MacOS/IDEiL=.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=.lake/build/bin/ideil-engine" \
-    --same "Contents/MacOS/ideil-engine-rt=.lake/build/bin/ideil-engine-rt" \
-    --same "Contents/Frameworks/libideil_engine.dylib=.lake/build/lib/libideil_engine.dylib" \
-    --same "ideil=.lake/build/bin/$5" | sed 's/^/   /'
+    --same "Contents/MacOS/IDEiL=$b/.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=$b/.lake/build/bin/ideil-engine" \
+    --same "Contents/MacOS/ideil-engine-rt=$b/.lake/build/bin/ideil-engine-rt" \
+    --same "Contents/Frameworks/libideil_engine.dylib=$b/.lake/build/lib/libideil_engine.dylib" \
+    --same "ideil=$b/.lake/build/bin/$5" | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (the manifests do not match the bundle)"; return 1; }
   bins=("$app/Contents/MacOS/IDEiL" "$app/Contents/MacOS/ideil-engine" "$app/Contents/MacOS/ideil-engine-rt" "$out/ideil")
   if [ -d "$app/Contents/Frameworks" ]; then
@@ -334,7 +355,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0
+out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0; sealed=""; seal_digest=""
 gen=1  # the blueprint site generator
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -345,6 +366,8 @@ while [ $# -gt 0 ]; do
     --provenance-only) prov=1; only=1 ;;
     --flavour) flavour="${2:-}"; shift ;;
     --out) out="$2"; shift ;;
+    --sealed) sealed="${2:-}"; shift ;;
+    --seal-digest) seal_digest="${2:-}"; shift ;;
     *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--no-books] [--no-generator] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
   esac; shift
 done
@@ -357,20 +380,63 @@ if [ "$flavour" = test ] && { [ "$dmg" = 1 ] || [ "$install" = 1 ]; }; then
   echo "bundle-app: the test build honours test hooks; only the product goes into a disk image or /Applications" >&2; exit 2
 fi
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
+if [ -n "$sealed" ] && { [ "$flavour" != product ] || [ -z "$seal_digest" ]; }; then
+  echo "bundle-app: --sealed takes the product flavour and --seal-digest" >&2; exit 2
+fi
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
 arch=arm64  # the disk image's name and the architecture its art names (Apple Silicon only)
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # a stable identity keeps the privacy grants
 
+# binroot: the folder whose .lake/build holds the binaries bundled (the sealed build's src/ for the
+# product, this checkout for the test build)
+binroot="$root"
+if [ "$only" = 0 ] && [ "$flavour" = product ]; then
+  allow=()
+  if [ -z "$sealed" ]; then  # a sealed build of this checkout's tracked files
+    echo "== sealed build (scripts/sealed-build.sh build)"
+    if [ -f "$out/.sealed" ]; then  # the one an earlier bundle kept
+      old="$(cat "$out/.sealed")"
+      case "$old" in */seal.*) [ -f "$old/SEAL" ] && chmod -R u+w "$old" && rm -rf "$old" ;; esac
+      rm -f "$out/.sealed"
+    fi
+    sb_log="$(mktemp /tmp/ideil-bundle-seal.XXXXXX)"
+    bash scripts/sealed-build.sh build --root "${IDEIL_SEALED_ROOT:-/tmp/ideil-sealed}" 2>&1 | tee "$sb_log" | sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the sealed build failed" >&2; rm -f "$sb_log"; exit 1; }
+    read -r sealed seal_digest < <(sed -n 's/^sealed-build: SEALED //p' "$sb_log" | tail -1)
+    rm -f "$sb_log"
+    echo "$sealed" >"$out/.sealed"
+    allow=(--allow-modified)
+  fi
+  bash scripts/sealed-build.sh verify "$sealed" --commit "$(git rev-parse HEAD)" --digest "$seal_digest" \
+    ${allow[@]+"${allow[@]}"} .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product \
+    .lake/build/bin/ideil-engine .lake/build/bin/ideil-engine-rt .lake/build/lib/libideil_engine.dylib \
+    | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the sealed build $sealed is not the one to bundle" >&2; exit 1; }
+  binroot="$sealed/src"
+fi
+# sealed_copy SRC DEST: copies SRC (a path under .lake/build) from binroot to DEST; for the product,
+# DEST must then have the digest the seal manifest lists for SRC.
+sealed_copy() {
+  cp "$binroot/$1" "$2"
+  if [ "$flavour" = product ]; then
+    local want; want="$(awk -v f="$1" '$1 == "file" && $3 == f { print $2 }' "$sealed/SEAL")"
+    [ -n "$want" ] && [ "$(shasum -a 256 "$2" | cut -d' ' -f1)" = "$want" ] \
+      || { echo "bundle-app: $2 is not the sealed $1" >&2; exit 1; }
+  fi
+}
+
 if [ "$only" = 0 ]; then
-echo "== lake build $gui_exe $tui_exe (the $flavour build)"
-"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$gui_exe" "$tui_exe"
+if [ "$flavour" = test ]; then
+  echo "== lake build $gui_exe $tui_exe (the $flavour build)"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$gui_exe" "$tui_exe"
+fi
 
 echo "== assemble $app (IDEiL $version, the $flavour build)"
 rm -rf "$app"
 mkdir -p "$macos" "$fw" "$app/Contents/Resources"
-cp ".lake/build/bin/$gui_exe" "$macos/IDEiL"
+sealed_copy ".lake/build/bin/$gui_exe" "$macos/IDEiL"
 sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
 printf 'APPL????' >"$app/Contents/PkgInfo"
 # IDEiL's pictures, drawn by PILean at build time (ideil-art): the iconset packed by iconutil, the
@@ -389,7 +455,7 @@ cp mac/Credits.html "$app/Contents/Resources/Credits.html"
 echo "== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)"
 fp=(); [ "$docs" = 1 ] && fp=(--docs "$(bash scripts/docs-build.sh --fingerprint)")
 id="$(bash scripts/identity.sh source "$app/Contents/Resources/src" --inputs "$app/Contents/Resources/BUILD-INPUTS.json" \
-  --flavour "$flavour" --rsp ".lake/build/bin/$gui_exe.rsp" ${fp[@]+"${fp[@]}"})"
+  --flavour "$flavour" --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" ${fp[@]+"${fp[@]}"})"
 echo "   $id"
 echo "   src: $(find "$app/Contents/Resources/src" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/Contents/Resources/src" | cut -f1)"
 /usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist"
@@ -427,9 +493,11 @@ fi
 # --- the supervised engine's worker. `Engine.Supervised.findWorker` looks next to the
 # running program first (Contents/MacOS); without it the editor falls back to the embedded
 # engine with a message.
-echo "== lake build ideil-engine (worker)"
-"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine
-cp .lake/build/bin/ideil-engine "$macos/ideil-engine"
+if [ "$flavour" = test ]; then
+  echo "== lake build ideil-engine (worker)"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine
+fi
+sealed_copy .lake/build/bin/ideil-engine "$macos/ideil-engine"
 bash scripts/identity.sh stamp "$macos/ideil-engine" "$id"
 if otool -L "$macos/ideil-engine" | grep -q /opt/homebrew; then
   echo "bundle-app: ideil-engine references Homebrew:" >&2; otool -L "$macos/ideil-engine" | grep /opt/homebrew >&2; exit 1
@@ -437,10 +505,12 @@ fi
 codesign --force --sign "$sign" "$macos/ideil-engine"
 # the shared-runtime worker (the supervised engine's default): its launcher and the
 # engine library, stamped with the identity (`ideil-engine-rt <lib dir> <library> --version`)
-echo "== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)"
-"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine-rt ideil-engine-lib
-cp .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt"
-cp .lake/build/lib/libideil_engine.dylib "$fw/libideil_engine.dylib"
+if [ "$flavour" = test ]; then
+  echo "== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine-rt ideil-engine-lib
+fi
+sealed_copy .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt"
+sealed_copy .lake/build/lib/libideil_engine.dylib "$fw/libideil_engine.dylib"
 bash scripts/identity.sh stamp "$fw/libideil_engine.dylib" "$id"
 for b in "$macos/ideil-engine-rt" "$fw/libideil_engine.dylib"; do
   if otool -L "$b" | grep -q /opt/homebrew; then
@@ -472,7 +542,7 @@ if [ "$gen" = 1 ]; then
   echo "   Contents/Resources/fonts/newcomputermodern: $(du -sk "$app/Contents/Resources/fonts/newcomputermodern" | cut -f1) KiB"
 fi
 
-rm -f "$out/ideil"; cp ".lake/build/bin/$tui_exe" "$out/ideil"
+rm -f "$out/ideil"; sealed_copy ".lake/build/bin/$tui_exe" "$out/ideil"
 if [ "$flavour" = product ]; then  # no test hook in what ships: checked before anything is signed
   echo "== product check (scripts/product-check.sh static)"
   bash scripts/product-check.sh static "$app" "$out/ideil" 2>&1 | sed 's/^/   /'

@@ -24,9 +24,10 @@
 #    command line looks a file up to the end and applies its project's options.
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
-#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, con-leche's check
-#    and the generated manual page) run when the branch changed `proofs/`, a module the proofs
-#    import or a module that names the caches' state (`CacheState`), or with --proofs.
+#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the sealed build, the
+#    check on it, con-leche's check and the generated manual page; never this checkout's build
+#    folders) run when the branch changed `proofs/`, a file of scripts/trusted-base.txt, a module
+#    the proofs import or a module that names the caches' state (`CacheState`), or with --proofs.
 # 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests
 #    (tests/digests/hit-digests.txt, tests/digests/frame-digests.txt, tests/digests/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails.
@@ -143,6 +144,12 @@ proofs_touched() {
   base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
   changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
   echo "$changed" | grep -q '^proofs/' && return 0
+  # a file of the check's trusted base (scripts/trusted-base.txt: the sealed build, the release
+  # scripts, the lakefiles and pins)
+  while read -r f; do
+    case "$f" in ''|'#'*) continue ;; esac
+    echo "$changed" | grep -qF -- "$f" && return 0
+  done <scripts/trusted-base.txt
   for f in $(echo "$changed" | grep -E '\.lean$'); do
     [ -f "$f" ] && grep -q 'CacheState' "$f" && return 0
   done
