@@ -11,9 +11,10 @@ import Lean
 Planted for the proofs check's self-test: the state's module is unchanged. Beside the reference,
 a second reference of a cell (`other`) is tagged as an auxiliary recursor by a metaprogram; the
 cell it starts from is cast from a structure of the same shape by a cast whose type arguments are
-variables (`coerce`); the guarded reference is compiled as `other`; `settle` runs a rollback. The
-check must refuse the holder whatever its tag, the `unsafe` declarations that name the state, the
-compiled replacements and each declaration that is not on the module's list.
+variables (`coerce`); the guarded reference is compiled as `other`; `settle` runs a rollback; and
+`alias` is compiled as the reference. The check must refuse the holder whatever its tag, the
+`unsafe` declarations that name the state, the compiled replacements, the name of the reference
+through an attribute and each declaration that is not on the module's list.
 -/
 
 namespace ProofsPlanted.TaggedHolder
@@ -40,6 +41,9 @@ run_cmd liftTermElabM do
 /-- The guarded reference, compiled as `other`. -/
 @[implemented_by other]
 private initialize cell : IO.Ref Cell ← IO.mkRef ∅
+
+/-- A second name for the reference: its compiled code is the reference. -/
+@[implemented_by cell] opaque alias : IO.Ref Cell
 
 /-- A write in the allowed form. -/
 def bumpNow : IO Unit := cell.modify (run .bump)
