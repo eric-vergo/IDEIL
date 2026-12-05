@@ -978,7 +978,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/gui-drive.sh` (code)
 
   The script runs ideil-gui under a step script (`IDEIL_GUI_SCRIPT`, `IdeilGui/Script.lean`,
-  `docs/QA-GUI.md`). It prints the PNG that each `shot` step wrote.
+  `docs/QA-GUI.md`). It prints the PNG that each `shot` step wrote. When the app exits 0 before all
+  `expect` steps run, the run fails and the output names the steps that did not run. `--selftest`
+  checks this with a flow that closes the app early.
 
   Why not Lean: Shell, not Lean: it builds and starts the app, stops it after a timeout and
   collects its shots. It controls the app from outside, as a black box.

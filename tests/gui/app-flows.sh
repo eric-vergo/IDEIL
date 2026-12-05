@@ -39,7 +39,8 @@ fail=0; summary=""
 # stopped by a signal removes it
 fig_tmp=""
 trap '[ -n "$fig_tmp" ] && rm -rf "$fig_tmp"; exit 130' INT TERM HUP
-# run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
+# run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0, which gui-drive gives
+# only when every expect of the script ran (exit 4 and the expects not run when the app exited 0 before them)
 run() {
   local name="$1" work="$2" env="$3"; shift 3
   local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)
@@ -48,6 +49,7 @@ run() {
   n="$(grep -c '^expect ok' "$work/gui.log" 2>/dev/null)"
   if [ "$code" -ne 0 ]; then
     echo "$r" | grep -v evalr | tail -12; grep -E 'expect failed|^uncaught' "$work/gui.log" | tail -3
+    [ "$code" -eq 4 ] && echo "$r" | grep -E '^gui-drive: FAIL \(the app exited 0|^  not run: '
     echo "app-flows: FAIL ($name: exit $code after $n expects; log $work/gui.log)"; fail=1; return 1
   fi
   summary="$summary $name:$n/$(( $(date +%s) - t0 ))s"; return 0
