@@ -302,6 +302,9 @@ structure Local where
   inputsGap? : Option String := none
   /-- When the engines were last asked about their inputs (ms). -/
   lastInputsMs : Nat := 0
+  /-- When the settings of the projects of the engines were last compared (ms): every
+  `Config.inputsPollMs`, also while the question about the inputs waits longer. -/
+  lastSettingsMs : Nat := 0
   /-- True if a build ended. Each kept engine is asked about its inputs immediately, and the
   documents of an engine that does not track them count as changed. -/
   inputsSweep : Bool := false

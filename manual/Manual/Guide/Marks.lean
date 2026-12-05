@@ -343,7 +343,8 @@ the mark from before.
   when a build that IDEiL ran ends. IDEiL finds all other changes when the tab is shown.
 * *A worker that no longer answers but does not end* (it is stopped, or it hangs), after it
   finished the file that you look at. IDEiL finds this when it next asks about the imports and gets
-  no answer for a second and a half. This occurs in about three and a half seconds. The tab says `?`
+  no answer for a second and a half. This occurs in about three and a half seconds, or later for a
+  file with many imports (below). The tab says `?`
   and "its engine does not answer". The engine item shows `○ (not answering)`, and the dashes
   beside its declarations go away.
 
@@ -361,9 +362,13 @@ the mark from before.
   seconds. It then checks the file that you look at again automatically, and it reads the settings
   of the project again. Each other tab of the project says `?` until you show it. This is also true
   when the change does not change the result of that file.
-* *An import built again outside IDEiL*: IDEiL finds it in two seconds for the file that you look
-  at. This is also true if Lean checked the file while the build still wrote its imports, and the
-  check was not able to load them. IDEiL watches what the check looked for. When the build writes
+* *An import built again outside IDEiL*: IDEiL finds it in about two seconds for the file that you
+  look at. A file with many imports takes longer. IDEiL measures how long one examination of the
+  imports takes. It then waits 100 times that time before the next one, but at least two seconds.
+  Thus the examination uses at most 1 % of one processor core. For a file that imports all of
+  Mathlib (about 45,600 files), one examination takes about 150 ms. IDEiL then finds a change in
+  about 15 seconds. This is also true if Lean checked the file while the build still wrote its
+  imports, and the check was not able to load them. IDEiL watches what the check looked for. When the build writes
   it, IDEiL checks the file again automatically, with no Restart Engine. An imported source that you
   edit but do not build changes no mark. Lean itself still uses the built file. IDEiL watches each
   part of a built module that Lean reads, also the private part of a `module` file. IDEiL compares

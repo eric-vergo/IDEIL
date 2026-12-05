@@ -194,9 +194,12 @@ modification time and size as they were when imported (`Engine.inputs`, one `sta
 process; `Engine.InputsState`). For each module these are the parts Lean 4.36's `importModules` reads
 (`Embedded.importParts`, from `readModuleDataPartsOfMod` and `readIRPartsOfMod` of `Lean.Environment`): the
 `.olean`; for a `module` file the `.olean.server` and `.olean.private` (`Lean.OLeanLevel.adjustFileName`),
-which an import reads whenever the module is one; and the compiled code, `.ir.sig` and `.ir` (read when
-`.ir.sig` is there, which a plain file's import at the private level always asks for). A part that is not
-there is listed as absent, and its arrival is a change. The private part matters: under the module system a
+which an import reads whenever the module is one (the `.olean` records whether it is: for any other file
+`readModuleDataPartsOfMod` reads the `.olean` alone, so its other levels are not listed, and a rebuild as a
+`module` file rewrites the `.olean` itself); and the compiled code, `.ir.sig` and `.ir` (read when
+`.ir.sig` is there, for any file, which a plain file's import at the private level always asks for; `.ir`
+is listed only when `.ir.sig` is there). A part that is not there is listed as absent, and its arrival is a
+change. The private part matters: under the module system a
 definition's body and a proof are in `.olean.private`, and a rebuild that changes only them writes an
 `.olean` with the same bytes, so a build that leaves an identical output file alone (or a copy that keeps
 times) keeps the `.olean`'s time and size while the check's result changes (measured: `public def f : Nat
@@ -214,12 +217,28 @@ path test (it skipped exactly those project modules, and a change of them kept t
 alone costs one search-path lookup per imported module, once per import, and `Lean.findOLean` caches the root
 of each package); a hard-coded list of extensions found by looking at a build folder (the parts are taken
 from what the import reads, so a file Lake writes and Lean does not read, `.ilean` or `.trace`, is not an
-input); telling `module` files apart to skip the server and private parts of the others (an `.olean`
-rebuilt as a module changes its own bytes anyway, and an absent file's `stat` is cheap). The cost: a file
-that imports all of Mathlib lists 45 585 files for its 9 135 modules, and a `stat` of each is about 160 ms
-against about 30 ms for the `.olean` files alone (measured with a loop over the same paths, load average
-8.5), every 2 s for the followed tab, on the worker's own thread. The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
-(2000 ms) for the followed document, and every engine when a build IDEiL started ends. The kept engines of
+input). The cost: a file that imports all of Mathlib lists 45 585 files for its 9 135 modules (Mathlib
+and its packages are `module` files: 5 parts each), and one round of a `stat` of each took 135 to 164 ms
+(`ideil-engine-test --inputs-cost`, supervised and embedded, load average 7 to 8.5), against about 30 ms
+for the `.olean` files alone. All five parts are needed: the `.ir` parts carry the code that the macros,
+tactics, `#eval` and `native_decide` of a dependent file run.
+
+**How often the inputs are asked about.** The bridge asks before it reports `ready` (once per operation
+epoch), every engine when a build IDEiL started ends, and periodically for the followed document: a periodic
+round starts `inputsIntervalMs` after the start of the last, the larger of `Config.inputsPollMs` (2 s) and
+`Config.inputsCoreShare` (100) times T, the measured wall time of the last round's periodic work (the
+settings readings and the front engine's answer, `Shared.inputsCostMs`). So the round takes at most 1 % of
+one core, a third of the app's idle budget of 3 % (`tests/gui/idle_cpu.sh`), and every listed file is
+looked at again within `max(2 s, 100 T) + T`: 2 s up to about 6 000 listed files, about 15 s (13.5 to
+16.4 s measured) for all of Mathlib, where the fixed 2 s used 7 to 8 % of one core while the file was the
+followed tab and idle. A loaded machine stretches T, and with it the interval. The settings are compared
+every 2 s all the same (`Local.lastSettingsMs`), since their reading is a few small files. The rounds run on
+tasks of their own (the worker's reader runs queries on tasks of their own too), and a hover asked during a
+round was answered in the time it takes alone (3 ms supervised, 1 ms embedded). Weighed and not taken:
+spreading one pass over several ticks (the same bound needs a cursor kept across rounds and gives no
+smaller worst case); a fixed longer interval (a small import set would wait for nothing); a share of 5 %
+(the poll alone would then exceed the idle budget for Mathlib); watching only the `.olean` (a private part
+rebuilt alone goes unseen); the toolchain's library is not listed at all. The kept engines of
 the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
 engine", point 4), and its engine is asked when the tab is shown
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
@@ -724,8 +743,9 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 2. **An imported source edited but not rebuilt** changes no mark of a tab already checked: Lean itself would
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
 3. **Imports are identified by modification time and size** of the files their import read (every part of
-   the build product), not by contents. A rebuilt import whose files all keep both is not noticed; until the next answer (up to two seconds) the followed
-   tab's mark is the one from before. The other tabs show no positive mark.
+   the build product), not by contents. A rebuilt import whose files all keep both is not noticed; until the
+   next answer (`max(2 s, 100 T) + T`, about 15 s for all of Mathlib) the followed tab's mark is the one from
+   before. The other tabs show no positive mark.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the
    strongest mark is the dash.
@@ -744,8 +764,9 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
     bounded time after it, on the followed tab, the only one with a positive mark: a link on its path given
     another target (the first poll 250 ms after the path was last resolved), a settings file of the project
-    or of a package it has on disk changed (2 s), an import rebuilt outside (2 s), its worker stopping to
-    answer without ending while it states a finished check (its next question plus 1.5 s: 3.5 s). A worker
+    or of a package it has on disk changed (2 s), an import rebuilt outside (`max(2 s, 100 T) + T`, T the
+    duration of a round of the question about the inputs), its worker stopping to
+    answer without ending while it states a finished check (its next question plus 1.5 s: 3.5 s at the 2 s interval, longer with the interval). A worker
     that stops answering while it is busy with a text reads as busy. A tab that is not followed says `·`
     for up to a second after its worker died. Any change of a settings file turns every other tab of the
     project to `?` until it is shown, also a change that would not alter the file's result.
