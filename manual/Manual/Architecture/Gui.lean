@@ -705,8 +705,8 @@ Code is the reference for what the editor shows. The design note is
   the events of the second run; and a
   key word that the input method took gives nothing, but the key word of Alt with the grave accent
   key stays. The theorem `IdeilProofs.Gui.Keys.decode_charWord` shows that a character word of
-  U+000A gives {name}`Ideil.Term.Event.typedBreak`, and a character word of U+0009 gives
-  {name}`Ideil.Term.Event.typedTab`.
+  U+000A without Ctrl or Cmd gives {name}`Ideil.Term.Event.typedBreak`, and a character word of
+  U+0009 without Ctrl or Cmd gives {name}`Ideil.Term.Event.typedTab`.
 
 : The frame
 

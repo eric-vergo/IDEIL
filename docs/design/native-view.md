@@ -216,6 +216,9 @@ goes. VS Code is the reference for what is shown.
   the break as taken when the caret went to the next line and the buffer has one line more
   (`Composition.tookText`), so its next text, the new line's text before the caret, takes ranges
   again: a correction that dictation sends after "new line" replaces the words after the break.
+  After a typed tab the view's copy holds the tab character while the document holds the editor's
+  spaces (`Indent.tab`), until Lean's next text replaces the copy; in the same way the copy holds
+  no indentation of a new line until that text.
   Alternatives not taken: the key words of Return and Tab (a dictated break accepted an open
   completion, submitted the quick pick, the find widget or a rename, ran the terminal's line, and
   its caret move counted as a move, so a correction right after it was refused and its words came
