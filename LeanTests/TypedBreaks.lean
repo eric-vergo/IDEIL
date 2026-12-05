@@ -23,7 +23,10 @@ or Tab key. As in VS Code:
 4. The terminal gets the Return and Tab that the keyboard gives.
 5. The count of the view's text messages: a typed line break that the editor took is a taken
    message (`Composition.tookText`), so the GUI counts no move of the caret for it and gives the
-   view the new line's text with the count of every message, the break included.
+   view the new line's text with the count of every message, the break included. The same holds for
+   a typed tab. Neither is a taken message over a selection, in the quick pick or in a read-only
+   tab, nor a tab that expands a pending abbreviation: the caret does not move by the editor's tab
+   alone.
 -/
 
 namespace TypedBreaks
@@ -142,6 +145,15 @@ def counted (check : Check) : IO Unit := do
   check "typed break: over a selection it is not a taken message" (!took ss .typedBreak) ""
   let (sp, _) := Command.palette.run s0
   check "typed break: in the quick pick it is not a taken message" (!took sp .typedBreak) ""
+  -- a typed tab is taken only where the caret moves on its line by the editor's tab alone
+  check "typed tab: over a selection it is not a taken message" (!took ss .typedTab) ""
+  check "typed tab: in the quick pick it is not a taken message" (!took sp .typedTab) ""
+  let ro := s0.modifyDoc fun d => { d with readOnly := true }
+  check "typed tab: in a read-only tab it is not a taken message" (!took ro .typedTab) ""
+  let sa := after (onText "") (typeText "\\to")
+  let (sx, _) := sa.update .typedTab
+  check "typed tab: it expands a pending abbreviation, and it is not a taken message"
+    (sa.cur.abbrev?.isSome && lines sx == ["→"] && !took sa .typedTab) s!"{lines sx}"
   check "typed break: a text message, after which the view gets the text before the caret"
     (Composition.isTextMessage .typedBreak && Composition.isTextMessage .typedTab &&
       Composition.refreshes .typedBreak && Composition.refreshes .typedTab) ""
@@ -159,6 +171,16 @@ def counted (check : Check) : IO Unit := do
   check "typed break: the view gets the new line's text and a count with the break taken"
     (broke.back?.any (·.endsWith " 4 c") && sh.imeTaken == 4 && sh.imeMoved == 0)
     s!"{broke} {sh.imeTaken} {sh.imeMoved}"
+  -- the same for a typed tab: the view gets the line's text, the editor's spaces in it
+  let some sh ← stepWith { st := onText "x" } #[] | check "count: first frame" false ""
+  let some sh ← stepWith sh (typeText "ab") | check "count: typed text" false ""
+  let _ ← pushes
+  let some sh ← stepWith sh #[.typedTab, .key (.char 'c') {}] | check "count: tab" false ""
+  let tabbed ← pushes
+  let line := sh.st.cur.buf.getLine 0
+  check "typed tab: the view gets the line's text and a count with the tab taken"
+    (line.startsWith "xab " && line.endsWith "c" && tabbed.back?.any (·.endsWith s!" 4 {line}") &&
+      sh.imeTaken == 4 && sh.imeMoved == 0) s!"{tabbed} {line} {sh.imeTaken} {sh.imeMoved}"
 
 /-- The checks of the module. -/
 def run (check : Check) : IO Unit := do
