@@ -85,7 +85,8 @@ definition). The gate refuses such a theorem. Outside the toolchain, the gate re
 `implemented_by`, except the constructor index that the compiler makes and six replacements
 that the check lists with their reasons. The check pins the code of each of these replacements
 and of each `unsafe` declaration. An `extern` must bind an `opaque` to a C function that a file
-under `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the compiled code of the toolchain, the C code and the six
+under `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the
+compiled code of the toolchain, the C code and the six
 listed replacements, and no theorem reaches one of these replacements. The compiler runs a
 recursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as
 part of the toolchain. For code in C, the statement is about a Lean model of the C expression.

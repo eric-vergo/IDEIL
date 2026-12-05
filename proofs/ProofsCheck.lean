@@ -33,7 +33,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   editor's re-check uses (`ideil-engine --check-export`).
 * Every declaration of those modules, auxiliary ones included, has its axioms collected as
   `#print axioms` does (`axiomsOf`, through the definitions). Only `allowedAxioms` may appear:
-  `propext`, `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on the list; an
+  `propext`, `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on
+  the list; an
   axiom declared in the package and the axiom `native_decide` declares for each use (it trusts
   the compiled code that evaluated the statement) are refused because they are not on it.
 * Every source file is scanned (`scanSource`, comments and strings skipped) for what the package's
@@ -326,7 +327,8 @@ def readCSyms (record runtime : System.FilePath) : IO CSyms := do
   | .ok txt =>
     for l in txt.splitOn "\n" do
       match l.splitOn "\t" with
-      | [_, "D", sym] => cs := { cs with defined := cs.defined.insert (strip sym.trimAscii.toString) }
+      | [_, "D", sym] =>
+        cs := { cs with defined := cs.defined.insert (strip sym.trimAscii.toString) }
       | _ => pure ()
   | .error e => cs := { cs with missing := cs.missing.push s!"{record}: {e}" }
   match ← (IO.FS.readFile runtime).toBaseIO with
@@ -2393,7 +2395,8 @@ definition). The gate refuses such a theorem. Outside the toolchain, the gate re
 `implemented_by`, except the constructor index that the compiler makes and six replacements
 that the check lists with their reasons. The check pins the code of each of these replacements
 and of each `unsafe` declaration. An `extern` must bind an `opaque` to a C function that a file
-under `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the compiled code of the toolchain, the C code and the six
+under `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the
+compiled code of the toolchain, the C code and the six
 listed replacements, and no theorem reaches one of these replacements. The compiler runs a
 recursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as
 part of the toolchain. For code in C, the statement is about a Lean model of the C expression.
