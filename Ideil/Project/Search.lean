@@ -24,7 +24,7 @@ line endings and the final newline stay as they were. The shell runs both on a j
 
 ## Main definitions
 
-* `searchFiles`, `replaceOnDisk`: project-wide search and replace.
+* `searchFiles`, `replaceOnDiskReport`, `replaceOnDisk`: project-wide search and replace.
 * `filesMentioning`: how many files mention an identifier.
 * `findDecl`: the file and line that declare a name.
 * `sorryHits`: each `sorry` of the workspace.
@@ -160,25 +160,41 @@ whose line changed after the search.
 IDEiL does not read or write a file whose real path is not inside the real path of `root`. The
 same applies to a file in the `.git` folder of a repository there. The check runs before the file
 is loaded, and again immediately before it is written. Thus a symbolic link put in after the search
-cannot send a write outside the workspace. Returns the number of files changed and of hits
-replaced. -/
-def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String)
-    (q : SearchQuery := {}) : IO (Nat × Nat) := do
+cannot send a write outside the workspace. The write is `Document.save` (`Rt.IO.writeChecked`).
+
+The result is the number of files changed, the number of hits replaced, and each file that IDEiL
+did not change with the reason (`outside the workspace`, `not readable`, `read-only`,
+`changed since the search`, `changed on disk`, `not written`), in the order of the files. -/
+def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : String)
+    (q : SearchQuery := {}) : IO (Nat × Nat × Array (System.FilePath × String)) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
   let mut files := 0
   let mut hits := 0
+  let mut skipped : Array (System.FilePath × String) := #[]
   for (p, hs) in Search.byFile edits do
     try
-      unless ← insideWorkspace rootReal p do continue
+      unless ← insideWorkspace rootReal p do
+        skipped := skipped.push (p, "outside the workspace"); continue
       let (d, b) ← Document.load p
-      if d.loadError.isSome then continue
+      if d.loadError.isSome then skipped := skipped.push (p, "not readable"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
-      if n == 0 then continue
-      unless ← insideWorkspace rootReal p do continue
+      if n == 0 then skipped := skipped.push (p, "changed since the search"); continue
+      unless ← insideWorkspace rootReal p do
+        skipped := skipped.push (p, "outside the workspace"); continue
+      -- (`writeChecked` refuses such a file too; this names the reason)
+      unless ← Ideil.Rt.IO.sysWritable p.toString do
+        skipped := skipped.push (p, "read-only"); continue
       match ← Document.save d { b with lines } with
       | .saved _ => files := files + 1; hits := hits + n
-      | .changedOnDisk _ => pure ()
-    catch _ => pure ()
+      | .changedOnDisk _ => skipped := skipped.push (p, "changed on disk")
+    catch _ => skipped := skipped.push (p, "not written")
+  return (files, hits, skipped)
+
+/-- `replaceOnDiskReport` without the files that it did not change: the number of files changed
+and the number of hits replaced. -/
+def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String)
+    (q : SearchQuery := {}) : IO (Nat × Nat) := do
+  let (files, hits, _) ← replaceOnDiskReport root edits r q
   return (files, hits)
 
 end Ideil.Project.Search

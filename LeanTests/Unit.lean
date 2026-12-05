@@ -3400,9 +3400,9 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
     | #[.io (.replaceInFiles 3 _ es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean")
     | _ => false)
-  let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
+  let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2 #[])]
   check r "stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
-  let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2)]
+  let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2 #[])]
   check r s!"message and a new search {s.message}"
     (s.message == "Replaced 5 matches in 3 files" && (searchJobs cD).size == 1)
   -- Ctrl-Z reverts the active doc only; then the other one

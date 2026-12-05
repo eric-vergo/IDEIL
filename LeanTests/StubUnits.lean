@@ -115,6 +115,7 @@ import LeanTests.QuickPickMouse
 import LeanTests.QuitFromDialog
 import LeanTests.ReadyToProve
 import LeanTests.RegexEngine
+import LeanTests.ReplaceInFilesDialog
 import LeanTests.RepoHardening
 import LeanTests.ResidentBuilds
 import LeanTests.ResizeMonotonic
@@ -450,6 +451,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
   LeanTests.SmartCase.run ck  -- smart case and the capitals outside ASCII
+  LeanTests.ReplaceInFilesDialog.run ck  -- Replace in Files: its Replace and Cancel buttons, the disk
   LeanTests.SymbolTiming.run ck  -- when Go to Symbol in Workspace asks and shows
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once

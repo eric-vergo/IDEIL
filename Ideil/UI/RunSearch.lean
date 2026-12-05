@@ -32,7 +32,8 @@ then for the replacement, then `Replace N matches in M files? (Enter confirms, E
 
 * Open documents change through `State.edit` (one undo step each).
 * The other files go to the shell as `AppJob.replaceInFiles`. Its answer (`replacedOnDisk`) gives
-  the message `Replaced N matches in M files`, and then the search runs again.
+  the message `Replaced N matches in M files`, and then the search runs again. The message names
+  each file on disk that the job did not change, with the reason (`notChangedText`).
 * `SearchState.phase` keeps the prompt steps. Each step is a QuickPick input whose Enter runs the
   command again with `pickAccepted?` set (as rename does).
 -/
@@ -293,6 +294,16 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
     | .confirm =>
       (s.setSearch fun st => { st with phase := .idle }).doReplace
 
+/-- The end of the message of a replace for the files on disk that it did not change: empty when
+there are none, else `; not changed: <file> (<reason>), …` with the paths relative to `root`. It
+names at most three files, then says how many more there are. -/
+def notChangedText (root : System.FilePath) (skipped : Array (System.FilePath × String)) :
+    String :=
+  if skipped.isEmpty then "" else
+  let named := (skipped.extract 0 3).toList.map fun (p, why) => s!"{Path.relToOr p root} ({why})"
+  let more := if skipped.size > 3 then s!", and {skipped.size - 3} more" else ""
+  s!"; not changed: {", ".intercalate named}{more}"
+
 /-- The answers of the search and replace jobs, or `none` for other messages. Stale ids are removed.
 -/
 def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
@@ -320,13 +331,14 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     some (if shown then s else
       s.withMessage s!"Search finished: {plural n "result" "results"}{if s.search.truncated then
         " (cut short)" else ""}", #[])
-  | .replacedOnDisk id files hits =>
+  | .replacedOnDisk id files hits skipped =>
     match s.search.pendingReplace with
     | some (pid, nb, fb) =>
       if pid != id then some (s, #[]) else
       let s := s.setSearch fun st => { st with pendingReplace := none }
       let s := s.withMessage
-        s!"Replaced {plural (nb + hits) "match" "matches"} in {plural (fb + files) "file" "files"}"
+        (s!"Replaced {plural (nb + hits) "match" "matches"} in \
+          {plural (fb + files) "file" "files"}" ++ State.notChangedText s.search.root skipped)
       some (s.startSearch s.search.query)
     | none => some (s, #[])
   | _ => none

@@ -89,8 +89,9 @@ inductive AppMsg where
       (done capped : Bool) (cut : Nat)
   /-- `files` other `.lean` files mention `name` (for the message `msg`). -/
   | mentions (msg : String) (name : String) (files : Nat)
-  /-- Replace job `id` changed `hits` matches in `files` files on disk. -/
-  | replacedOnDisk (id : Nat) (files hits : Nat)
+  /-- Replace job `id` changed `hits` matches in `files` files on disk. `skipped` holds each file
+  that it did not change, with the reason (`Project.Search.replaceOnDiskReport`). -/
+  | replacedOnDisk (id : Nat) (files hits : Nat) (skipped : Array (System.FilePath × String))
   /-- The answer of status job `id` (`Ideil/UI/Git.lean`). -/
   | gitStatus (id : Nat) (ans : GitAnswer)
   /-- Diff job `id`: the `-U0` hunks of `path` against HEAD (empty when there are none or when the

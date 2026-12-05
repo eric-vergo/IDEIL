@@ -44,7 +44,7 @@ lowercase letter (`CaseFold.foldsLowercase`).
 namespace LeanTests.SmartCase
 
 open Ideil.Core Ideil.Term Ideil.UI
-open LeanTests.Support (Check keys typed withRtTempDir)
+open LeanTests.Support (Check keys typed withRtTempDir shellDrive)
 
 /-- Smart case for a one-character query, literal and as a pattern. -/
 def caseOf (c : Char) : Bool × Bool :=
@@ -164,16 +164,8 @@ def propertyChecks (check : Check) : IO Unit := do
   check "smart case: with a capital no hit differs from the query in case (600 random queries)"
     (bad.isEmpty && withCap > 100) s!"{withCap} with a capital; {bad.toList.take 5}"
 
-/-- Apply events through the shared loop, then its jobs' answers until none is left (10 s). -/
-def drive (sh : Shell) (evs : Array Event) : IO Shell := do
-  let mut sh ← applyEvents {} {} sh evs
-  let t0 ← IO.monoMsNow
-  repeat
-    let (sh', es) ← drainJobs sh
-    sh ← applyEvents {} {} sh' es
-    if (sh.jobs.isEmpty && es.isEmpty) || (← IO.monoMsNow) > t0 + 10000 then break
-    IO.sleep 5
-  return sh
+/-- Apply events through the shared loop, then its jobs' answers (`shellDrive`). -/
+def drive (sh : Shell) (evs : Array Event) : IO Shell := shellDrive sh evs
 
 /-- Key events for typing `t`. -/
 def typing (t : String) : Array Event := t.toList.toArray.map fun c => .key (.char c) {}
