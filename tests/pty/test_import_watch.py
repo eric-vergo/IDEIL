@@ -20,6 +20,10 @@ packages:
   away within that interval and a round, with no event at all.
 * **A file of a package opened inside `.lake/packages`** (here through a link to a folder of the
   workspace): the package's own modules are on the 2 s interval, not the packages' one.
+* **A small file followed after a slow one**: a file whose rounds the test build counts as slow
+  (`IDEIL_INPUTS_COST_FLOOR`, as for a large project) is followed until its interval is stretched to
+  30 s; then a small file of the workspace is shown. Its own rounds start again at 2 s: a module it
+  imports, rebuilt outside the editor, takes its double tick away within 2 s and a round.
 * **A changed `lake-manifest.json`** (as `lake update` writes it) is seen by the 2 s comparison of
   the project's settings: the tab leaves the double tick within a round of it, whatever the
   packages' interval.
@@ -216,6 +220,36 @@ class ImportWatchTest(unittest.TestCase):
                                    "rebuilt: " + self.app.row(0))
         sys.stderr.write("a rebuilt module of the document's own package took the tick away in "
                          "%.2f s\n" % took)
+        load_bound(self, took < 5.0, "the tick went after %.2f s, over 2 s and a round" % took)
+
+    def test_small_file_after_a_slow_one_is_watched_every_two_seconds(self):
+        """A file whose every round counts as 400 ms (100 times that is over the ceiling of 30 s)
+        is followed for four rounds, then a small file is shown: a module the small file imports,
+        rebuilt outside the editor, takes its tick away within 2 s and a round, not after the slow
+        file's 30 s. The small file is asked about every input when it is shown (it reaches the
+        double tick at all)."""
+        self.write(self.ws, "lean-toolchain", TOOLCHAIN)
+        self.write(self.ws, "lakefile.toml",
+                   'name = "w"\ndefaultTargets = ["W"]\n[[lean_lib]]\nname = "W"\n'
+                   'roots = ["W.A", "W.B", "W.Slow"]\n')
+        self.write(self.ws, "W/A.lean", "def n : Nat := 1\n")
+        b = self.write(self.ws, "W/B.lean", "import W.A\n\ntheorem t : n = 1 := rfl\n")
+        slow = self.write(self.ws, "W/Slow.lean", "import W.A\n\ntheorem s : n = n := rfl\n")
+        self.assertEqual(self.build(), 0)
+        self.app = App([slow, b], cols=170, rows=34,
+                       env={"IDEIL_ENGINE": "supervised", "IDEIL_STATUS_BAR": "off",
+                            "IDEIL_INPUTS_COST_FLOOR": "Slow.lean=400"})
+        self.app.wait_for(r"Slow\.lean ✓✓", timeout=180)
+        # four periodic rounds of each part at 2 s fill the slow file's windows
+        time.sleep(12)
+        self.app.send_keys("<F1>Next Tab<Enter>")
+        self.app.wait_for(r"B\.lean ✓✓", timeout=120)
+        self.write(self.ws, "W/A.lean", "def n : Nat := 2\n")
+        self.assertEqual(self.build("W.A"), 0)
+        took = until_mark_leaves(self.app, "B.lean", "✓✓", 40)
+        self.assertIsNotNone(took, "the double tick stayed after the import was rebuilt")
+        sys.stderr.write("after a slow file, a rebuilt import of the small file took the tick "
+                         "away in %.2f s\n" % took)
         load_bound(self, took < 5.0, "the tick went after %.2f s, over 2 s and a round" % took)
 
     def test_changed_manifest_within_the_settings_interval(self):

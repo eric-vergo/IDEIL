@@ -492,6 +492,16 @@ structure InputsAsk where
   /-- Its record, when it has one. -/
   guard? : Option (IO.Ref Guard)
 
+/-- The least time (ms) that a periodic round of questions about the inputs of the followed
+document `doc` counts as: the test hook `inputsCostFloor` (`<file name>=<ms>`) for a document of
+that file name, else `0` (always `0` in the product, which reads no hook). -/
+def costFloor (doc : String) : IO Nat := do
+  let some v ← Ideil.Rt.TestHooks.get .inputsCostFloor | return 0
+  match v.splitOn "=" with
+  | [name, ms] =>
+    return if (System.FilePath.mk doc).fileName == some name then ms.toNat?.getD 0 else 0
+  | _ => return 0
+
 /-- Asks engines about their inputs on one background task (single-flight). These are the engines of
 `asks`: the engine in front with the op epoch, and kept engines. The answers are left in
 `Shared.inputsAnswers`. An engine that throws, or that did not answer when the wait for the answers
@@ -544,7 +554,8 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
         if let some (cost, doc) := cost? then
           if let some ms ← measured.get then
             if !(← taken.modifyGet fun t => (t, true)) then
-              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc ms)
+              let floor ← costFloor doc
+              cost.modify (PartCosts.push br.cfg.inputsCostWindow · doc (max ms floor))
       let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
