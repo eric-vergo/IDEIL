@@ -257,10 +257,50 @@ def nameChecks (check : Check) : IO Unit := do
   check "replace message: the toast lines of the GUI hold no control character"
     (!ls.any (·.any ctl) && ls.any (fun l => (l.splitOn "␛").length > 1)) s!"{ls}"
 
+/-- The query and the replacement in the prompt and the dialog of Replace in Files: at most
+`State.queryMax` characters each (the middle cut with `…`), and no control character, as file names
+are shown (`State.shownQuery`). The query holds ESC, a line break and a right-to-left override and
+is 300 characters long; the replacement holds BEL. -/
+def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let q := "ev\x1b[31mil\nx\u202E" ++ String.ofList (List.replicate 300 'q') ++ "end"
+  let line := "def a := 1 -- " ++ q
+  IO.FS.writeFile (root / "a.lean") (line ++ "\n")
+  let s : State := { cols := 160, rows := 30, tree := FileTree.ofRoot root.toString "/" }
+  let ctl (c : Char) := c.toNat < 0x20 || c.toNat == 0x7f || c == '\u202E'
+  let shown := State.shownQuery q
+  check s!"replace prompt: a 300-character query shows as {State.queryMax} characters with …"
+    (shown.length == State.queryMax && !shown.any ctl && shown.startsWith "ev␛[31mil␊x" &&
+      shown.endsWith "qend" && (shown.splitOn "…").length == 2) shown
+  -- the replacement step after the query was accepted: its prompt names the query
+  let st := { s.setSearch ({ · with query := q, phase := .askQuery true }) with
+    pickAccepted? := some q }
+  let (st, _) := st.replaceInFilesCmd
+  let title := match st.overlay with
+    | some (.quickPick p) => match p.mode with | .input t _ => t | _ => ""
+    | _ => ""
+  check "replace prompt: the replacement step names the query bounded and visible-safe"
+    (title == s!"Replace {shown} in files with (Enter continues, Esc cancels)" && !title.any ctl)
+    title
+  -- the confirmation of a plan with the query's one hit and the replacement `r␇r`
+  let hit : SearchHit := { path := root / "a.lean", pos := ⟨0, 14⟩, len := q.length, text := line }
+  let st := s.setSearch ({ · with query := q, replacement := "r\x07r", hits := #[hit], root := root })
+  let body := match st.replaceConfirmText with
+    | .ok (b, _) => b
+    | .error e => #[e]
+  check "replace dialog: the query and the replacement bounded and visible-safe"
+    (body.size ≥ 1 && !body.any (·.any ctl) &&
+      body[0]!.startsWith s!"Replace \"{shown}\" → \"r␇r\": ") s!"{body}"
+  let none := match (st.setSearch ({ · with hits := #[] })).replaceConfirmText with
+    | .error e => e
+    | .ok _ => ""
+  check "replace message: no matches names the query bounded and visible-safe"
+    (none.startsWith s!"No matches for {shown} to replace" && !none.any ctl) none
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   textChecks check
   nameChecks check
+  queryChecks check
   goneChecks check
   partStaleChecks check
   readOnlyTabChecks check

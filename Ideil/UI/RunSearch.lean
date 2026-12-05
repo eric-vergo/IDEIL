@@ -230,18 +230,29 @@ open Ideil.Core.Text (plural)
 /-- The most characters that the message of a replace shows of one file name. -/
 def nameMax : Nat := 48
 
-/-- The file `p` as the message and the dialog of a replace name it. The name is the path relative
-to `root`. A name of more than `nameMax` characters keeps its first `nameMax / 2 - 1` and its last
-`nameMax / 2` characters, with `…` between them. Each control character shows as its picture, and
-each invisible or bidirectional character as its marker (`Ideil.Term.Screen.safeText`, the text
-that the GUI draws outside the cells). Thus the name is the same in the terminal and in the GUI,
-and it holds no line break. -/
-def shownName (root p : System.FilePath) : String :=
-  let rel := Path.relToOr p root
-  let n := rel.length
-  let t := if n ≤ nameMax then rel
-    else (rel.take (nameMax / 2 - 1)).copy ++ "…" ++ (rel.drop (n - nameMax / 2)).copy
+/-- The most characters that the prompt and the dialog of a replace show of its query or its
+replacement. -/
+def queryMax : Nat := 60
+
+/-- The text `t` cut to at most `max` characters and made visible-safe. A text of more than `max`
+characters keeps its first `max / 2 - 1` and its last `max / 2` characters, with `…` between them.
+Each control character shows as its picture, and each invisible or bidirectional character as its
+marker (`Ideil.Term.Screen.safeText`, the text that the GUI draws outside the cells). Thus the text
+is the same in the terminal and in the GUI, and it holds no line break. -/
+def shownText (max : Nat) (t : String) : String :=
+  let n := t.length
+  let t := if n ≤ max then t
+    else (t.take (max / 2 - 1)).copy ++ "…" ++ (t.drop (n - max / 2)).copy
   Ideil.Term.Screen.safeText t
+
+/-- The file `p` as the message and the dialog of a replace name it: the path relative to `root`,
+at most `nameMax` characters, visible-safe (`shownText`). -/
+def shownName (root p : System.FilePath) : String :=
+  shownText nameMax (Path.relToOr p root)
+
+/-- A query or a replacement `t` as the prompt and the dialog of Replace in Files show it: at most
+`queryMax` characters, visible-safe (`shownText`). -/
+def shownQuery (t : String) : String := shownText queryMax t
 
 /-- At most three names (`shownName`), then `and N more`. -/
 def namesText (root : System.FilePath) (ps : Array System.FilePath) : String :=
@@ -299,10 +310,10 @@ def replaceConfirmText (s : State) : Except String (Array String × Nat) :=
   let m := bufs.size + Search.fileCount disk
   let roText := s!"{plural k "match" "matches"} in {namesText s.search.root (ro.map (·.path))}"
   if n == 0 then
-    .error (s!"No matches for {s.search.query} to replace" ++
+    .error (s!"No matches for {shownQuery s.search.query} to replace" ++
       if k == 0 then "" else s!"; not replaced (open read-only): {roText}") else
-  -- the confirmation names the query and the replacement
-  let first := s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
+  -- the confirmation names the query and the replacement (bounded and visible-safe)
+  let first := s!"Replace \"{shownQuery s.search.query}\" → \"{shownQuery s.search.replacement}\": \
     {plural (n + k) "match" "matches"} in {plural (m + ro.size) "file" "files"}?"
   .ok ((#[first] : Array String) ++
     (if ro.isEmpty then #[] else #[s!"Not replaced (open read-only): {roText}"]), n)
@@ -373,9 +384,9 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       let (s, cs) := if t == s.search.query && s.search.running.isNone && !s.search.query.isEmpty
         then (s, #[]) else s.startSearch t
       let s := s.setSearch fun st => { st with phase := .askReplacement }
-      ((s.openQuickPick (.input s!"Replace {t} in files with (Enter continues, Esc cancels)"
-        fun _ => some .replaceInFiles) (query := s.search.replacement)).withInputRow "[Replace]",
-          cs)
+      let title := s!"Replace {shownQuery t} in files with (Enter continues, Esc cancels)"
+      ((s.openQuickPick (.input title fun _ => some .replaceInFiles)
+          (query := s.search.replacement)).withInputRow "[Replace]", cs)
     | .askReplacement | .idle =>
       let s := s.setSearch fun st => { st with replacement := t }
       match s.replaceConfirmText with

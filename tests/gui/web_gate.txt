@@ -37,6 +37,9 @@ web 1 click #ext
 wait 400
 web 1 click #ext
 expect 5000 message ~ too many links
+# the opener runs beside the app: wait until it has written a pressed link to its log (APP_FLOWS_OPENED), which the
+# runner reads after the app exits
+expect 10000 filecount $APP_FLOWS_OPENED example.invalid/pressed != 0
 # a real press in the page: the runner taps it (an in-process mouse event, AppKit's own path) once the Reload
 # button's place is in the log (the slim row of IDEiL's own sites has no address); the page's view reports the press (`focus`). A hidden instance's window is never key, so
 # WebKit does not follow a link on that press; the page's script clicking the link right after it stands in for

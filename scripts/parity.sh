@@ -126,7 +126,7 @@ drive() {
   (cd "$root" && GUI_DRIVE_NOBUILD=1 GUI_DRIVE_BIN="${DRIVE_BIN:-$bin}" GUI_DRIVE_GUARD_BIN="${DRIVE_BIN:+$bin}" GUI_DRIVE_TIMEOUT="${TIMEOUT:-120}" GUI_DRIVE_WORK="$d/$name.work" \
     GUI_DRIVE_ENV="IDEIL_GUI_TRACE=1 IDEIL_CHROME=on IDEIL_GUI_SCALE=1 ${RUN_ENV:-}" bash scripts/gui-drive.sh "$script" "$@" >"$d/$name.drive" 2>&1)
   local code=$?
-  cp "$d/$name.work/gui.log" "$d/$name.log" 2>/dev/null
+  cp "$d/$name.work.run/gui.log" "$d/$name.log" 2>/dev/null
   [ -z "${DRIVE_PART:-}" ] || [ -s "$d/$name.log" ] || refuse "$DRIVE_PART" "$name left no log: $(grep -m1 REFUSED "$d/$name.drive" || tail -1 "$d/$name.drive")"
   echo "parity: $name: $(tail -1 "$d/$name.drive")"
   return $code
@@ -257,7 +257,7 @@ if want rok && [ -n "$rok" ]; then
   mkdir -p "$out/rok"
   # the sampler: once the script reaches its `probe tab` marker, 3 s of quiet, then memory and 10 s of CPU
   ( for _ in $(seq 1 1200); do
-      grep -q '^probe tab' "$out/rok/rok.work/gui.log" 2>/dev/null && break; sleep 1
+      grep -q '^probe tab' "$out/rok/rok.work.run/gui.log" 2>/dev/null && break; sleep 1
     done
     sleep 3; p="$(gui_pid)"
     [ -n "$p" ] && python3 -I "$here/parity.py" tree "$p" 10 "$out/rok/rok.mem" ) &

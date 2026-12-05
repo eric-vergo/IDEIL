@@ -1,15 +1,16 @@
 # QA-0 smoke script (scripts/gui-smoke.sh, scripts/gui-drive.sh; syntax in docs/QA-GUI.md).
-# Run on a copy of tests/fixtures/ok.lean (gui-drive.sh puts it in a temp dir next to its gui.log):
-# click gui.log in the file tree (its named target) to open a second tab, click ok.lean to go back, type a
+# Run on a copy of tests/fixtures/ok.lean in a work folder that also holds a copy of tests/fixtures/nav.lean
+# (scripts/gui-smoke.sh's flow qa_smoke): click nav.lean in the file tree (its named target) to open a second
+# tab, click ok.lean to go back, type a
 # comment with \alpha at the end (the abbreviation
 # makes it α), open the infoview (Cmd-Shift-Enter), hide and show the file tree (Ctrl-B twice), open the command
 # palette (F1) and close it (Esc), take a window shot, then press the close button: the buffer is
 # dirty, so the app asks and the driver confirms with Ctrl-Q. Relative shot paths land in
 # IDEIL_GUI_SHOT_DIR (gui-drive.sh and gui-smoke.sh set it). Each step is checked by an `expect`.
 wait 1500
-mouse press @tree:gui.log
-mouse release @tree:gui.log
-expect tab = gui.log
+mouse press @tree:nav.lean
+mouse release @tree:nav.lean
+expect tab = nav.lean
 mouse press @tree:ok.lean
 mouse release @tree:ok.lean
 expect tab = ok.lean

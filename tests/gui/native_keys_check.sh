@@ -38,7 +38,7 @@ STEPS
 # after_ok <text> [n]: wait (at most 30 s) until the script's log says `expect ok: <text>` n times (1).
 after_ok() {
   for _ in $(seq 1 300); do
-    local n; n="$(grep -acF "expect ok: $1" "$tmp/work/gui.log" 2>/dev/null)"
+    local n; n="$(grep -acF "expect ok: $1" "$tmp/work.run/gui.log" 2>/dev/null)"
     [ "${n:-0}" -ge "${2:-1}" ] && return; sleep 0.1
   done
 }
@@ -54,6 +54,6 @@ poster=$!
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=40 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/keys.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; kill "$poster" 2>/dev/null; wait "$poster" 2>/dev/null  # the poster, if the app ended first
-grep -a '^inject key' "$tmp/work/gui.log" 2>/dev/null | sed 's/^/  /'
+grep -a '^inject key' "$tmp/work.run/gui.log" 2>/dev/null | sed 's/^/  /'
 if [ "$st" = 0 ]; then echo "native-keys: PASS (Down, End, Up, Home, Return, Backspace, Tab and Esc posted to the window acted)"
 else echo "$out" | tail -5; echo "native-keys: FAIL (gui-drive exit $st)"; exit 1; fi

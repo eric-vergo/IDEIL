@@ -175,14 +175,14 @@ STEPS
 # after_ok <text>: wait (at most 30 s) until the script's log says `expect ok: <text>`.
 after_ok() { after_log "expect ok: $1"; }
 # after_log <text>: wait (at most 30 s) until a line of the script's log starts with <text>.
-after_log() { for _ in $(seq 1 300); do grep -aq "^$1" "$tmp/work/gui.log" 2>/dev/null && return; sleep 0.1; done; }
+after_log() { for _ in $(seq 1 300); do grep -aq "^$1" "$tmp/work.run/gui.log" 2>/dev/null && return; sleep 0.1; done; }
 # after_count <text> <n>: wait (at most 30 s) until n lines of the script's log start with <text>.
-after_count() { for _ in $(seq 1 300); do [ "$(grep -ac "^$1" "$tmp/work/gui.log" 2>/dev/null)" -ge "$2" ] && return
+after_count() { for _ in $(seq 1 300); do [ "$(grep -ac "^$1" "$tmp/work.run/gui.log" 2>/dev/null)" -ge "$2" ] && return
   sleep 0.1; done; }
 # add <line…>: append the lines to the inject file, which the app follows.
 add() { printf '%s\n' "$@" >>"$inj"; }
 # tap_below: a click half a line under the composition's rectangle (the last `probe imerect`).
-tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
+tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work.run/gui.log" | tail -1 |
   awk '{ printf "tap %d %d\n", $1 + 4, $2 + $4 + $4 / 2 }' >>"$inj"; }
 ( after_ok 'cursor = 1:1'; add 'mark 2 2 かなカナ'; after_log 'probe imerect'; add rect
   after_log 'inject ime 4'; sleep 0.3; add 'commit かな'
@@ -209,7 +209,7 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
-log="$tmp/work/gui.log"
+log="$tmp/work.run/gui.log"
 grep -a '^inject ime\|^probe ' "$log" 2>/dev/null | sed 's/^/  /'
 # the rectangle the view gives macOS is Lean's, on the caret's row, its right edge at the caret
 lean="$(sed -n 's/^probe imerect	//p' "$log" | head -1)"; cur="$(sed -n 's/^probe cursorpt	//p' "$log" | head -1)"
@@ -253,16 +253,16 @@ wait 300
 probe line
 quit
 STEPS
-( for _ in $(seq 1 300); do grep -aq '^expect ok: cursor = 1:4' "$tmp/long/work/gui.log" 2>/dev/null && break; sleep 0.1; done
+( for _ in $(seq 1 300); do grep -aq '^expect ok: cursor = 1:4' "$tmp/long/work.run/gui.log" 2>/dev/null && break; sleep 0.1; done
   sleep 0.3; printf 'hold e\n' >>"$inj2"
-  for _ in $(seq 1 300); do [ "$(grep -ac '^probe imerect' "$tmp/long/work/gui.log" 2>/dev/null)" -ge 2 ] && break
+  for _ in $(seq 1 300); do [ "$(grep -ac '^probe imerect' "$tmp/long/work.run/gui.log" 2>/dev/null)" -ge 2 ] && break
     sleep 0.1; done
   sleep 0.3; printf 'chosen é\n' >>"$inj2" ) &
 out2="$(GUI_DRIVE_NOBUILD=1 GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_WORK="$tmp/long/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj2 IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/long/steps.txt" \
   "$tmp/long/src/long.lean" 2>&1)"
 st2=$?; wait
-log2="$tmp/long/work/gui.log"
+log2="$tmp/long/work.run/gui.log"
 grep -a '^inject ime\|^probe ' "$log2" 2>/dev/null | sed 's/^/  /'
 rects="$(sed -n 's/^probe imerect	//p' "$log2" | tr '\n' ',')"
 moved="$(sed -n 's/^probe line	//p' "$log2" | tail -1)"

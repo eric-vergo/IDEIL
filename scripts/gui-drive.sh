@@ -17,6 +17,9 @@
 #     workspace root; default: the repository)
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
+#   The runner's own files are never in the work directory (the app's workspace, which the Explorer, Go to File and
+#     every search show and a replace can rewrite): the app's stderr `gui.log` and the timeout marker go to the
+#     sibling folder `<work>.run` (GUI_DRIVE_RUN=<dir> names another), which a caller reads (`<work>.run/gui.log`).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
 #   The app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
 #     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
@@ -66,7 +69,9 @@ bash "$root/scripts/fresh-binary.sh" "${GUI_DRIVE_GUARD_BIN:-$bin}" || { echo "g
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
-if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
+if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="${GUI_DRIVE_WORK%/}"; mkdir -p "$work"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
+# the runner's files beside the workspace, never in it
+run="${GUI_DRIVE_RUN:-$work.run}"; mkdir -p "$run"; rm -f "$run/timeout"
 files=()
 for f in "$@"; do
   if [ -d "$f" ]; then files+=("$f"); continue; fi  # a folder argument as is
@@ -80,7 +85,7 @@ while read -r kw path; do
   case "$path" in /*) shots+=("$path") ;; *) shots+=("$out/$path") ;; esac
 done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
-log="$work/gui.log"
+log="$run/gui.log"
 [ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }
 # the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
 # IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/design/pixel-chrome.md).
@@ -101,11 +106,11 @@ pid=$!
 [ -n "${GUI_DRIVE_PIDFILE:-}" ] && echo "$pid" > "$GUI_DRIVE_PIDFILE"  # the instance, for a caller's sampling
 # the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it
-( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &
+( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$run/timeout" ) </dev/null >/dev/null 2>&1 &
 dog=$!
 wait "$pid"; code=$?
 pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-[ -e "$work/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
+[ -e "$run/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
 # every expect ran: the steps run in order and the app logs `expect ok` for each that held, so an app that
 # exited 0 with fewer was closed by a step before the rest (they are named)
 if [ "$code" -eq 0 ]; then

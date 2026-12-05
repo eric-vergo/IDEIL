@@ -122,17 +122,17 @@ for ch in off on; do
   res="$(GUI_DRIVE_ENV="IDEIL_CHROME=$ch" GUI_DRIVE_OUT="$out/dialog_shot_$ch" GUI_DRIVE_WORK="$w" \
     GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/dialog_shot.txt tests/fixtures/ok.lean)"
   code=$?; echo "$res"
-  if [ "$code" -ne 0 ]; then echo "FAIL dialog_shot ($ch): exit code $code"; fail=1; rm -rf "$w"; continue; fi
-  set -- $(sed -n "s/^probe target dialog"$'\t'"//p" "$w/gui.log" | head -1)
+  if [ "$code" -ne 0 ]; then echo "FAIL dialog_shot ($ch): exit code $code"; fail=1; rm -rf "$w" "$w.run"; continue; fi
+  set -- $(sed -n "s/^probe target dialog"$'\t'"//p" "$w.run/gui.log" | head -1)
   png="$out/dialog_shot_$ch/dialog_shot.png"
-  if [ $# != 4 ] || [ ! -s "$png" ]; then echo "FAIL dialog_shot ($ch): no dialog target or no shot"; fail=1; rm -rf "$w"; continue; fi
+  if [ $# != 4 ] || [ ! -s "$png" ]; then echo "FAIL dialog_shot ($ch): no dialog target or no shot"; fail=1; rm -rf "$w" "$w.run"; continue; fi
   id="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 "$1" "$2" $(($1 + $3)) $(($2 + $4)))"
   is="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 0 878 1440 900)"
   echo "dialog_shot ($ch): dialog box ink $id, status bar ink $is"
   if ! isnum "$id" "$is" || [ "$id" -lt 2000 ] || [ "$is" -lt 1000 ]; then
     echo "FAIL dialog_shot ($ch): the dialog or the status bar is missing from the shot"; fail=1
   fi
-  rm -rf "$w"
+  rm -rf "$w" "$w.run"
 done
 ;;
 dark2026_reference)  # Dark 2026's key roles
