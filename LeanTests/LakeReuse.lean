@@ -153,7 +153,9 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-- A logging stand-in `lake` in `dir`: every run appends `start …` and `end …` lines to
 `dir/lake.log`; `env printenv` prints `LEAN_PATH` (`leanPath` and the toolchain's `lib/lean`) and
-`LEAN_SRC_PATH`; `setup-file F` waits (at most 20 s) for `dir/release-<name of F>`, then prints
+`LEAN_SRC_PATH`, and turns each `dir/hold-<name>` into `dir/release-<name>` after its `start env`
+line (a file held until a `lake env` has started); `setup-file F` waits (at most 20 s) for
+`dir/release-<name of F>`, then prints
 `dir/answer-<name>` (else an answer with no imports), or, when `dir/unbuilt-<name>` exists, prints
 that file to its error output and exits 3 as Lake does for imports that are not built. Returns
 its path. -/
@@ -166,6 +168,7 @@ def standIn (dir : System.FilePath) (leanPath : Array System.FilePath) : IO Syst
 case \"$1 $2\" in
   'env printenv')
     echo 'start env' >> '{log}'
+    for h in '{dir}'/hold-*; do [ -e \"$h\" ] && mv \"$h\" \"{dir}/release-$\{h##*/hold-}\"; done
     printf 'HOME=/h\\nLEAN_PATH={lp}\\nLEAN_SRC_PATH={dir}\\n'
     echo 'end env' >> '{log}' ;;
   '--no-build setup-file')
@@ -228,7 +231,9 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
   let lake ← standIn tmp #[lib]
   let ws := wsAt root
   withLake lake do
-    IO.FS.writeFile (tmp / "release-A.lean") ""
+    -- A's setup-file is held until a `lake env` has started: the two run side by side only when
+    -- the lookup starts them so, whatever the scheduling
+    IO.FS.writeFile (tmp / "hold-A.lean") ""
     let (ea, ia) ← createSupervised (← LeanTests.Support.permit .engine) (root / "A.lean")
     ea.shutdown
     let ls ← logLines tmp
