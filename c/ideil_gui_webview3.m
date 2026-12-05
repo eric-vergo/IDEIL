@@ -35,8 +35,8 @@ static uint32_t packed(NSEvent *e) {
 }
 /* Placed, shown or moved to a window: the press current then was dispatched before, so it is not the page's. */
 - (void)setFrame:(NSRect)f { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setFrame:f]; }
-- (void)setHidden:(BOOL)h { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setHidden:h]; }
-- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self press:NSApp.currentEvent at:NSZeroPoint]; }
+- (void)setHidden:(BOOL)h { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setHidden:h]; }  /* shown or hidden */
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self press:NSApp.currentEvent at:NSZeroPoint]; }  /* moved to a window */
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
   if (k && ideil_gui_editor_view(self.window.contentView)) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
 - (void)keyDown:(NSEvent *)e { [self forward:e]; }  /* WebKit passes on what the page did not take */

@@ -21,6 +21,7 @@
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
+@interface NSView (IdeilWebHoles) @property (copy) NSArray *holes; @end  /* the host's holes (c/ideil_gui_webview3.m) */
 /* Push the answer `r` to query `tag` of tab i as an evalr event (one line, at most 2000 characters). */
 static void answer(long i, NSString *tag, NSString *r) {
   NSString *s = [[r ?: @"null" stringByReplacingOccurrencesOfString:@"\t" withString:@" "]
@@ -55,9 +56,9 @@ static NSString *oldPress(NSView *h, NSString *how) {
     context:nil eventNumber:0 clickCount:1 pressure:1] atStart:YES];
   [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDown untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES];
   if ([how isEqualToString:@"hole"]) {  /* a hole of 8 points around the middle, in the host's coordinates */
-    id holes = [h valueForKey:@"holes"]; NSPoint c = [h convertPoint:m fromView:h.superview];
-    [h setValue:@[[NSValue valueWithRect:NSMakeRect(c.x - 4, c.y - 4, 8, 8)]] forKey:@"holes"];
-    [h hitTest:m]; [h setValue:holes forKey:@"holes"]; [h hitTest:m];
+    NSArray *holes = h.holes; NSPoint c = [h convertPoint:m fromView:h.superview];
+    h.holes = @[[NSValue valueWithRect:NSMakeRect(c.x - 4, c.y - 4, 8, 8)]];
+    [h hitTest:m]; h.holes = holes; [h hitTest:m];
   } else if (under) { h.frame = NSOffsetRect(f, p.x - m.x, 0); [h hitTest:p]; h.frame = f; }
   else for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:m];
   return [@"old press " stringByAppendingString:how];

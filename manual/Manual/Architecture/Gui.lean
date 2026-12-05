@@ -589,8 +589,9 @@ Code is the reference for what the editor shows. The design note is
   also when the queue is almost full. The view refuses a commit that does not fit. For each
   refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the trace also writes an
   `fcr` line.
-  The view does not refuse the own text of a key (text without a range in its key event, with no
-  marked text in that key event), because the key word acts for it. A background instance does not beep.
+  The view does not refuse the own text of a key (text without a range in its key event, with
+  no marked text in that key event), because the key word acts for it. A background instance does
+  not beep.
 
 : Line breaks and tabs in committed text
 

@@ -1342,6 +1342,8 @@ ideil_gui_webq.o	D	_ideil_gui_webview_poll
 ideil_gui_webq.o	D	_ideil_webview_push
 ideil_gui_webtest.o	U	_NSApp
 ideil_gui_webtest.o	U	_NSDefaultRunLoopMode
+ideil_gui_webtest.o	U	_NSOffsetRect
+ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSArray
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSButton
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSDate
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSEvent
@@ -1349,6 +1351,7 @@ ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSJSONSerialization
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSNull
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSProcessInfo
 ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSString
+ideil_gui_webtest.o	U	_OBJC_CLASS_$_NSValue
 ideil_gui_webtest.o	U	__NSConcreteStackBlock
 ideil_gui_webtest.o	U	___CFConstantStringClassReference
 ideil_gui_webtest.o	U	___assert_rtn
@@ -1367,7 +1370,9 @@ ideil_gui_webtest.o	U	_objc_autoreleasePoolPush
 ideil_gui_webtest.o	U	_objc_autoreleaseReturnValue
 ideil_gui_webtest.o	U	_objc_claimAutoreleasedReturnValue
 ideil_gui_webtest.o	U	_objc_enumerationMutation
+ideil_gui_webtest.o	U	_objc_msgSend$arrayWithObjects:count:
 ideil_gui_webtest.o	U	_objc_msgSend$contentView
+ideil_gui_webtest.o	U	_objc_msgSend$convertPoint:fromView:
 ideil_gui_webtest.o	U	_objc_msgSend$convertPoint:toView:
 ideil_gui_webtest.o	U	_objc_msgSend$countByEnumeratingWithState:objects:count:
 ideil_gui_webtest.o	U	_objc_msgSend$dataWithJSONObject:options:error:
@@ -1376,8 +1381,8 @@ ideil_gui_webtest.o	U	_objc_msgSend$distantPast
 ideil_gui_webtest.o	U	_objc_msgSend$evaluateJavaScript:completionHandler:
 ideil_gui_webtest.o	U	_objc_msgSend$frame
 ideil_gui_webtest.o	U	_objc_msgSend$hasPrefix:
-ideil_gui_webtest.o	U	_objc_msgSend$hasSuffix:
 ideil_gui_webtest.o	U	_objc_msgSend$hitTest:
+ideil_gui_webtest.o	U	_objc_msgSend$holes
 ideil_gui_webtest.o	U	_objc_msgSend$identifier
 ideil_gui_webtest.o	U	_objc_msgSend$initWithData:encoding:
 ideil_gui_webtest.o	U	_objc_msgSend$isEqualToString:
@@ -1394,6 +1399,8 @@ ideil_gui_webtest.o	U	_objc_msgSend$performClick:
 ideil_gui_webtest.o	U	_objc_msgSend$performClose:
 ideil_gui_webtest.o	U	_objc_msgSend$postEvent:atStart:
 ideil_gui_webtest.o	U	_objc_msgSend$processInfo
+ideil_gui_webtest.o	U	_objc_msgSend$setFrame:
+ideil_gui_webtest.o	U	_objc_msgSend$setHoles:
 ideil_gui_webtest.o	U	_objc_msgSend$stringByAppendingString:
 ideil_gui_webtest.o	U	_objc_msgSend$stringByReplacingOccurrencesOfString:withString:
 ideil_gui_webtest.o	U	_objc_msgSend$stringWithFormat:
@@ -1404,6 +1411,7 @@ ideil_gui_webtest.o	U	_objc_msgSend$subviews
 ideil_gui_webtest.o	U	_objc_msgSend$superview
 ideil_gui_webtest.o	U	_objc_msgSend$systemUptime
 ideil_gui_webtest.o	U	_objc_msgSend$title
+ideil_gui_webtest.o	U	_objc_msgSend$valueWithRect:
 ideil_gui_webtest.o	U	_objc_msgSend$window
 ideil_gui_webtest.o	U	_objc_msgSend$windowNumber
 ideil_gui_webtest.o	U	_objc_opt_class
@@ -1636,6 +1644,7 @@ ideil_gui_webview3.o	U	_NSApp
 ideil_gui_webview3.o	U	_NSPointInRect
 ideil_gui_webview3.o	U	_NSSelectorFromString
 ideil_gui_webview3.o	U	_NSStringFromClass
+ideil_gui_webview3.o	U	_NSZeroPoint
 ideil_gui_webview3.o	U	_OBJC_CLASS_$_NSConstantArray
 ideil_gui_webview3.o	U	_OBJC_CLASS_$_NSConstantDictionary
 ideil_gui_webview3.o	U	_OBJC_CLASS_$_NSMutableDictionary
@@ -2165,6 +2174,7 @@ ideil_native_inject_ime.o	U	_objc_msgSend$appendString:
 ideil_native_inject_ime.o	U	_objc_msgSend$contentView
 ideil_native_inject_ime.o	U	_objc_msgSend$copy
 ideil_native_inject_ime.o	U	_objc_msgSend$doCommandBySelector:
+ideil_native_inject_ime.o	U	_objc_msgSend$hasPrefix:
 ideil_native_inject_ime.o	U	_objc_msgSend$insertText:replacementRange:
 ideil_native_inject_ime.o	U	_objc_msgSend$length
 ideil_native_inject_ime.o	U	_objc_msgSend$selectedRange
@@ -2172,6 +2182,7 @@ ideil_native_inject_ime.o	U	_objc_msgSend$setMarkedText:selectedRange:replacemen
 ideil_native_inject_ime.o	U	_objc_msgSend$string
 ideil_native_inject_ime.o	U	_objc_msgSend$stringWithCharacters:length:
 ideil_native_inject_ime.o	U	_objc_msgSend$stringWithUTF8String:
+ideil_native_inject_ime.o	U	_objc_msgSend$substringFromIndex:
 ideil_native_inject_ime.o	U	_objc_msgSend$substringToIndex:
 ideil_native_inject_ime.o	U	_objc_msgSend$unmarkText
 ideil_native_inject_ime.o	U	_objc_opt_class
