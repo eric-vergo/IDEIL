@@ -145,6 +145,18 @@ lazy quantifiers, and capture groups.
   number of matches and files (counted from the open buffers, searched again, plus the last search's
   hits in files that are not open). Open writable documents are changed through `State.edit`, one undo
   step per document; the other files go to the job. A search still running refuses the confirmation.
+- **Every match of the confirmation is accounted for.** The dialog's first line counts every match of
+  the plan, also those in tabs open read-only (`State.readOnlyPlan`), so it agrees with the Search
+  tab; a second line names the read-only files, and the button counts what is replaced. The
+  alternative, a count of the replaceable matches only, was rejected: the dialog then disagreed with
+  the list the user just read, and nothing said where the difference went. The message after the
+  replace names each file not wholly replaced (`NotReplaced`: the matches missed, of those planned,
+  and the reason), partly replaced files first, at most three, then `and N more (K matches)`; so the
+  replaced matches and the named ones add up to the dialog's count. A file deleted after the search
+  is `no longer there`, and the write is told not to create (`writeChecked … (create := false)`), so a
+  replace never brings a deleted file back. Names in the message are the path in the folder, cut in
+  the middle past `State.nameMax` (48) characters, with control characters as their pictures
+  (`Screen.safeText`), so the terminal and the GUI toast show the same bounded text.
 - **Inputs take the text as typed**: abbreviations expand only in the editor, in every quick-pick input
   (the search prompts, the palette, Go to File, Go to Line, rename, the commit message), as in VS Code.
   A Unicode character still reaches an input by paste or by the selection the prompt starts with.

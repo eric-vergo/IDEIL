@@ -27,13 +27,16 @@ the panel (`Searching…` until the first hit).
   (`Search.merge`).
 * The list has at most `Search.cap` hits (20,000, the `search.maxResults` of VS Code).
 
-`replaceInFiles` (the palette, and Ctrl-Shift-H in the GUI) asks for the query when there is none,
-then for the replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`.
+`replaceInFiles` (the palette, and Ctrl-Shift-H in the GUI) always asks for the query (pre-filled
+and selected), then for the replacement, then confirms in a dialog:
+`Replace "q" → "r": N matches in M files?` with `[Replace N] [Cancel]` (`replaceConfirmText`).
 
-* Open documents change through `State.edit` (one undo step each).
+* Open documents change through `State.edit` (one undo step each). Tabs open read-only do not
+  change (`readOnlyPlan`); the dialog counts their matches and names them on a second line.
 * The other files go to the shell as `AppJob.replaceInFiles`. Its answer (`replacedOnDisk`) gives
   the message `Replaced N matches in M files`, and then the search runs again. The message names
-  each file on disk that the job did not change, with the reason (`notChangedText`).
+  each file in which the replace did not replace all the matches, with the reason
+  (`notChangedText`). The matches replaced and the matches named add up to the dialog's count.
 * `SearchState.phase` keeps the prompt steps. Each step is a QuickPick input whose Enter runs the
   command again with `pickAccepted?` set (as rename does).
 -/
@@ -354,8 +357,8 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   return (s.withMessage "Replacing in files…",
     cmds.push (.io (.replaceInFiles id s.search.root disk r s.search.toQuery)))
 
-/-- Replace in Files: the query (when there is none), the replacement, the confirmation, and then
-the replace. -/
+/-- Replace in Files: the query (always asked, pre-filled), the replacement, the confirmation, and
+then the replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | none =>

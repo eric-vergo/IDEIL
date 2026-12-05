@@ -30,4 +30,6 @@ tag := "api-Ideil.UI.SearchHit-types"
 
 {apiDecl Ideil.UI.SearchHit}
 
+{apiDecl Ideil.UI.NotReplaced}
+
 {apiDecl Ideil.UI.SorryHit}

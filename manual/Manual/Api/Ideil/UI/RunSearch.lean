@@ -56,6 +56,22 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.otherPlan}
 
+{apiDecl Ideil.UI.State.readOnlyHits}
+
+{apiDecl Ideil.UI.State.readOnlyPlan}
+
+{apiDecl Ideil.UI.State.nameMax}
+
+{apiDecl Ideil.UI.State.shownName}
+
+{apiDecl Ideil.UI.State.namesText}
+
+{apiDecl Ideil.UI.State.notReplacedEntry}
+
+{apiDecl Ideil.UI.State.notChangedText}
+
+{apiDecl Ideil.UI.State.replacedText}
+
 {apiDecl Ideil.UI.State.replaceConfirmText}
 
 {apiDecl Ideil.UI.State.replaceInBufs}
@@ -63,8 +79,6 @@ tag := "api-Ideil.UI.RunSearch-defs"
 {apiDecl Ideil.UI.State.doReplace}
 
 {apiDecl Ideil.UI.State.replaceInFilesCmd}
-
-{apiDecl Ideil.UI.State.notChangedText}
 
 {apiDecl Ideil.UI.State.searchMsg}
 

@@ -462,6 +462,17 @@ time only. IDEiL writes a file in place in these cases:
 
 IDEiL first checks that the file is still the file that the tab read.
 
+IDEiL sees a change only between its read of the file and its write. A different program that has
+the file open can write to it after that. Then a save and {ref "replace-in-files"}[Replace in Files]
+have these results:
+
+* When IDEiL replaces the file with a new file, the other program keeps the old file open. Its next
+  output goes into the old file, which no longer has a name. The path keeps the text of IDEiL.
+* When IDEiL writes a hard-linked file in place, the next write of the other program can go into
+  the new text.
+
+Stop the other program before you save a file that it writes.
+
 # Quitting
 %%%
 tag := "quitting"

@@ -300,9 +300,11 @@ rules:
 {name}`Ideil.Project.ConfigDir.canonicalPath` gives the canonical form of a path that can be missing
 at that time. {name}`Ideil.Project.Search.replaceOnDiskReport` checks the real path of each file
 against the real path of the workspace before it reads the file. It checks again immediately before
-it writes. It writes through {name}`Ideil.Core.Document.save` (the checked write). It gives back
-each file that it did not change, with the reason, and the message of the replace names these files
-({name}`Ideil.UI.State.notChangedText`).
+it writes. It writes through {name}`Ideil.Core.Document.save` (the checked write), which it tells
+not to create a file. Thus a file deleted after the search stays deleted, with the reason
+`no longer there`. It gives back each file in which it did not replace all the matches
+({name}`Ideil.UI.NotReplaced`: the count and the reason). The message of the replace names these
+files ({name}`Ideil.UI.State.notChangedText`).
 
 Each permanent delete is {name}`Ideil.Rt.IO.removeAll` ({file}`c/ideil_rmtree.c`). It works relative
 to open directory descriptors, at most 100 levels deep, and refuses a deeper folder by name. It

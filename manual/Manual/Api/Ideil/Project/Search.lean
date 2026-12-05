@@ -53,6 +53,8 @@ tag := "api-Ideil.Project.Search-defs"
 
 {apiDecl Ideil.Project.Search.insideWorkspace}
 
+{apiDecl Ideil.Project.Search.placeRefusal?}
+
 {apiDecl Ideil.Project.Search.replaceOnDiskReport}
 
 {apiDecl Ideil.Project.Search.replaceOnDisk}
