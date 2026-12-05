@@ -39,6 +39,8 @@ tag := "api-Ideil.UI.EngineBridge.Requests-defs"
 
 {apiDecl Ideil.UI.EngineBridge.isUnder}
 
+{apiDecl Ideil.UI.EngineBridge.inRootSpelling}
+
 {apiDecl Ideil.UI.EngineBridge.readOnlyTarget}
 
 {apiDecl Ideil.UI.EngineBridge.uiLocation}

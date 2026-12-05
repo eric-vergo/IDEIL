@@ -36,6 +36,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.mkProcessor}
 
+{apiDecl Ideil.Engine.Embedded.importArtsOf}
+
 {apiDecl Ideil.Engine.Embedded.rangeLine}
 
 {apiDecl Ideil.Engine.Embedded.reportTree}
@@ -83,6 +85,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 {apiDecl Ideil.Engine.Embedded.headerNotReadWhy}
 
 {apiDecl Ideil.Engine.Embedded.notFoundWhy}
+
+{apiDecl Ideil.Engine.Embedded.noTraceWhy}
 
 {apiDecl Ideil.Engine.Embedded.libChangedWhy}
 

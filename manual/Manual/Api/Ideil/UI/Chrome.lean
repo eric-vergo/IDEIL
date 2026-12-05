@@ -21,6 +21,9 @@ shortTitle := "UI.Chrome"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-editing"}[Editing and Navigation]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Chrome"}[The double tick beside a declaration]:
+`declMark_proved`
+
 {apiModule Ideil.UI.Chrome}
 
 # Types

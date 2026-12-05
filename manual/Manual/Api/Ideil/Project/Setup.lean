@@ -51,6 +51,8 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.oleanRoot}
 
+{apiDecl Ideil.Project.atModulePath}
+
 {apiDecl Ideil.Project.parseSetupFile}
 
 {apiDecl Ideil.Project.splitPathList}

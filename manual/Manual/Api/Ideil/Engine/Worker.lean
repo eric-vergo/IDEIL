@@ -41,6 +41,12 @@ tag := "api-Ideil.Engine.Worker-defs"
 
 {apiDecl Ideil.Engine.Worker.Args.toList}
 
+{apiDecl Ideil.Engine.Worker.importArtsPerLine}
+
+{apiDecl Ideil.Engine.Worker.importArtsLines}
+
+{apiDecl Ideil.Engine.Worker.readImportArts}
+
 {apiDecl Ideil.Engine.Worker.msgMaxBytes}
 
 {apiDecl Ideil.Engine.Worker.pushMaxBytes}

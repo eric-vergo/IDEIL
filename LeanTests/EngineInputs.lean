@@ -55,7 +55,7 @@ def run (check : Check) : IO Unit := do
   let iv := Ideil.UI.EngineBridge.inputsIntervalMs
   let cfg : Ideil.UI.EngineBridge.Config := {}
   check "engine inputs: the periodic question comes every 2 s while a round takes at most 20 ms, \
-      then 100 times the round's duration (at most 1 % of one core); share 0 keeps 2 s"
+      then 100 times the duration of a round (at most 1 % of one core); share 0 keeps 2 s"
     (cfg.inputsPollMs == 2000 && cfg.inputsCoreShare == 100 &&
      iv 2000 100 0 == 2000 && iv 2000 100 20 == 2000 && iv 2000 100 21 == 2100 &&
      iv 2000 100 150 == 15000 && iv 2000 0 150 == 2000 &&

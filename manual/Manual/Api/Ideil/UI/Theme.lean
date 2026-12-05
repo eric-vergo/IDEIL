@@ -21,6 +21,10 @@ shortTitle := "UI.Theme"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.View.StatusBar"}[The tick of the status bar's check item]:
+`checkForm_asIs_tick`
+
 {apiModule Ideil.UI.Theme}
 
 # Types

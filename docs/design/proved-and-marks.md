@@ -245,7 +245,7 @@ search path leads to, and it would send megabytes to every worker for nothing).
 **How often the inputs are asked about.** The bridge asks before it reports `ready` (once per operation
 epoch), every engine when a build IDEiL started ends, and periodically for the followed document: a periodic
 round starts `inputsIntervalMs` after the start of the last, the larger of `Config.inputsPollMs` (2 s) and
-`Config.inputsCoreShare` (100) times T, the measured wall time of the last round's periodic work (the
+`Config.inputsCoreShare` (100) times T, the measured wall time of the periodic work of the last round (the
 settings readings and the front engine's answer, `Shared.inputsCostMs`). So the round takes at most 1 % of
 one core, a third of the app's idle budget of 3 % (`tests/gui/idle_cpu.sh`), and every listed file is
 looked at again within `max(2 s, 100 T) + T`: 2 s up to about 6 000 listed files, about 15 s (13.5 to

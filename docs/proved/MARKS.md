@@ -160,7 +160,7 @@ when the tab is shown.
 its inputs once in each operation epoch before it reports `ready`, and then periodically: a
 periodic round starts `inputsIntervalMs` after the start of the last one (`Config.lean`), which is
 the larger of 2 s (`Config.inputsPollMs`) and 100 times T (`Config.inputsCoreShare`), where T is the
-measured duration of the last round's periodic work (`Shared.inputsCostMs`: the reading of the
+measured duration of the periodic work of the last round (`Shared.inputsCostMs`: the reading of the
 projects' settings and the time the engine in front took to answer, wall time). So the periodic
 question takes at most 1 % of one core, the third of the app's idle budget of 3 %
 (`tests/gui/idle_cpu.sh`) that it is given, and every listed file is looked at again within

@@ -74,4 +74,6 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.settingsToken}
 
+{apiDecl Ideil.UI.EngineBridge.inputsIntervalMs}
+
 {apiDecl Ideil.UI.EngineBridge.realOr}
