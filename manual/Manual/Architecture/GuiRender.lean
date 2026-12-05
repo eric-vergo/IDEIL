@@ -333,8 +333,8 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   two lists in the check. Thus the C functions of the caches are in their own module,
   {api}`IdeilGui.CacheNative`. The last rules control the fields of the operations and the exact
   statements of the two theorems. Code with compiled code of its own cannot use a type of the
-  content of the caches. Each `extern` binds a C function that a file under `c/` defines. The
-  process that gives the verdict runs no code of the modules that it examines. The check does
+  content of the caches. Each `extern` binds a C function that a file under {file}`c/` defines.
+  The process that gives the verdict runs no code of the modules that it examines. The check does
   not read C code, except for the name of the reference. The check also does not compare the
   compiled code with a new compilation.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the

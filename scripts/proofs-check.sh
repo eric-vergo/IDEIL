@@ -38,14 +38,72 @@
 # the checking itself is the Lean program proofs/ProofsCheck.lean.
 set -u
 
+# step NAME CMD...: runs CMD in proofs/, prints its output's last lines, and exits 1 when it fails.
+step() {
+  local name=$1; shift
+  echo "-- $name"
+  if ! (cd "$root/proofs" && "$@") >"$scratch/$name.log" 2>&1; then
+    tail -n 40 "$scratch/$name.log"
+    echo "proofs: FAIL ($name)"
+    exit 1
+  fi
+  tail -n 8 "$scratch/$name.log"
+}
+
+# modules DIR: the module names of the .lean files under proofs/DIR, one per line, sorted.
+modules() {
+  (cd "$root/proofs" && find "$1" -name '*.lean') | sed 's/\.lean$//; s|/|.|g' | sort
+}
+
+# checked: fails unless the checker's copy still has the SHA-256 recorded when it was built.
+checked() {
+  if [ "$(shasum -a 256 "$scratch/bin/ideil-proofs-check" | cut -d' ' -f1)" != "$sum" ]; then
+    echo "proofs: FAIL (the checker's copy changed after it was built)"
+    exit 1
+  fi
+}
+
+# verdict ARGS...: the checker's copy, run in proofs/ with the package's search path, given the
+# toolchain runtime's symbols.
+verdict() {
+  checked
+  (cd "$root/proofs" && LEAN_PATH="$lp" LEAN_SRC_PATH="$lsp" \
+    "$scratch/bin/ideil-proofs-check" --runtime-symbols "$scratch/runtime-symbols.txt" "$@")
+}
+
+# recheck NAME MODULE...: the constants MODULE... declare, exported with everything they use by
+# the toolchain's leanexport (a panic of the exporter fails the step), judged by con-leche under
+# the editor's rule; the verdict line in $scratch/NAME.verdict, the engine's exit code returned (0
+# accepted, 1 rejected, 2 declined, 3 no answer or an error, 4 a timeout; 9 when no export was
+# made).
+recheck() {
+  local name=$1; shift
+  verdict --names "$@" >"$scratch/$name.names" 2>"$scratch/$name.names.err" \
+    || { cat "$scratch/$name.names.err"; return 9; }
+  # shellcheck disable=SC2046
+  (cd "$root/proofs" && LEAN_SYSROOT="$tc" LEAN_PATH="$lp" "$tc/bin/leanexport" "$@" -- \
+      $(cat "$scratch/$name.names")) >"$scratch/$name.ndjson" 2>"$scratch/$name.export.err" \
+    || { tail -n 20 "$scratch/$name.export.err"; return 9; }
+  if grep -q "PANIC" "$scratch/$name.export.err"; then
+    head -n 5 "$scratch/$name.export.err"; return 9
+  fi
+  "$engine" --check-export "$scratch/$name.ndjson" "$scratch/$name.names" \
+    >"$scratch/$name.verdict" 2>&1
+  local rc=$?
+  rm -f "$scratch/$name.ndjson"
+  return $rc
+}
+
+# main ARGS...: the gate's steps in order (see the header); the helpers below read the globals it
+# sets (root, lake, tc, engine, scratch, sum, lp, lsp).
 main() {
-  local root update=0 a
+  local update=0 a
   root="$(cd "$(dirname "$0")/.." && pwd)"
   # shellcheck source=env.sh
   source "$root/scripts/env.sh" || { echo "proofs: FAIL (the pinned toolchain is missing)"; exit 1; }
-  local lake="${LAKE:-$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake}"
-  local tc="$IDEIL_SUITE_TOOLCHAIN_DIR"
-  local engine="$root/.lake/build/bin/ideil-engine"
+  lake="${LAKE:-$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake}"
+  tc="$IDEIL_SUITE_TOOLCHAIN_DIR"
+  engine="$root/.lake/build/bin/ideil-engine"
   for a in "$@"; do
     case "$a" in
       --update) update=1 ;;
@@ -58,62 +116,6 @@ main() {
   local chapter=manual/Manual/ProvedProperties.lean
   local index=manual/proved.tsv
   local subjects=manual/proved-subjects.tsv
-
-  # step NAME CMD...: runs CMD in proofs/, prints its output's last lines, and exits 1 when it fails.
-  step() {
-    local name=$1; shift
-    echo "-- $name"
-    if ! (cd "$root/proofs" && "$@") >"$scratch/$name.log" 2>&1; then
-      tail -n 40 "$scratch/$name.log"
-      echo "proofs: FAIL ($name)"
-      exit 1
-    fi
-    tail -n 8 "$scratch/$name.log"
-  }
-
-  # modules DIR: the module names of the .lean files under proofs/DIR, one per line, sorted.
-  modules() {
-    (cd "$root/proofs" && find "$1" -name '*.lean') | sed 's/\.lean$//; s|/|.|g' | sort
-  }
-
-  # checked: fails unless the checker's copy still has the SHA-256 recorded when it was built.
-  checked() {
-    if [ "$(shasum -a 256 "$scratch/bin/ideil-proofs-check" | cut -d' ' -f1)" != "$sum" ]; then
-      echo "proofs: FAIL (the checker's copy changed after it was built)"
-      exit 1
-    fi
-  }
-
-  # verdict ARGS...: the checker's copy, run in proofs/ with the package's search path, given the
-  # toolchain runtime's symbols.
-  verdict() {
-    checked
-    (cd "$root/proofs" && LEAN_PATH="$lp" LEAN_SRC_PATH="$lsp" \
-      "$scratch/bin/ideil-proofs-check" --runtime-symbols "$scratch/runtime-symbols.txt" "$@")
-  }
-
-  # recheck NAME MODULE...: the constants MODULE... declare, exported with everything they use by
-  # the toolchain's leanexport (a panic of the exporter fails the step), judged by con-leche under
-  # the editor's rule; the verdict line in $scratch/NAME.verdict, the engine's exit code returned (0
-  # accepted, 1 rejected, 2 declined, 3 no answer or an error, 4 a timeout; 9 when no export was
-  # made).
-  recheck() {
-    local name=$1; shift
-    verdict --names "$@" >"$scratch/$name.names" 2>"$scratch/$name.names.err" \
-      || { cat "$scratch/$name.names.err"; return 9; }
-    # shellcheck disable=SC2046
-    (cd "$root/proofs" && LEAN_SYSROOT="$tc" LEAN_PATH="$lp" "$tc/bin/leanexport" "$@" -- \
-        $(cat "$scratch/$name.names")) >"$scratch/$name.ndjson" 2>"$scratch/$name.export.err" \
-      || { tail -n 20 "$scratch/$name.export.err"; return 9; }
-    if grep -q "PANIC" "$scratch/$name.export.err"; then
-      head -n 5 "$scratch/$name.export.err"; return 9
-    fi
-    "$engine" --check-export "$scratch/$name.ndjson" "$scratch/$name.names" \
-      >"$scratch/$name.verdict" 2>&1
-    local rc=$?
-    rm -f "$scratch/$name.ndjson"
-    return $rc
-  }
 
   # 1. the checker, before anything of IDEiL is built
   step checker "$lake" build --wfail ideil-proofs-check
