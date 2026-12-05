@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
+import ProofsCheck.Digest
+import ProofsCheck.Pins
 
 /-!
 # The proofs check
@@ -30,8 +32,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   use, with the toolchain's `leanexport`, and has con-leche check the export by the rule the
   editor's re-check uses (`ideil-engine --check-export`).
 * Every declaration of those modules, auxiliary ones included, has its axioms collected as
-  `#print axioms` does (`Lean.collectAxioms`). Only `allowedAxioms` may appear: `propext`,
-  `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on the list; an
+  `#print axioms` does (`axiomsOf`, through the definitions). Only `allowedAxioms` may appear:
+  `propext`, `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on the list; an
   axiom declared in the package and the axiom `native_decide` declares for each use (it trusts
   the compiled code that evaluated the statement) are refused because they are not on it.
 * Every source file is scanned (`scanSource`, comments and strings skipped) for what the package's
@@ -299,6 +301,317 @@ def scanSource (rule : Char → String → Option String) (src : String) : Array
   let (_, _, hits) := scanCode rule none '\n' '\n' src.toList 1 #[]
   hits.map fun (ln, why) => s!"line {ln}: {why}"
 
+/-- What the check reads of the C side: the symbols that the objects built from `c/` define
+(the `D` lines of `scripts/c-symbols.txt`, which the reach gate holds to the built objects), and
+the symbols that the toolchain's runtime library exports (`nm` of its `libleanshared`, which
+`scripts/proofs-check.sh` writes). -/
+structure CSyms where
+  /-- The symbols defined under `c/`, without the leading `_` of the object format. -/
+  defined : Std.HashSet String := {}
+  /-- The symbols of the toolchain's runtime, without the leading `_`. -/
+  runtime : Std.HashSet String := {}
+  /-- Why the lists could not be read, if they could not. -/
+  missing : Array String := #[]
+
+/-- Reads the C symbols: `record` (`scripts/c-symbols.txt`: `object`, `D` or `U`, the symbol) and
+`runtime` (one symbol a line). A list that cannot be read is named in `missing`, and every
+binding is then a fault. -/
+def readCSyms (record runtime : System.FilePath) : IO CSyms := do
+  let strip (sym : String) : String := if sym.startsWith "_" then (sym.drop 1).toString else sym
+  let mut cs : CSyms := {}
+  match ← (IO.FS.readFile record).toBaseIO with
+  | .ok txt =>
+    for l in txt.splitOn "\n" do
+      match l.splitOn "\t" with
+      | [_, "D", sym] => cs := { cs with defined := cs.defined.insert (strip sym.trimAscii.toString) }
+      | _ => pure ()
+  | .error e => cs := { cs with missing := cs.missing.push s!"{record}: {e}" }
+  match ← (IO.FS.readFile runtime).toBaseIO with
+  | .ok txt =>
+    for l in txt.splitOn "\n" do
+      let sym := l.trimAscii.toString
+      unless sym.isEmpty do cs := { cs with runtime := cs.runtime.insert (strip sym) }
+  | .error e => cs := { cs with missing := cs.missing.push s!"{runtime}: {e}" }
+  if cs.runtime.isEmpty && cs.missing.isEmpty then
+    cs := { cs with missing := cs.missing.push s!"{runtime}: no symbol" }
+  return cs
+
+/-- Whether `sym` is named as the runtime and the compiled Lean code name their symbols (`lean_`,
+`l_`, `lp_`, `initialize_`): never a symbol of `c/`, even before the runtime's own list is read. -/
+def runtimeShaped (sym : String) : Bool :=
+  ["lean_", "l_", "lp_", "initialize_", "_lean"].any (sym.startsWith ·)
+
+/-! ## The source scan before the build
+
+A metaprogram of a walked module runs while the modules are built, with the rights of the build,
+before any check of the built declarations: it could change the checker, its inputs or the
+script. So the walked modules' sources are scanned before anything of them is built
+(`--scan`), and the code that a build runs is held to closed lists (`Pins.metaFiles`,
+`Pins.metaSites`): the commands and attributes that run code while a module is built
+(`entryWords`) only in files pinned by their SHA-256 with the files they import; every other word
+of `metaWords` only as often as its file's entry says; each `initialize` only as
+`initialize r : T ← IO.mkRef e` (`initShapeFault?`); and each `extern` only with a symbol
+defined under `c/`. -/
+
+/-- The commands that run code while a module is built, or define syntax that can expand to one:
+a file whose code has one at the start of a command (`isCommandLine`) is pinned whole by its
+SHA-256, with the walked files it imports. `#guard`, `#check`, `#print` and `#guard_msgs`
+evaluate or print pure terms and are not among them. -/
+def entryCommands : Array String :=
+  #["run_cmd", "run_elab", "run_meta", "elab", "elab_rules", "macro", "macro_rules", "syntax",
+    "declare_syntax_cat", "notation", "infix", "infixl", "infixr", "prefix", "postfix",
+    "#eval", "#exit", "simproc", "dsimproc", "builtin_simproc", "register_option",
+    "register_builtin_option", "register_simp_attr", "register_label_attr",
+    "declare_config_elab", "declare_command_config_elab", "initialize_simps_projections"]
+
+/-- The attributes that make a declaration run while a module is built, or replace its compiled
+code (after `[` or `,`): a file that holds one is pinned whole, as for `entryCommands`. -/
+def entryAttrs : Array String :=
+  #["implemented_by", "command_elab", "term_elab", "tactic", "macro", "simproc", "csimp",
+    "builtin_command_elab", "builtin_term_elab", "builtin_tactic", "builtin_macro",
+    "builtin_init", "env_linter", "delab", "app_unexpander", "builtin_doc"]
+
+/-- The words anywhere in code that pin a file whole: `native_decide` and `run_tac`, which run
+code of the build in a proof. -/
+def entryAnywhere : Array String := #["native_decide", "run_tac"]
+
+/-- Words counted by file in the closed list `Pins.metaSites`: the commands `initialize` and
+`builtin_initialize`, `unsafe` anywhere, and the attributes `extern`, `export` and `init` (after
+`[` or `,`). -/
+def countedWords : Array String :=
+  #["initialize", "builtin_initialize", "unsafe", "extern", "export", "init"]
+
+/-- What the source scan before the build records of a token (`sig` the code character before
+it), before the command shape is checked (`metaHits`): `cmd:<word>` for a word of
+`entryCommands` or `initialize`/`builtin_initialize`, `attr:<word>` for an attribute of
+`entryAttrs` or `extern`, `export`, `init` after `[` or `,`, `any:<word>` for `entryAnywhere` and
+`unsafe`, or `none`. -/
+def metaWord? (sig : Char) (tok : String) : Option String :=
+  if entryCommands.contains tok || tok == "initialize" || tok == "builtin_initialize" then
+    some s!"cmd:{tok}"
+  else if (sig == '[' || sig == ',') &&
+      (entryAttrs.contains tok || ["extern", "export", "init"].contains tok) then
+    some s!"attr:{tok}"
+  else if entryAnywhere.contains tok || tok == "unsafe" then some s!"any:{tok}"
+  else none
+
+/-- Whether line `ln` of `src` starts a command with `word`: after white space, attributes
+`@[…]` and the modifiers `private`, `protected`, `local`, `scoped`, `noncomputable`, `partial`,
+`unsafe`, `meta` and `public`, the word comes first. -/
+def isCommandLine (src : String) (ln : Nat) (word : String) : Bool :=
+  let line := ((src.splitOn "\n")[ln - 1]?).getD ""
+  let rec strip (fuel : Nat) (l : String) : String :=
+    match fuel with
+    | 0 => l
+    | fuel + 1 =>
+      let l := l.trimAsciiStart.toString
+      if l.startsWith "@[" then strip fuel ((l.dropWhile (· != ']')).drop 1).toString
+      else match ["private ", "protected ", "local ", "scoped ", "noncomputable ", "partial ",
+          "unsafe ", "meta ", "public "].find? (l.startsWith ·) with
+        | some m => strip fuel (l.drop m.length).toString
+        | none => l
+  let rest := strip 12 line
+  rest.startsWith word && ((rest.drop word.length).toString.toList.head?).all fun c => !isIdRest c
+
+/-- The words of `metaWord?` in the code of `src` (comments, docstrings, strings, character and
+name literals skipped), with their lines, as `entry:<word>` (a word that pins its file:
+`entryCommands` at the start of a command, `entryAttrs`, `entryAnywhere`) or `count:<word>` (a
+word of `countedWords`, a command word only at the start of a command). -/
+def metaHits (src : String) : Array (Nat × String) :=
+  let (_, _, hits) := scanCode metaWord? none '\n' '\n' src.toList 1 #[]
+  hits.filterMap fun (ln, w) =>
+    match w.splitOn ":" with
+    | ["cmd", word] =>
+      if !isCommandLine src ln word then none
+      else if word == "initialize" || word == "builtin_initialize" then some (ln, s!"count:{word}")
+      else some (ln, s!"entry:{word}")
+    | ["attr", word] =>
+      some (ln, if ["extern", "export", "init"].contains word then s!"count:{word}"
+        else s!"entry:{word}")
+    | ["any", word] => some (ln, if word == "unsafe" then "count:unsafe" else s!"entry:{word}")
+    | _ => none
+
+/-- The rest of the command that starts at line `ln` (1-based) of `src`: that line and the lines
+after it up to the next line that starts in its first column with a character other than a space
+or a `|`, or the end. -/
+def commandText (src : String) (ln : Nat) : String :=
+  let lines := (src.splitOn "\n").drop (ln - 1)
+  match lines with
+  | [] => ""
+  | first :: rest =>
+    let more := rest.takeWhile fun l => l.isEmpty || l.startsWith " " || l.startsWith "|"
+    "\n".intercalate (first :: more)
+
+/-- Why the `initialize` command at line `ln` of `src` is not of the form
+`[private] initialize r : T ← IO.mkRef e` with `e` a term that binds and runs nothing (no `←`,
+`<-`, `do`, `>>=`, `>>`, `*>`, `<*`, `<*>`, `<$>`, `<&>`), or `none`. Such an initializer, run
+while an importing module is built, allocates a reference and evaluates a pure term. -/
+def initShapeFault? (src : String) (ln : Nat) : Option String :=
+  let t := commandText src ln
+  let afterArrow := (t.splitOn "←").drop 1
+  let head := ((t.splitOn "←").headD "")
+  let rhs := ("←".intercalate afterArrow).trimAscii.toString
+  let banned := ["←", "<-", " do", "\tdo", ">>=", ">>", "*>", "<*", "<$>", "<&>"]
+  if afterArrow.isEmpty || !(head.splitOn ":").length ≥ 2 then
+    some "an initializer that is not `initialize r : T ← IO.mkRef e`"
+  else if !rhs.startsWith "IO.mkRef" then
+    some "an initializer whose action is not `IO.mkRef e`"
+  else match banned.find? fun b => (rhs.splitOn b).length > 1 with
+    | some b => some s!"an initializer whose term `e` holds `{b.trimAscii}`, so it runs an action"
+    | none => none
+
+/-- The C symbols that the `extern` attributes at line `ln` of `src` name: after `extern`, an
+optional arity and backend, the first string literal or identifier. `inline` gives itself. -/
+def externSymsAt (src : String) (ln : Nat) : Array String := Id.run do
+  let t := commandText src ln
+  let mut out := #[]
+  for part in (t.splitOn "extern").drop 1 do
+    let words := (part.splitOn " ").filter (!·.isEmpty)
+    let words := words.dropWhile fun w => w.all Char.isDigit
+    match words with
+    | w :: rest =>
+      let w := if w == "c" then rest.headD w else w
+      let w := (w.takeWhile fun c => c != ']' && c != ',' && c != '\n').toString
+      out := out.push (if w.startsWith "\"" then ((w.drop 1).takeWhile (· != '"')).toString else w)
+    | [] => out := out.push ""
+  return out
+
+/-- The modules that the modules `roots` import, read from their sources' headers through the
+source search path `sp` (the roots included), without the toolchain's (`tool`: those whose
+`.olean` is under the toolchain's library), each with its source file. A module with no source
+on the path is reported. -/
+partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name → IO Bool) :
+    IO (Array (Name × System.FilePath) × Array String) := do
+  let mut seen : NameSet := {}
+  let mut todo := roots.toList
+  let mut out := #[]
+  let mut missing := #[]
+  while true do
+    match todo with
+    | [] => break
+    | m :: rest =>
+      todo := rest
+      if seen.contains m then continue
+      seen := seen.insert m
+      if ← tool m then continue
+      match ← sp.findWithExt "lean" m with
+      | none => missing := missing.push s!"{m}: no source on the search path, so it is not scanned"
+      | some f =>
+        out := out.push (m, f)
+        let (imps, _, _) ← Lean.Elab.parseImports (← IO.FS.readFile f) (some f.toString)
+        todo := imps.toList.map (·.module) ++ todo
+  return (out, missing)
+
+/-- The path of `f` from the repository's root (`root`), or `f` itself outside it. -/
+def repoPath (root f : System.FilePath) : String :=
+  let r := root.toString ++ "/"
+  if f.toString.startsWith r then (f.toString.drop r.length).toString else f.toString
+
+/-- The modules of `files` that are pinned whole: those whose source has an entry word
+(`metaHits`), and the modules of `files` they import (`imports`), transitively. -/
+def pinnedModules (files : Array (Name × System.FilePath))
+    (imports : Std.HashMap Name (Array Name)) : IO NameSet := do
+  let mut entry : Array Name := #[]
+  for (m, f) in files do
+    if (metaHits (← IO.FS.readFile f)).any (·.2.startsWith "entry:") then entry := entry.push m
+  let walked : NameSet := files.foldl (·.insert ·.1) {}
+  let mut pinned : NameSet := {}
+  let mut todo := entry.toList
+  while true do
+    match todo with
+    | [] => break
+    | m :: rest =>
+      todo := rest
+      if pinned.contains m || !walked.contains m then continue
+      pinned := pinned.insert m
+      todo := (imports.getD m #[]).toList ++ todo
+  return pinned
+
+/-- The faults of the source scan before the build (see the section's docstring), for the
+sources `files` (module, file) and the import graph `imports` of their modules, `root` the
+repository root and `cs` the C symbols. -/
+def scanFaults (root : System.FilePath) (files : Array (Name × System.FilePath))
+    (imports : Std.HashMap Name (Array Name)) (cs : CSyms) : IO (Array String) := do
+  let mut out := #[]
+  let mut srcs : Std.HashMap Name String := {}
+  for (m, f) in files do
+    srcs := srcs.insert m (← IO.FS.readFile f)
+  let pinned ← pinnedModules files imports
+  for (m, f) in files do
+    let src := srcs.getD m ""
+    let path := repoPath root f
+    if pinned.contains m then
+      let d := Digest.sha256 src.toUTF8
+      match Pins.metaFiles.find? (·.1 == path) with
+      | some (_, want) =>
+        unless want == d do
+          out := out.push s!"{path}: holds code that runs while modules are built (or is imported \
+            by such a file), and its text is not the one pinned (ProofsCheck.Pins.metaFiles): \
+            change the pin deliberately"
+      | none =>
+        let words := ((metaHits src).filter (·.2.startsWith "entry:")).map
+          fun h => (h.2.drop 6).toString
+        out := out.push s!"{path}: holds code that runs while modules are built \
+          ({words.toList.eraseDups}), or is imported by such a file, and is not pinned \
+          (ProofsCheck.Pins.metaFiles)"
+      continue
+    let hits := metaHits src
+    for w in countedWords do
+      let n := (hits.filter (·.2 == s!"count:{w}")).size
+      let want := ((Pins.metaSites.find? fun (p, x, _) => p == path && x == w).map (·.2.2)).getD 0
+      unless n == want do
+        out := out.push s!"{path}: `{w}` {n} times, the closed list says {want} \
+          (ProofsCheck.Pins.metaSites)"
+    for (ln, w) in hits do
+      if w == "count:initialize" then
+        if let some why := initShapeFault? src ln then
+          out := out.push s!"{path}: line {ln}: {why}"
+      if w == "count:extern" then
+        for sym in externSymsAt src ln do
+          if sym == "inline" || runtimeShaped sym || cs.runtime.contains sym ||
+              !cs.defined.contains sym then
+            out := out.push s!"{path}: line {ln}: an extern bound to `{sym}`, which no object \
+              built from c/ defines, or a symbol of the runtime"
+  for (p, _) in Pins.metaFiles do
+    unless files.any (repoPath root ·.2 == p) do
+      out := out.push s!"{p}: pinned (ProofsCheck.Pins.metaFiles) but not scanned (stale)"
+  return out
+
+/-- `--scan ROOT…`: the source scan before the build over the modules that the roots import (run
+from `proofs/`, with `LEAN_SRC_PATH` set by `lake env`), printing each fault, the pins as the
+sources have them (`--scan --print`), and the verdict. Exit 0 when nothing is refused. -/
+def scanMain (roots : Array Name) (cs : CSyms) (print : Bool) : IO UInt32 := do
+  let sp ← getSrcSearchPath
+  let lib := ((← findSysroot) / "lib" / "lean").toString
+  let tool (m : Name) : IO Bool := do
+    match ← (findOLean m).toBaseIO with
+    | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
+    | .error _ => return false
+  let (files, missing) ← sourceClosure sp roots tool
+  let root ← IO.FS.realPath ".."
+  let mut imports : Std.HashMap Name (Array Name) := {}
+  for (m, f) in files do
+    let (imps, _, _) ← Lean.Elab.parseImports (← IO.FS.readFile f) (some f.toString)
+    imports := imports.insert m (imps.map (·.module))
+  let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
+  let faults := missing ++ (← scanFaults root files imports cs)
+  if print then
+    let q (s : String) : String := (repr s).pretty
+    let pinned ← pinnedModules files imports
+    IO.println "def metaFiles / metaSites as the sources have them:"
+    for (m, f) in files do
+      let src ← IO.FS.readFile f
+      let hits := metaHits src
+      if pinned.contains m then
+        IO.println s!"  entry ({q (repoPath root f)}, {q (Digest.sha256 src.toUTF8)}),  -- {m}"
+        continue
+      for w in countedWords do
+        let n := (hits.filter (·.2 == s!"count:{w}")).size
+        if n > 0 then IO.println s!"  ({q (repoPath root f)}, {q w}, {n}),"
+  for f in faults do IO.println s!"FAIL {f}"
+  IO.println s!"proofs scan: {files.size} source files of the walked modules; {faults.size} faults"
+  return if faults.isEmpty then 0 else 1
+
 /-! ## Reading the environment -/
 
 /-- Whether `n` is a declaration the chapter shows: a theorem written in the source, decided by its
@@ -311,16 +624,29 @@ source: a lemma Lean generates (an equation or a match lemma, a nested proof abs
 `Name.isInternalDetail` and `isReservedName` are kept as a second filter; both match the generated
 forms exactly (`eq_1`, `proof_2`), so a source theorem named `eq_two` or `proof_of_le` is still
 listed. -/
-def isPublicTheorem (env : Environment) (n : Name) : IO Bool := do
+def isPublicTheorem (env : Environment) (insts : NameSet) (n : Name) : IO Bool := do
   match env.find? n with
   | some (.thmInfo _) =>
     if isPrivateName n || n.isInternalDetail || isReservedName env n ||
-        Meta.isInstanceCore env n || env.isProjectionFn n then
+        insts.contains n || env.isProjectionFn n then
       return false
     let ctx : Core.Context := { fileName := "<proofs>", fileMap := default }
     let (rng, _) ← (findDeclarationRangesCore? n : CoreM _).toIO ctx { env }
     return rng.isSome
   | _ => return false
+
+/-- The instances of `env`, read from each module's own entries of the instance extension, which
+an import that loads no extension leaves in the module data (`Meta.isInstanceCore` reads the
+extension's state, which only an import that runs the extensions' import functions builds). -/
+def instanceNames (env : Environment) : NameSet :=
+  (List.range env.header.moduleNames.size).foldl (init := {}) fun acc i =>
+    (Meta.instanceExtension.ext.getModuleEntries env i).foldl (init := acc) fun acc e =>
+      let ie := match e with
+        | .global ie => ie
+        | .scoped _ ie => ie
+      match ie.globalName? with
+      | some n => acc.insert n
+      | none => acc
 
 /-- Whether module `m` is IDEiL's own and has an API page (the GUI's executable root has none). -/
 def isIdeilModule (m : Name) : Bool :=
@@ -357,14 +683,14 @@ A definition of this package is listed so that the reach gate (`lake exe ideil-r
 finds it run by no shipped program: such a statement passes only when the definition is a
 specification named with its reason (`LeanTests/Reach/Allow.lean`, `specificationDefs`), so a
 theorem about a copy of a product function made here never passes silently. -/
-def subjectsOf (env : Environment) (type : Expr) : Array Name :=
+def subjectsOf (env : Environment) (insts : NameSet) (type : Expr) : Array Name :=
   let consts := type.getUsedConstants.filter fun c =>
     match env.getModuleIdxFor? c with
     | some i =>
       let m := env.header.moduleNames[i.toNat]!
       -- (a matcher Lean made for a `match` in a statement is the statement's own, not a subject)
       (isIdeilModule m || (isProofsModule m && !c.isInternalDetail)) && !isTypeLike env c &&
-        !Meta.isInstanceCore env c
+        !insts.contains c
     | none => false
   (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
 
@@ -488,6 +814,34 @@ partial def reached (walk : Name → Bool) (next : Name → Array Name) (start :
 def valueConsts (env : Environment) (c : Name) : Array Name :=
   ((env.find? c).bind (·.value?)).map (·.getUsedConstants) |>.getD #[]
 
+/-- The axioms constant `c` rests on, as `#print axioms` collects them (`Lean.CollectAxioms`),
+walked through the definitions themselves with the cache `seen` shared across calls. The import
+loads no extension, so the axiom lists that each module records for its own declarations (and a
+metaprogram could write) are not read: every list is computed here from the declarations. -/
+partial def axiomsOf (env : Environment) (c : Name) :
+    StateM (NameMap (Array Name)) (Array Name) := do
+  if let some axs := (← get).find? c then return axs
+  modify (·.insert c #[])
+  let ofExpr (e : Expr) : StateM (NameMap (Array Name)) NameSet :=
+    e.getUsedConstants.foldlM (init := {}) fun acc d => do
+      return (← axiomsOf env d).foldl (·.insert ·) acc
+  let found : NameSet ← match env.find? c with
+    | some (.axiomInfo v) => do pure ((← ofExpr v.type).insert c)
+    | some (.defnInfo v) => do pure ((← ofExpr v.type).union (← ofExpr v.value))
+    | some (.thmInfo v) => do pure ((← ofExpr v.type).union (← ofExpr v.value))
+    | some (.opaqueInfo v) => do pure ((← ofExpr v.type).union (← ofExpr v.value))
+    | some (.ctorInfo v) => ofExpr v.type
+    | some (.recInfo v) => ofExpr v.type
+    | some (.inductInfo v) => do
+      let mut acc ← ofExpr v.type
+      for k in v.ctors do
+        acc := (← axiomsOf env k).foldl (·.insert ·) acc
+      pure acc
+    | _ => pure {}
+  let axs := found.toArray.qsort Name.lt
+  modify (·.insert c axs)
+  return axs
+
 /-- Splits a module docstring into its title (the first line, which must be `# Title`) and the
 rest. -/
 def splitTitle (doc : String) : Option (String × String) :=
@@ -513,6 +867,8 @@ toolchain does not ship. -/
 def check (env : Environment) (allowed : Array Name) (mods : Array Name)
     (root : System.FilePath) (walk : Name → Bool) : IO Report := do
   let ctx : Core.Context := { fileName := "<proofs>", fileMap := default }
+  let insts := instanceNames env
+  let mut seen : NameMap (Array Name) := {}
   let mut r : Report := {}
   for m in mods do
     let file := sourceFile root m
@@ -533,7 +889,8 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
     let mut thms := #[]
     for n in names do
       r := { r with decls := r.decls + 1 }
-      let (axs, _) ← (collectAxioms n : CoreM _).toIO ctx { env }
+      let (axs, seen') := (axiomsOf env n).run seen
+      seen := seen'
       let bad := axs.filter (!axiomAllowed allowed ·)
       unless bad.isEmpty do
         let what := ", ".intercalate (bad.toList.map fun a =>
@@ -544,7 +901,7 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
           if let some how := replacedBy? env c then
             let why := s!"{n}: is about {c}, which compiled code replaces ({how})"
             r := { r with faults := r.faults.push why }
-      if ← isPublicTheorem env n then
+      if ← isPublicTheorem env insts n then
         let doc? ← findDocString? env n
         if doc?.isNone then
           r := { r with faults := r.faults.push s!"{n}: a theorem without a docstring" }
@@ -553,7 +910,8 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
         let type := (env.find? n).map (·.type) |>.getD (.sort .zero)
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
         let thm : Thm :=
-          { name := n, line, about := aboutModules env type, subjects := subjectsOf env type }
+          { name := n, line, about := aboutModules env type,
+            subjects := subjectsOf env insts type }
         thms := thms.push thm
     let sorted := thms.qsort fun a b => a.line < b.line
     unless unlisted.contains m do
@@ -590,29 +948,58 @@ def csimpShape? (type : Expr) : Option (Name × Name) :=
     else none
   | _ => none
 
-/-- The compiled replacements (`implemented_by`) that code outside the toolchain may declare, as
-(declaration, its compiled code, why), by their names without a private prefix. Each is in a
-module no theorem's subject may reach through it (`replacedBy?`), and none is near the guarded
-state (`guardFaults`, rule 10). A new one needs a deliberate edit here, with its reason. -/
-def allowedReplacements : Array (String × String × String) :=
-  #[("Ideil.Core.sameOrEq", "Ideil.Core.sameOrEqImpl",
-      "`decide (a = b)` to the kernel; run, a pointer comparison and then `decide (a = b)`, the \
-      same value for a type whose values hold no types (the condition its docstring sets)"),
-    ("Ideil.Core.samePtr", "Ideil.Core.samePtrImpl",
-      "`false` to the kernel; run, a pointer comparison. Its callers are caches that give back \
-      what a new calculation gives, whatever it says"),
-    ("Ideil.Engine.Embedded.initProcess.unsafe_impl_2",
-      "Ideil.Engine.Embedded.initProcess.unsafe_1",
-      "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a project"),
-    ("Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
-      "Ideil.Engine.Embedded.setupImports.unsafe_1",
-      "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a project"),
-    ("autoBlueprintHandler.unsafe_impl_2", "autoBlueprintHandler.unsafe_1",
-      "an `unsafe` block (`Lean.enableInitializersExecution`) before the blueprint extraction \
-      imports a project"),
-    ("autoBlueprintHandler.unsafe_impl_5", "autoBlueprintHandler.unsafe_4",
-      "an `unsafe` block: the blueprint extraction (`AutoBlueprintCore.extract`), which evaluates \
-      the project's declarations")]
+/-- A compiled replacement (`implemented_by`) that code outside the toolchain may declare. -/
+structure Replacement where
+  /-- The declaration replaced, by its name without a private prefix. -/
+  decl : String
+  /-- Its compiled code, by its name without a private prefix. -/
+  impl : String
+  /-- Why it is allowed. -/
+  why : String
+  /-- The digest of the declaration replaced (`Digest.declDigest`). -/
+  declDigest : String
+  /-- The digest of its compiled code (`Digest.declDigest`), so its body is pinned. -/
+  implDigest : String
+
+/-- The compiled replacements (`implemented_by`) that code outside the toolchain may declare,
+each pinned by the digests of both declarations (`Digest.declDigest`: kind, safety, type and
+value), so that a change of either body needs a deliberate edit here. Each is in a module no
+theorem's subject may reach through it (`replacedBy?`), and none is near the guarded state
+(`guardFaults`, rule 10). `lake exe ideil-proofs-check --pins` prints the digests as the product
+has them. -/
+def allowedReplacements : Array Replacement :=
+  #[{ decl := "Ideil.Core.sameOrEq", impl := "Ideil.Core.sameOrEqImpl",
+      why := "`decide (a = b)` to the kernel; run, a pointer comparison and then `decide (a = b)`, \
+        the same value for a type whose values hold no types (the condition its docstring sets)",
+      declDigest := Pins.digestOf "Ideil.Core.sameOrEq",
+      implDigest := Pins.digestOf "Ideil.Core.sameOrEqImpl" },
+    { decl := "Ideil.Core.samePtr", impl := "Ideil.Core.samePtrImpl",
+      why := "`false` to the kernel; run, a pointer comparison. Its callers are caches that give \
+        back what a new calculation gives, whatever it says",
+      declDigest := Pins.digestOf "Ideil.Core.samePtr",
+      implDigest := Pins.digestOf "Ideil.Core.samePtrImpl" },
+    { decl := "Ideil.Engine.Embedded.initProcess.unsafe_impl_2",
+      impl := "Ideil.Engine.Embedded.initProcess.unsafe_1",
+      why := "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a \
+        project",
+      declDigest := Pins.digestOf "Ideil.Engine.Embedded.initProcess.unsafe_impl_2",
+      implDigest := Pins.digestOf "Ideil.Engine.Embedded.initProcess.unsafe_1" },
+    { decl := "Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
+      impl := "Ideil.Engine.Embedded.setupImports.unsafe_1",
+      why := "an `unsafe` block (`Lean.enableInitializersExecution`) before the engine imports a \
+        project",
+      declDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_impl_2",
+      implDigest := Pins.digestOf "Ideil.Engine.Embedded.setupImports.unsafe_1" },
+    { decl := "autoBlueprintHandler.unsafe_impl_2", impl := "autoBlueprintHandler.unsafe_1",
+      why := "an `unsafe` block (`Lean.enableInitializersExecution`) before the blueprint \
+        extraction imports a project",
+      declDigest := Pins.digestOf "autoBlueprintHandler.unsafe_impl_2",
+      implDigest := Pins.digestOf "autoBlueprintHandler.unsafe_1" },
+    { decl := "autoBlueprintHandler.unsafe_impl_5", impl := "autoBlueprintHandler.unsafe_4",
+      why := "an `unsafe` block: the blueprint extraction (`AutoBlueprintCore.extract`), which \
+        evaluates the project's declarations",
+      declDigest := Pins.digestOf "autoBlueprintHandler.unsafe_impl_5",
+      implDigest := Pins.digestOf "autoBlueprintHandler.unsafe_4" }]
 
 /-- Whether the type `t` takes a type: a leading binder whose type is a sort (`{α : Type}`), so
 that a value of a type of the caller's choosing can come out of it. -/
@@ -630,48 +1017,178 @@ def implFault? (env : Environment) (n impl : Name) : Option String :=
         ii.instantiateTypeLevelParams (ci.levelParams.map mkLevelParam) != ci.type then
       some s!"{user}: its compiled code {privateToUserName impl} (implemented_by) has another type"
     else if compilerCtorIdx env n impl then none
-    else if allowedReplacements.any fun (a, b, _) =>
-        a == user.toString && b == (privateToUserName impl).toString then none
-    else some s!"{user}: compiled as {privateToUserName impl} (implemented_by), which is not on \
-      the list of allowed replacements (ProofsCheck.allowedReplacements): write it without one, \
-      or add it there with its reason"
+    else match allowedReplacements.find? fun r =>
+        r.decl == user.toString && r.impl == (privateToUserName impl).toString with
+      | some r =>
+        if Digest.declDigest ci != r.declDigest || Digest.declDigest ii != r.implDigest then
+          some s!"{user}: compiled as {privateToUserName impl} (implemented_by), an allowed \
+            replacement whose declaration or compiled code is not the one pinned \
+            (ProofsCheck.Pins.digests): change the pin deliberately"
+        else none
+      | none => some s!"{user}: compiled as {privateToUserName impl} (implemented_by), which is \
+          not on the list of allowed replacements (ProofsCheck.allowedReplacements): write it \
+          without one, or add it there with its reason"
   | _, _ => some s!"{user}: an implemented_by entry naming {impl}, which is not declared"
 
 /-- Why the `extern` entry `d` for `n` is a fault, or `none`. A C binding is an `opaque`, which
 the kernel cannot unfold, so no theorem can rest on a body that the C code replaces; its type
 takes no type and no universe, so the C code cannot give a value of a type of the caller's
-choosing (a guarded state among them); and its C code is in a C file under `c/`, where the scan
-of the C sources sees it, not inline in the Lean source. -/
-def externFault? (env : Environment) (n : Name) (d : ExternAttrData) : Option String :=
+choosing (a guarded state among them); it has no inline C code; it is on the closed list
+`Pins.externs` with its symbol and its digest (`Pins.digests`), so a new binding or a changed
+type needs a deliberate edit there; and its symbol is defined by an object built from `c/`
+(`cs.defined`) and is none of the runtime's (`cs.runtime`, `runtimeShaped`), so no binding can
+name `lean_st_ref_put`, `memcpy` or another function of the runtime or the system: all the C code
+that Lean code outside the toolchain calls is under `c/`. -/
+def externFault? (env : Environment) (cs : CSyms) (n : Name) (d : ExternAttrData) :
+    Option String :=
   let user := privateToUserName n
+  let syms := d.entries.filterMap fun
+    | .standard _ sym => some sym
+    | .adhoc _ => some user.mangle
+    | _ => none
   match env.find? n with
-  | some (.opaqueInfo o) =>
+  | some ci@(.opaqueInfo o) =>
     if !o.levelParams.isEmpty || takesType o.type then
       some s!"{user}: an extern whose type takes a type or a universe, so its C code can give a \
         value of any type"
     else if d.entries.any (· matches .inline ..) then
       some s!"{user}: an extern with inline C code, which the scan of c/ does not read: put the \
         C code in a file under c/"
-    else none
+    else if let some why := cs.missing[0]? then
+      some s!"{user}: an extern, and the C symbols could not be read ({why})"
+    else match syms.find? fun sym => runtimeShaped sym || cs.runtime.contains sym with
+      | some sym => some s!"{user}: an extern bound to {sym}, a symbol of the toolchain's \
+          runtime: a binding may name only a function defined under c/"
+      | none => match syms.find? (!cs.defined.contains ·) with
+        | some sym => some s!"{user}: an extern bound to {sym}, which no object built from c/ \
+            defines (scripts/c-symbols.txt)"
+        | none =>
+          match Pins.externs.find? (·.1 == user.toString) with
+          | none => some s!"{user}: an extern that is not on the closed list of C bindings \
+              (ProofsCheck.Pins.externs): add it deliberately (`--pins` prints the lists)"
+          | some (_, sym) =>
+            if syms != [sym] then
+              some s!"{user}: an extern bound to {syms}, not to the symbol {sym} of its pin"
+            else if Digest.declDigest ci != Pins.digestOf user.toString then
+              some s!"{user}: an extern whose type is not the one pinned (ProofsCheck.Pins.digests)"
+            else none
   | _ => some s!"{user}: an extern on a declaration that is not an opaque (its body is what the \
       kernel has, and compiled code runs the C function instead)"
 
+/-- Why the `unsafe` declaration `n` (`ci`) is a fault, or `none`. Safe code reaches unsafe code
+only through an unsafe declaration, so every unsafe declaration of the code outside the toolchain
+is on the closed list `Pins.unsafeDecls` with its digest (`Pins.digests`), except the compiler's
+constructor index (`compilerCtorIdx`) and the compiled code of an allowed replacement, pinned
+there. A new unsafe declaration or a changed body needs a deliberate edit. -/
+def unsafeFault? (env : Environment) (n : Name) (ci : ConstantInfo) : Option String :=
+  let user := (privateToUserName n).toString
+  let ctorImpl := match n with
+    | .str c "_impl" => compilerCtorIdx env c n
+    | _ => false
+  if !ci.isUnsafe || ctorImpl || allowedReplacements.any (·.impl == user) then none
+  else if !Pins.unsafeDecls.contains user then
+    some s!"{user}: an unsafe declaration that is not on the closed list \
+      (ProofsCheck.Pins.unsafeDecls): add it deliberately (`--pins` prints the lists)"
+  else if Digest.declDigest ci != Pins.digestOf user then
+    some s!"{user}: an unsafe declaration whose body or type is not the one pinned \
+      (ProofsCheck.Pins.digests): change the pin deliberately"
+  else none
+
+/-- Whether `v` is the value of an initializer of the form `initialize r : IO.Ref T ← IO.mkRef e`
+as it elaborates, for any `T` and `e`: `IO.mkRef` lifted from `BaseIO` to `IO` by the standard
+instances. Running it allocates a reference and evaluates `e`, a pure term, and nothing else. -/
+def isMkRefInit (v : Expr) : Bool :=
+  let eio := mkApp (mkConst ``EIO) (mkConst ``IO.Error)
+  let lift := mkApp5 (mkConst ``instMonadLiftTOfMonadLift [0, 0, 0, 0]) (mkConst ``BaseIO)
+    (mkConst ``BaseIO) eio (mkApp (mkConst ``instMonadLiftBaseIOEIO) (mkConst ``IO.Error))
+    (mkApp (mkConst ``instMonadLiftT [0, 0]) (mkConst ``BaseIO))
+  let args := v.consumeMData.getAppArgs
+  v.consumeMData.isAppOfArity ``liftM 5 && v.consumeMData.getAppFn == mkConst ``liftM [0, 0, 0] &&
+    args[0]! == mkConst ``BaseIO && args[1]! == eio && args[2]! == lift &&
+    match args[3]!.consumeMData, args[4]!.consumeMData with
+    | .app (.const ``IO.Ref []) t, mk =>
+      mk.isAppOfArity ``IO.mkRef 2 && mk.getAppFn == mkConst ``IO.mkRef && mk.appFn!.appArg! == t
+    | _, _ => false
+
+/-- Why the initializer entry (`initialize`, `@[init]`) of module `m` for `n` (`init` names the
+initializer, `none` for an `IO Unit` action that is its own initializer) is a fault, or `none`. Such
+an initializer runs when a program starts and also while every module that imports `m` is built,
+so it is build-time code of the walked modules: each is `IO.mkRef` of a pure term (`isMkRefInit`)
+declared in its module. Other start-up code is a `builtin_initialize`, which runs only when a
+program starts. -/
+def initFault? (env : Environment) (m : Name) (n : Name) (init : Option Name) : Option String :=
+  let user := privateToUserName n
+  match init with
+  | none => some s!"{user}: an initializer action of {m} (an `IO Unit` run at start and while \
+      importers are built): write it as `builtin_initialize`, or as \
+      `initialize r : IO.Ref T ← IO.mkRef e`"
+  | some i =>
+    match (env.find? i).bind (·.value?) with
+    | some v =>
+      if env.getModuleIdxFor? i != env.getModuleIdxFor? n then
+        some s!"{user}: its initializer {privateToUserName i} is declared in another module"
+      else if isMkRefInit v then none
+      else some s!"{user}: its initializer {privateToUserName i} is not `IO.mkRef` of a pure term \
+        (it runs at start and while the modules that import {m} are built): write \
+        `initialize {user.componentsRev.head!} : IO.Ref T ← IO.mkRef e`, or `builtin_initialize`"
+    | none => some s!"{user}: its initializer {privateToUserName i} has no value"
+
+/-- The constants through which code changes an environment, its extensions or the compiler's
+tables: a declaration of the walked code that names one could write declarations, attribute
+entries or compiled code while a module is built. -/
+def envWriters : Array Name :=
+  #[``Lean.addDecl, ``Lean.addAndCompile, ``Lean.compileDecl, ``Lean.compileDecls,
+    ``Lean.modifyEnv, ``Lean.setEnv, ``Lean.Environment.addDeclCore,
+    ``Lean.Kernel.Environment.addDeclCore,
+    ``Lean.EnvExtension.modifyState, ``Lean.EnvExtension.setState,
+    ``Lean.PersistentEnvExtension.addEntry, ``Lean.PersistentEnvExtension.modifyState,
+    ``Lean.PersistentEnvExtension.setState, ``Lean.SimplePersistentEnvExtension.modifyState,
+    ``Lean.SimplePersistentEnvExtension.setState,
+    ``Lean.ScopedEnvExtension.add, ``Lean.ScopedEnvExtension.addEntry,
+    ``Lean.ScopedEnvExtension.modifyState, ``Lean.MapDeclarationExtension.insert,
+    ``Lean.TagDeclarationExtension.tag, ``Lean.ParametricAttribute.setParam,
+    ``Lean.EnumAttributes.setValue, ``Lean.registerBuiltinAttribute,
+    ``Lean.registerEnvExtension, ``Lean.registerPersistentEnvExtension,
+    ``Lean.Elab.Command.elabCommand, ``Lean.Elab.Command.elabCommandTopLevel]
+
+/-- Whether constant `c` is one of `envWriters` or one of the compiler's tables of compiled code
+(`Lean.IR.declMapExt`, the LCNF phases' extensions), which decide what a module's compiled code
+is. -/
+def isEnvWriter (c : Name) : Bool :=
+  envWriters.contains c || [``Lean.IR.declMapExt, ``Lean.Compiler.LCNF.baseExt,
+    ``Lean.Compiler.LCNF.monoExt, ``Lean.Compiler.LCNF.impureExt,
+    ``Lean.Compiler.LCNF.impureSigExt].contains c
+
 /-- Why constant `n` of module `i`, named `p._unsafe_rec`, is a fault, or `none`. The compiler
-runs it in place of `p` (`unsafeRecOf?`), so only the elaborator's form is allowed: an unsafe or
-`partial` definition of the module and type of `p`, beside a `partial` definition (an `opaque` of
-the same module) or a recursive definition (`isRecursiveDef`). That its body is the definition's
-equations is the elaborator's promise; Lean keeps no other copy of them to compare. -/
+runs it in place of `p` (`unsafeRecOf?`), so only the elaborator's form is allowed, as
+`Lean.Elab.addAndCompilePartialRec` makes it: a definition of safety `partial` (never `unsafe`) of
+the module and type of `p`, whose value names no unsafe constant (the kernel's rule for a
+`partial` declaration, read again here) and names a `_unsafe_rec` of its module (the elaborator
+makes one only for a recursive clique), beside a `partial` definition (an `opaque` of the same
+module) or a recursive definition (`isRecursiveDef`). That its body is the definition's equations
+is the elaborator's promise; the equation lemmas need the elaborator's extensions, which the check
+does not load. -/
 def unsafeRecFault? (env : Environment) (i : Nat) (n : Name) : Option String := do
   let p ← Compiler.isUnsafeRecName? n
-  let ok : Bool := match env.find? p, env.find? n with
+  let why : Option String := match env.find? p, env.find? n with
     | some pc, some (.defnInfo nd) =>
-      nd.safety != .safe && pc.type == nd.type &&
-        (env.getModuleIdxFor? p).map (·.toNat) == some i &&
-        (pc matches .opaqueInfo _ || isRecursiveDef env p)
-    | _, _ => false
-  if ok then none else
-    some s!"{privateToUserName n}: the compiler runs it in place of {privateToUserName p}, which \
-      is neither a partial nor a recursive definition of the same module and type"
+      let used := nd.value.getUsedConstants
+      if nd.safety != .partial then
+        some "is not of safety `partial`, as the elaborator makes it"
+      else if pc.type != nd.type || (env.getModuleIdxFor? p).map (·.toNat) != some i then
+        some "has another type or module than the declaration it replaces"
+      else if let some c := used.find? fun c => (env.find? c).any (·.isUnsafe) then
+        some s!"names the unsafe constant {privateToUserName c}"
+      else if !used.any fun c => (Compiler.isUnsafeRecName? c).isSome &&
+          (env.getModuleIdxFor? c).map (·.toNat) == some i then
+        some "is not recursive (the elaborator makes it only for a recursive definition)"
+      else if !(pc matches .opaqueInfo _ || isRecursiveDef env p) then
+        some "is beside neither a partial nor a recursive definition"
+      else none
+    | _, _ => some "is not a definition beside a declaration"
+  let w ← why
+  some s!"{privateToUserName n}: the compiler runs it in place of {privateToUserName p}, and it \
+    {w}"
 
 /-- Whether a prefix of `n`, with or without its private prefix (`n` itself excluded), is an
 inductive type declared in module `i`: the type whose machinery a generated declaration is
@@ -726,6 +1243,28 @@ def tableFaults (env : Environment) (i : Nat) (m : Name) : Array String := Id.ru
     unless ok do out := out.push (bad "a projection" n)
   return out
 
+/-- The constants declaration `n` names (rule 1 of `guardFaults`): those in its type and in its
+value (an opaque's included; a structure projection `.proj` names its structure), the constructors
+of an inductive type, and every constant the compiler can run for it: the target of its
+`implemented_by`, its initializer (`initialize`, `builtin_initialize`, `@[init]`) and
+`n._unsafe_rec` (`unsafeRecOf?`). The attributes are read from the entries of the module that
+declares `n`, where its compiled code read them (`compiledFaults` refuses an entry a module holds
+for another module's declaration). `extern` and `export` name C code, not a constant, and are
+refused near the state (rule 10); `@[inline]`, `@[macro_inline]` and `@[specialize]` compile the
+value, which is named already; a matcher and `casesOn` are compiled from the values and types
+named. -/
+def namesOf (env : Environment) (n : Name) : Array Name :=
+  match env.find? n with
+  | none => #[]
+  | some ci =>
+    let ctors := match ci with
+      | .inductInfo ii => ii.ctors.toArray
+      | _ => #[]
+    ci.type.getUsedConstants ++
+      ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[] ++ ctors ++
+      (Compiler.getImplementedBy? env n).toArray ++ (getInitFnNameFor? env n).toArray ++
+      (unsafeRecOf? env n).toArray
+
 /-- The faults of compiled code in the modules of `env` that the toolchain does not ship
 (`tool`), except those for which `skip` holds (the theorems' own modules, which no program
 links). The attributes that tell the compiler what to run are read from each module's own
@@ -749,8 +1288,8 @@ entries (where its own compiled code read them), not from the merged state:
   what can be read;
 * every `@[export]`: a symbol of the Lean side's own choosing, which could stand for a function
   of the toolchain at link time. -/
-def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) : Array String :=
-  Id.run do
+def compiledFaults (env : Environment) (tool : NameSet) (cs : CSyms) (skip : Name → Bool) :
+    Array String := Id.run do
   let mut out := #[]
   for i in [0:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!
@@ -764,11 +1303,14 @@ def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) :
       else if let some why := implFault? env n impl then out := out.push why
     for (n, d) in externAttr.ext.getModuleEntries env i do
       if !own n then out := out.push (foreign "extern" n)
-      else if let some why := externFault? env n d then out := out.push why
+      else if let some why := externFault? env cs n d then out := out.push why
     for (n, _) in exportAttr.ext.getModuleEntries env i do
       unless own n do out := out.push (foreign "export" n)
-    for (n, _) in regularInitAttr.ext.getModuleEntries env i do
-      unless own n do out := out.push (foreign "init" n)
+    for (n, init) in regularInitAttr.ext.getModuleEntries env i do
+      if !own n then out := out.push (foreign "init" n)
+      else if let some why := initFault? env m n (if init.isAnonymous then none else some init)
+        then out := out.push why
+    -- (a `builtin_initialize` runs when a program starts, never while an importer is built)
     for (n, _) in builtinInitAttr.ext.getModuleEntries env i do
       unless own n do out := out.push (foreign "builtin_init" n)
     out := out ++ tableFaults env i m
@@ -781,6 +1323,12 @@ def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) :
     for n in env.header.moduleData[i]!.constNames do
       let some ci := env.find? n | continue
       if let some why := unsafeRecFault? env i n then out := out.push why
+      if let some why := unsafeFault? env n ci then out := out.push why
+      let writes := (namesOf env n).filter isEnvWriter
+      if let some c := writes[0]? then
+        unless Pins.envWriterUsers.contains (privateToUserName n).toString do
+          out := out.push s!"{privateToUserName n}: names {c}, through which code writes an \
+            environment, its extensions or the compiler's tables (a metaprogram at build time)"
       if let some (f, g) := csimpShape? ci.type then
         out := out.push s!"{privateToUserName n}: of the form `@f = @g` of a csimp lemma ({f} to \
           {g}): outside the toolchain no such declaration may exist (a local csimp attribute \
@@ -1390,28 +1938,6 @@ partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
 
 /-! ### What a declaration names -/
 
-/-- The constants declaration `n` names (rule 1 of `guardFaults`): those in its type and in its
-value (an opaque's included; a structure projection `.proj` names its structure), the constructors
-of an inductive type, and every constant the compiler can run for it: the target of its
-`implemented_by`, its initializer (`initialize`, `builtin_initialize`, `@[init]`) and
-`n._unsafe_rec` (`unsafeRecOf?`). The attributes are read from the entries of the module that
-declares `n`, where its compiled code read them (`compiledFaults` refuses an entry a module holds
-for another module's declaration). `extern` and `export` name C code, not a constant, and are
-refused near the state (rule 10); `@[inline]`, `@[macro_inline]` and `@[specialize]` compile the
-value, which is named already; a matcher and `casesOn` are compiled from the values and types
-named. -/
-def namesOf (env : Environment) (n : Name) : Array Name :=
-  match env.find? n with
-  | none => #[]
-  | some ci =>
-    let ctors := match ci with
-      | .inductInfo ii => ii.ctors.toArray
-      | _ => #[]
-    ci.type.getUsedConstants ++
-      ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[] ++ ctors ++
-      (Compiler.getImplementedBy? env n).toArray ++ (getInitFnNameFor? env n).toArray ++
-      (unsafeRecOf? env n).toArray
-
 /-- The least set that holds `seed` and every `n` of `cands` whose names (the array beside it)
 meet it. Each round adds a candidate or ends, so `cands.size + 1` rounds reach it. -/
 def closure (cands : Array (Name × Array Name)) (seed : NameSet) : NameSet :=
@@ -1458,6 +1984,31 @@ def holdingTypes (env : Environment) (walked : Name → Bool) (g : Guarded) (hom
         | _ => #[]
       acc.push (n, namesOf env n ++ ctors)
   closure formers (({} : NameSet).insert g.type)
+
+/-- The types of the content of `g.type` in the walked code (`walked`): the least set that has
+every type of the walked code named by the type of a field of `g.type`'s constructors, and every
+type of the walked code named by a field's type of a member's constructors or by the value of a
+member that is an alias. The readers hand out values of these types (`State.view` gives a
+`View`, which holds the glyph table, and so on), so C or unsafe code that gets one could write
+the live state's objects in place: rule 13 keeps them from every declaration with compiled code
+of its own. -/
+partial def contentTypes (env : Environment) (walked : Name → Bool) (g : Guarded) : NameSet :=
+  let fields (ty : Name) : Array Name := match env.find? ty with
+    | some (.inductInfo ii) => ii.ctors.toArray.flatMap fun c =>
+      ((env.find? c).map fun ci => (binderTypes ci.type).flatMap (·.getUsedConstants)).getD #[]
+    | some (.defnInfo d) => d.value.getUsedConstants
+    | _ => #[]
+  let rec go (todo : List Name) (acc : NameSet) : NameSet :=
+    match todo with
+    | [] => acc
+    | c :: rest =>
+      let isType := match env.find? c with
+        | some (.inductInfo _) => true
+        | some (.defnInfo d) => (conclusion d.type matches .sort _)
+        | _ => false
+      if acc.contains c || !walked c || !isType then go rest acc
+      else go ((fields c).toList ++ rest) (acc.insert c)
+  go (fields g.type).toList {}
 
 /-- The constants that forge a value of one type from another or from nothing (`unsafeCast`,
 the compiler's `lcCast` and `lcUnreachable`, and `sorryAx`, which a `sorry` in a definition
@@ -1625,6 +2176,11 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
   let ctorImpl (n : Name) : Bool := match n with
     | .str c "_impl" => compilerCtorIdx env c n && Compiler.getImplementedBy? env c == some n
     | _ => false
+  -- the types of the state's content, and the compiled code of every implemented_by
+  let content := contentTypes env walked g
+  let impls : NameSet := (List.range env.header.moduleNames.size).foldl (init := {}) fun acc i =>
+    (Compiler.implementedByAttr.ext.getModuleEntries env i).foldl (init := acc) fun acc (_, t) =>
+      acc.insert t
   -- the holding types outside the state's module that are faults themselves
   let mut faultedTypes : NameSet := {}
   for (n, ci) in env.constants.toList do
@@ -1650,6 +2206,17 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
         out := out.push s!"{user}: compiled code replaces it ({how}); nothing in {home} or \
           {g.refModule}, and nothing that names the state, a type that holds one, the reference \
           or the interpreters, may have compiled code of its own"
+    -- rule 13: no compiled code of its own reaches the state's content
+    let ctorIndex := (Compiler.getImplementedBy? env n).any (compilerCtorIdx env n ·)
+    let ownCode := isExtern env n || (getExportNameFor? env n).isSome ||
+      ((Compiler.getImplementedBy? env n).isSome && !ctorIndex) ||
+      (impls.contains n && !ctorImpl n) || (ci.isUnsafe && !ctorImpl n)
+    if ownCode then
+      if let some c := names.find? content.contains then
+        out := out.push s!"{user}: has compiled code of its own (an extern, an export, an \
+          implemented_by or unsafe code) and names {privateToUserName c}, a type of the content \
+          of {g.type} that the readers hand out: C or unsafe code given one could write the live \
+          state in place"
     -- rule 11: no unsafe code near the state
     if ci.isUnsafe && !ctorImpl n then
       if m == home || m == g.refModule then
@@ -1955,38 +2522,25 @@ def subjectsIndex (r : Report) : String := Id.run do
 
 /-! ## Entry points -/
 
-/-- `enableInitializersExecution`, which importing with the extensions loaded needs; unsafe
-because an initializer can run anything (here only the toolchain's and IDEiL's own). -/
-unsafe def enableInitsUnsafe : IO Unit := enableInitializersExecution
-
-@[implemented_by enableInitsUnsafe, inherit_doc enableInitsUnsafe]
-opaque enableInits : IO Unit
-
 /-- The roots of IDEiL's own code. -/
 def ownRoots : Array Name := #[`Ideil, `IdeilGui]
 
 /-- Imports `mods` and checks them against `allowed`, their sources read from below `root`: the
 theorems (`check`, every module the toolchain does not ship walked for compiled replacements),
 the compiled code of the modules the toolchain does not ship other than the theorems' own
-(`compiledFaults`), and the guarded states `cover` that the imports hold (`coverFaults`, a
-missing type skipped), with `own` the roots of the code they walk (`ownRoots`, and the plants'
-own root in the self-test). The rules on declarations read an import that runs no initializer;
-the theorems' docstrings and instances need the extensions loaded, which runs the imports'
-initializers, and an import that fails so is a fault (the rules are still read). -/
-def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
+(`compiledFaults`, with the C symbols `cs`), and the guarded states `cover` that the imports hold
+(`coverFaults`, a missing type skipped), with `own` the roots of the code they walk (`ownRoots`,
+and the plants' own root in the self-test). The import reads the modules' data only: it loads no
+environment extension and runs no initializer, so no code of the walked modules runs in this
+process (`importModules` without `loadExts`, and initializers never enabled). -/
+def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath) (cs : CSyms)
     (own : Array Name := ownRoots) (cover : Array Guarded := #[]) : IO Report := do
-  let imports := mods.map fun m => { module := m }
-  let plain ← importModules imports {}
-  let tool ← toolchainModules plain
-  enableInits  -- each import switches initializers off again when it ends
-  let (env, broken) ← match ← (importModules imports {} (loadExts := true)).toBaseIO with
-    | .ok env => pure (env, #[])
-    | .error e => pure (plain, #[s!"the imports' initializers fail ({e}), so the theorems are \
-        read without their extensions"])
+  let env ← importModules (mods.map fun m => { module := m }) {}
+  let tool ← toolchainModules env
   let r ← check env allowed mods root (!inToolchain env tool ·)
-  let more := compiledFaults plain tool (isProofsModule ·) ++
-    coverFaults plain tool own own cover false
-  return { r with faults := broken ++ r.faults ++ more }
+  let more := compiledFaults env tool cs (isProofsModule ·) ++
+    coverFaults env tool own own cover false
+  return { r with faults := r.faults ++ more }
 
 /-- The roots of the programs IDEiL builds, each in its product and its test build: the terminal
 editor (`ProductMain`, `Main`), the engine (`EngineProductMain`, `EngineTestMain`) and the GUI
@@ -2001,15 +2555,20 @@ and, for the GUI's two roots, imported with the modules `mods` of theorems, the 
 whatever its root (`Ideil`, `IdeilGui` or another library of the build), except the theorems' own
 (`IdeilProofs`); the plain data types of the operations are those of `ownRoots`. A fault is
 reported once, with the first root that has it. The imports run no initializer. -/
-def coverProduct (mods : Array Name) : IO (Array String) := do
+def coverProduct (mods : Array Name) (cs : CSyms) : IO (Array String) := do
   let mut out : Array String := #[]
   let mut seen : Std.HashSet String := {}
+  -- (a module's compiled-code faults are its own: each module is read with the first root)
+  let mut done : NameSet := {}
   for root in programRoots do
     let gui := guiRoots.contains root
     let env ← importModules ((#[root] ++ if gui then mods else #[]).map fun m => { module := m }) {}
     let tool ← toolchainModules env
+    let skip := done
     let mut faults :=
-      compiledFaults env tool (isProofsModule ·) ++ testModuleFaults env #[`LeanTests]
+      compiledFaults env tool cs (fun m => isProofsModule m || skip.contains m) ++
+        testModuleFaults env #[`LeanTests]
+    done := env.header.moduleNames.foldl (·.insert ·) done
     if gui then
       let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>
         if m.getRoot == `IdeilProofs || acc.contains m.getRoot then acc else acc.push m.getRoot
@@ -2240,10 +2799,10 @@ def cCases : List (String × Bool) :=
 /-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
 `plantedListed` names, the scan reports the lines `scanCases` gives, the C scan finds the
 reference's symbol as `cCases` says, and `sorryAx` is refused even when it is on the allow-list. -/
-def selftest : IO Bool := do
+def selftest (cs : CSyms) : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
-    let r ← load #[m] allowedAxioms plantedRoot (ownRoots.push `ProofsPlanted)
+    let r ← load #[m] allowedAxioms plantedRoot cs (ownRoots.push `ProofsPlanted)
       (plantedGuarded m)
     let got := "; ".intercalate r.faults.toList
     let pass := if want.isEmpty then r.faults.isEmpty && r.mods.all (·.thms.size > 0)
@@ -2251,7 +2810,7 @@ def selftest : IO Bool := do
     IO.println s!"{if pass then "ok  " else "FAIL"} {m}: {if got.isEmpty then "passes" else got}"
     ok := ok && pass
   for (m, want) in plantedListed do
-    let r ← load #[m] allowedAxioms plantedRoot
+    let r ← load #[m] allowedAxioms plantedRoot cs
     let got := r.mods.toList.flatMap fun md =>
       md.thms.toList.map fun t => (t.name.componentsRev.headD .anonymous).toString
     let pass := got == want
@@ -2274,7 +2833,7 @@ def selftest : IO Bool := do
   let pass := tests.size == 2 && (testModuleFaults env #[`LeanTests]).isEmpty
   IO.println s!"{if pass then "ok  " else "FAIL"} test modules in a program's imports: {tests}"
   ok := ok && pass
-  let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot
+  let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot cs
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
   return ok && pass
@@ -2307,22 +2866,79 @@ def printClosed (root : Name) (gs : Array Guarded) : IO UInt32 := do
     for n in rs do IO.println s!"    {repr n},"
   return 0
 
+/-- Prints the pins (`ProofsCheck.Pins`) as the program roots' code has them: every C binding with
+its symbol, every unsafe declaration outside the compiler's forms and the allowed replacements'
+compiled code, every declaration that names an environment writer, and the digest of each
+pinned declaration, in the form of that module, for a deliberate edit. -/
+def printPins : IO UInt32 := do
+  let mut externs : Std.HashMap String String := {}
+  let mut unsafes : Std.HashSet String := {}
+  let mut writers : Std.HashSet String := {}
+  let mut digests : Std.HashMap String String := {}
+  for root in programRoots do
+    let env ← importModules #[{ module := root }] {}
+    let tool ← toolchainModules env
+    for i in [0:env.header.moduleNames.size] do
+      let m := env.header.moduleNames[i]!
+      if tool.contains m || isProofsModule m then continue
+      for (n, d) in externAttr.ext.getModuleEntries env i do
+        let user := (privateToUserName n).toString
+        for e in d.entries do
+          if let .standard _ sym := e then externs := externs.insert user sym
+        if let some ci := env.find? n then digests := digests.insert user (Digest.declDigest ci)
+      for n in env.header.moduleData[i]!.constNames do
+        let some ci := env.find? n | continue
+        let user := (privateToUserName n).toString
+        let ctorImpl := match n with
+          | .str c "_impl" => compilerCtorIdx env c n
+          | _ => false
+        if ci.isUnsafe && !ctorImpl then
+          unless allowedReplacements.any (·.impl == user) do unsafes := unsafes.insert user
+          digests := digests.insert user (Digest.declDigest ci)
+        if allowedReplacements.any (·.decl == user) then
+          digests := digests.insert user (Digest.declDigest ci)
+        if (namesOf env n).any isEnvWriter then writers := writers.insert user
+  let q (s : String) : String := (repr s).pretty
+  IO.println "def externs : Array (String × String) := #["
+  for (n, sym) in externs.toArray.qsort (·.1 < ·.1) do IO.println s!"  ({q n}, {q sym}),"
+  IO.println "def unsafeDecls : Array String := #["
+  for n in unsafes.toArray.qsort (· < ·) do IO.println s!"  {q n},"
+  IO.println "def envWriterUsers : Array String := #["
+  for n in writers.toArray.qsort (· < ·) do IO.println s!"  {q n},"
+  IO.println "def digests : Array (String × String) := #["
+  for (n, d) in digests.toArray.qsort (·.1 < ·.1) do IO.println s!"  ({q n}, {q d}),"
+  return 0
+
 /-- The usage text. -/
 def usage : String :=
-  "usage: lake exe ideil-proofs-check --out DIR | --selftest | --names MODULE... | --closed | \
-    --closed-planted MODULE   (run from proofs/)"
+  "usage: lake exe ideil-proofs-check [--runtime-symbols FILE] --out DIR | --selftest | \
+    --names MODULE... | --closed | --closed-planted MODULE | --pins | --scan ROOT...   (run from \
+    proofs/)"
 
 end ProofsCheck
 
 open ProofsCheck in
-/-- Parses the arguments, runs the check or the self-test, sets the exit code. -/
+/-- Parses the arguments, runs the check or the self-test, sets the exit code. The process never
+enables initializers and imports without loading extensions, so no code of the modules it reads
+runs in it; it refuses to start if initializers are enabled. -/
 def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
+  if ← isInitializerExecutionEnabled then
+    IO.eprintln "ideil-proofs-check: initializers are enabled in this process; refusing to run"
+    return 2
+  let (runtime, args) := match args with
+    | "--runtime-symbols" :: f :: rest => ((f : System.FilePath), rest)
+    | rest => ("", rest)
+  let cs ← readCSyms "../scripts/c-symbols.txt" runtime
   match args with
   | ["--selftest"] =>
-    return if ← selftest then 0 else 1
+    return if ← selftest cs then 0 else 1
   | ["--closed"] => printClosed `IdeilGui.ProductMain guarded
   | ["--closed-planted", m] => printClosed m.toName (plantedGuarded m.toName)
+  | ["--pins"] => printPins
+  | "--scan" :: "--print" :: roots@(_ :: _) =>
+    scanMain (roots.toArray.map String.toName) cs true
+  | "--scan" :: roots@(_ :: _) => scanMain (roots.toArray.map String.toName) cs false
   | "--names" :: mods@(_ :: _) =>
     for n in ← ownNames (mods.toArray.map String.toName) do IO.println n
     return 0
@@ -2331,14 +2947,15 @@ def main (args : List String) : IO UInt32 := do
     if mods.isEmpty then
       IO.eprintln "ideil-proofs-check: no modules under IdeilProofs/ (run it from proofs/)"
       return 2
-    let r ← load mods allowedAxioms "."
+    let r ← load mods allowedAxioms "." cs
     let mut faults := r.faults
     for d in ["Ideil", "IdeilGui"] do
       for m in ← modulesUnder ".." d do
         let file := sourceFile ".." m
         for hit in scanSource productRefusal? (← IO.FS.readFile file) do
           faults := faults.push s!"{file}: {hit}"
-    let r := { r with faults := faults ++ (← coverProduct mods) ++ (← cFaults "../c" guarded) }
+    let r := { r with
+      faults := faults ++ (← coverProduct mods cs) ++ (← cFaults "../c" guarded) }
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)

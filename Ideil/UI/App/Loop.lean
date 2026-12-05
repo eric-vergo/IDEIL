@@ -41,7 +41,7 @@ def eventWhat : Event → String
 
 /-- With `IDEIL_GUI_TRACE=1`, the loop notes what asked for each frame (`noteCause`), for the `why`
 field of the frame trace. Else nothing is collected. -/
-initialize causesOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+builtin_initialize causesOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 /-- The causes noted after the frame trace last took them (`takeCauses`), each one time, at most 16.
 -/
 initialize causes : IO.Ref (Array String) ← IO.mkRef #[]

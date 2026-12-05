@@ -51,7 +51,7 @@ open Ideil.Core
 namespace EngineBridge
 
 /-- `IDEIL_GUI_TRACE=1`: the goals requests are traced (`goalsTrace`). -/
-initialize goalsTraceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+builtin_initialize goalsTraceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 
 /-- One `fgo` line on stderr for request `id` at `p` (`k=what`), when traced. -/
 def goalsTrace (what : String) (id : Nat) (p : Pos) : IO Unit := do

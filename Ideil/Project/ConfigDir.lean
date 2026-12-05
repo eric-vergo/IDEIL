@@ -274,7 +274,7 @@ def readText? (f : System.FilePath) (cap : Nat := dataCap) (fallback : String :=
 
 /-- Serializes the settings writes of this process (`writeText`). Thus two saves of one file (two
 jobs, or a job and a synchronous save) never interleave their temporary files and renames. -/
-initialize writeLock : Std.Mutex Unit ← Std.Mutex.new ()
+builtin_initialize writeLock : Std.Mutex Unit ← Std.Mutex.new ()
 
 /-- This process's id (`getpid(2)`), for the temporary names of its writes (`tempFor`). -/
 def selfPid : IO Nat := return (← IO.Process.getPID).toNat

@@ -93,9 +93,9 @@ namespace IdeilGui.FrameTrace
 open Ideil.Core Ideil.Term Ideil.UI
 
 /-- `IDEIL_GUI_TRACE=1`: every drawn frame is traced. -/
-initialize mainOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+builtin_initialize mainOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 /-- `IDEIL_GUI_TRACE=1` or `IDEIL_GUI_LIVE_LOG=1`: the live frames of a resize are traced. -/
-initialize liveOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" ||
+builtin_initialize liveOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" ||
   (← IO.getEnv "IDEIL_GUI_LIVE_LOG") == some "1"
 
 /-- What the trace gathers between two drawn frames. -/

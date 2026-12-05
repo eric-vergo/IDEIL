@@ -68,7 +68,7 @@ structure Progress where
   total : Nat
 
 /-- `IDEIL_GUI_TRACE=1`: the search job logs `fts` lines on stderr (`searchFiles`). -/
-initialize traceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+builtin_initialize traceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
 
 /-- One `fts` trace line of search `id` at time `t` (ns, `IO.monoNanosNow`). It has these values:
 
