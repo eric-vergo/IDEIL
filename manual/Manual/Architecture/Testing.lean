@@ -173,7 +173,9 @@ The step `masks <n> <w> <h>` stores masks of that size. The step `web <id> flood
 the test build only (`ideil_gui_webview_flood` in {file}`c/ideil_gui_testhooks.c`, with a stand-in
 in {file}`c/ideil_gui_nohooks.c`). In one native call, it queues `n` lines that a page can cause in
 bulk. Then it queues a press in the page and a jump to `link`, with which the flow of the web gate
-ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times.
+ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times. When the
+app exits with code 0 before all `expect` steps run, {file}`scripts/gui-drive.sh` fails the run
+with exit code 4 and names each `expect` step that did not run. All flow runners use it.
 
 ```
 resize 140 40

@@ -589,8 +589,8 @@ Code is the reference for what the editor shows. The design note is
   also when the queue is almost full. The view refuses a commit that does not fit. For each
   refused commit, the view beeps (`NSBeep`). With `IDEIL_GUI_TRACE=1`, the trace also writes an
   `fcr` line.
-  The view does not refuse the own text of a key (text without a range in its key event), because
-  the key word acts for it. A background instance does not beep.
+  The view does not refuse the own text of a key (text without a range in its key event, with no
+  marked text in that key event), because the key word acts for it. A background instance does not beep.
 
 : Line breaks and tabs in committed text
 
@@ -626,9 +626,11 @@ Code is the reference for what the editor shows. The design note is
   * a loss of the focus (Command-Tab), and a close of the window.
 
   Then the view tells the input method to discard its marked text. Only the own text of a key has
-  the Control bit or the Command bit. The view does not send that text, because the key word gives
-  the chord. Thus, the text stays when a key with Control or Command ends a composition, for
-  example Control-J in Kotoeri.
+  the Control bit or the Command bit. Text is the own text of a key only when no text was marked at
+  the start of the key event or after it. The view does not send that text, because the key word
+  gives the chord. Thus, the text stays when a key with Control or Command ends a composition, for
+  example Control-J in Kotoeri. The text also stays when the input method sends empty marked text
+  before it.
 
 : Replacement ranges
 

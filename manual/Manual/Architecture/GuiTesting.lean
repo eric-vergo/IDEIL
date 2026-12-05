@@ -285,7 +285,8 @@ these items:
   the focus went and came back;
 * committed text gives its code points, and gives none with Control or Command;
 * text that an input method commits during Control-J, Control-M or Control-I ends the composition
-  and goes in;
+  and goes in, also after empty marked text;
+* the own text of a Control chord from an input method gives only the key word and no refusal;
 * the grave dead key and E give `è`, and {name}`IdeilGui.Keys.undoDeadGrave` gives a plain `e`;
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;
