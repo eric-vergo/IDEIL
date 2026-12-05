@@ -1,0 +1,35 @@
+# Replace in Files after files changed between the search and the replace. gone.lean is deleted:
+# the message names it `no longer there` and the replace does not create it again. The first of
+# the two hits of partstale.lean changes: its other hit is replaced, and the message names the file
+# first, with its count. A read-only file whose name holds ESC and is 92 characters long is named
+# with the ESC as its picture and the middle of the name cut to `…`. The matches replaced and the
+# matches named add up to the count of the confirmation (2 + 1 + 1 + 1 = 5).
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean x\n
+write $TMP/proj/gone.lean needle gone\n
+write $TMP/proj/ok.lean needle ok\n
+write $TMP/proj/partstale.lean needle top\nkeep\nneedle bottom\n
+run f="proj/$(printf 'ev\033[31m')$(printf 'n%.0s' $(seq 80)).lean"; printf 'needle\n' > "$f"; chmod 444 "$f"
+open $TMP/proj/a.lean 260x30
+expect_row -1 Ln 1, Col 1
+key A-F
+expect Find in Files
+type needle<Enter>
+expect \[Search \(5\)\]
+run rm proj/gone.lean
+run printf 'needle TOP CHANGED\nkeep\nneedle bottom\n' > proj/partstale.lean
+key F1
+type replace in files
+expect Search: Replace in Files…
+key Enter
+key Enter
+expect Replace needle in files with
+type pin<Enter>
+expect Replace "needle" → "pin": 5 matches in 4 files\?
+key Enter
+expect Replaced 2 matches in 2 files; not replaced: partstale\.lean \(1 of 2 matches: lines changed since the search\), ev␛\[31mnnnnnnnnnnnnnnnn…nnnnnnnnnnnnnnnnnnn\.lean \(read-only\), gone\.lean \(no longer there\)
+sleep 300
+assert_no_file $TMP/proj/gone.lean
+assert_file $TMP/proj/ok.lean pin ok\n
+assert_file $TMP/proj/partstale.lean needle TOP CHANGED\nkeep\npin bottom\n
+assert_alive
