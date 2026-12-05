@@ -323,7 +323,9 @@ inductive OpGet : Type → Type where
 
 /-- `s` changed by the operation `op` (the operation of `State` that `op` names, with its
 arguments). The reference of the caches of the window (`IdeilGui.Caches`) is written only with
-`ST.Ref.modify` and `run op`, or with `ST.Ref.modifyGet` and `runGet op`. -/
+`ST.Ref.modify` and `run op`, or with `ST.Ref.modifyGet` and `runGet op`. It is inlined, so a write
+with a known operation compiles to that operation's call, with no value of `Op` made. -/
+@[inline]
 def run : Op → State → State
   | .metricsPut ks out, s => s.metricsPut ks out
   | .setMono mono, s => s.setMono mono
@@ -334,6 +336,7 @@ def run : Op → State → State
 
 /-- The value that the operation `op` gives, and `s` changed by it (the operation of `State` that
 `op` names, with its arguments), in the order of `ST.Ref.modifyGet`. -/
+@[inline]
 def runGet {α : Type} : OpGet α → State → α × State
   | .glyphs rs out, s => let (s, cmds) := s.glyphs rs out; (cmds, s)
   | .clearAtlas, s => let (s, cmds) := s.clearAtlas; (cmds, s)
