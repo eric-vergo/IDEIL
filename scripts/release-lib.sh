@@ -141,20 +141,29 @@ rl_proof_modules() {
     < <(cd "$1" && /usr/bin/find IdeilProofs -name '*.lean' -print0 | LC_ALL=C /usr/bin/sort -z)
 }
 
-# rl_sandboxed PROFILE OUT BUILDS SEALROOT TC PHASEC TRUSTED -- CMD...: runs CMD under
-# /usr/bin/sandbox-exec with PROFILE (scripts/phase-a.sb), writes allowed only in OUT and the
-# build trees BUILDS (a colon-separated list of at most five absolute folders), and denied in
-# SEALROOT, TC, PHASEC and TRUSTED; returns CMD's status.
+# rl_sandboxed PROFILE OUT BUILDS READS SEALROOT TC PHASEC TRUSTED -- CMD...: runs CMD under
+# /usr/bin/sandbox-exec with PROFILE (scripts/phase-a.sb): writes allowed only in OUT and the
+# build trees BUILDS (a colon-separated list of at most five absolute folders) and denied in
+# SEALROOT, TC, PHASEC and TRUSTED; reads of the account's home (from the user database, never
+# from HOME) denied except its Lean toolchains (`.elan`), OUT, BUILDS and READS (a colon-separated
+# list of at most six absolute folders); returns CMD's status.
 rl_sandboxed() {
-  local prof="$1" out="$2" builds="$3" sr="$4" tc="$5" pc="$6" tr="$7" b i=1 args=(); shift 7
+  local prof="$1" out="$2" builds="$3" reads="$4" sr="$5" tc="$6" pc="$7" tr="$8" b i=1 args=() home; shift 8
   [ "$1" = -- ] && shift
+  home="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')"
+  rl_plain_path "$home" || return 1
   IFS=: read -r -a _rl_b <<<"$builds"
   for b in "${_rl_b[@]}" "$out" "$out" "$out" "$out" "$out"; do
     [ $i -le 5 ] || break
     args+=(-D "BUILD$i=$b"); i=$((i + 1))
   done
+  i=1; IFS=: read -r -a _rl_b <<<"$reads"
+  for b in "${_rl_b[@]}" "$out" "$out" "$out" "$out" "$out" "$out"; do
+    [ $i -le 6 ] || break
+    args+=(-D "READ$i=$b"); i=$((i + 1))
+  done
   /usr/bin/sandbox-exec -f "$prof" -D "OUT=$out" "${args[@]}" -D "SEALROOT=$sr" -D "TOOLCHAIN=$tc" \
-    -D "PHASEC=$pc" -D "TRUSTED=$tr" "$@"
+    -D "PHASEC=$pc" -D "TRUSTED=$tr" -D "HOME=$home" -D "ELAN=$home/.elan" "$@"
 }
 
 # rl_left_processes TOKEN TREE...: prints each process of this account that is still running

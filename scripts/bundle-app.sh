@@ -351,8 +351,7 @@ if seen == 0:
     print("no slide theme font file found in verso-slides' history: the check has nothing to compare")
 PY
 }
-root="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$root"
+args=("$@")  # the command line, for the test paths' re-execution (scripts/crashpad-off.sh)
 out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0
 gen=1  # the blueprint site generator
 while [ $# -gt 0 ]; do
@@ -376,6 +375,16 @@ if [ "$flavour" = test ] && { [ "$dmg" = 1 ] || [ "$install" = 1 ]; }; then
   echo "bundle-app: the test build honours test hooks; only the product goes into a disk image or /Applications" >&2; exit 2
 fi
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
+# The test paths (--test-only, --provenance-only) start test programs: there, and only there, the
+# script re-executes itself once under scripts/crashpad-off.sh, with its whole command line, before
+# anything else; the assembly (scripts/release-build.sh --bundle) runs in no process of a repository
+# script but this trusted one, and --test runs its checks in a second process with --test-only.
+if [ "$only" = 1 ]; then
+  set -- ${args[@]+"${args[@]}"}
+  source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+fi
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 # the assembly: scripts/release-build.sh --bundle, before this script sources anything (phase A in
@@ -386,7 +395,6 @@ if [ "$only" = 0 ]; then
   [ "$gen" = 0 ] && rb+=(--no-generator)
   bash scripts/release-build.sh "${rb[@]}" || { echo "bundle-app: the assembly failed (scripts/release-build.sh --bundle)" >&2; exit 1; }
 fi
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 # shellcheck disable=SC1091
 source scripts/env.sh

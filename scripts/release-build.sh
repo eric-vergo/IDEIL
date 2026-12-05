@@ -122,6 +122,14 @@ normal() { "${PY[@]}" "$here/build-manifest.py" normal "$1"; }
 phase_c_scripts=(release-build.sh release-lib.sh identity.sh dmg-build.sh release-tree.sh sealed-build.sh
   product-check.sh proofs-check.sh build-manifest.py release-data.py proved-pages.py tree-export.py dmg-layout.py
   dmg-layout-read.py)
+# The mach services that phase A must not reach (scripts/phase-a.sb denies every service it does
+# not list; the self-test asks the sandbox for each of these and requires a refusal).
+sandbox_denied_services=(com.apple.cfprefsd.agent com.apple.cfprefsd.daemon com.apple.pasteboard.1
+  com.apple.securityd com.apple.secd com.apple.SecurityServer com.apple.sharedfilelistd
+  com.apple.backgroundtaskmanagementagent com.apple.backgroundtaskmanagement.agent com.apple.tccd
+  com.apple.tccd.system com.apple.coreservices.launchservicesd com.apple.coreservices.quarantine-resolver
+  com.apple.distributed_notifications@1v3 com.apple.distributed_notifications@Uv3 com.apple.lsd.mapdb
+  com.apple.window_proxies com.apple.windowserver.active com.apple.audio.coreaudiod)
 # seal_line KIND PATH: the digest SEAL lists for PATH on its KIND lines (file or normal).
 seal_line() { /usr/bin/awk -v k="$1" -v f="$2" '$1 == k && $3 == f { print $2 }' "$sealed/SEAL"; }
 
@@ -132,7 +140,7 @@ pa_run() {
   local name="$1" script="$2" rc t
   t=$(/bin/date +%s)
   echo "-- phase A: $name"
-  (cd "$work" && rl_sandboxed "$here/phase-a.sb" "$A" "$pa_builds" "$sealroot" "$tc" "$C" "$here" -- \
+  (cd "$work" && rl_sandboxed "$here/phase-a.sb" "$A" "$pa_builds" "$pa_reads" "$sealroot" "$tc" "$C" "$here" -- \
     /usr/bin/env -i HOME="$A/home" CFFIXED_USER_HOME="$A/home" TMPDIR="$A/tmp/" \
       PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" \
       ELAN_HOME="$IDEIL_REAL_HOME/.elan" LEAN_NUM_THREADS="$LEAN_NUM_THREADS" GIT_ALLOW_PROTOCOL=file \
@@ -268,17 +276,44 @@ selftest() {
     *) echo "selftest: a program among the data was not found"; bad=1 ;; esac
   # the sandbox: a write outside the output folder and one into the sealed root are denied
   /bin/mkdir -p "$T/a/out" "$T/sealroot" "$T/c" "$T/victim"
-  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
     "echo x >'$T/a/out/ok'; (echo x >'$T/victim/x') 2>/dev/null; (echo x >'$T/sealroot/x') 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
   [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
   [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
   # the sealed root, the toolchain, phase C and the trusted scripts stay denied inside an allowed folder
   /bin/mkdir -p "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr"
-  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \
     "for d in sr tc c tr; do (echo x >'$T/a/'\$d/x) 2>/dev/null; done; true"
   for d in sr tc c tr; do [ ! -e "$T/a/$d/x" ] || { echo "selftest: the sandbox let a step write $d inside its folder"; bad=1; }; done
+  # the sandbox's other denials (each must hold): the mach services of the preferences daemon, the
+  # pasteboard, the keychain, TCC, login items, LaunchServices, the quarantine resolver and the
+  # distributed notifications; a signal to this process and a look at it; a listing of the home; the
+  # programs that would reach those services or start a job; while the services the honest steps
+  # need are allowed
+  printf '%s\n' '#include <bootstrap.h>' '#include <libproc.h>' '#include <signal.h>' '#include <stdio.h>' \
+    '#include <stdlib.h>' '#include <servers/bootstrap.h>' \
+    'int main(int argc, char **argv) { pid_t t = (pid_t)atoi(argv[1]); char p[PROC_PIDPATHINFO_MAXSIZE];' \
+    '  printf("signal %s\n", kill(t, 0) == 0 ? "allowed" : "denied");' \
+    '  printf("process-info %s\n", proc_pidpath(t, p, sizeof p) > 0 ? "allowed" : "denied");' \
+    '  for (int i = 2; i < argc; i++) { mach_port_t m = MACH_PORT_NULL;' \
+    '    printf("%s %s\n", argv[i], bootstrap_look_up(bootstrap_port, argv[i], &m) == KERN_SUCCESS ? "allowed" : "denied"); }' \
+    '  return 0; }' >"$T/probe.c"
+  /usr/bin/cc -o "$T/probe" "$T/probe.c" || { echo "selftest: the sandbox probe does not compile"; bad=1; }
+  out="$(rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- "$T/probe" "$$" \
+    "${sandbox_denied_services[@]}" com.apple.system.opendirectoryd.libinfo 2>&1)"
+  for w in "signal denied" "process-info denied" "com.apple.system.opendirectoryd.libinfo allowed" \
+      "${sandbox_denied_services[@]/%/ denied}"; do
+    case "$out" in *"$w"*) ;; *) echo "selftest: the sandbox probe did not report: $w"; bad=1 ;; esac
+  done
+  home="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')"
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/ls "$home" >/dev/null 2>&1 \
+    && { echo "selftest: the sandbox let a step list the home folder"; bad=1; }
+  for p in /usr/bin/defaults /usr/bin/pbpaste /usr/bin/security /bin/launchctl /usr/bin/osascript /usr/bin/open; do
+    rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- "$p" -h >/dev/null 2>&1
+    [ $? = 71 ] || { echo "selftest: the sandbox let a step start $p"; bad=1; }
+  done
   # a step of phase A (pa_run) runs in that sandbox
-  R="$T"; A="$T/a"; C="$T/c"; work="$T/a"; pa_builds="$T/a"; sealroot="$T/sealroot"; tc="$T/tc"
+  R="$T"; A="$T/a"; C="$T/c"; work="$T/a"; pa_builds="$T/a"; pa_reads="$T/a"; sealroot="$T/sealroot"; tc="$T/tc"
   token=probe; version=0; books_dir=""; gensrc=""; /bin/mkdir -p "$T/logs"
   pa_run probe "(echo x >'$T/victim/y') 2>/dev/null; echo x >\"\$OUT/ok2\"" >/dev/null
   [ -f "$T/a/out/ok2" ] && [ ! -e "$T/victim/y" ] || { echo "selftest: a step of phase A ran outside the sandbox"; bad=1; }
@@ -321,10 +356,26 @@ selftest() {
   case "$out" in *STUB-RAN*) echo "selftest: the proofs stage ran on past a stale generated file"; bad=1 ;; esac
   # the product's self-check runs in the sandbox: it cannot write the bundle or the sealed root
   /bin/mkdir -p "$T/v" "$T/dist/IDEiL.app"
-  rl_sandboxed "$here/phase-a.sb" "$T/v" "$T/v" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
+  rl_sandboxed "$here/phase-a.sb" "$T/v" "$T/v" "$T/v" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
     "(echo x >'$T/dist/IDEiL.app/forged') 2>/dev/null; (echo x >'$T/sealroot/forged') 2>/dev/null; true"
   [ ! -e "$T/dist/IDEiL.app/forged" ] && [ ! -e "$T/sealroot/forged" ] \
     || { echo "selftest: the self-check's sandbox let it write the bundle or the sealed root"; bad=1; }
+  # scripts/bundle-app.sh runs its assembly exactly once, with its arguments, and its test paths
+  # re-execute it (scripts/crashpad-off.sh) with the whole command line (a stand-in assembly records
+  # each call)
+  /bin/mkdir -p "$T/ba/scripts" && /bin/cp "$here/bundle-app.sh" "$here/crashpad-off.sh" "$here/crashpad_off.py" \
+    "$here/home-isolate.sh" "$here/env.sh" "$T/ba/scripts/" && /bin/cp "$root/lean-toolchain" "$T/ba/"
+  printf '%s\n' 'echo "$*" >>calls' 'o="${5:?}"; /bin/mkdir -p "$o/IDEiL.app/Contents/MacOS"' \
+    ': >"$o/IDEiL.app/Contents/MacOS/IDEiL"; /bin/chmod +x "$o/IDEiL.app/Contents/MacOS/IDEiL"' >"$T/ba/scripts/release-build.sh"
+  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" PATH=/usr/bin:/bin \
+    /bin/bash scripts/bundle-app.sh --no-docs --no-books --no-generator --out "$T/ba/dist" >"$T/ba/out.log" 2>&1)
+  [ "$(/bin/cat "$T/ba/calls" 2>/dev/null)" = "--bundle --flavour product --out $T/ba/dist --no-docs --no-books --no-generator" ] \
+    || { echo "selftest: bundle-app.sh did not run its assembly exactly once with its arguments: $(/bin/cat "$T/ba/calls" 2>/dev/null)"; bad=1; }
+  /bin/rm -rf "$T/ba/dist" "$T/ba/calls"
+  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" PATH=/usr/bin:/bin \
+    /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out2.log" 2>&1)
+  [ ! -e "$T/ba/calls" ] && /usr/bin/grep -q 'no .* to test' "$T/ba/out2.log" \
+    || { echo "selftest: bundle-app.sh --test-only lost its arguments when it re-executed"; bad=1; }
   # every untrusted step goes through pa_run (the sandbox): its commands appear nowhere else
   out="$("${PY[@]}" - "$0" <<'PY'
 import re, sys
@@ -476,6 +527,7 @@ token="$(/usr/bin/openssl rand -hex 16)"
 if [ "$mode" = release ]; then
   work="$A/work"; /bin/cp -c -R "$dest" "$work" || fail "the work tree of phase A"
   pa_builds="$A"; books_dir="$A/books"; gensrc="$from/generator/.lake/packages${gensrc_opt:+:$gensrc_opt}"
+  pa_reads="$from${gensrc_opt:+:$gensrc_opt}"  # the packages' checkout and the generator's sources
   pa_run release-check 'bash scripts/release-check.sh --tracked' || fail "the release check"
   if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
   step "4. the pinned package folders, sources only, from the git objects of $from"
@@ -500,6 +552,7 @@ else
   work="$root"; books_dir="$books_src"; gensrc="${IDEIL_GENERATOR_SOURCES:-}"
   pa_builds="$root/.lake:$root/manual/.lake:$root/manual/_out:$root/generator/.lake"
   case "$books_dir/" in "$root/.lake/"*) ;; *) [ "$nobooks" = 1 ] || pa_builds="$pa_builds:$books_dir" ;; esac
+  pa_reads="$root${gensrc:+:$gensrc}"  # the checkout and the generator's sources
 fi
 
 step "phase A: the untrusted steps, each in the sandbox (scripts/phase-a.sb)"
@@ -655,7 +708,7 @@ fi
 
 step "phase C: the product's own check on a copy (ideil --verify-build, sandboxed, scratch home)"
 V="$R/v"; /bin/mkdir -p "$V/home" "$V/tmp" && /bin/cp -c -R "$app" "$V/IDEiL.app" && /bin/cp "$out/ideil" "$V/ideil" || fail "the copy"
-rl_sandboxed "$here/phase-a.sb" "$V" "$V" "$sealroot" "$tc" "$C" "$here" -- /usr/bin/env -i HOME="$V/home" \
+rl_sandboxed "$here/phase-a.sb" "$V" "$V" "$V" "$sealroot" "$tc" "$C" "$here" -- /usr/bin/env -i HOME="$V/home" \
   CFFIXED_USER_HOME="$V/home" TMPDIR="$V/tmp/" PATH=/usr/bin:/bin IDEIL_CONFIG=off "$V/ideil" --verify-build \
   | /usr/bin/sed 's/^/   /'
 [ "${PIPESTATUS[0]}" = 0 ] || fail "ideil --verify-build on the copy"
