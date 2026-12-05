@@ -53,8 +53,15 @@
 #      checked by tests/gui/native_view.sh, which can fill the queue.)
 #  15. text with a line break committed outside a key event, as dictation's "hello new line world" commits it
 #      (`commit hello<CR>world`: the inject file's lines end at LF, so the break is a CR): the line gets
-#      `hello`, and the next line `world` with the editor's indentation (Return's: 2 spaces on line 4). It
-#      catches the filter: a commit that leaves out its break gives `helloworld` on one line.
+#      `hello`, and the next line `world` with the editor's indentation (the typed break takes the editor's
+#      indent rule, as Return without a popup does: 2 spaces on line 4). It catches the filter: a commit that
+#      leaves out its break gives `helloworld` on one line. (The same break with the completion popup open,
+#      which closes it without its suggestion, is checked by the stub unit TypedBreaks.run: with the engine
+#      off, as here, no popup opens.)
+#  16. a correction right after that break, as dictation sends one: `WORLD` committed over the 5 code units
+#      before the caret (the range of `world` in the view's copy): line 5 is `  WORLD`. It needs the break to
+#      be a text message that the editor took (c/ideil_native_doc.m, Ideil.UI.Composition.tookText): counted
+#      as a move of the caret, it stops ranges until a plain commit, and the line gets `  worldWORLD`.
 # A real input source (its candidate window, conversion) cannot be driven here: docs/hand-tests/native-input.md.
 #   bash tests/gui/inline_ime_check.sh
 # Exit status: 0 when every step held, 1 otherwise.
@@ -158,6 +165,9 @@ expect 8000 line ~ exact hqeéa
 expect 8000 line ~ exact hqeé🟢
 expect 8000 line ~ world
 expect cursor = 5:8
+expect 8000 line ~ WORLD
+expect line !~ worldWORLD
+expect cursor = 5:8
 key C-s
 wait 300
 quit
@@ -194,7 +204,8 @@ tap_below() { sed -n 's/^probe imerect	//p' "$tmp/work/gui.log" | tail -1 |
   after_count 'expect ok: cursor = 4:13' 2; sleep 0.3; add 'hold e'
   after_ok 'cursor = 3:14'; sleep 1.2; add 'chosen é'
   after_ok 'cursor = 4:15'; sleep 0.3; add 'keych 0 61'; after_ok 'line ~ exact hqeéa'; sleep 1.2
-  add 'replace 1 🟢'; after_ok 'line ~ exact hqeé🟢'; sleep 0.3; add "$(printf 'commit hello\rworld')" ) &
+  add 'replace 1 🟢'; after_ok 'line ~ exact hqeé🟢'; sleep 0.3; add "$(printf 'commit hello\rworld')"
+  after_ok 'cursor = 5:8'; sleep 1.2; add 'replace 5 WORLD' ) &
 out="$(GUI_DRIVE_NOBUILD="${GUI_DRIVE_NOBUILD:-0}" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_WORK="$tmp/work" \
   GUI_DRIVE_ENV="IDEIL_GUI_INJECT=$inj IDEIL_ENGINE=off" bash scripts/gui-drive.sh "$tmp/steps.txt" tests/fixtures/ok.lean 2>&1)"
 st=$?; wait
@@ -209,14 +220,14 @@ l, v, c = (list(map(int, a.split())) if a and a != "none" else None for a in sys
 ok = l and v and c and all(abs(a - b) <= 1 for a, b in zip(l, v)) and l[1] == c[1] and abs(l[0] + l[2] - c[0]) <= 1 and l[2] > 1
 print("ok" if ok else "bad")' "$lean" "$view" "$cur")"
 # the view answered the input method with the character before the caret: the `e` (step 8), the `b` that
-# is real text after the dropped `e` (11a), the `e` of the usual press-and-hold (11c), the `a` (14); the saved file has
-# the commits
+# is real text after the dropped `e` (11a), the `e` of the usual press-and-hold (11c), the `a` (14), and with
+# the text after the break (16); the saved file has the commits
 knew="$(sed -n "s/^inject ime 5 replaced '\(.*\)'$/\1/p" "$log" | tr -d '\n')"
 saved="$(python3 -I -c '
 import sys
 t = open(sys.argv[1], encoding="utf-8").read().split("\n")[0]
 ls = open(sys.argv[1], encoding="utf-8").read().split("\n")
-broke = ls[3].endswith("🟢hello") and ls[4] == "  world"
+broke = ls[3].endswith("🟢hello") and ls[4] == "  WORLD"
 print("ok" if t.startswith("zé" + "a" * 5000 + "abécédéxy") and broke else
   "bad: " + t[:4] + "..." + t[5000:5016] + " | " + repr(ls[3:5]))' \
   "$tmp/work/ok.lean" 2>&1)"
@@ -256,13 +267,14 @@ grep -a '^inject ime\|^probe ' "$log2" 2>/dev/null | sed 's/^/  /'
 rects="$(sed -n 's/^probe imerect	//p' "$log2" | tr '\n' ',')"
 moved="$(sed -n 's/^probe line	//p' "$log2" | tail -1)"
 if [ "$st2" = 0 ] && [ "$rects" = none,none, ] && [ "$moved" = abcé ]; then moved_ok=ok; else moved_ok=bad; fi
-if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebea ] && [ "$saved" = ok ] && [ "$moved_ok" = ok ]; then
+if [ "$st" = 0 ] && [ "$rect_ok" = ok ] && [ "$knew" = ebeaworld ] && [ "$saved" = ok ] && [ "$moved_ok" = ok ]; then
   echo "inline-ime: PASS (marked text inline, commit, cancel, a taken Escape, unmark, a click, Command-S,"\
     "press-and-hold, a cancelled reconversion, 5000 code points, a key the chord dropped in three orders,"\
     "a held range after a click and after a key, and after a revert with the caret out of the view;"\
-    "🟢 over a typed letter; a committed line break as the editor's Return;"\
+    "🟢 over a typed letter; a committed line break as typed text with the editor's indent, and a correction"\
+    "right after it;"\
     "candidate rectangle $view at the caret $cur)"
 else echo "$out" | tail -5; echo "$out2" | tail -5
-  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebea);"\
+  echo "inline-ime: FAIL (gui-drive exit $st; rectangle Lean '$lean', view '$view', caret '$cur'; view gave '$knew' (want ebeaworld);"\
     "file: $saved; after the revert out of the view: exit $st2, rectangles '$rects' (want none,none,),"\
     "line '$moved' (want abcé))"; exit 1; fi
