@@ -10,8 +10,8 @@ import ProofsPlanted.Cell
 Planted for the proofs check's self-test: in the reference's own module, a set, a swap, writes
 with a function other than `run op` or `runGet op` (an operation of the state called directly, a
 constant function, `run` expanded into a lambda, a local function named `run`), a read that is
-not bound, a read whose state escapes, and the reference passed to a function. The check must
-refuse each.
+not bound, a read whose state escapes, the reference passed to a function, and a declaration
+whose type names the reference. The check must refuse each.
 -/
 
 namespace ProofsPlanted.RefForms
@@ -62,5 +62,8 @@ def give (_r : IO.Ref Cell) : IO Unit := pure ()
 
 /-- The reference passed on. -/
 def passOn : IO Unit := give cell
+
+/-- A function whose type names the reference. -/
+def pinned (r : {x : IO.Ref Cell // x = cell}) : IO.Ref Cell := r.1
 
 end ProofsPlanted.RefForms

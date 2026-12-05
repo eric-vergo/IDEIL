@@ -1156,7 +1156,28 @@ def planted : List (Name × List String) :=
       "RefForms.bumpShadowed: writes ProofsPlanted.RefForms.cell with `ST.Ref.modify`",
       "RefForms.leak: uses ProofsPlanted.RefForms.cell other than",
       "RefForms.leakBound: uses ProofsPlanted.RefForms.cell other than",
-      "RefForms.passOn: uses ProofsPlanted.RefForms.cell other than"]),
+      "RefForms.passOn: uses ProofsPlanted.RefForms.cell other than",
+      "RefForms.pinned: names ProofsPlanted.RefForms.cell in its type"]),
+   (`ProofsPlanted.RefSaved,
+     ["a second constant named ProofsPlanted.RefSaved.cell (in ProofsPlanted.RefNamesake)",
+      "RefSaved.save: reads ProofsPlanted.RefSaved.cell into a state that is used other than",
+      "RefSaved.restore: uses ProofsPlanted.RefSaved.cell other than",
+      "RefSaved.saved: its type"]),
+   (`ProofsPlanted.RefDeclared,
+     ["ProofsPlanted.RefDeclared.cell: the reference is not private",
+      "ProofsPlanted.RefDeclared.cell: its type `ST.Ref IO.RealWorld ProofsPlanted.Cell.Cell` is \
+        not exactly"]),
+   (`ProofsPlanted.RefLeak,
+     ["RefLeak.peek: reads ProofsPlanted.RefLeak.cell through instances",
+      "RefLeak.stolen: casts", "RefLeak.stolen: its type"]),
+   (`ProofsPlanted.Holders,
+     ["Holders.later: its type", "Holders.several: its type", "Holders.saved: its type",
+      "Holders.Box.mk: its type", "Holders.Box: a type that holds", "Holders.boxed: its type",
+      "Holders.Same: a type that holds", "Holders.viaAlias: its type"]),
+   (`ProofsPlanted.CompiledRewrite,
+     ["a csimp rewrite of instAddNat", "CompiledRewrite.add_wraps: of the form `@f = @g`",
+      "CompiledRewrite.mul_wraps: of the form `@f = @g`", "a csimp rewrite of Bool.true",
+      "CompiledRewrite.answer: exported as planted_compiled_answer"]),
    (`ProofsPlanted.RefInit,
      ["ProofsPlanted.RefInit.cell: its initializer is not exactly `IO.mkRef`"]),
    (`ProofsPlanted.RefInitStart,
@@ -1165,7 +1186,10 @@ def planted : List (Name × List String) :=
      ["RefElsewhere.bumpThere: names ProofsPlanted.CellRef.cell outside its module",
       "RefElsewhere.bumped: names ProofsPlanted.Cell.Cell.bump, which can make or hold",
       "RefElsewhere.made: names ProofsPlanted.Cell.Cell.mk, which can make or hold",
-      "names the starting value ProofsPlanted.Cell.instEmptyCollectionCell, which only"]),
+      "names the starting value ProofsPlanted.Cell.instEmptyCollectionCell, which only",
+      "RefElsewhere.cellNonempty: names the starting value",
+      "RefElsewhere.emptyNamed: names the starting value",
+      "RefElsewhere.seedImpl: casts", "RefElsewhere.seed: its type"]),
    (`ProofsPlanted.RefMeta,
      ["RefMeta.viaMacro: uses ProofsPlanted.RefMeta.cell other than",
       "RefMeta.evil: uses ProofsPlanted.RefMeta.cell other than",
@@ -1185,6 +1209,7 @@ def planted : List (Name × List String) :=
       "OwnerForms.Cell.seven: returns a ProofsPlanted.OwnerForms.Cell and is not listed",
       "OwnerForms.Cell.zero: listed as returning a ProofsPlanted.OwnerForms.Cell, but no such",
       "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by",
+      "ProofsPlanted.OwnerForms.runGet: its type is not exactly",
       "ProofsPlanted.OwnerForms.run_view: its statement is not exactly",
       "ProofsPlanted.OwnerForms.runGet_view: no such theorem"])]
 
@@ -1210,8 +1235,9 @@ def cellGuard (m : Name) : Guarded :=
 def plantedGuarded (m : Name) : Array Guarded :=
   match m with
   | `ProofsPlanted.CellRef | `ProofsPlanted.RefForms | `ProofsPlanted.RefInit
-  | `ProofsPlanted.RefInitStart | `ProofsPlanted.RefMeta => #[cellGuard (m.componentsRev.head!)]
-  | `ProofsPlanted.RefElsewhere => #[cellGuard `CellRef]
+  | `ProofsPlanted.RefInitStart | `ProofsPlanted.RefMeta | `ProofsPlanted.RefSaved
+  | `ProofsPlanted.RefDeclared | `ProofsPlanted.RefLeak => #[cellGuard (m.componentsRev.head!)]
+  | `ProofsPlanted.RefElsewhere | `ProofsPlanted.Holders => #[cellGuard `CellRef]
   | `ProofsPlanted.RecState =>
     #[plantGuard m `Hist (m ++ `hist) #[`Hist.view]
       #[`Hist.bump, `instEmptyCollectionHist, `instInhabitedHist, `run, `runGet]]

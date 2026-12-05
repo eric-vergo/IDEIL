@@ -8,8 +8,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 Planted for the proofs check's self-test: the state's constructor is public; a function that
 returns a state is not on the check's list, and the list names one that does not exist; the
-interpreter `run` is compiled from other code (`implemented_by`); `run`'s theorem is about one
-operation only, and `runGet` has no theorem. The check must refuse each.
+interpreter `run` is compiled from other code (`implemented_by`); `runGet`'s type is not exactly
+its form; `run`'s theorem is about one operation only, and `runGet` has no theorem. The check must refuse each.
 -/
 
 namespace ProofsPlanted.OwnerForms
@@ -53,8 +53,8 @@ def runImpl : Op → Cell → Cell
 def run : Op → Cell → Cell
   | .bump, c => c.bump
 
-/-- The value of `op` and `c`. -/
-def runGet {α : Type} : OpGet α → Cell → α × Cell
+/-- The value of `op` and `c`, of a type that is `α × Cell` only after unfolding `id`. -/
+def runGet {α : Type} : OpGet α → Cell → α × id Cell
   | .gen, c => (c.view.gen, c)
 
 /-- For every `c`, `(run .bump c).view = c.view ∨ c.view.gen < (run .bump c).view.gen`. -/
