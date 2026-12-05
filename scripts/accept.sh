@@ -222,7 +222,7 @@ jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_co
 [ "$serial" = 1 ] && jobs=1
 export IDEIL_TEST_JOBS="$jobs"
 stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln -sfn "$stamp" "$root/.lake/accept/latest"
-# the scratch homes of earlier runs whose owner is gone (never a live run's, never one without an owner record)
+# the scratch homes of earlier runs whose holder is gone (never a live run's, never one without an holder record)
 python3 -I scripts/home_isolate.py sweep >"$L/home-sweep.log" 2>&1
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
 START=$(now)
@@ -345,7 +345,7 @@ add_rows() {
 # after the lock-free checks so their load is not in the figures; it takes the machine-wide timing lock itself
 if [ "$built" = 1 ] && want parity && ! reused parity; then
   ta=$(now)
-  if PARITY_OWNER=accept bash scripts/parity.sh --gate --only feel,launch,big --out "$L/parity" >"$L/parity.log" 2>&1; then pr=PASS; else pr=FAIL; fi
+  if PARITY_HOLDER=accept bash scripts/parity.sh --gate --only feel,launch,big --out "$L/parity" >"$L/parity.log" 2>&1; then pr=PASS; else pr=FAIL; fi
   row parity "$pr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary parity "$L/parity.log")" "$L/parity.log" "$ta" "$(now)"
   [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
 fi

@@ -12,11 +12,11 @@
 # toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
 # IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
 # home-guard.sh). Nested scripts (IDEIL_REAL_HOME already set) keep the scratch home they got.
-# The home it makes records its owner, `<pid> <start time>` of the sourcing shell, in `.ideil-home-owner`, and is
+# The home it makes records its holder, `<pid> <start time>` of the sourcing shell, in `.ideil-home-holder`, and is
 # removed when that shell exits (an EXIT trap, set when the shell has none yet; a script that sets its own EXIT
 # trap replaces it, and its home is then left to the sweep below). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`
-# (qa.sh and accept.sh run it first) removes only homes whose owner is gone (the pid not running, or running with
-# another start time), never one without an owner record.
+# (qa.sh and accept.sh run it first) removes only homes whose holder is gone (the pid not running, or running with
+# another start time), never one without an holder record.
 # It works sourced from bash or zsh; a shell where it cannot find its own folder gets an error and status 1
 # before anything is changed.
 # `open -n` does not pass the shell's environment to the app it starts: IDEIL_OPEN_ISOLATE holds
@@ -51,8 +51,8 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
     export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright"
   fi
   _hi_h="$(mktemp -d /tmp/ideil-home.XXXXXX)"
-  # the owner: this shell's pid and its start time (a pid reused later has another start time)
-  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" 2>/dev/null | sed 's/^ *//; s/ *$//')" >"$_hi_h/.ideil-home-owner"
+  # the holder: this shell's pid and its start time (a pid reused later has another start time)
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" 2>/dev/null | sed 's/^ *//; s/ *$//')" >"$_hi_h/.ideil-home-holder"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
   # removed when this shell exits (unless the shell already has an EXIT trap, which is left as it is)
   # shellcheck disable=SC2064

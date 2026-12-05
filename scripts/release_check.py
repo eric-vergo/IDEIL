@@ -135,6 +135,8 @@ TAG_LOWER = re.compile(
     r"|(?<=`)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=`)"   # in backquotes
     r")" % "|".join(("sh", "py", "txt", "list", "lean", "md", "json", "png", "log", "tsv", "html",
                      "mjs", "js", "c", "m", "toml", "svg", "pdf", "out", "expected")))
+# A lower-case word of two letter-and-digit groups (maybe letters after): a tag with its sub-tag, in prose too.
+TAG_DOUBLE = re.compile(r"(?<![A-Za-z0-9$#@&+\\.%/_-])[a-z]{1,3}\d{1,2}[a-z]{1,2}\d{1,2}[a-z]{0,8}(?![A-Za-z0-9+]|\.\d)")
 TAG_PART = re.compile(r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?")
 # Common technical words of that shape: function keys, encodings, digests, architectures,
 # control-code and character-set names, heading levels, colour spaces, integer types, release
@@ -148,7 +150,7 @@ TAG_WORDS = ({f"h{i}" for i in range(1, 7)}
                 "c1", "g0", "g1", "x11", "p3", "py3", "mp4", "b64", "int8", "int16", "int32", "int64",
                 "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "s3", "es6",
                 "rc1", "rc2", "rc3", "md4c", "gif89a", "gif87a", "rot13", "app1", "sof0", "ss3", "ps1",
-                "d3", "gpl3", "cc0", "x0", "x1", "y0", "y1", "z0", "z9", "p50", "p90", "p95", "p99"})
+                "d3", "gpl3", "cc0", "re2", "fnv1a64", "x0", "x1", "y0", "y1", "z0", "z9", "p50", "p90", "p95", "p99"})
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
 # The domains reserved for examples (RFC 2606) and the placeholder addresses of tests.
 EMAIL_OK = re.compile(r"(?:^|\.)(?:example\.(?:org|com|net)|invalid|test|example)$")
@@ -185,17 +187,50 @@ def text_of(path):
     return None if b"\0" in data[:8192] else data.decode("utf-8", "replace")
 
 
+# A fence line of a code block in Verso text (three or more backquotes, maybe a language and options), and an
+# inline code span (maybe after a role such as {name}): code, not prose.
+VERSO_FENCE = re.compile(r"^\s*```")
+VERSO_CODE = re.compile(r"`[^`\n]*`")
+
+
 def lean_prose(text):
     """The lines of a Lean file with its code blanked out: what is left is the text of its
     comments, docstrings and string literals (block comments nest; escapes in strings are
-    followed). Identifiers in code are names a proof picks, not tags."""
+    followed), and the Verso text after a `#doc` line (a manual's prose) without its fenced
+    code blocks and inline code spans. Identifiers in code are names a proof picks, not tags."""
     out, cur, depth, string, i = [], [], 0, False, 0
+    verso, fenced = False, False
     n = len(text)
+    if text.startswith("#doc"):  # a document from its first line: its Verso text from the next one
+        j = text.find("\n")
+        if j < 0:
+            return [""]
+        out.append(""); i = j + 1; verso = True
     while i < n:
         c = text[i]
+        if verso:
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            line = text[i:j]
+            if VERSO_FENCE.match(line):
+                fenced = not fenced
+                out.append("")
+            else:
+                out.append("" if fenced else VERSO_CODE.sub(lambda m: " " * len(m.group(0)), line))
+            i = j + 1
+            if j == n:
+                return out
+            continue
         if c == "\n":
             out.append("".join(cur)); cur = []
             i += 1
+            if not string and not depth and text.startswith("#doc", i):
+                # the Verso text of a document: its prose is read from the next line on
+                j = text.find("\n", i)
+                j = n if j < 0 else j
+                out.append(""); i = j + 1; verso = True
+                if j == n:
+                    return out
             continue
         if string:
             if c == "\\" and i + 1 < n and text[i + 1] != "\n":
@@ -237,6 +272,9 @@ def tag_hits(line, path=False):
         return [p for p in re.split(r"[/_.@-]", line) if TAG_PART.fullmatch(p) and p.upper() not in FKEYS
                 and p.lower() not in TAG_WORDS]
     found = [m.group(0) for m in TAG_UPPER.finditer(line)]
+    # (a hexadecimal word, a colour or a commit, and a `uXXXX` escape are not tags)
+    found += [m.group(0) for m in TAG_DOUBLE.finditer(line)
+              if not re.fullmatch(r"[0-9a-f]+|u[0-9a-f]{4}", m.group(0))]
     found += [m.group(0) for m in TAG_LOWER.finditer(line)
               if not (FKEY_LOWER.fullmatch(m.group(0)) and not line[:m.start()].endswith(("ideil-", "ideil_")))]
     return [t for t in found if t not in FKEYS and t.lower() not in TAG_WORDS]
@@ -409,7 +447,16 @@ def selftest():
                  ("workflow", "docs/q.md", rot("Qrpvfvba") + " 68 says so\n"),
                  ("diary", "docs/q.md", "the " + rot("CYNA") + "-3 checklist\n"),
                  ("tag", "Ideil/Q.lean", "def q := '\"'\ndef r := \"the " + "T" "1b flow\"\n"),
-                 ("tag", "LeanTests/Q.lean", "def p := \"/tmp/ideil-" + "f" "3-import.lean\"\n")]
+                 ("tag", "LeanTests/Q.lean", "def p := \"/tmp/ideil-" + "f" "3-import.lean\"\n"),
+                 # the manual's Verso text, a docstring in each source folder, a tag with its sub-tag
+                 ("tag", "manual/Manual/Q.lean", "import X\n#doc (Manual) \"Q\" =>\nThe " + "W" "12 flow.\n"),
+                 ("tag", "manual/Manual/Q.lean", "#doc (Manual) \"Q\" =>\n\n```lean\ndef a := 1\n```\nsee " + "R" "5a\n"),
+                 ("tag", "manual/Manual/Q.lean", "#doc (Manual) \"Q\" =>\nthe " + "w" "1b2rev file\n"),
+                 ("tag", "Ideil/Q.lean", "/-- The " + "W" "1b2 rule. -/\ndef q := 1\n"),
+                 ("tag", "IdeilGui/Q.lean", "/-- The " + "W" "12 rule. -/\ndef q := 1\n"),
+                 ("tag", "proofs/IdeilProofs/Q.lean", "/-- As " + "R" "5a says. -/\ntheorem q : True := trivial\n"),
+                 ("tag", "LeanTests/Q.lean", "/-- The " + "w" "1b2rev check. -/\ndef q := 1\n"),
+                 ("tag", "docs/q.md", "the " + "w" "1b2 review\n")]
         for rule, rel, text in cases:
             root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
             clean(root)
@@ -424,6 +471,9 @@ def selftest():
         put(root, "docs/f.md", "F12 and UTF8, SHA1, x86, an M2 Ultra, v4.35.0, `x0`, a@example.org,"
                                " manual/_out/html-multi, the h1 heading\n")
         put(root, "Ideil/F.lean", "def f (h1 : B" "0 = B" "0) := h1\n")
+        # in Verso text: code in a fenced block and in an inline span, a colour, an escape
+        put(root, "manual/Manual/F.lean", "#doc (Manual) \"F\" =>\n\n```lean\ndef " + "w" "1b2 := 1\n```\n"
+                                          "The level {name}`" + "S" "1` and `" + "T" "1b` are code; ff7b72, u00e9.\n")
         if check(root):
             print("selftest: legitimate shapes fail:", check(root)); ok = False
         root = os.path.join(d, "allowed")

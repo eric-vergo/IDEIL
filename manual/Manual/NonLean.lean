@@ -1075,7 +1075,7 @@ file := "Build-bundle-and-gate-scripts"
   their own process before they start anything.
 
   License: Apache-2.0. The file defines `isolate`, `toolchain_name`, `toolchain_dir`,
-  `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`, `owner_alive`, `sweep`,
+  `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`, `holder_alive`, `sweep`,
   `selftest`, `main`.
 
 : `scripts/identity.sh` (code)

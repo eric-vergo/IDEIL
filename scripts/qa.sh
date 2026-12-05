@@ -110,7 +110,7 @@ export IDEIL_QA_QUICK=$QUICK
 
 LOG_DIR="${IDEIL_QA_LOG_DIR:-$HERE/.lake/qa}"
 mkdir -p "$LOG_DIR"
-# the scratch homes of earlier runs whose owner is gone (never a live run's, never one without an owner record)
+# the scratch homes of earlier runs whose holder is gone (never a live run's, never one without an holder record)
 python3 -I scripts/home_isolate.py sweep >"$LOG_DIR/home-sweep.log" 2>&1
 # the crashdump stage at the end fails if this run added crash dumps (Crashpad folders)
 bash scripts/crashdump-check.sh snapshot "$LOG_DIR/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$HERE"
@@ -224,7 +224,7 @@ if [ $FAILED -eq 0 ]; then
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest
-  # a planted write fails; the sweep removes only homes whose owner is gone, and a run's own home goes with it
+  # a planted write fails; the sweep removes only homes whose holder is gone, and a run's own home goes with it
   tstage home-guard-selftest 60 bash -c 'python3 -I scripts/home_guard.py selftest && python3 -I scripts/home_isolate.py selftest'
   # a retry names the failed checks; only a timing-bound check passes on its retry (RETRIED), any other is FLAKY
   tstage qa-retry-selftest 120 bash -c 'bash tests/build/qa_first_failures.sh && python3 -I scripts/retry_rule.py selftest'

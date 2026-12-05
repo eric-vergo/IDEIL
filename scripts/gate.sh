@@ -151,13 +151,13 @@ proofs_touched() {
   return 1
 }
 
-# claim_logs <dir>: make <dir> this run's log folder, its owner file (`.gate-owner`: this shell's pid and its start
-# time) inside. A folder whose owner still runs is refused (status 1, nothing changed); any other is moved aside to
+# claim_logs <dir>: make <dir> this run's log folder, its holder file (`.gate-holder`: this shell's pid and its start
+# time) inside. A folder whose holder still runs is refused (status 1, nothing changed); any other is moved aside to
 # `<dir>.old-<date-time>` (never deleted), then made afresh.
 claim_logs() {
   local d="$1" old
-  if [ -f "$d/.gate-owner" ] && python3 -I scripts/home_isolate.py alive "$d/.gate-owner"; then
-    echo "gate: $d belongs to a gate that still runs (pid $(cut -d' ' -f1 "$d/.gate-owner")); choose another --id" >&2
+  if [ -f "$d/.gate-holder" ] && python3 -I scripts/home_isolate.py alive "$d/.gate-holder"; then
+    echo "gate: $d belongs to a gate that still runs (pid $(cut -d' ' -f1 "$d/.gate-holder")); choose another --id" >&2
     return 1
   fi
   if [ -e "$d" ]; then
@@ -166,17 +166,17 @@ claim_logs() {
     echo "gate: the logs of an earlier run of this id are in $old"
   fi
   mkdir -p "$d" || return 1
-  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$d/.gate-owner"
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$d/.gate-holder"
 }
 
 if [ "$selftest" = 1 ]; then
   logs="$(mktemp -d /tmp/gate-selftest.XXXXXX)"; id=selftest; bad=0
   # a log folder of a live run is refused and kept; one of a finished run is moved aside, not deleted
   cl="$logs/claim"; mkdir -p "$cl"; echo keep >"$cl/x.log"
-  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$cl/.gate-owner"
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$cl/.gate-holder"
   ( claim_logs "$cl" ) 2>/dev/null && { echo "selftest: a live run's log folder was taken"; bad=1; }
   [ -f "$cl/x.log" ] || { echo "selftest: a live run's logs were changed"; bad=1; }
-  printf '1 Thu Jan  1 00:00:00 1970\n' >"$cl/.gate-owner"
+  printf '1 Thu Jan  1 00:00:00 1970\n' >"$cl/.gate-holder"
   ( claim_logs "$cl" ) >/dev/null 2>&1 || { echo "selftest: a finished run's log folder was refused"; bad=1; }
   ls "$cl".old-*/x.log >/dev/null 2>&1 || { echo "selftest: a finished run's logs were not kept aside"; bad=1; }
   [ -d "$cl" ] && [ ! -e "$cl/x.log" ] || { echo "selftest: the log folder was not made afresh"; bad=1; }

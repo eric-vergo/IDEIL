@@ -14,15 +14,15 @@ downloads off unless the caller names a folder (`IDEIL_LIBRARY`), keeps the stat
 test build unless the caller says (`IDEIL_STATUS_BAR=on`), names the suites' workspace trust (`trust()`, docs/design/testing.md) and pins the toolchain the
 suite runs under (`pin_toolchain()`, the twin of scripts/env.sh, docs/design/testing.md):
 the one this checkout's lean-toolchain names, its bin first on PATH, never elan's default.
-The home records its owner (`<pid> <start time>` in `.ideil-home-owner`, as home-isolate.sh writes it) and is
+The home records its holder (`<pid> <start time>` in `.ideil-home-holder`, as home-isolate.sh writes it) and is
 removed when that process exits.
 
-    python3 -I scripts/home_isolate.py alive FILE        exit 0 when FILE's owner still runs
+    python3 -I scripts/home_isolate.py alive FILE        exit 0 when FILE's holder still runs
     python3 -I scripts/home_isolate.py sweep [--root DIR] [--dry-run]
     python3 -I scripts/home_isolate.py selftest
 
-`sweep` removes the scratch homes (`ideil-home.*`, this user's) under DIR (default /tmp) whose owner is gone:
-its pid is not running, or runs with another start time (the pid was reused). A home with no owner record (made
+`sweep` removes the scratch homes (`ideil-home.*`, this user's) under DIR (default /tmp) whose holder is gone:
+its pid is not running, or runs with another start time (the pid was reused). A home with no holder record (made
 by an older checkout's run, which may still be going) is never removed; each is named. `selftest` runs the sweep
 on a private root (never on the shared temporary folder), the removal at exit from bash and zsh, and the refusal
 in a shell where home-isolate.sh cannot find its folder.
@@ -39,7 +39,7 @@ import subprocess
 import sys
 import tempfile
 
-OWNER = ".ideil-home-owner"
+HOLDER = ".ideil-home-holder"
 
 
 def isolate():
@@ -66,7 +66,7 @@ def isolate():
         env["PLAYWRIGHT_BROWSERS_PATH"] = pw
     scratch = tempfile.mkdtemp(prefix="ideil-home.", dir="/tmp")
     pid = os.getpid()
-    with open(os.path.join(scratch, OWNER), "w", encoding="utf-8") as f:
+    with open(os.path.join(scratch, HOLDER), "w", encoding="utf-8") as f:
         f.write("%d %s\n" % (pid, start_time(pid)))
     atexit.register(remove_own, scratch, pid)
     env["HOME"] = scratch
@@ -170,8 +170,8 @@ def remove_own(home, pid):
         shutil.rmtree(home, ignore_errors=True)
 
 
-def owner_alive(path):
-    """True when the owner record at `path` names a pid that runs with the recorded start time; False when the
+def holder_alive(path):
+    """True when the holder record at `path` names a pid that runs with the recorded start time; False when the
     pid is gone or reused; None when there is no readable record."""
     try:
         with open(path, encoding="utf-8") as f:
@@ -184,7 +184,7 @@ def owner_alive(path):
 
 
 def sweep(root="/tmp", dry_run=False, out=sys.stdout):
-    """Remove this user's `ideil-home.*` folders under `root` whose owner is gone; keep the others (a live owner,
+    """Remove this user's `ideil-home.*` folders under `root` whose holder is gone; keep the others (a live holder,
     or no record). Returns (removed, kept_unknown)."""
     removed, unknown = [], []
     uid = os.getuid()
@@ -201,13 +201,13 @@ def sweep(root="/tmp", dry_run=False, out=sys.stdout):
                 continue
         except OSError:
             continue
-        alive = owner_alive(os.path.join(d, OWNER))
+        alive = holder_alive(os.path.join(d, HOLDER))
         if alive is None:
             unknown.append(d)
-            out.write("home-isolate sweep: kept %s (no owner record)\n" % d)
+            out.write("home-isolate sweep: kept %s (no holder record)\n" % d)
         elif not alive:
             removed.append(d)
-            out.write("home-isolate sweep: %s %s (its owner is gone)\n" % ("would remove" if dry_run else "removed", d))
+            out.write("home-isolate sweep: %s %s (its holder is gone)\n" % ("would remove" if dry_run else "removed", d))
             if not dry_run:
                 shutil.rmtree(d, ignore_errors=True)
     return removed, unknown
@@ -219,11 +219,11 @@ def selftest():
     root = tempfile.mkdtemp(prefix="ideil-sweep-selftest.")
     try:
         def home(name, record):
-            """A planted home `name` under the private root, with the owner `record` (None: no record)."""
+            """A planted home `name` under the private root, with the holder `record` (None: no record)."""
             d = os.path.join(root, name)
             os.mkdir(d)
             if record is not None:
-                with open(os.path.join(d, OWNER), "w", encoding="utf-8") as f:
+                with open(os.path.join(d, HOLDER), "w", encoding="utf-8") as f:
                     f.write(record)
             return d
         me = os.getpid()
@@ -248,7 +248,7 @@ def selftest():
                 continue
             env = {k: v for k, v in os.environ.items() if k not in ("IDEIL_REAL_HOME", "CFFIXED_USER_HOME", "IDEIL_TRUST")}
             env["HOME"] = os.environ.get("IDEIL_REAL_HOME") or os.environ.get("HOME", "")
-            p = subprocess.run(sh + ["-c", 'source "$1" && cat "$HOME/%s" && printf "%%s\\n" "$HOME"' % OWNER,
+            p = subprocess.run(sh + ["-c", 'source "$1" && cat "$HOME/%s" && printf "%%s\\n" "$HOME"' % HOLDER,
                                      "x", script], capture_output=True, text=True, env=env, check=False)
             lines = p.stdout.strip().splitlines()
             made = lines[-1] if lines else ""
@@ -258,7 +258,7 @@ def selftest():
                 bad.append("%s: the home %s is left after the shell exited" % (sh[0], made))
                 shutil.rmtree(made, ignore_errors=True)
             elif len(lines) < 2 or not lines[0].split(" ", 1)[0].isdigit():
-                bad.append("%s: no owner record: %r" % (sh[0], p.stdout))
+                bad.append("%s: no holder record: %r" % (sh[0], p.stdout))
         # a copy of the script whose folder lacks env.sh: refused before HOME changes
         lone = os.path.join(root, "lone")
         os.mkdir(lone)
@@ -279,7 +279,7 @@ def selftest():
 def main(argv):
     """The commands `alive`, `sweep` and `selftest`; returns the exit status."""
     if argv[:1] == ["alive"] and len(argv) == 2:
-        return 0 if owner_alive(argv[1]) else 1
+        return 0 if holder_alive(argv[1]) else 1
     if argv[:1] == ["sweep"]:
         root, dry, rest = "/tmp", False, argv[1:]
         while rest:
