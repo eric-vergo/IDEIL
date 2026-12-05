@@ -34,7 +34,9 @@ Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of 
    reads (`State.inputsWanted`);
 6. a native library that this process loaded keeps the stamp it had before the load
    (`noteLoaded`): a later record of the same file does not replace it, so a library rebuilt after
-   the load stays a change.
+   the load stays a change;
+7. the interval of a part under load: one slow round among fast ones does not stretch it, a part
+   whose last four rounds were slow is stretched, and never past the ceiling of 30 s.
 -/
 
 namespace LeanTests.EngineInputs
@@ -60,6 +62,38 @@ def checkParts (check : Check) : IO Unit := do
      -- whole components only
      !inPackagesOf doc "/w/.lake/packagesx/x/X.olean" &&
      !inPackagesOf doc "/w/x.lake/packages/x/X.olean") ""
+  -- a document of a package opened through `A/.lake/packages/dep`, a link to `A/deplocal`
+  withTempDir fun tmp0 => do
+    let tmp ← IO.FS.realPath tmp0
+    IO.FS.createDirAll (tmp / "A" / "deplocal" / "Dep")
+    IO.FS.createDirAll (tmp / "A" / ".lake" / "packages")
+    IO.FS.writeFile (tmp / "A" / "deplocal" / "Dep" / "Basic.lean") ""
+    IO.FS.createDirAll (tmp / "A" / "Src")
+    IO.FS.writeFile (tmp / "A" / "Src" / "Main.lean") ""
+    let ln ← IO.Process.output
+      { cmd := "/bin/ln", args := #["-s", (tmp / "A" / "deplocal").toString,
+                                    (tmp / "A" / ".lake" / "packages" / "dep").toString] }
+    let viaLink := tmp / "A" / ".lake" / "packages" / "dep"
+    let inPkgs ← packagesTest (viaLink / "Dep" / "Basic.lean")
+    let lemmas := "/.lake/build/lib/lean/Dep/Lemmas.olean"
+    check "engine inputs: a document opened inside the packages folder through a link: its own \
+        package's build products are of the part own in either spelling; a sibling package \
+        under the same packages folder too; a package of its own packages folder is not"
+      (ln.exitCode == 0 &&
+       !inPkgs (viaLink.toString ++ lemmas) &&
+       !inPkgs ((tmp / "A" / "deplocal").toString ++ lemmas) &&
+       !inPkgs (tmp / "A" / ".lake" / "packages" / "other" / "O.olean") &&
+       inPkgs (viaLink / ".lake" / "packages" / "b" / "B.olean"))
+      s!"{ln.stderr}"
+    -- a document of the workspace opened through a link of its folder still finds its packages
+    let ln2 ← IO.Process.output
+      { cmd := "/bin/ln", args := #["-s", (tmp / "A").toString, (tmp / "Alink").toString] }
+    let viaFolder ← packagesTest (tmp / "Alink" / "Src" / "Main.lean")
+    check "engine inputs: a document opened through a link of its workspace's folder: the build \
+        products under that workspace's packages folder are of the part packages"
+      (ln2.exitCode == 0 && viaFolder (tmp / "A" / ".lake" / "packages" / "m" / "M.olean") &&
+       !viaFolder (tmp / "A" / ".lake" / "build" / "lib" / "lean" / "Src" / "X.olean"))
+      s!"{ln2.stderr}"
   withTempDir fun tmp => do
     let own := tmp / "own.olean"
     let pkg := tmp / "pkg.olean"
@@ -194,6 +228,59 @@ def checkSchedule (check : Check) : IO Unit := do
   check "engine inputs: a save asks for every input"
     (saves && st3.inputsWanted == st.inputsWanted + 1) s!"{saves} {st3.inputsWanted}"
 
+open Ideil.UI.EngineBridge in
+/-- Item 7 of the module docstring: the interval of the part `own` under rounds of injected
+durations. The part `packages` is never due here, so every round asked is one of the part `own`. -/
+def checkOwnStretch (check : Check) : IO Unit := do
+  let br ← new {} "/w/a.lean"
+  let asked ← IO.mkRef (#[] : Array Ideil.Engine.InputsScope)
+  let delay ← IO.mkRef (fun (_ : Ideil.Engine.InputsScope) => (0 : Nat))
+  let eng := scopeEngine asked delay
+  let settle : IO Unit := do
+    for _ in [0:1000] do
+      if !(← br.sh.inputsBusy.get) then break
+      IO.sleep 2
+  -- one call at `now`: whether the part `own` was asked, and the new state
+  let ask (loc : Local) (now : Nat) : IO (Bool × Local) := do
+    asked.set #[]
+    let l ← askInputs br loc now (some eng)
+    settle
+    return ((← asked.get) == #[.own], l)
+  let (_, l0) ← ask (← br.loc.get) 1000
+  let mut l := { l0 with inputsEpoch? := some (← br.sh.opEpoch.get), lastOwnMs := 10000,
+                         lastPkgMs := 1000000000, lastSettingsMs := 10000 }
+  -- four fast rounds, every 2 s
+  let mut fast := true
+  for i in [1:5] do
+    let (a, l') ← ask l (10000 + 2000 * i)
+    fast := fast && a
+    l := l'
+  -- one slow round (50 ms, as when the machine is busy for a moment), then a fast one 2 s later
+  delay.set fun s => if s == .own then 50 else 0
+  let (slowAsked, l1) ← ask l 20000
+  delay.set fun _ => 0
+  let (nextAsked, l2) ← ask l1 22000
+  check "engine inputs: one slow round of the part own among fast ones does not stretch its \
+      interval: the next round comes 2 s later"
+    (fast && slowAsked && nextAsked) s!"{fast} {slowAsked} {nextAsked}"
+  -- a part that stays slow: 310 ms a round (100 times that is 31 s, over the ceiling)
+  delay.set fun s => if s == .own then 310 else 0
+  let mut l3 := l2
+  let mut slowRounds := true
+  for i in [1:5] do
+    let (a, l') ← ask l3 (22000 + 2000 * i)
+    slowRounds := slowRounds && a
+    l3 := l'
+  -- the window now holds four slow rounds: the interval is the ceiling, 30 s after 30000
+  let (early, l4) ← ask l3 32000
+  let (beforeCeiling, l5) ← ask l4 59999
+  let (atCeiling, l6) ← ask l5 60000
+  let (again, _) ← ask l6 90000
+  check "engine inputs: a part own that stays slow is asked every 2 s until four rounds were slow, \
+      then its interval stretches, and to the ceiling of 30 s, never further"
+    (slowRounds && !early && !beforeCeiling && atCeiling && again)
+    s!"{slowRounds} {early} {beforeCeiling} {atCeiling} {again}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let lib := "/opt/lean/lib/lean"
@@ -227,6 +314,7 @@ def run (check : Check) : IO Unit := do
     s!"{iv 2000 100 150}"
   checkParts check
   checkSchedule check
+  checkOwnStretch check
   withTempDir fun tmp => do
     let p := tmp / "libprobe.dylib"
     IO.FS.writeFile p "first"

@@ -18,6 +18,8 @@ packages:
   the changed import's error shows long before the packages' interval.
 * **The packages' own interval**: with a floor of 12 s, a rebuilt package module takes the tick
   away within that interval and a round, with no event at all.
+* **A file of a package opened inside `.lake/packages`** (here through a link to a folder of the
+  workspace): the package's own modules are on the 2 s interval, not the packages' one.
 * **A changed `lake-manifest.json`** (as `lake update` writes it) is seen by the 2 s comparison of
   the project's settings: the tab leaves the double tick within a round of it, whatever the
   packages' interval.
@@ -182,6 +184,42 @@ class ImportWatchTest(unittest.TestCase):
                          % total)
         load_bound(self, total < 16.0,
                    "the tick went %.2f s after the build began, over 12 s and a round" % total)
+
+    def test_document_inside_a_linked_package_folder_watches_its_package_every_two_seconds(self):
+        """A file of a package opened through `.lake/packages/dep`, a link to the workspace's
+        `deplocal` folder: that package's own modules are the document's own part, so a rebuilt
+        module of it takes the tick away within 2 s and a round, while the packages' interval is
+        40 s."""
+        local = os.path.join(self.ws, "deplocal")
+        self.write(local, "lean-toolchain", TOOLCHAIN)
+        self.write(local, "lakefile.toml",
+                   'name = "dep"\ndefaultTargets = ["Dep"]\n[[lean_lib]]\nname = "Dep"\n'
+                   'roots = ["Dep.A", "Dep.B"]\n')
+        self.write(local, "Dep/A.lean", "def n : Nat := 1\n")
+        self.write(local, "Dep/B.lean", "import Dep.A\n\ntheorem t : n = 1 := rfl\n")
+        self.write(self.ws, "lean-toolchain", TOOLCHAIN)
+        self.write(self.ws, "lakefile.toml",
+                   'name = "w"\n[[require]]\nname = "dep"\npath = ".lake/packages/dep"\n')
+        os.makedirs(os.path.dirname(self.dep), exist_ok=True)
+        os.symlink(local, self.dep)
+        r = subprocess.run([self.lake, "build"], cwd=self.dep, capture_output=True, text=True,
+                           timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        b = os.path.join(self.dep, "Dep", "B.lean")
+        self.app = App([b], cols=170, rows=34,
+                       env={"IDEIL_ENGINE": "supervised", "IDEIL_STATUS_BAR": "off",
+                            "IDEIL_INPUTS_PACKAGES_FLOOR_MS": "40000"})
+        self.app.wait_for(r"B\.lean ✓✓", timeout=180)
+        self.write(local, "Dep/A.lean", "def n : Nat := 2\n")
+        r = subprocess.run([self.lake, "build", "Dep.A"], cwd=self.dep, capture_output=True,
+                           text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        took = until_mark_leaves(self.app, "B.lean", "✓✓", 30)
+        self.assertIsNotNone(took, "the double tick stayed after the package's own module was "
+                                   "rebuilt: " + self.app.row(0))
+        sys.stderr.write("a rebuilt module of the document's own package took the tick away in "
+                         "%.2f s\n" % took)
+        load_bound(self, took < 5.0, "the tick went after %.2f s, over 2 s and a round" % took)
 
     def test_changed_manifest_within_the_settings_interval(self):
         """`lake-manifest.json` rewritten (as `lake update` does): the tab leaves the double tick
