@@ -23,7 +23,9 @@ The caches that decide the window's textures (`IdeilGui.Atlas`, `IdeilGui.MaskSt
 * the picture store: the texture of an evicted picture is freed and its id taken again; a picture
   that did not decode keeps a name without a texture;
 * the texture ids: the cell canvas's id is never given out;
-* the view: each change of what the lowering reads makes a new generation, a use does not.
+* the view: each change of what the lowering reads makes a new generation, a use does not;
+* the interpreters: a scripted run of operations through `CacheState.run` and
+  `CacheState.runGet` gives the states, commands and values of the operations called directly.
 -/
 
 namespace LeanTests.TextureCaches
@@ -240,6 +242,34 @@ def idChecks (check : Check) : IO Unit := do
     (first == some (canvasId + 1) && !taken.1.contains canvasId && taken.1.size == 4093 &&
       texCanvas == canvasId) s!"{first} {taken.1.size}"
 
+/-- The interpreters: the operations carried out by `CacheState.run` and `CacheState.runGet`
+give what the operations of `State` give when called directly. -/
+def interpreterChecks (check : Check) : IO Unit := do
+  let px := ByteArray.mk (Array.replicate 16 1)
+  let s0 : State := {}
+  let (c1, s1) := CacheState.runGet (.maskPut "m" px 2 2) s0
+  let (d1, e1) := s0.maskPut "m" px 2 2
+  let (c2, s2) := CacheState.runGet (.picturePut "p" onePixel trilinear) s1
+  let (d2, e2) := d1.picturePut "p" onePixel trilinear
+  let (h3, s3) := CacheState.runGet (.maskHas "m") s2
+  let (g3, d3) := d2.maskHas "m"
+  let s4 := CacheState.run (.touchAll #[(false, "m"), (true, "p")]) s3
+  let d4 := (d3.touch false "m").touch true "p"
+  let s5 := CacheState.run (.setIcons true) s4
+  let d5 := d4.setIcons true
+  let (c6, s6) := CacheState.runGet .clearAtlas s5
+  let (d6, e6) := d5.clearAtlas
+  let same (a b : State) : Bool :=
+    a.view.gen == b.view.gen && a.view.masks.toList == b.view.masks.toList &&
+      a.view.pictures.toList == b.view.pictures.toList && a.view.icons == b.view.icons &&
+      (a.masks.ents.toList.map fun (k, e) => (k, e.tick)) ==
+        (b.masks.ents.toList.map fun (k, e) => (k, e.tick))
+  check "interpreters: run and runGet give the states, commands and values of the operations"
+    (same s1 d1 && same s2 d2 && same s3 d3 && same s4 d4 && same s5 d5 && same s6 d6 &&
+      c1.1.bytes == e1.1.bytes && c1.2 == e1.2 && c2.bytes == e2.bytes && h3 == g3 &&
+      c6.bytes == e6.bytes && s6.view.gen > s0.view.gen + 3)
+    s!"{s6.view.gen} {d6.view.gen}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   packerChecks check
@@ -247,5 +277,6 @@ def run (check : Check) : IO Unit := do
   lruChecks check
   pictureChecks check
   idChecks check
+  interpreterChecks check
 
 end LeanTests.TextureCaches
