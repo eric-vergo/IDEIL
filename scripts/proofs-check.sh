@@ -26,9 +26,11 @@
 #   bash scripts/proofs-check.sh --dependency-pins   print the lines of scripts/dependency-pins.txt
 #                                           for this checkout's package folders as they are
 # Environment: IDEIL_SEALED_ROOT, the folder the sealed directories are made in (default
-# /tmp/ideil-sealed; never inside this checkout).
-# Exit status: 0 when the gate passes, 1 on a failed step or a stale generated file, 2 on a bad
-# option.
+# /tmp/ideil-sealed; never inside this checkout). The pinned toolchain must be installed where
+# scripts/env.sh finds it (which fails closed) and be the one the sealed build takes from the
+# account's elan folder.
+# Exit status: 0 when the gate passes, 1 on a missing toolchain, a failed step or a stale generated
+# file, 2 on a bad option.
 # Shell, not Lean: it orders the sealed build, the self-test and the second check and compares
 # files; the checking itself is the Lean program proofs/ProofsCheck.lean.
 set -u
@@ -45,16 +47,25 @@ main() {
         (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
             .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && shasum -a 256 "$f"; done) | sort -k2
         exit 0 ;;
-      -h|--help) sed -n '4,30p' "$0"; exit 0 ;;
+      -h|--help) sed -n '4,35p' "$0"; exit 0 ;;
       *) echo "usage: $0 [--update] [--keep] | --dependency-pins" >&2; exit 2 ;;
     esac
   done
   sealroot="${IDEIL_SEALED_ROOT:-/tmp/ideil-sealed}"
+  # the suites' toolchain (scripts/env.sh, which fails closed and calls no elan proxy) must be the one
+  # the sealed build takes (the account's elan folder): a variable that names another is refused
+  # shellcheck source=env.sh
+  source "$root/scripts/env.sh" || { echo "proofs: FAIL (the pinned toolchain is missing)"; exit 1; }
   # 1. the sealed build
   out="$(mktemp /tmp/ideil-proofs-seal.XXXXXX)"
   bash "$root/scripts/sealed-build.sh" build --root "$sealroot" 2>&1 | tee "$out"
   rc=${PIPESTATUS[0]}
   S="$(sed -n 's/^sealed-build: directory //p' "$out" | tail -1)"
+  local tc; tc="$(sed -n 's/^sealed-build: toolchain //p' "$out" | tail -1)"
+  if [ -n "$tc" ] && [ "$tc" != "$(cd "$IDEIL_SUITE_TOOLCHAIN_DIR" && pwd -P)" ]; then
+    echo "proofs: FAIL (the sealed build's toolchain $tc is not the suites' $IDEIL_SUITE_TOOLCHAIN_DIR)"
+    rc=1
+  fi
   digest="$(sed -n 's/^sealed-build: SEALED [^ ]* //p' "$out" | tail -1)"
   rm -f "$out"
   if [ "$rc" != 0 ] || [ -z "$digest" ]; then
