@@ -41,7 +41,8 @@
 # files; the checking itself is the Lean program proofs/ProofsCheck.lean.
 set -u
 
-# main ARGS...: the gate's steps in order (see the header).
+# main ARGS...: the gate's steps in order (see the header); called on the last line together with
+# `exit`, so an edit of this file while it runs changes nothing.
 main() {
   local update=0 keep=0 a root sealroot res S digest rc f
   root="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -94,5 +95,4 @@ main() {
   echo "proofs: PASS (sealed $digest)"
 }
 
-main "$@"
-exit
+main "$@"; exit $?  # one line: bash has read the exit before main runs

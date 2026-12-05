@@ -234,6 +234,18 @@ final_check() {
   echo "   every program as SEAL lists it (normalised), the data as the phase-A manifest lists it"
 }
 
+# finish: the EXIT trap: removes the big trees of the work folder by its own rule (the folder
+# directly under the account's temporary folder, its name, its marker, no link followed); the logs
+# stay and are named.
+finish() {
+  local tmp; tmp="$(rl_user_tmp)"
+  [ "${R%/*}" = "$tmp" ] && [[ "${R##*/}" =~ ^ideil-release\.[A-Za-z0-9]{6}$ ]] && [ -d "$R" ] && [ ! -L "$R" ] \
+    && [ -f "$R/.sealed-build" ] || return 0
+  # the logs and the phase-A manifest stay (small); the trees go
+  /usr/bin/find -P "$R/a" -type d ! -perm -u+w -exec /bin/chmod u+w {} + 2>/dev/null
+  /bin/rm -rf "$R/a" "$R/c/data" "$R/v"
+}
+
 # selftest: see the header.
 selftest() {
   local T bad=0 f out off
@@ -338,8 +350,9 @@ recheck_release() {
   return $rc
 }
 
-# main ARGS...: the run (see the header). The script is one function called at its end, so bash has
-# read all of it before any step runs.
+# main ARGS...: see the header. The script is one function called on its last line
+# together with `exit`, so bash has read all of it, the exit included, before any step runs: an
+# edit of the file while it runs changes nothing.
 main() {
 dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
 mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""
@@ -376,17 +389,6 @@ rl_marker "$R"
 mkdir -p "$R/logs" "$R/c" "$R/home" "$R/a/home" "$R/a/tmp" "$R/a/out" || fail "mkdir"
 export HOME="$R/home" TMPDIR="$R/home/"
 A="$R/a"; C="$R/c"
-# finish: the EXIT trap: removes the big trees of the work folder by its own rule (the folder
-# directly under the account's temporary folder, its name, its marker, no link followed); the logs
-# stay and are named.
-finish() {
-  local tmp; tmp="$(rl_user_tmp)"
-  [ "${R%/*}" = "$tmp" ] && [[ "${R##*/}" =~ ^ideil-release\.[A-Za-z0-9]{6}$ ]] && [ -d "$R" ] && [ ! -L "$R" ] \
-    && [ -f "$R/.sealed-build" ] || return 0
-  # the logs and the phase-A manifest stay (small); the trees go
-  /usr/bin/find -P "$R/a" -type d ! -perm -u+w -exec /bin/chmod u+w {} + 2>/dev/null
-  /bin/rm -rf "$R/a" "$R/c/data" "$R/v"
-}
 trap finish EXIT
 
 if [ "$mode" = release ]; then
@@ -631,5 +633,4 @@ echo "release-build: logs     $R/logs"
 echo "release-build: DONE (nothing pushed, published or installed; signed ${sign/#-/ad hoc})"
 }
 
-main "$@"
-exit
+main "$@"; exit $?  # one line: bash has read the exit before main runs

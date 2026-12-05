@@ -803,8 +803,9 @@ rules_selftest() {
   echo "sealed-build rules selftest: FAIL"; return 1
 }
 
-# main ARGS...: the command (see the header). The script is one function called at its end, so
-# bash has read all of it before any step runs.
+# main ARGS...: see the header. The script is one function called on its last line
+# together with `exit`, so bash has read all of it, the exit included, before any step runs: an
+# edit of the file while it runs changes nothing.
 main() {
   case "${1:-}" in
     build) shift; build "$@" ;;
@@ -818,5 +819,4 @@ main() {
   esac
 }
 
-main "$@"
-exit
+main "$@"; exit $?  # one line: bash has read the exit before main runs
