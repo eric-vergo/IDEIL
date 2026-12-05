@@ -32,7 +32,7 @@ namespace FarJump
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
-open LargeFileKeys (bigState median twice)
+open LargeFileKeys (bigState median)
 
 /-- The far jumps the checks measure. -/
 inductive Jump where
@@ -167,25 +167,24 @@ where
 /-- 1. Each far jump in the large file against the same jump in the small file, and the catch-up
 after C-End in the large file. -/
 def jumpChecks (check : Check) (small big : State) : IO Unit := do
-  let mut misses := #[]
   let mut table := #[]
   for j in [Jump.cEnd, .goLine, .thumb] do
-    let (ok, d) ← twice do
+    let m ← LeanTests.Support.measureTwice do
       let a ← jumpTimes small j 3
       let b ← jumpTimes big j 5
       let c ← jumpTimes small j 3
       let sm := median #[a, c, min a c]
-      return (b ≤ 4 * sm, s!"{j.name}: 500,001 lines {b / 1000} µs, 5,001 lines {sm / 1000} µs")
-    table := table.push d
-    if !ok then misses := misses.push d
+      return { bounds := #[(s!"far jump: the frame after {j.name} in 500,001 lines at most 4 × the \
+                 same jump in 5,001 lines", b, 4 * sm)]
+               detail := s!"{j.name}: 500,001 lines {b / 1000} µs, 5,001 lines {sm / 1000} µs" }
+    table := table.push m.detail
+    m.report check
   IO.println s!"far jumps: {"; ".intercalate table.toList}"
   -- the scroll bar's jump is the press path's own: the view lands nine tenths down
   let t := Jump.thumb.apply big
   check "far jump: the scroll bar's thumb pressed and dragged nine tenths down moves the view there"
     (t.scrollLine * 10 ≥ big.buf.lines.size * 8 && t.buf.cursor == big.buf.cursor &&
       t.drag.isNone) s!"line {t.scrollLine} of {big.buf.lines.size}"
-  check "far jump: the frame after C-End, Go to Line and a scroll-bar click in 500,001 lines at \
-    most 4 × the same jump in 5,001 lines" misses.isEmpty ("; ".intercalate misses.toList)
   -- the frame after C-End showed guessed lines and asks for the catch-up; its answer is adopted
   let (s1, _) ← jumpFrame big .cEnd
   let lexed := s1.cur.hl.lastLexed
@@ -269,15 +268,16 @@ def outlineChecks (check : Check) (small big : State) : IO Unit := do
     let (s, cs) ← IO.lazyPure fun _ => s.handleAnswer (.symbols s.navReqId eng)
     let t := (← IO.monoNanosNow) - t0
     return ({ s with nowMs := s.nowMs + cs.size % 1 }, cs, t)
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let (_, _, tS) ← answer small
     let (_, _, tB) ← answer big
     let (_, _, tS2) ← answer small
     let tS := min tS tS2
-    return (tB ≤ 4 * tS + 1000000, s!"500,001 lines {tB / 1000} µs, 5,001 lines {tS / 1000} µs")
-  IO.println s!"engine outline answer: {d}"
-  check "large file: the reducer's step for the engine outline of 500,001 lines at most 4 × \
-    5,001 lines' (the merge in a task)" ok d
+    return { bounds := #[("large file: the reducer's step for the engine outline of 500,001 lines \
+               at most 4 × 5,001 lines' (the merge in a task)", tB, 4 * tS + 1000000)]
+             detail := s!"500,001 lines {tB / 1000} µs, 5,001 lines {tS / 1000} µs" }
+  IO.println s!"engine outline answer: {m.detail}"
+  m.report check
   let (s, cs, _) ← answer big
   let job := cs.findSome? fun
     | .io (.outlineMerge p _ j eng syn? cur lines) => some (p, j, eng, syn?, cur, lines)

@@ -300,8 +300,9 @@ def scanTiming (check : Check) : IO Unit := do
     let mut n := 0
     for k in [0:2000] do n := n + (State.enclosingScan ss ⟨(k * 25) % 50000, 0⟩).size
     return n
-  check s!"enclosingScan: 2000 lookups on 50k lines in {ms} ms (< 200)"
-      (ms < 200 && n > 0) ""
+  LeanTests.Support.boundCheck check "enclosingScan: 2000 lookups on 50k lines in under 200 ms" ms
+    200 "CPU time in ms" (strict := true)
+  check "enclosingScan: the 2000 lookups find enclosing rows" (n > 0) ""
 
 /-- The external engine's reader takes `$/lean/fileProgress` without a JSON parse; the
 fields agree with the full parse on the bodies `lean --server` writes (`Json.compress`). -/

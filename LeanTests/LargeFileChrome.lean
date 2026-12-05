@@ -244,49 +244,54 @@ def bench : IO Unit := do
 the targets at most 1.5 × (both grew with the symbols before the caret). -/
 def placeChecks (check : Check) (s : State) : IO Unit := do
   let (first, far) := (at' s ⟨0, 5⟩, at' s ⟨399999, 5⟩)
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let a ← keysOn first 12
     let b ← keysOn far 20
     let c ← keysOn first 12
     let near := a ++ c
     let tot (ps : Array Phases) := median (ps.map Phases.total)
     let scr (ps : Array Phases) := median (ps.map fun p => p.screen + p.targets)
-    return (2 * tot b ≤ 3 * tot near && 2 * scr b ≤ 3 * scr near,
-      s!"{report "line 400,000" b}; {report "line 1" near}")
-  IO.println s!"declarations, keystrokes by line: {d}"
-  check "large file of declarations: a keystroke at line 400,000 costs at most 1.5 × one at line \
-    1, the screen and the targets too (the current symbol is not searched from the first symbol)"
-    ok d
+    return { bounds := #[
+               ("large file of declarations: a keystroke at line 400,000 costs at most 1.5 × one \
+                 at line 1 (the current symbol is not searched from the first symbol)",
+                 2 * tot b, 3 * tot near),
+               ("large file of declarations: the screen and the targets of a keystroke at line \
+                 400,000 cost at most 1.5 × those at line 1", 2 * scr b, 3 * scr near)]
+             detail := s!"{report "line 400,000" b}; {report "line 1" near}" }
+  IO.println s!"declarations, keystrokes by line: {m.detail}"
+  m.report check
 
 /-- 2. Enter and Backspace in the middle against typed characters there: at most 2 ×. -/
 def lineChecks (check : Check) (s : State) : IO Unit := do
   let mid := at' s ⟨250000, 5⟩
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let a ← keysOn mid 10
     let eb ← enterBackspace mid 6
     let c ← keysOn mid 10
     let k := median ((a ++ c).map Phases.total)
-    return (median eb ≤ 2 * k, s!"Enter / Backspace median {median eb / 1000} µs, a character \
-      {k / 1000} µs")
-  IO.println s!"declarations, Enter and Backspace in the middle: {d}"
-  check "large file of declarations: Enter and Backspace in the middle cost at most 2 × a typed \
-    character there" ok d
+    return { bounds := #[("large file of declarations: Enter and Backspace in the middle cost at \
+               most 2 × a typed character there", median eb, 2 * k)]
+             detail := s!"Enter / Backspace median {median eb / 1000} µs, a character \
+               {k / 1000} µs" }
+  IO.println s!"declarations, Enter and Backspace in the middle: {m.detail}"
+  m.report check
 
 /-- 3. The frames adopting outline answers one after another (each replacing the outline before it,
 which only the state held) against a keystroke frame: at most 2 × (freeing the replaced half a
 million symbols is done on a job thread, not in the frame). -/
 def outlineChecks (check : Check) (s : State) : IO Unit := do
   let mid := at' s ⟨250000, 5⟩
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let a ← keysOn mid 10
     -- the first adoption replaces the outline `mid` still holds: not counted
     let os := (← adoptChain mid 6).extract 1 6
     let k := median (a.map Phases.total)
-    return (median os ≤ 2 * k, s!"adoption frames {os.map (· / 1000)} µs, a keystroke \
-      {k / 1000} µs")
-  IO.println s!"declarations, the outline's answers adopted: {d}"
-  check "large file of declarations: a frame adopting the outline's answer (the replaced outline \
-    freed elsewhere) costs at most 2 × a keystroke frame" ok d
+    return { bounds := #[("large file of declarations: a frame adopting the outline's answer (the \
+               replaced outline freed elsewhere) costs at most 2 × a keystroke frame", median os,
+               2 * k)]
+             detail := s!"adoption frames {os.map (· / 1000)} µs, a keystroke {k / 1000} µs" }
+  IO.println s!"declarations, the outline's answers adopted: {m.detail}"
+  m.report check
 
 /-- A global reference, as the frame loop's `IdeilGui.Probe` keeps every state it draws. -/
 initialize probeLike : IO.Ref (Array UISymbol) ← IO.mkRef #[]
@@ -296,7 +301,7 @@ it in a global reference, as the frame loop stores each state, costs at most a f
 outline computed on this thread (whose half a million symbols are walked and marked then). -/
 def sharedChecks (check : Check) : IO Unit := do
   let lines := declLines 500000
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/decls.lean" 1 1 lines)
     let ans ← match sh.jobs.back? with
       | some t => pure (match t.get with
@@ -312,11 +317,15 @@ def sharedChecks (check : Check) : IO Unit := do
     probeLike.set own
     let t3 ← IO.monoNanosNow
     probeLike.set #[]
-    return (ans.size == own.size && 5 * (t1 - t0) ≤ t3 - t2,
-      s!"the task's answer stored in {(t1 - t0) / 1000} µs, one made here in {(t3 - t2) / 1000} µs")
-  IO.println s!"declarations, the outline answer's marking: {d}"
-  check "large file of declarations: the outline task's answer arrives marked as shared, so the \
-    frame that keeps it does not walk its symbols" ok d
+    return { bounds := #[("large file of declarations: the outline task's answer arrives marked as \
+               shared, so the frame that keeps it does not walk its symbols", 5 * (t1 - t0),
+               t3 - t2)]
+             states := #[("large file of declarations: the outline task's answer has the symbols of \
+               a scan made here", ans.size == own.size)]
+             detail := s!"the task's answer stored in {(t1 - t0) / 1000} µs, one made here in \
+               {(t3 - t2) / 1000} µs" }
+  IO.println s!"declarations, the outline answer's marking: {m.detail}"
+  m.report check
 
 /-- The per-line caches' splices done in place (`Chars.insertAfter`, `Chars.deleteAt`) and the
 buffer's line splits and joins done with one copy (`Buffer.backspace`, `Buffer.delete`,

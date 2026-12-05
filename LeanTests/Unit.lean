@@ -57,6 +57,11 @@ open LeanTests.Support (Result count countPair failIndented disableHomeFiles wit
 def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
   count r name ok fun _ => s!"FAIL: {name}"
 
+/-- The check callback of the counter `r` for a timing unit's bounds (`LeanTests.Support.boundCheck`):
+a failure prints `FAIL: <name>` and the detail on the next line. -/
+def boundsOf (r : IO.Ref Result) : LeanTests.Support.Check :=
+  fun name ok detail => count r name ok fun _ => failIndented name detail
+
 /-! The Lean lexer (`Ideil.Lang.Lex`). -/
 
 open Ideil.Lang in
@@ -191,7 +196,9 @@ def lexTiming (r : IO.Ref Result) : IO Unit := do
   -- CPU time, so a loaded machine does not fail it
   let ((spans, endSt), ms, wall) ← LeanTests.Support.timed (lexAll big)
   IO.println s!"lex: 10k lines ({spans} spans) in {ms} ms CPU ({wall} ms wall)"
-  check r "lex 10k lines < 200 ms" (ms < 200 && endSt == .normal && spans > 100000)
+  LeanTests.Support.boundCheck (boundsOf r) "lex 10k lines < 200 ms" ms 200 (strict := true)
+  check r "lex 10k lines: the lexer ends in the normal state with over 100,000 spans"
+    (endSt == .normal && spans > 100000)
 
 /-! ### Unicode abbreviations (`Ideil.Edit.Abbrev`), pure, on a bare `Buffer`. -/
 
@@ -293,7 +300,8 @@ def abbrevTiming (r : IO.Ref Result) : IO Unit := do
   let (hits, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
   IO.println s!"abbrev: 10k lookups ({hits} hits) in {ms} ms CPU ({wall} ms wall)"
-  check r "abbrev 10k lookups < 50 ms" (ms < 50 && hits ≥ 8000)
+  LeanTests.Support.boundCheck (boundsOf r) "abbrev 10k lookups < 50 ms" ms 50 (strict := true)
+  check r "abbrev 10k lookups: at least 8,000 hits" (hits ≥ 8000)
 /-! ### Selection, clipboard, undo grouping, tabs, per-path engine updates. -/
 
 private def ev (s : State) (es : List Event) : State × Array Cmd :=
@@ -940,12 +948,16 @@ def timing (res : IO.Ref Result) : IO Unit := do
   -- 10 ms) where lexing all 50k lines took 118–126 ms on an Apple M2 Ultra, so 50 ms guards the
   -- budget with room for the load
   let budget := ({} : Ideil.UI.FarLex).budget
-  checkH "50k first frame lexes within the frame's budget, < 50 ms"
-    (f1 < 50 && sBig.cur.hl.lastLexed ≤ budget + 24 && (scrBig.get 0 0).ch != '\x00')
-    s!"{f1} ms CPU, {w1} ms wall{again}, lexed {sBig.cur.hl.lastLexed} (budget {budget})"
-  checkH "50k keystroke frame < 100 ms" (f2 < 100 && sBig2.cur.hl.lastLexed ≤ 2 &&
-    (scrBig2.get 0 0).ch != '\x00')
-    s!"{f2} ms CPU, {t3 - t2} ms wall, lexed {sBig2.cur.hl.lastLexed}"
+  checkH "50k first frame lexes within the frame's budget"
+    (sBig.cur.hl.lastLexed ≤ budget + 24 && (scrBig.get 0 0).ch != '\x00')
+    s!"lexed {sBig.cur.hl.lastLexed} (budget {budget})"
+  LeanTests.Support.boundCheck checkH "50k first frame < 50 ms" f1 50
+    s!"CPU time in ms; {w1} ms wall{again}" (strict := true)
+  checkH "50k keystroke frame lexes at most two lines"
+    (sBig2.cur.hl.lastLexed ≤ 2 && (scrBig2.get 0 0).ch != '\x00')
+    s!"lexed {sBig2.cur.hl.lastLexed}"
+  LeanTests.Support.boundCheck checkH "50k keystroke frame < 100 ms" f2 100
+    s!"CPU time in ms; {t3 - t2} ms wall" (strict := true)
 
 end HighlightTests
 
@@ -2203,7 +2215,8 @@ private def throughput (r : IO.Ref Result) : IO Unit := do
   let (n, ms, wall) ← LeanTests.Support.timedPure fun _ =>
     ((VtScreen.new 80 24).feed b).scrollback.size
   IO.println s!"vt: {b.size} bytes fed in {ms} ms CPU ({wall} ms wall)"
-  check r "vt 1 MB < 500 ms" (ms < 500 && n ≥ 2000 && n ≤ 2256)
+  LeanTests.Support.boundCheck (boundsOf r) "vt 1 MB < 500 ms" ms 500 (strict := true)
+  check r "vt 1 MB: 2,000 to 2,256 rows of scrollback" (n ≥ 2000 && n ≤ 2256)
 
 /-- The VT emulator checks (its throughput is `timing`). -/
 def run (r : IO.Ref Result) : IO Unit := do
@@ -2227,8 +2240,10 @@ def timing (r : IO.Ref Result) : IO Unit := do
     return vtp
   let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
   IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms CPU ({wall} ms wall)"
-  check r "vt feeds 2 MB of seq output under 1 s"
-    (dt < 1000 && vtp.rowText 10 == "300000")
+  LeanTests.Support.boundCheck (boundsOf r) "vt feeds 2 MB of seq output under 1 s" dt 1000
+    (strict := true)
+  check r "vt feeds 2 MB of seq output: its last number on the last row"
+    (vtp.rowText 10 == "300000")
   throughput r
 
 end VtT
@@ -4875,9 +4890,9 @@ def pasteTiming (r : IO.Ref Result) : IO Unit := do
   let t3 ← IO.monoMsNow
   let ok := pevs.size == 1 && lines == 40001 && scr.rows == 24
   IO.println s!"2 MB paste: decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
-  check r
-    s!"2 MB paste < 1 s: decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
-    (ok && t3 - t0 < 1000)
+  LeanTests.Support.boundCheck (boundsOf r) "2 MB paste < 1 s" (t3 - t0) 1000
+    s!"decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms" (strict := true)
+  check r "2 MB paste: one event, 40,001 lines, 24 rows drawn" ok
 
 /-- The theme data's checks (`ThemeTests.run` counts its own pair), added to `r`. -/
 def themeTests (r : IO.Ref Result) : IO Unit := do

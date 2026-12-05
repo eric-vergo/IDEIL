@@ -29,7 +29,7 @@ namespace JobStart
 
 open Ideil.Core Ideil.UI
 open LeanTests.Support (Check)
-open LargeFileKeys (bigLines medianTime median twice)
+open LargeFileKeys (bigLines medianTime median)
 
 /-- The frame budget a starting frame keeps (ns): 8 ms. -/
 def budgetNs : Nat := 8000000
@@ -95,17 +95,22 @@ def engineSend (check : Check) : IO Unit := do
   -- the tab is not a constant made once)
   let n ← IO.lazyPure fun _ => 500001 + (bigLines 0).size % 1
   let tab ← IO.lazyPure fun _ => tabOf n
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let text ← medianTime 3 (discard <| IO.lazyPure fun _ => EngineBridge.stateText tab)
     let (small, okS) ← sendCost 5001
     let (big, okB) ← sendCost 500001
-    return (okS && okB && big ≤ budgetNs && big ≤ 4 * small + 2000000,
-      s!"the send's start: {small / 1000} µs (5,001 lines), {big / 1000} µs (500,001 lines); the \
-        text it sends, made by the task (the starting frame's work before): {text / 1000} µs; \
-        whole texts sent: {okS && okB}")
-  IO.println s!"job start, the engine's update: {d}"
-  check "job start: the engine's update after an edit starts within the frame budget on 500,001 \
-    lines and sends the whole text (the text is made in the task)" ok d
+    return { bounds := #[
+               ("job start: the engine's update after an edit starts within the frame budget on \
+                 500,001 lines (the text is made in the task)", big, budgetNs),
+               ("job start: the engine's update on 500,001 lines starts in at most 4 × the time \
+                 on 5,001 lines", big, 4 * small + 2000000)]
+             states := #[("job start: the engine's update after an edit sends the whole text",
+               okS && okB)]
+             detail := s!"the send's start: {small / 1000} µs (5,001 lines), {big / 1000} µs \
+               (500,001 lines); the text it sends, made by the task (the starting frame's work \
+               before): {text / 1000} µs; whole texts sent: {okS && okB}" }
+  IO.println s!"job start, the engine's update: {m.detail}"
+  m.report check
 
 /-- 2. The lexer's catch-up: `runJob` hands the lexing to the task. -/
 def lexAheadStart (check : Check) : IO Unit := do
@@ -113,7 +118,7 @@ def lexAheadStart (check : Check) : IO Unit := do
   let seed : LexAhead.Seed :=
     { hl := Ideil.UI.HighlightCache.forLang .lean, math := {}, kind := .none, lines, gen := 1,
       job := 1 }
-  let (ok, d) ← twice do
+  let m ← LeanTests.Support.measureTwice do
     let t0 ← IO.monoNanosNow
     let a ← IO.lazyPure fun _ => LexAhead.run seed
     let t1 ← IO.monoNanosNow
@@ -124,17 +129,21 @@ def lexAheadStart (check : Check) : IO Unit := do
           | .ok (.app (.lexAhead _ b)) => b.gen == a.gen && b.work == a.work
           | _ => false)
       | none => pure false
-    return (got && t2 - t1 ≤ budgetNs && 4 * (t2 - t1) ≤ t1 - t0,
-      s!"the catch-up {(t1 - t0) / 1000} µs, runJob {(t2 - t1) / 1000} µs")
-  IO.println s!"job start, the lexer's catch-up: {d}"
-  check "job start: the lexer's catch-up of 500,001 lines lexes in its task, not while it is made"
-    ok d
+    return { bounds := #[
+               ("job start: the lexer's catch-up of 500,001 lines lexes in its task, not while it \
+                 is made", 4 * (t2 - t1), t1 - t0),
+               ("job start: the lexer's catch-up of 500,001 lines starts within the frame budget",
+                 t2 - t1, budgetNs)]
+             states := #[("job start: the lexer's catch-up task gives the lexing's result", got)]
+             detail := s!"the catch-up {(t1 - t0) / 1000} µs, runJob {(t2 - t1) / 1000} µs" }
+  IO.println s!"job start, the lexer's catch-up: {m.detail}"
+  m.report check
 
 /-- 3. The recovery copy: `writeRecoveryLater` serializes the tab in the task. -/
 def recoveryStart (check : Check) : IO Unit :=
   LeanTests.Support.withRtTempDir fun dir => do
     let d : EditorDoc := (tabOf 500001).cur
-    let (ok, detail) ← twice do
+    let m ← LeanTests.Support.measureTwice do
       let t0 ← IO.monoNanosNow
       let text ← IO.lazyPure fun _ => docDiskText d
       let t1 ← IO.monoNanosNow
@@ -144,10 +153,16 @@ def recoveryStart (check : Check) : IO Unit :=
       waitRecoveryWrites
       -- written, or too large to keep: either way the task did the work
       let written := ((← copyOutcomes.get)[p.toString]?).isSome
-      return (written && t2 - t1 ≤ budgetNs && 4 * (t2 - t1) ≤ t1 - t0 + text.length % 1,
-        s!"the serialization {(t1 - t0) / 1000} µs, writeRecoveryLater {(t2 - t1) / 1000} µs")
-    IO.println s!"job start, the recovery copy: {detail}"
-    check "job start: the recovery copy of 500,001 lines is serialized in its task" ok detail
+      return { bounds := #[
+                 ("job start: the recovery copy of 500,001 lines is serialized in its task",
+                   4 * (t2 - t1), t1 - t0 + text.length % 1),
+                 ("job start: the recovery copy of 500,001 lines starts within the frame budget",
+                   t2 - t1, budgetNs)]
+               states := #[("job start: the recovery copy's task ends with an outcome", written)]
+               detail := s!"the serialization {(t1 - t0) / 1000} µs, writeRecoveryLater \
+                 {(t2 - t1) / 1000} µs" }
+    IO.println s!"job start, the recovery copy: {m.detail}"
+    m.report check
 
 /-- The three starting frames (a timing unit: each bounds a measured time). -/
 def timing (check : Check) : IO Unit := do

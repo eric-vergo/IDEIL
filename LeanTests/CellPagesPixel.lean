@@ -411,7 +411,8 @@ def infoTiming (check : Check) : IO Unit := do
   IO.println
       s!"infoview, 200 hypotheses: composed frame {(t1 - t0) / 20000} µs ({n / 20} chrome ops), \
             the body's pixel ops {(t2 - t1) / 20000} µs ({k / 20} ops)"
-  check "infoview: 200 hypotheses redraw under 40 ms" ((t1 - t0) / 20 < 40_000_000) ""
+  LeanTests.Support.boundCheck check "infoview: 200 hypotheses redraw under 40 ms" ((t1 - t0) / 20)
+    40_000_000 "ns per frame" (strict := true)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
