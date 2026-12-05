@@ -119,6 +119,22 @@ def run (check : Check) : IO Unit := do
      RunDocs.urlFor (gui "") toolLean "Lean.Foo.x" ==
        some "https://leanprover-community.github.io/mathlib4_docs/Lean/Foo.html#Lean.Foo.x")
     s!"{RunDocs.urlFor (gui "") localLean "Lean.Foo.x"}"
+  -- a folder opened through a link: the engine names the build product by its real path, the
+  -- tree by the link; the project's own module still gets no hosted page
+  let real ← IO.FS.realPath (← Ideil.Rt.IO.createTempDir 0o700)
+  let link := real.parent.getD real / s!"{real.fileName.getD "x"}-link"
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", real.toString, link.toString] }
+  let ownReal := real / ".lake/build/lib/lean/Lean/Foo.olean"
+  let viaLink ← EngineBridge.uiLocation (link / "A.lean")
+    { path := "", range := default, selection := default, module? := some `Lean.Foo,
+      buildProduct? := some ownReal }
+  Ideil.Rt.IO.remove link
+  Ideil.Rt.IO.removeAll real
+  let tree := { gui "" with tree := { root := link } }
+  check "mathlib docs: a project module named under Lean, its folder opened through a link and \
+      its build product named by the real path, gives no link"
+    (RunDocs.urlFor tree viaLink "Lean.Foo.x" == none)
+    s!"{viaLink.buildProduct} {RunDocs.urlFor tree viaLink "Lean.Foo.x"}"
   -- 2. the hover signature's full name
   check "fullNameOfSignature: plain, attribute + keyword, «», universes, anonymous instance"
     (DocsUrl.fullNameOfSignature "Nat.add_comm (n m : Nat) : n + m = m + n" == "Nat.add_comm" &&
