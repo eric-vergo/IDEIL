@@ -226,11 +226,14 @@ The design is in `docs/design/testing.md`.
    `scripts/home-isolate.sh` after `crashpad-off.sh` (Python suites: `scripts/home_isolate.py`):
    `HOME` and `CFFIXED_USER_HOME` are a fresh `/tmp/ideil-home.<random>`, with `ELAN_HOME`, `PATH`,
    `PYTHONUSERBASE` and the Playwright browsers still the real ones and `IDEIL_REAL_HOME` the real
-   home. The home records its holder (`.ideil-home-holder`: the shell's pid and its start time) and is
-   removed when that shell exits (an EXIT trap, set when the shell has none; a script that sets its own
-   replaces it). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`, which
-   `qa.sh` and `accept.sh` run first, removes only homes whose holder is gone (the pid not running, or
-   running with another start time) and keeps every home without a record; `--root DIR` points it at a
+   home. The home records its holder (`.ideil-home-holder`: the shell's pid and its start time; and
+   `.ideil-home-group`, its process group when it leads one) and is removed when that shell exits, unless
+   a process it started still runs or a running process's environment names the home (an EXIT trap, set
+   when the shell has none; a script that sets its own replaces it). No run removes another run's home:
+   `python3 -I scripts/home_isolate.py sweep`, which `qa.sh` and `accept.sh` run first, removes only homes
+   whose holder is gone (the pid not running, or running with another start time) and that no running
+   process may still use (its environment names the home, or it is in the holder's recorded group), and
+   keeps every home whose holder cannot be told (no record, an empty or unreadable one); `--root DIR` points it at a
    private folder (its self-test does; never test it on the shared `/tmp` while other runs are live).
    It can be sourced from bash or zsh; in a shell where it cannot find its own folder it prints an error
    and returns 1 before it changes anything. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line

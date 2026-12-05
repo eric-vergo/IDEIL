@@ -18,12 +18,19 @@ The home records its holder (`<pid> <start time>` in `.ideil-home-holder`, as ho
 removed when that process exits.
 
     python3 -I scripts/home_isolate.py alive FILE        exit 0 when FILE's holder still runs
+    python3 -I scripts/home_isolate.py release HOME PID  remove HOME unless a running process may still use it:
+                                                         one PID started, or one whose environment names HOME
+                                                         (the sourcing shell's EXIT trap; PID is that shell)
     python3 -I scripts/home_isolate.py sweep [--root DIR] [--dry-run]
     python3 -I scripts/home_isolate.py selftest
 
 `sweep` removes the scratch homes (`ideil-home.*`, this user's) under DIR (default /tmp) whose holder is gone:
-its pid is not running, or runs with another start time (the pid was reused). A home with no holder record (made
-by an older checkout's run, which may still be going) is never removed; each is named. `selftest` runs the sweep
+its pid is not running, or runs with another start time (the pid was reused), and that no running process may
+still use (`users_of`: one whose environment names it as HOME, or a member of the process group the holder led
+and recorded in `.ideil-home-group`: a child the holder started may outlive it). A home whose holder cannot be told (no
+record, an unreadable or empty one, one without a start time) is never removed; each is named. The removal at
+exit (`release`, from the sourcing shell's EXIT trap or this module's) likewise leaves a home to the sweep while a
+process the holder started still runs, or one that names the home. `selftest` runs the sweep
 on a private root (never on the shared temporary folder), the removal at exit from bash and zsh, and the refusal
 in a shell where home-isolate.sh cannot find its folder.
 Exit status: a library; the commands: 0 on success, 1 otherwise, 2 on a bad argument.
@@ -33,13 +40,16 @@ before they spawn anything.
 
 import atexit
 import os
+import re
 import shutil
 import site
 import subprocess
 import sys
 import tempfile
+import time
 
 HOLDER = ".ideil-home-holder"
+GROUP = ".ideil-home-group"
 
 
 def isolate():
@@ -68,6 +78,9 @@ def isolate():
     pid = os.getpid()
     with open(os.path.join(scratch, HOLDER), "w", encoding="utf-8") as f:
         f.write("%d %s\n" % (pid, start_time(pid)))
+    if os.getpgid(0) == pid:  # the holder leads its process group: its children are in it
+        with open(os.path.join(scratch, GROUP), "w", encoding="utf-8") as f:
+            f.write("%d\n" % pid)
     atexit.register(remove_own, scratch, pid)
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
@@ -165,19 +178,93 @@ def start_time(pid):
 
 
 def remove_own(home, pid):
-    """At exit: remove `home` when this process is the one that made it (a forked child inherits the hook)."""
+    """At exit: remove `home` when this process is the one that made it (a forked child inherits the hook) and
+    no other process still names it (`users_of`); else it is left to the sweep."""
     if os.getpid() == pid:
-        shutil.rmtree(home, ignore_errors=True)
+        release(home)
+
+
+def processes():
+    """This user's running processes as (pid, ppid, pgid, command and environment) tuples (`ps -E`: the
+    environment a process started with, which macOS shows for processes that are not the system's own); None
+    when the list cannot be read."""
+    try:
+        p = subprocess.Popen(["ps", "-E", "-ww", "-o", "pid=,ppid=,pgid=,command=", "-U", str(os.getuid())],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+        out, _ = p.communicate(timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0:
+        return None
+    rows = []
+    for line in out.splitlines():
+        f = line.split(None, 3)
+        if len(f) >= 3 and all(x.isdigit() for x in f[:3]) and int(f[0]) != p.pid:
+            rows.append((int(f[0]), int(f[1]), int(f[2]), f[3] if len(f) > 3 else ""))
+    return rows
+
+
+def users_of(homes, roots=(), groups=None, skip=()):
+    """For each of `homes`, the pids of this user's running processes that may still use it: those whose
+    environment names it as HOME or CFFIXED_USER_HOME, the descendants of `roots` (the processes a holder started,
+    while it still runs), and the members of its recorded process group (`groups`: home -> pgid). This process
+    and `skip` are left out. None when the process list cannot be read (then every home counts as in use)."""
+    rows = processes()
+    if rows is None:
+        return None
+    mine = {os.getpid()} | set(skip)
+    kids, below = {}, set()
+    for pid, ppid, _, _ in rows:
+        kids.setdefault(ppid, []).append(pid)
+    todo = list(roots)
+    while todo:
+        for k in kids.get(todo.pop(), []):
+            if k not in below:
+                below.add(k)
+                todo.append(k)
+    users = {h: [] for h in homes}
+    for pid, _, pgid, rest in rows:
+        if pid in mine:
+            continue
+        for h in homes:
+            if (pid in below or (groups or {}).get(h) == pgid
+                    or re.search(r"(?:^|\s)(?:HOME|CFFIXED_USER_HOME)=%s(?=\s|$)" % re.escape(h), rest)):
+                users[h].append(pid)
+    return users
+
+
+def group_of(home):
+    """The process group recorded in `home` (`.ideil-home-group`: the holder's group when it led one), or None."""
+    try:
+        with open(os.path.join(home, GROUP), encoding="utf-8") as f:
+            g = f.read().strip()
+        return int(g) if g.isdigit() and int(g) > 1 else None
+    except OSError:
+        return None
+
+
+def release(home, holder=None):
+    """Remove `home` unless a running process may still use it (`users_of`: its environment names the home, or it
+    descends from `holder`, the exiting process, by default this one); returns True when it was removed."""
+    holder = os.getpid() if holder is None else holder
+    users = users_of([home], roots=[holder], skip=[holder])
+    if users is None or users[home]:
+        return False
+    shutil.rmtree(home, ignore_errors=True)
+    return True
 
 
 def holder_alive(path):
     """True when the holder record at `path` names a pid that runs with the recorded start time; False when the
-    pid is gone or reused; None when there is no readable record."""
+    pid is gone or reused; None when there is no readable record, or the record is empty or names no start time
+    (a home whose holder cannot be told is never swept)."""
     try:
         with open(path, encoding="utf-8") as f:
             pid, _, started = f.read().strip().partition(" ")
         pid = int(pid)
     except (OSError, ValueError):
+        return None
+    if pid <= 0 or not started.strip():
         return None
     now = start_time(pid)
     return bool(now) and now == started.strip()
@@ -192,6 +279,7 @@ def sweep(root="/tmp", dry_run=False, out=sys.stdout):
         names = sorted(os.listdir(root))
     except OSError:
         return removed, unknown
+    users, asked = None, False
     for n in names:
         d = os.path.join(root, n)
         if not n.startswith("ideil-home.") or os.path.islink(d) or not os.path.isdir(d):
@@ -204,8 +292,16 @@ def sweep(root="/tmp", dry_run=False, out=sys.stdout):
         alive = holder_alive(os.path.join(d, HOLDER))
         if alive is None:
             unknown.append(d)
-            out.write("home-isolate sweep: kept %s (no holder record)\n" % d)
+            out.write("home-isolate sweep: kept %s (its holder cannot be told: no record, or an empty or unreadable one)\n" % d)
         elif not alive:
+            if not asked:
+                hs = [os.path.join(root, m) for m in names if m.startswith("ideil-home.")]
+                users, asked = users_of(hs, groups={h: group_of(h) for h in hs}), True
+            if users is None or users.get(d):
+                why = "pids %s" % " ".join(map(str, users[d])) if users else "the process list cannot be read"
+                out.write("home-isolate sweep: kept %s (its holder is gone, but a running process may still use "
+                          "it: %s)\n" % (d, why))
+                continue
             removed.append(d)
             out.write("home-isolate sweep: %s %s (its holder is gone)\n" % ("would remove" if dry_run else "removed", d))
             if not dry_run:
@@ -234,13 +330,30 @@ def selftest():
         reused = home("ideil-home.reused", "%d Thu Jan  1 00:00:00 1970\n" % me)
         norec = home("ideil-home.norecord", None)
         other = home("other.dead", "%d x\n" % gone.pid)
-        removed, unknown = sweep(root, out=open(os.devnull, "w"))
-        for d, want in ((live, True), (dead, False), (reused, False), (norec, True), (other, True)):
+        # records that cannot tell the holder: no start time (a live pid), garbage, empty: never swept
+        nostart = home("ideil-home.nostart", "%d \n" % me)
+        garbage = home("ideil-home.garbage", "abc\n")
+        empty = home("ideil-home.empty", "")
+        # the holder gone, but a process it started still runs with that home
+        used = home("ideil-home.used", "%d Thu Jan  1 00:00:00 1970\n" % gone.pid)
+        child = subprocess.Popen(["sleep", "30"], env=dict(os.environ, HOME=used), start_new_session=True)
+        with open(os.path.join(used, GROUP), "w", encoding="utf-8") as f:
+            f.write("%d\n" % child.pid)  # the group a gone holder led, its child still in it
+        try:
+            removed, unknown = sweep(root, out=open(os.devnull, "w"))
+        finally:
+            child.kill()
+            child.wait()
+        for d, want in ((live, True), (dead, False), (reused, False), (norec, True), (other, True), (nostart, True),
+                        (garbage, True), (empty, True), (used, True)):
             if os.path.isdir(d) != want:
                 bad.append("%s %s, want %s" % (os.path.basename(d), "kept" if os.path.isdir(d) else "removed",
                                                 "kept" if want else "removed"))
-        if unknown != [norec]:
-            bad.append("the home without a record is not named: %r" % unknown)
+        if sorted(unknown) != sorted([norec, nostart, garbage, empty]):
+            bad.append("the homes whose holder cannot be told are not named: %r" % unknown)
+        sweep(root, out=open(os.devnull, "w"))
+        if os.path.isdir(used):
+            bad.append("a home whose holder and users are gone is kept")
         here = os.path.dirname(os.path.abspath(__file__))
         script = os.path.join(here, "home-isolate.sh")
         for sh in (["bash"], ["zsh", "-f"]):
@@ -259,6 +372,33 @@ def selftest():
                 shutil.rmtree(made, ignore_errors=True)
             elif len(lines) < 2 or not lines[0].split(" ", 1)[0].isdigit():
                 bad.append("%s: no holder record: %r" % (sh[0], p.stdout))
+        # a process the sourcing shell started outlives it: the home stays (for the sweep) until it ends
+        if shutil.which("bash"):
+            env = {k: v for k, v in os.environ.items() if k not in ("IDEIL_REAL_HOME", "CFFIXED_USER_HOME", "IDEIL_TRUST")}
+            env["HOME"] = os.environ.get("IDEIL_REAL_HOME") or os.environ.get("HOME", "")
+            p = subprocess.run(["bash", "-c", 'source "$1" && { sleep 30 >/dev/null 2>&1 & echo "$!"; } && '
+                                'printf "%s\\n" "$HOME"', "x", script], capture_output=True, text=True, env=env,
+                               check=False)
+            lines = p.stdout.split()
+            if len(lines) == 2 and lines[0].isdigit() and lines[1].startswith("/tmp/ideil-home."):
+                kid, made = int(lines[0]), lines[1]
+                if not os.path.isdir(made):
+                    bad.append("bash: the home was removed while a process the shell started still runs")
+                try:
+                    os.kill(kid, 9)
+                except OSError:
+                    pass
+                for _ in range(50):  # until the killed child is gone from the process list
+                    if subprocess.run(["kill", "-0", str(kid)], stderr=subprocess.DEVNULL, check=False).returncode:
+                        break
+                    time.sleep(0.1)
+                subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "release", made, str(gone.pid)],
+                               check=False)
+                if os.path.isdir(made):
+                    bad.append("bash: release kept a home that nothing uses")
+                    shutil.rmtree(made, ignore_errors=True)
+            else:
+                bad.append("bash: sourcing with a background child failed: %r %r" % (p.stdout, p.stderr))
         # a copy of the script whose folder lacks env.sh: refused before HOME changes
         lone = os.path.join(root, "lone")
         os.mkdir(lone)
@@ -291,6 +431,9 @@ def main(argv):
                 print("home_isolate: unknown argument %s" % rest[0], file=sys.stderr)
                 return 2
         sweep(root, dry)
+        return 0
+    if argv[:1] == ["release"] and len(argv) == 3 and argv[2].isdigit():
+        release(argv[1], int(argv[2]))
         return 0
     if argv == ["selftest"]:
         return selftest()

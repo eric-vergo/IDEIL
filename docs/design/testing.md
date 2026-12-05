@@ -66,12 +66,17 @@ fresh scratch folder `ideil-home.<random>` in the system's temporary folder, one
 needs the real home is passed explicitly: `ELAN_HOME` (and the toolchain's `bin`, below),
 `PYTHONUSERBASE`, `PLAYWRIGHT_BROWSERS_PATH`; `IDEIL_REAL_HOME` keeps the real home for the read-only
 tools. Nested scripts keep the scratch home they got. A home records its holder (`.ideil-home-holder`:
-the pid of the shell or Python process that made it and that pid's start time) and is removed when
-that process exits (an EXIT trap set when the shell has none; `atexit` in Python, only in the process
-that made it). No run removes another's home: `home_isolate.py sweep` (run first by `qa.sh` and
-`accept.sh`) removes only homes whose holder is gone, the pid not running or running with another
-start time, and keeps every home without a record, which an older checkout's run may still use. An
-age rule was rejected: a long run's home is old and still in use. The script finds its own folder
+the pid of the shell or Python process that made it and that pid's start time; `.ideil-home-group`: its
+process group when it leads one) and is removed when that process exits (an EXIT trap set when the shell
+has none; `atexit` in Python, only in the process that made it), unless a process it started still runs
+(a descendant of the holder) or a running process's environment names the home (`ps -E`, which shows the
+environment of processes that are not the system's own): a removal under a running child would take its
+settings, trust file and caches away. Such a home is left to the sweep. No run removes another's home:
+`home_isolate.py sweep` (run first by `qa.sh` and `accept.sh`) removes only homes whose holder is gone,
+the pid not running or running with another start time, and that no running process may still use (its
+environment names the home, or it is a member of the recorded group), and keeps every home whose holder
+cannot be told (no record, an empty or unreadable one, one without a start time), which an older
+checkout's run may still use. An age rule was rejected: a long run's home is old and still in use. The script finds its own folder
 before it changes anything (`BASH_SOURCE` in bash, `%x` in zsh) and refuses with status 1 where it
 cannot.
 `open -n` does not pass the shell's environment to the app it starts, so launches through it add the

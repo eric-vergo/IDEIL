@@ -13,8 +13,9 @@
 # IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
 # home-guard.sh). Nested scripts (IDEIL_REAL_HOME already set) keep the scratch home they got.
 # The home it makes records its holder, `<pid> <start time>` of the sourcing shell, in `.ideil-home-holder`, and is
-# removed when that shell exits (an EXIT trap, set when the shell has none yet; a script that sets its own EXIT
-# trap replaces it, and its home is then left to the sweep below). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`
+# removed when that shell exits, unless a process it started still names it as its HOME (an EXIT trap, set when
+# the shell has none yet; a script that sets its own EXIT trap replaces it; a home that is not removed then is
+# left to the sweep below). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`
 # (qa.sh and accept.sh run it first) removes only homes whose holder is gone (the pid not running, or running with
 # another start time), never one without an holder record.
 # It works sourced from bash or zsh; a shell where it cannot find its own folder gets an error and status 1
@@ -53,12 +54,16 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   _hi_h="$(mktemp -d /tmp/ideil-home.XXXXXX)"
   # the holder: this shell's pid and its start time (a pid reused later has another start time)
   printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" 2>/dev/null | sed 's/^ *//; s/ *$//')" >"$_hi_h/.ideil-home-holder"
+  # and its process group when it leads one (its children are then in it, also after it exits)
+  [ "$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')" = "$$" ] && echo "$$" >"$_hi_h/.ideil-home-group"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
   # removed when this shell exits (unless the shell already has an EXIT trap, which is left as it is)
   # shellcheck disable=SC2064
   # (the list goes through a file: a command substitution's subshell does not see zsh's traps)
   trap >"$_hi_h/.ideil-traps" 2>/dev/null
-  grep -qw EXIT "$_hi_h/.ideil-traps" 2>/dev/null || trap "rm -rf '$_hi_h'" EXIT
+  # (removed only when no process it started still names it; else the sweep removes it later)
+  grep -qw EXIT "$_hi_h/.ideil-traps" 2>/dev/null ||
+    trap "python3 -I '$_hi_dir/home_isolate.py' release '$_hi_h' $$ >/dev/null 2>&1 || true" EXIT
   rm -f "$_hi_h/.ideil-traps"
   unset _hi_h
 fi
