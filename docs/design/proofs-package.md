@@ -822,10 +822,14 @@ else the check could read:
 3. **One tree of dependencies**: the proofs package reads LeAnTeX and PILean from the root's
    `.lake/packages` (`packagesDir`), the sources and build outputs the app is built from, so the scan, the
    build and the verdict judge what the app links; their sources are walked code like IDEiL's.
-4. **The build folders as the build wrote them**: no program built from walked code has written the root's or
-   the proofs package's `.lake` before the check (the gate runs the check on the build it made; a test run of
-   the programs beforehand is outside this guarantee). Lake's saved configurations are not trusted (`-R`), but
-   a changed `.olean` or compiled object whose sources and trace are unchanged is not rebuilt by Lake.
+4. **The build folders as the build wrote them**: nothing but the build of the walked modules has written the
+   root's or the proofs package's `.lake` before the check. The scan reads only the walked modules; code that
+   is not walked can run in the same tree before the proofs stage and write those folders: build-time forms
+   of the test modules and of the drawing code (`LeanTests` and `IdeilArt`, 276 files, some with `elab` and
+   `syntax`), the `ideil-art` program that the root lakefile's default targets run, the builds of the manual and
+   of the generator (their Verso code runs while they build, and they build IDEiL's modules into the root's
+   `.lake`), and every program a suite runs. Lake's saved configurations are not trusted (`-R`), but a changed
+   `.olean` or compiled object whose sources and trace are unchanged is not rebuilt by Lake.
 5. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
    C function computes, that it treats borrowed objects as read-only, and that no C file reaches the state by
    another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is.
