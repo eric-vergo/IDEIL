@@ -177,14 +177,21 @@ until four such rounds were measured: one round that a busy moment of the machin
 stretches nothing, and a part is stretched once four rounds in a row were slow. No other round is
 measured: not the first question of an epoch (the listing: 413 ms supervised and 474 ms
 embedded for all of Mathlib, which would give an interval of 41 to 47 s), not a round after a build
-or one asked for at once, not an engine that gave no answer within 1.5 s, and not the reading of
-the projects' settings. When both parts are due the part `own` goes first and the part `packages`
-follows in the next round. So each part takes at most 1 % of one core while 100 T is at most 30 s
-(together at most 2 %, of the app's idle budget of 3 %, `tests/gui/idle_cpu.sh`). Past that the
-ceiling holds the interval at 30 s and the part takes more: a round in 30 s, and a round takes at
-most 1.5 s (a longer one gives no answer, and the engine counts as not answering,
-`Config.inputsAnswerMs`), so at most 5 % of one core. The share is that of the shortest of the last
-four rounds: a part whose rounds vary takes more by the difference. Every file of a part is looked
+or one asked for at once, not an engine that threw or never returned, and not the reading of the
+projects' settings. A round that the engine answers after the round stopped waiting for it (1.5 s,
+`Config.inputsAnswerMs`: for that round the engine counts as not answering) counts with its whole
+time when its answer comes, and no round asks that engine while its question is out. The times
+count only for the followed document they were measured for (`PartCosts`, `PartCosts.of`): a
+document that becomes the followed one starts at 2 s, whatever the rounds of the document before it
+took. When both parts are due the part `own` goes first and the part `packages` follows in the next
+round. So, once four rounds of the followed document were measured and while they take the same
+time, each part takes at most 1 % of one core while 100 T is at most 30 s (together at most 2 %, of
+the app's idle budget of 3 %, `tests/gui/idle_cpu.sh`). Two cases take more: the first four
+periodic rounds of a document that became the followed one come every 2 s (T is 0 until then: a
+round of R takes R / 2 s of one core), and a part whose rounds vary takes more by the difference
+(the share is that of the shortest of the last four). Past 30 s the ceiling holds the interval at
+30 s and the part takes R / 30 s of one core for a round of R: 5 % for a round of 1.5 s, more for a
+longer one; a round longer than 30 s is followed by the next one as soon as it returns. Every file of a part is looked
 at again within `min(30 s, max(2 s, 100 T)) + T` of any moment, plus a round of the other part in
 flight when it is due; the answer is taken at the next poll after it came. T grows with the number N of files of the part
 (5 for a `module` file, 2 or 3 for any other, about 3.3 µs a file): the part `own` stays at 2 s up
@@ -729,6 +736,16 @@ whose metaprograms run in the engine's process and whose build writes the compil
 ## What is not detected
 
 Stated as plainly as the positives. Each is either a design choice or a limit.
+
+Two of them bound what every tick means, so they come first:
+
+* **What a check reads besides its imports is not watched** (item 18): files read while the file
+  elaborates, what `#eval`, `run_cmd` and `initialize` blocks compute, and the environment variables of
+  the engine's process. A tick says the file and the build products it imported are the ones the check
+  read, not that anything else it read is unchanged.
+* **The re-check's export is made in the engine's process, which runs the project's code** (item 6):
+  con-leche checks what that process exported. A tick says con-leche accepted that export, not that a
+  metaprogram of the project could not have changed what the export holds.
 
 1. **A forged declaration is not detected until the file is saved with the re-check on.** A buffer with a
    theorem whose proof uses a constant added with the kernel switched off (`set_option debug.skipKernelTC true`

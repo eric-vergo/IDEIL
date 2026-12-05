@@ -368,11 +368,18 @@ the mark from before.
   IDEiL measures how long each examination of a part takes. It keeps the shortest time of the last
   four examinations of that part. Before the next examination of the part, IDEiL waits 100 times
   that time. It waits at least two seconds and at most 30 seconds. Thus one slow examination does
-  not make the wait longer.
+  not make the wait longer. When you look at a different file, IDEiL measures again from the
+  start. Thus the slow examinations of a large file do not make the wait of a small file longer.
 
-  While the wait is shorter than 30 seconds, the examinations of each part use at most 1 % of one
-  processor core. At 30 seconds, IDEiL examines a part more frequently than the 1 % permits. Then
-  the examinations of that part use at most 5 % of one core.
+  While the wait is shorter than 30 seconds, the examinations of each part use about 1 % of one
+  processor core. Two cases use more. After each of the first four examinations of a file that you
+  look at, IDEiL waits only two seconds. When the examinations take different times, IDEiL uses
+  the shortest time, so they use more by the difference.
+
+  At 30 seconds, IDEiL examines a part more frequently than the 1 % permits. Then the examinations
+  of that part use the time of one examination in each 30 seconds. An examination of 1.5 seconds
+  uses 5 % of one core, and a longer examination uses more. When one examination takes more than
+  30 seconds, IDEiL starts the next examination when it ends.
 
   In most projects, the first part is small, and IDEiL examines it every two seconds. Thus IDEiL
   finds a module of your project that `lake build` built again in at most two seconds and one

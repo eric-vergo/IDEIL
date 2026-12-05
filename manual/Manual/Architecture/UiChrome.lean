@@ -180,9 +180,14 @@ reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when these conditi
   products under `.lake/packages`. The period of a part is 100 times T, at least two seconds and
   at most 30 seconds ({name Ideil.UI.EngineBridge.inputsIntervalMs}`inputsIntervalMs`). T is the
   shortest of the last four periodic questions of that part
-  ({name Ideil.UI.EngineBridge.leastCost}`leastCost`). Thus each part uses at most 1 % of one
-  processor core while the period is shorter than 30 seconds. At 30 seconds, a part uses at most
-  5 % of one core, because a question of more than 1.5 seconds gets no answer. The part `own` of
+  ({name Ideil.UI.EngineBridge.leastCost}`leastCost`). The bridge keeps these times for the followed
+  document only ({name Ideil.UI.EngineBridge.PartCosts}`PartCosts`). Thus a document that becomes
+  the followed one starts at two seconds. A question that the engine answers after the bridge
+  stopped its wait counts with its full time. Each part uses about 1 % of one processor core while
+  the period is shorter than 30 seconds. It uses more in two cases. The first four questions about a
+  followed document come every two seconds, because T is 0 until then. When the questions take
+  different times, the part uses more by the difference. At 30 seconds, a part uses the time of one
+  question in each 30 seconds: 5 % of one core for a question of 1.5 seconds. The part `own` of
   most workspaces stays at two seconds. A Mathlib file opened in the Mathlib project has all of
   Mathlib in its part `own`, and its period grows as that of the packages. The bridge asks about
   every product at once after a build, a save or a change of the settings. It also does this when

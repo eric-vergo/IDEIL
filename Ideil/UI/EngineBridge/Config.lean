@@ -187,7 +187,9 @@ structure Config where
   change. It compares the settings of the projects at this interval too. -/
   inputsPollMs : Nat := 2000
   /-- Each part of the inputs (`Engine.InputsScope`) is asked about in periodic rounds that take at
-  most one part in this many of one core (100: 1 %), up to the ceiling `inputsCeilingMs`. A
+  most one part in this many of one core (100: 1 %), up to the ceiling `inputsCeilingMs`, once four
+  rounds of the followed document were measured (the first four come every `inputsPollMs`) and
+  while they take the same time (rounds that vary take more by the difference). A
   periodic round of a part comes `inputsIntervalMs` after the start of the last one, which
   stretches `inputsPollMs` to this many times T, the shortest of the last `inputsCostWindow`
   periodic rounds of that part (`Shared.ownCosts`, `Shared.pkgCosts`, `leastCost`), and to at most
@@ -205,8 +207,10 @@ structure Config where
   at the 2 s interval. -/
   inputsCostWindow : Nat := 4
   /-- The longest interval (ms) between two periodic rounds of a part, whatever T is. Past it a part
-  takes more than one part in `inputsCoreShare` of one core: at most `inputsAnswerMs` in this
-  interval (5 % of one core), because a round that takes longer gives no answer. The reason for
+  takes more than one part in `inputsCoreShare` of one core: one round in this interval, 5 % of
+  one core for a round of `inputsAnswerMs`, and more for a longer round (it counts with its whole
+  time when its answer comes, `startInputs`). A round longer than this interval is followed by the
+  next one when it returns. The reason for
   30 s: twice the interval of the packages of a file that imports all of Mathlib on a machine with
   a moderate load (15 to 19 s), so the 1 % rule decides at such a load; under a heavy load a
   change of an import outside IDEiL is found within 30 s and one round, never later. -/

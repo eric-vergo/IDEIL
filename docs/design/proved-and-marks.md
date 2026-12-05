@@ -257,10 +257,19 @@ most `Config.inputsCeilingMs` (30 s). T is the shortest time the front engine to
 last four periodic rounds of that part alone (`Shared.ownCosts`, `Shared.pkgCosts`, `leastCost`,
 `Config.inputsCostWindow`), 0 until four were measured. Nothing else is measured: the listing
 (400 to 530 ms for all of Mathlib: counted, it would give intervals of 40 to 53 s), the rounds of
-every input, and the settings readings are left out. So each part takes at most 1 % of one core while
-100 T is at most 30 s, and at most 5 % past it (a round in 30 s, and a round of more than 1.5 s gives no
-answer), and a file of a part is looked at again within `min(30 s, max(2 s, 100 T)) + T` plus a round of
-the other part in flight.
+every input, and the settings readings are left out. The times are kept for the followed document they
+were measured for (`PartCosts`): a document that becomes the followed one starts at 2 s. One window for
+the whole bridge would make a small file followed after a file that imports all of Mathlib wait as long
+as that file (about 13 s) for its first periodic round. A window per pool key was the other choice,
+rejected because the window of a document that comes back is about an engine that may have
+been replaced and imports that may have changed, and four rounds at 2 s measure it again in 8 s. A round
+that the engine answers after the round stopped waiting (1.5 s) counts with its whole time when its
+answer comes: left out, such rounds would keep T at 0, and the part would be asked again as soon as each
+question returned. So each part takes at most 1 % of one core while 100 T is at most 30 s, once four rounds were
+measured and while they take the same time (the first four come every 2 s; rounds that vary take more by
+the difference); past it a round of R in 30 s (5 % for 1.5 s, more for a longer round, and a round longer
+than 30 s followed at once by the next); and a file of a part is looked at again within
+`min(30 s, max(2 s, 100 T)) + T` plus a round of the other part in flight.
 For a file that imports all of Mathlib the part `own` is a handful of files (a round of 0 to 1 ms, so
 2 s) and the packages are 45,585 files (146 to 186 ms a round, so 14.6 to 18.6 s, measured at a load
 average of 6 to 12 on 24 cores; more load, a longer interval). A module of the workspace rebuilt in a

@@ -40,11 +40,14 @@ says what to do, what to look for, and what "pass" means. Answer by number.
 2. **The control: without a switch, the interval decides.** Wait for `✓✓` again. In the terminal run
    `sleep 5; touch /tmp/ideil-marks-hand/.lake/packages/dep/.lake/build/lib/lean/Dep.olean`, and
    click the IDEiL window before the five seconds are over (so the window is in front when the file
-   changes). Pass: the tab keeps `✓✓` for some seconds after the touch, and leaves it at most about
-   20 s after it (the interval of the packages and one round), with no further click.
+   changes). Pass: the tab leaves `✓✓` within about 20 s of the touch (the interval of the packages
+   and one round), with no further click. The periodic round can fall just after the touch, so the
+   tab can also leave `✓✓` at once: then wait for `✓✓` and repeat; pass only when one run kept the
+   tick for some seconds and every run left it within about 20 s.
 3. **Without the pixel chrome there is no focus trigger.** Quit, start the GUI as in step 3 of the
    set-up with `IDEIL_PX_CHROME=off` added in front, wait for `✓✓`, and repeat check 1. Pass: the
-   tab keeps `✓✓` after the click back, and leaves it at most about 20 s after the touch, as in
-   check 2.
+   tab leaves `✓✓` within about 20 s of the touch, as in check 2. When it leaves `✓✓` at once after
+   the click back, the periodic round may have fallen there: repeat; pass only when one run kept the
+   tick for some seconds after the click back and every run left it within about 20 s.
 
 Quit with Command-Q, and remove the workspace: `rm -rf /tmp/ideil-marks-hand`.
