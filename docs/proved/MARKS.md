@@ -50,7 +50,7 @@ Words used below:
   scan of the settings that left a folder out or did not read a file's text says so
   (`Project.SettingsScan.gap?`, kept with the engine's record when the engine is created,
   `Guard.settingsGapOf`). Either makes a finished check `uncovered why` (below), never `ready`. What is
-  watched has limits, stated in "What is not detected" (items 3, 4, 5 and 15).
+  watched has limits, stated in "What is not detected" (items 3, 4, 5, 15 and 18).
 
 ## The construction: where a verdict lives and what a tab compares
 
@@ -721,3 +721,13 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
     engine says anything, for a tab whose engine gave no answer about its inputs, nor after **Restart
     Engine** until the
     new run's statuses arrive.
+18. **What a check reads while it elaborates, and the environment.** The inputs IDEiL watches are the
+    build products of the imports, the project's native libraries and its settings ("inputs confirmed"
+    and "every input watched" at the top). What the check reads besides is not watched: a file that
+    `include_str` reads, a file that an elaborator, a macro or a tactic of the project opens, what an
+    `#eval`, `run_cmd` or `initialize` block reads or computes when it runs (files, the clock, the
+    network, other programs), in the file or in an imported module, and the environment variables of
+    the engine's process. A change of any of these after the check gives no new check: the mark stays
+    until the file, an import or the settings change, or the engine starts again (**Restart Engine**).
+    An `initialize` block of an imported module runs once, when the engine's process imports the
+    module, so what it read stays what it was for every later check in that process.

@@ -446,6 +446,14 @@ These are the things that the marks above leave out. They do not change:
   from the cache in the build folder of the project. The engines of IDEiL find a built file by the
   name of its module, in the build folders. Thus they report the import as missing, and IDEiL
   shows no positive mark.
+* IDEiL does not watch the files that a check reads while Lean elaborates the file. Examples are a
+  file that `include_str` reads and a file that an elaborator or a tactic of the project opens.
+  IDEiL also does not watch what an `#eval`, `run_cmd` or `initialize` block reads when it runs. This
+  is true in the file and in each imported module. IDEiL does not watch the environment variables
+  of the engine. When one of these changes, IDEiL does not check the file again. The mark stays
+  until the file, an import or the settings change, or until you run {cmd}[Lean: Restart Engine].
+  The engine runs the `initialize` block of an imported module one time, when it imports the
+  module.
 * IDEiL identifies a file on disk by its modification time. IDEiL does not find a file replaced by
   a different file with the same time, to the nanosecond. Until the next look at the disk (about
   every two seconds), a tab still shows the mark from before. A file can change so that IDEiL can no

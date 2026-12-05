@@ -755,3 +755,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
     marks, the other says why not.
 13. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the re-check: the
     verified re-check: …"); elsewhere "verified" alone is not used, since the word does not say by what.
+14. **What a check reads while it elaborates is not an input**: a file `include_str` or an elaborator of the
+    project reads, what an `#eval`, `run_cmd` or `initialize` block (of the file or of an imported module)
+    reads when it runs, and the environment variables of the engine's process. A change of them gives no
+    new check until the file, an import or the settings change, or the engine starts again
+    (`docs/proved/MARKS.md`, "What is not detected", item 18).
