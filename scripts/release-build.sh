@@ -279,6 +279,11 @@ selftest() {
     "echo x >'$T/a/out/ok'; (echo x >'$T/victim/x') 2>/dev/null; (echo x >'$T/sealroot/x') 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
   [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
   [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
+  # the sealed root, the toolchain, phase C and the trusted scripts stay denied inside an allowed folder
+  mkdir -p "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr"
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/a/sr" "$T/a/tc" "$T/a/c" "$T/a/tr" -- /bin/sh -c \
+    "for d in sr tc c tr; do (echo x >'$T/a/'\$d/x) 2>/dev/null; done; true"
+  for d in sr tc c tr; do [ ! -e "$T/a/$d/x" ] || { echo "selftest: the sandbox let a step write $d inside its folder"; bad=1; }; done
   # a step of phase A (pa_run) runs in that sandbox
   R="$T"; A="$T/a"; C="$T/c"; work="$T/a"; pa_builds="$T/a"; sealroot="$T/sealroot"; tc="$T/tc"
   token=probe; version=0; books_dir=""; gensrc=""; mkdir -p "$T/logs"
@@ -302,6 +307,12 @@ selftest() {
   printf 'ideil-sealed-build seal.cccccc 1 x\n' >"$T/victim/.sealed-build"
   printf 'ideil-sealed-build victimdir 1 x\n' >"$T/root/victimdir/.sealed-build"
   rl_bounded_remove "$T/root" "$T/root/victimdir" >/dev/null && { echo "selftest: removed a folder of another name"; bad=1; }
+  mkdir -p "$T/elsewhere/seal.dddddd"; rl_marker "$T/elsewhere/seal.dddddd"
+  rl_bounded_remove "$T/root" "$T/elsewhere/seal.dddddd" >/dev/null && { echo "selftest: removed a folder outside the root"; bad=1; }
+  local nl="$T/new"$'\n'"line"; mkdir -p "$nl/seal.eeeeee"; rl_marker "$nl/seal.eeeeee"
+  rl_bounded_remove "$nl" "$nl/seal.eeeeee" >/dev/null && { echo "selftest: removed a path with a newline"; bad=1; }
+  [ -d "$T/elsewhere/seal.dddddd" ] && [ -d "$nl/seal.eeeeee" ] || { echo "selftest: a refused folder was removed"; bad=1; }
+  rm -rf "$nl"
   rl_bounded_remove "$T/root" "$T/victim" >/dev/null && { echo "selftest: removed a folder outside the root"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.cccccc" >/dev/null && { echo "selftest: removed through a symbolic link"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.aaaaaa" >/dev/null && { echo "selftest: removed a folder without the marker"; bad=1; }

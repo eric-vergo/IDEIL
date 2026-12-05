@@ -298,6 +298,10 @@ def selftest():
         rc, out = run("w2")
         if "worktree-modified" not in out:
             bad.append(f"assume-unchanged hid an edit: {out!r}")
+        rc, out = run("c4", "HEAD")
+        with open(os.path.join(t, "c4", "Lib", "A.lean"), "rb") as f:
+            if f.read() != b"def a := 1 -- $Format:%H$\n":
+                bad.append("a commit export read the edited working file, not the blob")
         git(r, "update-index", "--no-assume-unchanged", "Lib/A.lean")
         git(r, "update-index", "--skip-worktree", "Lib/A.lean")
         rc, out = run("w3")

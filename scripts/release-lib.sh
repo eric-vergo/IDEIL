@@ -29,7 +29,7 @@ rl_root_ok() {
   rl_plain_path "$r" || { echo "the sealed root '$r' is not an absolute path on one line"; return 1; }
   [ ! -L "$r" ] || { echo "the sealed root $r is a symbolic link"; return 1; }
   [ -e "$r" ] || (umask 077 && /bin/mkdir -p "$r") || { echo "cannot make the sealed root $r"; return 1; }
-  [ -d "$r" ] && [ ! -L "$r" ] || { echo "the sealed root $r is not a folder"; return 1; }
+  [ -d "$r" ] || { echo "the sealed root $r is not a folder"; return 1; }
   [ "$(/usr/bin/stat -f %u "$r")" = "$(/usr/bin/id -u)" ] \
     || { echo "the sealed root $r is not owned by this account"; return 1; }
   mode="$(/usr/bin/stat -f %Lp "$r")"
