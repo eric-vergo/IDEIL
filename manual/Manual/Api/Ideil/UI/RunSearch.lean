@@ -64,6 +64,8 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.replaceInFilesCmd}
 
+{apiDecl Ideil.UI.State.notChangedText}
+
 {apiDecl Ideil.UI.State.searchMsg}
 
 {apiDecl Ideil.UI.RunSearch.handle}
