@@ -1,0 +1,47 @@
+# Quit with unsaved changes in two tabs, then Enter on the quit dialog's default button, Save All: both
+# files are written on disk and IDEiL stays open (the dialog's Save All saves and stays); the next quit
+# finds nothing unsaved and exits at once. Then the same with recovery copies on and their folder not
+# writable (no copy can be written): the quit asks, Enter saves, and the next quit exits.
+env IDEIL_ENGINE=off
+write $TMP/a.lean def a := 1\n
+write $TMP/b.lean def b := 2\n
+open $TMP/a.lean $TMP/b.lean
+type x
+key C-PgDn
+type y
+expect_row 0 ^ a\.lean\*  b\.lean\*$
+key C-q
+expect Unsaved changes in a\.lean, b\.lean\. Ctrl-Q again discards, Ctrl-S saves all, Esc
+expect \[Save All\] \[Discard\] \[Cancel\]
+key Enter
+assert_file $TMP/a.lean xdef a := 1\n
+assert_file $TMP/b.lean ydef b := 2\n
+expect_row 0 ^ a\.lean  b\.lean$
+expect_not \[Save All\]
+assert_alive
+key C-q
+wait_exit 0
+assert_file $TMP/a.lean xdef a := 1\n
+assert_file $TMP/b.lean ydef b := 2\n
+# no recovery copy can be written: the folder of the copies is read-only
+run mkdir -p home/recover && chmod 500 home/recover
+env IDEIL_RECOVERY=on
+env IDEIL_HOME=$TMP/home
+write $TMP/c.lean def c := 3\n
+open $TMP/c.lean
+type z
+expect c\.lean\*
+timeout 20
+expect Recovery copies cannot be written
+timeout 10
+key C-q
+expect Unsaved changes in c\.lean\.
+expect \[Save All\] \[Discard\] \[Cancel\]
+key Enter
+assert_file $TMP/c.lean zdef c := 3\n
+expect_not \[Save All\]
+assert_alive
+key C-q
+wait_exit 0
+assert_file $TMP/c.lean zdef c := 3\n
+run chmod 700 home/recover

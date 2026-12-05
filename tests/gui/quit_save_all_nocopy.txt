@@ -1,0 +1,17 @@
+# Quit when no recovery copy can be written (tests/gui/app-flows.sh flow `quit-save-all`, second part: the
+# recovery folder cannot be written, mode 0500), then Enter on the quit dialog's default button, Save All: the
+# file is saved and IDEiL stays open; the close button then quits at once, and the runner reads the file on disk
+# after the app exited.
+resize 140 40
+wait 500
+type -- saved although no copy could be written
+expect dirty = true
+expect 15000 message ~ Recovery copies cannot be written
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect message ~ Unsaved changes in ok.lean
+key Enter
+expect overlay = none
+expect dirty = false
+expect filecount $APP_FLOWS_DIR/ok.lean -- saved although no copy could be written = 1
+quit

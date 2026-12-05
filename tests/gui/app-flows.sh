@@ -1317,6 +1317,28 @@ PY
         fi
       fi
       ;;
+    quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved, IDEiL stays open,
+      # the next quit exits (tests/gui/quit_save_all.txt); then with recovery copies on and their folder not writable
+      # (tests/gui/quit_save_all_nocopy.txt). After each app exited, the runner reads the files on disk.
+      w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+      printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"
+      if run quit_save_all "$w/proj" "IDEIL_ENGINE=off APP_FLOWS_DIR=$w/proj" "$w/a.lean" "$w/b.lean"; then
+        if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
+            [ "$(cat "$w/proj/b.lean")" != "-- saved toodef b := 2" ]; then
+          echo "app-flows: FAIL ($f: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
+        else
+          summary="$summary $f:saved"; rm -rf "$w" "$w.run"
+          w="$(mktemp -d /tmp/ideil-app-quit-save-nocopy.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home/recover"
+          chmod 500 "$w/home/recover"
+          if run quit_save_all_nocopy "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home APP_FLOWS_DIR=$w/proj" \
+              tests/fixtures/ok.lean; then
+            if [ "$(head -1 "$w/proj/ok.lean")" != "-- saved although no copy could be written$(head -1 tests/fixtures/ok.lean)" ] ||
+                [ "$(tail -n +2 "$w/proj/ok.lean")" != "$(tail -n +2 tests/fixtures/ok.lean)" ]; then
+              echo "app-flows: FAIL ($f nocopy: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
+            else summary="$summary $f-nocopy:saved"; chmod 700 "$w/home/recover"; rm -rf "$w" "$w.run"; fi
+          else chmod 700 "$w/home/recover"; fi
+        fi
+      fi ;;
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
       # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or

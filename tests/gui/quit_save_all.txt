@@ -1,0 +1,26 @@
+# Quit with unsaved changes in two tabs, then Enter on the quit dialog's default button, Save All
+# (tests/gui/app-flows.sh flow `quit-save-all`, on copies of a.lean and b.lean): both tabs are saved and IDEiL
+# stays open (the dialog's Save All saves and stays); the close button then quits at once, as nothing is
+# unsaved, and the runner reads both files on disk after the app exited.
+resize 140 40
+wait 500
+expect tabs = a.lean | b.lean
+mouse press @tab:a.lean
+mouse release @tab:a.lean
+expect tab = a.lean
+type -- saved by the quit dialog
+expect tabs = a.lean* | b.lean
+mouse press @tab:b.lean
+mouse release @tab:b.lean
+expect tab = b.lean
+type -- saved too
+expect tabs = a.lean* | b.lean*
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect message ~ Unsaved changes in a.lean, b.lean
+key Enter
+expect overlay = none
+expect tabs = a.lean | b.lean
+expect filecount $APP_FLOWS_DIR/a.lean -- saved by the quit dialog = 1
+expect filecount $APP_FLOWS_DIR/b.lean -- saved too = 1
+quit
