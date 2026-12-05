@@ -405,8 +405,8 @@ tag := "arch-testing-gates"
     builds the theorems and the product programs, and the checker reads the built modules.
   * The script writes a seal manifest with the SHA-256 of each built file.
   * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not
-    read in a sandbox first ({file}`scripts/phase-a.sb`). Then it runs the sealed build. Then trusted
-    scripts make the bundle. As its last step, the release script compares each program of the
+    read in a sandbox first ({file}`scripts/phase-a.sb`). Then it runs the sealed build. Then
+    trusted scripts make the bundle. As its last step, the release script compares each program of the
     bundle and of the disk image with its digest in the seal manifest.
   * The gate and the release run the same proofs stage on the sealed directory. The proofs stage
     compares the generated chapter with the committed one. It runs the self-test and con-leche.
