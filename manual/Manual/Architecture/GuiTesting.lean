@@ -239,7 +239,8 @@ Two checks keep this result:
   in the log of the app that each live frame of an in-process live resize is presented in the
   transaction of the window. It also checks that the layer goes after the drag. It also checks that
   a zoom done from the run loop, as a menu item selected through Accessibility is, also draws live
-  frames.
+  frames. Each case needs one live frame or more, because a loaded machine presents fewer frames in
+  an animation of the same length.
 
 # Measuring Against VS Code
 %%%
