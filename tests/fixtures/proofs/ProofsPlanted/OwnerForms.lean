@@ -6,7 +6,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # A guarded state whose module breaks the rules of its own declarations
 
-Planted for the proofs check's self-test: the state's constructor is public; a function that
+Planted for the proofs check's self-test: the state's constructor is public; the starting value
+is compiled from other code (`implemented_by`); a function that
 returns a state is not on the check's list, and the list names one that does not exist; the
 interpreter `run` is compiled from other code (`implemented_by`); `runGet`'s type is not exactly
 its form; `run`'s theorem is about one operation only, and `runGet` has no theorem. The check must refuse each.
@@ -25,7 +26,11 @@ structure Cell where
   view : Tick := {}
 deriving Inhabited
 
-/-- The empty cell. -/
+/-- What compiled code runs for the empty cell: a cell of generation 9. -/
+def startImpl : EmptyCollection Cell := ⟨{ view := { gen := 9 } }⟩
+
+/-- The empty cell; compiled code runs `startImpl`. -/
+@[implemented_by startImpl]
 instance : EmptyCollection Cell := ⟨{}⟩
 
 /-- `c` in a new generation. -/

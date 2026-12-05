@@ -10,10 +10,13 @@
 # planted faults (tests/fixtures/proofs/; the re-check must reject the one the kernel never checked
 # and accept the clean one), then checks every
 # declaration's axioms against the allow-list, every theorem's docstring and the sources for what
-# the rule bans, and every declaration of the shipped GUI (IdeilGui.ProductMain, built here) against
-# the rules of the caches' state (`ProofsCheck.guarded`: the reference used only as a read of the
-# view's projections or a write by the interpreters `run` and `runGet`, its initializer exactly
-# `IO.mkRef {}`, the operations plain data, the two theorems of the exact statement), and the C
+# the rule bans, every declaration of the GUI's two builds (IdeilGui.ProductMain and IdeilGui.Main,
+# built here) against the rules of the caches' state (`ProofsCheck.guarded`: the reference, by its
+# exact private name, used only as a read of the view's projections or a write by the interpreters
+# `run` and `runGet` through IO's standard instances, its initializer exactly `IO.mkRef {}`, no
+# other declaration that can hold a state, the operations plain data, the two theorems of the
+# exact statement), the imports of every program root (built here) for compiled code outside the
+# toolchain (a csimp rewrite, the form of a csimp lemma, an export) and for test modules, and the C
 # sources for the reference's symbol (lake exe ideil-proofs-check), and compares the files it
 # generates with the committed ones: the manual's chapter manual/Manual/ProvedProperties.lean, the index
 # manual/proved.tsv that scripts/api-coverage.sh reads, and manual/proved-subjects.tsv (each
@@ -94,8 +97,10 @@ recheck() {
 }
 
 step build "$lake" build --wfail IdeilProofs ideil-proofs-check
-# the shipped GUI's modules, whose operations on a guarded type the check holds to their theorems
-step product-gui "$lake" build +IdeilGui.ProductMain
+# the roots of every program, product and test build, whose imports the check reads (the GUI's two
+# against the rules of the guarded state, all for compiled code outside the toolchain)
+step programs "$lake" build +IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main \
+  +EngineProductMain +EngineTestMain
 echo "-- engine"
 (cd "$root" && "$lake" build ideil-engine) >"$scratch/engine.log" 2>&1 \
   || { tail -n 40 "$scratch/engine.log"; echo "proofs: FAIL (engine)"; exit 1; }

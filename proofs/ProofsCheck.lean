@@ -1001,9 +1001,9 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
   let want := mkPrivateNameCore g.refModule g.ref
   let refs := env.constants.fold (init := #[]) fun acc n _ =>
     if privateToUserName n == g.ref then acc.push n else acc
-  let pick := if env.contains want then some want
-    else (refs.find? (modOf · == some g.refModule)) <|> refs[0]?
-  let some ref := pick | return out.push s!"{g.ref}: not found, so its uses are not checked"
+  let pick := if env.contains want then some want else refs.find? (modOf · == some g.refModule)
+  let some ref := pick
+    | return out.push s!"{g.ref}: not found in {g.refModule}, so its uses are not checked"
   for n in refs do
     unless n == ref do
       out := out.push s!"{n}: a second constant named {g.ref} (in {(modOf n).getD .anonymous}), \
@@ -1407,6 +1407,8 @@ def planted : List (Name × List String) :=
      ["ProofsPlanted.RefDeclared.cell: the reference is not private",
       "ProofsPlanted.RefDeclared.cell: its type `ST.Ref IO.RealWorld ProofsPlanted.Cell.Cell` is \
         not exactly"]),
+   (`ProofsPlanted.RefMoved,
+     ["ProofsPlanted.Cell.cell: declared in ProofsPlanted.RefMoved, not in ProofsPlanted.Cell"]),
    (`ProofsPlanted.RefLeak,
      ["RefLeak.peek: reads ProofsPlanted.RefLeak.cell through instances",
       "RefLeak.stolen: casts", "RefLeak.stolen: its type"]),
@@ -1450,6 +1452,7 @@ def planted : List (Name × List String) :=
       "OwnerForms.Cell.zero: listed as returning a ProofsPlanted.OwnerForms.Cell, but no such",
       "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by",
       "ProofsPlanted.OwnerForms.runGet: its type is not exactly",
+      "ProofsPlanted.OwnerForms.instEmptyCollectionCell: compiled code replaces it",
       "ProofsPlanted.OwnerForms.run_view: its statement is not exactly",
       "ProofsPlanted.OwnerForms.runGet_view: no such theorem"])]
 
@@ -1478,6 +1481,8 @@ def plantedGuarded (m : Name) : Array Guarded :=
   | `ProofsPlanted.RefInitStart | `ProofsPlanted.RefMeta | `ProofsPlanted.RefSaved
   | `ProofsPlanted.RefDeclared | `ProofsPlanted.RefLeak => #[cellGuard (m.componentsRev.head!)]
   | `ProofsPlanted.RefElsewhere | `ProofsPlanted.Holders => #[cellGuard `CellRef]
+  | `ProofsPlanted.RefMoved =>
+    #[{ cellGuard `CellRef with ref := `ProofsPlanted.Cell.cell, refModule := `ProofsPlanted.Cell }]
   | `ProofsPlanted.RecState =>
     #[plantGuard m `Hist (m ++ `hist) #[`Hist.view]
       #[`Hist.bump, `instEmptyCollectionHist, `instInhabitedHist, `run, `runGet]]
