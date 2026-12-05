@@ -447,7 +447,9 @@ same bytes.
   `scripts/dependency-pins.txt`: with `--commit`, `git archive` of that commit; without it, the files
   `git ls-files` lists, as they are on disk, so a gate before a commit checks the edits it will commit.
   An untracked `.lean` file anywhere in the checkout outside a `.lake` folder is then a fault: it is
-  not copied, and it would be a file another search path could read. The seal records which (`exported
+  not copied, and it would be a file another search path could read. So is a tracked `.lean` file under
+  a walked top-level name (in any letter case) that the sealed build does not copy, such as a
+  root-level `IdeilProofs/` beside `proofs/IdeilProofs/`. The seal records which (`exported
   commit`, `exported worktree`, or `exported worktree-modified` when tracked files differ from HEAD).
   Each git package of the root's manifest goes to `src/.lake/packages/<p>` at its manifest revision from
   the git objects of the package folder in `--packages-from` (default the checkout): only the object
@@ -457,12 +459,16 @@ same bytes.
   command runs in it. So a working-copy edit, an untracked file and a build product of a package folder
   cannot enter, and Lake finds each package at its revision without fetching (it needs a git repository
   at the revision). Every package checkout here held its pinned revision's objects locally.
-- **The clean environment.** Every program runs under `env -i` with `HOME` and `TMPDIR` inside the
-  directory, `PATH=/usr/bin:/bin:/usr/sbin:/sbin` (so the C compiler is `/usr/bin/cc`, which xcrun
+- **The clean environment.** The script itself starts again under `env -i` with the system's
+  `/bin/bash` (the dynamic loader's variables do not reach a system program's start), keeping only
+  `LEAN_NUM_THREADS`; the toolchain is `<home>/.elan/toolchains/<lean-toolchain>` with the account's home
+  from the user database (`dscl`), never from `HOME`, `ELAN_HOME` or another variable of the caller.
+  Every program it runs runs under `env -i` with `HOME` and `TMPDIR` inside the directory, `PATH=/usr/bin:/bin:/usr/sbin:/sbin` (so the C compiler is `/usr/bin/cc`, which xcrun
   resolves to the Command Line Tools' clang, and the SDK is xcrun's), `LANG=C`, git without global or
   system configuration and with local transports only, `LAKE_NO_CACHE=true`, `LAKE_ARTIFACT_CACHE=false`
   and `LEAN_NUM_THREADS`; the toolchain is `$ELAN_HOME/toolchains/<lean-toolchain>` by absolute path
-  (`proofs/lean-toolchain` must name the same), and the checker gets `LEAN_SYSROOT`, `LEAN_PATH` and
+  (`proofs/lean-toolchain` must name the same: an owner whose elan folder is elsewhere gets a refusal,
+  not another toolchain), and the checker gets `LEAN_SYSROOT`, `LEAN_PATH` and
   `LEAN_SRC_PATH` from that Lake. `LEAN_PATH`, `LEAN_SRC_PATH`, `LAKE_HOME`, `LEAN_SYSROOT`,
   `ELAN_TOOLCHAIN`, `LEAN_CC`, `LAKE_ARTIFACT_CACHE`, `LAKE_CONFIG`, `DYLD_*` and the caller's `PATH` do
   not reach it. Nothing else runs there: no test library, no `IdeilArt`, no manual or generator build,
