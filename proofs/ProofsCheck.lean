@@ -1809,7 +1809,7 @@ A theorem covers what its statement says about the logical value of the definiti
 that definition compiled. In compiled code, native implementations replace parts of the library of
 core Lean, and IDEiL trusts these implementations here. No theorem is about a constant of IDEiL
 that compiled code replaces (`implemented_by`, `extern` on a definition, `csimp`, a `partial`
-definition), and the gate refuses such a theorem. Outside the toolchain, the gate refuses each
+definition). The gate refuses such a theorem. Outside the toolchain, the gate refuses each
 `csimp` lemma and each `export`, in IDEiL and in the packages that it uses. It also refuses each
 `implemented_by`, except the constructor index that the compiler makes and six replacements
 that the check lists with their reasons. An `extern` must bind an `opaque` to a C function in a
