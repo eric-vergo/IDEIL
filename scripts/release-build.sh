@@ -102,11 +102,13 @@ fail() { echo "release-build: FAIL ($*)"; exit 1; }
 # step <text>: print the heading of a step.
 step() { echo "== release-build: $*"; }
 # clean_git <args...>: git in the release checkout with no setting of the machine: no global or system
-# configuration, no hooks, no signature, no conversion of line endings.
+# configuration, no hooks, no signature, no conversion of line endings, and no automatic garbage
+# collection (which runs in the background and repacks the objects while the release copies them).
 clean_git() {
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 /usr/bin/git -C "$dest" \
     -c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.autocrlf=false -c core.fileMode=true \
-    -c core.symlinks=true -c core.precomposeUnicode=false -c core.quotepath=off -c core.fsmonitor=false "$@"
+    -c core.symlinks=true -c core.precomposeUnicode=false -c core.quotepath=off -c core.fsmonitor=false \
+    -c gc.auto=0 -c maintenance.auto=false "$@"
 }
 # size_hash <file>: print `<bytes> bytes, sha256 <hash>` of a file.
 size_hash() { echo "$(stat -f %z "$1") bytes, sha256 $(sha "$1")"; }
