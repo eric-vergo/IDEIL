@@ -21,10 +21,19 @@ variables grepped from the sources. Checks:
                      stub: the ones ideil-gui-test runs), or `engine: text` (unit only) found in
                      tests/engine/run.sh;
        pty           `NAME` = tests/scenarios/NAME.txt, or `test_x.py::[Class.]test_name`;
-       gui script    `NAME` = tests/gui/NAME.txt or .sh, or scripts/NAME.sh;
+       gui script    `NAME` = tests/gui/NAME.txt or .sh, or scripts/NAME.sh, run by a runner (below);
        real QA       free text (only backticked `scripts/*.sh` / `docs/*` paths are checked);
   3. a cell is a `; `-separated list of backticked refs, or `none`, `n.a.` / `n.a. (why)`,
      `pending (who)`; anything else is a format error.
+
+A cited gui script is *run by a runner* when the closure of the runners names it (`runner_closure`): starting
+from scripts/qa.sh, scripts/accept.sh, scripts/gate.sh (their fixed lists), scripts/gui-smoke.sh and
+scripts/gui-regress.sh (whose flows smoke-flows.list and app-flows.list name, gen-registry.py --check holding each
+listed flow to its arm), tests/gui/app-flows.sh and every tests/pty/test_*.py (the pty runner's discovery), each
+`scripts/…` and `tests/…` script one of them names (`.sh`, `.py`) is added, until none is new. A `.sh` reference is
+run when its path is named in that closure, a `.txt` step script when its name is. Otherwise the row passes only
+when its real-QA cell marks the script manual: `manual: docs/hand-tests/<file>.md`, a hand test that exists and
+names the script.
 
 Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any error. `--suggest`
 instead prints matrix rows for every registered feature with heuristically found tests (the
@@ -217,16 +226,99 @@ def unit_name_error(kind, ids, name, keys_of):
            f"or keys ({', '.join(keys) or 'none'})"
 
 
+# The runners a gui script must be reachable from (paths under ROOT), and the folders whose scripts the closure may add.
+RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh", "scripts/gui-smoke.sh", "scripts/gui-regress.sh",
+                "tests/gui/app-flows.sh"]
+SCRIPT_REF = re.compile(r"(?<![\w./-])((?:scripts|tests)/[\w./-]+\.(?:sh|py))")
+
+
+def runner_closure(root=ROOT):
+    """The set of runner files (relative paths) and their joined text: RUNNER_ROOTS, every tests/pty/test_*.py,
+    and each script under scripts/ or tests/ that one of them names, transitively."""
+    todo = [r for r in RUNNER_ROOTS if os.path.isfile(os.path.join(root, r))]
+    pty = os.path.join(root, "tests", "pty")
+    if os.path.isdir(pty):
+        todo += sorted("tests/pty/" + n for n in os.listdir(pty) if n.startswith("test_") and n.endswith(".py"))
+    seen, texts = set(), []
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        t = read(os.path.join(root, f))
+        texts.append(t)
+        for ref in SCRIPT_REF.findall(t):
+            ref = os.path.normpath(ref)
+            if ref not in seen and os.path.isfile(os.path.join(root, ref)):
+                todo.append(ref)
+    return seen, "\n".join(texts)
+
+
+def run_error(root, closure, ref, path, real_qa):
+    """None when the gui script `ref` (found at `path`, relative) is run by a runner (`closure`: the files and
+    their text) or marked manual in the row's real-QA cell; else the error text."""
+    files, text = closure
+    if path.endswith(".sh"):
+        if path in files or path in text:
+            return None
+    elif re.search(r"(?<![\w-])" + re.escape(ref) + r"(?![\w-])", text):
+        return None
+    for doc in re.findall(r"manual: (docs/hand-tests/[\w./-]+\.md)", real_qa or ""):
+        full = os.path.join(root, doc)
+        if os.path.isfile(full) and ref in read(full):
+            return None
+    return (f"{path} is run by no runner (qa.sh, accept.sh, gate.sh, gui-smoke, gui-regress, app-flows, the pty "
+            f"suite, or a script they run); wire it into one, or mark it `manual: docs/hand-tests/<file>.md` in "
+            f"the real-QA cell")
+
+
+def selftest_runners():
+    """The run-by-a-runner rule on a planted tree: a script reached through a runner passes, one nothing runs
+    fails, and one marked manual with an existing hand test passes; returns the faults found."""
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory(prefix="feature-coverage-") as d:
+        def put(rel, text):
+            """Write `text` to `rel` under the planted tree."""
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+        put("scripts/qa.sh", "bash scripts/inner.sh\n")
+        put("scripts/inner.sh", "bash tests/gui/reached.sh; gui-drive tests/gui/flow_reached.txt\n")
+        put("tests/gui/reached.sh", "true\n")
+        put("tests/gui/orphan.sh", "true\n")
+        put("tests/gui/flow_reached.txt", "expect x = y\n")
+        put("tests/gui/flow_orphan.txt", "expect x = y\n")
+        put("tests/pty/test_a.py", "run('tests/gui/from_pty.sh')\n")
+        put("tests/gui/from_pty.sh", "true\n")
+        put("docs/hand-tests/display.md", "Run tests/gui/orphan.sh by hand and look.\n")
+        c = runner_closure(d)
+        cases = [("reached", "tests/gui/reached.sh", "", True), ("flow_reached", "tests/gui/flow_reached.txt", "", True),
+                 ("from_pty", "tests/gui/from_pty.sh", "", True), ("orphan", "tests/gui/orphan.sh", "", False),
+                 ("flow_orphan", "tests/gui/flow_orphan.txt", "", False),
+                 ("orphan", "tests/gui/orphan.sh", "manual: docs/hand-tests/display.md", True),
+                 ("orphan", "tests/gui/orphan.sh", "manual: docs/hand-tests/none.md", False),
+                 ("flow_orphan", "tests/gui/flow_orphan.txt", "manual: docs/hand-tests/display.md", False)]
+        for ref, path, qa, ok in cases:
+            got = run_error(d, c, ref, path, qa) is None
+            if got != ok:
+                bad.append(f"{path} with {qa or 'no mark'}: {'passes' if got else 'fails'}, want {'pass' if ok else 'fail'}")
+    return bad
+
+
 def selftest():
-    """Run `unit_name_error` on two in-memory rows (a related citation, an unrelated one); 1 if it
-    answers wrongly, else 0."""
+    """Run `unit_name_error` on two in-memory rows (a related citation, an unrelated one) and the
+    run-by-a-runner rule on a planted tree; 1 if either answers wrongly, else 0."""
+    runner_faults = selftest_runners()
+    for f in runner_faults:
+        print(f"selftest: runner rule: {f}")
     keys_of = {"quit": ["Ctrl-Q"]}
     ids = ["`quit`", "Quit"]
     good = unit_name_error("command", ids, "quit: with unsaved changes the first Ctrl-Q asks", keys_of)
     bad = unit_name_error("command", ids, "replace in files: the confirm dialog opens (", keys_of)
     near = unit_name_error("command", ["`restartEngine`", "Lean: Restart Engine"],
                            "motion: Ctrl-Right moves a word", {"restartEngine": ["Ctrl-R"]})
-    if good is None and bad is not None and near is not None:
+    if good is None and bad is not None and near is not None and not runner_faults:
         print("selftest: PASS")
         return 0
     print(f"selftest: FAIL (related {good!r}, unrelated {bad!r}, key prefix {near!r})")
@@ -282,6 +374,7 @@ class Tests:
         for fn in os.listdir(gd):
             if fn.endswith(".txt"):
                 self.guitext[fn[:-4]] = read(os.path.join(gd, fn))
+        self.closure = runner_closure()
         self.pyfiles = {}
         pd = os.path.join(ROOT, "tests", "pty")
         for fn in os.listdir(pd):
@@ -306,8 +399,9 @@ class Tests:
             return f"no check named `{prefix}…` in LeanTests/{f}.lean"
         return None
 
-    def check(self, layer, ref):
-        """None if the test reference `ref` exists for `layer`, else the error text."""
+    def check(self, layer, ref, real_qa=""):
+        """None if the test reference `ref` exists for `layer` (a gui script: and a runner runs it, or the row's
+        `real_qa` cell marks it manual), else the error text."""
         if layer in ("unit", "stub"):
             if layer == "unit" and ref.startswith("engine: "):
                 return None if ref[8:] in self.engine else f"`{ref[8:]}` not in tests/engine/run.sh"
@@ -324,10 +418,8 @@ class Tests:
         if layer == "gui script":
             for p in [("tests", "gui", ref + ".txt"), ("tests", "gui", ref + ".sh"), ("scripts", ref + ".sh")]:
                 if os.path.exists(os.path.join(ROOT, *p)):
-                    # a step script nothing runs tests nothing
-                    if p[-1].endswith(".txt") and ref not in self.runners:
-                        return f"tests/gui/{ref}.txt is run by no runner (gui-smoke, gui-regress, tests/gui/*.sh)"
-                    return None
+                    # a script nothing runs tests nothing
+                    return run_error(ROOT, self.closure, ref, "/".join(p), real_qa)
             return f"no tests/gui/{ref}.txt|.sh or scripts/{ref}.sh"
         if layer == "real QA":
             if re.fullmatch(r"(scripts|docs|tests)/\S+", ref):
@@ -373,7 +465,7 @@ def check_cells(tests, kind, n, cells, errors, ids=(), keys_of=None):
         for tok in split_refs(cell):
             if tok.startswith("`"):
                 ref = strip_code(tok)
-                err = tests.check(layer, ref)
+                err = tests.check(layer, ref, cells[4] if len(cells) > 4 else "")
                 if not err and layer == "unit" and not ref.startswith("engine: ") and ids:
                     err = unit_name_error(kind, ids, ref.split(": ", 1)[1], keys_of or {})
                 if err:
