@@ -123,6 +123,10 @@ class B6ScratchTest(unittest.TestCase):
         self.assertIn("[Scratchpad]", a.text())
         a.send_keys("<C-z>")
         # 5. a second instance reads the history: Lean: Scratchpad, Up shows the newest entry
+        # (the input still holds the recalled command and copies are off: the quit names it, and
+        # the quit key again loses it)
+        a.send_keys("<C-q>")
+        a.wait_for(r"The Scratchpad's input has no recovery copy \(recovery copies are off\)")
         a.send_keys("<C-q>")
         a.wait_exit(10)
         b = self.open(engine="supervised")
