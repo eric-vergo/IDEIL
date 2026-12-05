@@ -24,6 +24,7 @@ key Enter
 wait 1000
 type lean --version > @OUT@/leanver.txt 2>&1
 key Enter
-wait 3000
+# the runner reads the file once the shell wrote lean's answer, not after a fixed wait
+expect 15000 filecount @OUT@/leanver.txt Lean (version != 0
 expect chrome ~ Restricted mode
 quit

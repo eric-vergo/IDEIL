@@ -14,6 +14,7 @@ key Enter
 wait 1000
 type lean --version > @OUT@/leanver.txt 2>&1
 key Enter
-wait 3000
+# the runner reads the stubs' log once the shim logged the call, not after a fixed wait
+expect 15000 filecount @OUT@/../calls.log --version != 0
 expect chrome !~ Restricted mode
 quit
