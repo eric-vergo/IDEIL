@@ -83,8 +83,9 @@ that compiled code replaces (`implemented_by`, `extern` on a definition, `csimp`
 definition). The gate refuses such a theorem. Outside the toolchain, the gate refuses each
 `csimp` lemma and each `export`, in IDEiL and in the packages that it uses. It also refuses each
 `implemented_by`, except the constructor index that the compiler makes and six replacements
-that the check lists with their reasons. An `extern` must bind an `opaque` to a C function in a
-file under `c/`. Thus IDEiL trusts the compiled code of the toolchain, the C code and the six
+that the check lists with their reasons. The check pins the code of each of these replacements
+and of each `unsafe` declaration. An `extern` must bind an `opaque` to a C function that a file
+under `c/` defines, and the check keeps a closed list of these bindings. Thus IDEiL trusts the compiled code of the toolchain, the C code and the six
 listed replacements, and no theorem reaches one of these replacements. The compiler runs a
 recursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as
 part of the toolchain. For code in C, the statement is about a Lean model of the C expression.
@@ -104,7 +105,14 @@ compares each step with a model that uses lists of characters.
 The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
 each run:
 
+* The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker
+  that it keeps outside the tree.
+* Before the build, the checker scans the sources of the modules. Code that runs during a build
+  must be in a file that the check pins. Each `initialize` must make a reference and do nothing
+  more.
 * The package is built with warnings as errors.
+* The process that gives the verdict reads only the data of the built modules. It runs no code
+  of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the
   second checker of the editor of IDEiL, checks it in its own process. Thus no proof stands only on
   the word of the process that elaborated it.
@@ -136,9 +144,10 @@ each run:
   a state. No Lean code outside the toolchain can cast a value to or from a state. Near the
   state, no declaration can have compiled code of its own, and no `unsafe` declaration can name
   the state. The module of the state and the module of the reference must hold exactly the
-  declarations of two lists in the check. The stage also scans the C files for the name of the
-  reference. It does not read C code in other ways, or code that a metaprogram gives to the
-  compiler directly.
+  declarations of two lists in the check. Code with compiled code of its own cannot use a type
+  of the content of the caches. The stage also scans the C files for the name of the reference.
+  It does not read C code in other ways. It does not compare the compiled code with a new
+  compilation of the declarations.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
