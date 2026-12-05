@@ -15,10 +15,11 @@
 # off-screen) run by scripts/par.py on IDEIL_TEST_JOBS workers without the GUI lock; one build first.
 # PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library; the
 # last line lists the shot paths in flow order, as the serial run printed them. A flow that fails in
-# parallel runs once more alone; it passes only when that run passes, and a `retried alone` line names it.
-# With the user's watch toggle on for gui-smoke or app-flows (scripts/watch.sh), those flows run one at
-# a time on the display (scripts/watch.sh drive; the others in parallel as usual); a flow that fails watched
-# runs once more hidden (`retried hidden`).
+# parallel (or while watched) runs once more alone and hidden (scripts/retry_rule.py): when that run passes, the
+# flow is RETRIED (a counted pass, a `gui-smoke: RETRIED: <flow> …` line) only when scripts/timing-bound.txt
+# marks it, and FLAKY (a failure, `gui-smoke: FLAKY: <flow> …`, the first log kept as <flow>.first.log)
+# otherwise. With the user's watch toggle on for gui-smoke or app-flows (scripts/watch.sh), those flows run one
+# at a time on the display (scripts/watch.sh drive; the others in parallel as usual).
 # Usage: bash scripts/gui-smoke.sh [out-dir] [--serial] [--foreground] [--flow NAME] [--list]
 #   out-dir: default /tmp/ideil-gui-smoke.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --serial: one flow at a time; --foreground: the visible, frontmost windows of before (implies
@@ -603,27 +604,23 @@ par=(python3 -I scripts/par.py --logs "$logs" --title gui-smoke --first "$(echo 
 [ "$serial" = 1 ] && par+=(--serial)
 wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-smoke)"  # the user's watch toggle
 if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs"; pr=$?; else "${par[@]}" "$jobs"; pr=$?; fi
-res=""; appflows=""; failed=""; retried=""
+res=""; appflows=""; failed=""
+# a flow that failed (in parallel, or while watched) runs once more alone and hidden (scripts/retry_rule.py): RETRIED,
+# a counted pass, only when scripts/timing-bound.txt marks it; FLAKY, a failure with the first log kept, otherwise
+if [ "$serial" = 0 ]; then
+  IDEIL_WATCH=off python3 -I scripts/retry_rule.py rerun --runner gui-smoke --jobs "$jobs" --logs "$logs" >"$logs/retry.out" 2>&1
+fi
 for f in $all; do
   log="$logs/$f.log"
-  st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
-  if [ "$st" != ok ] && [ "$serial" = 0 ]; then  # once more, alone (a flow's waits are wall-clock: load-sensitive)
-    how="in parallel"; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && how="while watched"
-    cp "$log" "$log.first"; echo "gui-smoke: $f failed $how ($st), once more alone" >&2
-    if bash scripts/gui-smoke.sh "$out" --flow "$f" >"$log" 2>&1; then
-      if [ "$how" = "in parallel" ]; then retried="$retried $f"; else rewatched="${rewatched:-} $f"; fi
-      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; pr=0
-    fi
-  fi
   res="$res"$'\n'"$(cat "$log" 2>/dev/null)"
   case "$f" in app_*) appflows="$appflows$(sed -n 's/^app-flows: PASS (flow:expects\/seconds\(.*\))$/\1/p' "$log")" ;; esac
   st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
-  if [ "$st" != ok ]; then
+  if [ "$st" != ok ] && [ "$st" != RETRIED ]; then
     failed="$failed $f"; echo "---- $f ($st): $log"; tail -15 "$log" | sed 's/^/   /'
   fi
 done
-for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"; done
-for f in ${rewatched:-}; do echo "gui-smoke: retried hidden: $f (failed while watched, log $logs/$f.log.first; passed hidden)"; done
+[ "$serial" = 0 ] && cat "$logs/retry.out"
+[ -z "$failed" ] && pr=0
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
 # the scratch HOME the apps ran under (CFFIXED_USER_HOME: a product leak lands there) and the real one
 leakWeb="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/ideil-gui" "$h/Library/Caches/ideil-gui" -newer "$mkWeb" -type f 2>/dev/null; done | head -5)"
@@ -631,9 +628,14 @@ rm -f "$mkWeb"
 [ -z "$leakWeb" ] || { echo "$leakWeb"; echo "gui-smoke: FAIL (an isolated run wrote WebKit data under ~/Library)"; exit 1; }
 echo "gui-smoke: no WebKit data under ~/Library; app-flows: flow:expects/seconds$appflows"
 if [ -n "$failed" ] || [ "$pr" -ne 0 ]; then
-  for f in $failed; do echo "gui-smoke: FAIL ($f: $(grep -h 'FAIL' "$logs/$f.log" | tail -1); log $logs/$f.log)"; done
+  for f in $failed; do
+    st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
+    if [ "$st" = FLAKY ]; then echo "gui-smoke: FLAKY ($f: failed, then passed alone; first log $logs/$f.first.log)"
+    else echo "gui-smoke: FAIL ($f: $(grep -h 'FAIL' "$logs/$f.log" | tail -1); log $logs/$f.log)"; fi
+  done
   exit 1
 fi
-echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
+nre="$(grep -c '^gui-smoke: RETRIED: ' "$logs/retry.out" 2>/dev/null)"
+echo "gui-smoke: PASS (exit 0; ${nre:-0} retried; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write gui-smoke "$out"
 exit 0

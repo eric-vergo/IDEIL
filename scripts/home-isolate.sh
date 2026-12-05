@@ -12,6 +12,13 @@
 # toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
 # IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
 # home-guard.sh). Nested scripts (IDEIL_REAL_HOME already set) keep the scratch home they got.
+# The home it makes records its owner, `<pid> <start time>` of the sourcing shell, in `.ideil-home-owner`, and is
+# removed when that shell exits (an EXIT trap, set when the shell has none yet; a script that sets its own EXIT
+# trap replaces it, and its home is then left to the sweep below). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`
+# (qa.sh and accept.sh run it first) removes only homes whose owner is gone (the pid not running, or running with
+# another start time), never one without an owner record.
+# It works sourced from bash or zsh; a shell where it cannot find its own folder gets an error and status 1
+# before anything is changed.
 # `open -n` does not pass the shell's environment to the app it starts: IDEIL_OPEN_ISOLATE holds
 # the `--env` arguments for it (`open -n ${IDEIL_OPEN_ISOLATE[@]+"${IDEIL_OPEN_ISOLATE[@]}"} …`;
 # the `+` form because bash 3.2 calls an empty array unbound under `set -u`).
@@ -21,6 +28,15 @@
 # Exit status: none of its own (it is sourced).
 # Shell, not Lean: it sets the calling shell's environment before any program is started, which only
 # sourcing can do.
+# this file's folder: BASH_SOURCE in bash, the zsh prompt escape %x when sourced from zsh; found before anything
+# changes, so a shell that cannot name it is refused with the environment untouched
+_hi_dir="${BASH_SOURCE[0]:-${(%):-%x}}"
+_hi_dir="$(cd "$(dirname "$_hi_dir")" 2>/dev/null && pwd)"
+if [ -z "$_hi_dir" ] || [ ! -r "$_hi_dir/env.sh" ] || [ ! -r "$_hi_dir/home_isolate.py" ]; then
+  echo "home-isolate.sh: ERROR: cannot find its own folder (scripts/env.sh) from this shell; nothing was changed" >&2
+  unset _hi_dir
+  return 1 2>/dev/null || exit 1
+fi
 if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   export IDEIL_REAL_HOME="$HOME"
   export ELAN_HOME="${ELAN_HOME:-$HOME/.elan}"
@@ -34,18 +50,23 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
       && [ -d "$HOME/Library/Caches/ms-playwright" ]; then
     export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright"
   fi
-  # scratch homes of earlier runs: removed after a day (only this exact name pattern, own ones)
-  find /tmp/ -maxdepth 1 -name 'ideil-home.*' -type d -mtime +0 -user "$(id -u)" \
-    -exec rm -rf {} + 2>/dev/null || true
   _hi_h="$(mktemp -d /tmp/ideil-home.XXXXXX)"
+  # the owner: this shell's pid and its start time (a pid reused later has another start time)
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" 2>/dev/null | sed 's/^ *//; s/ *$//')" >"$_hi_h/.ideil-home-owner"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
+  # removed when this shell exits (unless the shell already has an EXIT trap, which is left as it is)
+  # shellcheck disable=SC2064
+  # (the list goes through a file: a command substitution's subshell does not see zsh's traps)
+  trap >"$_hi_h/.ideil-traps" 2>/dev/null
+  grep -qw EXIT "$_hi_h/.ideil-traps" 2>/dev/null || trap "rm -rf '$_hi_h'" EXIT
+  rm -f "$_hi_h/.ideil-traps"
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
 # The toolchain every suite runs under (docs/design/testing.md): the one this
 # checkout's lean-toolchain names, its bin first on PATH, never elan's default (scripts/env.sh).
 # shellcheck source=env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+source "$_hi_dir/env.sh"
 # Workspace trust for the suites (docs/design/testing.md): unless the caller names its
 # own (a test of trust itself names an empty file), IDEIL_TRUST is a file in the scratch home that
 # trusts the fixture roots: /tmp, $TMPDIR and this checkout, each by its real path. Every launch below
@@ -54,7 +75,7 @@ if [ -z "${IDEIL_TRUST:-}" ]; then
   _hi_t="$HOME/.ideil-suite-trust"
   { (cd /tmp && pwd -P)
     [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ] && (cd "$TMPDIR" && pwd -P)
-    (cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P); } >"$_hi_t"
+    (cd "$_hi_dir/.." && pwd -P); } >"$_hi_t"
   export IDEIL_TRUST="$_hi_t"
   unset _hi_t
 fi
@@ -70,3 +91,4 @@ IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HO
   --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH"
   --env "IDEIL_TRUST=$IDEIL_TRUST" --env "IDEIL_LIBRARY=$IDEIL_LIBRARY"
   --env "IDEIL_STATUS_BAR=$IDEIL_STATUS_BAR")
+unset _hi_dir

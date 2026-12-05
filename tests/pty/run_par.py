@@ -18,9 +18,11 @@ time per run).
 The output is unittest's verbose output in discovery order (each test's line, its stderr notes, the
 FAIL/ERROR blocks, `Ran N tests in Xs`, then `OK (...)` or `FAILED (...)`), as the serial run prints
 it, so scripts/qa.sh and its readers see the same lines. A test that fails in a parallel shard is run once
-more alone after all shards finished (load-sensitive timings: a paste under 4 s, a worker replaced in
-12 s, resizes in 3 s); it counts as passed only when that retry passes, and the summary names every
-retried test and its first log ("retried alone"). `--serial`: one process, no retry.
+more alone after all shards finished, under the runners' retry rule (scripts/retry_rule.py): when the retry
+passes, a test that scripts/timing-bound.txt marks (it asserts a duration: a paste, a timed open, a storm of
+resizes) is RETRIED, a counted pass (`pty: RETRIED: <id> …`), and any other test is FLAKY, a failure
+(`pty: FLAKY: <id> …`, its word FLAKY, `FAILED (flaky=N)`), its first log named; a retry that fails again
+fails. `--serial`: one process, no retry.
 `IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)); each shard starts when one of the
 machine-wide test slots is free (scripts/par.py, IDEIL_TEST_SLOTS). `--write-durations` rewrites the
 durations file from this run (every run writes `<log-dir>/durations.tsv`). Exit status 0 when every test passed or was skipped, 1 otherwise, 2 on
@@ -40,6 +42,9 @@ import traceback
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# the folder the suite is discovered in: this one, or IDEIL_PTY_START (scripts/retry_rule.py's self-test plants a
+# suite there)
+START = os.environ.get("IDEIL_PTY_START") or HERE
 DEFAULT_WEIGHT = 6.0
 # Units that must stay in one shard, by test id prefixes: the Mathlib tests (one multi-GB Mathlib
 # process at a time per run; three worktrees at once would otherwise start six).
@@ -62,9 +67,9 @@ def flatten(suite):
 
 def discover():
     """The suite of `python3 -m unittest discover -s tests/pty`, flattened (loader errors included)."""
-    if HERE not in sys.path:
-        sys.path.insert(0, HERE)
-    return flatten(unittest.defaultTestLoader.discover(HERE, top_level_dir=HERE))
+    if START not in sys.path:
+        sys.path.insert(0, START)
+    return flatten(unittest.defaultTestLoader.discover(START, top_level_dir=START))
 
 
 def has_class_fixture(test):
@@ -202,8 +207,6 @@ def worker(ids_file, out_json, log_path):
     """Run the test ids in `ids_file` (one per line, in order) and write their records as JSON."""
     with open(ids_file, encoding="utf-8") as f:
         ids = [l.strip() for l in f if l.strip()]
-    if HERE not in sys.path:
-        sys.path.insert(0, HERE)
     by_id = {t.id(): t for t in discover()}
     suite = unittest.TestSuite(by_id[i] for i in ids if i in by_id)
     with open(log_path, "a", encoding="utf-8", buffering=1) as log:
@@ -303,22 +306,34 @@ def main(argv):
         precs, pinfo = run_shards([post], log_dir, "post")
         records.update(precs)
         info += [(len(info) + k, rc, secs, cnt, log) for k, rc, secs, cnt, log in pinfo]
-    retried = []
+    retried, flaky = [], []
     bad = [i for i in order if records.get(i, {}).get("word", "missing") in ("FAIL", "ERROR", "missing")]
     if bad and not a.serial and len(shards) > 1:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts"))
+        import retry_rule  # noqa: E402  (scripts/retry_rule.py: which retried checks may pass)
+        sys.path.pop(0)
+        rows = retry_rule.read_list()
         again, _ = run_shards([bad], log_dir, "retry")
         for i in bad:
             first = records.get(i, {"word": "missing", "log": "?"})
             r = again.get(i)
             if r and r["word"] not in ("FAIL", "ERROR"):
-                retried.append((i, first["word"], first.get("log", "?"), r["log"]))
                 r["notes"] = first.get("notes", "") + r.get("notes", "")
+                entry = (i, first["word"], first.get("log", "?"), r["log"])
+                if retry_rule.verdict("pty", True, [i], rows) == "RETRIED":
+                    retried.append(entry + (retry_rule.reason_for("pty", i, rows),))
+                else:
+                    flaky.append(entry)
+                    r["word"] = "FLAKY"
+                    r["detail"] = ("failed in its shard (%s), then passed alone; not timing-bound "
+                                   "(scripts/timing-bound.txt)\n%s" % (first["word"], first.get("detail", "")))
+                    r["first_log"] = first.get("log", "?")
                 records[i] = r
             elif r:
                 r["first_log"] = first.get("log", "?")
                 records[i] = r
     out = sys.stdout
-    fails, errors, skips, xf, us = [], [], 0, 0, 0
+    fails, errors, flakes, skips, xf, us = [], [], [], 0, 0, 0
     for i in order:
         r = records.get(i)
         if r is None:
@@ -332,13 +347,15 @@ def main(argv):
             fails.append(i)
         elif w == "ERROR":
             errors.append(i)
+        elif w == "FLAKY":
+            flakes.append(i)
         elif w.startswith("skipped"):
             skips += 1
         elif w == "expected failure":
             xf += 1
         elif w == "unexpected success":
             us += 1
-    for kind, ids in (("ERROR", errors), ("FAIL", fails)):
+    for kind, ids in (("ERROR", errors), ("FAIL", fails), ("FLAKY", flakes)):
         for i in ids:
             r = records[i]
             out.write("\n" + "=" * 70 + "\n%s: %s\n" % (kind, r["desc"].split("\n")[0]) + "-" * 70 + "\n")
@@ -348,8 +365,12 @@ def main(argv):
     out.write("\n" + "-" * 70 + "\n")
     for k, rc, secs, cnt, log in info:
         out.write("pty shard %d: %d tests, %.1f s, exit %d, %s\n" % (k, cnt, secs, rc, log))
-    for i, w, first, again in retried:
-        out.write("pty: retried alone: %s (%s in its shard, log %s; passed alone, log %s)\n" % (i, w, first, again))
+    for i, w, first, again, why in retried:
+        out.write("pty: RETRIED: %s (timing-bound: %s; %s in its shard, log %s; passed alone, log %s)\n"
+                  % (i, why, w, first, again))
+    for i, w, first, again in flaky:
+        out.write("pty: FLAKY: %s (%s in its shard, log %s; passed alone, log %s; not timing-bound)\n"
+                  % (i, w, first, again))
     for path in [os.path.join(log_dir, "durations.tsv")] + ([a.durations] if a.write_durations else []):
         with open(path, "w", encoding="utf-8") as f:
             f.write("# seconds per test of one run (tests/pty/run_par.py --write-durations); shard weights\n")
@@ -361,13 +382,17 @@ def main(argv):
         extra.append("failures=%d" % len(fails))
     if errors:
         extra.append("errors=%d" % len(errors))
+    if flakes:
+        extra.append("flaky=%d" % len(flakes))
+    if retried:
+        extra.append("retried=%d" % len(retried))
     if skips:
         extra.append("skipped=%d" % skips)
     if xf:
         extra.append("expected failures=%d" % xf)
     if us:
         extra.append("unexpected successes=%d" % us)
-    ok = not fails and not errors and not us
+    ok = not fails and not errors and not flakes and not us
     out.write(("OK" if ok else "FAILED") + (" (%s)" % ", ".join(extra) if extra else "") + "\n")
     out.flush()
     return 0 if ok else 1

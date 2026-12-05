@@ -34,7 +34,8 @@
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
 #    without building when none is free after 40 waits.
 #
-# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
+# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/ (a folder that a gate
+# still running owns is refused; one left by an earlier run is moved aside to /tmp/<ID>-gate.old-<date-time>), then the
 # `qa.sh --quick` stages this run did not cover (`not run: ...`), and the
 # last line is `GATE PASS` (exit 0) or `GATE FAIL` (exit 1). Start it as an ordinary
 # command of your shell (in the background if it is long), never under nohup or a detached `&`.
@@ -150,8 +151,36 @@ proofs_touched() {
   return 1
 }
 
+# claim_logs <dir>: make <dir> this run's log folder, its owner file (`.gate-owner`: this shell's pid and its start
+# time) inside. A folder whose owner still runs is refused (status 1, nothing changed); any other is moved aside to
+# `<dir>.old-<date-time>` (never deleted), then made afresh.
+claim_logs() {
+  local d="$1" old
+  if [ -f "$d/.gate-owner" ] && python3 -I scripts/home_isolate.py alive "$d/.gate-owner"; then
+    echo "gate: $d belongs to a gate that still runs (pid $(cut -d' ' -f1 "$d/.gate-owner")); choose another --id" >&2
+    return 1
+  fi
+  if [ -e "$d" ]; then
+    old="$d.old-$(date +%Y%m%d-%H%M%S)"; [ -e "$old" ] && old="$old-$$"
+    mv "$d" "$old" || return 1
+    echo "gate: the logs of an earlier run of this id are in $old"
+  fi
+  mkdir -p "$d" || return 1
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$d/.gate-owner"
+}
+
 if [ "$selftest" = 1 ]; then
   logs="$(mktemp -d /tmp/gate-selftest.XXXXXX)"; id=selftest; bad=0
+  # a log folder of a live run is refused and kept; one of a finished run is moved aside, not deleted
+  cl="$logs/claim"; mkdir -p "$cl"; echo keep >"$cl/x.log"
+  printf '%s %s\n' "$$" "$(ps -o lstart= -p "$$" | sed 's/^ *//; s/ *$//')" >"$cl/.gate-owner"
+  ( claim_logs "$cl" ) 2>/dev/null && { echo "selftest: a live run's log folder was taken"; bad=1; }
+  [ -f "$cl/x.log" ] || { echo "selftest: a live run's logs were changed"; bad=1; }
+  printf '1 Thu Jan  1 00:00:00 1970\n' >"$cl/.gate-owner"
+  ( claim_logs "$cl" ) >/dev/null 2>&1 || { echo "selftest: a finished run's log folder was refused"; bad=1; }
+  ls "$cl".old-*/x.log >/dev/null 2>&1 || { echo "selftest: a finished run's logs were not kept aside"; bad=1; }
+  [ -d "$cl" ] && [ ! -e "$cl/x.log" ] || { echo "selftest: the log folder was not made afresh"; bad=1; }
+  rm -rf "$cl" "$cl".old-*
   step good true; step bad false; step good2 bash -c 'echo hi'
   out="$(summary)"; st=$?
   echo "$out" | grep -q "^  bad *FAIL$" || { echo "selftest: the failed step is not listed"; bad=1; }
@@ -189,7 +218,7 @@ if [ "$selftest" = 1 ]; then
 fi
 
 [ -n "$id" ] || { echo "gate: --id <ID> is required" >&2; exit 2; }
-logs="/tmp/$id-gate"; rm -rf "$logs"; mkdir -p "$logs"
+logs="/tmp/$id-gate"; claim_logs "$logs" || exit 2
 # shellcheck disable=SC1091
 source scripts/env.sh >/dev/null || { echo "gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8
@@ -241,7 +270,8 @@ step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest 
 step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/qa.sh --tools-selftest &&
   bash scripts/fresh-binary.sh --selftest &&
   bash scripts/crashdump-check.sh selftest &&
-  python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
+  python3 -I scripts/home_guard.py selftest && python3 -I scripts/home_isolate.py selftest &&
+  bash tests/build/qa_first_failures.sh && python3 -I scripts/retry_rule.py selftest &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest'
 # the generated files against their generators (the qa.sh stages *-sync, each named in STATIC_STAGES)

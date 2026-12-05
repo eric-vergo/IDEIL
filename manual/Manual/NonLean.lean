@@ -1075,7 +1075,8 @@ file := "Build-bundle-and-gate-scripts"
   their own process before they start anything.
 
   License: Apache-2.0. The file defines `isolate`, `toolchain_name`, `toolchain_dir`,
-  `drop_elan_bins`, `pin_toolchain`, `trust`.
+  `drop_elan_bins`, `pin_toolchain`, `trust`, `start_time`, `remove_own`, `owner_alive`, `sweep`,
+  `selftest`, `main`.
 
 : `scripts/identity.sh` (code)
 
@@ -1335,7 +1336,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it runs the build and the other gates as commands.
 
   License: Apache-2.0. The file defines `step`, `cover`, `qa_stages`, `not_run`, `summary`,
-  `main_branch`, `proofs_touched`.
+  `main_branch`, `proofs_touched`, `claim_logs`.
 
 : `scripts/merge-marker-check.py` (code)
 
@@ -1395,6 +1396,19 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `rot`, `files`, `text_of`, `lean_prose`, `tag_hits`,
   `line_hits`, `ref_exists`, `scan`, `allow_rows`, `check`, `selftest`, `main`.
+
+: `scripts/retry_rule.py` (code)
+
+  The retry rule of the test runners. A check that failed beside other work runs once more alone.
+  When that run passes, the check is RETRIED (a counted pass) only if `scripts/timing-bound.txt`
+  marks it, and FLAKY (a failure, its first log kept) otherwise. The self-test runs planted checks
+  through par.py and the pty runner.
+
+  Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
+  anything is built.
+
+  License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `read_jobs`,
+  `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`, `selftest_pty`, `main`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -1551,6 +1565,15 @@ file := "Build-bundle-and-gate-scripts"
   one directory, glob or file. The style pass adds a line when it completes each package.
 
   Why not Lean: A list that `scripts/style-check.py` and `LeanTests/DocCheck.lean` read.
+
+  License: Apache-2.0.
+
+: `scripts/timing-bound.txt` (config)
+
+  The checks whose pass on a retry counts: each asserts a duration, a rate or a CPU budget. Each
+  row has the runner, a check glob and the reason.
+
+  Why not Lean: A list that `scripts/retry_rule.py` reads.
 
   License: Apache-2.0.
 

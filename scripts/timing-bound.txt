@@ -1,0 +1,19 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The checks whose pass on a second run alone counts (RETRIED) when they failed beside other work
+# (scripts/retry_rule.py). A check is here only when what it asserts is a duration, a rate or a CPU budget, so
+# a busy machine can fail it with no defect; a check that waits for a state and then asserts it is not here, even
+# when its wait is bounded: its pass on a retry is FLAKY, a real intermittent defect.
+# Row: <runner> <check glob> <reason>. The check is the job (a qa stage, an accept row, a GUI flow, an engine
+# lane, a pty test id) or `<job>:<check>` for a named failed check inside a job (a test binary's `FAIL: <name>`
+# line, an engine lane's `FAIL <name>` line). The Lean suites' timing units also run once more inside their own
+# stage, above the load limit or without the timing lock (LeanTests/Support/Units.lean); that is the same rule.
+qa unit-timing:* the unit suite's timing units: each bounds a CPU time or a wall time against a reference measured in the same run (LeanTests/Support/Timing.lean)
+qa gui-timing:* the stub suite's timing units: each bounds a CPU time or a wall time against a reference measured in the same run (LeanTests/Support/Timing.lean)
+pty test_colour_query.TermColorsTest.test_startup_not_delayed asserts that the start with a silent terminal is at most a fixed number of milliseconds slower than with the query off
+pty test_settings_files.BoundedThemeReadTest.test_refused_files asserts that the first screen with a refused theme file comes within a fixed time of the first screen without one
+pty test_stress.StressTest.* each bounds a wall time (opening 50,000 lines, a 10,000-character paste, a storm of resizes) or a memory peak under random input
+engine watchdog:* the watchdog's checks time a worker's respawn and its CPU going idle against wall-clock windows (tests/engine/watchdog.sh)
+gui-regress idle_cpu the idle window's CPU share over 10 s (tests/gui/idle_cpu.sh): a measurement of the machine's scheduling
+accept idle-cpu the idle window's CPU share over 10 s (tests/gui/idle_cpu.sh): a measurement of the machine's scheduling
+accept flicker frames recorded during real drags of the window's edge at a commanded speed (tests/gui/flicker_check.sh): the display's timing
