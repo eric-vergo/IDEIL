@@ -356,7 +356,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
       | _, _ => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
-  inputs := do
+  inputs := fun _ => do
     let answer : IO InputsState := do
       let now ← w.inputs.get
       let s ← sim.get

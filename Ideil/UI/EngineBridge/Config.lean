@@ -177,18 +177,23 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- The poll interval of the diagnostics when the engine is idle (each tick when it is busy). -/
   idlePollMs : Nat := 500
-  /-- How often (ms) IDEiL asks the engine of the followed tab about the build products that its
-  check imported. The question is if they are still the ones on disk (`Engine.inputs`). IDEiL also
-  asks it one time before its document is reported checked, and it asks each kept engine when a
-  build ends. -/
+  /-- How often (ms) IDEiL asks the engine of the followed tab about the build products of the
+  workspace's own modules and of its path dependencies that its check imported
+  (`Engine.InputsScope.own`). The question is if they are still the ones on disk (`Engine.inputs`).
+  The interval grows only when a round of that part takes more than one part in
+  `inputsCoreShare` of it. IDEiL also asks about every input one time before the document is
+  reported checked, when a build ends, when the window comes back to the front, after a save and
+  when the settings of a project change. It compares the settings of the projects at this interval
+  too. -/
   inputsPollMs : Nat := 2000
-  /-- The periodic round of questions about the inputs takes at most one part in this many of one
-  core (100: 1 %). Each periodic round comes `inputsIntervalMs` after the start of the last one,
-  which stretches `inputsPollMs` to this many times the measured duration of the last round
-  (`Shared.inputsCostMs`). The reason: the idle budget of the whole app is 3 % of one core
-  (`tests/gui/idle_cpu.sh`), and the round must not take more than a third of it however many files
-  the check imported (a file that imports all of Mathlib lists about 45 700). `0` turns the stretch
-  off. -/
+  /-- Each part of the inputs (`Engine.InputsScope`) is asked about in periodic rounds that take at
+  most one part in this many of one core (100: 1 %). A periodic round of a part comes
+  `inputsIntervalMs` after the start of the last one, which stretches `inputsPollMs` to this many
+  times the measured duration of the last periodic round of that part (`Shared.ownCostMs`,
+  `Shared.pkgCostMs`). The reason: the idle budget of the whole app is 3 % of one core
+  (`tests/gui/idle_cpu.sh`). The packages of a file that imports all of Mathlib list about 45 600
+  files, and their rounds must not take more than a third of that budget; the workspace's own files
+  are few, and their rounds stay at `inputsPollMs`. `0` turns the stretch off. -/
   inputsCoreShare : Nat := 100
   /-- How long (ms) a round of questions about the inputs waits for the answer of an engine. An
   engine that did not answer by then (its worker is stopped, or hangs) counts as unable to say. What
@@ -365,10 +370,11 @@ number (`0` for a loose file). -/
 def settingsToken (path : System.FilePath) : IO UInt64 :=
   return (← settingsReading path).1
 
-/-- The time (ms) from the start of one periodic round of questions about the inputs to the start
-of the next: `pollMs` (`Config.inputsPollMs`), or `share` times `costMs` (the measured duration of
-the last round, `Shared.inputsCostMs`) when that is longer. Thus a round takes at most one part in
-`share` of one core (`Config.inputsCoreShare`), and each listed file is looked at again within this
+/-- The time (ms) from the start of one periodic round of questions about a part of the inputs to
+the start of the next round of that part: `pollMs` (`Config.inputsPollMs`), or `share` times
+`costMs` (the measured duration of the last periodic round of that part, `Shared.ownCostMs` or
+`Shared.pkgCostMs`) when that is longer. Thus the rounds of a part take at most one part in `share`
+of one core (`Config.inputsCoreShare`), and each file of that part is looked at again within this
 interval plus the duration of a round. `share = 0` gives `pollMs`. -/
 def inputsIntervalMs (pollMs share costMs : Nat) : Nat :=
   max pollMs (share * costMs)

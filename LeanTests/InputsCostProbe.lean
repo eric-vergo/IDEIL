@@ -11,16 +11,19 @@ import LeanTests.Support.Permits
 
 `ideil-engine-test --inputs-cost KIND FILE ROUNDS LINE COL`: opens `FILE` in an engine of `KIND`
 (`supervised` or `embedded`, as the editor creates them: `Project.createSupervised`,
-`Project.createEmbedded`), waits until it finished, and asks it about its inputs `ROUNDS` times
-(`Engine.inputs`: the first question lists the files, each later one is a `stat` of each). For each
-round it prints its duration and the interval of the periodic question that follows it
-(`EngineBridge.inputsIntervalMs` with the default `Config`). Then it measures the latency of a hover
-at `LINE:COL` (1-based) alone, and while a round of the question runs on a task of its own, as the
-bridge runs it:
+`Project.createEmbedded`), waits until it finished, and asks it about its inputs (`Engine.inputs`).
+The first question lists the files; the bridge never measures it (`EngineBridge.askInputs`). Then
+it asks `ROUNDS` times about each part (`Engine.InputsScope`: `own`, the workspace's own build
+products; `packages`, those under `.lake/packages`; and `all`, both), each a `stat` of each file of
+the part. For each round it prints its duration and, for a part, the interval of the periodic
+question of that part that follows it (`EngineBridge.inputsIntervalMs` with the default `Config`;
+a round of every input is not periodic and has none). Then it measures the latency of a hover at
+`LINE:COL` (1-based) alone, and while a round of the part `packages` runs on a task of its own, as
+the bridge runs it:
 
 ```
-listed answer=<the answer>
-round=<k> ms=<duration> interval=<ms>
+listed ms=<duration> answer=<the answer>
+round=<k> scope=<own|packages|all> ms=<duration> interval=<ms or -> answer=<the answer>
 hover alone=<ms> during=<ms> roundMs=<ms>
 ```
 
@@ -49,14 +52,20 @@ def run (args : List String) : IO UInt32 := do
   eng.openDoc path text
   discard <| eng.waitIdle 600000
   let cfg : Ideil.UI.EngineBridge.Config := {}
-  let first ← eng.inputs
-  IO.println s!"listed answer={answerText first}"
+  let t0 ← IO.monoNanosNow
+  let first ← eng.inputs .all
+  IO.println s!"listed ms={((← IO.monoNanosNow) - t0) / 1000000} answer={answerText first}"
   for k in [0:rounds.toNat?.getD 5] do
-    let t0 ← IO.monoNanosNow
-    let i ← eng.inputs
-    let ms := ((← IO.monoNanosNow) - t0) / 1000000
-    let iv := Ideil.UI.EngineBridge.inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare ms
-    IO.println s!"round={k + 1} ms={ms} interval={iv} answer={answerText i}"
+    let scopes : List (Ideil.Engine.InputsScope × String) :=
+      [(.own, "own"), (.packages, "packages"), (.all, "all")]
+    for (scope, name) in scopes do
+      let t0 ← IO.monoNanosNow
+      let i ← eng.inputs scope
+      let ms := ((← IO.monoNanosNow) - t0) / 1000000
+      let iv := if scope == .all then "-"
+        else toString (Ideil.UI.EngineBridge.inputsIntervalMs cfg.inputsPollMs
+          cfg.inputsCoreShare ms)
+      IO.println s!"round={k + 1} scope={name} ms={ms} interval={iv} answer={answerText i}"
   let pos : Ideil.Engine.Pos := ⟨(line.toNat?.getD 1) - 1, (col.toNat?.getD 1) - 1⟩
   let hover : IO Nat := do
     let t0 ← IO.monoNanosNow
@@ -65,7 +74,7 @@ def run (args : List String) : IO UInt32 := do
   discard hover
   let alone ← hover
   let t0 ← IO.monoNanosNow
-  let round ← IO.asTask (prio := .dedicated) eng.inputs
+  let round ← IO.asTask (prio := .dedicated) (eng.inputs .packages)
   let during ← hover
   discard <| IO.wait round
   let roundMs := ((← IO.monoNanosNow) - t0) / 1000000

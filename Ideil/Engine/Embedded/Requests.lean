@@ -73,6 +73,10 @@ structure InputFile where
   /-- True if the file did not exist when the list was made: the import looked for it there and did
   not load it. Its arrival counts as a change (`Embedded.inputs`). -/
   absent : Bool := false
+  /-- True if the file is of the part `InputsScope.packages`: it is under the `.lake/packages`
+  folder of the workspace (`Embedded.inPackagesOf`), or it is a file of Lake's artifact cache for a
+  module whose record of its build is. -/
+  inPackages : Bool := false
   deriving Inhabited
 
 /-- The build products of one import (`Embedded.inputs`). -/
@@ -89,6 +93,10 @@ structure InputsBase where
   product the search path does not lead to, or a header that was not read. A change there goes
   unseen, so the inputs are not confirmed as current (`InputsState.incomplete`). -/
   gap? : Option String := none
+  /-- The module of a listed file that a question after the list found changed, in either part
+  (`InputsScope`). It stays a change for the rest of the import. Thus a question about the other
+  part alone still answers `changed`. -/
+  changed? : Option String := none
   deriving Inhabited
 
 /-- A declaration as written (or as Lean elaborated it), before status. -/

@@ -191,6 +191,28 @@ inductive InputsState where
   | incomplete (why : String)
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+/-- Which of the listed inputs a question about them (`Engine.inputs`) looks at again. The list of
+an engine has two parts, by the folder of each file:
+
+* **own**: the build products of the workspace's own modules and of its path dependencies, Lake's
+  records of their builds and the files of Lake's artifact cache for them: every listed file that is
+  not under the `.lake/packages` folder of the workspace;
+* **packages**: the build products under the `.lake/packages` folder of the workspace (the packages
+  that Lake cloned or downloaded), with their records and their files in Lake's artifact cache.
+
+The native libraries of the project that the process loaded are looked at in every question. An
+answer `unchanged` states that the files of the part asked are as they were now, and that the other
+part was so the last time it was looked at. A change found in either part stays a change for the
+rest of that import. -/
+inductive InputsScope where
+  /-- Both parts: every listed file. -/
+  | all
+  /-- The files that are not under the `.lake/packages` folder of the workspace. -/
+  | own
+  /-- The files under the `.lake/packages` folder of the workspace. -/
+  | packages
+  deriving BEq, DecidableEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
 /-! ### Editor-feature data -/
 
 /-- The hover at a position: what the language server shows (the signature and the docstring). -/
@@ -738,11 +760,12 @@ structure Engine where
   its worker. It does nothing for the engines that hold one document. It does not block. -/
   closeDoc : System.FilePath → IO Unit := fun _ => pure ()
   /-- Embedded and supervised. The build products that the current check imported are still the
-  files on disk (`InputsState`). It does one `stat` for each imported module outside the toolchain.
-  This occurs in the process of the engine (the worker when supervised), never on the frame of the
-  caller. The result is `untracked` for the external engine and without a finished header. It throws
-  when a supervised worker gives no answer (it ended, is stopped, or hangs). -/
-  inputs : IO InputsState := pure .untracked
+  files on disk (`InputsState`). It does one `stat` for each listed file of the part `scope` asks
+  for (`InputsScope`), and for each native library that the process loaded. This occurs in the
+  process of the engine (the worker when supervised), never on the frame of the caller. The result
+  is `untracked` for the external engine and without a finished header. It throws when a supervised
+  worker gives no answer (it ended, is stopped, or hangs). -/
+  inputs : InputsScope → IO InputsState := fun _ => pure .untracked
   /-- The number of processes that this engine started for its document up to now. This is the
   number of its present run (`EngineStatus.run` is this number as of that status). The supervised
   engine counts its workers. Each of these starts a new run, whose process imports the modules of

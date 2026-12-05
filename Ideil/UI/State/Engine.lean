@@ -31,6 +31,18 @@ namespace State
 
 /-! ### The infoview -/
 
+/-- `s` with a request that the engine bridge look at every build product of the followed tab's
+check again, at once (`State.inputsWanted`). The window that comes back to the front and a save
+call it: the usual reason for either is a build outside IDEiL, in a terminal. -/
+def wantInputs (s : State) : State := { s with inputsWanted := s.inputsWanted + 1 }
+
+/-- `s` after the window was drawn `focused` and was drawn `was` before (`none`: never drawn). A
+window that comes back to the front asks for every input to be looked at again (`wantInputs`).
+The GUI calls it with the focus of each frame; the terminal UI has its own event for it
+(`Event.focus`). -/
+def noteWindowFocus (s : State) (was : Option Bool) (focused : Bool) : State :=
+  if was == some false && focused then s.wantInputs else s
+
 /-- The text width of the infoview (its rectangle minus the border column). When the infoview is
 hidden, it is the preference. -/
 def infoWidth (s : State) : Nat :=
