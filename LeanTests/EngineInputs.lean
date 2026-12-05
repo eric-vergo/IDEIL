@@ -20,7 +20,8 @@ Checks of the pure parts of `Ideil.Engine.Embedded.inputs` and of the stamps of 
    `.olean` and the compiled code alone;
 3. the interval of the periodic question about the inputs (`EngineBridge.inputsIntervalMs`): the
    poll interval while a round is short, else the share's multiple of its measured duration, so a
-   round takes at most that part of one core;
+   round takes at most that part of one core, up to the ceiling of 30 s; the time of a part is the
+   shortest of its last four rounds (`EngineBridge.leastCost`);
 4. the two parts of the inputs (`Engine.InputsScope`): a file is of the part `packages` by the
    `.lake/packages` folder of the workspace that holds the document (`inPackagesOf`); a question
    about one part looks at that part alone, and a change found in either part stays a change for a
@@ -154,30 +155,31 @@ def checkSchedule (check : Check) : IO Unit := do
   let l0 ← ask (← br.loc.get) 1000
   check "engine inputs: the first question of an epoch asks every input, and its time (the list) \
       stretches neither interval"
-    ((← asked.get) == #[.all] && (← br.sh.ownCostMs.get) == 0 && (← br.sh.pkgCostMs.get) == 0 &&
+    ((← asked.get) == #[.all] && (← br.sh.ownCosts.get).isEmpty && (← br.sh.pkgCosts.get).isEmpty &&
      l0.lastOwnMs == 1000 && l0.lastPkgMs == 1000) s!"{repr (← asked.get)}"
   asked.set #[]
-  -- confirmed; the packages' last periodic round took 1 s (interval 100 s)
-  br.sh.pkgCostMs.set 1000
+  -- confirmed; the packages' last four periodic rounds took 250 ms each (interval 25 s)
+  br.sh.pkgCosts.set #[250, 250, 250, 250]
   delay.set fun s => if s == .packages then 50 else 0
   let c0 := { l0 with inputsEpoch? := some (← br.sh.opEpoch.get), lastOwnMs := 10000,
                       lastPkgMs := 10000, lastSettingsMs := 10000 }
   let c1 ← ask c0 11000
   let n1 := (← asked.get).size
   let c2 ← ask c1 12000
-  let c3 ← ask c2 109000
-  let c4 ← ask c3 110000
-  check "engine inputs: the part own is asked every 2 s while the packages' interval is 100 s; \
+  let c3 ← ask c2 34000
+  let c4 ← ask c3 35000
+  check "engine inputs: the part own is asked every 2 s while the packages' interval is 25 s; \
       the packages are asked when it is over, not before"
     (n1 == 0 && (← asked.get) == #[.own, .own, .packages] && c2.lastOwnMs == 12000 &&
-     c3.lastPkgMs == 10000 && c4.lastPkgMs == 110000 && c4.lastOwnMs == 109000)
+     c3.lastPkgMs == 10000 && c4.lastPkgMs == 35000 && c4.lastOwnMs == 34000)
     s!"{n1} {repr (← asked.get)} {c4.lastOwnMs} {c4.lastPkgMs}"
-  let ownMs ← br.sh.ownCostMs.get
-  let pkgMs ← br.sh.pkgCostMs.get
-  check "engine inputs: a slow round of the packages (50 ms, as under load) sets the packages' \
-      interval only; the part own keeps its 2 s"
+  let ownMs := leastCost 4 (← br.sh.ownCosts.get)
+  let pkgMs := leastCost 4 (← br.sh.pkgCosts.get)
+  check "engine inputs: a slow round of the packages (50 ms, as under load, after rounds of 250 ms) \
+      sets the packages' interval only; the part own keeps its 2 s"
     (pkgMs ≥ 50 && ownMs < 20 &&
-     inputsIntervalMs 2000 100 ownMs == 2000 && inputsIntervalMs 2000 100 pkgMs ≥ 5000)
+     inputsIntervalMs 2000 100 30000 ownMs == 2000 &&
+     inputsIntervalMs 2000 100 30000 pkgMs ≥ 5000)
     s!"own {ownMs} packages {pkgMs}"
   asked.set #[]
   -- both parts due at once: the part own first, the packages in the next round
@@ -187,8 +189,8 @@ def checkSchedule (check : Check) : IO Unit := do
     ((← asked.get) == #[.own, .packages]) s!"{repr (← asked.get)}"
   asked.set #[]
   -- a round of every input asked for: at once, one round, not measured
-  br.sh.ownCostMs.set 7
-  br.sh.pkgCostMs.set 70
+  br.sh.ownCosts.set #[7, 7, 7, 7]
+  br.sh.pkgCosts.set #[70, 70, 70, 70]
   let e0 := { c4 with lastOwnMs := 400000, lastPkgMs := 400000, lastSettingsMs := 400000,
                       inputsAllNow := true }
   let e1 ← ask e0 400500
@@ -196,7 +198,8 @@ def checkSchedule (check : Check) : IO Unit := do
   check "engine inputs: a round of every input asked for comes at once, one round for one \
       request, and changes neither measured time"
     ((← asked.get) == #[.all] && !e1.inputsAllNow && e2.lastOwnMs == 400500 &&
-     (← br.sh.ownCostMs.get) == 7 && (← br.sh.pkgCostMs.get) == 70) s!"{repr (← asked.get)}"
+     (← br.sh.ownCosts.get) == #[7, 7, 7, 7] && (← br.sh.pkgCosts.get) == #[70, 70, 70, 70])
+    s!"{repr (← asked.get)}"
   asked.set #[]
   -- asked for while no engine in front states a finished check: dropped (that engine is asked
   -- about every input once it states one)
@@ -305,13 +308,30 @@ def run (check : Check) : IO Unit := do
   let iv := Ideil.UI.EngineBridge.inputsIntervalMs
   let cfg : Ideil.UI.EngineBridge.Config := {}
   check "engine inputs: the periodic question comes every 2 s while a round takes at most 20 ms, \
-      then 100 times the duration of a round (at most 1 % of one core); share 0 keeps 2 s"
-    (cfg.inputsPollMs == 2000 && cfg.inputsCoreShare == 100 &&
-     iv 2000 100 0 == 2000 && iv 2000 100 20 == 2000 && iv 2000 100 21 == 2100 &&
-     iv 2000 100 150 == 15000 && iv 2000 0 150 == 2000 &&
-     -- the share bound: a round of `c` ms in an interval of `iv … c` ms is at most 1 %
-     (List.range 400).all fun c => 100 * c ≤ iv 2000 100 c)
-    s!"{iv 2000 100 150}"
+      then 100 times the duration of a round (at most 1 % of one core), never more than 30 s; \
+      share 0 keeps 2 s"
+    (cfg.inputsPollMs == 2000 && cfg.inputsCoreShare == 100 && cfg.inputsCeilingMs == 30000 &&
+     iv 2000 100 30000 0 == 2000 && iv 2000 100 30000 20 == 2000 &&
+     iv 2000 100 30000 21 == 2100 && iv 2000 100 30000 150 == 15000 &&
+     iv 2000 100 30000 300 == 30000 && iv 2000 100 30000 301 == 30000 &&
+     iv 2000 100 30000 1500 == 30000 && iv 2000 0 30000 150 == 2000 &&
+     iv 2000 100 1000 150 == 2000 &&
+     -- the share bound: a round of `c` ms in an interval of `iv … c` ms is at most 1 % up to the
+     -- ceiling, and the interval is never longer than the ceiling
+     (List.range 2000).all fun c =>
+       (100 * c > 30000 || 100 * c ≤ iv 2000 100 30000 c) && iv 2000 100 30000 c ≤ 30000)
+    s!"{iv 2000 100 30000 150}"
+  let least := Ideil.UI.EngineBridge.leastCost
+  let push := Ideil.UI.EngineBridge.pushCost
+  check "engine inputs: the time of a part is the shortest of its last four rounds, and 0 until \
+      there are four: one slow round among fast ones does not count"
+    (cfg.inputsCostWindow == 4 &&
+     least 4 #[] == 0 && least 4 #[400, 400, 400] == 0 && least 4 #[5, 5, 5, 400] == 5 &&
+     least 4 #[400, 400, 400, 400] == 400 && least 4 (push 4 #[400, 400, 400, 400] 5) == 5 &&
+     least 4 #[1, 400, 400, 400, 400] == 400 &&
+     push 4 #[1, 2, 3, 4] 5 == #[2, 3, 4, 5] && push 4 #[] 7 == #[7] &&
+     least 0 #[9] == 9 && push 0 #[1] 2 == #[2])
+    s!"{least 4 #[5, 5, 5, 400]}"
   checkParts check
   checkSchedule check
   checkOwnStretch check

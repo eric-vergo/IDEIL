@@ -16,8 +16,9 @@ The first question lists the files; the bridge never measures it (`EngineBridge.
 it asks `ROUNDS` times about each part (`Engine.InputsScope`: `own`, the workspace's own build
 products; `packages`, those under `.lake/packages`; and `all`, both), each a `stat` of each file of
 the part. For each round it prints its duration and, for a part, the interval of the periodic
-question of that part that follows it (`EngineBridge.inputsIntervalMs` with the default `Config`;
-a round of every input is not periodic and has none). Then it measures the latency of a hover at
+question of that part once its last rounds all took that long (`EngineBridge.inputsIntervalMs`
+with the default `Config`, its ceiling included; a round of every input is not periodic and has
+none). Then it measures the latency of a hover at
 `LINE:COL` (1-based) alone, and while a round of the part `packages` runs on a task of its own, as
 the bridge runs it:
 
@@ -64,7 +65,7 @@ def run (args : List String) : IO UInt32 := do
       let ms := ((← IO.monoNanosNow) - t0) / 1000000
       let iv := if scope == .all then "-"
         else toString (Ideil.UI.EngineBridge.inputsIntervalMs cfg.inputsPollMs
-          cfg.inputsCoreShare ms)
+          cfg.inputsCoreShare cfg.inputsCeilingMs ms)
       IO.println s!"round={k + 1} scope={name} ms={ms} interval={iv} answer={answerText i}"
   let pos : Ideil.Engine.Pos := ⟨(line.toNat?.getD 1) - 1, (col.toNat?.getD 1) - 1⟩
   let hover : IO Nat := do

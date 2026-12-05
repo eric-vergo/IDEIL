@@ -476,23 +476,32 @@ whole path components: `<sysroot>/lib/lean-x/F` is not in `<sysroot>/lib/lean`. 
 def inToolchainLib (sysLib : String) (p : System.FilePath) : Bool :=
   Ideil.Core.Path.within sysLib p.toString
 
-/-- True if the build product `f` is of the part `InputsScope.packages` for the document at `doc`:
-it is under `A/.lake/packages/` for a folder `A` that holds the document, and the document itself is
-not under `A/.lake/packages/`. Both paths are compared by whole components, as they are written. A
-path that is not absolute, or that names its folders in another way than the document's path (a
-link), is of the part `own`, which is asked more often. Thus a misread path is looked at more often,
-never less. -/
-def inPackagesOf (doc f : System.FilePath) : Bool := Id.run do
+/-- True if the build product `f` is of the part `InputsScope.packages` for the document whose
+path is spelled in each of the ways `docs` (as written, as its real path): `f` is under
+`A/.lake/packages/` for a folder `A` that holds the document in one of those spellings, and the
+document is under `A/.lake/packages/` in none of them. The paths are compared by whole components,
+as they are written. A path that is not absolute, or that names its folders in another way than
+every spelling of the document's path, is of the part `own`, which is asked more often. Thus a
+misread path is looked at more often, never less. -/
+def inPackagesOfAny (docs : Array System.FilePath) (f : System.FilePath) : Bool := Id.run do
+  if !f.toString.startsWith "/" then return false
   let fs := (f.toString.splitOn "/").toArray
-  let ds := (doc.toString.splitOn "/").toArray
-  if !f.toString.startsWith "/" || !doc.toString.startsWith "/" then return false
+  let dss := (docs.filter (·.toString.startsWith "/")).map fun d =>
+    (d.toString.splitOn "/").toArray
   for h : i in [0:fs.size] do
     if fs[i] == ".lake" && fs[i + 1]? == some "packages" && i + 2 < fs.size then
-      -- the folder `A` (the first `i` components) holds the document, which is not in its packages
-      if i < ds.size && fs.extract 0 i == ds.extract 0 i &&
-          !(ds[i]? == some ".lake" && ds[i + 1]? == some "packages") then
+      -- the spellings in which the folder `A` (the first `i` components) holds the document
+      let holds := dss.filter fun ds => i < ds.size && fs.extract 0 i == ds.extract 0 i
+      -- ... and in none of which the document is in the packages of `A`
+      if !holds.isEmpty &&
+          !holds.any (fun ds => ds[i]? == some ".lake" && ds[i + 1]? == some "packages") then
         return true
   return false
+
+/-- `inPackagesOfAny` for the document's path in the one spelling `doc`: `f` is under
+`A/.lake/packages/` for a folder `A` that holds the document, and the document is not under
+`A/.lake/packages/`. -/
+def inPackagesOf (doc f : System.FilePath) : Bool := inPackagesOfAny #[doc] f
 
 /-- The files that an import of a module reads, from the `.olean` file `olean` that the search path
 leads to (`Lean.importModules` in Lean 4.36: `readModuleDataPartsOfMod` and `readIRPartsOfMod` of
@@ -527,12 +536,15 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
       | _ => pure ()
   return out
 
-/-- The test of the part of a listed file for the document at `doc` (`inPackagesOf`), against the
-document's path as written and as its real path, so a document opened through a link of its folder
-still finds the packages of its workspace. -/
+/-- The test of the part of a listed file for the document at `doc` (`inPackagesOfAny`), against
+the document's path as written and as its real path. A document opened through a link of its folder
+still finds the packages of its workspace. A file is of the part `packages` only when the document
+is under that `.lake/packages` folder in neither spelling: a document of a package opened through
+`A/.lake/packages/dep`, a link to a folder outside it, keeps the build products of its own package
+in the part `own`. -/
 def packagesTest (doc : System.FilePath) : IO (System.FilePath → Bool) := do
   let real ← try IO.FS.realPath doc catch _ => pure doc
-  return fun f => inPackagesOf doc f || inPackagesOf real f
+  return inPackagesOfAny #[doc, real]
 
 /-- What a header whose imports did not load looked for, outside the library of the toolchain
 (`sysLib`). A file is the toolchain's by the folder it is in (`inToolchainLib`), never by the name

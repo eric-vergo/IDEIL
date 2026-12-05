@@ -200,20 +200,17 @@ class ImportWatchTest(unittest.TestCase):
         self.write(self.ws, "lean-toolchain", TOOLCHAIN)
         self.write(self.ws, "lakefile.toml",
                    'name = "w"\n[[require]]\nname = "dep"\npath = ".lake/packages/dep"\n')
+        other = self.write(self.ws, "C.lean", "theorem c : 1 = 1 := rfl\n")
         os.makedirs(os.path.dirname(self.dep), exist_ok=True)
         os.symlink(local, self.dep)
-        r = subprocess.run([self.lake, "build"], cwd=self.dep, capture_output=True, text=True,
-                           timeout=600)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.build("Dep"), 0)
         b = os.path.join(self.dep, "Dep", "B.lean")
-        self.app = App([b], cols=170, rows=34,
+        self.app = App([b, other], cols=170, rows=34,
                        env={"IDEIL_ENGINE": "supervised", "IDEIL_STATUS_BAR": "off",
                             "IDEIL_INPUTS_PACKAGES_FLOOR_MS": "40000"})
         self.app.wait_for(r"B\.lean ✓✓", timeout=180)
         self.write(local, "Dep/A.lean", "def n : Nat := 2\n")
-        r = subprocess.run([self.lake, "build", "Dep.A"], cwd=self.dep, capture_output=True,
-                           text=True, timeout=600)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.build("Dep.A"), 0)
         took = until_mark_leaves(self.app, "B.lean", "✓✓", 30)
         self.assertIsNotNone(took, "the double tick stayed after the package's own module was "
                                    "rebuilt: " + self.app.row(0))

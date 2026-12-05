@@ -194,9 +194,10 @@ inductive InputsState where
 /-- Which of the listed inputs a question about them (`Engine.inputs`) looks at again. The list of
 an engine has two parts, by the folder of each file:
 
-* **own**: the build products of the workspace's own modules and of its path dependencies, Lake's
-  records of their builds and the files of Lake's artifact cache for them: every listed file that is
-  not under the `.lake/packages` folder of the workspace;
+* **own**: the build products of the workspace's own modules and of its dependencies outside
+  `.lake/packages`, Lake's records of their builds and the files of Lake's artifact cache for them:
+  every listed file that is not under the `.lake/packages` folder of the workspace, and every file
+  when the document itself is under that folder (`Embedded.packagesTest`);
 * **packages**: the build products under the `.lake/packages` folder of the workspace (the packages
   that Lake cloned or downloaded), with their records and their files in Lake's artifact cache.
 

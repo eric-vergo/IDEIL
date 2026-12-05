@@ -499,15 +499,17 @@ structure Shared where
   reader that waits until each engine was asked counts the rounds. A round that compares the
   settings alone, while the question to the engine in front is not due, is not counted. -/
   inputsRounds : IO.Ref Nat
-  /-- The time (ms) the engine in front took to answer the last periodic round of the part `own`
-  alone (`Engine.InputsScope.own`, `startInputs`). An engine that gave no answer adds nothing, and
+  /-- The times (ms) the engine in front took to answer the last periodic rounds of the part `own`
+  alone (`Engine.InputsScope.own`, `startInputs`), the oldest first, at most
+  `Config.inputsCostWindow` of them (`pushCost`). An engine that gave no answer adds nothing, and
   no other round is measured: not a round of every input (the first question of an op epoch, which
   makes the list; the round after a build; a round asked for at once), and not the reading of the
-  projects' settings. The next periodic round of that part waits for `inputsIntervalMs` of it. -/
-  ownCostMs : IO.Ref Nat
+  projects' settings. The next periodic round of that part waits for `inputsIntervalMs` of their
+  `leastCost`. -/
+  ownCosts : IO.Ref (Array Nat)
   /-- The same for the part `packages` (`Engine.InputsScope.packages`): measured from its own
   periodic rounds only. -/
-  pkgCostMs : IO.Ref Nat
+  pkgCosts : IO.Ref (Array Nat)
   /-- The record of the engine in `engine` (`Guard.wrap`): set and cleared with it. -/
   guard : IO.Ref (Option (IO.Ref Guard))
   /-- The version counter of the records of the bridge. Each guard moves it with each change of what

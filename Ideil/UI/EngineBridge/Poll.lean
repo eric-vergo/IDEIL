@@ -398,10 +398,11 @@ A document shows as checked only when these conditions are true:
 
 The bridge asks the active engine about every input one time in each op epoch before it reports
 `EngineRun.ready`. After that it asks about two parts of the inputs on two intervals
-(`Engine.InputsScope`): the part `own` (the workspace's own build products and those of its path
-dependencies) every `Config.inputsPollMs`, and the part `packages` (the build products under
-`.lake/packages`) every `inputsIntervalMs` of the measured time of its own rounds, so that it takes
-at most one part in `Config.inputsCoreShare` of one core. It asks about every input at once when a
+(`Engine.InputsScope`): the part `own` (the workspace's own build products and those of its
+dependencies outside `.lake/packages`) and the part `packages` (the build products under
+`.lake/packages`), each every `inputsIntervalMs` of the measured time of its own rounds, so that it
+takes at most one part in `Config.inputsCoreShare` of one core up to `Config.inputsCeilingMs`. The
+part `own` of most workspaces stays at `Config.inputsPollMs`. It asks about every input at once when a
 build ends, when the window comes back to the front, after a save and when the settings of a
 project change (`askInputs`). The kept engines of the other tabs are asked only when a build ends.
 Such a tab shows no positive mark, and its engine is asked when its tab is shown. Each round also
@@ -501,12 +502,12 @@ entry has the pool key (`""` for the engine in front) and a path of its project.
 number from the creation of the engine. The keys whose number is different now are left in
 `Shared.settingsChanged`, with the number compared.
 
-`cost?` is where the time the engine in front took to answer goes (`Shared.ownCostMs` or
-`Shared.pkgCostMs`), for a periodic round of one part; `none` for every other round. The reading of
-the settings is not part of it. -/
+`cost?` is where the time the engine in front took to answer goes (`Shared.ownCosts` or
+`Shared.pkgCosts`, through `pushCost`), for a periodic round of one part; `none` for every other
+round. The reading of the settings is not part of it. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true)
-    (cost? : Option (IO.Ref Nat) := none) : IO Unit := do
+    (cost? : Option (IO.Ref (Array Nat)) := none) : IO Unit := do
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -564,7 +565,8 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       -- an engine in front that gave no answer adds nothing)
       if let some cost := cost? then
         if ← waiting.anyM fun (a, c) => return a.front && (← c.get).isSome then
-          cost.set (← frontMs.get)
+          let ms ← frontMs.get
+          cost.modify (pushCost br.cfg.inputsCostWindow · ms)
       if counts then br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
@@ -712,10 +714,11 @@ in flight. It asks these engines:
   asked for (`Local.inputsAllNow`: the window came back to the front, a file was saved, the
   settings of a project changed);
 * else the active engine about **one part** when its interval is over: the part `own` every
-  `inputsIntervalMs` of its own measured time (`Shared.ownCostMs`), which is `Config.inputsPollMs`
-  while a round of it takes at most a share of `Config.inputsCoreShare`; the part `packages` every
-  `inputsIntervalMs` of its own measured time (`Shared.pkgCostMs`), and not before the test hook's
-  floor (`inputsPackagesFloorMs`, the test build only). The part `own` goes first when both are
+  `inputsIntervalMs` of its own measured time (`leastCost` of `Shared.ownCosts`), which is
+  `Config.inputsPollMs` while a round of it takes at most a share of `Config.inputsCoreShare`, and
+  at most `Config.inputsCeilingMs`; the part `packages` in the same way from its own measured time
+  (`Shared.pkgCosts`), and not before the test hook's floor (`inputsPackagesFloorMs`, the test
+  build only). The part `own` goes first when both are
   due; the part `packages` follows in the next round. Only these periodic rounds of one part are
   measured (`startInputs`, `cost?`);
 * after a build (`Local.inputsSweep`): each kept engine of a different tab that claims a finished
@@ -735,9 +738,11 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   let epoch ← br.sh.opEpoch.get
   let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
   let cfg := br.cfg
-  let ownIv := inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare (← br.sh.ownCostMs.get)
-  let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0)
-    (inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare (← br.sh.pkgCostMs.get))
+  -- (each part from the shortest of its last rounds, so one slow round stretches nothing)
+  let iv (costs : Array Nat) : Nat := inputsIntervalMs cfg.inputsPollMs cfg.inputsCoreShare
+    cfg.inputsCeilingMs (leastCost cfg.inputsCostWindow costs)
+  let ownIv := iv (← br.sh.ownCosts.get)
+  let pkgIv := max (← Ideil.Rt.TestHooks.nat .inputsPackagesFloorMs 0) (iv (← br.sh.pkgCosts.get))
   -- (the settings are compared every `inputsPollMs`, whatever the intervals of the inputs)
   let settingsDue := now ≥ loc.lastSettingsMs + cfg.inputsPollMs
   -- every input at once: the first question of an epoch, after a build, or asked for
@@ -794,7 +799,7 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
        guard? := some m.state.guard } : InputsAsk)
   -- only a periodic round of one part is measured, for the interval of that part
   let cost? := if whole then none
-    else if scope == .own then some br.sh.ownCostMs else some br.sh.pkgCostMs
+    else if scope == .own then some br.sh.ownCosts else some br.sh.pkgCosts
   startInputs br asks sweep tokens counts cost?
   return loc
 
