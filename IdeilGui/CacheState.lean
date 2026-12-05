@@ -24,14 +24,17 @@ use of a mask or a picture (`State.touch`) changes the order of eviction only, n
 
 * `Req`: a glyph that the lowering needs, and its key in the table.
 * `View`: what the lowering reads.
-* `State`: the caches. Its constructor is private, so the operations below are the only changes of
-  the caches.
+* `State`: the caches. Its constructor is private, so outside this module a state is made only by
+  the operations below.
 * `State.glyphs`: rasterized glyphs put in the atlas (`addRasters`); `State.clearAtlas`.
 * `State.maskPut`, `State.picturePut`: a mask or a picture put, and the textures that its store
   dropped freed (`State.freeDropped`).
 * `State.metricsPut`, `State.setMono`, `State.setIcons`: the text metrics and the fonts in the view.
-* `State.touch`, `State.maskHas`, `State.pictureHas`, `State.maskNoBytes`: changes of the stores
-  that leave the view as it is.
+* `State.touch`, `State.touchAll`, `State.maskHas`, `State.pictureHas`, `State.maskNoBytes`:
+  changes of the stores that leave the view as it is.
+* `Op`, `OpGet`: the operations as plain data; `run`, `runGet`: the interpreters, the only changes
+  of the caches of the window (`IdeilGui.Caches`), each proved to keep the view or make its
+  generation larger (`IdeilProofs.Gui.Caches.run_view`, `runGet_view`).
 -/
 
 namespace IdeilGui.CacheState
