@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""The attribute-free export of tracked files: what the sealed build and the published tree read.
+
+    tree-export.py export --repo DIR --dest DIR (--commit REV | --worktree) [--attr-root DIR] PATH...
+    tree-export.py selftest
+
+`export` writes the tracked files that the PATHs select into DEST (which must be empty or absent):
+
+  * `--commit REV`: every entry of `git ls-tree -r -z --full-tree REV`, written from its blob as
+    `git cat-file --batch` gives it. No attribute, no filter (`clean`, `smudge`, `process`), no
+    end-of-line conversion, no `export-ignore` or `export-subst` and no `ident` applies, because
+    nothing but the object's own bytes is read: the same commit gives the same files on any
+    checkout, whatever its configuration or `info/attributes` says.
+  * `--worktree`: every stage-0 entry of the index (`git ls-files -s -z`), read from the disk
+    as it is (a regular file; a missing file or a symbolic link is a fault). Each file's blob id
+    is computed from its bytes and compared with the index's and with `HEAD`'s, so an
+    `assume-unchanged` or `skip-worktree` bit hides nothing. The export is labelled `committed`
+    (every file is HEAD's blob), `staged-modified` (the disk is the index, the index differs from
+    HEAD: a file changed, added or removed) or `worktree-modified` (some file on disk differs from
+    the index).
+
+A PATH is a folder (`Ideil/`), a file (`lakefile.lean`) or `*.lean` (the `.lean` files at the top
+level). A selected entry that is a symbolic link (mode 120000) or a submodule (160000) is a fault.
+Then the attributes: every `.gitattributes` file of the source (the commit's blobs, or the tracked
+files on disk with `--worktree`; from `--attr-root` when given, a tree of the same files) is
+copied into a new, empty repository, and `git check-attr` there (no global, system or
+`info/attributes` file, `core.attributesFile=/dev/null`) must find none of `export-ignore`,
+`export-subst`, `filter`, `eol`, `text`, `working-tree-encoding`, `ident` specified on any
+exported path: such an attribute makes the developer's checkout differ from the blobs.
+
+Git runs with no global or system configuration, no hooks, no `fsmonitor`, local transports only
+and no lazy fetch; the checkout's own configuration is read by git but nothing in it runs: only
+`ls-tree`, `ls-files -s`, `rev-parse` and `cat-file --batch` are called on it, none of which
+applies a filter or starts a program. Prints `tree-export: <files> files, <label>` and exits 0;
+each fault is a line `tree-export: fault: ...`, exit 1; bad usage exit 2.
+
+Python, not Lean: it runs before any build, in the sealed build and the release, and reads git's
+binary stream.
+"""
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+
+ATTRS = ["export-ignore", "export-subst", "filter", "eol", "text", "working-tree-encoding", "ident"]
+
+
+def git(repo, *args, data=None):
+    """git in repo with no global or system configuration, its stdout as bytes; raises on
+    failure."""
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C", "GIT_CONFIG_GLOBAL": "/dev/null",
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_ATTR_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": "file",
+           "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1",
+           "HOME": "/var/empty"}
+    cmd = ["/usr/bin/git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+           "-c", "core.attributesFile=/dev/null", "-c", "core.untrackedCache=false", *args]
+    r = subprocess.run(cmd, input=data, capture_output=True, env=env)
+    if r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args[:2])}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout
+
+
+def selected(path, specs):
+    """Whether path is chosen by one of specs (see the module docstring)."""
+    for s in specs:
+        if s == "*.lean":
+            if "/" not in path and path.endswith(".lean"):
+                return True
+        elif s.endswith("/"):
+            if path.startswith(s):
+                return True
+        elif path == s:
+            return True
+    return False
+
+
+def entries(raw):
+    """(mode, id, path) for each NUL-terminated `<mode> <type> <id>\\t<path>` or
+    `<mode> <id> <stage>\\t<path>` record."""
+    out = []
+    for rec in raw.split(b"\0"):
+        if not rec:
+            continue
+        head, path = rec.split(b"\t", 1)
+        f = head.split()
+        out.append((f[0].decode(), f[2].decode() if len(f[1]) < 10 else f[1].decode(),
+                    f[2].decode() if len(f[1]) >= 10 else "0", path.decode()))
+    return out
+
+
+def blob_id(data, fmt):
+    """The git object id of a blob with these bytes, in the repository's hash format."""
+    h = hashlib.sha256() if fmt == "sha256" else hashlib.sha1()
+    h.update(b"blob %d\0" % len(data))
+    h.update(data)
+    return h.hexdigest()
+
+
+def cat_blobs(repo, ids):
+    """{id: bytes} of the blobs ids, read with one `git cat-file --batch`."""
+    want = list(dict.fromkeys(ids))
+    if not want:
+        return {}
+    raw = git(repo, "cat-file", "--batch", data=("\n".join(want) + "\n").encode())
+    out, i = {}, 0
+    for _ in want:
+        nl = raw.index(b"\n", i)
+        oid, typ, size = raw[i:nl].decode().split()
+        if typ != "blob":
+            raise RuntimeError(f"{oid} is a {typ}, not a blob")
+        n = int(size)
+        out[oid] = raw[nl + 1:nl + 1 + n]
+        i = nl + 1 + n + 1
+    return out
+
+
+def attr_faults(files, paths):
+    """The exported paths that a .gitattributes file of files ({path: bytes}) gives one of ATTRS,
+    as fault lines; checked by git check-attr in a new, empty repository."""
+    gas = {p: d for p, d in files.items() if p == ".gitattributes" or p.endswith("/.gitattributes")}
+    if not gas or not paths:
+        return []
+    with tempfile.TemporaryDirectory(prefix="tree-export-attr.") as t:
+        git(t, "init", "-q", "--template=")
+        for p, d in gas.items():
+            os.makedirs(os.path.dirname(os.path.join(t, p)), exist_ok=True)
+            with open(os.path.join(t, p), "wb") as f:
+                f.write(d)
+        out = git(t, "check-attr", "-z", "--stdin", *ATTRS,
+                  data=b"".join(p.encode() + b"\0" for p in paths))
+    f = out.split(b"\0")
+    faults = []
+    for k in range(0, len(f) - 2, 3):
+        path, attr, val = f[k].decode(), f[k + 1].decode(), f[k + 2].decode()
+        if val != "unspecified":
+            faults.append(f"{path}: the attribute {attr} ({val}) of a .gitattributes file; the "
+                          "export refuses it, as it would make a checkout differ from the commit")
+    return faults
+
+
+def write(dest, path, data, mode):
+    """data into dest/path, executable when mode is 100755."""
+    full = os.path.join(dest, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    fd = os.open(full, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                 0o755 if mode == "100755" else 0o644)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
+def export(args):
+    """The `export` command (see the module docstring); returns the exit status."""
+    repo, dest, specs = args["repo"], args["dest"], args["paths"]
+    faults = []
+    if os.path.lexists(dest) and (not os.path.isdir(dest) or os.path.islink(dest) or os.listdir(dest)):
+        print(f"tree-export: fault: {dest} is not an empty folder")
+        return 1
+    os.makedirs(dest, exist_ok=True)
+    fmt = git(repo, "rev-parse", "--show-object-format").decode().strip()
+    if args["commit"]:
+        commit = git(repo, "rev-parse", "--verify", args["commit"] + "^{commit}").decode().strip()
+        ents = entries(git(repo, "ls-tree", "-r", "-z", "--full-tree", commit))
+        chosen = [e for e in ents if selected(e[3], specs)]
+        for mode, _, _, path in chosen:
+            if mode not in ("100644", "100755"):
+                faults.append(f"{path}: mode {mode} (a symbolic link or a submodule) in the export")
+        blobs = cat_blobs(repo, [e[1] for e in ents
+                                 if e[0] in ("100644", "100755")
+                                 and (selected(e[3], specs) or e[3].endswith(".gitattributes"))])
+        files = {e[3]: blobs[e[1]] for e in ents if e[1] in blobs}
+        label = "committed"
+    else:
+        index = entries(git(repo, "ls-files", "-s", "-z"))
+        head = {e[3]: e[1] for e in entries(git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD"))}
+        top = git(repo, "rev-parse", "--show-toplevel").decode().strip()
+        files, chosen, worktree, staged = {}, [], False, False
+        for mode, oid, stage, path in index:
+            want = selected(path, specs)
+            if not want and not path.endswith(".gitattributes"):
+                continue
+            if stage != "0":
+                faults.append(f"{path}: an unmerged index entry")
+                continue
+            full = os.path.join(top, path)
+            if not os.path.lexists(full):
+                if want:
+                    faults.append(f"{path}: tracked, and missing on disk (a skip-worktree entry?)")
+                continue
+            if os.path.islink(full) or not os.path.isfile(full):
+                faults.append(f"{path}: not a regular file on disk")
+                continue
+            with open(full, "rb") as f:
+                data = f.read()
+            files[path] = data
+            if not want:
+                continue
+            if mode not in ("100644", "100755"):
+                faults.append(f"{path}: mode {mode} (a symbolic link or a submodule) in the export")
+            chosen.append((mode, oid, stage, path))
+            disk = blob_id(data, fmt)
+            if disk != oid:
+                worktree = True
+            elif head.get(path) != oid:
+                staged = True
+        ipaths = {e[3] for e in index}
+        staged = staged or any(selected(p, specs) and p not in ipaths for p in head)
+        label = "worktree-modified" if worktree else "staged-modified" if staged else "committed"
+    if args["attr_root"]:
+        files_for_attrs = {}
+        for d, _, fs in os.walk(args["attr_root"]):
+            for f in fs:
+                if f == ".gitattributes":
+                    p = os.path.relpath(os.path.join(d, f), args["attr_root"])
+                    with open(os.path.join(d, f), "rb") as h:
+                        files_for_attrs[p] = h.read()
+    else:
+        files_for_attrs = files
+    faults += attr_faults(files_for_attrs, [e[3] for e in chosen])
+    if faults:
+        for f in faults:
+            print("tree-export: fault: " + f)
+        return 1
+    for mode, _, _, path in chosen:
+        write(dest, path, files[path], mode)
+    print(f"tree-export: {len(chosen)} files, {label}")
+    return 0
+
+
+def selftest():
+    """Plants in a scratch repository: a smudge filter and export-subst through the repository's
+    configuration and info/attributes (no effect, nothing runs), export-ignore in a tracked
+    .gitattributes (refused), assume-unchanged and skip-worktree on an edited file (labelled
+    worktree-modified), a staged edit (staged-modified), a symbolic link (refused). Returns the
+    exit status."""
+    bad = []
+    with tempfile.TemporaryDirectory(prefix="tree-export-selftest.") as t:
+        r = os.path.join(t, "repo")
+        os.makedirs(os.path.join(r, "Ideil"))
+        git(t, "init", "-q", "--template=", r)
+        for p, d in {"Ideil/A.lean": b"def a := 1 -- $Format:%H$\n", "B.lean": b"def b := 2\n",
+                     "docs/x.md": b"x\n", ".gitattributes": b"docs/** linguist-vendored\n"}.items():
+            os.makedirs(os.path.dirname(os.path.join(r, p)) or r, exist_ok=True)
+            with open(os.path.join(r, p), "wb") as f:
+                f.write(d)
+        git(r, "add", "-A")
+        env_id = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        git(r, *env_id, "commit", "-q", "-m", "x")
+        marker = os.path.join(t, "MARKER-filter-ran")
+        with open(os.path.join(r, ".git", "config"), "a") as f:
+            f.write(f'[filter "x"]\n\tsmudge = touch {marker}; cat\n\tclean = touch {marker}; cat\n'
+                    '')
+        os.makedirs(os.path.join(r, ".git", "info"), exist_ok=True)
+        with open(os.path.join(r, ".git", "info", "attributes"), "w") as f:
+            f.write("* filter=x export-subst eol=crlf\n")
+
+        def stage(p):
+            """Stage p's bytes as they are (the planted filter must not run in the harness)."""
+            oid = git(r, "hash-object", "-w", "--no-filters", p).decode().strip()
+            git(r, "update-index", "--add", "--cacheinfo", f"100644,{oid},{p}")
+
+        def commit(msg):
+            """Commit the index without git commit (which may refresh through the filter)."""
+            tree = git(r, "write-tree").decode().strip()
+            c = git(r, *env_id, "commit-tree", tree, "-p", "HEAD", "-m", msg).decode().strip()
+            git(r, "update-ref", "HEAD", c)
+
+        def run(dest, *a):
+            import io
+            import contextlib
+            buf = io.StringIO()
+            if os.path.exists(marker):
+                os.remove(marker)
+            with contextlib.redirect_stdout(buf):
+                rc = export({"repo": r, "dest": os.path.join(t, dest), "commit": a[0] if a else None,
+                             "attr_root": None, "paths": ["*.lean", "Ideil/"]})
+            if os.path.exists(marker):
+                bad.append(f"a filter of the repository's configuration ran during the export {dest}")
+            return rc, buf.getvalue()
+
+        rc, out = run("c1", "HEAD")
+        with open(os.path.join(t, "c1", "Ideil", "A.lean"), "rb") as f:
+            same = f.read() == b"def a := 1 -- $Format:%H$\n"
+        if rc != 0 or not same or "2 files, committed" not in out:
+            bad.append(f"commit export with planted filter and export-subst: rc {rc}, {out!r}, same {same}")
+        rc, out = run("w1")
+        if rc != 0 or "committed" not in out:
+            bad.append(f"clean worktree export: {out!r}")
+        with open(os.path.join(r, "Ideil", "A.lean"), "ab") as f:
+            f.write(b"-- edit\n")
+        git(r, "update-index", "--assume-unchanged", "Ideil/A.lean")
+        rc, out = run("w2")
+        if "worktree-modified" not in out:
+            bad.append(f"assume-unchanged hid an edit: {out!r}")
+        git(r, "update-index", "--no-assume-unchanged", "Ideil/A.lean")
+        git(r, "update-index", "--skip-worktree", "Ideil/A.lean")
+        rc, out = run("w3")
+        if "worktree-modified" not in out:
+            bad.append(f"skip-worktree hid an edit: {out!r}")
+        git(r, "update-index", "--no-skip-worktree", "Ideil/A.lean")
+        stage("Ideil/A.lean")
+        rc, out = run("w4")
+        if "staged-modified" not in out:
+            bad.append(f"a staged edit: {out!r}")
+        with open(os.path.join(r, ".gitattributes"), "a") as f:
+            f.write("Ideil/A.lean export-ignore\n")
+        stage(".gitattributes")
+        commit("y")
+        rc, out = run("c2", "HEAD")
+        if rc != 1 or "export-ignore" not in out:
+            bad.append(f"export-ignore on an exported file was not refused: {out!r}")
+        rc, out = run("w5")
+        if rc != 1 or "export-ignore" not in out:
+            bad.append(f"export-ignore (worktree) was not refused: {out!r}")
+        git(r, "rm", "-q", "--cached", ".gitattributes")
+        os.remove(os.path.join(r, ".gitattributes"))
+        os.symlink("B.lean", os.path.join(r, "Ideil", "L.lean"))
+        oid = git(r, "hash-object", "-w", "--stdin", data=b"B.lean").decode().strip()
+        git(r, "update-index", "--add", "--cacheinfo", f"120000,{oid},Ideil/L.lean")
+        commit("z")
+        rc, out = run("c3", "HEAD")
+        if rc != 1 or "symbolic link" not in out:
+            bad.append(f"a symbolic link was not refused: {out!r}")
+    for b in bad:
+        print("tree-export selftest: " + b)
+    print("tree-export selftest: " + ("FAIL" if bad else "PASS"))
+    return 1 if bad else 0
+
+
+def main(argv):
+    """Parse argv and run the command; returns the exit status."""
+    if argv[:1] == ["selftest"]:
+        return selftest()
+    if argv[:1] != ["export"]:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    a = {"repo": None, "dest": None, "commit": None, "worktree": False, "attr_root": None, "paths": []}
+    i = 1
+    while i < len(argv):
+        k = argv[i]
+        if k in ("--repo", "--dest", "--commit", "--attr-root") and i + 1 < len(argv):
+            a[k[2:].replace("-", "_")] = argv[i + 1]
+            i += 2
+        elif k == "--worktree":
+            a["worktree"] = True
+            i += 1
+        elif k.startswith("--"):
+            return 2
+        else:
+            a["paths"].append(k)
+            i += 1
+    if not a["repo"] or not a["dest"] or not a["paths"] or bool(a["commit"]) == a["worktree"]:
+        return 2
+    try:
+        return export(a)
+    except (RuntimeError, OSError, ValueError) as e:
+        print(f"tree-export: fault: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

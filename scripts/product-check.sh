@@ -8,12 +8,16 @@
 #        no test hook's variable name in any of the binaries' strings (the names: the literals of
 #        Ideil/Rt/TestBuild.lean and the getenv calls of the C test objects, read from the sources), no
 #        symbol of the Lean module Ideil.Rt.TestBuild, and no symbol that only the C test objects define
-#        (lakefile.lean's ideil_gui_hooks_a, less the stand-ins of c/ideil_gui_nohooks.c, read from the
-#        built archive). For an app: Contents/MacOS/IDEiL, Contents/MacOS/ideil-engine, the shared-runtime
+#        (lakefile.lean's ideil_gui_hooks_a, less the stand-ins of c/ideil_gui_nohooks.c, read from
+#        scripts/c-symbols.txt, the reviewed record of every C object's symbols that the reach gate
+#        holds to the built objects; no build folder of the checkout is read, so a checkout with no
+#        or a hostile .lake changes nothing). For an app: Contents/MacOS/IDEiL, Contents/MacOS/ideil-engine, the shared-runtime
 #        worker's Contents/MacOS/ideil-engine-rt and Contents/Frameworks/libideil_engine.dylib, and the
 #        blueprint site generator's Contents/Frameworks/libideil_vbp.dylib when the bundle has it.
 #        Also: every IDEIL_ name in the binaries' strings is one the manual's environment page documents
 #        (manual/Manual/Guide/Environment.lean), so a variable the product reads is never an unlisted one.
+#        --source ROOT reads the names and the record from the tree ROOT (the release checkout)
+#        instead of this checkout. The release runs this mode among its trusted steps.
 #   bash scripts/product-check.sh static --selftest
 #        the check finds the hooks in the test builds (.lake/build/bin/ideil-gui, ideil-engine-hooks) and in a
 #        planted file, an undocumented name in a planted file, and passes the product build
@@ -38,9 +42,13 @@
 #        a hidden instance (no lock) and expects the hooks to work: the shots written, the app closed.
 # Exit status: 0 on PASS, 1 on FAIL, 2 on a usage error.
 # Shell, not Lean: it inspects built binaries with strings and nm and launches the bundle as a black box.
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from the launched app
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 set -u
+# the launch mode starts the app: no crash dumps from it, HOME a scratch directory (the static and
+# names modes start nothing and source nothing)
+if [ "${1:-}" = launch ]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"
+  source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"
+fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
@@ -120,14 +128,15 @@ hook_sources() {
   done
 }
 
-# hook_symbols: IDEiL's own global symbols (`_ideil_*`) that only the C test objects define (the built
-# archive's, less those of c/ideil_gui_nohooks.c, the product's stand-ins); empty when the archive is
-# not built.
+# hook_symbols: IDEiL's own global symbols (`_ideil_*`) that only the C test objects define: the
+# `D` lines of scripts/c-symbols.txt for the objects of the sources hook_sources names, less those
+# of ideil_gui_nohooks.o (the product's stand-ins).
 hook_symbols() {
-  local a=.lake/build/c/libideil_gui_hooks.a n=.lake/build/c/ideil_gui_nohooks.o
-  [ -f "$a" ] || return 0
-  comm -23 <(nm -g -U "$a" 2>/dev/null | awk 'NF == 3 && $3 ~ /^_ideil_/ { print $3 }' | LC_ALL=C sort -u) \
-    <( { [ -f "$n" ] && nm -g -U "$n" 2>/dev/null | awk 'NF == 3 { print $3 }'; } | LC_ALL=C sort -u)
+  local objs
+  objs="$(hook_sources | sed 's/\.[cm]$/.o/' | tr '\n' ' ')"
+  comm -23 <(awk -F'\t' -v objs=" $objs " '$2 == "D" && $3 ~ /^_ideil_/ && index(objs, " " $1 " ") { print $3 }' \
+      scripts/c-symbols.txt | LC_ALL=C sort -u) \
+    <(awk -F'\t' '$1 == "ideil_gui_nohooks.o" && $2 == "D" { print $3 }' scripts/c-symbols.txt | LC_ALL=C sort -u)
 }
 
 # check_binary BIN: print one line per problem found in BIN (nothing when it is clean). The work is
@@ -189,6 +198,17 @@ static_selftest() {
     static_check .lake/build/bin/ideil-engine >"$t/e.out" || { echo "  selftest: the shipped engine failed:"; cat "$t/e.out"; ok=0; }
   fi
   static_check "$t/empty" >/dev/null || { echo "  selftest: an empty file failed"; ok=0; }
+  # a test object's symbol, defined in a planted object, is found from the record alone
+  printf 'int ideil_gui_inject_blur(void) { return 0; }\n' >"$t/planted.c"
+  if /usr/bin/cc -c -o "$t/planted.o" "$t/planted.c" 2>/dev/null; then
+    static_check "$t/planted.o" >"$t/o.out" 2>&1
+    grep -q 'links the C test object symbol _ideil_gui_inject_blur' "$t/o.out" || { echo "  selftest: a planted test-object symbol passed"; ok=0; }
+  fi
+  # the symbols come from scripts/c-symbols.txt, not from a build folder: a tree with no .lake gives
+  # the same list
+  mkdir -p "$t/tree/scripts"; cp lakefile.lean "$t/tree/"; cp scripts/c-symbols.txt "$t/tree/scripts/"
+  [ -n "$(hook_symbols)" ] && [ "$(hook_symbols)" = "$(cd "$t/tree" && hook_symbols)" ] \
+    || { echo "  selftest: the test-object symbols depend on the checkout's build folder"; ok=0; }
   if [ -x .lake/build/bin/ideil-gui ]; then
     static_check .lake/build/bin/ideil-gui >/dev/null && { echo "  selftest: the test build passed"; ok=0; }
   fi
@@ -247,6 +267,13 @@ case "${1:-}" in
     shift
     [ $# -ge 1 ] || { echo "usage: product-check.sh static <IDEiL.app | binary>... | --selftest" >&2; exit 2; }
     if [ "$1" = --selftest ]; then static_selftest; exit $?; fi
+    if [ "$1" = --source ]; then
+      [ $# -ge 3 ] || { echo "usage: product-check.sh static --source ROOT <IDEiL.app | binary>..." >&2; exit 2; }
+      src="$2"; shift 2; abs=()
+      for p in "$@"; do abs+=("$(cd "$(dirname "$p")" && pwd -P)/$(basename "$p")"); done
+      cd "$src" || exit 2
+      set -- "${abs[@]}"
+    fi
     static_check "$@"; exit $? ;;
   names)
     shift

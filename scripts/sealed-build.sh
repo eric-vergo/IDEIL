@@ -5,19 +5,28 @@
 # that the build the check reads and the build that ships are the same bytes
 # (docs/design/proofs-package.md, "The sealed build").
 #
-#   bash scripts/sealed-build.sh build [--root DIR] [--commit REV] [--packages-from DIR]
-#   bash scripts/sealed-build.sh verify SEALED --commit SHA [--digest SHA256] [--allow-modified] [FILE...]
+#   bash scripts/sealed-build.sh build --result FILE [--root DIR] [--commit REV] [--packages-from DIR]
+#   bash scripts/sealed-build.sh verify SEALED --commit SHA --digest SHA256 [--allow-modified] [FILE...]
 #   bash scripts/sealed-build.sh selftest SEALED
 #   bash scripts/sealed-build.sh recheck SEALED NAME MODULE...
 #   bash scripts/sealed-build.sh packages MANIFEST PACKAGES-DIR FROM-DIR
+#   bash scripts/sealed-build.sh toolchain-pins --print | --check
 #
-# build: makes a new directory `<root>/seal.XXXXXX` (default root /tmp/ideil-sealed; a root inside
-# this checkout is refused, and the directory is never one that exists already) holding only:
+# build: makes a new directory `<root>/seal.XXXXXX` holding only the files below. The root (default
+# `$(getconf DARWIN_USER_TEMP_DIR)ideil-sealed`, the account's own temporary folder) must be a
+# folder owned by this account, not a symbolic link, not writable by others, and outside this
+# checkout; it is made with mode 0700 when missing. A folder of the root that a killed run left
+# (no SEAL, its maker gone) is removed first, by the bounded removal of scripts/release-lib.sh.
 #   src/  the tracked files of the walked libraries and of the check (the root's lakefile, manifest,
 #         toolchain and LICENSE, the root modules, Ideil/, IdeilGui/, c/, generator/lake-manifest.json,
-#         proofs/, scripts/c-symbols.txt, scripts/dependency-pins.txt): with --commit, `git archive`
-#         of that commit; without it, the files `git ls-files` lists, as they are on disk, and an
-#         untracked .lean file of this checkout (outside every .lake folder) is a fault;
+#         proofs/, scripts/c-symbols.txt, scripts/dependency-pins.txt, scripts/toolchain-pins.txt),
+#         written by scripts/tree-export.py: with --commit, each file from its blob (no attribute,
+#         filter or conversion applies); without it, the files the index lists as they are on disk,
+#         labelled committed, staged-modified or worktree-modified by their blob ids; an attribute
+#         that would make a checkout differ from the blobs (export-ignore, export-subst, filter,
+#         eol, text, working-tree-encoding, ident) on an exported path is a fault, and so is an
+#         untracked .lean file of this checkout (outside every .lake folder) where a search path
+#         over the checkout finds it;
 #   src/.lake/packages/<p>  each git package of the root's manifest at its manifest revision, from
 #         the git objects of FROM's .lake/packages/<p> (default: this checkout's): the object files
 #         are copied (never the working copy, never an alternates file), checked by `git fsck` (each
@@ -28,6 +37,8 @@
 # C compiler is /usr/bin/cc and the SDK is xcrun's; HOME and TMPDIR inside the directory; git limited
 # to local transports, no global or system git configuration; Lake's caches off) and the toolchain
 # named by absolute path from the pinned lean-toolchain:
+#   0. every file of the toolchain's folder against scripts/toolchain-pins.txt (the exported copy):
+#      each listed file has its SHA-256, no other file is there; a difference names the file;
 #   1. the dependencies' lakefiles and manifests against scripts/dependency-pins.txt (the exported
 #      copy), before any `lake` run;
 #   2. the checker (`lake -R build --wfail ideil-proofs-check` in proofs/; it imports only Lean),
@@ -38,21 +49,33 @@
 #   4. the build: the theorems (`IdeilProofs`, warnings as errors), the program roots, and the product
 #      executables ideil-gui-product, ideil-product, ideil-engine, ideil-engine-lib, ideil-engine-rt
 #      (dependencies and C objects compiled from source here); then the link inputs of each product
-#      executable: every path is under src/, the toolchain or the SDK;
+#      executable and library (its .rsp, parsed argument by argument; an argument it cannot classify
+#      is a fault): every path is under src/, the toolchain or the SDK;
 #   5. the verdict (`--out out/`) on the built .olean files;
-#   6. the seal manifest SEAL: the commit, the exported tree's digest, the toolchain, the C compiler,
-#      the checker's digest, the scan's and the verdict's lines, the result (PASS or FAIL), and the
-#      SHA-256 of every .olean, .ilean, .ir, .c, .o, archive and library under the build folders and
-#      of each product executable; then the whole directory is made read-only.
-# The last line is `sealed-build: SEALED <dir> <SHA-256 of SEAL>` (PASS) or `sealed-build: FAIL ...`.
-# verify: SEALED's manifest has the given digest (if given), says PASS for commit SHA, was exported
-# from that commit's files (or, --allow-modified, from modified tracked files on top of it), and
-# each FILE (a path under src/) has the digest the manifest lists; each executable's link inputs
-# (the files its .rsp names under src/) too.
+#   6. the seal manifest SEAL: the commit, the export's kind and label, the exported tree's digest,
+#      the toolchain and the digest of its pin file, the system tools (path and version), the C
+#      compiler, the checker's digest, the scan's and the verdict's lines, the result (PASS or
+#      FAIL), the SHA-256 of every .olean, .ilean, .ir, .c, .o, archive and library under the build
+#      folders and of each product executable, and each product file's normalised SHA-256
+#      (`normal`: signature cut off, identity slot reset; scripts/build-manifest.py normal), which
+#      the release compares a signed copy with; then the whole directory is made read-only.
+# Every line of a log that is shown is prefixed with `   | `. The caller learns the directory and
+# the seal's digest only from FILE (--result: an existing, empty regular file of this account,
+# outside the root and this checkout, which the caller made in a private folder of its own):
+# when the build has ended, the script writes it once with the lines `directory <dir>`,
+# `result PASS|FAIL`, `digest <SHA-256 of SEAL>` (PASS only), `commit`, `exported` and
+# `toolchain`. Callers never read control data from the output.
+# verify: SEALED's manifest has the given digest, says PASS for commit SHA, was exported from that
+# commit's files (label committed; or, --allow-modified, from modified tracked files on top of it),
+# and each FILE (a path under src/) has the digest the manifest lists; each executable's and
+# library's link inputs (the files its .rsp names under src/) too.
 # selftest: the check's self-test in a copy of SEALED (see `selftest` below).
 # recheck: the second checker on the theorems of SEALED (see `recheck` below).
 # packages: puts the git packages of MANIFEST into PACKAGES-DIR from FROM-DIR's git objects, as
 # above (the release checkout's package folders: sources only).
+# toolchain-pins --print: the lines of scripts/toolchain-pins.txt for the installed toolchain that
+# lean-toolchain names (for a deliberate update: docs/design/proofs-package.md, "Pins"); --check:
+# that toolchain against this checkout's scripts/toolchain-pins.txt.
 # Exit status: 0 PASS, 1 a fault or a failed step, 2 usage.
 # Shell, not Lean: it makes the directory and runs git, Lake and the checker before any IDEiL
 # program exists.
@@ -67,14 +90,28 @@ if [ -z "${IDEIL_SEALED_CLEAN:-}" ]; then
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
     /bin/bash "$0" "$@"
 fi
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; checkout="$(cd "$here/.." && pwd -P)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"; checkout="$(cd "$here/.." && pwd -P)"
+# shellcheck source=release-lib.sh
+source "$here/release-lib.sh"
 
 # usage: the header's usage lines on stderr, exit 2.
-usage() { sed -n '8,12p' "$0" >&2; exit 2; }
+usage() { sed -n '8,13p' "$0" >&2; exit 2; }
 # say <text...>: one line of progress.
 say() { echo "sealed-build: $*"; }
-# die <text...>: the failure line, exit 1.
-die() { echo "sealed-build: FAIL ($*)"; exit 1; }
+# die <text...>: the failure line, the result file written (FAIL) when the build made a directory,
+# exit 1.
+die() { echo "sealed-build: FAIL ($*)"; report FAIL; exit 1; }
+# report RESULT [DIGEST]: writes the result file (build --result) once: the directory, the result,
+# the digest, the commit, the export and the toolchain; nothing without a result file or a
+# directory, or when it was written already.
+report() {
+  [ -n "${result_file:-}" ] && [ -n "${S:-}" ] && [ -z "${reported:-}" ] || return 0
+  reported=1
+  { echo "sealed-build-result 1"; echo "directory $S"; echo "result $1"
+    [ -z "${2:-}" ] || echo "digest $2"
+    echo "commit ${commit_sha:-}"; echo "exported ${export_kind:-} ${export_label:-}"; echo "toolchain ${tc:-}"
+  } >"$result_file"
+}
 # cleangit <args...>: git with no global or system configuration, no hooks, local transports only.
 cleangit() {
   env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
@@ -93,6 +130,49 @@ toolchain_dir() {
   d="$IDEIL_SEALED_HOME/.elan/toolchains/$(printf '%s' "$t" | sed 's|/|--|g; s|:|---|g')"
   [ -x "$d/bin/lake" ] && [ -x "$d/bin/lean" ] || return 1
   (cd "$d" && pwd -P)
+}
+
+# toolchain_files TC: one `<sha256>  <path>` line for each regular file of the toolchain folder TC
+# (its path relative to TC), sorted by path, and `other <path>` for anything that is neither a
+# regular file nor a folder (a symbolic link, a device).
+toolchain_files() {
+  (cd "$1" && /usr/bin/find . -type f -print0 | /usr/bin/xargs -0 -P 8 -n 400 /usr/bin/shasum -a 256 \
+    | /usr/bin/sed 's|  \./|  |' | LC_ALL=C /usr/bin/sort -k2,2)
+  (cd "$1" && /usr/bin/find . ! -type f ! -type d | /usr/bin/sed 's|^\./|other |')
+}
+# toolchain_check TC PINS NAME: fails, naming each file, unless the toolchain folder TC holds
+# exactly the files PINS lists with their digests, and PINS pins the toolchain NAME.
+toolchain_check() {
+  local got
+  grep -qxF "toolchain $3" "$2" || { echo "sealed-build: $2 does not pin the toolchain $3"; return 1; }
+  got="$(toolchain_files "$1")"
+  /usr/bin/awk 'NR == FNR { if ($1 ~ /^[0-9a-f]{64}$/) want[$2] = $1; next }
+    $1 == "other" { print "sealed-build: toolchain file " $2 ": not a regular file"; bad = 1; next }
+    { seen[$2] = 1
+      if (!($2 in want)) { print "sealed-build: toolchain file " $2 ": not in the pins"; bad = 1 }
+      else if (want[$2] != $1) { print "sealed-build: toolchain file " $2 ": not the pinned digest"; bad = 1 } }
+    END { for (f in want) if (!(f in seen)) { print "sealed-build: toolchain file " f ": pinned, missing"; bad = 1 }
+      exit bad }' "$2" - <<<"$got"
+}
+# toolchain_pins MODE: `--print` the pin lines of the installed toolchain this checkout's
+# lean-toolchain names; `--check` it against this checkout's scripts/toolchain-pins.txt.
+toolchain_pins() {
+  local t d
+  t="$(tr -d '[:space:]' <"$checkout/lean-toolchain")"
+  d="$(toolchain_dir "$checkout/lean-toolchain")" || { echo "sealed-build: $t is not installed"; return 1; }
+  case "${1:-}" in
+    --print)
+      echo "# Released under Apache 2.0 license as described in the file LICENSE."
+      echo "# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)"
+      echo "# The SHA-256 of every file of the pinned Lean toolchain's folder, which the sealed build"
+      echo "# checks before it runs any of them (docs/design/proofs-package.md, \"Pins\"). Written by"
+      echo "# \`bash scripts/sealed-build.sh toolchain-pins --print\`; data, one file a line."
+      echo "toolchain $t"
+      toolchain_files "$d" ;;
+    --check) toolchain_check "$d" "$checkout/scripts/toolchain-pins.txt" "$t" \
+      && echo "sealed-build: toolchain $d: every file as pinned" ;;
+    *) usage ;;
+  esac
 }
 
 # materialize MANIFEST PKGDIR FROM: each git package of MANIFEST at its revision in PKGDIR/<dir>,
@@ -137,13 +217,16 @@ sealed_env() {
     GIT_NO_LAZY_FETCH=1 LAKE_NO_CACHE=true LAKE_ARTIFACT_CACHE=false \
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" "$@"
 }
+# shown LOG N: the last N lines of LOG, each prefixed with `   | ` (a log holds text the built code
+# wrote, which must never pass for a line of this script).
+shown() { tail -n "$2" "$1" | sed 's/^/   | /'; }
 # run <name> <dir> <args...>: runs ARGS in DIR (under src/) with the clean environment, its output
-# in logs/NAME.log, the last lines printed; returns its status.
+# in logs/NAME.log, the last lines printed (prefixed); returns its status.
 run() {
   local name="$1" dir="$2" rc; shift 2
   echo "-- $name"
   (cd "$S/src/$dir" && sealed_env "$@") >"$S/logs/$name.log" 2>&1; rc=$?
-  if [ $rc = 0 ]; then tail -n 4 "$S/logs/$name.log"; else tail -n 40 "$S/logs/$name.log"; fi
+  if [ $rc = 0 ]; then shown "$S/logs/$name.log" 4; else shown "$S/logs/$name.log" 40; fi
   return $rc
 }
 # checker_ok: fails unless the checker's copy has the digest recorded when it was built.
@@ -156,8 +239,9 @@ check() {
 }
 
 # The exported paths (see the header).
-export_paths=(lakefile.lean lake-manifest.json lean-toolchain LICENSE ':(glob)*.lean' Ideil/ IdeilGui/ c/
-  generator/lake-manifest.json proofs scripts/c-symbols.txt scripts/dependency-pins.txt)
+export_paths=(lakefile.lean lake-manifest.json lean-toolchain LICENSE '*.lean' Ideil/ IdeilGui/ c/
+  generator/lake-manifest.json proofs/ scripts/c-symbols.txt scripts/dependency-pins.txt
+  scripts/toolchain-pins.txt)
 # The product executables, as Lake names them, and the files they are, under src/.
 product_targets=(ideil-gui-product ideil-product ideil-engine ideil-engine-lib ideil-engine-rt)
 product_files=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .lake/build/bin/ideil-engine
@@ -165,25 +249,36 @@ product_files=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .
 # The program roots whose imports are walked (with every module of proofs/IdeilProofs).
 program_roots=(ProductMain Main EngineProductMain EngineTestMain IdeilGui.ProductMain IdeilGui.Main)
 
-# export_tree COMMIT: the tracked files of export_paths into src/ and the plants into plants/.
+# texport DEST ARGS...: scripts/tree-export.py export into DEST from this checkout (ARGS: --commit
+# REV or --worktree, then the paths), with the system's Python; its lines printed, the label (the
+# last word of its last line) kept in export_label.
+texport() {
+  local dest="$1" out rc; shift
+  out="$(/usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$checkout" --dest "$dest" "$@")"; rc=$?
+  printf '%s\n' "$out" | sed 's/^/  /'
+  [ $rc = 0 ] || return 1
+  export_label="${out##* }"
+}
+# export_tree COMMIT: the tracked files of export_paths into src/ and the plants into plants/ (see
+# the header); export_label is committed, staged-modified or worktree-modified.
 export_tree() {
-  local commit="$1" untracked
-  mkdir -p "$S/src" "$S/plants" || return 1
+  local commit="$1" label
+  mkdir -p "$S/scan" || return 1
   if [ -n "$commit" ]; then
     cleangit -C "$checkout" ls-tree -r --name-only "$commit" | grep '\.lean$' >"$S/scan/tracked-lean.txt"
-    cleangit -C "$checkout" archive --format=tar "$commit" -- "${export_paths[@]}" | tar -x -C "$S/src" \
-      || return 1
-    cleangit -C "$checkout" archive --format=tar "$commit" -- tests/fixtures/proofs | tar -x -C "$S/plants" \
-      || return 1
+    texport "$S/plants" --commit "$commit" tests/fixtures/proofs/ || return 1
+    texport "$S/src" --commit "$commit" "${export_paths[@]}" || return 1
   else
     # untracked .lean files (ignored ones too), judged once Lake has named the walked names
     cleangit -C "$checkout" ls-files -o -- '*.lean' | grep -v -e '^\.lake/' -e '/\.lake/' \
       >"$S/scan/untracked-lean.txt" || true
     cleangit -C "$checkout" ls-files -- '*.lean' >"$S/scan/tracked-lean.txt"
-    (cd "$checkout" && cleangit ls-files -z -- "${export_paths[@]}" | cpio -0pdm "$S/src" 2>"$S/logs/export.err") \
-      || { cat "$S/logs/export.err"; return 1; }
-    (cd "$checkout" && cleangit ls-files -z -- tests/fixtures/proofs | cpio -0pdm "$S/plants" 2>>"$S/logs/export.err") \
-      || { cat "$S/logs/export.err"; return 1; }
+    texport "$S/plants" --worktree tests/fixtures/proofs/ || return 1
+    label="$export_label"
+    texport "$S/src" --worktree "${export_paths[@]}" || return 1
+    # the plants' label counts as much as the sources'
+    case "$label/$export_label" in *worktree-modified*) export_label=worktree-modified ;;
+      *staged-modified*) export_label=staged-modified ;; esac
   fi
 }
 
@@ -219,7 +314,7 @@ resolve() {
     | sed 's/\.lean$//; s|/|.|g' | sort)
   q=(); for m in "${roots[@]}"; do q+=("+$m:transImports"); done
   (cd "$S/src/proofs" && sealed_env "$lake" query --json "${q[@]}") >"$S/scan/trans.json" 2>"$S/logs/query.log" \
-    || { tail -20 "$S/logs/query.log"; return 1; }
+    || { shown "$S/logs/query.log" 20; return 1; }
   printf '%s\n' "$lsp" | tr ':' '\n' | while read -r r; do
     [ -n "$r" ] || continue
     case "$r/" in "$tc"/*) continue ;; esac
@@ -234,7 +329,7 @@ for line in open(sys.argv[1]):
 print("\n".join(sorted(mods)))' "$S/scan/trans.json" "${roots[@]}" >"$S/scan/modules.txt" || return 1
   q=(); while read -r m; do q+=("+$m:lean"); done <"$S/scan/modules.txt"
   (cd "$S/src/proofs" && sealed_env "$lake" query "${q[@]}") >"$S/scan/files.txt" 2>>"$S/logs/query.log" \
-    || { tail -20 "$S/logs/query.log"; return 1; }
+    || { shown "$S/logs/query.log" 20; return 1; }
   paste "$S/scan/modules.txt" "$S/scan/files.txt" >"$S/scan/map.tsv"
   # every other .lean file under a walked top-level name, in the source root Lake builds that name
   # from: Lake's answer for it too (`-` when it names none)
@@ -299,24 +394,86 @@ PY
   echo "  $(wc -l <"$S/scan/map.tsv" | tr -d ' ') modules resolved by Lake, $(wc -l <"$S/scan/roots.txt" | tr -d ' ') source roots"
 }
 
-# link_check: every path among the link inputs of each product executable (its .rsp) is under src/,
-# the toolchain or the SDK; the inputs listed in logs/link-inputs.txt.
+# rsp_args RSP: the link inputs of a Lake response file, one `input <path>` line each (every path an
+# argument names: an object, an archive, a library or framework folder, the sysroot), and a
+# `fault <text>` line for an argument it cannot classify. Lake writes one argument a line, in
+# double quotes, with `\` and `"` escaped (Lake.mkArgs); a line of another form is a fault, and so
+# is a relative path, an unknown option or a `-Wl,` part outside the list below.
+rsp_args() {
+  /usr/bin/python3 -I -S - "$1" <<'PY'
+import re, sys
+WL = {"-dead_strip", "-no_fixup_chains", "-export_dynamic"}
+FLAGS = {"-rdynamic", "-fuse-ld=lld", "-shared", "-dynamiclib", "-pthread", "-fPIC"}
+args, out = [], []
+for n, line in enumerate(open(sys.argv[1], encoding="utf-8").read().split("\n")[:-1], 1):
+    m = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', line)
+    if not m:
+        out.append(f"fault line {n} is not one quoted argument")
+        continue
+    args.append(re.sub(r"\\(.)", r"\1", m.group(1)))
+i = 0
+def path(p, what):
+    out.append(f"input {p}" if p.startswith("/") else f"fault {what} {p!r} is not an absolute path")
+while i < len(args):
+    a = args[i]
+    nxt = args[i + 1] if i + 1 < len(args) else None
+    if a in ("-L", "-F", "--sysroot", "-o"):
+        if nxt is None:
+            out.append(f"fault {a} without its argument")
+        else:
+            path(nxt, a)
+        i += 2
+        continue
+    if a == "-framework":
+        if nxt is None or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", nxt):
+            out.append(f"fault -framework {nxt!r}")
+        i += 2
+        continue
+    if a.startswith(("-L", "-F")) or a.startswith("--sysroot="):
+        path(a.split("=", 1)[1] if a.startswith("--") else a[2:], a[:2])
+    elif re.fullmatch(r"-l[A-Za-z0-9_+.-]+", a) or a in FLAGS or re.fullmatch(r"-mmacosx-version-min=[0-9.]+", a):
+        pass
+    elif a.startswith("-Wl,"):
+        parts = a[4:].split(",")
+        if len(parts) == 1 and parts[0] in WL:
+            pass
+        elif len(parts) == 2 and parts[0] == "-e" and re.fullmatch(r"_[A-Za-z0-9_]+", parts[1]):
+            pass
+        elif parts == ["-undefined", "dynamic_lookup"]:
+            pass
+        elif len(parts) == 2 and parts[0] == "-install_name" and re.fullmatch(r"@rpath/[A-Za-z0-9_.+-]+", parts[1]):
+            pass
+        else:
+            out.append(f"fault the linker argument {a!r} is not one the check knows")
+    elif a.startswith("-"):
+        out.append(f"fault the option {a!r} is not one the check knows")
+    else:
+        path(a, "the input")
+    i += 1
+print("\n".join(out))
+PY
+}
+
+# The response files of the product's executables and library (the files their link read).
+product_rsps=(.lake/build/bin/ideil-gui-product.rsp .lake/build/bin/ideil-product.rsp
+  .lake/build/bin/ideil-engine.rsp .lake/build/bin/ideil-engine-rt.rsp .lake/build/lib/libideil_engine.dylib.rsp)
+
+# link_check: every input of each product response file (rsp_args) is under src/, the toolchain or
+# the SDK, and no argument is a fault; the inputs listed in logs/link-inputs.txt.
 link_check() {
-  local rsp a p bad=0 sdk
+  local rsp kind p bad=0 sdk
   sdk="$(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"; sdk="$(dirname "$sdk")"
   : >"$S/logs/link-inputs.txt"
-  for rsp in "$S"/src/.lake/build/bin/ideil-gui-product.rsp "$S"/src/.lake/build/bin/ideil-product.rsp \
-      "$S"/src/.lake/build/bin/ideil-engine.rsp "$S"/src/.lake/build/bin/ideil-engine-rt.rsp; do
-    [ -f "$rsp" ] || { echo "sealed-build: no link response file $rsp"; bad=1; continue; }
-    while IFS= read -r a; do
-      a="${a#\"}"; a="${a%\"}"
-      case "$a" in -L*|-F*) p="${a#-?}" ;; /*) p="$a" ;; *) continue ;; esac
-      [ -n "$p" ] || continue
+  for rsp in "${product_rsps[@]}"; do
+    [ -f "$S/src/$rsp" ] || { echo "sealed-build: no link response file $rsp"; bad=1; continue; }
+    while IFS=' ' read -r kind p; do
+      [ -n "$kind" ] || continue
+      if [ "$kind" != input ]; then echo "sealed-build: $(basename "$rsp" .rsp): $p"; bad=1; continue; fi
       echo "$(basename "$rsp" .rsp) $p" >>"$S/logs/link-inputs.txt"
       case "$p" in "$S/src/"*|"$tc"|"$tc/"*|"$sdk/"*) ;;
         *) echo "sealed-build: $(basename "$rsp" .rsp) links $p, outside the sealed directory, the toolchain and the SDK"; bad=1 ;;
       esac
-    done < <(tr ' ' '\n' <"$rsp")
+    done < <(rsp_args "$S/src/$rsp")
   done
   [ $bad = 0 ]
 }
@@ -327,9 +484,14 @@ write_seal() {
   {
     echo "ideil-seal 1"
     echo "commit $commit_sha"
-    echo "exported $export_kind"
+    echo "exported $export_kind $export_label"
     echo "tree $tree_sum"
     echo "toolchain $(tr -d '[:space:]' <"$S/src/lean-toolchain") $tc $(sha "$tc/bin/lean")"
+    echo "toolchain-pins $(sha "$S/src/scripts/toolchain-pins.txt")"
+    echo "system /usr/bin/git $(/usr/bin/git --version 2>/dev/null)"
+    echo "system /usr/bin/shasum $(/usr/bin/shasum --version 2>/dev/null)"
+    echo "system /usr/bin/python3 $(/usr/bin/python3 --version 2>&1)"
+    echo "system /usr/bin/xcrun $(/usr/bin/xcrun --version 2>/dev/null)"
     echo "cc $(sealed_env /usr/bin/xcrun -f cc 2>/dev/null) $(sealed_env /usr/bin/cc --version 2>/dev/null | head -1)"
     echo "sdk $(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"
     echo "checker $checker_sum"
@@ -341,25 +503,35 @@ write_seal() {
         -o -name '*.o.noexport' -o -name '*.a' -o -name '*.dylib' \) -print0 2>/dev/null; \
       printf '%s\0' "${product_files[@]}") | sort -zu | (cd "$S/src" && xargs -0 /usr/bin/shasum -a 256 2>/dev/null) \
       | sed 's/^/file /'
+    for f in "${product_files[@]}"; do
+      [ -f "$S/src/$f" ] && echo "normal $(/usr/bin/python3 -I -S "$here/build-manifest.py" normal "$S/src/$f")  $f"
+    done
   } >"$S/SEAL"
   sha "$S/SEAL"
 }
 
 # build ARGS...: the `build` command (see the header).
 build() {
-  local root="/tmp/ideil-sealed" commit="" from="" rc t0 t1
+  local root="" commit="" from="" rc t0 t1
   while [ $# -gt 0 ]; do
     case "$1" in
       --root) root="${2:?}"; shift 2 ;; --commit) commit="${2:?}"; shift 2 ;;
-      --packages-from) from="${2:?}"; shift 2 ;; *) usage ;;
+      --packages-from) from="${2:?}"; shift 2 ;; --result) result_file="${2:?}"; shift 2 ;; *) usage ;;
     esac
   done
   [ -n "$from" ] || from="$checkout"
-  mkdir -p "$root" || die "cannot make $root"
-  root="$(cd "$root" && pwd -P)"
+  [ -n "${result_file:-}" ] || usage
+  [ -n "$root" ] || root="$(rl_user_tmp)/ideil-sealed"
+  root="$(rl_root_ok "$root")" || die "$root"
   case "$root/" in "$checkout"/*) die "the root $root is inside this checkout" ;; esac
-  S="$(mktemp -d "$root/seal.XXXXXX")" || die "mktemp"
+  # the result file: the caller's, empty, a regular file of this account, outside the root and the checkout
+  rl_plain_path "$result_file" && [ -f "$result_file" ] && [ ! -L "$result_file" ] && [ ! -s "$result_file" ] \
+    && [ "$(stat -f %u "$result_file")" = "$(id -u)" ] || { result_file=""; die "the result file is not an empty regular file of this account"; }
+  case "$(cd "$(dirname "$result_file")" && pwd -P)/" in "$root"/*|"$checkout"/*) result_file=""; die "the result file is inside the root or the checkout" ;; esac
+  rl_stale_sweep "$root" | sed 's/^/sealed-build: /'
+  S="$(umask 077 && mktemp -d "$root/seal.XXXXXX")" || die "mktemp"
   S="$(cd "$S" && pwd -P)"
+  rl_marker "$S" || die "the marker"
   mkdir -p "$S/home" "$S/tmp" "$S/logs" "$S/scan" "$S/bin" "$S/out" || die "mkdir"
   say "directory $S"
   t0=$(date +%s)
@@ -369,17 +541,20 @@ build() {
   else
     commit_sha="$(cleangit -C "$checkout" rev-parse HEAD)" || die "no HEAD"
     export_kind="worktree"
-    [ -z "$(cleangit -C "$checkout" status --porcelain -- "${export_paths[@]}" tests/fixtures/proofs)" ] \
-      || export_kind="worktree-modified"
   fi
   export_tree "$commit" || die "the export"
   tree_sum="$(tree_digest)"
-  say "exported $export_kind at $commit_sha (tree $tree_sum)"
+  say "exported $export_kind $export_label at $commit_sha (tree $tree_sum)"
   tc="$(toolchain_dir "$S/src/lean-toolchain")" || die "the toolchain $(cat "$S/src/lean-toolchain") is not installed"
   [ "$(tr -d '[:space:]' <"$S/src/proofs/lean-toolchain")" = "$(tr -d '[:space:]' <"$S/src/lean-toolchain")" ] \
     || die "proofs/lean-toolchain differs from lean-toolchain"
   lake="$tc/bin/lake"
   say "toolchain $tc"
+  # 0. the toolchain's files against their pins, before any of them runs
+  t1=$(date +%s)
+  toolchain_check "$tc" "$S/src/scripts/toolchain-pins.txt" "$(tr -d '[:space:]' <"$S/src/lean-toolchain")" \
+    || die "the toolchain is not the pinned one"
+  say "toolchain: $(grep -cE '^[0-9a-f]{64}  ' "$S/src/scripts/toolchain-pins.txt") files as pinned ($(( $(date +%s) - t1 )) s)"
   materialize "$S/src/lake-manifest.json" "$S/src/.lake/packages" "$from/.lake/packages" \
     || die "the packages"
   pins_checked || die "dependencies"
@@ -400,7 +575,7 @@ build() {
   check --scan --lake-files "$S/scan/map.tsv" --source-roots "$S/scan/roots.txt" "${program_roots[@]}" \
     $(cd "$S/src/proofs" && find IdeilProofs -name '*.lean' | sed 's/\.lean$//; s|/|.|g' | sort) \
     >"$S/logs/scan.log" 2>&1; rc=$?
-  tail -n 4 "$S/logs/scan.log"
+  shown "$S/logs/scan.log" 4
   echo "   ($(( $(date +%s) - t1 )) s)"
   if [ $rc != 0 ]; then write_seal FAIL >/dev/null; chmod -R a-w "$S"; die "scan; see $S/logs/scan.log"; fi
   # 4. the build
@@ -416,7 +591,7 @@ build() {
   echo "-- check"
   t1=$(date +%s)
   check --out "$S/out" >"$S/logs/check.log" 2>&1; rc=$?
-  tail -n 4 "$S/logs/check.log"
+  shown "$S/logs/check.log" 4
   echo "   ($(( $(date +%s) - t1 )) s)"
   local result=PASS; [ $rc = 0 ] || result=FAIL
   # 6. the seal
@@ -424,7 +599,8 @@ build() {
   chmod -R a-w "$S"
   say "seal: $(grep -c '^file ' "$S/SEAL") files; $(( $(date +%s) - t0 )) s in all"
   [ "$result" = PASS ] || die "verdict; see $S/logs/check.log; directory $S"
-  say "SEALED $S $digest"
+  report PASS "$digest"
+  say "SEALED $S $digest (the result file holds the directory and the digest)"
 }
 
 # sealed_ok SEALED FILE: fails, saying why, unless FILE (under SEALED/src) has the digest that
@@ -446,24 +622,25 @@ verify() {
     case "$1" in --commit) want="${2:?}"; shift 2 ;; --digest) digest="${2:?}"; shift 2 ;;
       --allow-modified) modified=1; shift ;; *) files+=("$1"); shift ;; esac
   done
-  [ -n "$want" ] || usage
-  if [ -n "$digest" ] && [ "$(sha "$s/SEAL")" != "$digest" ]; then
+  [ -n "$want" ] && [ -n "$digest" ] || usage
+  if [ "$(sha "$s/SEAL")" != "$digest" ]; then
     echo "sealed-build: the seal manifest of $s is not the one the sealed build wrote"; return 1
   fi
   grep -qx 'ideil-seal 1' "$s/SEAL" && grep -qx 'result PASS' "$s/SEAL" \
     || { echo "sealed-build: the seal manifest of $s does not say PASS"; return 1; }
   grep -qx "commit $want" "$s/SEAL" || { echo "sealed-build: $s was not sealed at the commit $want"; return 1; }
-  grep -qx 'exported commit' "$s/SEAL" || grep -qx 'exported worktree' "$s/SEAL" || [ $modified = 1 ] \
+  grep -qxE 'exported (commit|worktree) committed' "$s/SEAL" || [ $modified = 1 ] \
     || { echo "sealed-build: $s was sealed from modified files, not from the commit"; return 1; }
+  local kind p
   for f in ${files[@]+"${files[@]}"}; do
     if ! sealed_ok "$s" "$f"; then bad=1; continue; fi
-    case "$f" in .lake/build/bin/*)
-      local a
+    case "$f" in .lake/build/bin/*|.lake/build/lib/*.dylib)
       [ -f "$s/src/$f.rsp" ] || { echo "sealed-build: no link response file for $f"; bad=1; continue; }
-      while IFS= read -r a; do
-        a="${a#\"}"; a="${a%\"}"
-        case "$a" in "$s/src/"*) sealed_ok "$s" "${a#"$s/src/"}" || bad=1 ;; esac
-      done < <(tr ' ' '\n' <"$s/src/$f.rsp")
+      while IFS=' ' read -r kind p; do
+        [ -n "$kind" ] || continue
+        [ "$kind" = input ] || { echo "sealed-build: $f.rsp: $p"; bad=1; continue; }
+        case "$p" in "$s/src/"*) [ -d "$p" ] || sealed_ok "$s" "${p#"$s/src/"}" || bad=1 ;; esac
+      done < <(rsp_args "$s/src/$f.rsp")
       ;;
     esac
   done
@@ -485,7 +662,8 @@ adopt() {
 selftest() {
   adopt "$1" || return 1
   local P rc
-  P="$(mktemp -d "$(dirname "$S")/plants.XXXXXX")" || return 1
+  P="$(umask 077 && mktemp -d "$(dirname "$S")/plants.XXXXXX")" || return 1
+  rl_marker "$P" || return 1
   cp -c -R "$S/src" "$P/src" && chmod -R u+w "$P/src" && cp -R "$S/plants/tests" "$P/src/" || return 1
   mkdir -p "$P/home" "$P/tmp" "$P/logs"
   sed "s|$S/src/|$P/src/|" "$S/scan/map.tsv" >"$P/map.tsv"
@@ -511,7 +689,7 @@ selftest() {
   mkdir -p "$S/bin" "$S/scan" && cp "$S_sealed/bin/ideil-proofs-check" "$S/bin/" && cp "$S_sealed/scan/runtime-symbols.txt" "$S/scan/"
   echo "-- selftest"
   check --selftest --lake-files "$P/map.tsv" >"$S/logs/selftest.log" 2>&1; rc=$?
-  if [ $rc = 0 ]; then tail -n 8 "$S/logs/selftest.log"; else grep -v '^ok  ' "$S/logs/selftest.log" | tail -n 40; fi
+  if [ $rc = 0 ]; then shown "$S/logs/selftest.log" 8; else grep -v '^ok  ' "$S/logs/selftest.log" | tail -n 40 | sed 's/^/   | /'; fi
   # the second checker on the plants: Clean accepted, SkipKernel rejected (the copy's engine is
   # the sealed one: its digest checked)
   if [ $rc = 0 ]; then
@@ -530,7 +708,7 @@ selftest() {
     [ $rc = 0 ] || echo "sealed-build: ProofsPlanted.SkipKernel was not rejected (exit $r)"
   fi
   S="$S_sealed"
-  [ $rc = 0 ] && chmod -R u+w "$P" && rm -rf "$P"
+  [ $rc = 0 ] && rl_bounded_remove "$(dirname "$S")" "$P"
   return $rc
 }
 
@@ -542,23 +720,24 @@ recheck() { adopt "$1" || return 1; shift; recheck_here "$@"; }
 # recheck_here NAME MODULE...: `recheck` in the directory S already set.
 recheck_here() {
   local name="$1" W rc; shift
-  W="$(mktemp -d "$(dirname "$S")/recheck.XXXXXX")" || return 9
+  W="$(umask 077 && mktemp -d "$(dirname "$S")/recheck.XXXXXX")" || return 9
+  rl_marker "$W" || return 9
   lp="$(cd "$S/src/proofs" && env -i HOME="$W" PATH=/usr/bin:/bin "$lake" env printenv LEAN_PATH)" || return 9
   checker_ok || { echo "sealed-build: the checker's copy is not the sealed one"; return 9; }
   (cd "$S/src/proofs" && env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" \
     LEAN_PATH="$lp" "$S/bin/ideil-proofs-check" --names "$@") >"$W/names" 2>"$W/names.err" \
-    || { cat "$W/names.err"; rm -rf "$W"; return 9; }
+    || { sed 's/^/   | /' "$W/names.err"; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; }
   # shellcheck disable=SC2046
   (cd "$S/src/proofs" && env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" LEAN_PATH="$lp" \
     "$tc/bin/leanexport" "$@" -- $(cat "$W/names")) >"$W/export.ndjson" 2>"$W/export.err" \
-    || { tail -n 20 "$W/export.err"; rm -rf "$W"; return 9; }
-  if grep -q PANIC "$W/export.err"; then head -n 5 "$W/export.err"; rm -rf "$W"; return 9; fi
+    || { shown "$W/export.err" 20; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; }
+  if grep -q PANIC "$W/export.err"; then head -n 5 "$W/export.err" | sed 's/^/   | /'; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; fi
   # the engine finds con-leche in the toolchain that its own lean-toolchain names, on PATH
   env -i HOME="$W" TMPDIR="$W/" PATH="$tc/bin:/usr/bin:/bin" IDEIL_CONFIG=off \
     "$S/src/.lake/build/bin/ideil-engine" --check-export "$W/export.ndjson" "$W/names" >"$W/verdict" 2>&1
   rc=$?
   echo "$name: $(head -1 "$W/verdict")"
-  rm -rf "$W"
+  rl_bounded_remove "$(dirname "$S")" "$W"
   return $rc
 }
 
@@ -571,6 +750,7 @@ main() {
     recheck) shift; [ $# -ge 3 ] || usage; recheck "$@" ;;
     verify) shift; verify "$@" ;;
     packages) shift; [ $# = 3 ] || usage; materialize "$1" "$2" "$3" ;;
+    toolchain-pins) shift; [ $# = 1 ] || usage; toolchain_pins "$1" ;;
     *) usage ;;
   esac
 }
