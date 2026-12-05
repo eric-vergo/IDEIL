@@ -1,0 +1,31 @@
+;; Released under Apache 2.0 license as described in the file LICENSE.
+;; Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+;; The sandbox of a release's untrusted steps (scripts/release-build.sh, phase A; docs/design/
+;; proofs-package.md, "The release in three phases"): every step that builds or runs code of the
+;; repository that the proofs check did not scan (the art tool, the manual, the books, the
+;; generator, the release check, the test build) runs under `/usr/bin/sandbox-exec -f` this file.
+;; Reads are allowed. Writes are denied everywhere except in the folders the caller names
+;; (OUT: the phase's own tree; BUILD1..BUILD5: the build trees a developer bundle reuses, or the
+;; same folder again), the terminal devices and /dev/null. Writes to the sealed root, the
+;; toolchain, the phase-C folder and the trusted scripts are denied again after those rules (the
+;; later rule wins), so no parameter can open them. The network is denied. No process may ask
+;; launchd or LaunchServices to start a program outside the sandbox, or send Apple events.
+;; Parameters (sandbox-exec -D NAME=VALUE, each an absolute path without symbolic links):
+;; OUT BUILD1 BUILD2 BUILD3 BUILD4 BUILD5 SEALROOT TOOLCHAIN PHASEC TRUSTED.
+(version 1)
+(allow default)
+(deny network*)
+(deny appleevent-send)
+(deny mach-lookup
+  (global-name "com.apple.coreservices.launchservicesd")
+  (global-name-regex #"^com\.apple\.lsd\."))
+(deny file-write*)
+(allow file-write*
+  (subpath (param "OUT"))
+  (subpath (param "BUILD1")) (subpath (param "BUILD2")) (subpath (param "BUILD3"))
+  (subpath (param "BUILD4")) (subpath (param "BUILD5"))
+  (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper")
+  (regex #"^/dev/fd/") (regex #"^/dev/ttys[0-9]+$"))
+(deny file-write*
+  (subpath (param "SEALROOT")) (subpath (param "TOOLCHAIN")) (subpath (param "PHASEC"))
+  (subpath (param "TRUSTED")))

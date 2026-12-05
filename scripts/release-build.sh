@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Cut a release: the published tree as one commit with a known hash, and the product bundle and disk
-# image built from that commit, so that every Source link of the bundled manual and the build identity
-# name a commit the public repository holds.
+# Cut a release, or assemble a bundle: the product's programs from a sealed build, the bundle's data
+# from the repository's untrusted steps run in a sandbox, put together by trusted scripts only and
+# verified as the very last step (docs/design/proofs-package.md, "The release in three phases").
 #
 #   bash scripts/release-build.sh <folder> --name NAME --email EMAIL --date DATE
-#        [--message TEXT] [--packages-from CHECKOUT] [--books DIR] [--generator-sources LIST]
-#        [--commit-only]
+#        [--message TEXT] [--packages-from CHECKOUT] [--books DIR | --no-books] [--no-docs]
+#        [--generator-sources LIST | --no-generator] [--phase-a-builds CHECKOUT] [--commit-only]
+#   bash scripts/release-build.sh --bundle [--flavour product|test] [--out DIR] [--dmg]
+#        [--no-docs] [--no-books] [--no-generator]
+#   bash scripts/release-build.sh --selftest
 #
 #   <folder>   must not exist or must be empty; it becomes the release checkout
 #   --name, --email   the author and committer of the one commit
@@ -15,47 +18,81 @@
 #              (`2026-01-31T12:00:00+0000`, or `@<seconds> +0000`); also the build date of the identity
 #   --message  the commit's message (default: `IDEiL <version>`, the version of Ideil/Core/Version.lean)
 #   --packages-from   the checkout whose package folders give the pinned packages' git objects
-#              (default: this checkout): the release checkout's `.lake/packages` and
-#              `manual/.lake/packages` and the sealed build's get each package at its manifest
-#              revision from those objects (`scripts/sealed-build.sh packages`: sources only, no
-#              working-copy edit, no build products); the generator takes its packages from that
-#              checkout's `generator/.lake/packages` among its sources (scripts/generator-build.sh)
-#   --books    the built books (IDEIL_BOOKS_DIR of scripts/bundle-app.sh); default: its default
-#   --generator-sources   IDEIL_GENERATOR_SOURCES of scripts/generator-build.sh
+#              (default: this checkout; scripts/sealed-build.sh packages: sources only); the
+#              generator takes its packages from that checkout's generator/.lake/packages first
+#   --books DIR   the built books (a copy is made; the folder itself is never written); --no-books
+#              leaves the Reference out; --no-docs leaves the manual and the books out
+#   --generator-sources   IDEIL_GENERATOR_SOURCES of scripts/generator-build.sh; --no-generator
+#              leaves the generator out
+#   --phase-a-builds CHECKOUT   seeds phase A's work tree with APFS clones of CHECKOUT's build
+#              folders (.lake, manual/.lake, generator/.lake), so that the manual and the generator
+#              are not built from nothing; phase A's output is untrusted data either way
 #   --commit-only   stop after the commit and the release check: prints the hash and builds nothing
+#   --bundle   scripts/bundle-app.sh's assembly: the same three phases on this checkout's tracked
+#              files as they are (the sealed build's worktree mode), into --out (default dist, or
+#              dist/test for the test flavour). The test flavour takes its programs from this
+#              checkout's build folder (built in phase A): it is not covered by the claim, writes
+#              no disk image, and is never written into dist/ itself.
 #
-# The steps, each stopping the run when it fails:
-#   1. scripts/release-tree.sh exports this checkout's HEAD into <folder>;
-#   2. `git init` there and one commit of exactly the exported files, with the given name, e-mail,
-#      date and message and no setting of the machine (no global or system git configuration, no
-#      signature, no hooks, no line-ending conversion): the same export with the same four values
-#      gives the same commit hash on any machine, so the hash is known before anything is pushed;
-#   3. scripts/release-check.sh on the commit's files (`--tracked`, in the release checkout);
-#   4. the package folders, sources only at their pins (--packages-from); from here on git may use
-#      local transports only (GIT_ALLOW_PROTOCOL=file), so a package that is missing stops the build
-#      where it would have been fetched;
-#   5. the sealed build of the commit (scripts/sealed-build.sh build --commit, in a new directory
-#      under IDEIL_SEALED_ROOT, default /tmp/ideil-sealed): the proofs check and the product's
-#      binaries in one private directory; it must say PASS;
-#   6. scripts/bundle-app.sh --dmg --sealed in the release checkout: the product bundle and the disk
-#      image, with the sealed build's binaries only (verified against its seal manifest, whose
-#      digest step 5 printed), signed ad hoc (CODESIGN_IDENTITY and IDEIL_SIGN_IDENTITY are
-#      cleared; a named identity and notarization are a separate step, with a Developer ID
-#      certificate);
-#   7. checks on what was built: the release checkout is still clean at the commit, the bundled
-#      manual's Source links name that commit (scripts/identity.sh links), the signature is ad hoc,
-#      `ideil --verify-build` (the terminal editor beside the bundle, under a scratch home) and
-#      scripts/dmg-build.sh check on the image;
-#   8. it prints the commit hash, the sealed directory and its seal's digest, the build identity,
-#      and the path, size and SHA-256 of the bundle's executable and of the disk image.
-# It never pushes, adds no remote, publishes nothing, installs nothing and never opens the app.
+# Phase A, untrusted, before any sealed build exists: each step that builds or runs repository code
+# the proofs check does not scan runs under /usr/bin/sandbox-exec with scripts/phase-a.sb (writes
+# only in phase A's own tree, and with --bundle in this checkout's build folders; the sealed root,
+# the toolchain, phase C's folder and the trusted scripts denied; no network; no launchd job or
+# LaunchServices start), with a clean environment and a scratch HOME: the release check, the art
+# tool (`ideil-art`: the icon set, logo.png, file-icons.bin, the disk image's pictures), the manual
+# (scripts/docs-build.sh and its fingerprint), the Reference (scripts/books-build.sh), the generator
+# (scripts/generator-build.sh: libideil_vbp.dylib and its fonts), and for the test flavour the test
+# programs. Their outputs are data files in phase A's output folder. When the steps have ended, no
+# process may be left that carries the phase's token in its environment or has its current folder
+# or program under phase A's trees (ps -E, lsof); then this script writes the phase-A manifest
+# (the SHA-256 of each output file, and the normalised SHA-256 of a Mach-O file) into phase C's
+# private folder and keeps its digest in memory.
+# Phase B: the sealed build of the commit (scripts/sealed-build.sh build --result: the toolchain
+# against scripts/toolchain-pins.txt first, then the build); its directory and seal digest come from
+# the result file and are kept in memory. Nothing else runs.
+# Phase C, trusted scripts and system tools only (no lake, no repository program but the sealed
+# product's own self-check): the proofs stage on the sealed directory (rl_proofs_stage: the
+# generated files against the committed ones, the self-test, con-leche's check), the bundle
+# assembled from the sealed binaries (each copy checked against SEAL) and from a private copy of
+# phase A's data (checked against the phase-A manifest), the identity stamped, product-check.sh
+# static (from scripts/c-symbols.txt), the output manifest, the signature; `ideil --verify-build`
+# on a copy of the bundle in a scratch folder under the sandbox (it cannot write the artifacts);
+# then the final verification, the last step that touches the artifacts: `sealed-build.sh verify`
+# against the seal digest kept in memory, every Mach-O file of the bundle and the editor beside it
+# against SEAL's normalised digest (the generator against the phase-A manifest's; any other Mach-O
+# file is a fault), the copied data against the phase-A manifest, BUILD-OUTPUTS.json against the
+# bundle; the disk image built (scripts/dmg-build.sh with the checked picture), attached read-only
+# and checked the same way; only then the image's SHA-256 is printed.
+# Release mode before the phases: scripts/tree-export.py writes this checkout's HEAD into <folder>
+# (attribute-free), one commit of exactly those files with the given name, e-mail, date and
+# message and no setting of the machine (the same export and values give the same hash anywhere),
+# the trusted scripts this run uses must equal the commit's, the pinned package folders sources
+# only from their git objects. It never pushes, adds no remote, publishes nothing, installs nothing
+# and never opens the app.
+# --selftest: the checks of this script on scratch files (the normalised comparison across a
+# re-signature, the Mach-O inventory, the sandbox's denials, the phase-A exit check, the bounded
+# removal and the result file); no build.
 # Exit status: 0 done, 1 a step failed, 2 usage or a folder that is not empty.
-# Shell, not Lean: it runs git, the export and the bundle script around a checkout that has no build yet.
+# Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil around a
+# checkout that has no build yet.
 set -u
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/.." && pwd -P)"
+# A clean environment for the whole run (as scripts/sealed-build.sh): only the listed variables
+# pass, PATH is the system's.
+if [ -z "${IDEIL_RELEASE_CLEAN:-}" ]; then
+  exec /usr/bin/env -i IDEIL_RELEASE_CLEAN=1 PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
+    LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" IDEIL_BOOKS_DIR="${IDEIL_BOOKS_DIR:-}" \
+    IDEIL_GENERATOR_SOURCES="${IDEIL_GENERATOR_SOURCES:-}" IDEIL_SEALED_ROOT="${IDEIL_SEALED_ROOT:-}" \
+    IDEIL_SIGN="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}" \
+    IDEIL_REAL_HOME="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')" \
+    /bin/bash "$0" "$@"
+fi
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"; root="$(cd "$here/.." && pwd -P)"
+# shellcheck source=release-lib.sh
+source "$here/release-lib.sh"
+PY=(/usr/bin/python3 -I -S)
 
 # usage: print the header's usage lines on stderr and exit 2.
-usage() { sed -n '8,24p' "$0" >&2; exit 2; }
+usage() { sed -n '8,13p' "$0" >&2; exit 2; }
 # fail <message...>: print `release-build: FAIL (<message>)` and exit 1.
 fail() { echo "release-build: FAIL ($*)"; exit 1; }
 # step <text>: print the heading of a step.
@@ -63,14 +100,184 @@ step() { echo "== release-build: $*"; }
 # clean_git <args...>: git in the release checkout with no setting of the machine: no global or system
 # configuration, no hooks, no signature, no conversion of line endings.
 clean_git() {
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$dest" -c core.hooksPath=/dev/null \
-    -c commit.gpgsign=false -c core.autocrlf=false -c core.fileMode=true -c core.symlinks=true \
-    -c core.precomposeUnicode=false -c core.quotepath=off "$@"
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 /usr/bin/git -C "$dest" \
+    -c core.hooksPath=/dev/null -c commit.gpgsign=false -c core.autocrlf=false -c core.fileMode=true \
+    -c core.symlinks=true -c core.precomposeUnicode=false -c core.quotepath=off -c core.fsmonitor=false "$@"
 }
 # size_hash <file>: print `<bytes> bytes, sha256 <hash>` of a file.
-size_hash() { echo "$(stat -f %z "$1") bytes, sha256 $(shasum -a 256 "$1" | cut -d' ' -f1)"; }
+size_hash() { echo "$(stat -f %z "$1") bytes, sha256 $(sha "$1")"; }
+# sha <file>: its SHA-256.
+sha() { /usr/bin/shasum -a 256 "$1" | cut -d' ' -f1; }
+# normal <file>: its normalised SHA-256 (scripts/build-manifest.py normal: a Mach-O file's signature
+# cut off, the identity slot reset), the same before and after stamping and signing.
+normal() { "${PY[@]}" "$here/build-manifest.py" normal "$1"; }
+# is_macho <file>: status 0 when the file starts with a Mach-O or universal magic number.
+is_macho() {
+  case "$(/usr/bin/head -c 4 "$1" 2>/dev/null | /usr/bin/xxd -p)" in
+    cffaedfe|cefaedfe|feedfacf|feedface|cafebabe|bebafeca) return 0 ;; *) return 1 ;;
+  esac
+}
+# seal_line KIND PATH: the digest SEAL lists for PATH on its KIND lines (file or normal).
+seal_line() { awk -v k="$1" -v f="$2" '$1 == k && $3 == f { print $2 }' "$sealed/SEAL"; }
 
-dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc=""; commit_only=0
+# pa_run NAME SCRIPT: one step of phase A: SCRIPT run by /bin/bash in phase A's work tree under the
+# sandbox, with a clean environment (HOME, TMPDIR and the output folder in phase A's tree, the
+# phase's token), its output in the step's log; the log's tail shown (prefixed) on a failure.
+pa_run() {
+  local name="$1" script="$2" rc t
+  t=$(date +%s)
+  echo "-- phase A: $name"
+  (cd "$work" && rl_sandboxed "$here/phase-a.sb" "$A" "$pa_builds" "$sealroot" "$tc" "$C" "$here" -- \
+    /usr/bin/env -i HOME="$A/home" CFFIXED_USER_HOME="$A/home" TMPDIR="$A/tmp/" \
+      PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C IDEIL_REAL_HOME="$IDEIL_REAL_HOME" \
+      ELAN_HOME="$IDEIL_REAL_HOME/.elan" LEAN_NUM_THREADS="$LEAN_NUM_THREADS" GIT_ALLOW_PROTOCOL=file \
+      GIT_NO_LAZY_FETCH=1 IDEIL_PHASE_A="$token" OUT="$A/out" VERSION="$version" \
+      IDEIL_BOOKS_DIR="$books_dir" IDEIL_GENERATOR_SOURCES="$gensrc" \
+      /bin/bash -c "$script") >"$R/logs/a-$name.log" 2>&1; rc=$?
+  if [ $rc = 0 ]; then echo "   ($(( $(date +%s) - t )) s)"
+  else tail -n 30 "$R/logs/a-$name.log" | sed 's/^/   | /'; echo "   phase A step $name failed; log $R/logs/a-$name.log"; fi
+  return $rc
+}
+
+# pa_manifest: the phase-A manifest of $A/out: `<sha256> <normalised sha256 or -> <path>` for every
+# file, sorted by path; a symbolic link or anything else that is not a file or folder is a fault.
+pa_manifest() {
+  local f odd
+  odd="$(cd "$A/out" && find . ! -type f ! -type d | head -5)"
+  [ -z "$odd" ] || { echo "release-build: phase A wrote something that is not a file: $odd" >&2; return 1; }
+  (cd "$A/out" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r f; do
+    case "$f" in *$'\t'*|*' '*) echo "release-build: a phase-A file name with a blank: $f" >&2; return 1 ;; esac
+    if is_macho "$A/out/$f"; then echo "$(sha "$A/out/$f") $(normal "$A/out/$f") $f"
+    else echo "$(sha "$A/out/$f") - $f"; fi
+  done
+}
+
+# data_problems DIR: a line for each file of DIR that is not as the phase-A manifest lists it
+# (a different digest, missing, or not listed); nothing when DIR is phase A's output exactly.
+data_problems() {
+  local d="$1"
+  (cd "$d" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) | awk 'NR == FNR { m[$3] = $1; next }
+    { seen[$0] = 1; if (!($0 in m)) print "not in the phase-A manifest: " $0 }
+    END { for (f in m) if (!(f in seen)) print "missing: " f }' "$C/phase-a.manifest" -
+  while read -r h _ f; do
+    [ -f "$d/$f" ] && [ "$(sha "$d/$f")" != "$h" ] && echo "not the phase-A digest: $f"
+  done <"$C/phase-a.manifest"
+}
+
+# pa_digest_of PATH: the digest the phase-A manifest lists for PATH (KIND 1: raw, 2: normalised).
+pa_digest_of() { awk -v f="$2" -v k="$1" '$3 == f { print $k }' "$C/phase-a.manifest"; }
+
+# take SRC DEST: one program into the bundle: for the product, from the sealed directory, DEST
+# then has the digest SEAL lists for SRC; for the test flavour, from phase A's test build.
+take() {
+  rm -f "$2"
+  if [ "$flavour" = product ]; then
+    cp "$sealed/src/$1" "$2" && chmod u+w "$2" || return 1
+    [ "$(sha "$2")" = "$(seal_line file "$1")" ] || { echo "release-build: $2 is not the sealed $1"; return 1; }
+  else
+    cp "$data/test-build/$1" "$2" && chmod u+w "$2"
+  fi
+}
+
+# The programs of the bundle and the sealed file each is (Mach-O files compared with SEAL).
+bundle_programs=("Contents/MacOS/IDEiL=.lake/build/bin/ideil-gui-product"
+  "Contents/MacOS/ideil-engine=.lake/build/bin/ideil-engine"
+  "Contents/MacOS/ideil-engine-rt=.lake/build/bin/ideil-engine-rt"
+  "Contents/Frameworks/libideil_engine.dylib=.lake/build/lib/libideil_engine.dylib")
+
+# code_problems APP [EDITOR]: a line for each Mach-O file of APP (and EDITOR, the terminal editor
+# beside it) whose normalised SHA-256 is not the one SEAL lists for its sealed file
+# (bundle_programs; the editor: ideil-product), or for the generator the phase-A manifest's; and
+# for any other Mach-O file. Nothing when every program is the checked one.
+code_problems() {
+  local app="$1" ed="${2:-}" f rel want p
+  while IFS= read -r f; do
+    is_macho "$f" || continue
+    rel="${f#"$app"/}"; want=""
+    for p in "${bundle_programs[@]}"; do [ "${p%%=*}" = "$rel" ] && want="$(seal_line normal "${p#*=}")"; done
+    [ "$rel" = Contents/Frameworks/libideil_vbp.dylib ] && want="$(pa_digest_of 2 libideil_vbp.dylib)"
+    if [ -z "$want" ]; then echo "$rel: a Mach-O file the bundle may not hold"
+    elif [ "$(normal "$f")" != "$want" ]; then echo "$rel: not the checked program (normalised digest)"; fi
+  done < <(find "$app" -type f)
+  for p in "${bundle_programs[@]}"; do [ -f "$app/${p%%=*}" ] || echo "${p%%=*}: missing"; done
+  if [ -n "$ed" ] && [ "$(normal "$ed")" != "$(seal_line normal .lake/build/bin/ideil-product)" ]; then
+    echo "${ed##*/}: not the checked terminal editor (normalised digest)"
+  fi
+}
+
+# same_data APP: a line for each bundle file copied from phase A unchanged (logo.png,
+# file-icons.bin, the Reference, the generator's fonts) that is not as the phase-A manifest lists.
+same_data() {
+  local r="$1/Contents/Resources" f
+  for f in logo.png file-icons.bin; do [ "$(sha "$r/$f")" = "$(pa_digest_of 1 "$f")" ] || echo "Resources/$f"; done
+  while read -r h _ f; do
+    case "$f" in
+      books/*) [ "$(sha "$r/$f" 2>/dev/null)" = "$h" ] || echo "Resources/$f" ;;
+      fonts/*) [ "$(sha "$r/$f" 2>/dev/null)" = "$h" ] || echo "Resources/$f" ;;
+    esac
+  done <"$C/phase-a.manifest"
+}
+
+# final_check APP [EDITOR]: the comparison of the final verification on a bundle (the built one or
+# the one inside the attached image): code_problems, same_data and the bundle against its
+# BUILD-OUTPUTS.json; prints one line and returns 1 on a problem.
+final_check() {
+  local p
+  p="$(code_problems "$@"; same_data "$1")"
+  if [ -n "$p" ]; then printf '%s\n' "$p" | sed 's/^/   FAIL: /'; return 1; fi
+  "${PY[@]}" "$here/build-manifest.py" check "$1" ${2:+--extra "ideil=$2"} | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || return 1
+  echo "   every program as SEAL lists it (normalised), the data as the phase-A manifest lists it"
+}
+
+# selftest: see the header.
+selftest() {
+  local T bad=0 f out
+  T="$(rl_private_dir "$(rl_user_tmp)" ideil-release-selftest)" || return 1
+  # the normalised digest: a re-signature alone keeps it, a changed byte of code does not
+  cp /bin/echo "$T/prog" 2>/dev/null && /usr/bin/lipo "$T/prog" -thin arm64 -output "$T/prog" 2>/dev/null
+  /usr/bin/codesign --force --sign - "$T/prog" 2>/dev/null
+  f="$(normal "$T/prog")"
+  /usr/bin/codesign --force --sign - --identifier other.name "$T/prog" 2>/dev/null
+  [ "$(normal "$T/prog")" = "$f" ] || { echo "selftest: a re-signature changed the normalised digest"; bad=1; }
+  "${PY[@]}" -c 'import sys; p = sys.argv[1]; d = bytearray(open(p, "rb").read()); d[0x4000] ^= 1; open(p, "wb").write(d)' "$T/prog"
+  [ "$(normal "$T/prog")" != "$f" ] || { echo "selftest: a changed byte of code kept the normalised digest"; bad=1; }
+  # the Mach-O inventory: a program the bundle may not hold is named
+  mkdir -p "$T/app/Contents/Resources" && cp /bin/echo "$T/app/Contents/Resources/ideil-gui-product"
+  sealed="$T"; : >"$T/SEAL"; C="$T"; : >"$T/phase-a.manifest"
+  out="$(code_problems "$T/app")"
+  case "$out" in *"Contents/Resources/ideil-gui-product: a Mach-O file the bundle may not hold"*) ;;
+    *) echo "selftest: a program among the data was not found"; bad=1 ;; esac
+  # the sandbox: a write outside the output folder and one into the sealed root are denied
+  mkdir -p "$T/a/out" "$T/sealroot" "$T/c" "$T/victim"
+  rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
+    "echo x >'$T/a/out/ok'; echo x >'$T/victim/x' 2>/dev/null; echo x >'$T/sealroot/x' 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
+  [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
+  [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
+  # the exit check: a process left with the token, and one with its folder in the tree, are found
+  token="selftest$$"
+  (cd "$T/a" && exec /usr/bin/env IDEIL_PHASE_A="$token" /bin/sleep 30) & local pid=$!
+  sleep 1
+  out="$(rl_left_processes "$token" "$T/a")"
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  case "$out" in *"process $pid "*) ;; *) echo "selftest: a process left by phase A was not found"; bad=1 ;; esac
+  # the bounded removal: a victim outside the root, a symbolic link, a folder without the marker
+  mkdir -p "$T/root/seal.aaaaaa" "$T/root/seal.bbbbbb"; ln -s "$T/victim" "$T/root/seal.cccccc"
+  rl_marker "$T/root/seal.bbbbbb"
+  rl_bounded_remove "$T/root" "$T/victim" >/dev/null && { echo "selftest: removed a folder outside the root"; bad=1; }
+  rl_bounded_remove "$T/root" "$T/root/seal.cccccc" >/dev/null && { echo "selftest: removed through a symbolic link"; bad=1; }
+  rl_bounded_remove "$T/root" "$T/root/seal.aaaaaa" >/dev/null && { echo "selftest: removed a folder without the marker"; bad=1; }
+  rl_bounded_remove "$T/root" "seal.bbbbbb" >/dev/null && { echo "selftest: removed a relative path"; bad=1; }
+  [ -d "$T/victim" ] && [ -d "$T/root/seal.aaaaaa" ] || { echo "selftest: the victim was removed"; bad=1; }
+  rl_bounded_remove "$T/root" "$T/root/seal.bbbbbb" >/dev/null && [ ! -e "$T/root/seal.bbbbbb" ] \
+    || { echo "selftest: a sealed build's own folder was not removed"; bad=1; }
+  rm -rf "$T/victim" "$T/root" && /bin/rm -rf "$T"
+  if [ $bad = 0 ]; then echo "release-build selftest: PASS"; return 0; fi
+  echo "release-build selftest: FAIL"; return 1
+}
+
+dest=""; name=""; email=""; date=""; message=""; from="$root"; books=""; gensrc_opt=""; commit_only=0
+mode=release; flavour=product; out=""; dmg=0; docs=1; nobooks=0; gen=1; seed=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --name) name="${2:-}"; shift 2 ;;
@@ -79,89 +286,280 @@ while [ $# -gt 0 ]; do
     --message) message="${2:-}"; shift 2 ;;
     --packages-from) from="${2:-}"; shift 2 ;;
     --books) books="${2:-}"; shift 2 ;;
-    --generator-sources) gensrc="${2:-}"; shift 2 ;;
+    --no-books) nobooks=1; shift ;;
+    --no-docs) docs=0; shift ;;
+    --generator-sources) gensrc_opt="${2:-}"; shift 2 ;;
+    --no-generator) gen=0; shift ;;
+    --phase-a-builds) seed="${2:-}"; shift 2 ;;
     --commit-only) commit_only=1; shift ;;
+    --bundle) mode=bundle; shift ;;
+    --flavour) flavour="${2:-}"; shift 2 ;;
+    --out) out="${2:-}"; shift 2 ;;
+    --dmg) dmg=1; shift ;;
+    --selftest) selftest; exit $? ;;
     -*) usage ;;
     *) [ -z "$dest" ] || usage; dest="$1"; shift ;;
   esac
 done
-[ -n "$dest" ] && [ -n "$name" ] && [ -n "$email" ] && [ -n "$date" ] || usage
-[ -d "$from" ] || { echo "release-build: no checkout at $from" >&2; exit 2; }
-if [ -e "$dest" ]; then
-  [ -d "$dest" ] && [ -z "$(ls -A "$dest")" ] || { echo "release-build: $dest exists and is not an empty folder" >&2; exit 2; }
-fi
+case "$flavour" in product|test) ;; *) usage ;; esac
+[ "$docs" = 1 ] || nobooks=1
 version="$(sed -n 's/^def version : String := "\(.*\)"$/\1/p' "$root/Ideil/Core/Version.lean" | head -1)"
-[ -n "$message" ] || message="IDEiL ${version:-release}"
+t_all=$(date +%s)
+R="$(rl_private_dir "$(rl_user_tmp)" ideil-release)" || fail "no private folder"
+rl_marker "$R"
+mkdir -p "$R/logs" "$R/c" "$R/home" "$R/a/home" "$R/a/tmp" "$R/a/out" || fail "mkdir"
+export HOME="$R/home" TMPDIR="$R/home/"
+A="$R/a"; C="$R/c"
+# finish: the EXIT trap: removes the big trees of the work folder by its own rule (the folder
+# directly under the account's temporary folder, its name, its marker, no link followed); the logs
+# stay and are named.
+finish() {
+  local tmp; tmp="$(rl_user_tmp)"
+  [ "${R%/*}" = "$tmp" ] && [[ "${R##*/}" =~ ^ideil-release\.[A-Za-z0-9]{6}$ ]] && [ -d "$R" ] && [ ! -L "$R" ] \
+    && [ -f "$R/.sealed-build" ] || return 0
+  # the logs and the phase-A manifest stay (small); the trees go
+  /usr/bin/find -P "$R/a" -type d ! -perm -u+w -exec /bin/chmod u+w {} + 2>/dev/null
+  /bin/rm -rf "$R/a" "$R/c/data" "$R/v"
+}
+trap finish EXIT
 
-step "1. the published tree"
-# (no setting of the machine in the export either: its git configuration, its umask)
-(umask 022; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 bash "$here/release-tree.sh" "$dest") || fail "the export"
-dest="$(cd "$dest" && pwd -P)"
+if [ "$mode" = release ]; then
+  [ -n "$dest" ] && [ -n "$name" ] && [ -n "$email" ] && [ -n "$date" ] || usage
+  [ "$flavour" = product ] || usage
+  [ -d "$from" ] || { echo "release-build: no checkout at $from" >&2; exit 2; }
+  from="$(cd "$from" && pwd -P)"
+  if [ -e "$dest" ]; then
+    [ -d "$dest" ] && [ -z "$(ls -A "$dest")" ] || { echo "release-build: $dest exists and is not an empty folder" >&2; exit 2; }
+  fi
+  [ -n "$message" ] || message="IDEiL ${version:-release}"
+  step "1. the published tree (scripts/tree-export.py: every tracked file of HEAD from its blob)"
+  (umask 022 && bash "$here/release-tree.sh" "$dest") || fail "the export"
+  dest="$(cd "$dest" && pwd -P)"
+  step "2. the one commit"
+  clean_git init -q -b main || fail "git init"
+  clean_git add -A -f . || fail "git add"
+  GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_AUTHOR_DATE="$date" \
+  GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" GIT_COMMITTER_DATE="$date" TZ=UTC \
+    clean_git commit -q --no-verify -m "$message" || fail "git commit"
+  commit="$(clean_git rev-parse HEAD)"
+  [ "$(clean_git ls-files | wc -l | tr -d ' ')" = "$(find "$dest" -path "$dest/.git" -prune -o \( -type f -o -type l \) -print | wc -l | tr -d ' ')" ] \
+    || fail "the commit does not hold exactly the exported files"
+  echo "release-build: commit $commit ($(clean_git ls-files | wc -l | tr -d ' ') files; tree $(clean_git rev-parse 'HEAD^{tree}'))"
+  # the trusted scripts this run uses are the commit's
+  while read -r f; do
+    case "$f" in scripts/*) cmp -s "$root/$f" "$dest/$f" || fail "$f of this checkout differs from the release commit's" ;; esac
+  done < <(grep -v '^#' "$root/scripts/trusted-base.txt")
+  ck="$dest"; out="$dest/dist"; allow=(); books_src="$books"
+else
+  [ -z "$dest" ] && [ -z "$name" ] || usage
+  ck="$root"; commit="$(cd "$root" && /usr/bin/git rev-parse HEAD)"
+  if [ "$flavour" = product ]; then out="${out:-$root/dist}"; else out="${out:-$root/dist/test}"; fi
+  mkdir -p "$out" && out="$(cd "$out" && pwd -P)" || fail "no output folder $out"
+  if [ "$flavour" = test ]; then
+    [ "$out" != "$root/dist" ] || fail "the test flavour is never written into dist/ itself (the product's folder)"
+    [ "$dmg" = 0 ] || fail "the test build honours test hooks; only the product goes into a disk image"
+  fi
+  allow=(--allow-modified); books_src="${IDEIL_BOOKS_DIR:-$root/.lake/books}"
+fi
+sealroot="$(rl_root_ok "${IDEIL_SEALED_ROOT:-$(rl_user_tmp)/ideil-sealed}")" || fail "$sealroot"
+tc="$(cd "$IDEIL_REAL_HOME/.elan/toolchains/$(tr -d '[:space:]' <"$ck/lean-toolchain" | sed 's|/|--|g; s|:|---|g')" 2>/dev/null && pwd -P)" \
+  || fail "the toolchain of $ck/lean-toolchain is not installed"
 
-step "2. the one commit"
-clean_git init -q -b main || fail "git init"
-# exactly the exported files: also one that an ignore rule of the tree names
-clean_git add -A -f . || fail "git add"
-GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_AUTHOR_DATE="$date" \
-GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" GIT_COMMITTER_DATE="$date" TZ=UTC \
-  clean_git commit -q --no-verify -m "$message" || fail "git commit"
-commit="$(clean_git rev-parse HEAD)"
-[ "$(clean_git ls-files | wc -l | tr -d ' ')" = "$(find "$dest" -path "$dest/.git" -prune -o \( -type f -o -type l \) -print | wc -l | tr -d ' ')" ] \
-  || fail "the commit does not hold exactly the exported files"
-echo "release-build: commit $commit ($(clean_git ls-files | wc -l | tr -d ' ') files; tree $(clean_git rev-parse 'HEAD^{tree}'))"
+step "3. the release check on the commit's files (phase A, sandboxed)"
+token="$(/usr/bin/openssl rand -hex 16)"
+if [ "$mode" = release ]; then
+  work="$A/work"; cp -c -R "$dest" "$work" || fail "the work tree of phase A"
+  pa_builds="$A"; books_dir="$A/books"; gensrc="$from/generator/.lake/packages${gensrc_opt:+:$gensrc_opt}"
+  pa_run release-check 'bash scripts/release-check.sh --tracked' || fail "the release check"
+  if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
+  step "4. the pinned package folders, sources only, from the git objects of $from"
+  for d in . manual; do
+    bash "$dest/scripts/sealed-build.sh" packages "$dest/$d/lake-manifest.json" "$dest/$d/.lake/packages" \
+      "$from/$d/.lake/packages" || fail "the packages of $d/lake-manifest.json"
+    rm -rf "${work:?}/$d/.lake"; mkdir -p "$work/$d/.lake"; cp -c -R "$dest/$d/.lake/packages" "$work/$d/.lake/packages"
+  done
+  [ -z "$(clean_git status --porcelain)" ] || fail "the release checkout is not clean after the copies"
+  if [ -n "$seed" ]; then
+    for d in .lake manual/.lake generator/.lake; do
+      [ -d "$seed/$d" ] || continue
+      rm -rf "${work:?}/$d"; mkdir -p "$(dirname "$work/$d")"; cp -c -R "$seed/$d" "$work/$d"
+    done
+    echo "   phase A's build folders seeded from $seed (untrusted data)"
+  fi
+  if [ "$nobooks" = 0 ]; then
+    [ -d "$books_src/site/reference" ] || fail "no built books in '$books_src' (--books DIR, or --no-books)"
+    cp -c -R "$books_src" "$books_dir" || fail "the copy of the books"
+  fi
+else
+  work="$root"; books_dir="$books_src"; gensrc="${IDEIL_GENERATOR_SOURCES:-}"
+  pa_builds="$root/.lake:$root/manual/.lake:$root/manual/_out:$root/generator/.lake"
+  case "$books_dir/" in "$root/.lake/"*) ;; *) [ "$nobooks" = 1 ] || pa_builds="$pa_builds:$books_dir" ;; esac
+fi
 
-step "3. the release check on the commit's files"
-(cd "$dest" && bash scripts/release-check.sh --tracked) || fail "the release check"
-if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
+step "phase A: the untrusted steps, each in the sandbox (scripts/phase-a.sb)"
+t_a=$(date +%s)
+pa_run art 'set -e; source scripts/env.sh >/dev/null
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art ideil-art-logo ideil-art-icons
+  .lake/build/bin/ideil-art iconset "$OUT/IDEiL.iconset"
+  cp .lake/build/art/logo.png .lake/build/art/file-icons.bin "$OUT/"
+  .lake/build/bin/ideil-art dmg "$OUT/dmg" --version "$VERSION" --arch arm64' || fail "phase A: the art"
+if [ "$docs" = 1 ]; then
+  pa_run docs 'set -e; bash scripts/docs-build.sh --fingerprint >"$OUT/docs-fingerprint"
+    bash scripts/docs-build.sh; cp -R manual/_out/html-multi "$OUT/html-multi"' || fail "phase A: the manual"
+fi
+if [ "$nobooks" = 0 ]; then
+  pa_run books 'set -e; bash scripts/books-build.sh reference; mkdir -p "$OUT/books"
+    cp -R "$IDEIL_BOOKS_DIR/site/reference" "$OUT/books/reference"' || fail "phase A: the books"
+fi
+if [ "$gen" = 1 ]; then
+  pa_run generator 'set -e; bash scripts/generator-build.sh; cp generator/.lake/build/lib/libideil_vbp.dylib "$OUT/"
+    mkdir -p "$OUT/fonts/newcomputermodern"
+    for f in NewCMMath-Book.otf NewCMMath-Bold.otf NewCM10-Book.otf NewCM10-BookItalic.otf NewCM10-BoldItalic.otf License.txt README; do
+      cp "generator/.lake/packages/leantex/fonts/newcomputermodern/$f" "$OUT/fonts/newcomputermodern/$f"; done' \
+    || fail "phase A: the generator"
+fi
+if [ "$flavour" = test ]; then
+  pa_run test-build 'set -e; source scripts/env.sh >/dev/null
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil ideil-engine ideil-engine-rt ideil-engine-lib
+    mkdir -p "$OUT/test-build/.lake/build/bin" "$OUT/test-build/.lake/build/lib"
+    for b in ideil-gui ideil ideil-engine ideil-engine-rt ideil-gui.rsp; do cp ".lake/build/bin/$b" "$OUT/test-build/.lake/build/bin/"; done
+    cp .lake/build/lib/libideil_engine.dylib "$OUT/test-build/.lake/build/lib/"' || fail "phase A: the test build"
+fi
+# no process of phase A is left (its token, or its folder or program under phase A's trees)
+left="$(IFS=:; rl_left_processes "$token" "$A" $([ "$mode" = bundle ] && echo "$pa_builds"))"
+[ -z "$left" ] || { printf '%s\n' "$left" | sed 's/^/   /'; fail "a process of phase A is still running"; }
+pa_manifest >"$C/phase-a.manifest" || fail "the phase-A manifest"
+pa_sum="$(sha "$C/phase-a.manifest")"
+echo "   phase A: $(wc -l <"$C/phase-a.manifest" | tr -d ' ') data files (manifest $pa_sum); no process left; $(( $(date +%s) - t_a )) s"
 
-step "4. the pinned package folders, sources only, from the git objects of $from"
-for d in . manual; do
-  bash "$dest/scripts/sealed-build.sh" packages "$dest/$d/lake-manifest.json" "$dest/$d/.lake/packages" \
-    "$from/$d/.lake/packages" || fail "the packages of $d/lake-manifest.json"
+if [ "$flavour" = product ]; then
+  step "phase B: the sealed build of $commit (scripts/sealed-build.sh: the toolchain's pins, then the build)"
+  t_b=$(date +%s)
+  res="$(rl_result_new)" || fail "no result file"
+  if [ "$mode" = release ]; then
+    bash "$dest/scripts/sealed-build.sh" build --commit "$commit" --packages-from "$from" --root "$sealroot" --result "$res"
+  else
+    bash "$root/scripts/sealed-build.sh" build --root "$sealroot" --result "$res"
+  fi
+  sealed="$(rl_result_get "$res" directory)"; seal_digest="$(rl_result_get "$res" digest)"
+  [ "$(rl_result_get "$res" result)" = PASS ] && [ -n "$seal_digest" ] || { rl_result_drop "$res"; fail "the sealed build (${sealed:-no directory})"; }
+  rl_result_drop "$res"
+  echo "   phase B: $(( $(date +%s) - t_b )) s"
+  if [ "$mode" = bundle ] && [ -f "$out/.sealed" ]; then  # the one an earlier bundle kept
+    read -r old_root old_dir <"$out/.sealed" || true
+    [ -z "${old_dir:-}" ] || [ "$old_dir" = "$sealed" ] || rl_bounded_remove "$old_root" "$old_dir" | sed 's/^/   /'
+  fi
+  [ "$mode" = release ] || printf '%s %s\n' "$sealroot" "$sealed" >"$out/.sealed"
+fi
+
+step "phase C: the proofs stage, the assembly from the sealed binaries and the checked data, the signature"
+t_c=$(date +%s)
+data="$C/data"; cp -c -R "$A/out" "$data" || fail "the copy of phase A's data"
+dp="$(data_problems "$data")"; [ -z "$dp" ] || { printf '%s\n' "$dp" | sed 's/^/   /'; fail "phase A's data changed after its manifest"; }
+if [ "$flavour" = product ]; then
+  rl_proofs_stage "$ck" "$sealed" "$ck/scripts" || fail "the proofs stage"
+  bash "$ck/scripts/sealed-build.sh" verify "$sealed" --commit "$commit" --digest "$seal_digest" ${allow[@]+"${allow[@]}"} \
+    "${bundle_programs[@]#*=}" .lake/build/bin/ideil-product | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || fail "the sealed build is not the one to bundle"
+  binroot="$sealed/src"
+else
+  binroot="$data/test-build"
+fi
+gui_exe=ideil-gui-product; tui_exe=ideil-product; [ "$flavour" = product ] || { gui_exe=ideil-gui; tui_exe=ideil; }
+app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"; res_dir="$app/Contents/Resources"
+sign="$IDEIL_SIGN"; [ "$mode" = release ] && sign=-
+cd "$ck" || fail "no checkout"
+[ "$mode" = release ] && export SOURCE_DATE_EPOCH="$(TZ=UTC clean_git log -1 --format=%ct)"
+rm -rf "$app"; mkdir -p "$macos" "$fw" "$res_dir" || fail "mkdir"
+take ".lake/build/bin/$gui_exe" "$macos/IDEiL" || fail "the GUI"
+sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
+printf 'APPL????' >"$app/Contents/PkgInfo"
+/usr/bin/iconutil -c icns "$data/IDEiL.iconset" -o "$res_dir/IDEiL.icns" || fail "iconutil"
+cp "$data/logo.png" "$data/file-icons.bin" "$res_dir/" && cp vendor/codicons/codicon.ttf mac/Credits.html "$res_dir/" || fail "the resources"
+fp=(); [ "$docs" = 1 ] && fp=(--docs "$(cat "$data/docs-fingerprint")")
+id="$(bash scripts/identity.sh source "$res_dir/src" --inputs "$res_dir/BUILD-INPUTS.json" --flavour "$flavour" \
+  --rsp "$binroot/.lake/build/bin/$gui_exe.rsp" ${fp[@]+"${fp[@]}"})" || fail "the identity"
+echo "   $id"
+/usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist" || fail "PlistBuddy"
+cp -R vendor/katex "$res_dir/katex" && cp -R vendor/licenses "$res_dir/licenses" || fail "the licences"
+if [ "$docs" = 1 ]; then mkdir -p "$res_dir/docs" && cp -R "$data/html-multi" "$res_dir/docs/html-multi" || fail "the manual"; fi
+if [ "$nobooks" = 0 ]; then mkdir -p "$res_dir/books" && cp -R "$data/books/reference" "$res_dir/books/reference" || fail "the books"; fi
+mkdir -p "$res_dir/library" && cp mac/library/catalogue.txt "$res_dir/library/catalogue.txt" || fail "the catalogue"
+bash scripts/identity.sh html "$res_dir" "$id" || fail "the identity in the pages"
+[ "$docs" = 1 ] && echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$res_dir/docs/html-multi")"
+bash scripts/identity.sh stamp "$macos/IDEiL" "$id" || fail "the stamp"
+take .lake/build/bin/ideil-engine "$macos/ideil-engine" || fail "the engine"
+bash scripts/identity.sh stamp "$macos/ideil-engine" "$id" || fail "the stamp"
+take .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt" || fail "the launcher"
+take .lake/build/lib/libideil_engine.dylib "$fw/libideil_engine.dylib" || fail "the engine library"
+bash scripts/identity.sh stamp "$fw/libideil_engine.dylib" "$id" || fail "the stamp"
+if [ "$gen" = 1 ]; then
+  cp "$data/libideil_vbp.dylib" "$fw/libideil_vbp.dylib" || fail "the generator"
+  mkdir -p "$res_dir/fonts" && cp -R "$data/fonts/newcomputermodern" "$res_dir/fonts/newcomputermodern" || fail "the fonts"
+fi
+for b in "$macos/IDEiL" "$macos/ideil-engine" "$macos/ideil-engine-rt" "$fw"/*.dylib; do
+  if /usr/bin/otool -L "$b" | grep -q /opt/homebrew; then fail "$b references Homebrew"; fi
+  case "$b" in "$fw"/*|*/ideil-engine-rt) /usr/bin/otool -l "$b" | grep -q LC_RPATH && fail "$b has an rpath" ;; esac
 done
-gensrc="$from/generator/.lake/packages${gensrc:+:$gensrc}"
-[ -z "$(clean_git status --porcelain)" ] || fail "the release checkout is not clean after the copies: $(clean_git status --porcelain | head -3)"
-export GIT_ALLOW_PROTOCOL=file  # a missing package stops the build where it would be fetched
+for b in "$macos/ideil-engine" "$macos/ideil-engine-rt" "$fw"/*.dylib; do /usr/bin/codesign --force --sign "$sign" "$b" || fail "codesign $b"; done
+take ".lake/build/bin/$tui_exe" "$out/ideil" || fail "the terminal editor"
+if [ "$flavour" = product ]; then
+  bash scripts/product-check.sh static --source "$ck" "$app" "$out/ideil" | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || fail "the product bundle holds test hooks"
+fi
+"${PY[@]}" scripts/build-manifest.py outputs "$app" "$res_dir/BUILD-OUTPUTS.json" --extra "ideil=$out/ideil" || fail "the output manifest"
+/usr/bin/codesign --force --sign "$sign" "$macos/IDEiL" && /usr/bin/codesign --force --sign "$sign" "$app" \
+  && /usr/bin/codesign --verify --deep --strict "$app" || fail "codesign"
+bash scripts/identity.sh stamp "$out/ideil" "$id" && /usr/bin/codesign --force --sign "$sign" "$out/ideil" || fail "the editor's stamp"
+echo "   $(du -sh "$app" | cut -f1) $app; $(( $(date +%s) - t_c )) s"
 
-step "5. the sealed build of $commit"
-seal_log="$(mktemp /tmp/ideil-release-seal.XXXXXX)"
-(cd "$dest" && bash scripts/sealed-build.sh build --commit "$commit" --packages-from "$from" \
-  --root "${IDEIL_SEALED_ROOT:-/tmp/ideil-sealed}") 2>&1 | tee "$seal_log"
-[ "${PIPESTATUS[0]}" = 0 ] || { rm -f "$seal_log"; fail "the sealed build"; }
-read -r sealed seal_digest < <(sed -n 's/^sealed-build: SEALED //p' "$seal_log" | tail -1)
-rm -f "$seal_log"
-[ -n "$seal_digest" ] || fail "the sealed build named no sealed directory"
+if [ "$flavour" = test ]; then
+  echo "release-build: OK $app (the test build: from this checkout's build folder, not covered by the claim)"
+  exit 0
+fi
 
-step "6. the product bundle and the disk image, built from $commit with the sealed binaries"
-unset CODESIGN_IDENTITY IDEIL_SIGN_IDENTITY
-[ -z "$books" ] || export IDEIL_BOOKS_DIR="$books"
-[ -z "$gensrc" ] || export IDEIL_GENERATOR_SOURCES="$gensrc"
-epoch="$(TZ=UTC clean_git log -1 --format=%ct)"
-(cd "$dest" && SOURCE_DATE_EPOCH="$epoch" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" bash scripts/bundle-app.sh --dmg \
-  --sealed "$sealed" --seal-digest "$seal_digest") || fail "the bundle (scripts/bundle-app.sh --dmg --sealed)"
+step "phase C: the product's own check on a copy (ideil --verify-build, sandboxed, scratch home)"
+V="$R/v"; mkdir -p "$V/home" "$V/tmp" && cp -c -R "$app" "$V/IDEiL.app" && cp "$out/ideil" "$V/ideil" || fail "the copy"
+rl_sandboxed "$here/phase-a.sb" "$V" "$V" "$sealroot" "$tc" "$C" "$here" -- /usr/bin/env -i HOME="$V/home" \
+  CFFIXED_USER_HOME="$V/home" TMPDIR="$V/tmp/" PATH=/usr/bin:/bin IDEIL_CONFIG=off "$V/ideil" --verify-build \
+  | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || fail "ideil --verify-build on the copy"
+rm -rf "$V"
 
-step "7. what was built"
-app="$dest/dist/IDEiL.app"; img="$(ls "$dest"/dist/IDEiL-*.dmg 2>/dev/null | head -1)"
-[ -d "$app" ] && [ -n "$img" ] || fail "no bundle or no disk image in $dest/dist"
-[ "$(clean_git rev-parse HEAD)" = "$commit" ] && [ -z "$(clean_git status --porcelain)" ] \
-  || fail "the release checkout moved or is not clean after the build"
-links="$(cd "$dest" && bash scripts/identity.sh links "$app/Contents/Resources/docs/html-multi")"
-[ "$links" = "blob/$commit" ] || fail "the manual's Source links name '$links', not blob/$commit"
-codesign -dv "$app" 2>&1 | grep -q 'Signature=adhoc' || fail "the bundle is not signed ad hoc"
-identity="$(cd "$dest" && bash scripts/identity.sh read "$app/Contents/MacOS/IDEiL")"
-case "$identity" in *"commit ${commit:0:12},"*) ;; *) fail "the identity '$identity' does not name the commit" ;; esac
-scratch="$(mktemp -d /tmp/ideil-release-home.XXXXXX)"
-HOME="$scratch" CFFIXED_USER_HOME="$scratch" IDEIL_CONFIG=off "$dest/dist/ideil" --verify-build; vb=$?
-rm -rf "$scratch"
-[ $vb = 0 ] || fail "ideil --verify-build"
-(cd "$dest" && bash scripts/dmg-build.sh check "$img") || fail "the disk image's check"
-
-step "8. the release"
+step "phase C: the final verification (the last step that touches the artifacts)"
+bash "$ck/scripts/sealed-build.sh" verify "$sealed" --commit "$commit" --digest "$seal_digest" ${allow[@]+"${allow[@]}"} \
+  "${bundle_programs[@]#*=}" .lake/build/bin/ideil-product | sed 's/^/   /'
+[ "${PIPESTATUS[0]}" = 0 ] || fail "the sealed build changed"
+dp="$(data_problems "$data")"; [ -z "$dp" ] || { printf '%s\n' "$dp" | sed 's/^/   /'; fail "phase A's data changed"; }
+final_check "$app" "$out/ideil" || fail "the bundle is not the checked build"
+if [ "$mode" = release ]; then
+  links="$(bash scripts/identity.sh links "$res_dir/docs/html-multi" 2>/dev/null)"
+  [ "$docs" = 0 ] || [ "$links" = "blob/$commit" ] || fail "the manual's Source links name '$links', not blob/$commit"
+  case "$(bash scripts/identity.sh read "$macos/IDEiL")" in *"commit ${commit:0:12},"*) ;; *) fail "the identity does not name the commit" ;; esac
+  [ "$(clean_git rev-parse HEAD)" = "$commit" ] && [ -z "$(clean_git status --porcelain)" ] \
+    || fail "the release checkout moved or is not clean after the build"
+fi
+if [ "$mode" = release ] || [ "$dmg" = 1 ]; then
+  img="$out/IDEiL-$version-arm64.dmg"
+  /usr/bin/tiffutil -cathidpicheck "$data/dmg/dmg-background.png" "$data/dmg/dmg-background@2x.png" \
+    -out "$C/background.tiff" >/dev/null 2>&1 || fail "tiffutil"
+  bash scripts/dmg-build.sh build "$app" "$img" --version "$version" --arch arm64 --background "$C/background.tiff" \
+    || fail "the disk image"
+  mnt="$C/mnt"; mkdir -p "$mnt"
+  /usr/bin/hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mnt" "$img" || fail "attach the image"
+  echo "   the image, attached read-only at $mnt:"
+  final_check "$mnt/IDEiL.app"; rc=$?
+  /usr/bin/hdiutil detach -quiet "$mnt" || /usr/bin/hdiutil detach -quiet -force "$mnt"
+  [ $rc = 0 ] || fail "the bundle inside the image is not the checked build"
+fi
+step "the release"
 echo "release-build: commit   $commit"
 echo "release-build: sealed   $sealed (seal $seal_digest)"
-echo "release-build: identity $identity"
-echo "release-build: links    $links"
+echo "release-build: phase A  manifest $pa_sum"
+echo "release-build: identity $id"
 echo "release-build: bundle   $app ($(du -sk "$app" | awk '{printf "%.1f MB", $1 / 1024}'))"
-echo "release-build: binary   $app/Contents/MacOS/IDEiL: $(size_hash "$app/Contents/MacOS/IDEiL")"
-echo "release-build: image    $img: $(size_hash "$img")"
-echo "release-build: DONE (nothing pushed, published or installed; signed ad hoc)"
+echo "release-build: binary   $app/Contents/MacOS/IDEiL: $(size_hash "$macos/IDEiL")"
+[ -n "${img:-}" ] && echo "release-build: image    $img: $(size_hash "$img")"
+echo "release-build: times    phase A $(( t_b - t_a )) s, phase B $(( t_c - t_b )) s, phase C $(( $(date +%s) - t_c )) s, all $(( $(date +%s) - t_all )) s"
+echo "release-build: logs     $R/logs"
+echo "release-build: DONE (nothing pushed, published or installed; signed ${sign/#-/ad hoc})"

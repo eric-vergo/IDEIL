@@ -21,8 +21,8 @@
     HEAD: a file changed, added or removed) or `worktree-modified` (some file on disk differs from
     the index).
 
-A PATH is a folder (`Ideil/`), a file (`lakefile.lean`) or `*.lean` (the `.lean` files at the top
-level). A selected entry that is a symbolic link (mode 120000) or a submodule (160000) is a fault.
+A PATH is a folder (`Ideil/`), a file (`lakefile.lean`), `*.lean` (the `.lean` files at the top
+level) or `.` (every tracked file). A selected entry that is a symbolic link (mode 120000) or a submodule (160000) is a fault.
 Then the attributes: every `.gitattributes` file of the source (the commit's blobs, or the tracked
 files on disk with `--worktree`; from `--attr-root` when given, a tree of the same files) is
 copied into a new, empty repository, and `git check-attr` there (no global, system or
@@ -66,6 +66,8 @@ def git(repo, *args, data=None):
 def selected(path, specs):
     """Whether path is chosen by one of specs (see the module docstring)."""
     for s in specs:
+        if s == ".":
+            return True
         if s == "*.lean":
             if "/" not in path and path.endswith(".lean"):
                 return True

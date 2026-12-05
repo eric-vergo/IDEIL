@@ -4,7 +4,7 @@
 # Build and check IDEiL's disk image: the designed window (the Blueprint drafting sheet, two large
 # icons) around an app bundle, without Finder.
 #
-#   bash scripts/dmg-build.sh build APP IMG [--version V] [--arch A]
+#   bash scripts/dmg-build.sh build APP IMG [--version V] [--arch A] [--background TIFF]
 #   bash scripts/dmg-build.sh check IMG [--tiff FILE]
 #
 # build: draws the background for this version and architecture (ideil-art dmg, drawn by PILean;
@@ -20,7 +20,9 @@
 #   written last, the layout), converts to the compressed read-only image that ships (UDZO, zlib
 #   level 9) at IMG, runs
 #   `check` on IMG, and writes IMG.sha256 (`shasum -a 256` form, checked with `shasum -a 256 -c` in
-#   IMG's folder). APP is used as it is: build it, stamp it and sign it first.
+#   IMG's folder). APP is used as it is: build it, stamp it and sign it first. --background TIFF
+#   takes that picture (the release draws it in its sandboxed phase and joins it with tiffutil) and
+#   runs no ideil-art: the release runs no repository program in its assembly.
 # check: on IMG as shipped: UDZO with an HFS+ volume named IDEiL; attached read-only (its checksums
 #   verified) it holds exactly IDEiL.app, the Applications link to /Applications, .background,
 #   .VolumeIcon.icns and .DS_Store; IDEiL.app's signature verifies (codesign --deep --strict); the
@@ -60,7 +62,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 die() { echo "dmg-build: $*" >&2; exit 1; }  # a failed step: message, status 1 (the trap cleans up)
 # usage: the usage line on stderr, status 2
-usage() { echo "usage: $0 build APP IMG [--version V] [--arch A] | check IMG [--tiff FILE]" >&2; exit 2; }
+usage() { echo "usage: $0 build APP IMG [--version V] [--arch A] [--background TIFF] | check IMG [--tiff FILE]" >&2; exit 2; }
 
 scratch() {  # scratch: a new folder for this run under /tmp (or IDEIL_DMG_SCRATCH), into $work
   local parent="${IDEIL_DMG_SCRATCH:-/tmp}"
@@ -164,18 +166,22 @@ check_image() {  # check_image IMG [TIFF]: check the shipped image (see the head
   echo "   check: PASS (UDZO, HFS+ volume IDEiL: IDEiL.app, the Applications link, the hidden picture (2 images) and volume icon (the app's, custom-icon bit set), the layout read back)"
 }
 
-build_image() {  # build_image APP IMG VERSION ARCH: build the image (see the header)
-  local app="$1" img="$2" version="$3" arch="$4" s kb out
+build_image() {  # build_image APP IMG VERSION ARCH [TIFF]: build the image (see the header)
+  local app="$1" img="$2" version="$3" arch="$4" tiff="${5:-}" s kb out
   [ -d "$app/Contents" ] || die "$app is not an app bundle"
   [ -s "$app/Contents/Resources/IDEiL.icns" ] || die "$app has no Contents/Resources/IDEiL.icns"
   mkdir -p "$(dirname "$img")"; img="$(cd "$(dirname "$img")" && pwd)/$(basename "$img")"
   scratch; s="$work/stage"; mkdir -p "$s/.background" "$work/art"
-  echo "   art: ideil-art dmg --version $version --arch $arch (drawn by PILean)"
-  [ -x "$root/.lake/build/bin/ideil-art" ] || die "no .lake/build/bin/ideil-art (lake build ideil-art)"
-  "$root/.lake/build/bin/ideil-art" dmg "$work/art" --version "$version" --arch "$arch" | sed 's/^/     /'
-  [ "${PIPESTATUS[0]}" = 0 ] || die "ideil-art dmg failed"
-  out="$(tiffutil -cathidpicheck "$work/art/dmg-background.png" "$work/art/dmg-background@2x.png" \
-    -out "$work/background.tiff" 2>&1)" || die "tiffutil -cathidpicheck failed: $out"
+  if [ -n "$tiff" ]; then
+    cp "$tiff" "$work/background.tiff" || die "no picture $tiff"
+  else
+    echo "   art: ideil-art dmg --version $version --arch $arch (drawn by PILean)"
+    [ -x "$root/.lake/build/bin/ideil-art" ] || die "no .lake/build/bin/ideil-art (lake build ideil-art)"
+    "$root/.lake/build/bin/ideil-art" dmg "$work/art" --version "$version" --arch "$arch" | sed 's/^/     /'
+    [ "${PIPESTATUS[0]}" = 0 ] || die "ideil-art dmg failed"
+    out="$(tiffutil -cathidpicheck "$work/art/dmg-background.png" "$work/art/dmg-background@2x.png" \
+      -out "$work/background.tiff" 2>&1)" || die "tiffutil -cathidpicheck failed: $out"
+  fi
   cp -c -R "$app" "$s/IDEiL.app" 2>/dev/null || { rm -rf "$s/IDEiL.app"; cp -R "$app" "$s/IDEiL.app"; }
   ln -s /Applications "$s/Applications"
   cp "$work/background.tiff" "$s/.background/background.tiff"
@@ -209,11 +215,12 @@ case "$cmd" in
   build)
     [ $# -ge 2 ] || usage
     a="$1"; i="$2"; shift 2
-    v="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' "$root/Ideil/Core/Version.lean")"; arch=arm64
+    v="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' "$root/Ideil/Core/Version.lean")"; arch=arm64; bg=""
     while [ $# -gt 0 ]; do
-      case "$1" in --version) v="${2:-}"; shift ;; --arch) arch="${2:-}"; shift ;; *) usage ;; esac; shift
+      case "$1" in --version) v="${2:-}"; shift ;; --arch) arch="${2:-}"; shift ;; --background) bg="${2:-}"; shift ;;
+        *) usage ;; esac; shift
     done
-    build_image "$a" "$i" "$v" "$arch" ;;
+    build_image "$a" "$i" "$v" "$arch" "$bg" ;;
   check)
     [ $# -ge 1 ] || usage
     i="$1"; shift; t=""

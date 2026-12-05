@@ -4,14 +4,16 @@
 # The tree that is published: the files of the commit `HEAD` written into an empty folder. Every
 # tracked file is published; the maintainers' working notes and tool state are kept out of the
 # repository by `.gitignore`, and the export refuses a commit that tracks a path `.gitignore`
-# ignores. Untracked files are never exported (the tree is read from the commit with `git archive`,
-# never from the working folder).
+# ignores. Untracked files are never exported: each file is written from its blob in the commit by
+# scripts/tree-export.py, so no attribute, filter, end-of-line conversion, `export-ignore` or
+# `export-subst` of the checkout changes what is published, and a `.gitattributes` line that would
+# (on any tracked path) fails the export.
 #   bash scripts/release-tree.sh <folder>   export; <folder> must not exist or must be empty
 # It prints the number of files and the size of the export. Check the result with
 # `bash scripts/release-check.sh <folder>`.
 # Exit status: 0 done, 1 the export failed or the commit tracks an ignored path, 2 usage or a
 # folder that is not empty.
-# Shell, not Lean: it runs git and tar on the checkout and must work without a build.
+# Shell, not Lean: it runs git and the export on the checkout and must work without a build.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -28,8 +30,9 @@ else
   mkdir -p "$dest" || exit 2
 fi
 dest="$(cd "$dest" && pwd -P)"
-git -C "$root" archive --format=tar HEAD | tar -x -C "$dest" \
-  || { echo "release-tree: the export failed" >&2; exit 1; }
+/usr/bin/python3 -I -S "$root/scripts/tree-export.py" export --repo "$root" --dest "$dest" --commit HEAD . \
+  | sed 's/^/release-tree: /' >&2
+[ "${PIPESTATUS[0]}" = 0 ] || { echo "release-tree: the export failed" >&2; exit 1; }
 files="$(find "$dest" -type f | wc -l | tr -d ' ')"
 size="$(du -sk "$dest" | awk '{printf "%.1f MB", $1 / 1024}')"
 echo "release-tree: $(git -C "$root" rev-parse --short HEAD) exported to $dest: $files files, $size"
