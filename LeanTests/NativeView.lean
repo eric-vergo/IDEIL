@@ -40,8 +40,8 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    other input, stop ranges the same way, also with 64 code points before both carets; Lean's text
    with a count that says the editor took every message is the truth, also when it is unlike the
    copy; the view adds text at the end of
-   its copy of the text before the caret and never moves its start, and the copy holds at most 512
-   UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
+   its copy of the text before the caret and moves its start only at a break, and the copy holds
+   at most 512 UTF-16 units; the grave dead key and E compose `è` in AppKit's text input (on a US or ABC
    layout; on another the composed text is posted), which gives the toggle and a plain `e`
    (`Keys.undoDeadGrave`); a commit is one edit: 🟢 over the `A` before the caret gives the erase
    and 🟢, an empty commit over it sends the erase alone, a commit of which no code point reaches
@@ -51,9 +51,12 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    in the queue or the hold is refused whole, and a composition's end and the taken word still go
    through (an end fills the queue's last 3 words, also through a key's hold); the empty marked
    text over a range is that plain end and erases nothing; outside a key event a line break (LF,
-   CR, CR LF as one) or a tab in committed text gives the key word of Return or Tab in its place,
-   with no refusal, while U+2028 and U+2029 stay text, and inside a key event, and in a paste,
-   nothing changes;
+   CR, CR LF as one) or a tab in committed text gives the text word of U+000A or U+0009 in its
+   place, which decodes to a typed break or tab, with no refusal, while U+2028 and U+2029 stay
+   text, and inside a key event, and in a paste, nothing changes; a break counts as one of the
+   view's text messages, so after Lean's text that took it a range over the text after it erases,
+   and when Lean did not take it no range does; committed text outside a key event has no
+   modifier, also after a modifier press whose release went to another app;
 3. mouse: presses and releases of the three buttons, drags, motion and both wheels give the words
    of `IdeilGui.Mouse` in canvas pixels, and `Mouse.decode` reads them back;
 4. the window: its size in device pixels after a resize, the minimum size, the focus, a close

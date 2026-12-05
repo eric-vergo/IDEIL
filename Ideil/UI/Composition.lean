@@ -194,8 +194,9 @@ def before (s : State) (l : Layout) : String :=
 
 /-- True for an event after which the GUI sends the text before the caret (`before`) to the native
 view again, also when the text did not change: typed text (a line break and a tab typed outside a
-key event too), a replacement and a composition (also its end). The view adds typed text to its copy of the text before the caret, also text that the
-editor does not use (a key that ends a pending chord without a command). The text from Lean
+key event too), a replacement and a composition (also its end). The view adds typed text to its
+copy of the text before the caret, also text that the editor does not use (a key that ends a
+pending chord without a command). The text from Lean
 replaces that copy. The view deletes only text that Lean sent, so it deletes only text that is in
 the document. -/
 def refreshes : Event → Bool
