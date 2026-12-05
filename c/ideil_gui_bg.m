@@ -64,9 +64,9 @@ static void noArg(id self, SEL c) {}
 static void noBool(id self, SEL c, BOOL b) {}
 static BOOL noOpts(id self, SEL c, NSUInteger o) { return NO; }
 static BOOL noFrom(id self, SEL c, id a, NSUInteger o) { return NO; }
-static uint32_t g_drops;  /* noAsk: -[NSApplication _activateWithInfo:] and _activateUnconditionally (AppKit's
- * own front requests: at launch, a window ordered in), dropped and counted in g_drops. */
-static BOOL noAsk(id self, SEL c, id info) { g_drops++; return NO; }
+static uint32_t g_drops;  /* AppKit's own front requests (at launch, a window ordered in), dropped and counted: */
+static BOOL noAsk(id self, SEL c, id info) { g_drops++; return NO; }  /* -[NSApplication _activateWithInfo:] */
+static void noAskBare(id self, SEL c) { g_drops++; }  /* -[NSApplication _activateUnconditionally], no argument */
 /* From Lean (ideil-native-test's `frontAsks`): the drops so far. Main thread. */
 LEAN_EXPORT lean_obj_res ideil_gui_bg_drops(lean_obj_arg w) { return lean_io_result_mk_ok(lean_box_uint32(g_drops)); }
 static NSPasteboard *g_pb;
@@ -84,7 +84,7 @@ __attribute__((constructor)) static void ideil_gui_bg_install(void) {
   swap(run, @selector(activateWithOptions:), (IMP)noOpts);
   swap(run, NSSelectorFromString(@"activateFromApplication:options:"), (IMP)noFrom);
   swap(app, NSSelectorFromString(@"_activateWithInfo:"), (IMP)noAsk);
-  swap(app, NSSelectorFromString(@"_activateUnconditionally"), (IMP)noAsk);
+  swap(app, NSSelectorFromString(@"_activateUnconditionally"), (IMP)noAskBare);
   g_policy = (BOOL (*)(id, SEL, NSApplicationActivationPolicy))swap(app, @selector(setActivationPolicy:), (IMP)policy);
   if (!g_watch) swap(NSWindow.class, @selector(constrainFrameRect:toScreen:), (IMP)keep);
   Method pb = class_getClassMethod(NSPasteboard.class, @selector(generalPasteboard)); if (pb) method_setImplementation(pb, (IMP)board);

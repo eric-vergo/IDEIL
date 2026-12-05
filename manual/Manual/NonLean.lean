@@ -1712,8 +1712,8 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Why not Lean: Objective-C (ARC): AppKit and the Objective-C runtime's method replacement.
 
   License: Apache-2.0. The file defines `ideil_gui_background`, `park`, `order`, `policy`, `keep`,
-  `noArg`, `noBool`, `noOpts`, `noFrom`, `noAsk`, `ideil_gui_bg_drops`, `board`, `swap`,
-  `ideil_gui_bg_install`.
+  `noArg`, `noBool`, `noOpts`, `noFrom`, `noAsk`, `noAskBare`, `ideil_gui_bg_drops`, `board`,
+  `swap`, `ideil_gui_bg_install`.
 
 : `c/ideil_gui_watch.m` (code)
 
