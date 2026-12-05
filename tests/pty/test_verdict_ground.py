@@ -52,6 +52,8 @@ change what a tick rests on in ways the editor is not told about, with the real 
   `.olean` in the build folder: the tab is checked from the files that Lake names in the cache
   and gets the double tick; the module built anew elsewhere and taken from the cache again leaves
   the files that were read as they were, and the tab leaves the double tick and shows the error.
+  A second file of such a project, shown after the first was checked, starts from its own answer
+  of Lake: no error flash, no restart, and the double tick.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -846,6 +848,62 @@ class VerdictGroundTest(unittest.TestCase):
                          "the rebuilt module's error never showed: " + app.row(0).rstrip())
         sys.stderr.write("a module rebuilt into the artifact cache was noticed in %.2f s\n"
                          % (time.time() - t0))
+
+    def artifact_cache_second_file(self, engine):
+        """A project with Lake's artifact cache on, whose build takes `A` from the cache (as in
+        `artifact_cache`), and two files that import `A`, `Main.lean` and `Main2.lean`. Once
+        `Main.lean` holds the double tick, `Main2.lean` is shown: its engine starts from its own
+        answer of Lake (the project's record names no files of the cache, so it gives no quick
+        start), so no reading of the screen in 40 s shows an error count on it, an error of the
+        import or a restart message, and it gets the double tick."""
+        cache = os.path.join(self.tmp, "cache")
+        seed = os.path.join(self.tmp, "seed")
+        env = dict(os.environ, LAKE_CACHE_DIR=cache, GIT_ALLOW_PROTOCOL="file")
+        lakefile = ('name = "modp"\ndefaultTargets = ["Modp"]\nenableArtifactCache = true\n'
+                    '[[lean_lib]]\nname = "Modp"\nroots = ["A", "Main", "Main2"]\n')
+        for root in (seed, self.proj):
+            self.write("lean-toolchain", TOOLCHAIN, root=root)
+            self.write("lakefile.toml", lakefile, root=root)
+            self.write("A.lean", "module\n\npublic def f : Nat := 1\n", root=root)
+            for n in ("Main", "Main2"):
+                self.write(n + ".lean", "import A\n\ntheorem %s_fb : f = 1 := rfl\n" % n,
+                           root=root)
+        for root in (seed, self.proj):
+            r = subprocess.run([self.lake, "build"], cwd=root, env=env, capture_output=True,
+                               text=True, timeout=600)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.proj, ".lake", "build", "lib", "lean",
+                                                     "A.olean")),
+                         "the project's build did not take A from the cache: the case does not arise")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([os.path.join(self.proj, "Main.lean"),
+                          os.path.join(self.proj, "Main2.lean"), other],
+                         env={"IDEIL_ENGINE": engine, "LAKE_CACHE_DIR": cache,
+                              "GIT_ALLOW_PROTOCOL": "file"})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        t0, ticked = time.time(), None
+        while time.time() - t0 < 40:
+            m = marks(app, ["Main2.lean"])[0] or ""
+            screen = app.text()
+            self.assertFalse(re.match(r"⊗\d", m), "an error count on the second file: "
+                             + app.row(0).rstrip())
+            for bad in ("engine restarted", "unknown module", "object file"):
+                self.assertNotIn(bad, screen, "the second file's engine: " + bad)
+            if m == "✓✓" and ticked is None:
+                ticked = time.time() - t0
+            time.sleep(0.02)
+        self.assertIsNotNone(ticked, "the second file never got the double tick: "
+                             + app.row(0).rstrip())
+        sys.stderr.write("the second file of a cached project got its tick in %.2f s\n" % ticked)
+
+    def test_artifact_cache_second_file_supervised(self):
+        """The supervised engine."""
+        self.artifact_cache_second_file("supervised")
+
+    def test_artifact_cache_second_file_embedded(self):
+        """The embedded engine."""
+        self.artifact_cache_second_file("embedded")
 
     def test_artifact_cache_supervised(self):
         """The supervised engine."""
