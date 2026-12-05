@@ -19,7 +19,8 @@
  * (ideil_native_mark_commit), as VS Code does: the text goes in at the caret, then the click or the command acts.
  * Committed text has the modifiers of the key event that the view handles, never AppKit's current event; outside a
  * key event it has none. Only the key's own text carries Control or Command, and then nothing of it is sent (the key
- * word carries the chord); so text that ends a composition on a Control or Command key keeps its text.
+ * word carries the chord); text is the key's own only when no text was marked when the key came or since, so text
+ * that ends a composition on a Control or Command key keeps its text, also after the empty marked text.
  * Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -27,6 +28,7 @@
 enum { CAP = 4096 };  /* the most code points of a composition that Lean shows */
 static NSString *g_marked; static NSRange g_sel;  /* the marked text (nil: none), its selected UTF-16 units */
 static int g_back, g_plain, g_ending, g_key;  /* for the key: a command came back, text without a range; ending; in a key */
+static int g_kmark;  /* text was marked when the key came or since, in its key event */
 static uint32_t g_km; static double g_kts;  /* the modifiers and the time of the key event that the view handles */
 NSString *ideil_native_marked(NSRange *sel) { if (sel) *sel = g_sel; return g_marked; }  /* nil: none */
 /* The marked text is now t (nil or empty: none, the plain end, which takes the place of nothing), with the
@@ -34,6 +36,7 @@ NSString *ideil_native_marked(NSRange *sel) { if (sel) *sel = g_sel; return g_ma
 static void mark(NSString *t, NSRange sel, unsigned k) {
   if (!t.length) { ideil_native_uncut(); k = 0; }
   if (!t.length && !g_marked) return;
+  g_kmark |= t.length != 0;
   g_marked = t.length ? [t copy] : nil; t = g_marked ?: @"";
   NSUInteger a = sel.location == NSNotFound ? t.length : MIN(sel.location, t.length);
   g_sel = NSMakeRange(a, MIN(sel.length, t.length - a));
@@ -45,9 +48,10 @@ static void mark(NSString *t, NSRange sel, unsigned k) {
 }
 void ideil_native_mark_end(void) { mark(nil, NSMakeRange(0, 0), 0); }  /* the composition ends (if one is open) */
 /* Text s committed with modifiers m over the replacement range r (c/ideil_native_commit.m). Only the key's own
- * text (in a key event, no range, no marked text) keeps Control and Command; other text has neither. */
+ * text (in a key event, no range, no text marked when the key came or since) keeps Control and Command; other
+ * text has neither, also when the input method ended the composition with the empty marked text first. */
 static void commit(NSString *s, NSRange r, uint32_t m, double ts) {
-  int own = g_key && !g_marked && r.location == NSNotFound;
+  int own = g_key && !g_kmark && r.location == NSNotFound;
   ideil_native_commit(s, r, own ? m : m & ~10u, ts, g_key);
 }
 /* The marked text committed as typed text, and the input method told to forget it (its answers to that are
@@ -62,7 +66,7 @@ static NSString *plain(id s) {  /* the characters of a string or an attributed s
 /* A key press after its key word (k: one was queued) to the input method; a taken key's word withdrawn (the
  * header says when), a command's key word after the input method's words. */
 void ideil_native_interpret(NSView *v, NSEvent *e, int k) {
-  int was = g_marked != nil; g_back = g_plain = 0; g_key = 1; g_km = ideil_native_mods(e.modifierFlags); g_kts = e.timestamp;
+  int was = g_kmark = g_marked != nil; g_back = g_plain = 0; g_key = 1; g_km = ideil_native_mods(e.modifierFlags); g_kts = e.timestamp;
   ideil_native_hold(k); [v interpretKeyEvents:@[e]];
   int bare = e.characters.length && !(e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
     NSEventModifierFlagOption));

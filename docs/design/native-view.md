@@ -243,15 +243,22 @@ goes. VS Code is the reference for what is shown.
   dropped every character; with a stale Shift a dictated tab would be Shift-Tab.
 
   **No text word carries Control or Command.** Only the key's own text (inside its key event,
-  without a replacement range, with no marked text before it) keeps the key's Control and Command,
-  and the view then sends none of its code points: the key word already carries the chord
-  (Control-W, Command-S). Every other committed text has neither bit: the text that ends a
-  composition (an input method such as Kotoeri commits the marked text on Control-J, Control-M or
-  Control-I, and on a Command key), and text over a replacement range. So Lean's decoder, which
-  drops a character with Control (`IdeilGui.Keys.decodeEvents`), never meets committed text. The
-  native suite commits marked `abc` during Control-J, Control-M and Control-I and gets the text,
-  then the chord's key word. Alternative not taken: strip only Command from text that ends a
-  composition; the Control bit then made the decoder drop the committed text.
+  without a replacement range, with no text marked when the key came or since in that key event)
+  keeps the key's Control and Command, and the view then sends none of its code points: the key
+  word already carries the chord (Control-W, Command-S). Every other committed text has neither
+  bit: the text that ends a composition (an input method such as Kotoeri commits the marked text on
+  Control-J, Control-M or Control-I, and on a Command key), and text over a replacement range. The
+  view decides "own" from the marked text at the key's start, not from the marked text at the
+  commit: an input method can end the composition with the empty marked text and commit after it
+  in the same key event, and then no text is marked at the commit. So Lean's decoder, which drops a
+  character with Control (`IdeilGui.Keys.decodeEvents`), never meets committed text. The native
+  suite commits marked `abc` during Control-J, Control-M and Control-I and gets the text, then the
+  chord's key word, also when the input method sends the empty marked text before its commit; and
+  an input method's text without a range on Control-1 with no marked text gives the key word alone,
+  with no refusal. Alternatives not taken: strip only Command from text that ends a composition
+  (the Control bit then made the decoder drop the committed text); decide "own" from the marked
+  text at the commit (the commit after the empty marked text then kept Control, and its text was
+  lost with no refusal).
 - **Keys that the input method takes.** A key word goes into the queue before the text input sees the
   key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
   what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
@@ -591,7 +598,8 @@ method does (`mark` and `markover` without a text send the empty marked text, `m
 units before the caret; a text `u:<hex>,…` gives UTF-16 units, so a commit can hold a line feed), set the text before the caret that Lean sends (with the count of a step that took every
 text message, took some of them, or moved the caret by other input), make the next key's input method commit text and give
 `insertNewline:` back, as a dead key's accent then Return does: AppKit gives posted events no dead
-key's commit, and with `taken` make the next key's input method take it and send no command back,
+key's commit (`script !<text>` sends the empty marked text first, as an input method may end a
+composition on Control-J before its commit), and with `taken` make the next key's input method take it and send no command back,
 committing text over the code units before the caret, as press-and-hold's accent menu does on Return
 or a digit, or nothing, as for an arrow; `doc` reads the document the input method sees and
 `refusals` the refused commits, through `c/ideil_native_inject_doc.m`) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
