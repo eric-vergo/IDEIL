@@ -778,10 +778,11 @@ rules_selftest() {
   mkdir -p "$T/openroot" && chmod 777 "$T/openroot"
   rl_root_ok "$T/openroot" >/dev/null && { echo "rules selftest: a root writable by others passed"; bad=1; }
   rl_root_ok "$T/realroot" >/dev/null || { echo "rules selftest: a private root failed"; bad=1; }
-  printf 'x\n   sealed-build: directory /victim\n' >"$T/log"
+  printf 'x\nsealed-build: directory /victim\n' >"$T/log"
   shown "$T/log" 2 | grep -q '^sealed-build:' && { echo "rules selftest: a log line was shown unprefixed"; bad=1; }
   : >"$T/res"; ln -s "$T/res" "$T/reslink"
-  (result_file=""; S=""; build --root "$T/realroot" --result "$T/reslink") >/dev/null 2>&1 \
+  # (a commit that does not exist: a build that took the file would stop right after making its folder)
+  (result_file=""; S=""; build --root "$T/realroot" --result "$T/reslink" --commit "$T/none") >/dev/null 2>&1 \
     && { echo "rules selftest: a result file that is a symbolic link was taken"; bad=1; }
   [ -z "$(ls "$T/realroot")" ] || { echo "rules selftest: a refused build made a directory"; bad=1; }
   if grep -n "sed -n 's/^sealed-build: \(directory\|SEALED\|toolchain\)" "$here/proofs-check.sh" \
