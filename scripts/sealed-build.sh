@@ -92,12 +92,12 @@ if [ -z "${IDEIL_SEALED_CLEAN:-}" ]; then
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
     /bin/bash "$0" "$@"
 fi
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"; checkout="$(cd "$here/.." && pwd -P)"
+here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"; checkout="$(cd "$here/.." && pwd -P)"
 # shellcheck source=release-lib.sh
 source "$here/release-lib.sh"
 
 # usage: the header's usage lines on stderr, exit 2.
-usage() { sed -n '8,14p' "$0" >&2; exit 2; }
+usage() { /usr/bin/sed -n '8,14p' "$0" >&2; exit 2; }
 # say <text...>: one line of progress.
 say() { echo "sealed-build: $*"; }
 # die <text...>: the failure line, the result file written (FAIL) when the build made a directory,
@@ -116,20 +116,20 @@ report() {
 }
 # cleangit <args...>: git with no global or system configuration, no hooks, local transports only.
 cleangit() {
-  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+  /usr/bin/env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1 \
     /usr/bin/git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c advice.detachedHead=false "$@"
 }
 # sha <file>: its SHA-256.
-sha() { /usr/bin/shasum -a 256 "$1" | cut -d' ' -f1; }
+sha() { /usr/bin/shasum -a 256 "$1" | /usr/bin/cut -d' ' -f1; }
 # toolchain_dir FILE: the folder of the toolchain the lean-toolchain FILE names, in elan's folder of
 # the account's home (IDEIL_SEALED_HOME, from the user database), printed; fails when it is not
 # installed.
 toolchain_dir() {
   local t d
-  t="$(tr -d '[:space:]' <"$1")"
+  t="$(/usr/bin/tr -d '[:space:]' <"$1")"
   case "$t" in leanprover/lean4:v[0-9]*) ;; *) return 1 ;; esac
-  d="$IDEIL_SEALED_HOME/.elan/toolchains/$(printf '%s' "$t" | sed 's|/|--|g; s|:|---|g')"
+  d="$IDEIL_SEALED_HOME/.elan/toolchains/$(printf '%s' "$t" | /usr/bin/sed 's|/|--|g; s|:|---|g')"
   [ -x "$d/bin/lake" ] && [ -x "$d/bin/lean" ] || return 1
   (cd "$d" && pwd -P)
 }
@@ -146,7 +146,7 @@ toolchain_files() {
 # exactly the files PINS lists with their digests, and PINS pins the toolchain NAME.
 toolchain_check() {
   local got
-  grep -qxF "toolchain $3" "$2" || { echo "sealed-build: $2 does not pin the toolchain $3"; return 1; }
+  /usr/bin/grep -qxF "toolchain $3" "$2" || { echo "sealed-build: $2 does not pin the toolchain $3"; return 1; }
   got="$(toolchain_files "$1")"
   /usr/bin/awk 'NR == FNR { if ($1 ~ /^[0-9a-f]{64}$/) want[$2] = $1; next }
     $1 == "other" { print "sealed-build: toolchain file " $2 ": not a regular file"; bad = 1; next }
@@ -160,7 +160,7 @@ toolchain_check() {
 # lean-toolchain names; `--check` it against this checkout's scripts/toolchain-pins.txt.
 toolchain_pins() {
   local t d
-  t="$(tr -d '[:space:]' <"$checkout/lean-toolchain")"
+  t="$(/usr/bin/tr -d '[:space:]' <"$checkout/lean-toolchain")"
   d="$(toolchain_dir "$checkout/lean-toolchain")" || { echo "sealed-build: $t is not installed"; return 1; }
   case "${1:-}" in
     --print)
@@ -182,7 +182,7 @@ toolchain_pins() {
 # clone (a .git file, an alternates file), whose objects do not hold the revision or fail fsck.
 materialize() {
   local manifest="$1" pkgdir="$2" from="$3" name rev url sub src dst
-  mkdir -p "$pkgdir" || return 1
+  /bin/mkdir -p "$pkgdir" || return 1
   while IFS="$(printf '\t')" read -r name rev url sub; do
     [ -n "$name" ] || continue
     src="$from/$name"; dst="$pkgdir/$name"
@@ -191,13 +191,13 @@ materialize() {
     [ ! -e "$src/.git/objects/info/alternates" ] && [ ! -e "$src/.git/objects/info/http-alternates" ] \
       || { echo "sealed-build: $src borrows objects from another repository (alternates)"; return 1; }
     [ ! -e "$dst" ] || { echo "sealed-build: $dst exists already"; return 1; }
-    mkdir -p "$dst" && cleangit init -q --template= "$dst" || return 1
+    /bin/mkdir -p "$dst" && cleangit init -q --template= "$dst" || return 1
     # the object files only: packs and loose objects, never info/ (alternates), never the working copy
-    (cd "$src/.git/objects" && find . \( -path ./info -prune \) -o -type f \( -path './pack/*' -o \
-      -path './[0-9a-f][0-9a-f]/*' \) -print | cpio -pdm "$dst/.git/objects" 2>/dev/null) || return 1
+    (cd "$src/.git/objects" && /usr/bin/find . \( -path ./info -prune \) -o -type f \( -path './pack/*' -o \
+      -path './[0-9a-f][0-9a-f]/*' \) -print | /usr/bin/cpio -pdm "$dst/.git/objects" 2>/dev/null) || return 1
     cleangit -C "$dst" fsck --no-progress --strict --no-dangling "$rev" >/dev/null 2>"$dst.fsck" \
-      || { echo "sealed-build: the objects of $src fail git fsck at $rev: $(head -3 "$dst.fsck")"; return 1; }
-    rm -f "$dst.fsck"
+      || { echo "sealed-build: the objects of $src fail git fsck at $rev: $(/usr/bin/head -3 "$dst.fsck")"; return 1; }
+    /bin/rm -f "$dst.fsck"
     [ "$(cleangit -C "$dst" cat-file -t "$rev" 2>/dev/null)" = commit ] \
       || { echo "sealed-build: $src does not hold the pinned revision $rev of $name"; return 1; }
     cleangit -C "$dst" checkout -q --detach "$rev" && cleangit -C "$dst" remote add origin "$url" \
@@ -214,14 +214,14 @@ for p in json.load(open(sys.argv[1]))["packages"]:
 
 # sealed_env <args...>: runs a program with the sealed build's clean environment (see the header).
 sealed_env() {
-  env -i HOME="$S/home" TMPDIR="$S/tmp/" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
+  /usr/bin/env -i HOME="$S/home" TMPDIR="$S/tmp/" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 \
     GIT_NO_LAZY_FETCH=1 LAKE_NO_CACHE=true LAKE_ARTIFACT_CACHE=false \
     LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" "$@"
 }
 # shown LOG N: the last N lines of LOG, each prefixed with `   | ` (a log holds text the built code
 # wrote, which must never pass for a line of this script).
-shown() { tail -n "$2" "$1" | sed 's/^/   | /'; }
+shown() { /usr/bin/tail -n "$2" "$1" | /usr/bin/sed 's/^/   | /'; }
 # run <name> <dir> <args...>: runs ARGS in DIR (under src/) with the clean environment, its output
 # in logs/NAME.log, the last lines printed (prefixed); returns its status.
 run() {
@@ -257,7 +257,7 @@ program_roots=(ProductMain Main EngineProductMain EngineTestMain IdeilGui.Produc
 texport() {
   local dest="$1" out rc; shift
   out="$(/usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$checkout" --dest "$dest" "$@")"; rc=$?
-  printf '%s\n' "$out" | sed 's/^/  /'
+  printf '%s\n' "$out" | /usr/bin/sed 's/^/  /'
   [ $rc = 0 ] || return 1
   export_label="${out##* }"
 }
@@ -265,14 +265,14 @@ texport() {
 # the header); export_label is committed, staged-modified or worktree-modified.
 export_tree() {
   local commit="$1" label
-  mkdir -p "$S/scan" || return 1
+  /bin/mkdir -p "$S/scan" || return 1
   if [ -n "$commit" ]; then
-    cleangit -C "$checkout" ls-tree -r --name-only "$commit" | grep '\.lean$' >"$S/scan/tracked-lean.txt"
+    cleangit -C "$checkout" ls-tree -r --name-only "$commit" | /usr/bin/grep '\.lean$' >"$S/scan/tracked-lean.txt"
     texport "$S/plants" --commit "$commit" tests/fixtures/proofs/ || return 1
     texport "$S/src" --commit "$commit" "${export_paths[@]}" || return 1
   else
     # untracked .lean files (ignored ones too), judged once Lake has named the walked names
-    cleangit -C "$checkout" ls-files -o -- '*.lean' | grep -v -e '^\.lake/' -e '/\.lake/' \
+    cleangit -C "$checkout" ls-files -o -- '*.lean' | /usr/bin/grep -v -e '^\.lake/' -e '/\.lake/' \
       >"$S/scan/untracked-lean.txt" || true
     cleangit -C "$checkout" ls-files -- '*.lean' >"$S/scan/tracked-lean.txt"
     texport "$S/plants" --worktree tests/fixtures/proofs/ || return 1
@@ -287,8 +287,8 @@ export_tree() {
 # tree_digest: the SHA-256 of the sorted lines `<sha256>  <path>` of every exported file (src/ and
 # plants/, before any build), printed.
 tree_digest() {
-  (cd "$S" && find src plants -type f -not -path '*/.lake/*' -print0 | sort -z | xargs -0 /usr/bin/shasum -a 256) \
-    | /usr/bin/shasum -a 256 | cut -d' ' -f1
+  (cd "$S" && /usr/bin/find src plants -type f -not -path '*/.lake/*' -print0 | /usr/bin/sort -z | /usr/bin/xargs -0 /usr/bin/shasum -a 256) \
+    | /usr/bin/shasum -a 256 | /usr/bin/cut -d' ' -f1
 }
 
 # pins_checked: the exported packages' lakefiles and manifests against the exported
@@ -303,7 +303,7 @@ pins_checked() {
       "$S"/src/.lake/packages/*/lake-manifest.json; do
     [ -e "$f" ] || continue
     f="${f#"$S/src/"}"
-    grep -q "  $f\$" "$pins" || { echo "sealed-build: $f is not pinned in scripts/dependency-pins.txt"; bad=1; }
+    /usr/bin/grep -q "  $f\$" "$pins" || { echo "sealed-build: $f is not pinned in scripts/dependency-pins.txt"; bad=1; }
   done
   [ $bad = 0 ]
 }
@@ -312,16 +312,16 @@ pins_checked() {
 # (`module<TAB>path`, `-` when Lake names none), and the source roots into scan/roots.txt.
 resolve() {
   local roots=("${program_roots[@]}") m q
-  while read -r m; do roots+=("$m"); done < <(cd "$S/src/proofs" && find IdeilProofs -name '*.lean' \
-    | sed 's/\.lean$//; s|/|.|g' | sort)
+  while read -r m; do roots+=("$m"); done < <(cd "$S/src/proofs" && /usr/bin/find IdeilProofs -name '*.lean' \
+    | /usr/bin/sed 's/\.lean$//; s|/|.|g' | /usr/bin/sort)
   q=(); for m in "${roots[@]}"; do q+=("+$m:transImports"); done
   (cd "$S/src/proofs" && sealed_env "$lake" query --json "${q[@]}") >"$S/scan/trans.json" 2>"$S/logs/query.log" \
     || { shown "$S/logs/query.log" 20; return 1; }
-  printf '%s\n' "$lsp" | tr ':' '\n' | while read -r r; do
+  printf '%s\n' "$lsp" | /usr/bin/tr ':' '\n' | while read -r r; do
     [ -n "$r" ] || continue
     case "$r/" in "$tc"/*) continue ;; esac
     (cd "$S/src/proofs" && cd "$r" 2>/dev/null && pwd -P)
-  done | sort -u >"$S/scan/roots.txt"
+  done | /usr/bin/sort -u >"$S/scan/roots.txt"
   # the walked modules, then each one's file
   /usr/bin/python3 -I -c 'import json, sys
 mods = set(sys.argv[2:])
@@ -332,7 +332,7 @@ print("\n".join(sorted(mods)))' "$S/scan/trans.json" "${roots[@]}" >"$S/scan/mod
   q=(); while read -r m; do q+=("+$m:lean"); done <"$S/scan/modules.txt"
   (cd "$S/src/proofs" && sealed_env "$lake" query "${q[@]}") >"$S/scan/files.txt" 2>>"$S/logs/query.log" \
     || { shown "$S/logs/query.log" 20; return 1; }
-  paste "$S/scan/modules.txt" "$S/scan/files.txt" >"$S/scan/map.tsv"
+  /usr/bin/paste "$S/scan/modules.txt" "$S/scan/files.txt" >"$S/scan/map.tsv"
   # every other .lean file under a walked top-level name, in the source root Lake builds that name
   # from: Lake's answer for it too (`-` when it names none)
   /usr/bin/python3 -I - "$S/scan/map.tsv" "$S/scan/roots.txt" >"$S/scan/more.txt" <<'PY' || return 1
@@ -360,7 +360,7 @@ PY
   if [ -s "$S/scan/more.txt" ]; then
     q=(); while read -r m; do q+=("+$m:lean"); done <"$S/scan/more.txt"
     if (cd "$S/src/proofs" && sealed_env "$lake" query "${q[@]}") >"$S/scan/files2.txt" 2>>"$S/logs/query.log"; then
-      paste "$S/scan/more.txt" "$S/scan/files2.txt" >>"$S/scan/map.tsv"
+      /usr/bin/paste "$S/scan/more.txt" "$S/scan/files2.txt" >>"$S/scan/map.tsv"
     else  # a module Lake does not know: ask for each one
       while read -r m; do
         f="$(cd "$S/src/proofs" && sealed_env "$lake" query "+$m:lean" 2>/dev/null)" || f=-
@@ -368,13 +368,13 @@ PY
       done <"$S/scan/more.txt"
     fi
   fi
-  cat "$S/scan/modules.txt" "$S/scan/more.txt" >"$S/scan/all.txt"
+  /bin/cat "$S/scan/modules.txt" "$S/scan/more.txt" >"$S/scan/all.txt"
   # a tracked .lean file of the checkout under a walked top-level name (in any letter case) that the
   # sealed build does not copy (a root-level IdeilProofs/ beside proofs/IdeilProofs/): another
   # search path over the checkout would find it
   # and an untracked .lean file of the checkout at its top level, or under a walked top-level name
   # at its top level or in proofs/ (the source roots a search path over the checkout would take)
-  touch "$S/scan/untracked-lean.txt"
+  /usr/bin/touch "$S/scan/untracked-lean.txt"
   /usr/bin/python3 -I - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" \
       "$S/scan/untracked-lean.txt" <<'PY' || return 1
 import os, sys
@@ -392,8 +392,8 @@ for b in bad:
     print("sealed-build: " + b)
 sys.exit(1 if bad else 0)
 PY
-  [ "$(grep -c . "$S/scan/map.tsv")" = "$(grep -c . "$S/scan/all.txt")" ] || return 1
-  echo "  $(wc -l <"$S/scan/map.tsv" | tr -d ' ') modules resolved by Lake, $(wc -l <"$S/scan/roots.txt" | tr -d ' ') source roots"
+  [ "$(/usr/bin/grep -c . "$S/scan/map.tsv")" = "$(/usr/bin/grep -c . "$S/scan/all.txt")" ] || return 1
+  echo "  $(/usr/bin/wc -l <"$S/scan/map.tsv" | /usr/bin/tr -d ' ') modules resolved by Lake, $(/usr/bin/wc -l <"$S/scan/roots.txt" | /usr/bin/tr -d ' ') source roots"
 }
 
 # rsp_args RSP: the link inputs of a Lake response file, one `input <path>` line each (every path an
@@ -464,16 +464,16 @@ product_rsps=(.lake/build/bin/ideil-gui-product.rsp .lake/build/bin/ideil-produc
 # the SDK, and no argument is a fault; the inputs listed in logs/link-inputs.txt.
 link_check() {
   local rsp kind p bad=0 sdk
-  sdk="$(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"; sdk="$(dirname "$sdk")"
+  sdk="$(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"; sdk="$(/usr/bin/dirname "$sdk")"
   : >"$S/logs/link-inputs.txt"
   for rsp in "${product_rsps[@]}"; do
     [ -f "$S/src/$rsp" ] || { echo "sealed-build: no link response file $rsp"; bad=1; continue; }
     while IFS=' ' read -r kind p; do
       [ -n "$kind" ] || continue
-      if [ "$kind" != input ]; then echo "sealed-build: $(basename "$rsp" .rsp): $p"; bad=1; continue; fi
-      echo "$(basename "$rsp" .rsp) $p" >>"$S/logs/link-inputs.txt"
+      if [ "$kind" != input ]; then echo "sealed-build: $(/usr/bin/basename "$rsp" .rsp): $p"; bad=1; continue; fi
+      echo "$(/usr/bin/basename "$rsp" .rsp) $p" >>"$S/logs/link-inputs.txt"
       case "$p" in "$S/src/"*|"$tc"|"$tc/"*|"$sdk/"*) ;;
-        *) echo "sealed-build: $(basename "$rsp" .rsp) links $p, outside the sealed directory, the toolchain and the SDK"; bad=1 ;;
+        *) echo "sealed-build: $(/usr/bin/basename "$rsp" .rsp) links $p, outside the sealed directory, the toolchain and the SDK"; bad=1 ;;
       esac
     done < <(rsp_args "$S/src/$rsp")
   done
@@ -488,23 +488,23 @@ write_seal() {
     echo "commit $commit_sha"
     echo "exported $export_kind $export_label"
     echo "tree $tree_sum"
-    echo "toolchain $(tr -d '[:space:]' <"$S/src/lean-toolchain") $tc $(sha "$tc/bin/lean")"
+    echo "toolchain $(/usr/bin/tr -d '[:space:]' <"$S/src/lean-toolchain") $tc $(sha "$tc/bin/lean")"
     echo "toolchain-pins $(sha "$S/src/scripts/toolchain-pins.txt")"
     echo "system /usr/bin/git $(/usr/bin/git --version 2>/dev/null)"
     echo "system /usr/bin/shasum $(/usr/bin/shasum --version 2>/dev/null)"
     echo "system /usr/bin/python3 $(/usr/bin/python3 --version 2>&1)"
     echo "system /usr/bin/xcrun $(/usr/bin/xcrun --version 2>/dev/null)"
-    echo "cc $(sealed_env /usr/bin/xcrun -f cc 2>/dev/null) $(sealed_env /usr/bin/cc --version 2>/dev/null | head -1)"
+    echo "cc $(sealed_env /usr/bin/xcrun -f cc 2>/dev/null) $(sealed_env /usr/bin/cc --version 2>/dev/null | /usr/bin/head -1)"
     echo "sdk $(sealed_env /usr/bin/xcrun --show-sdk-path 2>/dev/null)"
     echo "checker $checker_sum"
-    echo "scan $(grep '^proofs scan:' "$S/logs/scan.log" 2>/dev/null | tail -1)"
-    echo "verdict $(grep '^proofs:' "$S/logs/check.log" 2>/dev/null | tail -1)"
+    echo "scan $(/usr/bin/grep '^proofs scan:' "$S/logs/scan.log" 2>/dev/null | /usr/bin/tail -1)"
+    echo "verdict $(/usr/bin/grep '^proofs:' "$S/logs/check.log" 2>/dev/null | /usr/bin/tail -1)"
     echo "result $result"
-    (cd "$S/src" && find .lake/build proofs/.lake/build .lake/packages/*/.lake/build -type f \( -name '*.olean' \
+    (cd "$S/src" && /usr/bin/find .lake/build proofs/.lake/build .lake/packages/*/.lake/build -type f \( -name '*.olean' \
         -o -name '*.olean.*' -o -name '*.ilean' -o -name '*.ir' -o -name '*.c' -o -name '*.o' -o -name '*.o.export' \
         -o -name '*.o.noexport' -o -name '*.a' -o -name '*.dylib' \) -print0 2>/dev/null; \
-      printf '%s\0' "${product_files[@]}") | sort -zu | (cd "$S/src" && xargs -0 /usr/bin/shasum -a 256 2>/dev/null) \
-      | sed 's/^/file /'
+      printf '%s\0' "${product_files[@]}") | /usr/bin/sort -zu | (cd "$S/src" && /usr/bin/xargs -0 /usr/bin/shasum -a 256 2>/dev/null) \
+      | /usr/bin/sed 's/^/file /'
     for f in "${product_files[@]}"; do
       [ -f "$S/src/$f" ] && echo "normal $(/usr/bin/python3 -I -S "$here/build-manifest.py" normal "$S/src/$f")  $f"
     done
@@ -528,15 +528,15 @@ build() {
   case "$root/" in "$checkout"/*) die "the root $root is inside this checkout" ;; esac
   # the result file: the caller's, empty, a regular file of this account, outside the root and the checkout
   rl_plain_path "$result_file" && [ -f "$result_file" ] && [ ! -L "$result_file" ] && [ ! -s "$result_file" ] \
-    && [ "$(stat -f %u "$result_file")" = "$(id -u)" ] || { result_file=""; die "the result file is not an empty regular file of this account"; }
-  case "$(cd "$(dirname "$result_file")" && pwd -P)/" in "$root"/*|"$checkout"/*) result_file=""; die "the result file is inside the root or the checkout" ;; esac
-  rl_stale_sweep "$root" | sed 's/^/sealed-build: /'
-  S="$(umask 077 && mktemp -d "$root/seal.XXXXXX")" || die "mktemp"
+    && [ "$(/usr/bin/stat -f %u "$result_file")" = "$(/usr/bin/id -u)" ] || { result_file=""; die "the result file is not an empty regular file of this account"; }
+  case "$(cd "$(/usr/bin/dirname "$result_file")" && pwd -P)/" in "$root"/*|"$checkout"/*) result_file=""; die "the result file is inside the root or the checkout" ;; esac
+  rl_stale_sweep "$root" | /usr/bin/sed 's/^/sealed-build: /'
+  S="$(umask 077 && /usr/bin/mktemp -d "$root/seal.XXXXXX")" || die "mktemp"
   S="$(cd "$S" && pwd -P)"
   rl_marker "$S" || die "the marker"
-  mkdir -p "$S/home" "$S/tmp" "$S/logs" "$S/scan" "$S/bin" "$S/out" || die "mkdir"
+  /bin/mkdir -p "$S/home" "$S/tmp" "$S/logs" "$S/scan" "$S/bin" "$S/out" || die "mkdir"
   say "directory $S"
-  t0=$(date +%s)
+  t0=$(/bin/date +%s)
   if [ -n "$commit" ]; then
     commit_sha="$(cleangit -C "$checkout" rev-parse --verify "$commit^{commit}")" || die "no commit $commit"
     export_kind="commit"
@@ -547,23 +547,23 @@ build() {
   export_tree "$commit" || die "the export"
   tree_sum="$(tree_digest)"
   say "exported $export_kind $export_label at $commit_sha (tree $tree_sum)"
-  tc="$(toolchain_dir "$S/src/lean-toolchain")" || die "the toolchain $(cat "$S/src/lean-toolchain") is not installed"
-  [ "$(tr -d '[:space:]' <"$S/src/proofs/lean-toolchain")" = "$(tr -d '[:space:]' <"$S/src/lean-toolchain")" ] \
+  tc="$(toolchain_dir "$S/src/lean-toolchain")" || die "the toolchain $(/bin/cat "$S/src/lean-toolchain") is not installed"
+  [ "$(/usr/bin/tr -d '[:space:]' <"$S/src/proofs/lean-toolchain")" = "$(/usr/bin/tr -d '[:space:]' <"$S/src/lean-toolchain")" ] \
     || die "proofs/lean-toolchain differs from lean-toolchain"
   lake="$tc/bin/lake"
   say "toolchain $tc"
   # 0. the toolchain's files against their pins, before any of them runs
-  t1=$(date +%s)
-  toolchain_check "$tc" "$S/src/scripts/toolchain-pins.txt" "$(tr -d '[:space:]' <"$S/src/lean-toolchain")" \
+  t1=$(/bin/date +%s)
+  toolchain_check "$tc" "$S/src/scripts/toolchain-pins.txt" "$(/usr/bin/tr -d '[:space:]' <"$S/src/lean-toolchain")" \
     || die "the toolchain is not the pinned one"
-  say "toolchain: $(grep -cE '^[0-9a-f]{64}  ' "$S/src/scripts/toolchain-pins.txt") files as pinned ($(( $(date +%s) - t1 )) s)"
+  say "toolchain: $(/usr/bin/grep -cE '^[0-9a-f]{64}  ' "$S/src/scripts/toolchain-pins.txt") files as pinned ($(( $(/bin/date +%s) - t1 )) s)"
   materialize "$S/src/lake-manifest.json" "$S/src/.lake/packages" "$from/.lake/packages" \
     || die "the packages"
   pins_checked || die "dependencies"
   say "dependencies: their lakefiles and manifests as pinned"
   # 2. the checker, before anything of IDEiL is built
   run checker proofs "$lake" -R build --wfail ideil-proofs-check || die "checker"
-  cp "$S/src/proofs/.lake/build/bin/ideil-proofs-check" "$S/bin/ideil-proofs-check" && chmod 500 "$S/bin/ideil-proofs-check" \
+  /bin/cp "$S/src/proofs/.lake/build/bin/ideil-proofs-check" "$S/bin/ideil-proofs-check" && /bin/chmod 500 "$S/bin/ideil-proofs-check" \
     || die "checker copy"
   checker_sum="$(sha "$S/bin/ideil-proofs-check")"
   /usr/bin/nm -gjU "$tc/lib/lean/libleanshared.dylib" >"$S/scan/runtime-symbols.txt" || die "the runtime's symbols"
@@ -573,33 +573,33 @@ build() {
   echo "-- resolve"
   resolve || die "Lake's source files"
   echo "-- scan"
-  t1=$(date +%s)
-  check --scan --lake-files "$S/scan/map.tsv" --source-roots "$S/scan/roots.txt" "${program_roots[@]}" \
-    $(cd "$S/src/proofs" && find IdeilProofs -name '*.lean' | sed 's/\.lean$//; s|/|.|g' | sort) \
+  t1=$(/bin/date +%s)
+  local pmods=(); rl_proof_modules "$S/src/proofs" pmods
+  check --scan --lake-files "$S/scan/map.tsv" --source-roots "$S/scan/roots.txt" "${program_roots[@]}" "${pmods[@]}" \
     >"$S/logs/scan.log" 2>&1; rc=$?
   shown "$S/logs/scan.log" 4
-  echo "   ($(( $(date +%s) - t1 )) s)"
-  if [ $rc != 0 ]; then write_seal FAIL >/dev/null; chmod -R a-w "$S"; die "scan; see $S/logs/scan.log"; fi
+  echo "   ($(( $(/bin/date +%s) - t1 )) s)"
+  if [ $rc != 0 ]; then write_seal FAIL >/dev/null; /bin/chmod -R a-w "$S"; die "scan; see $S/logs/scan.log"; fi
   # 4. the build
-  t1=$(date +%s)
+  t1=$(/bin/date +%s)
   run build proofs "$lake" build --wfail IdeilProofs || die "build"
   run programs proofs "$lake" build --wfail +IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main \
     +EngineProductMain +EngineTestMain || die "programs"
   run product . "$lake" build --wfail "${product_targets[@]}" || die "product"
-  echo "   (build $(( $(date +%s) - t1 )) s)"
+  echo "   (build $(( $(/bin/date +%s) - t1 )) s)"
   link_check || die "link inputs"
   say "link inputs: every path under the sealed directory, the toolchain or the SDK"
   # 5. the verdict
   echo "-- check"
-  t1=$(date +%s)
+  t1=$(/bin/date +%s)
   check --out "$S/out" >"$S/logs/check.log" 2>&1; rc=$?
   shown "$S/logs/check.log" 4
-  echo "   ($(( $(date +%s) - t1 )) s)"
+  echo "   ($(( $(/bin/date +%s) - t1 )) s)"
   local result=PASS; [ $rc = 0 ] || result=FAIL
   # 6. the seal
   local digest; digest="$(write_seal "$result")"
-  chmod -R a-w "$S"
-  say "seal: $(grep -c '^file ' "$S/SEAL") files; $(( $(date +%s) - t0 )) s in all"
+  /bin/chmod -R a-w "$S"
+  say "seal: $(/usr/bin/grep -c '^file ' "$S/SEAL") files; $(( $(/bin/date +%s) - t0 )) s in all"
   [ "$result" = PASS ] || die "verdict; see $S/logs/check.log; directory $S"
   report PASS "$digest"
   say "SEALED $S $digest (the result file holds the directory and the digest)"
@@ -609,7 +609,7 @@ build() {
 # SEALED's manifest lists for it.
 sealed_ok() {
   local want
-  want="$(awk -v f="$2" '$1 == "file" && $3 == f { print $2 }' "$1/SEAL")"
+  want="$(/usr/bin/awk -v f="$2" '$1 == "file" && $3 == f { print $2 }' "$1/SEAL")"
   [ -n "$want" ] || { echo "sealed-build: $2 is not in the seal manifest"; return 1; }
   [ "$(sha "$1/src/$2" 2>/dev/null)" = "$want" ] \
     || { echo "sealed-build: $2 does not have the digest the seal manifest lists"; return 1; }
@@ -628,10 +628,10 @@ verify() {
   if [ "$(sha "$s/SEAL")" != "$digest" ]; then
     echo "sealed-build: the seal manifest of $s is not the one the sealed build wrote"; return 1
   fi
-  grep -qx 'ideil-seal 1' "$s/SEAL" && grep -qx 'result PASS' "$s/SEAL" \
+  /usr/bin/grep -qx 'ideil-seal 1' "$s/SEAL" && /usr/bin/grep -qx 'result PASS' "$s/SEAL" \
     || { echo "sealed-build: the seal manifest of $s does not say PASS"; return 1; }
-  grep -qx "commit $want" "$s/SEAL" || { echo "sealed-build: $s was not sealed at the commit $want"; return 1; }
-  grep -qxE 'exported (commit|worktree) committed' "$s/SEAL" || [ $modified = 1 ] \
+  /usr/bin/grep -qx "commit $want" "$s/SEAL" || { echo "sealed-build: $s was not sealed at the commit $want"; return 1; }
+  /usr/bin/grep -qxE 'exported (commit|worktree) committed' "$s/SEAL" || [ $modified = 1 ] \
     || { echo "sealed-build: $s was sealed from modified files, not from the commit"; return 1; }
   local kind p
   for f in ${files[@]+"${files[@]}"}; do
@@ -654,8 +654,8 @@ verify() {
 adopt() {
   S="$(cd "${1:?}" && pwd -P)" || return 1
   [ -f "$S/SEAL" ] || { echo "sealed-build: no seal manifest in $S"; return 1; }
-  tc="$(awk '$1 == "toolchain" { print $3 }' "$S/SEAL")"; lake="$tc/bin/lake"
-  checker_sum="$(awk '$1 == "checker" { print $2 }' "$S/SEAL")"
+  tc="$(/usr/bin/awk '$1 == "toolchain" { print $3 }' "$S/SEAL")"; lake="$tc/bin/lake"
+  checker_sum="$(/usr/bin/awk '$1 == "checker" { print $2 }' "$S/SEAL")"
 }
 
 # selftest SEALED: the check's self-test in a copy of SEALED (`plants.XXXXXX` beside it, removed at
@@ -664,12 +664,12 @@ adopt() {
 selftest() {
   adopt "$1" || return 1
   local P rc
-  P="$(umask 077 && mktemp -d "$(dirname "$S")/plants.XXXXXX")" || return 1
+  P="$(umask 077 && /usr/bin/mktemp -d "$(/usr/bin/dirname "$S")/plants.XXXXXX")" || return 1
   rl_marker "$P" || return 1
-  cp -c -R "$S/src" "$P/src" && chmod -R u+w "$P/src" && cp -R "$S/plants/tests" "$P/src/" || return 1
-  mkdir -p "$P/home" "$P/tmp" "$P/logs"
-  sed "s|$S/src/|$P/src/|" "$S/scan/map.tsv" >"$P/map.tsv"
-  local S_sealed="$S"; S="$P"; checker_sum="$(awk '$1 == "checker" { print $2 }' "$S_sealed/SEAL")"
+  /bin/cp -c -R "$S/src" "$P/src" && /bin/chmod -R u+w "$P/src" && /bin/cp -R "$S/plants/tests" "$P/src/" || return 1
+  /bin/mkdir -p "$P/home" "$P/tmp" "$P/logs"
+  /usr/bin/sed "s|$S/src/|$P/src/|" "$S/scan/map.tsv" >"$P/map.tsv"
+  local S_sealed="$S"; S="$P"; checker_sum="$(/usr/bin/awk '$1 == "checker" { print $2 }' "$S_sealed/SEAL")"
   lp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_PATH)" || return 1
   lsp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_SRC_PATH)" || return 1
   # the planted faults carry a `sorry` on purpose: built without --wfail
@@ -680,22 +680,22 @@ selftest() {
   # the compiler's export, `getImpureDeclIndices`, when `lean` writes the module); a panic in any
   # other plant fails the self-test
   local panics
-  panics="$(awk '/Built ProofsPlanted/ { m = $4 } /^PANIC/ { print m }' "$S/logs/planted.log" | sort | uniq -c)"
+  panics="$(/usr/bin/awk '/Built ProofsPlanted/ { m = $4 } /^PANIC/ { print m }' "$S/logs/planted.log" | /usr/bin/sort | /usr/bin/uniq -c)"
   if [ -n "$panics" ]; then
     echo "   the compiler's panics while the plants were written: $(echo $panics)"
-    if echo "$panics" | grep -qvE ' ProofsPlanted\.UnsafeRec(Forms)?$'; then
+    if echo "$panics" | /usr/bin/grep -qvE ' ProofsPlanted\.UnsafeRec(Forms)?$'; then
       echo "sealed-build: a plant other than ProofsPlanted.UnsafeRec and UnsafeRecForms made the compiler panic"
       S="$S_sealed"; return 1
     fi
   fi
-  mkdir -p "$S/bin" "$S/scan" && cp "$S_sealed/bin/ideil-proofs-check" "$S/bin/" && cp "$S_sealed/scan/runtime-symbols.txt" "$S/scan/"
+  /bin/mkdir -p "$S/bin" "$S/scan" && /bin/cp "$S_sealed/bin/ideil-proofs-check" "$S/bin/" && /bin/cp "$S_sealed/scan/runtime-symbols.txt" "$S/scan/"
   echo "-- selftest"
   check --selftest --lake-files "$P/map.tsv" >"$S/logs/selftest.log" 2>&1; rc=$?
-  if [ $rc = 0 ]; then shown "$S/logs/selftest.log" 8; else grep -v '^ok  ' "$S/logs/selftest.log" | tail -n 40 | sed 's/^/   | /'; fi
+  if [ $rc = 0 ]; then shown "$S/logs/selftest.log" 8; else /usr/bin/grep -v '^ok  ' "$S/logs/selftest.log" | /usr/bin/tail -n 40 | /usr/bin/sed 's/^/   | /'; fi
   # the second checker on the plants: Clean accepted, SkipKernel rejected (the copy's engine is
   # the sealed one: its digest checked)
   if [ $rc = 0 ]; then
-    [ "$(sha "$S/src/.lake/build/bin/ideil-engine")" = "$(awk '$1 == "file" && $3 == ".lake/build/bin/ideil-engine" { print $2 }' "$S_sealed/SEAL")" ] \
+    [ "$(sha "$S/src/.lake/build/bin/ideil-engine")" = "$(/usr/bin/awk '$1 == "file" && $3 == ".lake/build/bin/ideil-engine" { print $2 }' "$S_sealed/SEAL")" ] \
       || { echo "sealed-build: the copy's ideil-engine is not the sealed one"; rc=1; }
   fi
   if [ $rc = 0 ]; then
@@ -710,7 +710,7 @@ selftest() {
     [ $rc = 0 ] || echo "sealed-build: ProofsPlanted.SkipKernel was not rejected (exit $r)"
   fi
   S="$S_sealed"
-  [ $rc = 0 ] && rl_bounded_remove "$(dirname "$S")" "$P"
+  [ $rc = 0 ] && rl_bounded_remove "$(/usr/bin/dirname "$S")" "$P"
   return $rc
 }
 
@@ -722,24 +722,24 @@ recheck() { adopt "$1" || return 1; shift; recheck_here "$@"; }
 # recheck_here NAME MODULE...: `recheck` in the directory S already set.
 recheck_here() {
   local name="$1" W rc; shift
-  W="$(umask 077 && mktemp -d "$(dirname "$S")/recheck.XXXXXX")" || return 9
+  W="$(umask 077 && /usr/bin/mktemp -d "$(/usr/bin/dirname "$S")/recheck.XXXXXX")" || return 9
   rl_marker "$W" || return 9
-  lp="$(cd "$S/src/proofs" && env -i HOME="$W" PATH=/usr/bin:/bin "$lake" env printenv LEAN_PATH)" || return 9
+  lp="$(cd "$S/src/proofs" && /usr/bin/env -i HOME="$W" PATH=/usr/bin:/bin "$lake" env printenv LEAN_PATH)" || return 9
   checker_ok || { echo "sealed-build: the checker's copy is not the sealed one"; return 9; }
-  (cd "$S/src/proofs" && env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" \
+  (cd "$S/src/proofs" && /usr/bin/env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" \
     LEAN_PATH="$lp" "$S/bin/ideil-proofs-check" --names "$@") >"$W/names" 2>"$W/names.err" \
-    || { sed 's/^/   | /' "$W/names.err"; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; }
+    || { /usr/bin/sed 's/^/   | /' "$W/names.err"; rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"; return 9; }
   # shellcheck disable=SC2046
-  (cd "$S/src/proofs" && env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" LEAN_PATH="$lp" \
-    "$tc/bin/leanexport" "$@" -- $(cat "$W/names")) >"$W/export.ndjson" 2>"$W/export.err" \
-    || { shown "$W/export.err" 20; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; }
-  if grep -q PANIC "$W/export.err"; then head -n 5 "$W/export.err" | sed 's/^/   | /'; rl_bounded_remove "$(dirname "$S")" "$W"; return 9; fi
+  (cd "$S/src/proofs" && /usr/bin/env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" LEAN_PATH="$lp" \
+    "$tc/bin/leanexport" "$@" -- $(/bin/cat "$W/names")) >"$W/export.ndjson" 2>"$W/export.err" \
+    || { shown "$W/export.err" 20; rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"; return 9; }
+  if /usr/bin/grep -q PANIC "$W/export.err"; then /usr/bin/head -n 5 "$W/export.err" | /usr/bin/sed 's/^/   | /'; rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"; return 9; fi
   # the engine finds con-leche in the toolchain that its own lean-toolchain names, on PATH
-  env -i HOME="$W" TMPDIR="$W/" PATH="$tc/bin:/usr/bin:/bin" IDEIL_CONFIG=off \
+  /usr/bin/env -i HOME="$W" TMPDIR="$W/" PATH="$tc/bin:/usr/bin:/bin" IDEIL_CONFIG=off \
     "$S/src/.lake/build/bin/ideil-engine" --check-export "$W/export.ndjson" "$W/names" >"$W/verdict" 2>&1
   rc=$?
-  echo "$name: $(head -1 "$W/verdict")"
-  rl_bounded_remove "$(dirname "$S")" "$W"
+  echo "$name: $(/usr/bin/head -1 "$W/verdict")"
+  rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"
   return $rc
 }
 
@@ -752,7 +752,7 @@ recheck_here() {
 rules_selftest() {
   local T bad=0 out
   T="$(rl_private_dir "$(rl_user_tmp)" ideil-sealed-rules)" || return 1
-  mkdir -p "$T/tc/bin" "$T/tc/lib" && echo a >"$T/tc/bin/lean" && echo b >"$T/tc/lib/x.olean"
+  /bin/mkdir -p "$T/tc/bin" "$T/tc/lib" && echo a >"$T/tc/bin/lean" && echo b >"$T/tc/lib/x.olean"
   { echo "toolchain t:v1"; toolchain_files "$T/tc"; } >"$T/pins"
   toolchain_check "$T/tc" "$T/pins" t:v1 >/dev/null || { echo "rules selftest: the pinned toolchain failed"; bad=1; }
   echo c >>"$T/tc/lib/x.olean"
@@ -761,7 +761,7 @@ rules_selftest() {
   echo b >"$T/tc/lib/x.olean"; echo d >"$T/tc/lib/y.olean"
   out="$(toolchain_check "$T/tc" "$T/pins" t:v1)" && bad=1
   case "$out" in *"lib/y.olean: not in the pins"*) ;; *) echo "rules selftest: an extra toolchain file was not named"; bad=1 ;; esac
-  rm "$T/tc/lib/y.olean" "$T/tc/bin/lean"
+  /bin/rm "$T/tc/lib/y.olean" "$T/tc/bin/lean"
   out="$(toolchain_check "$T/tc" "$T/pins" t:v1)" && bad=1
   case "$out" in *"bin/lean: pinned, missing"*) ;; *) echo "rules selftest: a missing toolchain file was not named"; bad=1 ;; esac
   toolchain_check "$T/tc" "$T/pins" t:v2 >/dev/null 2>&1 && { echo "rules selftest: another toolchain's pins passed"; bad=1; }
@@ -769,43 +769,43 @@ rules_selftest() {
   [ "$(rsp_args "$T/ok.rsp")" = "$(printf 'input /a b/c.o\ninput /lib dir')" ] || { echo "rules selftest: a quoted path was misread"; bad=1; }
   for a in "rel/c.o" "-Wl,-rpath,/x" "-unknown" "-L" ; do
     printf '"%s"\n' "$a" >"$T/bad.rsp"
-    rsp_args "$T/bad.rsp" | grep -q '^fault ' || { echo "rules selftest: the argument $a was accepted"; bad=1; }
+    rsp_args "$T/bad.rsp" | /usr/bin/grep -q '^fault ' || { echo "rules selftest: the argument $a was accepted"; bad=1; }
   done
   printf '/x/c.o\n' >"$T/bad.rsp"
-  rsp_args "$T/bad.rsp" | grep -q '^fault ' || { echo "rules selftest: an unquoted line was accepted"; bad=1; }
-  mkdir -p "$T/realroot"; ln -s "$T/realroot" "$T/linkroot"
+  rsp_args "$T/bad.rsp" | /usr/bin/grep -q '^fault ' || { echo "rules selftest: an unquoted line was accepted"; bad=1; }
+  /bin/mkdir -p "$T/realroot"; /bin/ln -s "$T/realroot" "$T/linkroot"
   rl_root_ok "$T/linkroot" >/dev/null && { echo "rules selftest: a root that is a symbolic link passed"; bad=1; }
-  mkdir -p "$T/openroot" && chmod 777 "$T/openroot"
+  /bin/mkdir -p "$T/openroot" && /bin/chmod 777 "$T/openroot"
   rl_root_ok "$T/openroot" >/dev/null && { echo "rules selftest: a root writable by others passed"; bad=1; }
   rl_root_ok "$T/realroot" >/dev/null || { echo "rules selftest: a private root failed"; bad=1; }
   printf 'x\nsealed-build: directory /victim\n' >"$T/log"
-  shown "$T/log" 2 | grep -q '^sealed-build:' && { echo "rules selftest: a log line was shown unprefixed"; bad=1; }
-  : >"$T/res"; ln -s "$T/res" "$T/reslink"
+  shown "$T/log" 2 | /usr/bin/grep -q '^sealed-build:' && { echo "rules selftest: a log line was shown unprefixed"; bad=1; }
+  : >"$T/res"; /bin/ln -s "$T/res" "$T/reslink"
   # (a commit that does not exist: a build that took the file would stop right after making its folder)
   (result_file=""; S=""; build --root "$T/realroot" --result "$T/reslink" --commit "$T/none") >/dev/null 2>&1 \
     && { echo "rules selftest: a result file that is a symbolic link was taken"; bad=1; }
-  [ -z "$(ls "$T/realroot")" ] || { echo "rules selftest: a refused build made a directory"; bad=1; }
-  if grep -n "sed -n 's/^sealed-build: \(directory\|SEALED\|toolchain\)" "$here/proofs-check.sh" \
+  [ -z "$(/bin/ls "$T/realroot")" ] || { echo "rules selftest: a refused build made a directory"; bad=1; }
+  if /usr/bin/grep -n "sed -n 's/^sealed-build: \(directory\|SEALED\|toolchain\)" "$here/proofs-check.sh" \
       "$here/release-build.sh" "$here/bundle-app.sh" "$here/release-lib.sh" >/dev/null; then
     echo "rules selftest: a caller reads control data from the sealed build's output"; bad=1
   fi
   # the sweep: a folder whose maker runs (this process) stays, one whose maker is gone goes, a link
   # and a folder without the marker stay
-  mkdir -p "$T/realroot/seal.live01" "$T/realroot/seal.dead01" "$T/realroot/seal.nomark" "$T/victim"
+  /bin/mkdir -p "$T/realroot/seal.live01" "$T/realroot/seal.dead01" "$T/realroot/seal.nomark" "$T/victim"
   rl_marker "$T/realroot/seal.live01"
   printf 'ideil-sealed-build seal.dead01 999999 Thu Jan 1 00:00:00 1970\n' >"$T/realroot/seal.dead01/.sealed-build"
-  ln -s "$T/victim" "$T/realroot/seal.link01"
+  /bin/ln -s "$T/victim" "$T/realroot/seal.link01"
   rl_stale_sweep "$T/realroot" >/dev/null
   [ -d "$T/realroot/seal.live01" ] || { echo "rules selftest: the sweep removed a running build's folder"; bad=1; }
   [ ! -e "$T/realroot/seal.dead01" ] || { echo "rules selftest: the sweep kept a stopped build's folder"; bad=1; }
   [ -d "$T/realroot/seal.nomark" ] && [ -d "$T/victim" ] || { echo "rules selftest: the sweep removed a folder it may not"; bad=1; }
   # verify: a seal from modified files passes only with --allow-modified
-  mkdir -p "$T/fake/src"
+  /bin/mkdir -p "$T/fake/src"
   printf 'ideil-seal 1\ncommit c0\nexported worktree staged-modified\nresult PASS\n' >"$T/fake/SEAL"
   verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" >/dev/null && { echo "rules selftest: a staged-modified seal passed verify"; bad=1; }
   verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" --allow-modified >/dev/null || { echo "rules selftest: --allow-modified refused a modified seal"; bad=1; }
   verify "$T/fake" --commit c0 --digest 0 --allow-modified >/dev/null && { echo "rules selftest: a seal of another digest passed"; bad=1; }
-  chmod 700 "$T/openroot"; /bin/rm -rf "$T"
+  /bin/chmod 700 "$T/openroot"; /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
   echo "sealed-build rules selftest: FAIL"; return 1
 }

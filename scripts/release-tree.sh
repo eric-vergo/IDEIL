@@ -15,24 +15,24 @@
 # folder that is not empty.
 # Shell, not Lean: it runs git and the export on the checkout and must work without a build.
 set -u
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
 
 [ $# -eq 1 ] && [ "${1#-}" = "$1" ] || { echo "usage: release-tree.sh <folder>" >&2; exit 2; }
-ignored="$(git -C "$root" ls-tree -r --name-only HEAD \
-  | git -C "$root" check-ignore --no-index --stdin)"
+ignored="$(/usr/bin/git -C "$root" ls-tree -r --name-only HEAD \
+  | /usr/bin/git -C "$root" check-ignore --no-index --stdin)"
 if [ -n "$ignored" ]; then
   printf 'release-tree: HEAD tracks ignored paths:\n%s\n' "$ignored" >&2; exit 1
 fi
 dest="$1"
 if [ -e "$dest" ]; then
-  [ -d "$dest" ] && [ -z "$(ls -A "$dest")" ] || { echo "release-tree: $dest exists and is not an empty folder" >&2; exit 2; }
+  [ -d "$dest" ] && [ -z "$(/bin/ls -A "$dest")" ] || { echo "release-tree: $dest exists and is not an empty folder" >&2; exit 2; }
 else
-  mkdir -p "$dest" || exit 2
+  /bin/mkdir -p "$dest" || exit 2
 fi
 dest="$(cd "$dest" && pwd -P)"
 /usr/bin/python3 -I -S "$root/scripts/tree-export.py" export --repo "$root" --dest "$dest" --commit HEAD . \
-  | sed 's/^/release-tree: /' >&2
+  | /usr/bin/sed 's/^/release-tree: /' >&2
 [ "${PIPESTATUS[0]}" = 0 ] || { echo "release-tree: the export failed" >&2; exit 1; }
-files="$(find "$dest" -type f | wc -l | tr -d ' ')"
-size="$(du -sk "$dest" | awk '{printf "%.1f MB", $1 / 1024}')"
-echo "release-tree: $(git -C "$root" rev-parse --short HEAD) exported to $dest: $files files, $size"
+files="$(/usr/bin/find "$dest" -type f | /usr/bin/wc -l | /usr/bin/tr -d ' ')"
+size="$(/usr/bin/du -sk "$dest" | /usr/bin/awk '{printf "%.1f MB", $1 / 1024}')"
+echo "release-tree: $(/usr/bin/git -C "$root" rev-parse --short HEAD) exported to $dest: $files files, $size"

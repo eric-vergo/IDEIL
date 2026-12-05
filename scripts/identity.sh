@@ -63,7 +63,7 @@
 # Shell, not Lean: it runs while scripts/bundle-app.sh assembles the bundle, on files git lists and
 # on the bytes of built binaries; the byte patch and the hashing are a few lines of python3.
 set -eu
-here="$(cd "$(dirname "$0")" && /bin/pwd -P)"
+here="$(cd "$(/usr/bin/dirname "$0")" && /bin/pwd -P)"
 root="$(cd "$here/.." && /bin/pwd -P)"
 cd "$root"
 PY=(/usr/bin/python3 -I -S)

@@ -45,16 +45,16 @@ set -u
 # `exit`, so an edit of this file while it runs changes nothing.
 main() {
   local update=0 keep=0 a root sealroot res S digest rc f
-  root="$(cd "$(dirname "$0")/.." && pwd -P)"
+  root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
   for a in "$@"; do
     case "$a" in
       --update) update=1 ;;
       --keep) keep=1 ;;
       --dependency-pins)
         (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
-            .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && shasum -a 256 "$f"; done) | sort -k2
+            .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && /usr/bin/shasum -a 256 "$f"; done) | /usr/bin/sort -k2
         exit 0 ;;
-      -h|--help) sed -n '4,40p' "$0"; exit 0 ;;
+      -h|--help) /usr/bin/sed -n '4,40p' "$0"; exit 0 ;;
       *) echo "usage: $0 [--update] [--keep] | --dependency-pins" >&2; exit 2 ;;
     esac
   done
@@ -68,7 +68,7 @@ main() {
   source "$root/scripts/env.sh" || { echo "proofs: FAIL (the pinned toolchain is missing)"; exit 1; }
   # 1. the sealed build; its directory and digest come only from the result file
   res="$(rl_result_new)" || { echo "proofs: FAIL (no result file)"; exit 1; }
-  bash "$root/scripts/sealed-build.sh" build --root "$sealroot" --result "$res"; rc=$?
+  /bin/bash "$root/scripts/sealed-build.sh" build --root "$sealroot" --result "$res"; rc=$?
   S="$(rl_result_get "$res" directory)"; digest="$(rl_result_get "$res" digest)"
   local tc; tc="$(rl_result_get "$res" toolchain)"
   [ "$(rl_result_get "$res" result)" = PASS ] || rc=1
@@ -85,7 +85,7 @@ main() {
     echo "proofs: FAIL (the sealed build; its directory and logs: ${S:-none})"; exit 1
   fi
   if [ "$update" = 1 ]; then
-    for f in "${rl_generated[@]}"; do cp "$S/out/$(basename "$f")" "$root/$f"; done
+    for f in "${rl_generated[@]}"; do /bin/cp "$S/out/$(/usr/bin/basename "$f")" "$root/$f"; done
     echo "proofs: wrote ${rl_generated[*]}"
     exit 0
   fi

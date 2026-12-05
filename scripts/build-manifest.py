@@ -316,9 +316,9 @@ def file_entry_bytes(data):
 
 
 def toolchain_dir():
-    """The Lean toolchain folder the build uses (`lean --print-prefix`, as scripts/env.sh puts it on
-    PATH)."""
-    return run(["lean", "--print-prefix"]) or os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
+    """The Lean toolchain folder the build uses: IDEIL_SUITE_TOOLCHAIN_DIR, which scripts/env.sh
+    sets from the checkout's lean-toolchain and the release passes for the toolchain it checked."""
+    return os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
 
 
 def sdk_of(rsp):
@@ -377,7 +377,7 @@ def inputs(args):
         "version": re.search(r'def version : String := "([^"]+)"',
                              open(os.path.join(ROOT, "Ideil/Core/Version.lean"), encoding="utf-8").read()).group(1),
         "flavour": args.flavour,
-        "source": {"commit": args.commit, "tree": run(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT),
+        "source": {"commit": args.commit, "tree": run(["/usr/bin/git", "rev-parse", "HEAD^{tree}"], cwd=ROOT),
                    "dirty": args.dirty == "1", "manifest_sha256": args.source_hash,
                    "manual_source_links": args.links},
         "toolchain": {"name": toolchain, "lean": run([os.path.join(tc, "bin/lean"), "--version"]) if tc else "",
@@ -386,10 +386,10 @@ def inputs(args):
         "lake_packages": lake_packages(),
         "generator": generator_packages(),
         "vendored": vendored,
-        "compiler": {"cc": run(["cc", "--version"]),
+        "compiler": {"cc": run(["/usr/bin/cc", "--version"]),
                      "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
                      "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
-                     "ld": run(["ld", "-v"])},
+                     "ld": run(["/usr/bin/ld", "-v"])},
         "sdk": {"path": mapped(sdk), "version": sdk_version,
                 "settings_sha256": sha256_file(sdk_settings) if os.path.exists(sdk_settings) else ""},
         "manual": manual,
@@ -397,8 +397,8 @@ def inputs(args):
                      "signing": "ad-hoc" if sign == "-" else "named identity",
                      "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
                      "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else ""},
-        "host": {"macos": run(["sw_vers", "-productVersion"]), "macos_build": run(["sw_vers", "-buildVersion"]),
-                 "cpu": run(["sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["uname", "-m"])},
+        "host": {"macos": run(["/usr/bin/sw_vers", "-productVersion"]), "macos_build": run(["/usr/bin/sw_vers", "-buildVersion"]),
+                 "cpu": run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["/usr/bin/uname", "-m"])},
     }
     problems = value_problems(doc)
     if problems:

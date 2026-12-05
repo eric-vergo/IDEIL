@@ -57,8 +57,9 @@ position or a path join without a containment check.
   committed `mac/Info.plist` holds exactly that key set (so no launch setting such as
   `LSEnvironment` can come from the commit); `entitlements` writes the entitlements a program is
   signed with.
-* `tools` lists the commands that the given phase-C scripts run and fails on one named without an
-  absolute path or not on the trusted base's tool list (its `#tool <path>` lines).
+* `tools` lists the commands that the given phase-C scripts run (a bash script's command words; a
+  Python script's `subprocess.run([...])` and `run([...])` programs) and fails on one named without
+  an absolute path or not on the trusted base's tool list (its `#tool <path>` lines).
 
 Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
 Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
@@ -636,22 +637,29 @@ def shell_commands(text):
     """(line number, word, offset) for each command word of a bash script: the first word of each
     simple command after assignments and redirections, at the start of a line, after `|`, `;`,
     `&&`, `||`, `(`, `$(`, `{`, `!`, a backquote, a keyword that starts a command list, and after
-    `exec`, `command`, `env` and `xargs` with their options. Comments, quoted text (a `$(...)`
+    `exec`, `command`, `env` and `xargs` with their options (a line after one that ends with a
+    backslash continues its command). Comments, quoted text (a `$(...)`
     inside double quotes is code), heredoc bodies, arithmetic and `case` patterns are skipped; the
     names of functions are left to the caller. offset is the word's position in text."""
-    out, in_case, base = [], 0, 0
+    out, in_case, base, cont = [], 0, 0, False
     sep = re.compile(r"\|\||&&|;;|[|;&{}`()]|\bthen\b|\bdo\b|\belse\b|\bif\b|\belif\b|\bwhile\b|"
                      r"\buntil\b|!|\btime\b")
     for no, line in enumerate(strip_text(text).split("\n"), 1):
-        line = re.sub(r"[0-9]*(>>|>&|<&|&>|>|<)[0-9-]*", lambda m: " " * len(m.group()), line)
+        line = re.sub(r"[0-9]*(>>|>&|<&|&>|>|<)(?!\()\s*[^\s;|&()]*", lambda m: " " * len(m.group()), line)
+        line = re.sub(r"(\bcase\b.*?\bin\b)([^()]*\))", lambda m: m.group(1) + " " * len(m.group(2)), line)
         line = re.sub(r"=~.*?\]\]", lambda m: " " * (len(m.group()) - 2) + "]]", line.replace("{}", "__"))
-        line = line.replace("$(", "  ")
+        line = line.replace("$(", " ;").replace("<(", " ;").replace(">(", " ;")
+        line = re.sub(r"(\s-(exec|execdir|ok)\s)", lambda m: " ;" + " " * (len(m.group()) - 2), line)
         if in_case and re.match(r"^\s*\(?[^\s()]+\)", line):
             k = line.index(")") + 1
             line = " " * k + line[k:]
         cuts = [0] + [p for m in sep.finditer(line) for p in (m.start(), m.end())] + [len(line)]
+        first, cont = cont, line.rstrip().endswith("\\")
         for a, b in zip(cuts[0::2], cuts[1::2]):
             words = [(m.group(), m.start()) for m in re.finditer(r"\S+", line[a:b])]
+            if first:
+                first = False
+                continue
             if words[:1] and words[0][0] == "case":
                 in_case += 1
                 continue
@@ -662,11 +670,13 @@ def shell_commands(text):
                 words = words[1:]
             while words and words[0][0] in ("exec", "command", "builtin", "env", "xargs",
                                             "/usr/bin/env", "/usr/bin/xargs"):
-                if words[0][0].startswith("/"):
+                if words[0][0] not in ("exec", "command", "builtin"):
                     out.append((no, words[0][0], base + a + words[0][1]))
-                words = words[1:]
+                head, words = words[0][0], words[1:]
                 while words and (words[0][0].startswith("-") or "=" in words[0][0]):
-                    words = words[1:]
+                    takes = (head.endswith("xargs") and words[0][0] in ("-P", "-n", "-I", "-L", "-s", "-E", "-J", "-R")) \
+                        or (head.endswith("env") and words[0][0] in ("-u", "-P", "-S"))
+                    words = words[2:] if takes else words[1:]
             if words:
                 out.append((no, words[0][0], base + a + words[0][1]))
         base += len(line) + 1
@@ -674,7 +684,8 @@ def shell_commands(text):
 
 
 def strip_text(text):
-    """text with comments, quoted text, heredoc bodies and arithmetic blanked: each removed
+    """text with comments, quoted text, heredoc bodies, arithmetic and the elements of array
+    assignments (`name=(...)`) blanked: each removed
     character becomes a space and newlines stay, so lines and offsets are those of text; a
     `$(...)` inside double quotes stays code."""
     out, i, stack, depth = [], 0, [None], [0]
@@ -769,7 +780,15 @@ def strip_text(text):
         else:
             out.append(c)
         i += 1
-    return "".join(out)
+    code = "".join(out)
+    for m in reversed(list(re.finditer(r"[A-Za-z0-9_\]]\+?=\(", code))):
+        a, d = m.end(), 1
+        for j in range(a, len(code)):
+            d += {"(": 1, ")": -1}.get(code[j], 0)
+            if d == 0:
+                code = code[:a - 1] + "".join("\n" if ch == "\n" else " " for ch in code[a - 1:j + 1]) + code[j + 1:]
+                break
+    return code
 
 
 def tool_problems(base, scripts):
@@ -781,6 +800,15 @@ def tool_problems(base, scripts):
     for text in texts.values():
         funcs |= set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{", text, re.M))
     for script, text in texts.items():
+        if script.endswith(".py"):
+            for m in re.finditer(r'(?:subprocess\.(?:run|Popen|call|check_output)|\brun)\(\s*\[\s*"([^"]+)"', text):
+                no, w = text.count("\n", 0, m.start()) + 1, m.group(1)
+                seen.add(w)
+                if not w.startswith("/"):
+                    out.append(f"{os.path.basename(script)}:{no}: {w} is run without an absolute path")
+                elif w not in allowed:
+                    out.append(f"{os.path.basename(script)}:{no}: {w} is not on the trusted base's tool list")
+            continue
         for no, w, _ in shell_commands(text):
             w = w.strip("\"'")
             if not w or w in SHELL_WORDS or w in funcs or w.startswith(("$", "-", "\\", "<", ">")) \

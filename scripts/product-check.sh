@@ -46,24 +46,24 @@ set -u
 # the launch mode starts the app: no crash dumps from it, HOME a scratch directory (the static and
 # names modes start nothing and source nothing)
 if [ "${1:-}" = launch ]; then
-  source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"
-  source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"
+  source "$(/usr/bin/dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"
+  source "$(/usr/bin/dirname "${BASH_SOURCE[0]}")/home-isolate.sh"
 fi
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
 # hook_names: the test hooks' variable names, one per line: the string literals of
 # Ideil/Rt/TestBuild.lean and the getenv names of the C test objects' sources.
 hook_names() {
   {
-    grep -oE '"IDEIL_[A-Z0-9_]+"' Ideil/Rt/TestBuild.lean | tr -d '"'
-    for f in $(hook_sources); do grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "c/$f" 2>/dev/null | sed 's/getenv("//; s/")//'; done
-  } | LC_ALL=C sort -u
+    /usr/bin/grep -oE '"IDEIL_[A-Z0-9_]+"' Ideil/Rt/TestBuild.lean | /usr/bin/tr -d '"'
+    for f in $(hook_sources); do /usr/bin/grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "c/$f" 2>/dev/null | /usr/bin/sed 's/getenv("//; s/")//'; done
+  } | LC_ALL=C /usr/bin/sort -u
 }
 
 # documented_names [ROOT]: the IDEIL_ variables the manual's environment page documents, one per line.
 documented_names() {
-  grep -oE '\{env\}`IDEIL_[A-Z0-9_]+`' "${1:-.}/manual/Manual/Guide/Environment.lean" | grep -oE 'IDEIL_[A-Z0-9_]+' | LC_ALL=C sort -u
+  /usr/bin/grep -oE '\{env\}`IDEIL_[A-Z0-9_]+`' "${1:-.}/manual/Manual/Guide/Environment.lean" | /usr/bin/grep -oE 'IDEIL_[A-Z0-9_]+' | LC_ALL=C /usr/bin/sort -u
 }
 
 # source_names [ROOT]: `<name> <file>` for every "IDEIL_…" string literal of the product's Lean sources and every
@@ -71,60 +71,60 @@ documented_names() {
 source_names() {
   local r="${1:-.}" f
   ( cd "$r" || exit 0
-    for f in $(find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | sed 's|//|/|' | LC_ALL=C sort) ./*Main.lean; do
+    for f in $(/usr/bin/find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | /usr/bin/sed 's|//|/|' | LC_ALL=C /usr/bin/sort) ./*Main.lean; do
       [ -f "$f" ] || continue
       [ "$f" = Ideil/Rt/TestBuild.lean ] && continue
-      grep -oE '"IDEIL_[A-Z0-9_]+"' "$f" | tr -d '"' | LC_ALL=C sort -u | sed "s|\$| ${f#./}|"
+      /usr/bin/grep -oE '"IDEIL_[A-Z0-9_]+"' "$f" | /usr/bin/tr -d '"' | LC_ALL=C /usr/bin/sort -u | /usr/bin/sed "s|\$| ${f#./}|"
     done
     for f in c/*.c c/*.m c/*.h; do
       [ -f "$f" ] || continue
-      case " $(hook_sources | tr '\n' ' ') " in *" ${f#c/} "*) continue ;; esac
-      grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "$f" | sed 's/getenv("//; s/")//' | LC_ALL=C sort -u | sed "s|\$| $f|"
+      case " $(hook_sources | /usr/bin/tr '\n' ' ') " in *" ${f#c/} "*) continue ;; esac
+      /usr/bin/grep -oE 'getenv\("IDEIL_[A-Z0-9_]+"\)' "$f" | /usr/bin/sed 's/getenv("//; s/")//' | LC_ALL=C /usr/bin/sort -u | /usr/bin/sed "s|\$| $f|"
     done )
 }
 
 # names_check [ROOT]: the source rule (see the header); prints one line per problem, exit 0 when clean.
 names_check() {
   local r="${1:-.}" t out n
-  t="$(mktemp -d /tmp/product-check.XXXXXX)"
+  t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
   documented_names "$r" >"$t/doc"
   ( cd "$r" && hook_names ) >"$t/hooks"
   source_names "$r" >"$t/src"
   out="$(while read -r n f; do
-    grep -Fxq "$n" "$t/hooks" && echo "$f: reads the test hook $n outside Ideil.Rt.TestHooks (a hook is named in Ideil/Rt/TestBuild.lean only)"
-    grep -Fxq "$n" "$t/doc" || echo "$f: names the variable $n, which manual/Manual/Guide/Environment.lean does not document (document it as the product's, or make it a test hook)"
+    /usr/bin/grep -Fxq "$n" "$t/hooks" && echo "$f: reads the test hook $n outside Ideil.Rt.TestHooks (a hook is named in Ideil/Rt/TestBuild.lean only)"
+    /usr/bin/grep -Fxq "$n" "$t/doc" || echo "$f: names the variable $n, which manual/Manual/Guide/Environment.lean does not document (document it as the product's, or make it a test hook)"
   done <"$t/src")"
-  n="$(cut -d' ' -f1 "$t/src" | LC_ALL=C sort -u | wc -l | tr -d ' ')"
-  rm -rf "$t"
-  if [ -n "$out" ]; then printf '%s\n' "$out" | sed 's/^/  /'; echo "product-check: names FAIL"; return 1; fi
+  n="$(/usr/bin/cut -d' ' -f1 "$t/src" | LC_ALL=C /usr/bin/sort -u | /usr/bin/wc -l | /usr/bin/tr -d ' ')"
+  /bin/rm -rf "$t"
+  if [ -n "$out" ]; then printf '%s\n' "$out" | /usr/bin/sed 's/^/  /'; echo "product-check: names FAIL"; return 1; fi
   [ "$n" -ge 10 ] || { echo "product-check: names FAIL (only $n names found in the sources)"; return 1; }
   echo "product-check: names PASS ($n variables named in the product's sources, each documented, none a test hook's)"
 }
 
 # names_selftest: a scratch tree with the environment page, the hook table, the lakefile and two planted reads.
 names_selftest() {
-  local t ok=1; t="$(mktemp -d /tmp/product-check.XXXXXX)"
-  mkdir -p "$t/manual/Manual/Guide" "$t/Ideil/Rt" "$t/c"
-  cp manual/Manual/Guide/Environment.lean "$t/manual/Manual/Guide/"; cp Ideil/Rt/TestBuild.lean "$t/Ideil/Rt/"; cp lakefile.lean "$t/"
-  for i in 1 2 3 4 5 6 7 8 9 10; do echo "def v$i := IO.getEnv \"$(documented_names | grep -Fxv -f <(hook_names) | sed -n "${i}p")\""; done >"$t/Ideil/Ok.lean"
+  local t ok=1; t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
+  /bin/mkdir -p "$t/manual/Manual/Guide" "$t/Ideil/Rt" "$t/c"
+  /bin/cp manual/Manual/Guide/Environment.lean "$t/manual/Manual/Guide/"; /bin/cp Ideil/Rt/TestBuild.lean "$t/Ideil/Rt/"; /bin/cp lakefile.lean "$t/"
+  for i in 1 2 3 4 5 6 7 8 9 10; do echo "def v$i := IO.getEnv \"$(documented_names | /usr/bin/grep -Fxv -f <(hook_names) | /usr/bin/sed -n "${i}p")\""; done >"$t/Ideil/Ok.lean"
   names_check "$t" >/dev/null || { echo "  selftest: a tree of documented names failed"; names_check "$t"; ok=0; }
   echo 'def p := IO.getEnv "IDEIL_PLANTED_NAME"' >"$t/Ideil/Planted.lean"
-  names_check "$t" >"$t/out" 2>&1; grep -q 'Ideil/Planted.lean: names the variable IDEIL_PLANTED_NAME' "$t/out" || { echo "  selftest: a planted undocumented read passed"; ok=0; }
+  names_check "$t" >"$t/out" 2>&1; /usr/bin/grep -q 'Ideil/Planted.lean: names the variable IDEIL_PLANTED_NAME' "$t/out" || { echo "  selftest: a planted undocumented read passed"; ok=0; }
   echo 'def p := IO.getEnv "IDEIL_FAULT"' >"$t/Ideil/Planted.lean"
-  names_check "$t" >"$t/out" 2>&1; grep -q 'Ideil/Planted.lean: reads the test hook IDEIL_FAULT' "$t/out" || { echo "  selftest: a planted raw read of a hook passed"; ok=0; }
-  rm -f "$t/Ideil/Planted.lean"
+  names_check "$t" >"$t/out" 2>&1; /usr/bin/grep -q 'Ideil/Planted.lean: reads the test hook IDEIL_FAULT' "$t/out" || { echo "  selftest: a planted raw read of a hook passed"; ok=0; }
+  /bin/rm -f "$t/Ideil/Planted.lean"
   printf 'const char *x(void) { return getenv("IDEIL_PLANTED_C"); }\n' >"$t/c/planted.c"
-  names_check "$t" >"$t/out" 2>&1; grep -q 'c/planted.c: names the variable IDEIL_PLANTED_C' "$t/out" || { echo "  selftest: a planted C read passed"; ok=0; }
-  rm -rf "$t"
+  names_check "$t" >"$t/out" 2>&1; /usr/bin/grep -q 'c/planted.c: names the variable IDEIL_PLANTED_C' "$t/out" || { echo "  selftest: a planted C read passed"; ok=0; }
+  /bin/rm -rf "$t"
   if [ "$ok" = 1 ]; then echo "product-check: names selftest PASS"; else echo "product-check: names selftest FAIL"; return 1; fi
 }
 
 # hook_sources: the source files of lakefile.lean's ideil_gui_hooks_a archive, one per line.
 hook_sources() {
   local objs o
-  objs="$(sed -n '/^target ideil_gui_hooks_a/,/buildStaticLib/p' lakefile.lean | grep -oE 'ideil_gui_[a-z0-9_]+_o' | sort -u)"
+  objs="$(/usr/bin/sed -n '/^target ideil_gui_hooks_a/,/buildStaticLib/p' lakefile.lean | /usr/bin/grep -oE 'ideil_gui_[a-z0-9_]+_o' | /usr/bin/sort -u)"
   for o in $objs; do
-    grep -E "^ *\| $o \"" lakefile.lean | sed 's/.*"\(.*\)".*/\1/'
+    /usr/bin/grep -E "^ *\| $o \"" lakefile.lean | /usr/bin/sed 's/.*"\(.*\)".*/\1/'
   done
 }
 
@@ -133,10 +133,10 @@ hook_sources() {
 # of ideil_gui_nohooks.o (the product's stand-ins).
 hook_symbols() {
   local objs
-  objs="$(hook_sources | sed 's/\.[cm]$/.o/' | tr '\n' ' ')"
-  comm -23 <(awk -F'\t' -v objs=" $objs " '$2 == "D" && $3 ~ /^_ideil_/ && index(objs, " " $1 " ") { print $3 }' \
-      scripts/c-symbols.txt | LC_ALL=C sort -u) \
-    <(awk -F'\t' '$1 == "ideil_gui_nohooks.o" && $2 == "D" { print $3 }' scripts/c-symbols.txt | LC_ALL=C sort -u)
+  objs="$(hook_sources | /usr/bin/sed 's/\.[cm]$/.o/' | /usr/bin/tr '\n' ' ')"
+  /usr/bin/comm -23 <(/usr/bin/awk -F'\t' -v objs=" $objs " '$2 == "D" && $3 ~ /^_ideil_/ && index(objs, " " $1 " ") { print $3 }' \
+      scripts/c-symbols.txt | LC_ALL=C /usr/bin/sort -u) \
+    <(/usr/bin/awk -F'\t' '$1 == "ideil_gui_nohooks.o" && $2 == "D" { print $3 }' scripts/c-symbols.txt | LC_ALL=C /usr/bin/sort -u)
 }
 
 # check_binary BIN: print one line per problem found in BIN (nothing when it is clean). The work is
@@ -146,15 +146,15 @@ hook_symbols() {
 check_binary() {
   local b="$1" t
   [ -f "$b" ] || { echo "$b: missing"; return; }
-  t="$(mktemp -d /tmp/product-check.XXXXXX)"
+  t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
   hook_names >"$t/hooks"; hook_symbols >"$t/hooksyms"; documented_names >"$t/doc"
-  LC_ALL=C grep -aoE 'IDEIL_[A-Z0-9_]+' "$b" | LC_ALL=C sort -u >"$t/names"
-  nm "$b" 2>/dev/null | LC_ALL=C grep -E ' _ideil_|Ideil_Rt_TestBuild' | awk '{ print $NF }' | LC_ALL=C sort -u >"$t/syms"
-  grep -Fxf "$t/hooks" "$t/names" | sed "s|^|$b: names the test hook |"
-  grep -Fxvf "$t/doc" "$t/names" | sed "s|^|$b: names the undocumented variable |"
-  grep -c 'Ideil_Rt_TestBuild' "$t/syms" | grep -qv '^0$' && echo "$b: links the Lean module Ideil.Rt.TestBuild"
-  [ -s "$t/hooksyms" ] && grep -Fxf "$t/hooksyms" "$t/syms" | sed "s|^|$b: links the C test object symbol |"
-  rm -rf "$t"
+  LC_ALL=C /usr/bin/grep -aoE 'IDEIL_[A-Z0-9_]+' "$b" | LC_ALL=C /usr/bin/sort -u >"$t/names"
+  /usr/bin/nm "$b" 2>/dev/null | LC_ALL=C /usr/bin/grep -E ' _ideil_|Ideil_Rt_TestBuild' | /usr/bin/awk '{ print $NF }' | LC_ALL=C /usr/bin/sort -u >"$t/syms"
+  /usr/bin/grep -Fxf "$t/hooks" "$t/names" | /usr/bin/sed "s|^|$b: names the test hook |"
+  /usr/bin/grep -Fxvf "$t/doc" "$t/names" | /usr/bin/sed "s|^|$b: names the undocumented variable |"
+  /usr/bin/grep -c 'Ideil_Rt_TestBuild' "$t/syms" | /usr/bin/grep -qv '^0$' && echo "$b: links the Lean module Ideil.Rt.TestBuild"
+  [ -s "$t/hooksyms" ] && /usr/bin/grep -Fxf "$t/hooksyms" "$t/syms" | /usr/bin/sed "s|^|$b: links the C test object symbol |"
+  /bin/rm -rf "$t"
 }
 
 # binaries_of PATH: the binaries a static check covers for PATH (an app's executables and the
@@ -173,40 +173,40 @@ binaries_of() {
 # static_check PATH...: the static check over every binary of the paths; exit 0 when clean.
 static_check() {
   local p b out="" nn
-  nn="$(hook_names | wc -l | tr -d ' ')"
+  nn="$(hook_names | /usr/bin/wc -l | /usr/bin/tr -d ' ')"
   [ "$nn" -ge 10 ] || { echo "product-check: FAIL (only $nn hook names found in the sources)"; return 1; }
   for p in "$@"; do
     while read -r b; do out="$out$(check_binary "$b")"$'\n'; done < <(binaries_of "$p")
   done
-  out="$(printf '%s' "$out" | sed '/^$/d')"
-  if [ -n "$out" ]; then printf '%s\n' "$out" | sed 's/^/  /'; echo "product-check: static FAIL"; return 1; fi
-  echo "product-check: static PASS ($# path(s); $nn hook names, $(hook_symbols | wc -l | tr -d ' ') test-object symbols, the module Ideil.Rt.TestBuild: none present)"
+  out="$(printf '%s' "$out" | /usr/bin/sed '/^$/d')"
+  if [ -n "$out" ]; then printf '%s\n' "$out" | /usr/bin/sed 's/^/  /'; echo "product-check: static FAIL"; return 1; fi
+  echo "product-check: static PASS ($# path(s); $nn hook names, $(hook_symbols | /usr/bin/wc -l | /usr/bin/tr -d ' ') test-object symbols, the module Ideil.Rt.TestBuild: none present)"
 }
 
 # static_selftest: the check must find the hooks in the test build and in a planted file, and pass the
 # product build and an empty file.
 static_selftest() {
-  local t ok=1; t="$(mktemp -d /tmp/product-check.XXXXXX)"
+  local t ok=1; t="$(/usr/bin/mktemp -d /tmp/product-check.XXXXXX)"
   printf 'x IDEIL_GUI_SCRIPT y' >"$t/planted"; : >"$t/empty"
   static_check "$t/planted" >/dev/null && { echo "  selftest: a planted name passed"; ok=0; }
   printf 'x IDEIL_PLANTED_NAME y' >"$t/planted2"
-  static_check "$t/planted2" >"$t/planted2.out" 2>&1; grep -q 'names the undocumented variable IDEIL_PLANTED_NAME' "$t/planted2.out" || { echo "  selftest: a planted undocumented name passed"; ok=0; }
+  static_check "$t/planted2" >"$t/planted2.out" 2>&1; /usr/bin/grep -q 'names the undocumented variable IDEIL_PLANTED_NAME' "$t/planted2.out" || { echo "  selftest: a planted undocumented name passed"; ok=0; }
   if [ -x .lake/build/bin/ideil-engine-hooks ]; then
     static_check .lake/build/bin/ideil-engine-hooks >/dev/null && { echo "  selftest: the engine's test build passed"; ok=0; }
   fi
   if [ -x .lake/build/bin/ideil-engine ]; then
-    static_check .lake/build/bin/ideil-engine >"$t/e.out" || { echo "  selftest: the shipped engine failed:"; cat "$t/e.out"; ok=0; }
+    static_check .lake/build/bin/ideil-engine >"$t/e.out" || { echo "  selftest: the shipped engine failed:"; /bin/cat "$t/e.out"; ok=0; }
   fi
   static_check "$t/empty" >/dev/null || { echo "  selftest: an empty file failed"; ok=0; }
   # a test object's symbol, defined in a planted object, is found from the record alone
   printf 'int ideil_gui_inject_blur(void) { return 0; }\n' >"$t/planted.c"
   if /usr/bin/cc -c -o "$t/planted.o" "$t/planted.c" 2>/dev/null; then
     static_check "$t/planted.o" >"$t/o.out" 2>&1
-    grep -q 'links the C test object symbol _ideil_gui_inject_blur' "$t/o.out" || { echo "  selftest: a planted test-object symbol passed"; ok=0; }
+    /usr/bin/grep -q 'links the C test object symbol _ideil_gui_inject_blur' "$t/o.out" || { echo "  selftest: a planted test-object symbol passed"; ok=0; }
   fi
   # the symbols come from scripts/c-symbols.txt, not from a build folder: a tree with no .lake gives
   # the same list
-  mkdir -p "$t/tree/scripts"; cp lakefile.lean "$t/tree/"; cp scripts/c-symbols.txt "$t/tree/scripts/"
+  /bin/mkdir -p "$t/tree/scripts"; /bin/cp lakefile.lean "$t/tree/"; /bin/cp scripts/c-symbols.txt "$t/tree/scripts/"
   [ -n "$(hook_symbols)" ] && [ "$(hook_symbols)" = "$(cd "$t/tree" && hook_symbols)" ] \
     || { echo "  selftest: the test-object symbols depend on the checkout's build folder"; ok=0; }
   if [ -x .lake/build/bin/ideil-gui ]; then
@@ -214,9 +214,9 @@ static_selftest() {
   fi
   if [ -x .lake/build/bin/ideil-gui-product ]; then
     static_check .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product >"$t/p.out" \
-      || { echo "  selftest: the product build failed:"; cat "$t/p.out"; ok=0; }
+      || { echo "  selftest: the product build failed:"; /bin/cat "$t/p.out"; ok=0; }
   fi
-  rm -rf "$t"
+  /bin/rm -rf "$t"
   if [ "$ok" = 1 ]; then echo "product-check: selftest PASS"; else echo "product-check: selftest FAIL"; return 1; fi
 }
 
@@ -225,34 +225,34 @@ static_selftest() {
 launch_probe() {
   local app="$1" control="$2" exe="$1/Contents/MacOS/IDEiL" work pid alive=1 ok=1 kids rc
   [ -x "$exe" ] || { echo "product-check: no $exe"; return 2; }
-  work="$(mktemp -d /tmp/product-check-launch.XXXXXX)"
-  cp tests/fixtures/ok.lean "$work/ok.lean"
+  work="$(/usr/bin/mktemp -d /tmp/product-check-launch.XXXXXX)"
+  /bin/cp tests/fixtures/ok.lean "$work/ok.lean"
   printf 'wait 1000\nshot %s/script.png\nquit\n' "$work" >"$work/steps.txt"
   : >"$work/inject.txt"
-  printf '#!/bin/sh\necho "$@" >>%s/opened\n' "$work" >"$work/open.sh"; chmod +x "$work/open.sh"
-  env -u IDEIL_TRUST IDEIL_TRUST=off IDEIL_RECOVERY=off IDEIL_SESSION=off IDEIL_RECENT=off \
+  printf '#!/bin/sh\necho "$@" >>%s/opened\n' "$work" >"$work/open.sh"; /bin/chmod +x "$work/open.sh"
+  /usr/bin/env -u IDEIL_TRUST IDEIL_TRUST=off IDEIL_RECOVERY=off IDEIL_SESSION=off IDEIL_RECENT=off \
     IDEIL_GUI_SCRIPT="$work/steps.txt" IDEIL_GUI_SHOT="$work/shot.png" IDEIL_GUI_SHOT_MS=500 \
     IDEIL_GUI_QUIT_MS=3000 IDEIL_GUI_BACKGROUND=1 IDEIL_GUI_INJECT="$work/inject.txt" \
     IDEIL_OPEN_URL="$work/open.sh" IDEIL_SHELL=/bin/sh \
     "$exe" "$work/ok.lean" >"$work/stdout.log" 2>"$work/stderr.log" &
   pid=$!
-  for _ in $(seq 1 16); do sleep 0.5; kill -0 "$pid" 2>/dev/null || { alive=0; break; }; done
-  kids="$(pgrep -P "$pid" 2>/dev/null | while read -r k; do ps -o comm= -p "$k"; done | xargs -n1 basename 2>/dev/null | sort -u | tr '\n' ' ')"
+  for _ in $(/usr/bin/seq 1 16); do /bin/sleep 0.5; kill -0 "$pid" 2>/dev/null || { alive=0; break; }; done
+  kids="$(/usr/bin/pgrep -P "$pid" 2>/dev/null | while read -r k; do /bin/ps -o comm= -p "$k"; done | /usr/bin/xargs -n1 /usr/bin/basename 2>/dev/null | /usr/bin/sort -u | /usr/bin/tr '\n' ' ')"
   if [ "$control" = 1 ]; then
     [ "$alive" = 0 ] || { echo "  control: still running after 8 s (the step script's quit and the timed close not honoured)"; ok=0; }
     [ -s "$work/shot.png" ] && [ -s "$work/script.png" ] || { echo "  control: the shots were not written"; ok=0; }
-    grep -q 'background instance' "$work/stderr.log" || { echo "  control: no background instance"; ok=0; }
+    /usr/bin/grep -q 'background instance' "$work/stderr.log" || { echo "  control: no background instance"; ok=0; }
   else
     [ "$alive" = 1 ] || { echo "  closed by itself within 8 s (a hook honoured?)"; ok=0; }
     [ -e "$work/shot.png" ] && { echo "  IDEIL_GUI_SHOT honoured: $work/shot.png"; ok=0; }
     [ -e "$work/script.png" ] && { echo "  IDEIL_GUI_SCRIPT honoured: $work/script.png"; ok=0; }
-    grep -q 'background instance\|watched instance' "$work/stderr.log" && { echo "  IDEIL_GUI_BACKGROUND honoured"; ok=0; }
+    /usr/bin/grep -q 'background instance\|watched instance' "$work/stderr.log" && { echo "  IDEIL_GUI_BACKGROUND honoured"; ok=0; }
     case " $kids " in *" ideil-engine "*|*" lake "*) echo "  IDEIL_TRUST=off honoured: the engine started on an untrusted file ($kids)"; ok=0 ;; esac
     [ -e "$work/opened" ] && { echo "  IDEIL_OPEN_URL honoured"; ok=0; }
   fi
   if kill -0 "$pid" 2>/dev/null; then
     kill -TERM "$pid" 2>/dev/null
-    for _ in $(seq 1 30); do sleep 0.5; kill -0 "$pid" 2>/dev/null || break; done
+    for _ in $(/usr/bin/seq 1 30); do /bin/sleep 0.5; kill -0 "$pid" 2>/dev/null || break; done
     if kill -0 "$pid" 2>/dev/null; then
       kill -KILL "$pid" 2>/dev/null; echo "  did not quit within 15 s of SIGTERM (killed)"; ok=0
     fi
@@ -270,7 +270,7 @@ case "${1:-}" in
     if [ "$1" = --source ]; then
       [ $# -ge 3 ] || { echo "usage: product-check.sh static --source ROOT <IDEiL.app | binary>..." >&2; exit 2; }
       src="$2"; shift 2; abs=()
-      for p in "$@"; do abs+=("$(cd "$(dirname "$p")" && pwd -P)/$(basename "$p")"); done
+      for p in "$@"; do abs+=("$(cd "$(/usr/bin/dirname "$p")" && pwd -P)/$(/usr/bin/basename "$p")"); done
       cd "$src" || exit 2
       set -- "${abs[@]}"
     fi
@@ -283,7 +283,7 @@ case "${1:-}" in
     shift; control=0
     [ "${1:-}" = --control ] && { control=1; shift; }
     [ $# -eq 1 ] || { echo "usage: product-check.sh launch [--control] <IDEiL.app>" >&2; exit 2; }
-    [ "$(uname -s)" = Darwin ] || { echo "product-check: launch: SKIP (not macOS)"; exit 0; }
+    [ "$(/usr/bin/uname -s)" = Darwin ] || { echo "product-check: launch: SKIP (not macOS)"; exit 0; }
     app="$(cd "$1" 2>/dev/null && pwd)" || { echo "product-check: no app $1" >&2; exit 2; }
     case "$app" in /Applications/*) echo "product-check: never the installed app" >&2; exit 2 ;; esac
     if [ "$control" = 1 ]; then
@@ -291,7 +291,7 @@ case "${1:-}" in
       echo "product-check: launch control FAIL"; exit 1
     fi
     if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then  # the product activates: under the GUI lock
-      exec bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
+      exec /bin/bash scripts/gui-lock.sh run --why "product-check launch ($root)" bash "$0" launch "$app"
     fi
     if launch_probe "$app" 0; then echo "product-check: launch PASS (every hook ignored; quit by pid)"; exit 0; fi
     echo "product-check: launch FAIL"; exit 1 ;;

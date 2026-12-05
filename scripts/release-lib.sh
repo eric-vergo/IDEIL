@@ -128,10 +128,17 @@ rl_proofs_stage() {
   echo "proofs: the generated files equal the verdict's (${rl_generated[*]})"
   /bin/bash "$sc/sealed-build.sh" selftest "$s" || { echo "proofs: FAIL (selftest)"; return 1; }
   echo "-- recheck"
-  # shellcheck disable=SC2046
-  /bin/bash "$sc/sealed-build.sh" recheck "$s" recheck \
-    $(cd "$s/src/proofs" && /usr/bin/find IdeilProofs -name '*.lean' | /usr/bin/sed 's/\.lean$//; s|/|.|g' | /usr/bin/sort) \
-    || { echo "proofs: FAIL (recheck)"; return 1; }
+  local mods=(); rl_proof_modules "$s/src/proofs" mods
+  /bin/bash "$sc/sealed-build.sh" recheck "$s" recheck "${mods[@]}" || { echo "proofs: FAIL (recheck)"; return 1; }
+}
+
+# rl_proof_modules DIR ARRAY: fills the array named ARRAY with the module of each .lean file under
+# DIR/IdeilProofs, sorted (names read NUL-separated, one array element each: no file name is split
+# or expanded by the shell).
+rl_proof_modules() {
+  local f; eval "$2=()"
+  while IFS= read -r -d '' f; do f="${f%.lean}"; eval "$2+=(\"\${f//\//.}\")"; done \
+    < <(cd "$1" && /usr/bin/find IdeilProofs -name '*.lean' -print0 | LC_ALL=C /usr/bin/sort -z)
 }
 
 # rl_sandboxed PROFILE OUT BUILDS SEALROOT TC PHASEC TRUSTED -- CMD...: runs CMD under

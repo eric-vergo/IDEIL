@@ -12,9 +12,10 @@
 # system, with the condition that no other process of that account writes the sealed directory,
 # the toolchain or the release's output while a release runs; the Lean toolchain as pinned by
 # digest in scripts/toolchain-pins.txt (the first pin trusts the installation it was taken from),
-# con-leche, and the system tools named by absolute path: /usr/bin/cc and the SDK (xcrun's),
-# /usr/bin/git, /usr/bin/shasum, /usr/bin/python3, /usr/bin/sandbox-exec, /usr/bin/codesign,
-# /usr/bin/hdiutil, /usr/bin/iconutil, /usr/bin/tiffutil, /usr/bin/otool, /usr/bin/nm.
+# con-leche, the SDK (xcrun's), and the system tools that phases B and C run, each named by its
+# absolute path: the `#tool` lines below. `bash scripts/release-build.sh --selftest` fails when a
+# script of phases B and C (scripts/release-data.py `tools`) runs a program without an absolute path
+# or one that is not listed here.
 # Not in it (untrusted, confined): the release's phase A, which builds or runs code the check
 # does not scan (IdeilArt/, manual/, generator/, scripts/release-check.sh, scripts/release_check.py,
 # scripts/docs-build.sh, scripts/books-build.sh, scripts/generator-build.sh and what they run). It
@@ -34,6 +35,9 @@ scripts/release-build.sh
 scripts/bundle-app.sh
 scripts/identity.sh
 scripts/build-manifest.py
+scripts/release-data.py
+scripts/proved-pages.py
+mac/Info.plist
 scripts/product-check.sh
 scripts/release-tree.sh
 scripts/dmg-build.sh
@@ -51,3 +55,70 @@ lake-manifest.json
 lean-toolchain
 tests/fixtures/proofs/
 c/
+# The system tools of phases B and C (each by its absolute path; the files above are the repository's).
+#tool /bin/bash
+#tool /bin/cat
+#tool /bin/chmod
+#tool /bin/cp
+#tool /bin/date
+#tool /bin/ln
+#tool /bin/ls
+#tool /bin/mkdir
+#tool /bin/ps
+#tool /bin/pwd
+#tool /bin/rm
+#tool /bin/rmdir
+#tool /bin/sleep
+#tool /bin/sync
+#tool /usr/bin/awk
+#tool /usr/bin/basename
+#tool /usr/bin/cc
+#tool /usr/bin/chflags
+#tool /usr/bin/cmp
+#tool /usr/bin/codesign
+#tool /usr/bin/comm
+#tool /usr/bin/cpio
+#tool /usr/bin/cut
+#tool /usr/bin/diff
+#tool /usr/bin/dirname
+#tool /usr/bin/ditto
+#tool /usr/bin/dscl
+#tool /usr/bin/du
+#tool /usr/bin/env
+#tool /usr/bin/find
+#tool /usr/bin/getconf
+#tool /usr/bin/git
+#tool /usr/bin/grep
+#tool /usr/bin/hdiutil
+#tool /usr/bin/head
+#tool /usr/bin/iconutil
+#tool /usr/bin/id
+#tool /usr/bin/ld
+#tool /usr/bin/mktemp
+#tool /usr/bin/nm
+#tool /usr/bin/openssl
+#tool /usr/bin/otool
+#tool /usr/bin/paste
+#tool /usr/bin/pgrep
+#tool /usr/bin/python3
+#tool /usr/bin/readlink
+#tool /usr/bin/sandbox-exec
+#tool /usr/bin/sed
+#tool /usr/bin/seq
+#tool /usr/bin/shasum
+#tool /usr/bin/sort
+#tool /usr/bin/stat
+#tool /usr/bin/sw_vers
+#tool /usr/bin/tail
+#tool /usr/bin/tiffutil
+#tool /usr/bin/touch
+#tool /usr/bin/tr
+#tool /usr/bin/uname
+#tool /usr/bin/uniq
+#tool /usr/bin/wc
+#tool /usr/bin/xargs
+#tool /usr/bin/xattr
+#tool /usr/bin/xcrun
+#tool /usr/sbin/diskutil
+#tool /usr/sbin/lsof
+#tool /usr/sbin/sysctl
