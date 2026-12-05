@@ -232,15 +232,16 @@ final_check() {
 
 # selftest: see the header.
 selftest() {
-  local T bad=0 f out
+  local T bad=0 f out off
   T="$(rl_private_dir "$(rl_user_tmp)" ideil-release-selftest)" || return 1
   # the normalised digest: a re-signature alone keeps it, a changed byte of code does not
-  cp /bin/echo "$T/prog" 2>/dev/null && /usr/bin/lipo "$T/prog" -thin arm64 -output "$T/prog" 2>/dev/null
-  /usr/bin/codesign --force --sign - "$T/prog" 2>/dev/null
+  printf 'int main(void) { return 0; }\n' >"$T/prog.c"
+  /usr/bin/cc -o "$T/prog" "$T/prog.c" || { echo "selftest: no C compiler"; return 1; }
   f="$(normal "$T/prog")"
   /usr/bin/codesign --force --sign - --identifier other.name "$T/prog" 2>/dev/null
-  [ "$(normal "$T/prog")" = "$f" ] || { echo "selftest: a re-signature changed the normalised digest"; bad=1; }
-  "${PY[@]}" -c 'import sys; p = sys.argv[1]; d = bytearray(open(p, "rb").read()); d[0x4000] ^= 1; open(p, "wb").write(d)' "$T/prog"
+  [ "$(/usr/bin/codesign -dv "$T/prog" 2>&1 | grep -c 'Identifier=other.name')" = 1 ] && [ "$(normal "$T/prog")" = "$f" ] || { echo "selftest: a re-signature changed the normalised digest"; bad=1; }
+  off="$(/usr/bin/otool -l "$T/prog" | awk '/sectname __text/ { f = 1 } f && $1 == "offset" { print $2; exit }')"
+  "${PY[@]}" -c 'import sys; p = sys.argv[1]; d = bytearray(open(p, "rb").read()); d[int(sys.argv[2])] ^= 1; open(p, "wb").write(d)' "$T/prog" "$off"
   [ "$(normal "$T/prog")" != "$f" ] || { echo "selftest: a changed byte of code kept the normalised digest"; bad=1; }
   # the Mach-O inventory: a program the bundle may not hold is named
   mkdir -p "$T/app/Contents/Resources" && cp /bin/echo "$T/app/Contents/Resources/ideil-gui-product"
@@ -251,7 +252,7 @@ selftest() {
   # the sandbox: a write outside the output folder and one into the sealed root are denied
   mkdir -p "$T/a/out" "$T/sealroot" "$T/c" "$T/victim"
   rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
-    "echo x >'$T/a/out/ok'; echo x >'$T/victim/x' 2>/dev/null; echo x >'$T/sealroot/x' 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
+    "echo x >'$T/a/out/ok'; (echo x >'$T/victim/x') 2>/dev/null; (echo x >'$T/sealroot/x') 2>/dev/null; /usr/bin/curl -s -m 3 -o /dev/null http://127.0.0.1:9 ; true"
   [ -f "$T/a/out/ok" ] || { echo "selftest: the sandbox denied its own output folder"; bad=1; }
   [ ! -e "$T/victim/x" ] && [ ! -e "$T/sealroot/x" ] || { echo "selftest: the sandbox allowed a write outside its folders"; bad=1; }
   # the exit check: a process left with the token, and one with its folder in the tree, are found
