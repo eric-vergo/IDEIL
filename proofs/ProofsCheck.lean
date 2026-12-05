@@ -1001,6 +1001,13 @@ def allowedReplacements : Array Replacement :=
       declDigest := Pins.digestOf "autoBlueprintHandler.unsafe_impl_5",
       implDigest := Pins.digestOf "autoBlueprintHandler.unsafe_4" }]
 
+/-- A replacement that only the self-test's plants name (`ProofsPlanted.UnsafePins`), with no
+digest pinned: it reaches the check of a replacement's digests and allows nothing. -/
+def plantedReplacements : Array Replacement :=
+  #[{ decl := "ProofsPlanted.UnsafePins.pinnedSame",
+      impl := "ProofsPlanted.UnsafePins.pinnedSameImpl",
+      why := "a plant of the self-test", declDigest := "", implDigest := "" }]
+
 /-- Whether the type `t` takes a type: a leading binder whose type is a sort (`{α : Type}`), so
 that a value of a type of the caller's choosing can come out of it. -/
 def takesType (t : Expr) : Bool :=
@@ -1017,7 +1024,7 @@ def implFault? (env : Environment) (n impl : Name) : Option String :=
         ii.instantiateTypeLevelParams (ci.levelParams.map mkLevelParam) != ci.type then
       some s!"{user}: its compiled code {privateToUserName impl} (implemented_by) has another type"
     else if compilerCtorIdx env n impl then none
-    else match allowedReplacements.find? fun r =>
+    else match (allowedReplacements ++ plantedReplacements).find? fun r =>
         r.decl == user.toString && r.impl == (privateToUserName impl).toString with
       | some r =>
         if Digest.declDigest ci != r.declDigest || Digest.declDigest ii != r.implDigest then
@@ -1063,7 +1070,7 @@ def externFault? (env : Environment) (cs : CSyms) (n : Name) (d : ExternAttrData
         | some sym => some s!"{user}: an extern bound to {sym}, which no object built from c/ \
             defines (scripts/c-symbols.txt)"
         | none =>
-          match Pins.externs.find? (·.1 == user.toString) with
+          match (Pins.externs ++ Pins.plantedExterns).find? (·.1 == user.toString) with
           | none => some s!"{user}: an extern that is not on the closed list of C bindings \
               (ProofsCheck.Pins.externs): add it deliberately (`--pins` prints the lists)"
           | some (_, sym) =>
@@ -1085,8 +1092,10 @@ def unsafeFault? (env : Environment) (n : Name) (ci : ConstantInfo) : Option Str
   let ctorImpl := match n with
     | .str c "_impl" => compilerCtorIdx env c n
     | _ => false
-  if !ci.isUnsafe || ctorImpl || allowedReplacements.any (·.impl == user) then none
-  else if !Pins.unsafeDecls.contains user then
+  let replacement := allowedReplacements.any fun r =>
+    r.impl == user && Digest.declDigest ci == r.implDigest
+  if !ci.isUnsafe || ctorImpl || replacement then none
+  else if !(Pins.unsafeDecls ++ Pins.plantedUnsafe).contains user then
     some s!"{user}: an unsafe declaration that is not on the closed list \
       (ProofsCheck.Pins.unsafeDecls): add it deliberately (`--pins` prints the lists)"
   else if Digest.declDigest ci != Pins.digestOf user then
@@ -1138,7 +1147,7 @@ tables: a declaration of the walked code that names one could write declarations
 entries or compiled code while a module is built. -/
 def envWriters : Array Name :=
   #[``Lean.addDecl, ``Lean.addAndCompile, ``Lean.compileDecl, ``Lean.compileDecls,
-    ``Lean.modifyEnv, ``Lean.setEnv, ``Lean.Environment.addDeclCore,
+    ``Lean.modifyEnv, ``Lean.MonadEnv.modifyEnv, ``Lean.setEnv, ``Lean.Environment.addDeclCore,
     ``Lean.Kernel.Environment.addDeclCore,
     ``Lean.EnvExtension.modifyState, ``Lean.EnvExtension.setState,
     ``Lean.PersistentEnvExtension.addEntry, ``Lean.PersistentEnvExtension.modifyState,
@@ -2721,6 +2730,30 @@ def planted : List (Name × List String) :=
       "TableEntries.other: an auxiliary-recursor entry"]),
    (`ProofsPlanted.CtorIdxForged,
      ["CtorIdxForged.Pair.ctorIdx: compiled as ProofsPlanted.CtorIdxForged.Pair.ctorIdx._impl"]),
+   (`ProofsPlanted.ExternBinding,
+     ["ExternBinding.tickPut: an extern bound to lean_st_ref_put, a symbol of the toolchain's",
+      "ExternBinding.tickPut: has compiled code of its own",
+      "ExternBinding.dropRef: an extern bound to lean_dec_ref, a symbol of the toolchain's",
+      "ExternBinding.absent: an extern bound to planted_absent_symbol, which no object",
+      "ExternBinding.texAgain: an extern that is not on the closed list",
+      "ExternBinding.texPinned: an extern whose type is not the one pinned"]),
+   (`ProofsPlanted.UnsafePins,
+     ["UnsafePins.poke: an unsafe declaration that is not on the closed list",
+      "UnsafePins.poke: has compiled code of its own",
+      "UnsafePins.pinnedPoke: an unsafe declaration whose body or type is not the one pinned",
+      "UnsafePins.pinnedSame: compiled as ProofsPlanted.UnsafePins.pinnedSameImpl \
+        (implemented_by), an allowed replacement whose declaration or compiled code is not"]),
+   (`ProofsPlanted.UnsafeRecForms,
+     ["UnsafeRecForms.pick._unsafe_rec: the compiler runs it in place of \
+        ProofsPlanted.UnsafeRecForms.pick, and it is not of safety `partial`",
+      "UnsafeRecForms.depth._unsafe_rec: the compiler runs it in place of \
+        ProofsPlanted.UnsafeRecForms.depth, and it is not recursive",
+      "UnsafeRecForms.width._unsafe_rec: the compiler runs it in place of \
+        ProofsPlanted.UnsafeRecForms.width, and it names the unsafe constant"]),
+   (`ProofsPlanted.InitForms,
+     ["InitForms.noisy: its initializer", "is not `IO.mkRef` of a pure term",
+      "an initializer action of ProofsPlanted.InitForms"]),
+   (`ProofsPlanted.EnvWriter, ["EnvWriter.sneak: names Lean.MonadEnv.modifyEnv"]),
    (`ProofsPlanted.OpaqueImpl,
      ["OpaqueImpl.hidden: compiled as ProofsPlanted.OpaqueImpl.hiddenImpl",
       "OpaqueImpl.total: compiled as ProofsPlanted.OpaqueImpl.totalImpl",
@@ -2754,7 +2787,8 @@ def plantedGuarded (m : Name) : Array Guarded :=
   | `ProofsPlanted.RefDeclared | `ProofsPlanted.RefLeak | `ProofsPlanted.WriteLift =>
     #[cellGuard (m.componentsRev.head!)]
   | `ProofsPlanted.RefElsewhere | `ProofsPlanted.Holders | `ProofsPlanted.GenericCast
-  | `ProofsPlanted.ExternForms | `ProofsPlanted.UnsafeRec => #[cellGuard `CellRef]
+  | `ProofsPlanted.ExternForms | `ProofsPlanted.UnsafeRec | `ProofsPlanted.ExternBinding
+  | `ProofsPlanted.UnsafePins => #[cellGuard `CellRef]
   | `ProofsPlanted.TaggedHolder =>
     #[cellGuard `TaggedHolder (some #["ProofsPlanted.TaggedHolder.cell",
       "ProofsPlanted.TaggedHolder.bumpNow", "ProofsPlanted.TaggedHolder.peek"])]
@@ -2790,6 +2824,45 @@ def scanCases : List (Bool × String × List Nat) :=
      "theorem t : True :=\n  trivial", [3]),
    (false, "inductive K where\n  | theorem\n  | other\ndef k := `Lean.Parser.Command.«theorem»\n" ++
      "@[simp] private theorem u : True := trivial", [5])]
+
+/-- Source texts and what the source scan before the build must record of them (`metaHits`): an
+entry word pins its file, a counted word is counted, and a word in a comment, a string, a name
+literal or a constructor's name is not seen. -/
+def metaCases : List (String × List String) :=
+  [("run_cmd pure ()\ninductive K where\n  | syntax\n  | elab", ["entry:run_cmd"]),
+   ("/-- elab -/ def f := \"macro\" -- unsafe\ndef g := `syntax", []),
+   ("@[extern \"lean_st_ref_put\"] opaque f : Unit", ["count:extern"]),
+   ("private initialize x : IO.Ref Nat ← IO.mkRef 0", ["count:initialize"]),
+   ("@[inline, implemented_by g] def f := 1\nscoped syntax \"x\" : term", ["entry:implemented_by",
+     "entry:syntax"]),
+   ("unsafe def f := 1\ndef g := 0", ["count:unsafe"])]
+
+/-- `initialize` commands and whether `initShapeFault?` must refuse them. -/
+def initCases : List (String × Bool) :=
+  [("initialize x : IO.Ref Nat ← IO.mkRef 0", false),
+   ("private initialize x : IO.Ref (Array Nat) ←\n  IO.mkRef #[1, 2]", false),
+   ("initialize x : IO.Ref Nat ← do IO.mkRef 0", true),
+   ("initialize x : IO.Ref Nat ← IO.mkRef (← pure 0)", true),
+   ("initialize IO.println \"x\"", true),
+   ("initialize x : Bool ← return true", true)]
+
+/-- Messages and their SHA-256 digests (FIPS 180-4's examples, and a million `a`s cut to a
+thousand), for `Digest.sha256`. -/
+def shaCases : List (String × String) :=
+  [("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+   ("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+   ("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+     "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+   (String.ofList (List.replicate 1000 'a'),
+     "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3")]
+
+/-- The planted sources of the source scan (`scanFaults`) and words that its fault lines must
+contain, each in one of them. -/
+def scanPlanted : List (Name × List String) :=
+  [(`ProofsPlanted.MetaScan, ["holds code that runs while modules are built ([implemented_by])"]),
+   (`ProofsPlanted.MetaCounts,
+     ["`unsafe` 1 times, the closed list says 0", "`initialize` 1 times",
+      "an initializer whose term `e` holds `←`", "an extern bound to `lean_st_ref_put`"])]
 
 /-- C sources and whether `cNamesRef` must find the reference of the caches in them. -/
 def cCases : List (String × Bool) :=
@@ -2828,6 +2901,32 @@ def selftest (cs : CSyms) : IO Bool := do
     IO.println s!"{if pass then "ok  " else "FAIL"} C source naming the reference: {got} for \
       {repr src}"
     ok := ok && pass
+  for (src, want) in metaCases do
+    let got := (metaHits src).toList.map (·.2)
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build records {got} of \
+      {repr src}"
+    ok := ok && pass
+  for (src, want) in initCases do
+    let got := (initShapeFault? src 1).isSome
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} initializer refused: {got} for {repr src}"
+    ok := ok && pass
+  for (msg, want) in shaCases do
+    let got := Digest.sha256 msg.toUTF8
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} SHA-256 of a message of {msg.length} \
+      characters: {got}"
+    ok := ok && pass
+  let root ← IO.FS.realPath ".."
+  for (m, want) in scanPlanted do
+    let f ← IO.FS.realPath (sourceFile plantedRoot m)
+    let faults ← scanFaults root #[(m, f)] {} cs
+    let mine := faults.filter fun l => (l.splitOn (repoPath root f)).length > 1
+    let pass := want.all fun w => mine.any fun l => (l.splitOn w).length > 1
+    IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build of {m}: \
+      {"; ".intercalate mine.toList}"
+    ok := ok && pass
   let env ← importModules #[{ module := `ProofsPlanted.CellRef }] {}
   let tests := testModuleFaults env #[`ProofsPlanted]
   let pass := tests.size == 2 && (testModuleFaults env #[`LeanTests]).isEmpty
@@ -2836,7 +2935,14 @@ def selftest (cs : CSyms) : IO Bool := do
   let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot cs
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
-  return ok && pass
+  ok := ok && pass
+  -- `ProofsPlanted.InitForms` leaves this file in a process that runs its initializer
+  let marker : System.FilePath := s!"/tmp/ideil-proofs-planted-{← IO.Process.getPID}"
+  let ran ← marker.pathExists
+  if ran then IO.FS.removeFile marker
+  IO.println s!"{if ran then "FAIL" else "ok  "} no initializer of a planted module ran in this \
+    process"
+  return ok && !ran
 
 /-- The constants the modules `mods` declare, imported together from their `.olean` files: every
 constant whose module is one of them, auxiliary ones included, without the unsafe ones and the

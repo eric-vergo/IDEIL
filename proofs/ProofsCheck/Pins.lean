@@ -424,6 +424,15 @@ def digests : Array (String × String) := #[
   ("autoBlueprintHandler.unsafe_impl_5",
     "6d3cff87769d8036cec3a9c7ef45d1aa29057fb20c2a57c60c6105ceb6afe1ff")]
 
+/-- C bindings that only the self-test's plants name (`ProofsPlanted.ExternBinding`). No digest
+is pinned for them, so they reach the check of a pin's digest and allow nothing. -/
+def plantedExterns : Array (String × String) :=
+  #[("ProofsPlanted.ExternBinding.texPinned", "ideil_gui_tex_run")]
+
+/-- Unsafe declarations that only the self-test's plants name (`ProofsPlanted.UnsafePins`), with
+no digest pinned, as `plantedExterns`. -/
+def plantedUnsafe : Array String := #["ProofsPlanted.UnsafePins.pinnedPoke"]
+
 /-- The digest pinned for declaration `n`, or the empty string. -/
 def digestOf (n : String) : String := ((digests.find? (·.1 == n)).map (·.2)).getD ""
 
