@@ -248,22 +248,32 @@ ends, and about every input of the followed document at once when the window com
 (the GUI's window focus, the terminal's focus report), after a save, and when the settings of a project
 change (the 2 s comparison of the settings: a changed manifest is how `lake update` shows). Between those
 it asks about two parts of the list on two intervals (`Engine.InputsScope`): the part `own` (the build
-products of the workspace's own modules and of its path dependencies: everything not under the workspace's
-`.lake/packages`) and the part `packages` (under `.lake/packages`). A periodic round of a part starts
-`inputsIntervalMs` after the start of the last one of that part, the larger of `Config.inputsPollMs` (2 s)
-and `Config.inputsCoreShare` (100) times T, the time the front engine took to answer the last periodic
-round of that part alone (`Shared.ownCostMs`, `Shared.pkgCostMs`). Nothing else is measured: the listing
+products of the workspace's own modules and of its dependencies outside `.lake/packages`: everything not
+under the workspace's `.lake/packages`, and everything when the document itself is under that folder in the
+spelling it was opened by or in its real path, `Embedded.packagesTest`) and the part `packages` (under
+`.lake/packages`). A periodic round of a part starts `inputsIntervalMs` after the start of the last one of
+that part, the larger of `Config.inputsPollMs` (2 s) and `Config.inputsCoreShare` (100) times T, and at
+most `Config.inputsCeilingMs` (30 s). T is the shortest time the front engine took to answer one of the
+last four periodic rounds of that part alone (`Shared.ownCosts`, `Shared.pkgCosts`, `leastCost`,
+`Config.inputsCostWindow`), 0 until four were measured. Nothing else is measured: the listing
 (400 to 530 ms for all of Mathlib: counted, it would give intervals of 40 to 53 s), the rounds of
-every input, and the settings readings are left out. So each part takes at most 1 % of one core, and a
-file of a part is looked at again within `max(2 s, 100 T) + T` plus a round of the other part in flight.
+every input, and the settings readings are left out. So each part takes at most 1 % of one core while
+100 T is at most 30 s, and at most 5 % past it (a round in 30 s, and a round of more than 1.5 s gives no
+answer), and a file of a part is looked at again within `min(30 s, max(2 s, 100 T)) + T` plus a round of
+the other part in flight.
 For a file that imports all of Mathlib the part `own` is a handful of files (a round of 0 to 1 ms, so
 2 s) and the packages are 45,585 files (146 to 186 ms a round, so 14.6 to 18.6 s, measured at a load
 average of 6 to 12 on 24 cores; more load, a longer interval). A module of the workspace rebuilt in a
 terminal, the common case, is found within 2 s and a round (1.57 s in `tests/pty/test_import_watch.py`);
 a package rebuilt in a terminal is found when the window comes back to the front. The soundness of the
 slow interval rests on how a package changes: by a build (IDEiL's own asks every engine, one in a terminal
-is followed by the window coming back), by `lake update` (the manifest changes) or by a cache fetch (the
-interval, or the focus). The answer keeps its meaning for either part (`unchanged` covers the part looked
+is followed by the window coming back; another IDEiL window or another editor's Lean server that builds
+the workspace), by `lake update` (the manifest changes), by a cache fetch, `lake clean`, a removal by hand
+or by `git clean`, a restore or a file sync (the interval, or the focus). The focus trigger needs the GUI's
+pixel chrome (`IDEIL_PX_CHROME=off` turns it off) or, in the terminal UI, mouse support (`IDEIL_NO_MOUSE=1`
+turns it off) and a terminal that sends focus reports (tmux with `focus-events on`); without it, and for
+any change made while IDEiL stays in front and nothing is saved, the interval is the bound: at most 30 s
+and a round. The answer keeps its meaning for either part (`unchanged` covers the part looked
 at now and the other part as it was last looked at; a change found in either part stays a change for that
 import). Weighed and not taken: one interval for all the inputs measured from every round (a workspace module rebuilt in a
 terminal then kept the tick 26 to 57 s, measured on Mathlib: the listing round sets T, and load stretches
@@ -271,8 +281,18 @@ it); a share split between the parts (the part `own` is small in every workspace
 only slow the packages); the engine reporting its own stat time (the bridge's wall time of a round of one
 part is that cost plus the reply, which is what the core budget counts); watching folders for events (no
 portable watcher in the toolchain, and a watcher on `.lake/packages` of Mathlib is a large standing cost).
-A workspace whose own part is large (over about 6,000 files) stretches the part `own` the same way, so its
-bound is `max(2 s, 100 T₁) + T₁`. The rounds run on tasks of their own (the worker's reader runs queries on
+A workspace whose own part is large (over about 6,000 files; a Mathlib file opened inside the Mathlib
+project lists all 45,600 files as its own) stretches the part `own` the same way, so its bound is
+`min(30 s, max(2 s, 100 T₁)) + T₁`. **The window and the ceiling.** The window of four rounds (T the
+shortest of them) lets a passing load stretch nothing and a sustained one stretch the part within four
+rounds (8 s for the part `own`); its cost is that a part whose rounds vary takes more than the 1 % by the
+difference. The ceiling of 30 s, twice the packages' interval for Mathlib at a moderate load, keeps the
+stated worst case at 30 s and a round whatever the load; past it the part takes up to 5 % of one core.
+Weighed and not taken: T from the last round alone with no ceiling (one round slowed by a busy moment
+sets the next interval, and only the 1.5 s answer deadline caps it, at 150 s: with a Mathlib file opened
+inside Mathlib the mark changed 11.8 to 30.8 s after a rebuild); the mean of the window (one slow round
+still stretches by a quarter of its time); the largest of the window (the opposite of the aim); a ceiling
+of 10 s (Mathlib's packages at a moderate load would pass the 1 % share). The rounds run on tasks of their own (the worker's reader runs queries on
 tasks of their own too), and a hover asked during a round was answered in the time it takes alone (1 to
 4 ms). Weighed and not taken before: spreading one pass over several ticks (the same bound needs a cursor
 kept across rounds and gives no smaller worst case); a share of 5 % (the poll alone would exceed the idle

@@ -343,8 +343,8 @@ the mark from before.
   when a build that IDEiL ran ends. IDEiL finds all other changes when the tab is shown.
 * *A worker that no longer answers but does not end* (it is stopped, or it hangs), after it
   finished the file that you look at. IDEiL finds this when it next asks about the imports and gets
-  no answer for a second and a half. This occurs in about three and a half seconds, or later for a
-  file with many imports (below). The tab says `?`
+  no answer for a second and a half. This occurs in about three and a half seconds. For a file whose
+  first part of imports is large (below), it occurs in at most 31.5 seconds. The tab says `?`
   and "its engine does not answer". The engine item shows `○ (not answering)`, and the dashes
   beside its declarations go away.
 
@@ -363,25 +363,49 @@ the mark from before.
   of the project again. Each other tab of the project says `?` until you show it. This is also true
   when the change does not change the result of that file.
 * *An import built again outside IDEiL*: IDEiL examines the imports of the file that you look at
-  in two parts. The first part holds the modules of your project and of its path dependencies.
-  IDEiL examines this part every two seconds. Thus IDEiL finds a module of your project that
-  `lake build` built again in at most two seconds and one examination. The second part holds the
-  packages under `.lake/packages`, for example Mathlib. IDEiL measures how long one examination of
-  this part takes. It then waits 100 times that time before the next one, but at least two
-  seconds. Thus the examination of each part uses at most 1 % of one processor core. For a file
-  that imports all of Mathlib (about 45,600 files), one examination of the packages took 146 to
-  186 ms on a machine with 24 cores at a load average of 6 to 12. IDEiL then found a changed
-  package in 15 to 19 seconds and one examination. On a busier machine, an examination takes
-  longer, and the wait grows with it. IDEiL examines both parts at once when its window comes back
-  to the front and when you save a file. It also does this when a build that IDEiL ran ends, and
-  when `lake-manifest.json` or a lakefile changes. Thus, when you build in a terminal and then go
-  back to IDEiL, IDEiL examines all imports at once. This is also true if Lean checked the file
-  while the build still wrote its imports, and the check was not able to load them. IDEiL watches
-  what the check looked for. When the build writes it, IDEiL checks the file again automatically,
-  with no Restart Engine. An imported source that you edit but do not build changes no mark. Lean
-  itself still uses the built file. IDEiL watches each part of a built module that Lean reads, also
-  the private part of a `module` file. IDEiL compares the time and size of each part.
-  {ref "marks-known-limits"}[Known Limits] gives what IDEiL does not watch.
+  in two parts. The first part holds the modules of your project and of its dependencies outside
+  `.lake/packages`. The second part holds the packages under `.lake/packages`, for example Mathlib.
+  IDEiL measures how long each examination of a part takes. It keeps the shortest time of the last
+  four examinations of that part. Before the next examination of the part, IDEiL waits 100 times
+  that time. It waits at least two seconds and at most 30 seconds. Thus one slow examination does
+  not make the wait longer.
+
+  While the wait is shorter than 30 seconds, the examinations of each part use at most 1 % of one
+  processor core. At 30 seconds, IDEiL examines a part more frequently than the 1 % permits. Then
+  the examinations of that part use at most 5 % of one core.
+
+  In most projects, the first part is small, and IDEiL examines it every two seconds. Thus IDEiL
+  finds a module of your project that `lake build` built again in at most two seconds and one
+  examination. The first part is large when you open a Mathlib file in the Mathlib project itself.
+  Then all 45,600 files of Mathlib are in the first part. IDEiL then waits as long for the first
+  part as for the packages.
+
+  The wait for a part is 100 times the shortest of its last four examinations, plus one
+  examination. For example, one examination of the packages of a file that imports all of Mathlib
+  took 146 to 186 ms. This occurred on a machine with 24 cores at a load average of 6 to 12. IDEiL
+  then found a changed package in 15 to 19 seconds and one examination. On a busier machine, an
+  examination takes longer, and the wait grows with it, to at most 30 seconds.
+
+  IDEiL examines both parts at once when its window comes back to the front and when you save a
+  file. It also does this when a build that IDEiL ran ends, and when `lake-manifest.json` or a
+  lakefile changes. Thus, when you build in a terminal and then go back to IDEiL, IDEiL examines
+  all imports at once. The window knows that it came back to the front only with its pixel chrome.
+  `IDEIL_PX_CHROME=off` stops this. The terminal UI knows it only with mouse support on and from a
+  terminal that sends focus reports. `IDEIL_NO_MOUSE=1` stops this. In tmux, set `focus-events on`.
+  Without these, IDEiL finds the change at the next examination of its part.
+
+  A package also changes when you run `lake clean`, or remove files by hand or with `git clean`. A
+  restore from a backup or a file sync can also change it. A different IDEiL window or the Lean
+  server of a different editor can build the workspace. If such a change occurs while IDEiL stays
+  in front and you save nothing, IDEiL finds it at the next examination of the packages. This
+  occurs in at most 30 seconds and one examination.
+
+  Lean can check the file while a build still writes its imports. Then the check cannot load them.
+  IDEiL watches what the check looked for. When the build writes it, IDEiL checks the file again
+  automatically, with no Restart Engine. An imported source that you edit but do not build changes
+  no mark. Lean itself still uses the built file. IDEiL watches each part of a built module that
+  Lean reads, also the private part of a `module` file. IDEiL compares the time and size of each
+  part. {ref "marks-known-limits"}[Known Limits] gives what IDEiL does not watch.
 * *A symbolic link on the path of the tab that you look at, with a new target*: IDEiL examines the
   path again every 250 ms. It then checks the file that the tab now names. In the terminal UI, this
   occurs in about a third of a second (250 ms, plus a poll at most 50 ms later). In the window,
@@ -443,6 +467,15 @@ These are the things that the marks above leave out. They do not change:
   mark is the dash `–`, and it has no gutter marks. IDEiL does not find a build made outside
   IDEiL there. One server serves all files of the project. Thus, when only the worker of its file
   in the server ended, a hidden tab keeps its `·` until the tab is shown.
+* The embedded engine does not free the memory of the imports that it loads. Each file that it
+  opens, each change of a header and each restart loads the imports again. Thus IDEiL limits the
+  loads in one session (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4). After the fourth load, IDEiL
+  opens a different file with the external engine. After the fifth load, it also moves the file
+  that you look at to the external engine. The message line tells you this. There, the strongest
+  mark is the dash `–`, and IDEiL does not find a build made outside IDEiL. The terminal UI next to
+  the app always uses the embedded engine. Thus a session on a Mathlib project can get to this
+  limit. To get the marks back, quit IDEiL and start it again. To change the limit, set
+  `IDEIL_EMBEDDED_MAX_IMPORTS` before you start IDEiL. `0` means no limit.
 * The settings of a project are `lean-toolchain`, a lakefile and `lake-manifest.json`, also those of
   a package. After each change of these settings, IDEiL confirms each tab of the project again
   when the tab is shown. This
