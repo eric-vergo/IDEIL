@@ -67,6 +67,8 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.replaceBefore}
 
+{apiDecl Ideil.UI.State.typedBreak}
+
 {apiDecl Ideil.UI.State.updateCore}
 
 {apiDecl Ideil.UI.State.update}
