@@ -35,6 +35,8 @@ caches are the bytes of its parts lowered from the new view.
   that can change the view.
 * `IdeilProofs.Gui.Caches.touch_view`, `touchAll_view`, `maskNoBytes_view`, `maskHas_view`,
   `pictureHas_view`: the other operations leave the view as it is.
+* `IdeilProofs.Gui.Caches.run_touchAll_view`: the one write of the caches between the frame's read
+  of the view and its hand-off leaves the view as it is.
 * `IdeilProofs.Gui.Caches.valid_of_change`, `valid_of_run`, `valid_of_runGet`: such a change keeps
   a store of the frame valid.
 -/
@@ -193,8 +195,8 @@ hand-off (`rlFrameSet`) in `IdeilGui.Native.sendFrame`: `Caches.touchDrawn u`, w
 as it is. It says nothing about `sendFrame` itself (that it reads the view once and writes only
 this between), nor about other threads, nor about later frames. -/
 theorem run_touchAll_view (u : Array (Bool × String)) (s : State) :
-    (run (.touchAll u) s).view = s.view := by
-  sorry
+    (run (.touchAll u) s).view = s.view :=
+  touchAll_view s u
 
 /-- For every store of the frame `st` and views `v`, `w` with `Valid st v`, if `w = v` or
 `v.gen < w.gen` then `Valid st w`. -/
