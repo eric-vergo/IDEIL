@@ -199,21 +199,110 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
 
+/-- The hits in the read-only tabs of the focused group (inside the root of the search), from their
+buffers. -/
+def readOnlyHits (s : State) : Array SearchHit :=
+  let st := s.search
+  (s.openSearchDocs st.root).foldl (init := #[]) fun acc (p, lines, i) =>
+    if (s.docs[i]?.map (·.readOnly)).getD true then
+      acc ++ (Search.inLines p lines st.toQuery Find.cap).1 else acc
+
+/-- The files open only in read-only tabs, in either editor group, with their matches: a replace
+does not change them (`replacePlan` leaves them out of both parts). Each is a `NotReplaced` with the
+reason `open read-only`. A file that is also open in a tab that can be written is replaced in that
+tab, and is not in the list. -/
+def readOnlyPlan (s : State) : Array NotReplaced :=
+  let writable (t : State) := (t.openSearchDocs t.search.root).filterMap fun (p, _, i) =>
+    if (t.docs[i]?.map (·.readOnly)).getD true then none else some p
+  let w := writable s ++ (if s.isSplit then writable s.swapped else #[])
+  let mine := s.readOnlyHits
+  let theirs := if s.isSplit then s.swapped.readOnlyHits else #[]
+  -- a file read-only in both groups counts one time
+  let ro := mine ++ theirs.filter fun h => !mine.any (·.path == h.path)
+  (Search.byFile (ro.filter fun h => !w.contains h.path)).map fun (p, hs) =>
+    { path := p, missed := hs.size, planned := hs.size, why := "open read-only" }
+
 open Ideil.Core.Text (plural)
 
-/-- The confirmation prompt (`none`: nothing to replace, with the reason). -/
-def replaceConfirmText (s : State) : Except String (String × Nat) :=
+/-- The most characters that the message of a replace shows of one file name. -/
+def nameMax : Nat := 48
+
+/-- The file `p` as the message and the dialog of a replace name it. The name is the path relative
+to `root`. A name of more than `nameMax` characters keeps its first `nameMax / 2 - 1` and its last
+`nameMax / 2` characters, with `…` between them. Each control character shows as its picture, and
+each invisible or bidirectional character as its marker (`Ideil.Term.Screen.safeText`, the text
+that the GUI draws outside the cells). Thus the name is the same in the terminal and in the GUI,
+and it holds no line break. -/
+def shownName (root p : System.FilePath) : String :=
+  let rel := Path.relToOr p root
+  let n := rel.length
+  let t := if n ≤ nameMax then rel
+    else (rel.take (nameMax / 2 - 1)).copy ++ "…" ++ (rel.drop (n - nameMax / 2)).copy
+  Ideil.Term.Screen.safeText t
+
+/-- At most three names (`shownName`), then `and N more`. -/
+def namesText (root : System.FilePath) (ps : Array System.FilePath) : String :=
+  let named := (ps.extract 0 3).toList.map (shownName root)
+  ", ".intercalate named ++ (if ps.size > 3 then s!", and {ps.size - 3} more" else "")
+
+/-- One file of the message of a replace (`notChangedText`): its name (`shownName`) and, in
+brackets, the reason. Before the reason: `k of n matches: ` when IDEiL replaced the other matches
+of the file, `k matches: ` when it replaced none of more than one. -/
+def notReplacedEntry (root : System.FilePath) (e : NotReplaced) : String :=
+  let count := if e.missed < e.planned then s!"{e.missed} of {plural e.planned "match" "matches"}: "
+    else if e.missed > 1 then s!"{e.missed} matches: " else ""
+  s!"{shownName root e.path} ({count}{e.why})"
+
+/-- The end of the message of a replace for the files in which it did not replace all the matches:
+empty when there are none, else `; not replaced: <file> (<reason>), …`. The files partly replaced
+come first, then the others in path order. The message names at most three files
+(`notReplacedEntry`), then says how many more files there are and how many matches they hold
+(`, and 2 more (3 matches)`). Thus the matches replaced and the matches that the message accounts
+for add up to the count of the confirmation. -/
+def notChangedText (root : System.FilePath) (skipped : Array NotReplaced) : String :=
+  if skipped.isEmpty then "" else
+  let partly (e : NotReplaced) := e.missed < e.planned
+  let sorted := skipped.qsort fun a b =>
+    (partly a && !partly b) || (partly a == partly b && a.path.toString < b.path.toString)
+  let named := (sorted.extract 0 3).toList.map (notReplacedEntry root)
+  let rest := sorted.extract 3 sorted.size
+  let more := if rest.isEmpty then "" else
+    s!", and {rest.size} more ({plural (rest.foldl (· + ·.missed) 0) "match" "matches"})"
+  s!"; not replaced: {", ".intercalate named}{more}"
+
+/-- The message at the end of a replace: `Replaced N matches in M files`, then the files that it
+did not replace all of (`notChangedText`). -/
+def replacedText (root : System.FilePath) (hits files : Nat) (skipped : Array NotReplaced) :
+    String :=
+  s!"Replaced {plural hits "match" "matches"} in {plural files "file" "files"}" ++
+    notChangedText root skipped
+
+/-- The confirmation prompt: its lines and the matches that the replace changes, or the reason
+that there is nothing to replace.
+
+* The first line, `Replace "q" → "r": N matches in M files?`, counts every match of the plan:
+  the tabs that can be written, the files on disk, and the tabs open read-only.
+* When some of these are in tabs open read-only (`readOnlyPlan`), a second line says how many and
+  names the files: `Not replaced (open read-only): K matches in <files>`.
+* The number is `N - K`, the matches that the replace changes (the button `Replace N - K`). -/
+def replaceConfirmText (s : State) : Except String (Array String × Nat) :=
   if s.search.running.isSome then
     .error "The search is still running; try again when it is done" else
   let (bufs, disk) := s.replacePlan
   let bufs := bufs ++ s.otherPlan
+  let ro := s.readOnlyPlan
+  let k := ro.foldl (· + ·.missed) 0
   let n := bufs.foldl (· + ·.2.size) 0 + disk.size
   let m := bufs.size + Search.fileCount disk
-  if n == 0 then .error s!"No matches for {s.search.query} to replace" else
+  let roText := s!"{plural k "match" "matches"} in {namesText s.search.root (ro.map (·.path))}"
+  if n == 0 then
+    .error (s!"No matches for {s.search.query} to replace" ++
+      if k == 0 then "" else s!"; not replaced (open read-only): {roText}") else
   -- the confirmation names the query and the replacement
-  .ok
-    (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
-      {plural n "match" "matches"} in {plural m "file" "files"}?", n)
+  let first := s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
+    {plural (n + k) "match" "matches"} in {plural (m + ro.size) "file" "files"}?"
+  .ok ((#[first] : Array String) ++
+    (if ro.isEmpty then #[] else #[s!"Not replaced (open read-only): {roText}"]), n)
 
 /-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each, with the
 hits replaced one time for each buffer). The value is the state, the commands of the active tab, the
@@ -245,6 +334,7 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
 def doReplace (s : State) : State × Array Cmd := Id.run do
   let r := s.search.replacement
   let (bufs, disk) := s.replacePlan
+  let ro := s.readOnlyPlan
   -- the other editor group's open files first, in their buffers
   let other := s.otherPlan
   let (s, nb0, fb0) := if other.isEmpty then (s, 0, 0) else
@@ -255,12 +345,12 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   let (nb, fb) := (nb0 + n1, fb0 + f1)
   let mut s := s
   if disk.isEmpty then
-    let s1 := s.withMessage s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}"
+    let s1 := s.withMessage (replacedText s.search.root nb fb ro)
     let (s2, c) := s1.startSearch s1.search.query
     return (s2, cmds ++ c)
   let id := s.search.nextId
   s := s.setSearch fun st =>
-    { st with nextId := id + 1, pendingReplace := some (id, nb, fb, #[]) }
+    { st with nextId := id + 1, pendingReplace := some (id, nb, fb, ro) }
   return (s.withMessage "Replacing in files…",
     cmds.push (.io (.replaceInFiles id s.search.root disk r s.search.toQuery)))
 
@@ -287,26 +377,13 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       let s := s.setSearch fun st => { st with replacement := t }
       match s.replaceConfirmText with
       | .error e => ({ (s.setSearch fun st => { st with phase := .idle }) with message := e }, #[])
-      | .ok (prompt, n) =>
+      | .ok (body, n) =>
         -- a dialog with `[Replace N] [Cancel]` (Enter confirms, Esc cancels, as the input did)
         let s := s.setSearch fun st => { st with phase := .confirm }
-        (s.openDialog { title := "Replace in Files", body := #[prompt],
+        (s.openDialog { title := "Replace in Files", body,
                         buttons := #[(s!"Replace {n}", .replaceAll), ("Cancel", .cancel)] }, #[])
     | .confirm =>
       (s.setSearch fun st => { st with phase := .idle }).doReplace
-
-/-- The most characters that the message of a replace shows of one file name. -/
-def nameMax : Nat := 48
-
-/-- The end of the message of a replace for the files on disk that it did not change: empty when
-there are none, else `; not changed: <file> (<reason>), …` with the paths relative to `root`. It
-names at most three files, then says how many more there are. -/
-def notChangedText (root : System.FilePath) (skipped : Array NotReplaced) :
-    String :=
-  if skipped.isEmpty then "" else
-  let named := (skipped.extract 0 3).toList.map fun e => s!"{Path.relToOr e.path root} ({e.why})"
-  let more := if skipped.size > 3 then s!", and {skipped.size - 3} more" else ""
-  s!"; not changed: {", ".intercalate named}{more}"
 
 /-- The answers of the search and replace jobs, or `none` for other messages. Stale ids are removed.
 -/
@@ -337,12 +414,10 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
         " (cut short)" else ""}", #[])
   | .replacedOnDisk id files hits skipped =>
     match s.search.pendingReplace with
-    | some (pid, nb, fb, _) =>
+    | some (pid, nb, fb, ro) =>
       if pid != id then some (s, #[]) else
       let s := s.setSearch fun st => { st with pendingReplace := none }
-      let s := s.withMessage
-        (s!"Replaced {plural (nb + hits) "match" "matches"} in \
-          {plural (fb + files) "file" "files"}" ++ State.notChangedText s.search.root skipped)
+      let s := s.withMessage (replacedText s.search.root (nb + hits) (fb + files) (ro ++ skipped))
       some (s.startSearch s.search.query)
     | none => some (s, #[])
   | _ => none

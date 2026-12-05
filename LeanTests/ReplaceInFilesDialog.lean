@@ -144,6 +144,14 @@ def goneChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   check "replace on disk: a file deleted after the search is not created again"
     (!(← (root / "gone.lean").pathExists) &&
       (← IO.FS.readFile (root / "a.lean")) == "pin a\n") ""
+  -- the write itself: a file deleted after its load is not created by a write that must not create
+  IO.FS.writeFile (root / "late.lean") "needle late\n"
+  let (d, b) ← Document.load (root / "late.lean")
+  IO.FS.removeFile (root / "late.lean")
+  let r ← Document.save d b (create := false)
+  let absent := match r with | .changedOnDisk .absent => true | _ => false
+  check "replace on disk: the write does not create a file deleted after its load"
+    (absent && !(← (root / "late.lean").pathExists)) ""
 
 /-- The case of a review: a search finds 13 matches in 9 files (two in the open tab, one of them
 only in its buffer). Then, on disk, a line goes above the hit of `allstale.lean`, the first of the
@@ -178,7 +186,8 @@ def partStaleChecks (check : Check) : IO Unit := withRtTempDir fun base => do
   w "partstale.lean" "needle TOP CHANGED\nkeep\nneedle bottom\n"
   IO.FS.removeFile (root / "becomes.lean")
   discard <| IO.Process.output
-    { cmd := "/bin/ln", args := #["-s", "../outside/target.lean", (root / "becomes.lean").toString] }
+    { cmd := "/bin/ln",
+      args := #["-s", "../outside/target.lean", (root / "becomes.lean").toString] }
   let sh ← openConfirm sh false "pin"
   check "replace arithmetic: the dialog counts 13 matches in 9 files"
     (dialogOf sh.st == some ("Replace in Files", #["Replace 13", "Cancel"])) s!"{dialogOf sh.st}"
@@ -204,8 +213,9 @@ def readOnlyTabChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   IO.FS.writeFile b "def b := 2\n"
   let (da, ba) ← Document.load a
   let (dr, br) ← Document.load ro
-  let s : State := { docs := #[{ buf := ba, doc := da }, { buf := br, doc := dr, readOnly := true }],
-                     cols := 160, rows := 30, tree := FileTree.ofRoot root.toString "/" }
+  let docs : Array EditorDoc :=
+    #[{ buf := ba, doc := da }, { buf := br, doc := dr, readOnly := true }]
+  let s : State := { docs, cols := 160, rows := 30, tree := FileTree.ofRoot root.toString "/" }
   let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
   let sh ← shellDrive sh (typing "def" ++ #[.key .enter {}])
   let sh ← openConfirm sh false "theorem_or_def"
