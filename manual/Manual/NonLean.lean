@@ -1411,7 +1411,10 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `abnormal_end`,
   `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
-  `pty_rows_bound`, `selftest_pty`, `main`.
+  `pty_rows_bound`, `lean_strip`, `lean_defs`, `lean_timing_units`, `lean_resolve`, `lean_split`,
+  `lean_outer`, `lean_number_structures`, `lean_returns`, `lean_clock_defs`, `names_of_clocks`,
+  `lean_unless_conditions`, `lean_scan`, `lean_assertions`, `lean_bounds_outside_helper`,
+  `selftest_timing_stages`, `selftest_pty`, `main`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -2578,7 +2581,7 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it starts the built app and reads its log, as
   `live_resize_check.sh` does.
 
-  License: Apache-2.0. The file defines `stop`, `run`, `judge`.
+  License: Apache-2.0. The file defines `stop`, `run`.
 
 : `tests/gui/inline_ime_check.sh` (code)
 

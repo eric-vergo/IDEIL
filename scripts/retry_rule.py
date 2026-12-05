@@ -609,9 +609,11 @@ def lean_scan(d, defs, clocks, with_returns=False, top=None):
     measured, verdict, bad, local_clocks, returns = set(), set(), [], {}, []
 
     def names(pat):
+        """The names a binding's pattern binds (no keyword, no `_`, no number)."""
         return [v for v in re.findall(r"[\w']+", pat) if v not in ("let", "mut", "_", "for") and not v[0].isdigit()]
 
     def on_measured(expr):
+        """Whether `expr` compares a measured value outside a branch's condition."""
         e = lean_unless_conditions(expr)
         return bool(ORDER.search(e)) and bool(set(re.findall(r"[\w']+", e)) & measured)
 
@@ -695,12 +697,14 @@ def lean_assertions(body):
         starts.append(starts[-1] + len(line) + 1)
 
     def line_of(pos):
+        """The index of the line that holds the offset `pos` of the joined text."""
         k = 0
         while k + 1 < len(starts) and starts[k + 1] <= pos:
             k += 1
         return k
 
     def call_end(k):
+        """The offset where the call starting on line `k` ends: the first line indented no deeper."""
         ind = len(body[k]) - len(body[k].lstrip())
         j = k + 1
         while j < len(body) and (not body[j].strip() or len(body[j]) - len(body[j].lstrip()) > ind):
