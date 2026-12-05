@@ -230,8 +230,13 @@ fallback. UI-text measurement (`UiMetrics`) and the glyph-face advances are comp
 table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.
 Every change of the view bumps its generation (`View.bump`): every change of the caches is an operation
 (`CacheState.Op`, `OpGet`) carried out by `run` or `runGet`, proved to keep the view or make a larger
-generation), and the chrome and image-tab memos are keyed by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
-order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
+generation), and the chrome and image-tab memos are keyed by it. What is proved: each change keeps the view
+or makes a larger generation (`IdeilProofs.Gui.Caches.run_view`, `runGet_view`), and the bytes a store sends
+are the bytes of its parts for the view it is given, which a view of a larger generation keeps valid
+(`IdeilProofs.Gui.Lower.frame_bytes`, `valid_of_gen_lt`). What is tested, not proved: that the frame is
+lowered with the current view (`Native.sendFrame` reads it from `Caches.view` just before), so that cached
+bytes name no freed or reused texture id; the GUI suites and the goldens draw with it. A use (`State.touch`)
+changes only the eviction order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
 (`Store.drawn`, memoised by the ops' and images' generations).
 
 Alternatives rejected: keeping the C glyph table filled ahead by Lean (two tables to keep in step, and the

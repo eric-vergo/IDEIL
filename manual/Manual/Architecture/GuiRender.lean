@@ -309,8 +309,10 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
-  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each change of the caches is an
-  operation, a value of {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). These two theorems hold for each view
+  that the store gets. They do not prove that the GUI gives the store the current view. They
+  also do not prove that the view names only live textures. The GUI suites and the goldens test
+  these properties. Each change of the caches is an operation, a value of {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The
   fields of an operation are plain data: an operation cannot hold a state or a function. The
   function {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
   operation. One theorem for each of these functions says that each operation keeps the view or
@@ -318,10 +320,12 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
   state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
   `runGet op`. A read gives the state only to the projections of its view, its atlas and its
-  masks. The proofs check examines each declaration of the shipped GUI. It fails when a
-  declaration breaks a rule. The rules are about the three forms of use, the initializer of the
-  reference, the names that other modules can use, the fields of the operations and the exact
-  statements of the two theorems. The check does not read C code, except for the name of the
+  masks. The proofs check examines each declaration of the two builds of the GUI. It fails when
+  a declaration breaks a rule. The rules are about the reference, its exact private name and its
+  initializer. They are also about the three forms of use, with the standard instances of `IO`.
+  Other rules control the names that other modules can use, the declarations that can keep a
+  state and the casts of a state. The last rules control the fields of the operations and the
+  exact statements of the two theorems. The check does not read C code, except for the name of the
   reference. The check also does not read code that a metaprogram gives to the compiler directly.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.

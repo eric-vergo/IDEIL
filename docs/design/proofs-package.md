@@ -55,9 +55,19 @@ Which definitions a theorem may be about is constrained in four ways:
   the app called one function and the tests another, the product is changed so that both call the same pure
   function (for example, `Recovery.dir` makes its choice through `Recovery.dirFrom`, which the unit tests check,
   and `dir_some` in `proofs/IdeilProofs/Project/Recovery.lean` states the property of `dir` itself).
-- **No compiled replacement.** No theorem's statement may reach, through IDEiL's definitions, a definition that
-  compiled code replaces (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never
-  computes. The checker refuses such a theorem. One `implemented_by` is not such a replacement: the
+- **No compiled replacement.** No theorem's statement may reach, through the definitions of any module the
+  toolchain does not ship (IDEiL's and those of the packages it requires), a definition that compiled code
+  replaces (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never computes. The
+  checker refuses such a theorem. Lean refuses `implemented_by` and `extern` on a declaration of another module,
+  but a `csimp` lemma can replace any function, a core one included, in the compiled code of every module that
+  imports it. So no module outside the toolchain, in the imports of the theorems or of any program root
+  (`programRoots`: the terminal editor, the engine and the GUI, each in its product and its test build), may add
+  a `csimp` rewrite (read from the extension's entries of each module, global and scoped), declare anything of
+  the form of a `csimp` lemma (`@f = @g`, both constants: a local attribute leaves no entry, so the form is what
+  can be read), or `@[export]` a declaration (a symbol of its own choosing could stand for a function of the
+  toolchain at link time) (`compiledFaults`, the planted case `ProofsPlanted.CompiledRewrite`, in both the
+  theorem and the definition form). The compiled code a theorem's subject runs is then the toolchain's
+  compilation of the definitions the theorem reaches, with the toolchain's own replacements. One `implemented_by` is not such a replacement: the
   constructor index `T.ctorIdx` Lean generates for every inductive type with more than one constructor, which
   Lean 4.36 compiles as `T.ctorIdx._impl`, an unsafe definition reading the tag of the value's object
   (`getObjTagNat`). That is the compiler's own representation of constructors, trusted as its compilation of
@@ -105,8 +115,9 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 `scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
 downloaded):
 
-1. **Build** the library and the checker with warnings as errors (`lake build --wfail`), then the modules of
-   the shipped GUI (`lake build +IdeilGui.ProductMain`), which step 4 reads.
+1. **Build** the library and the checker with warnings as errors (`lake build --wfail`), then the roots of
+   every program (`+IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main +EngineProductMain
+   +EngineTestMain`), which step 4 reads.
 2. **Second check**: every constant the package declares (the names come from `ideil-proofs-check
    --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
    `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
@@ -117,7 +128,9 @@ downloaded):
    and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
    `tests/fixtures/proofs/ProofsPlanted/` with the expected reason (a `sorry`, a `sorry` hidden by
    `warn.sorry`, an axiom, `native_decide` in a theorem and in an `example`, `bv_decide`, a missing docstring,
-   a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
+   a missing module title, a theorem reaching a definition with a compiled replacement, and compiled code
+   replaced outside the toolchain: a `csimp` theorem, a `csimp` definition with a local attribute, a `csimp`
+   attribute on a lemma of the toolchain and an `export`, `CompiledRewrite`) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
    and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
    theorems of all three. For the guarded state it uses a state of its own in the caches' form (`Cell`, with
@@ -125,16 +138,25 @@ downloaded):
    allowed forms, also inside an `if`, a loop and a hook's initializer): it must pass both, and refuse a set, a
    swap, writes with any function other than `run op` or `runGet op` (an operation called directly, `run`
    expanded into a lambda, a local function named `run`), a read that is not bound and a read whose state
-   escapes, and the reference passed to a function (`RefForms`); an initializer that hands the fresh reference
-   out through a hook and a call (`RefInit`) or starts from another value (`RefInitStart`); the reference, an
-   operation of the state, the private constructor and the starting value named outside their modules,
-   through a metaprogram that names private constants (`RefElsewhere`); uses that a macro, an `unsafe`
-   definition that is the compiled code of a harmless one, and a hook's initializer write (`RefMeta`); a
-   state that holds its predecessor, written back by a `match` (`RecState`); operations whose fields hold a
-   state, a function into one, a state behind an alias or inside a wrapper, and one that gives a state as its
-   value (`OpFields`); and a public constructor, a function returning a state that is not listed, a listed
-   one that does not exist, an interpreter with compiled code of its own, a theorem about one operation only
-   and a missing theorem (`OwnerForms`). It also checks the C scan on two inline sources.
+   escapes, the reference passed to a function and named in a declaration's type (`RefForms`); a namesake
+   private to another module beside a reference that is read whole into a second reference and set back
+   (`RefSaved`, `RefNamesake`); a public reference of an unfolded type (`RefDeclared`); a constant with the
+   reference's exact private name declared in another module by a metaprogram (`RefMoved`); a read through an
+   `unsafe` `Bind` that keeps what it binds, and a cast back to a state (`RefLeak`); an initializer that hands
+   the fresh reference out through a hook and a call (`RefInit`) or starts from another value
+   (`RefInitStart`); the reference, an operation of the state, the private constructor and the starting value
+   named outside their modules, through a metaprogram that names private constants, the starting value named
+   in a `Prop`-valued instance and in a theorem's proof, and a state whose compiled code is a cast of `()`
+   (`RefElsewhere`); declarations that can hold a state outside its module: a function that gives a
+   reference, an array of references, an optional state, a structure field, a class instance and an alias
+   (`Holders`); uses that a macro, an `unsafe` definition that is the compiled code of a harmless one, and a
+   hook's initializer write (`RefMeta`); a state that holds its predecessor, written back by a `match`
+   (`RecState`); operations whose fields hold a state, a function into one, a state behind an alias or inside
+   a wrapper, and one that gives a state as its value (`OpFields`); and a public constructor, a starting value
+   and an interpreter with compiled code of their own, a function returning a state that is not listed, a
+   listed one that does not exist, an interpreter of an unfolded type, a theorem about one operation only and
+   a missing theorem (`OwnerForms`). It also checks the C scan on two inline sources and the test-module rule
+   on a planted import.
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -145,32 +167,50 @@ downloaded):
      `addDecl` and its relatives, `run_cmd`, `run_elab`, `run_meta` and `#eval`. The scan is what sees an
      `example`, which is elaborated and then dropped, so its axioms never reach the built environment. IDEiL's
      own modules are scanned for `theorem` declarations (`productRefusal?`);
-   - no theorem reaches a definition with a compiled replacement;
+   - no theorem reaches a definition with a compiled replacement, through the definitions of any module the
+     toolchain does not ship (`toolchainModules`: the modules whose `.olean` the search path finds under the
+     toolchain's `lib/lean`);
+   - no module the toolchain does not ship, in the theorems' imports or in the imports of any program root
+     (`programRoots`), adds a `csimp` rewrite, declares anything of the form of a `csimp` lemma or exports a
+     symbol (`compiledFaults`); no program root imports a test module (`LeanTests`, `testModuleFaults`);
    - the state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every change of it
      is a value of one of two closed types of operations, `IdeilGui.CacheState.Op` (the operations that give no
      value) and `IdeilGui.CacheState.OpGet α` (those that give a value of type `α`), carried out by the
      interpreters `run : Op → State → State` and `runGet : OpGet α → State → α × State`, which are defined
-     in the module that owns the state's private constructor. The checker imports the shipped GUI's root
-     (`IdeilGui.ProductMain`, no initializer run) with the theorems and decides these rules exactly, on the
-     elaborated declarations, with nothing reduced:
-     1. the state's constructor is private, and so is the reference `IdeilGui.Caches.state`, whose type is
-        exactly `IO.Ref State`;
+     in the module that owns the state's private constructor. The checker imports each of the GUI's two roots
+     (`guiRoots`: `IdeilGui.ProductMain`, which `IDEiL.app` ships, and `IdeilGui.Main`, the test build the
+     goldens and the GUI suites run; no initializer run) with the theorems, applies the same rules to both
+     with no exemption, and decides them exactly, on the elaborated declarations, with nothing reduced. The
+     walked code is every module of the root's imports that the toolchain does not ship, other than the
+     theorems' own:
+     1. the state's constructor is private. The reference is exactly the private name of
+        `IdeilGui.Caches.state` in the module `IdeilGui.Caches` (`Lean.mkPrivateNameCore`), declared in that
+        module, of type exactly `IO.Ref State`, and no other constant of the environment has
+        `IdeilGui.Caches.state` as its user name: a namesake private to another module, which could sort
+        first in a search by user name, is refused, and so is that exact private name declared elsewhere;
      2. the reference's initializer is exactly `IO.mkRef {}` as it elaborates (`IO.mkRef` of the
         `EmptyCollection` instance, lifted by the standard instances): a `do` block, a hook, a call that could
         keep the fresh reference, or another starting value is refused;
      3. every declaration of the walked code whose value or type names the reference (unsafe, partial and
         private ones, the target of an `implemented_by`, the initializer of another reference, what a macro, a
-        metaprogram or a name past the privacy made) is in the reference's module and uses it only in one of
-        three forms: `ST.Ref.modify state (run op)`, `ST.Ref.modifyGet state (runGet op)`, or
-        `bind (ST.Ref.get state) (fun s => b)` where `s` occurs in `b` only as the one argument of the
-        projections `State.view`, `State.atlas` and `State.masks`, so a read gives out only what they
-        project. `op` is any term: the operation is data, and the theorem holds for every one;
-     4. no declaration outside the state's module names a declaration of that module that mentions the state,
-        directly or through another one (the least set closed under mention: the constructor, the
-        operations of `State`, an alias, a family, an instance), except the type, `run`, `runGet` and the
-        three projections; the starting value only in the reference's initializer. The declarations of that
-        module whose type mentions the state after its leading binders are exactly the list `returners`, so a
-        new one needs a deliberate edit;
+        metaprogram or a name past the privacy made) is in the reference's module, names it only in its
+        value, and uses it only in one of three forms: `ST.Ref.modify state (run op)`,
+        `ST.Ref.modifyGet state (runGet op)`, or `bind (ST.Ref.get state) (fun s => b)` where `s` occurs in
+        `b` only as the one argument of the projections `State.view`, `State.atlas` and `State.masks`, so a
+        read gives out only what they project. In each form the world, the monad, the instances and the
+        state's type are exactly those of `IO` as `do` elaborates them (`refArgs`: `IO.RealWorld`, `IO`, the
+        lift of `ST IO.RealWorld` through `BaseIO` by the standard instances, `State`; `bindArgs`: `IO`,
+        `Monad.toBind IO (instMonadEIO IO.Error)`, `State`), so an instance of the code's own (a `Bind` that
+        keeps what it binds) cannot come between. `op` is any term: the operation is data, and the theorem
+        holds for every one;
+     4. no declaration of the walked code outside the state's module, of any kind (theorems and `Prop`-valued
+        instances included), names a declaration of that module that mentions the state, directly or through
+        another one (the least set closed under mention: the constructor, the operations of `State`, an
+        alias, a family, an instance), except the type, `run`, `runGet` and the three projections; the
+        starting value only in the reference's initializer. The one exception is the proof Lean generates that
+        the reference's type is inhabited (`state._proof_1`, of type exactly `Nonempty (ST.Ref IO.RealWorld
+        State)`), which compiled code erases. The declarations of that module whose type mentions the state
+        after its leading binders are exactly the list `returners`, so a new one needs a deliberate edit;
      5. the operations are plain data: `Op` is a `Type` and `OpGet` a `Type → Type`, without parameters, and
         the type of every field of every constructor, and the value type every `OpGet` constructor gives, is
         built from a short list of data types (`Nat`, `Bool`, `String`, `ByteArray`, the fixed-width numbers,
@@ -181,12 +221,24 @@ downloaded):
      6. the theorems `IdeilProofs.Gui.Caches.run_view` and `runGet_view` exist and their statements are exactly
         `∀ op s, (run op s).view = s.view ∨ s.view.gen < (run op s).view.gen` and the same of
         `(runGet op s).2`, compared with an expression the checker builds;
-     7. compiled code replaces neither interpreter nor `ST.Ref.get`, `modify` or `modifyGet`.
+     7. compiled code replaces nothing that `run`, `runGet` or the starting value reach outside the
+        toolchain, nor `ST.Ref.get`, `modify` or `modifyGet`;
+     8. outside the state's module, no declaration of the walked code has a type that names the state or a
+        type that holds one, and no such type is defined there (`holdingTypes`: the least set with the state
+        and every alias, structure, class or family outside its module whose type, value or constructors name
+        a member), except the reference, its initializer and the proof that its type is inhabited. A second
+        reference, a function that gives a reference or a state, an array or an option of them, a structure
+        field, a class instance and a `Prop`-valued instance such as `Nonempty State` are each refused,
+        whatever their kind;
+     9. no declaration of the walked code applies `unsafeCast` or the compiler's `lcCast` or `lcUnreachable`
+        with a type argument that names the state or a type that holds one: no state is forged from another
+        value, and none is cast into another type.
 
-     The C sources under `c/` are scanned for the reference's compiled symbol. Together these give the
-     property by construction: the reference starts as the empty state and every change of it is one
-     application of `run op` or `runGet op` to the state it holds, so each change keeps the view or makes a
-     larger generation, whatever the operation;
+     The C sources under `c/` are scanned for the reference's compiled symbol (its user name mangled, which
+     every form of the symbol contains: `lp_ideil___private_IdeilGui_Caches_0__IdeilGui_Caches_state`).
+     Together these give the property by construction: the reference starts as the empty state and every
+     change of it is one application of `run op` or `runGet op` to the state it holds, so each change keeps
+     the view or makes a larger generation, whatever the operation;
    - every theorem written in the source has a docstring and every module a module docstring opening with a
      `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
      with declaration ranges of its own, which the elaborator records only for a declaration written in the
@@ -266,6 +318,29 @@ root's toolchain and the git packages they share with the root's manifest to be 
   metaprogram runs in a proofs file), and **the reach gate** (`LeanTests/Reach/Theorems.lean`) has the
   product's environment but not the theorems' statements, only the names in `manual/proved-subjects.tsv`;
   the checker has both and a self-test with planted modules.
+- **The reference found by its user name**, the first constant with that name taken. Any module can declare
+  a private constant with the same user name (its private prefix names its own module), and the one that sorts
+  first was checked while the real reference went unchecked. Rejected for the exact private name in the fixed
+  module and a fault for every other constant with that user name.
+- **A list of the reference types to refuse** (`IO.Ref State`, `ST.Ref _ State`) beside the reference. A state
+  can be kept in many other shapes (an option, an array, a structure field, a class instance, a function, an
+  alias). Rejected for rule 8: outside the state's module no type may name the state or a type that holds one,
+  read syntactically, so the set of refused shapes needs no list.
+- **Skipping theorems and `Prop`-valued instances in rule 4**, since a proof is erased from compiled code. A
+  `Nonempty State` instance then fed `Classical.ofNonempty` in a definition whose compiled code was a cast, and
+  the reference started from it. Rejected: every declaration counts, whatever its kind, and the generated proof
+  that the reference's type is inhabited is named exactly.
+- **Use forms that leave their instance arguments free.** `@Bind.bind IO b …` with an `unsafe` `b` that stores
+  what it binds kept a whole state from a read in the allowed form. Rejected for forms whose monad, instances
+  and state type are compared with the expressions of `IO` the checker builds, as the initializer is.
+- **Refusing only the `csimp` lemmas that a theorem reaches**, as `implemented_by` is refused. A `csimp` rewrite
+  is keyed by the function it replaces, often a core one that no IDEiL definition declares, and a local
+  attribute leaves no entry at all. Rejected for refusing every rewrite, every declaration of its form and every
+  export outside the toolchain, which no code of IDEiL or of its packages needs today.
+- **Checking only the product GUI's imports.** The test build (`ideil-gui`), which the goldens and the GUI
+  suites run, imports the test hooks besides; its code would go unchecked. Rejected: the rules are syntactic
+  and an import costs seconds, so both roots are checked with the same rules, and no program root may import a
+  test module.
 - **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
   standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
   widening the allow-list is.
@@ -274,10 +349,11 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
-  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, the rules of the guarded state in
-  `RefForms.lean`, `RefInit.lean`, `RefInitStart.lean`, `RefElsewhere.lean`, `RefMeta.lean`, `RecState.lean`,
-  `OpFields.lean` and `OwnerForms.lean`, and `SkipKernel.lean` for the second check) must each be refused with
-  the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`, `CtorIdx.lean`, `Cell.lean` and
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `CompiledRewrite.lean`, the rules of
+  the guarded state in `RefForms.lean`, `RefSaved.lean` (with `RefNamesake.lean`), `RefDeclared.lean`,
+  `RefMoved.lean`, `RefLeak.lean`, `RefInit.lean`, `RefInitStart.lean`, `RefElsewhere.lean`, `Holders.lean`,
+  `RefMeta.lean`, `RecState.lean`, `OpFields.lean` and `OwnerForms.lean`, and `SkipKernel.lean` for the second
+  check) must each be refused with the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`, `CtorIdx.lean`, `Cell.lean` and
   `CellRef.lean` must pass, and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the
   expected theorems.
 - The caches' interpreters against the operations: `LeanTests/TextureCaches.lean` (`interpreterChecks`) runs a
@@ -299,10 +375,14 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 ## Known limits
 
-1. **A theorem is about the logical value of a definition.** The app runs it compiled, and core Lean's library
-   is partly replaced in compiled code by native implementations (strings, arrays), which are trusted here.
-   That the two agree is Lean's promise, not a theorem of this package; `LeanTests/EditDiff.lean` tests the
-   editor's path through them.
+1. **A theorem is about the logical value of a definition.** The app runs it compiled. The compiled-code trust
+   that remains is the toolchain's as shipped: the compiler, the runtime, and core Lean's own replacements
+   (native implementations of strings and arrays, its `csimp` lemmas, its `implemented_by` and `extern`
+   declarations). No module outside the toolchain may replace compiled code (`compiledFaults`, and
+   `replacedBy?` on what a theorem reaches). That the toolchain's replacements agree with the definitions is
+   Lean's promise, not a theorem of this package; `LeanTests/EditDiff.lean` tests the editor's path through
+   them. `@[inline]` and `@[macro_inline]` change how a definition is compiled, not what a terminating pure
+   definition computes, and are not refused.
 2. **C code is a model read off the source.** The theorems about the packed words prove the decoder against the
    model, not the C.
 3. **`IO` statements trust the system calls.** They hold for whatever the calls return; a disk that changes
@@ -318,8 +398,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
    (`layout_layout_proportional`), and sash drags and the rule that a window resize changes only the High view
    are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.
-7. **The caches' rules read the elaborated declarations.** Every declaration of the shipped GUI's environment
-   is read, whatever made it: a macro, a metaprogram, a name past `private` (a metaprogram's `mkConst` of
+7. **The caches' rules read the elaborated declarations.** Every declaration of the environments of the GUI's
+   two builds is read, whatever made it: a macro, a metaprogram, a name past `private` (a metaprogram's `mkConst` of
    the private name; Lean 4 has no `open private`), `unsafe` and `partial` code, the target of an
    `implemented_by`. Each is planted (`RefElsewhere`, `RefMeta`). What the rules do not read:
    - C code, except a text scan of `c/` for the reference's compiled symbol: C code that reached the
@@ -328,16 +408,26 @@ root's toolchain and the git packages they share with the root's manifest to be 
    - code that the compiler is given without a kernel declaration that names the reference (an IR declaration
      that a metaprogram adds straight to the compiler's tables): the IR is not read;
    - the compiled code: the compiler is trusted to run the declarations as the kernel has them (limit 1).
-     A compiled replacement of the interpreters or of `ST.Ref.get`, `modify` and `modifyGet` is refused, and
-     Lean refuses `implemented_by` on a declaration of another module, so core's functions cannot be given
-     one; the interpreters are `@[inline]`, which changes how they are compiled, not what they compute;
+     A compiled replacement of anything the interpreters or the starting value reach outside the toolchain,
+     or of `ST.Ref.get`, `modify` and `modifyGet`, is refused. Lean refuses `implemented_by` and `extern` on a
+     declaration of another module, but a `csimp` lemma can give any function a replacement, a core one
+     included; no module outside the toolchain may declare one (`compiledFaults`). The interpreters are
+     `@[inline]`, which changes how they are compiled, not what they compute;
+   - values forged by `unsafe` code of types that do not name the state: rule 9 refuses a cast to or from a
+     type that names it, but an operation whose number or string is cast from another object (`unsafeCast ()
+     : Nat`) is not refused. The theorems hold for every operation, and the rules hold for values that are
+     what their types say;
+   - test code: `LeanTests` builds states directly and calls the operations of `State`; no program root may
+     import it, and it is not walked;
    - the state's own module beyond the rules: it may hold other values or references of the state, which no
      other module can name (rule 4) and none of which is the reference; the list of its functions that
      return a state is read from their types, while an alias or an instance that hides the state there is
      kept out of other modules by the closure of rule 4, not by the list;
-   - what reads the reference's view: the theorem says that each change keeps the view or makes a larger
-     generation; that the frame lowers from `Caches.view` and keeps its bytes under that generation is the
-     product's code (`IdeilProofs.Gui.Lower.frame_bytes`, `valid_of_run`), not a rule of the check.
+   - what reads the reference's view. `IdeilProofs.Gui.Lower.frame_bytes` and `valid_of_gen_lt` hold for
+     whatever view is passed to the store. Nothing proves that the frame uses the current view (that
+     `Native.sendFrame` lowers with the view it reads from `Caches.view` and that no change comes between the
+     read and the draw), or that the view names only live textures. The GUI suites and the goldens test
+     these.
 
    A read's continuation is read syntactically, so a read that renames the state (`let t := s`) or passes it
    to a helper of its own is refused even when the helper only projects the view; such a reader is written

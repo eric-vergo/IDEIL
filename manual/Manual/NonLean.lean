@@ -1588,9 +1588,13 @@ file := "Build-bundle-and-gate-scripts"
   checked.
 
   The gate checks the axioms of each declaration against the allow-list. It examines the sources
-  for banned tactics and options, and the docstring of each theorem. It builds the modules of the
-  shipped GUI, and checks that each operation of the state of the texture caches has its theorem.
-  It compares the generated chapter and index with the committed ones.
+  for banned tactics and options, and the docstring of each theorem. It builds the root of each
+  program, in its product and its test build. In the two builds of the GUI, it checks the rules of
+  the state of the texture caches. The reference has its exact private name, and each use of it is
+  a read of the view or a write by `run op` or `runGet op`. No other declaration can keep a state.
+  The two interpreters have their theorems with the exact statement. In the imports of each
+  program, it refuses compiled code outside the toolchain that replaces a function (`csimp`) or
+  gives a symbol (`export`). It compares the generated chapter and index with the committed ones.
 
   Why not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files.
   The Lean program `proofs/ProofsCheck.lean` does the checks.
