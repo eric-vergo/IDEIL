@@ -176,7 +176,7 @@ bulk. Then it queues a press in the page and a jump to `link`, with which the fl
 ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times. When the
 app exits with code 0 before all `expect` steps run, {file}`scripts/gui-drive.sh` fails the run
 with exit code 4. It also names each `expect` step that did not run. All flow runners use it. The
-runner writes the log of the app ({file}`gui.log`) into the work folder, where it counts the
+runner writes the log of the app (`gui.log`) into the work folder, where it counts the
 `expect` steps that ran. Thus a flow that searches or replaces in all the files of its workspace
 opens a subfolder as the workspace (the flow `search` of {file}`tests/gui/app-flows.sh`).
 
