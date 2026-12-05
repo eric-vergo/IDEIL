@@ -183,7 +183,9 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 section): a new private directory per run, holding the tracked sources of the walked libraries as
 they are on disk, the dependencies at their pinned revisions from their git objects, and nothing
 built; every program in it runs with a clean environment and the toolchain that `lean-toolchain`
-pins, named by absolute path (nothing is downloaded; elan's proxies are never called). The
+pins, named by absolute path (nothing is downloaded; elan's proxies are never called; the toolchain
+`scripts/env.sh` finds for the suites must be installed, or the gate stops at once, and must be the
+sealed build's). The
 checkout's own `.lake`, where the tests, the drawing code, the manual and the generator build, is
 never what the check reads.
 
