@@ -124,7 +124,7 @@ class UnsavedWorkTest(unittest.TestCase):
 
     def test_file_at_the_recovery_folders_name(self):
         """A regular file where the recovery folder should be: Ctrl-Q asks, and Ctrl-S from the
-        dialog saves the buffer, so a second Ctrl-Q quits with the text on disk."""
+        dialog saves the buffer and quits, with the text on disk."""
         os.makedirs(self.home)
         with open(self.rdir, "w") as f:
             f.write("not a folder\n")
@@ -133,9 +133,8 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_for(r"Recovery copies cannot be written")
         self.assert_quit_asks(a, r"Unsaved changes in a\.lean")
         a.send_keys("<C-s>")
-        a.wait_until(lambda x: MARK in open(self.path).read(), "the save", 10)
-        a.send_keys("<Esc><C-q>")
         a.wait_exit(10)
+        self.assertIn(MARK, open(self.path).read())
 
     def test_name_that_cannot_name_a_copy(self):
         """A file named with a trailing blank gets no copy: it is named once while typing, and
