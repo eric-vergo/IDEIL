@@ -81,4 +81,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.State.problemsEmptyText}
 
+{apiDecl Ideil.UI.State.checkingAgainText}
+
+{apiDecl Ideil.UI.State.describeCheck}
+
 {apiDecl Ideil.UI.State.tabCheckShown?}

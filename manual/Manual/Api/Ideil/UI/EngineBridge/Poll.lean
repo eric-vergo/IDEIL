@@ -104,6 +104,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.unconfirmedWhy}
 
+{apiDecl Ideil.UI.EngineBridge.costFloor}
+
 {apiDecl Ideil.UI.EngineBridge.startInputs}
 
 {apiDecl Ideil.UI.EngineBridge.shownKey}
