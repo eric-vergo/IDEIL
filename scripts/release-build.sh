@@ -267,6 +267,12 @@ selftest() {
   out="$(code_problems "$T/app")"
   case "$out" in *"Contents/Resources/ideil-gui-product: a Mach-O file the bundle may not hold"*) ;;
     *) echo "selftest: a program among the data was not found"; bad=1 ;; esac
+  # a bundled program whose normalised digest is not the seal's is named
+  mkdir -p "$T/app/Contents/MacOS" && cp "$T/prog" "$T/app/Contents/MacOS/IDEiL"
+  echo "normal $(printf '0%.0s' $(seq 1 64))  .lake/build/bin/ideil-gui-product" >"$T/SEAL"
+  out="$(code_problems "$T/app")"
+  case "$out" in *"Contents/MacOS/IDEiL: not the checked program"*) ;;
+    *) echo "selftest: a program that is not the sealed one was not found"; bad=1 ;; esac
   # the sandbox: a write outside the output folder and one into the sealed root are denied
   mkdir -p "$T/a/out" "$T/sealroot" "$T/c" "$T/victim"
   rl_sandboxed "$here/phase-a.sb" "$T/a" "$T/a" "$T/sealroot" "$T/tc" "$T/c" "$here" -- /bin/sh -c \
@@ -279,20 +285,28 @@ selftest() {
   pa_run probe "(echo x >'$T/victim/y') 2>/dev/null; echo x >\"\$OUT/ok2\"" >/dev/null
   [ -f "$T/a/out/ok2" ] && [ ! -e "$T/victim/y" ] || { echo "selftest: a step of phase A ran outside the sandbox"; bad=1; }
   # the exit check: a process left with the token, and one with its folder in the tree, are found
+  # (ps reads no environment of Apple's own programs, so the token case runs a compiled one)
   token="selftest$$"
-  (cd "$T/a" && exec /usr/bin/env IDEIL_PHASE_A="$token" /bin/sleep 30) & local pid=$!
+  printf '#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n' >"$T/wait.c"
+  /usr/bin/cc -o "$T/wait" "$T/wait.c" || return 1
+  (cd / && exec /usr/bin/env IDEIL_PHASE_A="$token" "$T/wait") & local pid=$!
+  (cd "$T/a" && exec /usr/bin/env -i /bin/sleep 30) & local pid2=$!
   sleep 1
   out="$(rl_left_processes "$token" "$T/a")"
-  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
-  case "$out" in *"process $pid "*) ;; *) echo "selftest: a process left by phase A was not found"; bad=1 ;; esac
+  kill "$pid" "$pid2" 2>/dev/null; wait "$pid" "$pid2" 2>/dev/null
+  case "$out" in *"process $pid "*) ;; *) echo "selftest: a process left by phase A with its token was not found"; bad=1 ;; esac
+  case "$out" in *"process $pid2 "*) ;; *) echo "selftest: a process left in phase A's tree was not found"; bad=1 ;; esac
   # the bounded removal: a victim outside the root, a symbolic link, a folder without the marker
-  mkdir -p "$T/root/seal.aaaaaa" "$T/root/seal.bbbbbb"; ln -s "$T/victim" "$T/root/seal.cccccc"
+  mkdir -p "$T/root/seal.aaaaaa" "$T/root/seal.bbbbbb" "$T/root/victimdir"; ln -s "$T/victim" "$T/root/seal.cccccc"
   rl_marker "$T/root/seal.bbbbbb"
+  printf 'ideil-sealed-build seal.cccccc 1 x\n' >"$T/victim/.sealed-build"
+  printf 'ideil-sealed-build victimdir 1 x\n' >"$T/root/victimdir/.sealed-build"
+  rl_bounded_remove "$T/root" "$T/root/victimdir" >/dev/null && { echo "selftest: removed a folder of another name"; bad=1; }
   rl_bounded_remove "$T/root" "$T/victim" >/dev/null && { echo "selftest: removed a folder outside the root"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.cccccc" >/dev/null && { echo "selftest: removed through a symbolic link"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.aaaaaa" >/dev/null && { echo "selftest: removed a folder without the marker"; bad=1; }
   rl_bounded_remove "$T/root" "seal.bbbbbb" >/dev/null && { echo "selftest: removed a relative path"; bad=1; }
-  [ -d "$T/victim" ] && [ -d "$T/root/seal.aaaaaa" ] || { echo "selftest: the victim was removed"; bad=1; }
+  [ -d "$T/victim" ] && [ -d "$T/root/seal.aaaaaa" ] && [ -d "$T/root/victimdir" ] || { echo "selftest: the victim was removed"; bad=1; }
   rl_bounded_remove "$T/root" "$T/root/seal.bbbbbb" >/dev/null && [ ! -e "$T/root/seal.bbbbbb" ] \
     || { echo "selftest: a sealed build's own folder was not removed"; bad=1; }
   # the proofs stage compares the generated files before anything else: a stale one stops it
@@ -322,6 +336,20 @@ for word in ("docs-build.sh", "books-build.sh", "generator-build.sh", "release-c
         if word in line and "out/" not in line and "$data" not in line and "selftest" not in line \
                 and "OUT/" not in line and "dmg/" not in line:
             print(f"{word}: outside the sandboxed steps: {line.strip()}")
+PY
+)"
+  [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }
+  # the final verification is the last step on the artifacts: verify, the data, the bundle, the
+  # image built, attached read-only and checked, and only then the image's digest
+  out="$("${PY[@]}" - "$0" <<'PY'
+import sys
+t = open(sys.argv[1]).read()
+t = t[t.index('step "phase C: the final verification'):]
+marks = ['sealed-build.sh" verify', "data_problems", 'final_check "$app"', "dmg-build.sh build",
+         "attach -quiet -readonly", 'final_check "$mnt/IDEiL.app"', "release-build: image"]
+at = [t.find(m) for m in marks]
+if -1 in at or at != sorted(at):
+    print("the final verification is not in its order: " + ", ".join(f"{m}@{a}" for m, a in zip(marks, at)))
 PY
 )"
   [ -z "$out" ] || { printf 'selftest: %s\n' "$out"; bad=1; }

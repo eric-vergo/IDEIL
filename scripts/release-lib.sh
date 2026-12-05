@@ -152,8 +152,10 @@ rl_sandboxed() {
 
 # rl_left_processes TOKEN TREE...: prints each process of this account that is still running
 # and carries TOKEN in its environment (every step of phase A is started with
-# IDEIL_PHASE_A=<TOKEN>), or whose current folder or program lies under one of the TREEs
-# (`lsof -d cwd,txt`); nothing when none is left.
+# IDEIL_PHASE_A=<TOKEN>; `ps -E` reads the environment of every program but Apple's own), or whose
+# current folder or program lies under one of the TREEs (`lsof -d cwd,txt`); nothing when none is
+# left. An Apple program that dropped the token and left the trees is not seen: the sandbox, not
+# this check, confines it.
 rl_left_processes() {
   local token="$1"; shift
   # (the name and the token are passed apart, so this awk's own command line does not match)

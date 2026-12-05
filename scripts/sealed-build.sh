@@ -798,6 +798,12 @@ rules_selftest() {
   [ -d "$T/realroot/seal.live01" ] || { echo "rules selftest: the sweep removed a running build's folder"; bad=1; }
   [ ! -e "$T/realroot/seal.dead01" ] || { echo "rules selftest: the sweep kept a stopped build's folder"; bad=1; }
   [ -d "$T/realroot/seal.nomark" ] && [ -d "$T/victim" ] || { echo "rules selftest: the sweep removed a folder it may not"; bad=1; }
+  # verify: a seal from modified files passes only with --allow-modified
+  mkdir -p "$T/fake/src"
+  printf 'ideil-seal 1\ncommit c0\nexported worktree staged-modified\nresult PASS\n' >"$T/fake/SEAL"
+  verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" >/dev/null && { echo "rules selftest: a staged-modified seal passed verify"; bad=1; }
+  verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" --allow-modified >/dev/null || { echo "rules selftest: --allow-modified refused a modified seal"; bad=1; }
+  verify "$T/fake" --commit c0 --digest 0 --allow-modified >/dev/null && { echo "rules selftest: a seal of another digest passed"; bad=1; }
   chmod 700 "$T/openroot"; /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
   echo "sealed-build rules selftest: FAIL"; return 1

@@ -565,9 +565,12 @@ directory, the toolchain or the release's output while a release runs.
   with "Operation not permitted" (the step's log shows it; the kernel logs the denial). `iconutil`
   cannot run inside it (it needs the LaunchServices database), so the icon set is joined in phase C,
   where `iconutil` and `tiffutil` are system tools reading data. When the steps have ended, no process
-  may be left that carries the token in its environment (`ps -E`) or has its current folder or program
-  under phase A's trees (`lsof -d cwd,txt`); a daemon that drops both is still confined by the sandbox
-  to phase A's tree, whose files are checked against the manifest again at the end. Then the release
+  may be left that carries the token in its environment (`ps -E`, which reads the environment of every
+  program but Apple's own) or has its current folder or program under phase A's trees (`lsof -d
+  cwd,txt`). A daemon that runs an Apple program, drops the token and leaves the trees is not seen; it
+  is still confined by the sandbox to phase A's tree, whose files phase C copies and checks against
+  the manifest, and checks again at the end (the attack runs left such a daemon trying to overwrite the
+  bundle's programs for fifteen minutes; every write was refused). Then the release
   writes the phase-A manifest (each output file's SHA-256, and a Mach-O file's normalised one) into
   phase C's private folder and keeps its digest. Phase A's output is data: its files are copied into the
   bundle by name, never as the bundle's programs.
