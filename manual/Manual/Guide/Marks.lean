@@ -479,10 +479,12 @@ These are the things that the marks above leave out. They do not change:
   loads in one session (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4). After the fourth load, IDEiL
   opens a different file with the external engine. After the fifth load, it also moves the file
   that you look at to the external engine. The message line tells you this. There, the strongest
-  mark is the dash `–`, and IDEiL does not find a build made outside IDEiL. The terminal UI next to
-  the app always uses the embedded engine. Thus a session on a Mathlib project can get to this
-  limit. To get the marks back, quit IDEiL and start it again. To change the limit, set
-  `IDEIL_EMBEDDED_MAX_IMPORTS` before you start IDEiL. `0` means no limit.
+  mark is the dash `–`, and IDEiL does not find a build made outside IDEiL. This limit applies only
+  when IDEiL uses the embedded engine: when you set `IDEIL_ENGINE=embedded`, or when IDEiL finds no
+  worker next to its program. The terminal UI that you move away from the app finds no worker. A
+  session on a Mathlib project with the embedded engine can get to this limit. To get the marks
+  back, quit IDEiL and start it again. To change the limit, set `IDEIL_EMBEDDED_MAX_IMPORTS` before
+  you start IDEiL. `0` means no limit.
 * The settings of a project are `lean-toolchain`, a lakefile and `lake-manifest.json`, also those of
   a package. After each change of these settings, IDEiL confirms each tab of the project again
   when the tab is shown. This

@@ -885,9 +885,11 @@ Two of them bound what every tick means, so they come first:
     after the fifth (the status step of `poll`); the message line says "Imports loaded N times
     (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)". There the
     strongest mark is the dash `–` (item 5: no second checker on that route, and a build outside
-    IDEiL is not noticed). The terminal UI written beside the app bundle has no worker of its own
-    and always runs the embedded engine, so a session on a Mathlib project reaches the limit in
-    ordinary work. The marks come back when IDEiL is quit and started again (the count is of the
+    IDEiL is not noticed). The limit applies only where the embedded engine runs: with
+    `IDEIL_ENGINE=embedded`, or when no worker is found beside the program. The terminal UI written
+    beside the app bundle runs the app's worker through links beside it (`scripts/build-manifest.py
+    beside`), so it reaches the limit only when it is moved away from the app (it then says once that
+    it uses the embedded engine). The marks come back when IDEiL is quit and started again (the count is of the
     process; Restart Engine does not reset it), or with a larger `IDEIL_EMBEDDED_MAX_IMPORTS` set
     before the start. The supervised engine (the default wherever its worker is found: the app, a
     checkout's builds) imports in its worker, whose memory goes with it, and has no such limit.

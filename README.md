@@ -66,7 +66,7 @@ variables). The product build honours none of them:
 
 ```sh
 lake build ideil-product ideil-gui-product ideil-engine
-bash scripts/bundle-app.sh --no-docs --no-generator   # dist/IDEiL.app and dist/ideil
+bash scripts/bundle-app.sh --no-docs --no-generator   # dist/IDEiL.app and dist/ideil (it runs the app's worker)
 ```
 
 With the manual and the blueprint site generator inside the app:

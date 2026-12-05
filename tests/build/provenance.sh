@@ -2,7 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The provenance of a bundle (docs/design/build-manifests.md), without building one:
-#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests);
+#   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests, the
+#      worker's links beside the terminal editor);
 #   2. the raylib pin (lakefile.lean `raylibPin`, `raylibCheck`, run with the toolchain's `lean` as
 #      tests/build/local_headers.sh runs `localHeaders`): the installed raylib passes when it is
 #      the pinned one, and fake prefixes (copies under /tmp with one byte of libraylib.a changed, a
