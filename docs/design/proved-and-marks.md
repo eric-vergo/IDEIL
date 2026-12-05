@@ -223,6 +223,25 @@ and its packages are `module` files: 5 parts each), and one round of a `stat` of
 for the `.olean` files alone. All five parts are needed: the `.ir` parts carry the code that the macros,
 tactics, `#eval` and `native_decide` of a dependent file run.
 
+**Lake's artifact cache.** With the cache on, a module Lake takes from the cache has its build products
+only there, each named by its content, and `lake setup-file` names them in `importArts`; the build
+folder holds the `.ilean` and Lake's record of the build (`M.trace`). The engines import such a module from
+those files, as Lean's server does (`Lean.Language.Lean.SetupImportsResult.importArts`, which
+`Lean.importModules` reads as `arts`): `Project.parseSetupFile` keeps the modules whose `.olean` is not at
+the module's path under a search path root (`SetupResult.importArts`), the embedded engine takes them in
+`Embedded.create`, and the worker reads them from its standard input before any request (`--import-arts
+N`: for Mathlib, 9 117 modules of five files each, far over a command line's limit). Every other module is
+imported by the search path, which leads to the files Lake names, so a project without the cache imports
+as before. The inputs of a module of the cache are the files Lake named and its record: a new build names
+other files and leaves the old ones as they were, so only the record's change shows it, and a restart of an
+engine with such imports asks Lake again (a restart with the setup kept would import the old files and
+find the record unchanged). A late setup whose `importArts` differ from the started one restarts the engine
+(`lateVerdict`). Weighed and not taken: stamping only the cache files (a new build is never found);
+watching the cache's folder (every build of any project writes there); `restoreAllArtifacts`, which makes
+Lake copy every module into the build folder (it is the project's choice, and the engines must follow
+what Lake names); passing the whole `importArts` (for a project without the cache it names the files the
+search path leads to, and it would send megabytes to every worker for nothing).
+
 **How often the inputs are asked about.** The bridge asks before it reports `ready` (once per operation
 epoch), every engine when a build IDEiL started ends, and periodically for the followed document: a periodic
 round starts `inputsIntervalMs` after the start of the last, the larger of `Config.inputsPollMs` (2 s) and

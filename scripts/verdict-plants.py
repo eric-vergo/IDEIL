@@ -249,6 +249,11 @@ PLANTS = {
                        (EMBEDDED, "    #[olean, OLeanLevel.server.adjustFileName olean, "
                         "OLeanLevel.private.adjustFileName olean,\n      olean.withExtension "
                         "\"ir.sig\", olean.withExtension \"ir\"]", "    #[olean]")]),
+    "cache-record-dropped": ("the engine lists the files of a module from Lake's artifact cache "
+                             "without Lake's record of its build: a new build that names other "
+                             "files in the cache leaves the double tick", [
+                                 (EMBEDDED, "      for part in a.toArrays.flatten ++ record?.toArray do\n",
+                                  "      for part in a.toArrays.flatten do\n")]),
     "lists-nothing-ready": ("the bridge reads one of IDEiL's own engines that lists nothing for a "
                             "check it states finished as confirmed: the double tick stands on "
                             "inputs nothing watches", [
@@ -278,6 +283,7 @@ LANES = {
     "toolchain-names-looked-for": LOOKUP_LANE,
     "inputs-gap-dropped": LOOKUP_LANE,
     "olean-only": LOOKUP_LANE,
+    "cache-record-dropped": LOOKUP_LANE,
 }
 
 

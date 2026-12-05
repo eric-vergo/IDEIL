@@ -108,7 +108,7 @@ the import in `importCount` and runs `onImport` (the engine records when the imp
 loads them as the language server does when this process can host them, each one time
 (`Ideil.Engine.Embedded.Plugins`). -/
 def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
-    (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
+    (importArts : NameMap ImportArtifacts) (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
     ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot
       Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
@@ -124,15 +124,25 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
     imports := stx.imports
     opts
     plugins := plugins.map Lean.Plugin.ofFilePath
+    importArts
   }
 
-/-- A new incremental processor for the main module `mod`, with the options and plugins of the
-project (`create`). `onImport` runs when each import starts (`setupImports`). -/
+/-- A new incremental processor for the main module `mod`, with the options, plugins and build
+products in Lake's artifact cache of the project (`create`). `onImport` runs when each import starts
+(`setupImports`). -/
 def mkProcessor (mod : Name) (project : LeanOptions := {})
-    (plugins : Array System.FilePath := #[]) (onImport : IO Unit := pure ()) :
+    (plugins : Array System.FilePath := #[]) (importArts : NameMap ImportArtifacts := {})
+    (onImport : IO Unit := pure ()) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
   let opts ← elabOpts project
-  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins onImport))
+  Language.mkIncrementalProcessor
+    (Language.Lean.process (setupImports mod opts plugins importArts onImport))
+
+/-- The build products of `SetupResult.importArts` as the import takes them: for each module, Lake's
+two groups of files (`[[olean, olean.server?, olean.private?], [ir.sig, ir?]]`). -/
+def importArtsOf (xs : Array (String × Array (Array System.FilePath))) :
+    NameMap ImportArtifacts :=
+  xs.foldl (init := {}) fun m (mod, groups) => m.insert mod.toName (.ofArrays groups)
 
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
@@ -546,6 +556,11 @@ loaded: `Lean.findOLean` answers from the folder of the module's package that it
 import, without a look at the file, so the reason is a defense. -/
 def notFoundWhy (m : Name) : String := s!"no build product of {m} on the search path"
 
+/-- Why the inputs of a check are not all listed when module `m` was imported from the files that
+Lake names in its artifact cache and the search path leads to no record of Lake's build of it
+(`<root>/M.trace`): a new build of `m` names other files, and nothing would tell. -/
+def noTraceWhy (m : Name) : String := s!"no record of Lake's build of {m} on the search path"
+
 /-- Why a check is not confirmed as current when the native library `p` of the project (a
 `dynlib` or a plugin of Lake) changed after this process loaded it. A process loads a library one
 time, so its code stays what was loaded until the process ends. -/
@@ -563,9 +578,18 @@ that it depends on. A file modified at or after `importAt` (the start of the imp
 list, because it is possible that the import read either version. A header whose imports did not
 load lists what it looked for (`listLookedFor`).
 
-The list says why it is not complete (`InputsBase.gap?`) when the header was not read, or when the
-search path does not lead to the build product of a module that the import read. -/
-def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
+A module of `arts` (Lake's artifact cache, `State.importArts`) was imported from the files that
+Lake names, so those are listed, each present (a file of the cache is named by its content, so it
+is not rewritten). Beside them is Lake's record of its build, `M.trace`, as the search path finds
+it: Lake writes it again with every build of the module, which names other files in the cache. Its
+change is a change of the inputs, so a new build is found although the files that were read stay
+as they were.
+
+The list says why it is not complete (`InputsBase.gap?`) when the header was not read, when the
+search path does not lead to the build product of a module that the import read, or, for a module
+of the cache, to the record of its build (`noTraceWhy`). -/
+def listInputs (d : DocState) (importAt : Nat) (arts : NameMap ImportArtifacts := {}) :
+    IO InputsBase := do
   let some parsed := d.snap.result? | return { importAt, gap? := some headerNotReadWhy }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
   let processed := parsed.processedSnap.get
@@ -576,8 +600,21 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
   let mut tainted? : Option String := none
   let mut gap? : Option String := none
   let header := hps.cmdState.env.header
+  let sp ← Lean.searchPathRef.get
   for h : i in [0:header.moduleNames.size] do
     let m := header.moduleNames[i]
+    -- a module of Lake's artifact cache: the files the import read, and the record of the build
+    if let some a := arts.find? m then
+      let record? ← sp.findModuleWithExt "trace" m
+      if record?.isNone && gap?.isNone then gap? := some (noTraceWhy m)
+      for part in a.toArrays.flatten ++ record?.toArray do
+        match ← fileStamp part with
+        | some (mtimeNs, size) =>
+          if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
+          files := files.push { module := toString m, path := part, mtimeNs, size }
+        -- (a file the import read that is gone)
+        | none => if tainted?.isNone then tainted? := some (toString m)
+      continue
     let path? ← try some <$> Lean.findOLean m catch _ => pure none
     let some path := path? | do
       if gap?.isNone then gap? := some (notFoundWhy m)
@@ -621,8 +658,8 @@ def inputs (st : State) : IO InputsState := do
   unless r.finished && r.gen == d.gen do return .untracked
   let importAt ← st.importAt.get
   let base ← match ← st.inputsBase.get with
-    | some b => if b.importAt == importAt then pure b else listInputs d importAt
-    | none => listInputs d importAt
+    | some b => if b.importAt == importAt then pure b else listInputs d importAt st.importArts
+    | none => listInputs d importAt st.importArts
   st.inputsBase.set (some base)
   if let some m := base.tainted? then return .changed m
   for f in base.files do
@@ -667,6 +704,8 @@ def initProcess : IO Unit := do
   are added around them.
 * `options`: the options of the project from Lake (`elabOpts`).
 * `plugins`: its plugin libraries (`setupImports`).
+* `importArts`: the build products that Lake names for modules outside the search path (its
+  artifact cache, `importArtsOf`). The import reads these files for those modules.
 * `permit`: the proof that workspace trust permits an engine for the folder whose files this engine
   elaborates (`Ideil.Rt.Permit.ask .engine`). An elaboration runs the code of the file in this
   process and loads the native code of the project into it. Thus, no embedded engine exists without
@@ -674,7 +713,7 @@ def initProcess : IO Unit := do
 def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
     (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})
-    (plugins : Array System.FilePath := #[]) :
+    (plugins : Array System.FilePath := #[]) (importArts : NameMap ImportArtifacts := {}) :
     IO Engine := do
   initProcess
   unless searchPath.isEmpty do
@@ -687,7 +726,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
   -- set by `shutdown`: a stopped engine never states a finished check
   let down ← IO.mkRef false
   let st : State := {
-    processor := ← IO.mkRef (← mkProcessor `_root_ options plugins)
+    processor := ← IO.mkRef (← mkProcessor `_root_ options plugins importArts)
     importAt
     inputsBase := ← IO.mkRef none
     doc := ← IO.mkRef none
@@ -703,6 +742,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     statusCache := ← IO.mkRef {}
     headerDiags := ← IO.mkRef ("", #[], #[])
     libs := dynlibs ++ plugins
+    importArts
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
@@ -710,7 +750,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod options plugins noteImport)
+      st.processor.set (← mkProcessor mod options plugins importArts noteImport)
     current.set (some (path, version, text))
     startRun st path version text
   return {

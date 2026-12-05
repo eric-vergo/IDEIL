@@ -636,6 +636,12 @@ done
 #         with its reason, never `unchanged`.
 #   mods   a plain file that imports a `module` file: every part of its build product that the
 #          import reads is listed (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`).
+#   cache  the same project with Lake's artifact cache on (the cache in this lane's scratch folder,
+#          `LAKE_CACHE_DIR`), built first in a seed checkout so that the project's build takes `A`
+#          from the cache and its build folder holds no `.olean` of `A`: the file is checked clean
+#          from the files Lake names in the cache, which are listed with Lake's record of the build
+#          of `A` (five files and `A.trace`); `A` changed and taken from the cache again, a new check
+#          reads the new files and reports the error.
 mkdir -p "$lk/roots/Lean" "$lk/roots/LeanSearchClient" "$lk/loose"
 cp "$root/lean-toolchain" "$lk/roots/lean-toolchain"
 printf 'name = "roots"\ndefaultTargets = ["Roots"]\n[[lean_lib]]\nname = "Roots"\nroots = ["Lean.LocalProbe", "LeanSearchClient.LocalProbe", "Main"]\n' >"$lk/roots/lakefile.toml"
@@ -652,6 +658,14 @@ printf 'name = "mods"\ndefaultTargets = ["Mods"]\n[[lean_lib]]\nname = "Mods"\nr
 printf 'module\n\npublic def f : Nat := 1\n' >"$lk/mods/A.lean"
 printf 'import A\n\ntheorem fb : f = 1 := rfl\n' >"$lk/mods/Main.lean"
 (cd "$lk/mods" && "$lake" build >"$out/lookup-mods-build.log" 2>&1) || { echo "lookup: the mods project did not build"; cat "$out/lookup-mods-build.log"; }
+for d in seed cache; do
+  mkdir -p "$lk/cache-$d"; cp "$root/lean-toolchain" "$lk/cache-$d/lean-toolchain"
+  printf 'name = "mods"\ndefaultTargets = ["Mods"]\nenableArtifactCache = true\n[[lean_lib]]\nname = "Mods"\nroots = ["A", "Main"]\n' >"$lk/cache-$d/lakefile.toml"
+  printf 'module\n\npublic def f : Nat := 1\n' >"$lk/cache-$d/A.lean"
+  printf 'import A\n\ntheorem fb : f = 1 := rfl\n' >"$lk/cache-$d/Main.lean"
+  (cd "$lk/cache-$d" && LAKE_CACHE_DIR="$lk/lakecache" GIT_ALLOW_PROTOCOL=file "$lake" build >"$out/lookup-cache-$d-build.log" 2>&1) || { echo "lookup: the $d project with the artifact cache did not build"; cat "$out/lookup-cache-$d-build.log"; }
+done
+if [ -e "$lk/cache-cache/.lake/build/lib/lean/A.olean" ]; then fail=$((fail+1)); echo "FAIL lookup: the project's build did not take A from Lake's artifact cache (the case does not arise)"; else pass=$((pass+1)); fi
 for e in embedded supervised; do
   o="$out/lookup-roots.inputs.$e"
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/roots/Main.lean" >"$o" 2>"$o.err"; rc=$?
@@ -669,10 +683,29 @@ for e in embedded supervised; do
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/mods/Main.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 5' "$o"; then pass=$((pass+1))
   else fail=$((fail+1)); echo "FAIL lookup: every part of a module file's build product that the import reads is an input [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-cache.diags.$e"
+  LAKE_CACHE_DIR="$lk/lakecache" GIT_ALLOW_PROTOCOL=file "$bin" --engine "$e" --timeout 60000 --diags "$lk/cache-cache/Main.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && [ ! -s "$o" ] && ! grep -q '^project:' "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a module Lake takes from its artifact cache is imported from the files Lake names there [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-cache.inputs.$e"
+  LAKE_CACHE_DIR="$lk/lakecache" GIT_ALLOW_PROTOCOL=file "$bin" --engine "$e" --timeout 60000 --inputs "$lk/cache-cache/Main.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -qx 'inputs: unchanged 6' "$o"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: the files of a module from Lake's artifact cache and the record of its build are inputs [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
   o="$out/lookup-unread.inputs.$e"
   "$bin" --engine "$e" --timeout 60000 --inputs "$lk/loose/Unread.lean" >"$o" 2>"$o.err"; rc=$?
   if [ $rc -eq 0 ] && grep -qx "inputs: incomplete its engine did not read the file's header" "$o"; then pass=$((pass+1))
   else fail=$((fail+1)); echo "FAIL lookup: a header that was not read gives an answer that is not complete [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+# A changed in the seed and in the project, the project's build taking the new A from the cache
+for d in seed cache; do
+  printf 'module\n\npublic def f : Nat := 2\n' >"$lk/cache-$d/A.lean"
+  (cd "$lk/cache-$d" && LAKE_CACHE_DIR="$lk/lakecache" GIT_ALLOW_PROTOCOL=file "$lake" build A >>"$out/lookup-cache-$d-build.log" 2>&1) || echo "lookup: A of the $d project with the artifact cache did not build again"
+done
+for e in embedded supervised; do
+  o="$out/lookup-cache.rebuilt.$e"
+  LAKE_CACHE_DIR="$lk/lakecache" GIT_ALLOW_PROTOCOL=file "$bin" --engine "$e" --timeout 60000 --diags "$lk/cache-cache/Main.lean" >"$o" 2>"$o.err"; rc=$?
+  if grep -q '^3:[0-9-]*:[0-9]* error' "$o" && [ ! -e "$lk/cache-cache/.lake/build/lib/lean/A.olean" ]; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a module taken again from Lake's artifact cache after a change is read anew [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
 done
 rm -rf "$lk"
 fi  # lookup

@@ -184,6 +184,10 @@ structure State where
   /-- The native libraries of the project that the engine was given (its `dynlibs` and plugins).
   Those that the process loaded are inputs of every check (`Embedded.loadedLibs`). -/
   libs : Array System.FilePath := #[]
+  /-- The build products that Lake names for modules outside the search path (its artifact cache):
+  the import reads these files for those modules (`Lean.importModules`'s `arts`), and they are the
+  inputs of those modules (`Embedded.listInputs`). -/
+  importArts : NameMap ImportArtifacts := {}
 
 /-- True if the range `r` contains the position `p`, ends included (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=

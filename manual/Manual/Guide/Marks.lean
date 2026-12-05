@@ -448,9 +448,10 @@ These are the things that the marks above leave out. They do not change:
   does not watch it. The folder of a file decides this, not the name of its module. Thus IDEiL
   watches a module of your project with a name that starts with `Lean` or `Std`.
 * Lake can keep built files in its artifact cache. Then Lake does not put a module that it takes
-  from the cache in the build folder of the project. The engines of IDEiL find a built file by the
-  name of its module, in the build folders. Thus they report the import as missing, and IDEiL
-  shows no positive mark.
+  from the cache in the build folder of the project. Lake names the files in the cache, and the
+  engines of IDEiL import the module from these files. IDEiL also watches the record that Lake
+  writes for each build of the module. A new build puts new files in the cache, and Lake writes the
+  record again. IDEiL then checks the file again with the new files.
 * IDEiL does not watch the files that a check reads while Lean elaborates the file. Examples are a
   file that `include_str` reads and a file that an elaborator or a tactic of the project opens.
   IDEiL also does not watch what an `#eval`, `run_cmd` or `initialize` block reads when it runs. This

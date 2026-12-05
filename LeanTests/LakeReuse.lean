@@ -136,6 +136,33 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   check "parseSetupFile: Lake 5's plugins, and the roots"
     ((parseSetupFile sf).toOption.map (fun r => (r.plugins, r.searchPath)) ==
       some (fps #["/p/lib/libV.dylib"], fps #["/p/lib/lean"])) ""
+  -- Lake's artifact cache: a module whose `.olean` is not at its module's path gives no root and
+  -- is kept with its files; a setup with other files of the cache is another build
+  let sfc := "{\"importArts\": {\"A.B\": [[\"/p/lib/lean/A/B.olean\"]], \
+    \"C\": [[\"/k/artifacts/0123.olean\", \"/k/artifacts/4567.olean.server\"], \
+    [\"/k/artifacts/89ab.ir.sig\"]]}}"
+  let cached := parseSetupFile sfc
+  check "parseSetupFile: a module of Lake's artifact cache gives no root and is kept with its files"
+    ((cached.toOption.map (fun r => (r.searchPath, r.importArts))) ==
+      some (fps #["/p/lib/lean"], #[("C", #[fps #["/k/artifacts/0123.olean",
+        "/k/artifacts/4567.olean.server"], fps #["/k/artifacts/89ab.ir.sig"]])])) s!"{repr cached}"
+  check "parseSetupFile: a module whose olean is at its path under a root is not kept"
+    (atModulePath `A.B "/p/lib/lean/A/B.olean" && !atModulePath `A.B "/p/lib/lean/XA/B.olean" &&
+     !atModulePath `C "/k/artifacts/0123.olean") ""
+  let artsOf (h : String) : SetupResult :=
+    { searchPath := fps #["/l/a"], importArts := #[("C", #[fps #[s!"/k/{h}.olean"]])] }
+  check "verdict: other files of Lake's artifact cache: restart, and the reason says so"
+    (lateVerdict (artsOf "01") (artsOf "01") == .same &&
+     lateVerdict (artsOf "01") (artsOf "02") == .restart (restartReason 0 0 (arts := true)) &&
+     restartReason 0 0 (arts := true) == "engine restarted: this file's build products from \
+       Lake's artifact cache differ from its quick start's") (restartReason 0 0 (arts := true))
+  let lines := Ideil.Engine.Worker.importArtsLines
+    ((List.range 300).toArray.map fun i => (s!"M{i}", #[fps #[s!"/k/{i}.olean"]]))
+  let back := Ideil.Engine.Worker.readImportArts lines
+  check "worker: the build products of the artifact cache go in lines of 256 modules and come \
+      back whole"
+    (lines.size == 2 && (back.toOption.map (·.size)) == some 300 &&
+     ((back.toOption.bind (·.find? `M299)).bind (·.olean?)) == some "/k/299.olean") ""
   let sys : System.FilePath := "/tc/lib/lean"
   check "parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
     (parseEnvDump "HOME=/h\nLEAN_PATH=/p/a:/tc/lib/lean:/p/b\nLEAN_SRC_PATH=/p/s\n" sys ==

@@ -21,7 +21,9 @@ lookup runs Lake in the workspace root (`lakeFor`: the `lake` of the workspace t
 1. `lake --no-build setup-file <file>`. On Lake 5.0.0-src (Lean 4.36.0), it prints
    `{"importArts": {"<Mod>": [["/abs/.../Mod.olean", ...]]}, "dynlibs": [...], ...}`. The search
    path is the set of `lib/lean` roots of those oleans (the olean path without the path suffix of
-   the module). `--no-build` makes it exit immediately (code 3) when an import is out of date. Thus
+   the module). A module whose `.olean` Lake names in its artifact cache (named by its content, so
+   not at the module's path) gives no root: it is kept with its files (`SetupResult.importArts`), and
+   the engines import it from them. `--no-build` makes it exit immediately (code 3) when an import is out of date. Thus
    a project that was never built reports "run build", and does not hang in a long build.
 2. Next to it, one `lake env printenv` (`lakeEnv`). This gives the `LEAN_PATH` of Lake (the library
    directory of each package: the project-wide roots) and `LEAN_SRC_PATH` (for go-to-definition,
@@ -90,6 +92,14 @@ structure SetupResult where
   /-- The `LEAN_SRC_PATH` of Lake (the source directories of the package and its dependencies) for
   go-to-definition (`Ideil.Engine.SrcPath`). It is `#[]` when Lake failed. -/
   srcPath : Array System.FilePath := #[]
+  /-- The modules whose build products `setup-file` names (`importArts`) somewhere else than the
+  search path leads to, each with Lake's two groups of files (`[[olean, olean.server?,
+  olean.private?], [ir.sig, ir?]]`). Lake does this for a module that it takes from its artifact
+  cache: the files are in the cache, named by their content, and the build folder holds only its
+  `.ilean`. The engines import such a module from these files (`Lean.importModules`'s `arts`), as
+  the server of Lean does, and import every other module by the search path, which leads to the
+  files that Lake names. `#[]` for a project without the cache. -/
+  importArts : Array (String × Array (Array System.FilePath)) := #[]
   deriving Repr, Inhabited, BEq
 
 /-- How often (ms) a Lake lookup that runs asks again if its permit is still valid. -/
@@ -155,25 +165,37 @@ def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run
     p := p.parent.getD p
   return p
 
+/-- True if `olean` is where a search path entry leads for module `mod`: its path ends with the
+module's own (`A/B.olean` for `A.B`, by whole components). A file in Lake's artifact cache is named
+by its content and is not. -/
+def atModulePath (mod : Name) (olean : System.FilePath) : Bool :=
+  let rel := "/".intercalate (mod.components.map (·.toString (escape := false))) ++ ".olean"
+  olean.toString.endsWith ("/" ++ rel)
+
 /-- Parses `lake setup-file` JSON (the shape of Lake 5). It also accepts the older `paths.oleanPath`
-shape. -/
+shape. The search path is the set of roots of the `.olean` files of `importArts` that are at their
+module's path (`atModulePath`); a module whose `.olean` is elsewhere (Lake's artifact cache) is
+kept with its files (`SetupResult.importArts`) and gives no root. -/
 def parseSetupFile (out : String) : Except String SetupResult := do
   -- Lake may print log lines before the JSON object
   let jsonLine := ((out.splitOn "\n").filter (·.startsWith "{")).getLastD ""
   let j ← JsonCap.parse jsonLine
   let mut roots : Array System.FilePath := #[]
+  let mut displaced : Array (String × Array (Array System.FilePath)) := #[]
   let add (roots : Array System.FilePath) (p : System.FilePath) :=
     if roots.contains p then roots else roots.push p
+  let strs (fs : Array Json) : Array System.FilePath :=
+    fs.filterMap fun | .str s => some s | _ => none
   if let .ok (.obj arts) := j.getObjVal? "importArts" then
     for ⟨mod, v⟩ in arts.toArray do
       let name := mod.toName
-      let files : Array Json := match v with
-        | .arr groups => groups.foldl (init := #[]) fun acc g =>
-            match g with | .arr fs => acc ++ fs | f => acc.push f
+      let groups : Array (Array System.FilePath) := match v with
+        | .arr gs => gs.map fun | .arr fs => strs fs | f => strs #[f]
         | _ => #[]
-      for f in files do
-        if let .str s := f then
-          if s.endsWith ".olean" then roots := add roots (oleanRoot name s)
+      for f in groups.flatten do
+        if f.toString.endsWith ".olean" then
+          if atModulePath name f then roots := add roots (oleanRoot name f)
+          else displaced := displaced.push (mod, groups)
   if let .ok paths := j.getObjVal? "paths" then
     if let .ok (.arr ps) := paths.getObjVal? "oleanPath" then
       for p in ps do
@@ -190,7 +212,8 @@ def parseSetupFile (out : String) : Except String SetupResult := do
   let options := match j.getObjVal? "options" with
     | .ok o@(.obj _) => o.compress
     | _ => "{}"
-  return { searchPath := roots, dynlibs, plugins, options, source := "setup-file" }
+  return { searchPath := roots, dynlibs, plugins, options, source := "setup-file",
+           importArts := displaced }
 
 private def lastLines (s : String) (n : Nat := 3) : String :=
   let ls := (s.splitOn "\n").filter (!·.trimAscii.isEmpty)
@@ -899,22 +922,27 @@ inductive LateVerdict where
   deriving Repr, Inhabited, BEq
 
 /-- The status-line reason for a restart: `roots` folders and `libs` libraries were missing, and
-(`options`) the file's own options differ from those it started with. -/
-def restartReason (roots libs : Nat) (options : Bool := false) : String :=
+(`options`) the file's own options differ from those it started with, or (`arts`) the build
+products that Lake names in its artifact cache differ. -/
+def restartReason (roots libs : Nat) (options : Bool := false) (arts : Bool := false) : String :=
   let part (n : Nat) (one many : String) : List String :=
     if n == 0 then [] else [s!"{n} {if n == 1 then one else many}"]
   let what := ", ".intercalate
     (part roots ".olean folder" ".olean folders" ++
       part libs "precompiled library" "precompiled libraries")
   let missing := s!"engine restarted: this file needs {what} its quick start did not have"
-  if !options then missing
+  let others := (if options then ["Lake options"] else []) ++
+    (if arts then ["build products from Lake's artifact cache"] else [])
+  if others.isEmpty then missing
   else if what.isEmpty then
-    "engine restarted: this file's Lake options differ from its quick start's"
-  else s!"{missing}, and other Lake options"
+    s!"engine restarted: this file's {" and ".intercalate others} differ from its quick start's"
+  else s!"{missing}, and other {" and ".intercalate others}"
 
 /-- `lateVerdict started late`: the verdict for an engine that started with `started`. The paths are
 compared as they are (`judge` makes them canonical first). Only what the engines use counts: the
-roots, the shared libraries (`dynlibs` and `plugins`) and the options. -/
+roots, the shared libraries (`dynlibs` and `plugins`), the options and the build products that Lake
+names outside the search path (`importArts`: a file in the artifact cache is named by its content,
+so other files are another build). -/
 def lateVerdict (started late : SetupResult) : LateVerdict :=
   match late.warning? with
   | some w => .warn w
@@ -923,8 +951,9 @@ def lateVerdict (started late : SetupResult) : LateVerdict :=
     let libs := (late.dynlibs ++ late.plugins).filter
       (!(started.dynlibs ++ started.plugins).contains ·)
     let opts := late.options != started.options
-    if roots.isEmpty && libs.isEmpty && !opts then .same
-    else .restart (restartReason roots.size libs.size opts)
+    let arts := late.importArts != started.importArts
+    if roots.isEmpty && libs.isEmpty && !opts && !arts then .same
+    else .restart (restartReason roots.size libs.size opts arts)
 
 /-- `lateVerdict` with every path made canonical (`ConfigDir.canonical` of its normal form), so
 that `/tmp/p` and `/private/tmp/p` are one folder. -/

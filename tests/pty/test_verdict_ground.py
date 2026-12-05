@@ -48,6 +48,10 @@ change what a tick rests on in ways the editor is not told about, with the real 
   from an `elab` command, beside a theorem from `macro_rules` (`∅` at the line of the command,
   the counts of the status bar). A file whose declarations are all judged (a recursive
   definition, whose compiled copy is not exported) keeps the double tick.
+* **Lake's artifact cache.** A module that the project's build takes from the cache has no
+  `.olean` in the build folder: the tab is checked from the files that Lake names in the cache
+  and gets the double tick; the module built anew elsewhere and taken from the cache again leaves
+  the files that were read as they were, and the tab leaves the double tick and shows the error.
 * **A project module named under a toolchain library's name.** A module of the project under
   `Lean.` or `LeanSearchClient.`, rebuilt outside the editor so that Lake rejects the proof that
   imports it: the tab leaves the double tick and shows the error, on both of IDEiL's engines.
@@ -785,6 +789,70 @@ class VerdictGroundTest(unittest.TestCase):
     def test_module_private_part_rebuilt_embedded(self):
         """The embedded engine."""
         self.module_private_part_rebuilt("embedded")
+
+    def artifact_cache(self, engine):
+        """A project with Lake's artifact cache on (`enableArtifactCache`, the cache in a scratch
+        folder named by `LAKE_CACHE_DIR`): `A.lean`, a `module` file, built in a first checkout
+        (`seed`) fills the cache, and the project's own build takes `A` from it, so its build folder
+        holds no `.olean` of `A` and `lake setup-file` names the files in the cache. `Main.lean`
+        imports `A` and proves `f = 1`: it is checked from the cache's files and gets the double
+        tick. Then `f` is changed and built in the seed, and the project's build takes the new `A`
+        from the cache: the files the check read stay as they were, Lake's record of the build of
+        `A` changes, and the tab leaves the double tick by itself and shows the error."""
+        cache = os.path.join(self.tmp, "cache")
+        seed = os.path.join(self.tmp, "seed")
+        env = dict(os.environ, LAKE_CACHE_DIR=cache, GIT_ALLOW_PROTOCOL="file")
+        lakefile = ('name = "modp"\ndefaultTargets = ["Modp"]\nenableArtifactCache = true\n'
+                    '[[lean_lib]]\nname = "Modp"\nroots = ["A", "Main"]\n')
+        for root in (seed, self.proj):
+            self.write("lean-toolchain", TOOLCHAIN, root=root)
+            self.write("lakefile.toml", lakefile, root=root)
+            self.write("A.lean", "module\n\npublic def f : Nat := 1\n", root=root)
+            self.write("Main.lean", "import A\n\ntheorem fb : f = 1 := rfl\n", root=root)
+
+        def build(root, *targets):
+            r = subprocess.run([self.lake, "build"] + list(targets), cwd=root, env=env,
+                               capture_output=True, text=True, timeout=600)
+            return r.returncode
+
+        self.assertEqual(build(seed), 0)
+        self.assertEqual(build(self.proj), 0)
+        lib = os.path.join(self.proj, ".lake", "build", "lib", "lean")
+        self.assertFalse(os.path.exists(os.path.join(lib, "A.olean")),
+                         "the project's build did not take A from the cache: the case does not arise")
+        main = os.path.join(self.proj, "Main.lean")
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.start([main, other], env={"IDEIL_ENGINE": engine, "LAKE_CACHE_DIR": cache,
+                                      "GIT_ALLOW_PROTOCOL": "file"})
+        app.wait_for(r"Main\.lean ✓✓", timeout=180)
+        for root in (seed, self.proj):
+            self.write("A.lean", "module\n\npublic def f : Nat := 2\n", root=root)
+        # (only `A`: `Main` no longer builds)
+        self.assertEqual(build(seed, "A"), 0)
+        self.assertEqual(build(self.proj, "A"), 0)
+        self.assertFalse(os.path.exists(os.path.join(lib, "A.olean")),
+                         "the project's build did not take the new A from the cache")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, ["Main.lean"])[0] or ""
+            if re.match(r"⊗\d", mark):
+                break
+            if time.time() - t0 > 8.0:
+                self.assertNotEqual(mark, "✓✓", "the double tick stays on a module rebuilt into "
+                                    "Lake's artifact cache: " + app.row(0).rstrip())
+            time.sleep(0.05)
+        self.assertRegex(marks(app, ["Main.lean"])[0] or "", r"⊗\d",
+                         "the rebuilt module's error never showed: " + app.row(0).rstrip())
+        sys.stderr.write("a module rebuilt into the artifact cache was noticed in %.2f s\n"
+                         % (time.time() - t0))
+
+    def test_artifact_cache_supervised(self):
+        """The supervised engine."""
+        self.artifact_cache("supervised")
+
+    def test_artifact_cache_embedded(self):
+        """The embedded engine."""
+        self.artifact_cache("embedded")
 
     def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
         """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check

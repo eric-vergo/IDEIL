@@ -1146,8 +1146,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with declStatus := some forgotStatuses }
       -- Restart Engine asks Lake again, whatever was cached for the file: the answers kept for
       -- its workspace are forgotten first. (Not for the external engine: its server asks Lake
-      -- itself when it starts again.)
-      let asked := loc.relookup && loc.kind != .external
+      -- itself when it starts again.) So does every restart of an engine whose imports Lake names
+      -- in its artifact cache: a new build names other files there, which only Lake knows
+      let cached := (← br.sh.project.get).any (·.setup?.any (!·.importArts.isEmpty))
+      let asked := (loc.relookup || cached) && loc.kind != .external
       if asked then
         if let some ws ← (try Project.engineWorkspace? loc.path (toolchain := false)
             catch _ => pure none) then

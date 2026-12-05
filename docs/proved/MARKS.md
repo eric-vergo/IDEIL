@@ -34,7 +34,10 @@ Words used below:
   records it), the `.olean.server` and `.olean.private` beside it (`Lean.OLeanLevel.adjustFileName`;
   for any other file the import reads the `.olean` alone, `readModuleDataPartsOfMod`); and the
   compiled code, `.ir.sig`, and `.ir` when `.ir.sig` is there (`readIRPartsOfMod`, for any file). A
-  part a module does not have is watched for its arrival (`.ir` only once `.ir.sig` is there). The native libraries of the project that the engine's process loaded
+  part a module does not have is watched for its arrival (`.ir` only once `.ir.sig` is there). A
+  module that Lake takes from its artifact cache is imported from the files Lake names there
+  (`Lean.importModules`'s `arts`, from `lake setup-file`'s `importArts`), which are its inputs, with
+  Lake's record of its build (`M.trace`) beside them (item 3 of "What is not detected"). The native libraries of the project that the engine's process loaded
   (Lake's plugins and the `dynlibs`, which the engine is given with the project's setup) are inputs too:
   each keeps the stamp it had before its load (`Embedded/Plugins.lean` `loadedLibs`). A file is the
   toolchain's by the folder it is in (the `lib/lean` folder of the engine's sysroot, by whole path components:
@@ -451,11 +454,12 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 43 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
+of 45 planted faults into a scratch copy and requires a check to fail on each (a stub check, or for a plant in
 the engine a check of the engine's own suite: `toolchain-names` and `toolchain-names-looked-for`, which take
 a module for the toolchain's by its name in the list of a loaded header and of a failed one,
 `inputs-gap-dropped`, which reads an incomplete list as a full one, and `olean-only`, which watches only the
-`.olean` of an import, fail the `lookup` lane). The directed case `uncovered` holds an engine that cannot
+`.olean` of an import, and `cache-record-dropped`, which lists a module of Lake's artifact cache
+without the record of its build, fail the `lookup` lane). The directed case `uncovered` holds an engine that cannot
 list every input of its check, and one that lists nothing for a check it states finished: the shown tab
 leaves the double tick and shows no positive mark until the engine lists every input again (plants
 `uncovered-ready` and `lists-nothing-ready`; plant `settings-gap` fails the settings checks of
@@ -681,10 +685,18 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
    of each module's build product, "inputs confirmed" at the top), not by contents. Every module of the
    header is resolved again through the search path to its `.olean`; a module the search path no longer
    leads to makes the engine's answer `incomplete` (no tick, T16b). A rebuilt import whose files all keep
-   both is not noticed. A project built with Lake's artifact cache on is not checked from the cache: a
-   module Lake restores from the cache has no build product in the project's build folder, the engines
-   (which import by the search path, not by the files `lake setup-file` names) report the import as
-   missing, and no mark is positive. The followed tab's engine is asked every
+   both is not noticed. With Lake's artifact cache on (`enableArtifactCache`, `LAKE_ARTIFACT_CACHE`), a
+   module Lake takes from the cache has its build products in the cache, named by their content, and
+   `lake setup-file` names those files (`importArts`): the engines import that module from them, as Lean's
+   server does, and list them; beside them they watch Lake's record of the module's build (`M.trace`
+   under the build folder the search path leads to), which Lake writes again with every build. A new
+   build of the module names other files in the cache and leaves the old ones as they were, so it is
+   found by the record's change: the shown tab is checked again with Lake asked anew (every restart of
+   an engine with such imports asks Lake again), and a hidden tab's engine is no longer confirmed. A
+   setup whose `importArts` differ from the ones the engine started with is another build: Lake's late
+   answer for the file restarts the engine with it (`lateVerdict`). A module of the cache whose record
+   the search path does not lead to makes the answer `incomplete` ("no record of Lake's build of M on the
+   search path", T16b). The followed tab's engine is asked every
    `max(2 s, 100 T)`, T the measured duration of the last round ("The interval of the question about
    the inputs": about 15 s for a file that imports all of Mathlib), and every engine at once when a
    build IDEiL ran ends; until the next answer the followed tab's mark is the one from before (the

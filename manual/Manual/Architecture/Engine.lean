@@ -308,6 +308,12 @@ them:
 * Its `plugins` are the shared libraries of precompiled packages. A Verso blueprint chapter imports
   fourteen of them. The import gets each plugin one time for each process, when the process can
   load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in {api}`Ideil.Engine.Embedded.Plugins`).
+* Its `importArts` name the files of each imported module. With the artifact cache of Lake on, a
+  module that Lake takes from the cache has its files only in the cache. IDEiL keeps these modules
+  ({name}`Ideil.Project.SetupResult.importArts`). The import reads their files, as the server of
+  Lean does. The worker reads them from its standard input before the first request, because they
+  can be too long for a command line. A restart of such an engine asks Lake again, because a new
+  build puts new files in the cache.
 
 A plugin is linked against the shared Lean runtime of the toolchain, `libleanshared.dylib`. Thus
 only a process that runs on that runtime can load it. The default worker of the supervised engine

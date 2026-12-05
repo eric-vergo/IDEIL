@@ -346,6 +346,7 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
       (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
+      (importArts := Engine.Embedded.importArtsOf r.importArts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck permit info ws file fast)
@@ -353,14 +354,16 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`), with the command line
 `args` of the worker itself. The arguments of the launcher come first. The built-in engine is the
 fallback of a shared-runtime worker whose start fails (`SharedRuntime.noteLaunchFailure` gives its
-message). IDEiL asks `gate` before each start of a worker (`Supervised.State.gate`). -/
+message). IDEiL asks `gate` before each start of a worker (`Supervised.State.gate`), and writes
+`preamble` to its standard input before any request (`Supervised.State.preamble`). -/
 def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
-    (goalTimeoutMs : Nat) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine.Engine :=
+    (goalTimeoutMs : Nat) (gate : IO (Ideil.Rt.Permit .engine))
+    (preamble : Array String := #[]) : IO Engine.Engine :=
   let fallback? := cmd.fallback?.map fun exe =>
     { code := Engine.SharedRuntime.launchFailedCode, exe := exe.toString, args
       onSwitch := fun tail => some <$> Engine.SharedRuntime.noteLaunchFailure tail }
   Engine.Supervised.create cmd.exe (cmd.pre ++ args) goalTimeoutMs (env := cmd.env)
-    (fallback? := fallback?) (note? := cmd.note?) (gate := gate)
+    (fallback? := fallback?) (note? := cmd.note?) (gate := gate) (preamble := preamble)
 
 /-- The embedded engine in a worker process (`Engine.Supervised`). This is the shared-runtime
 worker, which loads the plugins of Lake, or the built-in `ideil-engine --serve`
@@ -398,10 +401,12 @@ def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
         some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
       | none => r.warning?
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
+    -- (the build products in Lake's artifact cache go to the worker's stdin, not its command line)
+    let arts := Engine.Worker.importArtsLines r.importArts
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
-                  plugins := r.plugins, options := r.options }
-    let eng ← startWorker cmd args.toList goalTimeoutMs gate
+                  plugins := r.plugins, options := r.options, importArts := arts.size }
+    let eng ← startWorker cmd args.toList goalTimeoutMs gate (preamble := arts)
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck permit info ws file fast)
