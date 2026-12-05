@@ -12,6 +12,7 @@ proofs/lean-toolchain
 scripts/proofs-check.sh
 scripts/env.sh
 scripts/c-symbols.txt
+scripts/dependency-pins.txt
 scripts/trusted-base.txt
 lakefile.lean
 lake-manifest.json

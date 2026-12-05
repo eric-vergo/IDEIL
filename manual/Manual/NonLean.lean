@@ -1430,6 +1430,19 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0.
 
+: `scripts/dependency-pins.txt` (data)
+
+  The SHA-256 digests of the lakefiles and manifests of the packages that IDEiL requires, as the
+  app and the proofs check read them from the root's `.lake/packages`. Lake runs a package's
+  lakefile when it loads the workspace, so `scripts/proofs-check.sh` compares the digests before it
+  runs Lake. `bash scripts/proofs-check.sh --dependency-pins` prints the lines for a deliberate
+  change of a pin.
+
+  Why not Lean: Data, not Lean: one digest and path for each line, read by a shell script before
+  any Lean program can run.
+
+  License: Apache-2.0.
+
 : `scripts/trusted-base.txt` (data)
 
   The files of the trusted base of the proofs check: the sources and the build of the check itself,

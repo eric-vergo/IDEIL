@@ -519,13 +519,18 @@ def ParseEnv.envFor (pe : ParseEnv) (roots : Array Name) :
 compiles from the declaration: its tokens, its kind, and the leading parser
 `leadingNode s.kind s.prec` of the atoms in category `s.cat`. -/
 def addAtomSyntax (env : Environment) (s : AtomSyntax) : IO Environment := do
+  let cats := (parserExtension.getState env).categories
+  -- as `Lean.Elab.Command.elabSyntax`: in a category whose identifiers may also be read as
+  -- keywords (`tactic`), the first atom is a non-reserved symbol
+  let nonReserved := match cats.find? s.cat with
+    | some c => c.behavior != .default
+    | none => false
   let descr := s.atoms.foldl (init := (none : Option ParserDescr)) fun acc a =>
     some (match acc with
-      | none => ParserDescr.symbol a
+      | none => if nonReserved then ParserDescr.nonReservedSymbol a false else ParserDescr.symbol a
       | some d => ParserDescr.binary `andthen d (ParserDescr.symbol a))
   let some body := descr | return env
   let d := ParserDescr.node s.kind s.prec body
-  let cats := (parserExtension.getState env).categories
   let p ← (compileParserDescr cats d).run { env, opts := {} }
   let tokens := p.info.collectTokens []
   let add (env : Environment) (e : ParserExtension.Entry) : Environment :=

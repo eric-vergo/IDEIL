@@ -2,13 +2,18 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The proofs gate (stage `proofs` of scripts/qa.sh). In this order:
+#  0. dependencies: the lakefiles and manifests of the packages under the root's .lake/packages
+#     (which the proofs package shares with the app) against scripts/dependency-pins.txt, before
+#     any `lake` run, since Lake runs a package's lakefile when it loads the workspace;
 #  1. checker: builds the checker (lake exe ideil-proofs-check, proofs/ProofsCheck.lean and
 #     proofs/ProofsCheck/, which import only Lean's own modules, so this build runs no code of
 #     IDEiL's modules) before anything of IDEiL is built, copies it out of the repository into a
 #     scratch directory and records its SHA-256;
 #  2. scan: the source scan before the build (--scan): every source of the modules the program
-#     roots and the theorems import, held to the closed lists of the code that runs while modules
-#     are built (ProofsCheck.Pins.metaFiles, metaSites, the initializer form, the C symbols);
+#     roots and the theorems import (the dependencies' included), read with the toolchain's own
+#     parser and held to the closed lists of proofs/ProofsCheck/Parse.lean; a source outside them
+#     must be pinned whole (ProofsCheck.Pins.metaFiles), and the others are held to the
+#     initializer form, the counts of ProofsCheck.Pins.metaSites and the C symbols;
 #  3. build: the theorems (warnings as errors), the roots of every program and the planted faults;
 #  4. selftest: the check's self-test on the planted faults (tests/fixtures/proofs/);
 #  5. check: the verdict (--out): the axioms, docstrings and sources of the theorems, the compiled
@@ -28,12 +33,17 @@
 # it runs changes nothing of this run.
 #   bash scripts/proofs-check.sh            the gate
 #   bash scripts/proofs-check.sh --update   build, check, and write the three generated files
+#   bash scripts/proofs-check.sh --dependency-pins   print the lines of scripts/dependency-pins.txt
+#                                           for the package folders as they are
+# The first `lake` run of the proofs package and the engine's build run with -R, so Lake
+# elaborates the (pinned) lakefiles again instead of loading a configuration it saved before.
 # Toolchain: the pinned one, from scripts/env.sh, by full path (lake, leanexport and nm's input in
 # $IDEIL_SUITE_TOOLCHAIN_DIR): elan's proxies are never called, so nothing is downloaded, and the
 # script fails when env.sh fails. Environment: LAKE overrides the lake. Writes proofs/.lake, the
 # root's .lake and a scratch directory (mktemp); --update also writes the three generated files.
-# Exit status: 0 when the gate passes, 1 on a missing toolchain, a failed build, scan, re-check,
-# check, self-test or a stale generated file, 2 on a bad option.
+# Exit status: 0 when the gate passes, 1 on a missing toolchain, a dependency file that differs
+# from its pin, a failed build, scan, re-check, check, self-test or a stale generated file, 2 on a
+# bad option.
 # Shell, not Lean: it orders the builds and processes of a second Lake package and compares files;
 # the checking itself is the Lean program proofs/ProofsCheck.lean.
 set -u
@@ -94,6 +104,31 @@ recheck() {
   return $rc
 }
 
+# dependency_files: every lakefile and manifest of a package folder under the root's
+# .lake/packages, one path from the root a line, sorted.
+dependency_files() {
+  (cd "$root" && for f in .lake/packages/*/lakefile.lean .lake/packages/*/lakefile.toml \
+      .lake/packages/*/lake-manifest.json; do [ -e "$f" ] && printf '%s\n' "$f"; done) | sort
+}
+
+# dependencies_pinned: fails unless every file of dependency_files is listed in
+# scripts/dependency-pins.txt with its SHA-256 and every listed file exists with that digest.
+dependencies_pinned() {
+  local pins="$root/scripts/dependency-pins.txt" f want got bad=0
+  while read -r want f; do
+    case "$want" in ''|'#'*) continue ;; esac
+    got="$(cd "$root" && shasum -a 256 "$f" 2>/dev/null | cut -d' ' -f1)"
+    if [ "$got" != "$want" ]; then
+      echo "proofs: $f is not the file pinned in scripts/dependency-pins.txt"; bad=1
+    fi
+  done <"$pins"
+  while read -r f; do
+    grep -q "  $f\$" "$pins" || { echo "proofs: $f is not pinned in scripts/dependency-pins.txt"; bad=1; }
+  done < <(dependency_files)
+  [ $bad = 0 ] || { echo "proofs: FAIL (dependencies)"; exit 1; }
+  echo "-- dependencies: $(dependency_files | wc -l | tr -d ' ') configuration files as pinned"
+}
+
 # main ARGS...: the gate's steps in order (see the header); the helpers below read the globals it
 # sets (root, lake, tc, engine, scratch, sum, lp, lsp).
 main() {
@@ -107,10 +142,14 @@ main() {
   for a in "$@"; do
     case "$a" in
       --update) update=1 ;;
-      -h|--help) sed -n '4,40p' "$0"; exit 0 ;;
-      *) echo "usage: $0 [--update]" >&2; exit 2 ;;
+      --dependency-pins)
+        dependency_files | while read -r f; do (cd "$root" && shasum -a 256 "$f"); done
+        exit 0 ;;
+      -h|--help) sed -n '4,48p' "$0"; exit 0 ;;
+      *) echo "usage: $0 [--update | --dependency-pins]" >&2; exit 2 ;;
     esac
   done
+  dependencies_pinned
   scratch="$(mktemp -d /tmp/ideil-proofs.XXXXXX)"
   trap 'rm -rf "$scratch"' EXIT
   local chapter=manual/Manual/ProvedProperties.lean
@@ -118,7 +157,7 @@ main() {
   local subjects=manual/proved-subjects.tsv
 
   # 1. the checker, before anything of IDEiL is built
-  step checker "$lake" build --wfail ideil-proofs-check
+  step checker "$lake" -R build --wfail ideil-proofs-check
   mkdir -p "$scratch/bin"
   cp "$root/proofs/.lake/build/bin/ideil-proofs-check" "$scratch/bin/ideil-proofs-check"
   chmod 500 "$scratch/bin/ideil-proofs-check"
@@ -165,7 +204,7 @@ main() {
 
   # 6. the second checker (the engine is IDEiL's own program: it runs after the verdict)
   echo "-- engine"
-  (cd "$root" && "$lake" build ideil-engine) >"$scratch/engine.log" 2>&1 \
+  (cd "$root" && "$lake" -R build ideil-engine) >"$scratch/engine.log" 2>&1 \
     || { tail -n 40 "$scratch/engine.log"; echo "proofs: FAIL (engine)"; exit 1; }
   echo "-- recheck"
   # shellcheck disable=SC2046
