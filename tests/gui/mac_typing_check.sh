@@ -14,10 +14,12 @@ cd "$root" || exit 2
 [ "$(uname -s)" = Darwin ] || { echo "mac_typing_check: SKIP (not macOS)"; exit 0; }
 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui >/dev/null || exit 1
 dir="$(mktemp -d /tmp/ideil-typing.XXXXXX)"
+# the app's workspace holds only the edited file: its log goes to the sibling folder, as gui-drive.sh's does
+run="$dir.run"; mkdir -p "$run"
 cp tests/fixtures/ok.lean "$dir/"
 text='abcdefghijklmnopqrstuvwxyz0123456789 example (a b : Nat) : a = a'
 (cd "$dir" && exec env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_SESSION=off IDEIL_GUI_STDERR=1 \
-  "$root/.lake/build/bin/ideil-gui" "$dir/ok.lean" >"$dir/gui.log" 2>&1) &
+  "$root/.lake/build/bin/ideil-gui" "$dir/ok.lean" >"$run/gui.log" 2>&1) &
 pid=$!
 sleep 3
 # D <verb> [args...]: run scripts/mac-drive.sh against the app started above.
@@ -35,6 +37,6 @@ else echo "FAIL typing: last line is '$last'"; fail=1; fi
 shots="$(ls "$dir" | grep -c '^screenshot')"
 if [ "$shots" = 0 ]; then echo "ok   screenshots: no screenshot written by F12 / Shift-F12"
 else echo "FAIL screenshots: $shots screenshot file(s) in $dir"; fail=1; fi
-rm -rf "$dir"
+rm -rf "$dir" "$run"
 if [ $fail -eq 0 ]; then echo "mac_typing_check: PASS"; else echo "mac_typing_check: FAIL"; fi
 exit $fail
