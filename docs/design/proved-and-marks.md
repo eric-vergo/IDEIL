@@ -583,7 +583,7 @@ When shown, the bar's engine item says what the engine does (`supervised idle`; 
 unsaved changes (`check: - (unsaved)`), while the text is not the one the re-check accepted (`check: - (text
 changed)`), while no finished check of this text is on record (`check: - (not confirmed)`), while the file has
 errors (`partial`), and while the file was elaborated without its project's settings
-(`StatusBar.withoutTick`): the label keeps its `✓` only under the rule of the tick. The bar's labels and the tabs read the same facts:
+(`StatusBar.checkForm`, `checkNoProject`): the label keeps its `✓` only under the rule of the tick. The bar's labels and the tabs read the same facts:
 the bridge sends each item as data with its label (`EngineUpdate.engineRun`, `checkRun`), and the
 tab state and the bar's colours read the data, never the label's text.
 

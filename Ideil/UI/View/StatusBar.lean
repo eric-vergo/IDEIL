@@ -57,11 +57,8 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
-/-- A re-check item without its tick: `<item>: - (no project settings)` for a label that holds a
-`✓`, any other label as it is. -/
-def withoutTick (l : String) : String :=
-  if (l.splitOn "✓").length ≤ 1 then l
-  else s!"{(l.splitOn ":").headD l}: - (no project settings)"
+/-- True if the label `l` holds a tick (`✓`). -/
+def hasTick (l : String) : Bool := (l.splitOn "✓").length > 1
 
 /-- What the check item reads instead of a `✓` label when the text of the tab is not the accepted
 text. An edit and its Undo, or a reload, cause this. The acceptance was of a different version.
@@ -73,43 +70,74 @@ the tab text on record. The engine checks again, it stopped, or its imports are 
 -/
 def checkNotConfirmed : String := "check: - (not confirmed)"
 
-/-- The check label as shown. Two kinds of label state an acceptance:
+/-- What the check item reads instead of a label that states an acceptance, for a file checked
+without the settings of the project (`EngineRun.noProject`). -/
+def checkNoProject : String := "check: - (no project settings)"
 
-* A label with a `✓` shows only under the rule of the tick (`EditorDoc.recheckAccepted`). The double
-  tick of the tab follows this rule.
-* The counts of a file that the re-check judged in part (`CheckRun.acceptedExcept`) show only under
-  the rule of the judged part (`EditorDoc.judgedAccepted`). This label has no tick:
+/-- The form in which the check item of the bar shows the label `State.checkLabel` (`checkForm`,
+`checkShown`). Only `asIs` shows the label's own `✓`. -/
+inductive CheckForm where
+  /-- The label as it is. -/
+  | asIs
+  /-- `checkNoProject`: the file was checked without the settings of the project. -/
+  | noProject
+  /-- `check: - (unsaved)`: the buffer has unsaved changes. -/
+  | unsaved
+  /-- `checkTextChanged`: the acceptance is of another version of the text. -/
+  | textChanged
+  /-- `checkNotConfirmed`: no finished check of this text is on record. -/
+  | notConfirmed
+  /-- The label with `partial` in the place of its `✓`: the file has an error, and the re-check
+  covers only the declarations that elaborated. -/
+  | partialTick
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- How the check item shows its label. Two kinds of label state an acceptance:
+
+* A label with a `✓` (`hasTick`) shows as it is only under the rule of the tick
+  (`EditorDoc.recheckAccepted`). The double tick of the tab follows this rule.
+* The counts of a file that the re-check judged in part (`CheckRun.acceptedExcept`) show as they
+  are only under the rule of the judged part (`EditorDoc.judgedAccepted`). This label has no tick:
   `check: partly judged: con-leche accepted N, M not judged`. The tick of the gutter follows this
   rule.
 
-Such a label reads differently in these cases, in this order:
+Such a label takes another form in these cases, in this order:
 
-* for a file checked without the settings of the project (`EngineRun.noProject`):
-  `check: - (no project settings)`;
-* with unsaved edits: `check: - (unsaved)`;
-* when its rule does not hold and the accepted text is a different version: `checkTextChanged`;
+* for a file checked without the settings of the project (`EngineRun.noProject`): `noProject`;
+* with unsaved edits: `unsaved`;
+* when its rule does not hold and the accepted text is a different version: `textChanged`;
 * when its rule does not hold for another reason, such as no finished check of this text on record:
-  `checkNotConfirmed`.
+  `notConfirmed`;
+* with an error in the file, a tick label: `partialTick`.
 
-With an error in the file, a tick label shows `partial` instead of the tick, because the re-check
-covers only the declarations that elaborated. IDEiL reads from the data of the item
-(`State.checkRun`) which label is an acceptance, and it reads the tick from the label. -/
-def checkShown (s : State) : String :=
-  let l := s.checkLabel
-  let tick := (l.splitOn "✓").length > 1
+Every other label shows as it is. IDEiL reads from the data of the item (`State.checkRun`) which
+label is an acceptance, and it reads the tick from the label. -/
+def checkForm (s : State) : CheckForm :=
+  let tick := hasTick s.checkLabel
   let part := s.checkRun matches .acceptedExcept ..
-  if !tick && !part then l
-  else if s.engineRun matches .noProject _ then
-    (if tick then withoutTick l else "check: - (no project settings)")
-  else if s.dirty then "check: - (unsaved)"
+  if !tick && !part then .asIs
+  else if s.engineRun matches .noProject _ then .noProject
+  else if s.dirty then .unsaved
   else if !(if tick then s.cur.recheckAccepted (s.verdictOf s.cur)
             else s.cur.judgedAccepted (s.verdictOf s.cur)) then
     match (s.verdictOf s.cur).check with
     | some (.accepted, g) | some (.acceptedExcept .., g) =>
-      if g != s.cur.editGen then checkTextChanged else checkNotConfirmed
-    | _ => checkNotConfirmed
-  else if tick && s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
-  else l
+      if g != s.cur.editGen then .textChanged else .notConfirmed
+    | _ => .notConfirmed
+  else if tick && s.diagnostics.any (·.severity == .error) then .partialTick
+  else .asIs
+
+/-- The check label as shown, in the form that `checkForm` decides. Only the form `asIs` shows the
+label's `✓`. The other forms are fixed texts without one, and `partialTick` puts `partial` in the
+place of the `✓`. -/
+def checkShown (s : State) : String :=
+  match checkForm s with
+  | .asIs => s.checkLabel
+  | .noProject => checkNoProject
+  | .unsaved => "check: - (unsaved)"
+  | .textChanged => checkTextChanged
+  | .notConfirmed => checkNotConfirmed
+  | .partialTick => s.checkLabel.replace "✓" "partial"
 
 /-- The language part of the plain status bar (` | Markdown`), only for tabs that are not Lean. The
 bar of a Lean tab stays as it was, and the chrome bar always shows `{} <language>`. -/

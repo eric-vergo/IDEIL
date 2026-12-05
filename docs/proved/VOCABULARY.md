@@ -238,7 +238,7 @@ item, from `ProjectInfo.warning?` and `ProjectInfo.check?`; design: `docs/design
   (`TabCheck.noProject`). The gutter shows errors, `sorry` and warnings, and neither the dash nor the tick, a
   second checker's acceptance included (`Ideil/UI/Chrome.lean` `declMark`). The status bar's engine item reads
   `idle [no project settings]` in the warning slot (or `⟳ [awaiting Lake]` while Lake's answer is to come), and
-  a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `withoutTick`). `ideil-engine` queries print two
+  a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `checkForm`, `checkNoProject`). `ideil-engine` queries print two
   `project:` lines and exit with status 3; `--check` gives no verdict (exit 3).
 - **Tests.** `tests/pty/test_project_settings.py` (the real terminal UI: an import edited and not rebuilt in a
   project with `autoImplicit = false`, a slow lookup on both engines, a folder trusted while the editor runs,

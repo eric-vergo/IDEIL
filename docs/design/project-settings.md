@@ -167,7 +167,7 @@ What each place then shows:
 | Tab (`TabCheck.noProject`, `TabCheck.mark`) | `L?` in the terminal, the question-mark icon in the window, dimmed; with errors, the errors as errors (`⊗N`) instead; hover "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)" |
 | Gutter (`Chrome.declMark`) | errors, `sorry` and warnings; no dash and no tick, a second checker's acceptance included |
 | Engine item | `idle [no project settings]`, in the warning slot |
-| Check item (`StatusBar.withoutTick`) | `check: - (no project settings)` where the label would hold a tick |
+| Check item (`StatusBar.checkForm`, `checkNoProject`) | `check: - (no project settings)` where the label would hold a tick |
 | Message line | Lake's reason, once (`project: …`) |
 | `ideil-engine` queries | the answer, two `project:` lines on standard error (`noProjectNote`), exit status 3 (`noProjectCode`) |
 | `ideil-engine --check`, `--export` | no verdict; `--check` exits 3, `--export` 2 |
