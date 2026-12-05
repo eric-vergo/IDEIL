@@ -471,9 +471,13 @@ Lake builds the module, and the syntax trees are judged, not the text:
   toolchain's handlers of `Inhabited`, `Nonempty`, `Repr`, `BEq`, `DecidableEq`, `Hashable`,
   `Ord`, `ToJson`, `FromJson`); every tactic configuration item on `allowedConfig` (`+kernel`;
   not `+native`, and no configuration term, which the toolchain evaluates); every option on
-  `allowedOptions` (`maxRecDepth`, `maxHeartbeats`); no identifier names the kernel's evaluation
-  of compiled code (`reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`);
-  every `initialize` is `initialize r : T ← IO.mkRef e` with no `do` and no `←` in `e`; every
+  `allowedOptions` (`maxRecDepth`, `maxHeartbeats`); no identifier names a kernel's evaluation
+  of compiled code (`reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`,
+  which Lean 4.36 does not declare); every `initialize` is `initialize r : T ← IO.mkRef e` with no
+  `do` and no `←` in `e`, and no walked name, field, constructor or alias ends in `mkRef` other
+  than the written `IO.mkRef` (`mkRefName?`), so that name is the toolchain's (a `def mkRef` in a
+  walked namespace `X.IO` would take its place inside `namespace X`, and its action would run while
+  every importer is built); every
   `extern` names a symbol that an object built from `c/` defines and that is not the runtime's.
   Not allowed, among others: `#eval`, `#exit`, `run_cmd`, `run_elab`, `run_meta`, `elab`,
   `elab_rules`, `macro`, `macro_rules`, `syntax`, `declare_syntax_cat`, `notation`, the `infix`,
@@ -520,13 +524,13 @@ written them before the check). Then, for a walked file `F` that is not pinned:
    rewires a toolchain kind, only by files that must be pinned (`Read.openSyntax`). The
    toolchain's deriving handlers are the only ones `F` can name.
 4. A walked initializer that `F` imports is `IO.mkRef e` (or a `builtin_initialize`, which runs
-   only when a program starts, not in `lean`): it allocates a reference and evaluates the pure
-   term `e`.
+   only when a program starts, not in `lean`), and `IO.mkRef` there is the toolchain's (no walked
+   name ends in `mkRef`): it allocates a reference and evaluates the pure term `e`.
 5. The interpreter evaluates walked terms for `#guard` and for those `e`; the toolchain's
-   elaborators of the allowed kinds evaluate no other walked term (configuration terms and
-   `+native` are not allowed). The kernel evaluates compiled code only for `Lean.reduceBool` and
-   `Lean.reduceNat`, which no allowed file names, and which only `native_decide` and
-   `decide +native` would introduce.
+   elaborators of the allowed kinds evaluate no other walked term (configuration terms, `+native`,
+   `native_decide` and `bv_decide`, which compile and run a term in the elaborator, are not
+   allowed). Lean 4.36's kernel evaluates no compiled code (it declares no `Lean.reduceBool`; the
+   names of such constants are refused anyway).
 6. Evaluating a pure term performs no action: a safe declaration cannot name an unsafe one (the
    kernel's rule), so a pure term reaches unsafe code only through an `implemented_by` (pinned),
    an `extern` (a symbol of `c/`, which no `lean` process has: the interpreter fails), or the
@@ -758,11 +762,12 @@ root's toolchain and the git packages they share with the root's manifest to be 
   `variable … in` and two combinators, inside a `namespace`, after a docstring, after an attribute and
   modifiers, on a declaration's line, on a continuation line, after a Unicode space, after a byte-order mark,
   inside `mutual`), must each be refused; so must `native_decide` deep in a proof, `run_tac`,
-  `decide +native`, `Lean.ofReduceBool`, a configuration term, an unknown attribute, a `deriving` class of the
+  `decide +native`, the name `Lean.ofReduceBool`, a configuration term, an unknown attribute, a `deriving` class of the
   file's, initializers with `do` and `←`, an `extern` of the runtime and one with inline C, a quotation, an
   `unsafe` term, a use of a pinned file's syntax in an importer, an importer of a pinned file with a
   `macro_rules`, the toolchain's scoped syntax used after its `open`, a module of the module system and a
-  `#lang` line; and a file of allowed forms, an importer of a pinned file that does not use its syntax and an
+  `#lang` line, a walked `mkRef` that an initializer's `IO.mkRef` would name and a `def IO.mkRef` in a
+  namespace; and a file of allowed forms, an importer of a pinned file that does not use its syntax and an
   `open` of scoped syntax that the file does not use must pass. Each mutation (the command after `in` not
   read, every command kind allowed, every attribute allowed, terms and tactics not read, identifiers not
   judged, scoped syntax not checked) must let one of the refused plants pass. The change that broke the

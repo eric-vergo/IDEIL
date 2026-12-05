@@ -199,11 +199,24 @@ def allowedConfig : Array Name := #[`kernel]
 /-- The options a `set_option` may set. -/
 def allowedOptions : Array Name := #[`maxRecDepth, `maxHeartbeats]
 
-/-- Identifier components refused anywhere: the constants by which the kernel evaluates compiled
-code while it checks a declaration (`Lean.reduceBool`, `Lean.reduceNat` and the axioms built on
-them), the mechanism of `native_decide`. -/
+/-- Identifier components refused anywhere: the constants by which a toolchain's kernel can
+evaluate compiled code while it checks a declaration (`Lean.reduceBool`, `Lean.reduceNat` and the
+axioms built on them). Lean 4.36 declares none of them (its `native_decide` evaluates in the
+elaborator, and that tactic is not an allowed kind), so a use fails to elaborate; the scan
+refuses them before any elaboration. -/
 def refusedIdents : Array String :=
   #["reduceBool", "reduceNat", "ofReduceBool", "ofReduceNat", "trustCompiler"]
+
+/-- Whether the name `v` may stand where a name ending in `mkRef` is written: only the exact
+`IO.mkRef`. A walked declaration, field or constructor whose name ends in `mkRef` (in a namespace
+`X.IO`, or one an `open` reaches) could take the place of the toolchain's `IO.mkRef` in
+`initialize r : T ← IO.mkRef e`, whose action runs while every importer is built; so no walked
+name may end in `mkRef`, and `IO.mkRef` then names the toolchain's. -/
+def mkRefName? (v : Name) : Option String :=
+  match v.eraseMacroScopes with
+  | .str _ "mkRef" => if v.eraseMacroScopes == `IO.mkRef then none else
+      some s!"the name `{v}` (no walked name but `IO.mkRef` may end in `mkRef`)"
+  | _ => none
 
 /-- Why a source must be pinned whole. -/
 inductive Need where
@@ -390,6 +403,7 @@ partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax) :
     if !mu.noIdents then
       if let some c := v.components.find? fun c => refusedIdents.contains c.toString then
         addUse line s!"the identifier `{v}` (`{c}` evaluates compiled code in the kernel)" .build
+      if let some why := mkRefName? v then addUse line why .build
   | .node _ k args =>
     let line := lineOf fm stx line
     if k == ``Lean.Parser.Command.syntax then
@@ -412,6 +426,13 @@ partial def walk (mu : Mutation) (fm : FileMap) (line : Nat) (stx : Syntax) :
         addUse line s!"the attribute `{n}`" .build (parseSafe := true)
         modify fun r => { r with elabKinds := r.elabKinds ++ identsIn args[1]! }
       else if !allowedAttrs.contains n then addUse line s!"the attribute `{n}`" .build
+    -- a declared name, or an alias, that ends in `mkRef` (`def IO.mkRef` in a namespace)
+    if !mu.noIdents && (k == ``Lean.Parser.Command.declId || k == ``Lean.Parser.Command.export ||
+        k == ``Lean.Parser.Command.openRenamingItem) then
+      for n in identsIn stx do
+        if let .str _ "mkRef" := n.eraseMacroScopes then
+          addUse line s!"the declared or aliased name `{n}` (no walked name may end in `mkRef`)"
+            .build
     if k == ``Lean.Parser.Command.derivingClass then
       for n in identsIn stx do
         unless allowedDeriving.contains n do addUse line s!"`deriving {n}`" .build

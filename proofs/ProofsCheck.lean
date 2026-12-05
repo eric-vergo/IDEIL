@@ -2915,8 +2915,13 @@ def parsePlants : List (String × List (String × String) × List String × List
    ("run_tac in a proof", [("A", "import Lean\nexample : True := by\n  run_tac pure ()")], [],
      ["must be pinned"]),
    ("decide +native", [("A", "example : 10 < 11 := by decide +native")], [], ["`native`"]),
-   ("the kernel's compiled evaluation", [("A", "theorem zzR : (fun _ => true) 1 = true :=\n" ++
-      "  Lean.ofReduceBool _ _ rfl")], [], ["ofReduceBool"]),
+   ("a name of the kernel's evaluation of compiled code", [("A", "theorem zzR : (fun _ => " ++
+      "true) 1 = true :=\n  Lean.ofReduceBool _ _ rfl")], [], ["ofReduceBool"]),
+   ("a walked mkRef in place of the toolchain's", [("A", "namespace Zz.IO\ndef mkRef (a : Nat) " ++
+      ": IO (IO.Ref Nat) := IO.mkRef a\nend Zz.IO\nnamespace Zz\ninitialize zzR : IO.Ref Nat ← " ++
+      "IO.mkRef 0\nend Zz")], [], ["`mkRef`"]),
+   ("a walked IO.mkRef declared in a namespace", [("A", "namespace Zz\ndef IO.mkRef (a : Nat) " ++
+      ": IO (IO.Ref Nat) := _root_.IO.mkRef a\nend Zz")], [], ["`IO.mkRef`"]),
    ("a configuration term", [("A", "example : True := by simp (config := { decide := true })")],
      [], ["must be pinned"]),
    ("an unknown attribute", [("A", "@[zz_attr] def zzU := 1")], [], ["`zz_attr`"]),
