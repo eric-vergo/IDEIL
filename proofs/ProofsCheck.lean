@@ -2109,9 +2109,11 @@ def planted : List (Name × List String) :=
       "OpFields.OpGet.peek: it gives a value of type `ProofsPlanted.OpFields.Cell`"]),
    (`ProofsPlanted.OwnerForms,
      ["OwnerForms.Cell: its constructor ProofsPlanted.OwnerForms.Cell.mk is public",
-      "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by",
+      "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by \
+        ProofsPlanted.OwnerForms.runImpl), and the interpreters",
       "ProofsPlanted.OwnerForms.runGet: its type is not exactly",
-      "ProofsPlanted.OwnerForms.instEmptyCollectionCell: compiled code replaces it",
+      "ProofsPlanted.OwnerForms.instEmptyCollectionCell: compiled code replaces it (implemented_by \
+        ProofsPlanted.OwnerForms.startImpl), and the interpreters",
       "ProofsPlanted.OwnerForms.run_view: its statement is not exactly",
       "ProofsPlanted.OwnerForms.runGet_view: no such theorem"]),
    (`ProofsPlanted.HomeExtrasRef,

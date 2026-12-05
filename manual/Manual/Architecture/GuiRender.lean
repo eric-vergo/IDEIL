@@ -321,8 +321,8 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
   state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
   `runGet op`. A read gives the state only to the projections of its view, its atlas and its
-  masks. In a frame, `Native.sendFrame` writes the caches one time between its read of the view
-  and the hand-off of the bytes. That write is `run (.touchAll u)`, and
+  masks. In a frame, {name}`IdeilGui.Native.sendFrame` writes the caches one time between its read
+  of the view and the hand-off of the bytes. That write is `run (.touchAll u)`, and
   `IdeilProofs.Gui.Caches.run_touchAll_view` proves that it keeps the view. The proofs check
   examines each declaration of the two builds of the GUI. It fails when a declaration breaks a
   rule. The rules are about the reference, its exact private name and its initializer. They are

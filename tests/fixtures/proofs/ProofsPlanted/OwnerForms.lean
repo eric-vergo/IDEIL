@@ -7,9 +7,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # A guarded state whose module breaks the rules of its own declarations
 
 Planted for the proofs check's self-test: the state's constructor is public; the starting value is
-compiled from other code (`implemented_by`); a function that returns a state is not on the check's
-list, and the list names one that does not exist; the interpreter `run` is compiled from other code
-(`implemented_by`); `runGet`'s type is not exactly its form; `run`'s theorem is about one operation
+compiled from other code (`implemented_by`); a function returns a state (`Cell.seven`, which the
+closed list of the module would hold; this plant has none, and `HomeExtras` plants the list); the
+interpreter `run` is compiled from other code (`implemented_by`); `runGet`'s type is not exactly its form; `run`'s theorem is about one operation
 only, and `runGet` has no theorem. The check must refuse each.
 -/
 
