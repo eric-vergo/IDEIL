@@ -5,7 +5,9 @@
  * application and none of its windows is ever on a screen, so scripted runs can go side by side and next
  * to another real-input run without taking its focus, its keys or its window's place. At load:
  * NSApplication's and NSRunningApplication's activation methods do nothing, the activation policy is
- * always Accessory (no Dock tile, no menu bar), every window is made transparent and click-through and
+ * always Prohibited (no Dock tile, no menu bar; an Accessory app launched from a terminal of the frontmost
+ * app is made frontmost by the system for a moment, and the user's keys and the input methods then reach
+ * it), every window is made transparent and click-through and
  * is parked far off-screen before it is ordered in (and again on each update; AppKit's constraint to a
  * screen is off), the general pasteboard is a private one (another run's copy, or the user's, is never
  * read or overwritten), and App Nap is held off
@@ -44,9 +46,12 @@ static void order(id self, SEL c, NSWindowOrderingMode m, NSInteger rel) {
   g_order(self, c, m, rel);
 }
 static BOOL (*g_policy)(id, SEL, NSApplicationActivationPolicy);
-/* -[NSApplication setActivationPolicy:]: always Accessory (the app asks for Regular). */
+/* -[NSApplication setActivationPolicy:]: always Prohibited, Accessory when watched (the app asks for
+ * Regular). */
 static BOOL policy(id self, SEL c, NSApplicationActivationPolicy p) {
-  return g_policy(self, c, NSApplicationActivationPolicyAccessory);
+  NSApplicationActivationPolicy q = g_watch ? NSApplicationActivationPolicyAccessory
+    : NSApplicationActivationPolicyProhibited;
+  return g_policy(self, c, q);
 }
 /* -[NSWindow constrainFrameRect:toScreen:]: unchanged (AppKit would pull a parked window back onto a screen). */
 static NSRect keep(id self, SEL c, NSRect r, NSScreen *s) { return r; }
