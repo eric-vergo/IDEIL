@@ -419,7 +419,7 @@ fi
 # sealed_copy SRC DEST: copies SRC (a path under .lake/build) from binroot to DEST; for the product,
 # DEST must then have the digest the seal manifest lists for SRC.
 sealed_copy() {
-  cp "$binroot/$1" "$2"
+  rm -f "$2"; cp "$binroot/$1" "$2" && chmod u+w "$2"  # the sealed files are read-only
   if [ "$flavour" = product ]; then
     local want; want="$(awk -v f="$1" '$1 == "file" && $3 == f { print $2 }' "$sealed/SEAL")"
     [ -n "$want" ] && [ "$(shasum -a 256 "$2" | cut -d' ' -f1)" = "$want" ] \
