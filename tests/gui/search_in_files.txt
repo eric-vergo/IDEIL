@@ -36,7 +36,8 @@ expect 5000 overlay = dialog Replace in Files [Replace 2, Cancel]
 key Right
 key Enter
 expect overlay = none
-expect message !~ Replaced
+# `Replac` also refuses the `Replacing in files…` of a replace still on its way to the disk
+expect message !~ Replac
 expect line = def a := 1
 expect filecount $SEARCH_PROJ/b.lean theorem_or_def = 0
 expect filecount $SEARCH_PROJ/a.lean theorem_or_def = 0
