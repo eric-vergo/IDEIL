@@ -509,7 +509,9 @@ input. {menu}[Discard] quits.
 
 {menu}[Save All] in a quit dialog saves each unsaved tab. When all the saves succeed, IDEiL quits,
 as VS Code does. IDEiL keeps the recovery copy of the Scratchpad's input, and restores the input
-the next time that you open IDEiL. When a save fails, IDEiL stays open. The dialog closes, and the message names the
+the next time that you open IDEiL.
+
+When a save fails, IDEiL stays open. The dialog closes, and the message names the
 files that IDEiL did not save, with the reasons. Example: "Not saved, IDEiL stays open: b.lean
 (is read-only)". The message names a maximum of three files. {menu}[Save] in the dialog of
 {cmd}[Close Tab] saves the tab, and then closes it.

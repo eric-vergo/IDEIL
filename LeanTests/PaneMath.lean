@@ -502,7 +502,8 @@ def scrollTiming (check : Check) : IO Unit := do
   let small ← time (evalScene 600)
   let big ← time s0
   IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
-  LeanTests.Support.boundCheck check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
+  LeanTests.Support.boundCheck check
+      "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
     big (3 * small + 3000) s!"µs; a tenth of the content {small} µs"
   if (← IO.getEnv "IDEIL_PANE_MATH_TIMING").isSome then timingRun
 

@@ -469,7 +469,8 @@ def timing (ck : Check) : IO Unit := do
         best := min best ((ms + 9) / 10)
       worst := max worst best
     return (worst, load, rows)
-  LeanTests.Support.boundCheck ck "workspace symbols timing: 1,000 rows ranked in at most 16 ms" worst 16
+  LeanTests.Support.boundCheck ck
+      "workspace symbols timing: 1,000 rows ranked in at most 16 ms" worst 16
     s!"slowest query's best of 3, ms; load {load}"
   ck "workspace symbols timing: a ranking of the 1,000 rows gives at most 1,000"
     (rows ≤ 10 * 1000) s!"{rows} in ten rankings"

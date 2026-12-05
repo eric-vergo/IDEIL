@@ -550,8 +550,10 @@ def runTiming (ck : Check) : IO Unit := do
     IO.println s!"timing: not comparable (load {load})"
     ck "designer key and click timing (not comparable above load 33)" true ""
   else
-    LeanTests.Support.boundCheck ck "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not"
+    LeanTests.Support.boundCheck ck
+        "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not"
       worstFirst 4 line
-    LeanTests.Support.boundCheck ck "no designer key or click costs the main thread more than 10 ms (p95)" worst 10 line
+    LeanTests.Support.boundCheck ck
+        "no designer key or click costs the main thread more than 10 ms (p95)" worst 10 line
 
 end ThRecipeJobs

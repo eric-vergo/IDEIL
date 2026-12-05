@@ -420,7 +420,8 @@ def timing (ck : Check) : IO Unit := do
     if r > 1 then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
   IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \
     on a quiet machine)" else ""}"
-  LeanTests.Support.boundCheck ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" share 1
+  LeanTests.Support.boundCheck ck
+      "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" share 1
     s!"the largest share of a budget; load {load}: {over}"
 
 end ThBudget

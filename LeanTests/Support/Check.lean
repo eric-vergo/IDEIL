@@ -83,7 +83,8 @@ def timeBoundWords : String := "time bound exceeded: "
 /-- A time, CPU or memory bound of a timing unit: the check `name` holds when `measured ≤ limit`
 (`measured < limit` with `strict`). This is the one way a test asserts such a bound; a state of
 the same run (a count, a cursor, a text) is a check of its own, through `check`. A failed bound is
-named `timeBoundWords ++ name`, a held one `name`; the detail gives both values, then `detail`. -/
+named `timeBoundWords ++ name`, a bound that holds `name`; the detail gives both values, then
+`detail`. -/
 def boundCheck {α : Type} [LE α] [LT α] [DecidableRel (α := α) (· ≤ ·)]
     [DecidableRel (α := α) (· < ·)] [ToString α] (check : Check) (name : String)
     (measured limit : α) (detail : String := "") (strict : Bool := false) : IO Unit :=

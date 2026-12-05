@@ -198,27 +198,31 @@ def timing (check : Check) : IO Unit := do
     | .error e => wrong := wrong.push s!"{p}: {e}"
     | .ok r =>
       let (ms, n) ← timeMs fun _ => (r.findAll as10k).1.size
-      LeanTests.Support.boundCheck check s!"regex: the pathological pattern {p} on 10k chars < 50 ms" ms 50 "ms"
+      LeanTests.Support.boundCheck check
+          s!"regex: the pathological pattern {p} on 10k chars < 50 ms" ms 50 "ms"
         (strict := true)
       if n != 0 then wrong := wrong.push s!"{p}: {n} matches"
   check s!"regex: {pats.size} pathological patterns on 10k chars compile and find no match"
     wrong.isEmpty s!"{wrong}"
   let some r2 := (Regex.compile "(a*)*a" true).toOption | check "compile" false ""
   let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).1.size
-  LeanTests.Support.boundCheck check "regex: (a*)*a on 10k chars: one greedy match < 50 ms" ms2 50 "ms" (strict := true)
+  LeanTests.Support.boundCheck check
+      "regex: (a*)*a on 10k chars: one greedy match < 50 ms" ms2 50 "ms" (strict := true)
   check "regex: (a*)*a on 10k chars gives one greedy match" (n2 == 1) s!"{n2}"
   -- the quadratic case is time-boxed
   let some r3 := (Regex.compile "a*x|a" true).toOption | check "compile" false ""
   let (ms3, _) ← timeMs fun _ => (r3.findAll as10k).1.size
   let (_, cut) := r3.scan as10k.toList.toArray
   check "regex: a*x|a on 10k chars is cut by the step budget" cut ""
-  LeanTests.Support.boundCheck check "regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" ms3 2000 "ms"
+  LeanTests.Support.boundCheck check
+      "regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" ms3 2000 "ms"
     (strict := true)
   -- a 50k-line file
   let lines := (Array.range 50000).map fun i => s!"theorem t{i} : {i} + 0 = {i} := by simp"
   let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "compile" false ""
   let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).1.size) 0
-  LeanTests.Support.boundCheck check "regex: 50k lines searched in under 3000 ms" ms4 3000 "ms" (strict := true)
+  LeanTests.Support.boundCheck check
+      "regex: 50k lines searched in under 3000 ms" ms4 3000 "ms" (strict := true)
   check "regex: 50k lines searched give 5000 hits" (n4 == 5000) s!"{n4}"
 
 end RegexEngine

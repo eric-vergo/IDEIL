@@ -330,7 +330,8 @@ def quitRoute (tr : Stub.Rec) (tmp : System.FilePath) (name : String) (file : Sy
   let st0 := { st0 with configSaved := { st0.configSaved with askToSaveOnQuit := some ask } }
   let some sh ← stepKeys tr { st := st0 } | return (true, #[])
   let some sh ← stepKeys tr sh #[.char 'x'] | return (true, #[])
-  let sh := { sh with st := { sh.st with scratch := { sh.st.scratch with input := "#eval 6 * 7" } } }
+  let typed := { sh.st.scratch with input := "#eval 6 * 7" }
+  let sh := { sh with st := { sh.st with scratch := typed } }
   let some sh ← stepCopies tr sh | return (true, #[])
   let mut sh := sh
   for k in keys do

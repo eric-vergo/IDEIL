@@ -602,11 +602,16 @@ def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool 
             pure s!"stand-in: silent {x.silent}, answers held {x.holdInputs}, asked {x.asked}, \
               incarnation {x.incarnation}, runs {x.runs}, finished {x.finished.isSome}"
           | _ => pure "no stand-in"
+        -- the answers of a round that ended after the last poll read them (key, asked in front,
+        -- at which op epoch, whether it answered)
+        let pending := (← run.br.sh.inputsAnswers.get).map fun a =>
+          (a.key, a.front, a.epoch, a.answer.isSome)
         let note := s!" [bridge: follows {loc.path}, no engine {loc.noEngine}, label \
           {repr loc.label}, op epoch {← run.br.sh.opEpoch.get}, inputs confirmed at \
           {loc.inputsEpoch?}, silent keys {← run.br.sh.inputsSilent.get}, front key \
           {repr (← EngineBridge.frontKey run.br)}, a round in flight \
-          {← run.br.sh.inputsBusy.get}, rounds {← run.br.sh.inputsRounds.get}; {simNote}]"
+          {← run.br.sh.inputsBusy.get}, rounds {← run.br.sh.inputsRounds.get}, answers not taken \
+          yet {pending}; {simNote}]"
         run.bad.modify (·.push
           s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}{note}")
   return ok

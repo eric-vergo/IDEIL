@@ -57,8 +57,9 @@ open LeanTests.Support (Result count countPair failIndented disableHomeFiles wit
 def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
   count r name ok fun _ => s!"FAIL: {name}"
 
-/-- The check callback of the counter `r` for a timing unit's bounds (`LeanTests.Support.boundCheck`):
-a failure prints `FAIL: <name>` and the detail on the next line. -/
+/-- The check callback of the counter `r` for a timing unit's bounds
+(`LeanTests.Support.boundCheck`): a failure prints `FAIL: <name>` and the detail on the next line.
+-/
 def boundsOf (r : IO.Ref Result) : LeanTests.Support.Check :=
   fun name ok detail => count r name ok fun _ => failIndented name detail
 

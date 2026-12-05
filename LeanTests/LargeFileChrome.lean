@@ -320,8 +320,8 @@ def sharedChecks (check : Check) : IO Unit := do
     return { bounds := #[("large file of declarations: the outline task's answer arrives marked as \
                shared, so the frame that keeps it does not walk its symbols", 5 * (t1 - t0),
                t3 - t2)]
-             states := #[("large file of declarations: the outline task's answer has the symbols of \
-               a scan made here", ans.size == own.size)]
+             states := #[("large file of declarations: the outline task's answer has the symbols \
+               of a scan made here", ans.size == own.size)]
              detail := s!"the task's answer stored in {(t1 - t0) / 1000} µs, one made here in \
                {(t3 - t2) / 1000} µs" }
   IO.println s!"declarations, the outline answer's marking: {m.detail}"

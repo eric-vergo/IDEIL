@@ -486,7 +486,8 @@ def runTiming (ck : Check) : IO Unit := do
   if load > 33 then
     ck "Check page key timing (not comparable above load 33)" true ""
   else
-    LeanTests.Support.boundCheck ck "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
+    LeanTests.Support.boundCheck ck
+        "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
       failure fixed as one edit, 50 ms)" (share rows) 1 s!"the largest share of a budget; {line}"
 
 end ThCheck

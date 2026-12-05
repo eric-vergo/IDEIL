@@ -719,8 +719,9 @@ def discardKept (st : State) : IO (Array (WantedCopy × String)) := do
 
 /-- The quit that discards the unsaved changes the quit dialog named (its Discard, or its Quit; not
 the quit of a signal). The copies this quit keeps (`discardKept`) are written now and read back, so
-the next start restores them. Then the quit can stop the first time: when such a copy is not current,
-the result is the shell with the quit dialog that names it (`State.uncopiedQuit`), and `false`.
+the next start restores them. Then the quit can stop the first time: when such a copy is not
+current, the result is the shell with the quit dialog that names it (`State.uncopiedQuit`), and
+`false`.
 
 When the user was asked one time (`State.quitUncopiedAsked`), the quit continues, and the older
 copies of what that dialog named are removed. The quit removes the other copies at the exit

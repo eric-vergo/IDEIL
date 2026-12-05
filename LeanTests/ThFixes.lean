@@ -517,7 +517,8 @@ def shellTiming (ck : Check) : IO Unit := do
       out := out.push (c, (ThProv.stats diffs).1)
     return (← ThProv.loadAvg, out)
   for (c, d) in rows do IO.println s!"  shell: {c} adds {d} ms to a step (load {load})"
-  LeanTests.Support.boundCheck ck "jobs: m, o, C and s add at most 4 ms to the GUI shell's step (the work runs in the tasks)"
+  LeanTests.Support.boundCheck ck
+      "jobs: m, o, C and s add at most 4 ms to the GUI shell's step (the work runs in the tasks)"
     (rows.foldl (fun a (_, d) => max a d) (0 : Float)) 4 s!"the most, ms; load {load}: {rows}"
 
 /-- Every check of this module that needs no timing. -/

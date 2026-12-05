@@ -754,8 +754,8 @@ names it. At or below that load, a failure fails the gate.
 
 A timing unit asserts each time bound through `boundCheck` ({file}`LeanTests/Support/Check.lean`).
 A failed bound has the name `time bound exceeded: <name>`. A state of the same run (a count, a
-cursor, a text) is an ordinary check, without that prefix. `measureTwice` measures one time more when
-a bound fails. A state passes only when it passed in the two tries. The retry rule lets a failed
+cursor, a text) is an ordinary check, without that prefix. `measureTwice` measures one time more
+when a bound fails. A state passes only when it passed in the two tries. The retry rule lets a failed
 timing stage pass on its retry only when each failed check of the stage is a bound. The self-test of
 {file}`scripts/retry_rule.py` reads the timing units and refuses a bound in an ordinary check.
 
