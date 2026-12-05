@@ -45,7 +45,9 @@ tag := "api-IdeilGui.Caches-defs"
 
 {apiDecl IdeilGui.Caches.view}
 
-{apiDecl IdeilGui.Caches.run}
+{apiDecl IdeilGui.Caches.resetsView}
+
+{apiDecl IdeilGui.Caches.exec}
 
 {apiDecl IdeilGui.Caches.ensureGlyphs}
 

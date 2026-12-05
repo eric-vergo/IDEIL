@@ -228,8 +228,9 @@ glyphs it held before and its bytes kept until the next change of the caches. Th
 thread for anything, so there is no hand-over between the threads, no timeout and no missing-glyph
 fallback. UI-text measurement (`UiMetrics`) and the glyph-face advances are computed in Lean from the same
 table (`Caches.uiMeasure`, `uiAdvances`, `glyphAdvance`), so measure and draw agree by construction.
-Every change of the view bumps its generation (`View.bump`; proved for every operation of the caches'
-state, whose constructor is private), and the chrome and image-tab memos are keyed by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
+Every change of the view bumps its generation (`View.bump`): every change of the caches is an operation
+(`CacheState.Op`, `OpGet`) carried out by `run` or `runGet`, proved to keep the view or make a larger
+generation), and the chrome and image-tab memos are keyed by it, so cached bytes never name a freed or reused id; a use (`State.touch`) changes only the eviction
 order, not the view. Each frame notes the masks and pictures it draws as uses, in draw order
 (`Store.drawn`, memoised by the ops' and images' generations).
 
@@ -485,35 +486,25 @@ primitives), `frame_bytes` and `frame_balanced` (the bytes `Store.frame` sends, 
 the bytes of the store's parts, for a store that is `Valid`), and the theorems that the empty store and
 every change of the store keep it `Valid` (`valid_empty`, `frame_valid`, `push_valid` and the others,
 `valid_of_gen_lt` for a view of a later generation). That every change of the caches' view makes a larger
-generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): the constructor of `CacheState.State` is
-private, so its operations are the only changes of the caches, and each of them (`glyphs_view`,
-`clearAtlas_view`, `freeDropped_view`, `picturePut_view`, `maskPut_view`, `metricsPut_view`, `setMono_view`,
-`setIcons_view`; `touch_view` and the other uses leave the view as it is) gives back the same view or one of
-a larger generation; `valid_of_change` carries a valid store across such a change. The reference that holds
-the caches (`Caches.state`) is private too, so only `IdeilGui.Caches` writes it, with those operations; other
-modules read the view through `Caches.view`. A new operation of the state needs its own theorem, and the proofs
-check enforces it (`ProofsCheck.guarded`, `coverFaults`): every definition of the shipped GUI whose result type,
-reduced as the kernel would (aliases, a definition's value and an instance's type field unfolded; what does not
-reduce counts as able to), can hold a `CacheState.State` must be the subject of the theorem
-`IdeilProofs.Gui.Caches.<op>_view`,
-whose statement, read as a term, is `(op s …).view = s.view` or that or `s.view.gen < (op s …).view.gen` for
-every state `s` and every value of the other arguments (`templateFault?`), or be a starting value exempt with
-its reason; the constructor and the reference must be private. The writes are checked too (`refFaults`): every
-declaration whose value names `Caches.state` is listed with its reason (`ProofsCheck.cachesUsers`), reads it with
-`get` or writes it with `modify` or `modifyGet` and a function that makes the new state from the state it gets
-by the operations (through a projection, a `match` each of whose state variables comes from a value made so,
-an `if` or a left fold, as `touchDrawn` folds `State.touch`), never with `set`, a starting value, an older
-state (also one kept in a wrapper type, whatever its type shows) or by passing the reference on; no public one takes a value that can hold a state, and only
-the initializer names `{}` or `default`. A definition whose result can hold a state through a wrapper type
-of its own counts as making one. The check reads the built environment, not a
-list kept by hand, which a new operation without a theorem would pass. Its self-test plants an operation without
-a theorem, one typed through an alias, a theorem of the right name about something else, theorems of the wrong
-form, a guarded type with a public constructor, and a guarded type with a reference of its own that it writes
-correctly and in each refused way, wrappers and types that show a state only after reduction included
-(`tests/fixtures/proofs/ProofsPlanted/`). What remains by reading (a metaprogram or `unsafe` code that reaches
-a private name; a composition checked only as far as its head constants; the values taken to hold no state,
-such as a `Dynamic`; the reasons of the listed users) is in `docs/design/proofs-package.md`, limit 7. `LeanTests/TextureCaches.lean` also checks the generation on scripted
-runs.
+generation is proved (`proofs/IdeilProofs/Gui/Caches.lean`): every change of the caches is a value of the
+closed types `CacheState.Op` and `CacheState.OpGet`, whose fields are plain data, carried out by
+`CacheState.run` and `CacheState.runGet`; `run_view` and `runGet_view` state for every operation and every
+state that the view after it is the same view or one of a larger generation, proved by cases from one lemma
+per operation of `CacheState.State` (`glyphs_view`, `clearAtlas_view`, `freeDropped_view`, `picturePut_view`,
+`maskPut_view`, `metricsPut_view`, `setMono_view`, `setIcons_view`; `touch_view`, `touchAll_view` and the
+other uses leave the view as it is); `valid_of_run` and `valid_of_runGet` carry a valid store across such a
+change. The reference that holds the caches (`Caches.state`) is private and starts as `IO.mkRef {}`; each
+use of it is `state.modify (run op)`, `state.modifyGet (runGet op)` or a read bound to a name that only the
+projections `State.view`, `State.atlas` and `State.masks` take; other modules read the view through
+`Caches.view`. The proofs check decides these rules exactly on the elaborated declarations of the shipped
+GUI (`ProofsCheck.guarded`, `guardFaults`): the three forms, the exact initializer, no name of the state's
+module that can make or hold a state outside it but the type, the interpreters and the projections, the
+operations' fields read from their constructors' types, and the exact statements of the two theorems. Its
+self-test plants each rule's failure (`tests/fixtures/proofs/ProofsPlanted/`), and the design and its limits
+(C code, IR given to the compiler directly, the compiled code) are in `docs/design/proofs-package.md`
+("The gate", limit 7). The interpreters are `@[inline]`, so a write compiles to the operation's call with
+no value of `Op` made. `LeanTests/TextureCaches.lean` checks the generation on scripted runs and
+that the interpreters give what the operations give.
 Nothing about the pixels drawn is proved.
 
 - `LeanTests/PixelChromeBase.lean`: the stub's log line for every primitive, `PxLayout`'s invariants at

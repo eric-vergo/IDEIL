@@ -137,7 +137,7 @@ main_branch() {
 
 # proofs_touched: exit 0 when the branch (commits since main and the working tree) changed
 # `proofs/`, an IDEiL module a proofs module imports, or a module that names the caches' state
-# (`CacheState`: the proofs check holds every operation on it to its theorem)
+# (`CacheState`: the proofs check holds its operations, interpreters and reference to its rules)
 proofs_touched() {
   local base changed imp f
   base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0

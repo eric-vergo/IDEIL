@@ -10,12 +10,12 @@
 # planted faults (tests/fixtures/proofs/; the re-check must reject the one the kernel never checked
 # and accept the clean one), then checks every
 # declaration's axioms against the allow-list, every theorem's docstring and the sources for what
-# the rule bans, and every declaration of the shipped GUI (IdeilGui.ProductMain, built here) that
-# makes a value of a guarded type against its theorem (`ProofsCheck.guarded`: each operation of
-# the caches' state has its `_view` theorem, in one of the two forms) and every use of a guarded
-# reference against the list of its users, reads and writes by the operations only
-# (lake exe ideil-proofs-check), and compares the files it generates with the
-# committed ones: the manual's chapter manual/Manual/ProvedProperties.lean, the index
+# the rule bans, and every declaration of the shipped GUI (IdeilGui.ProductMain, built here) against
+# the rules of the caches' state (`ProofsCheck.guarded`: the reference used only as a read of the
+# view's projections or a write by the interpreters `run` and `runGet`, its initializer exactly
+# `IO.mkRef {}`, the operations plain data, the two theorems of the exact statement), and the C
+# sources for the reference's symbol (lake exe ideil-proofs-check), and compares the files it
+# generates with the committed ones: the manual's chapter manual/Manual/ProvedProperties.lean, the index
 # manual/proved.tsv that scripts/api-coverage.sh reads, and manual/proved-subjects.tsv (each
 # theorem's IDEiL definitions), from which `lake exe ideil-reach check` checks that a shipped
 # program runs what each theorem is about.

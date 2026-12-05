@@ -309,28 +309,20 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   of its layers and of the view of the caches, also when the store takes some parts from its
   cache. The theorem is true for each store that the backend can make
   (`IdeilProofs.Gui.Lower.Valid`). A new view keeps a store valid when the view has a larger
-  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each operation of the caches keeps the
-  view or makes a larger generation (`IdeilProofs.Gui.Caches`). The constructor of the state of
-  the caches and the reference that holds the caches are private. Thus the other modules cannot
-  change the caches without these operations. The proofs check makes sure that each operation has
-  a theorem with its name, and that the constructor and the reference are private. The check also
-  makes sure that each theorem is about each state and each value of the other arguments, and
-  says that the view stays the same or gets a larger generation. In {api}`IdeilGui.Caches`, each
-  definition that uses the reference must be on a list, with its reason. Such a definition can
-  read the reference. It can write the reference only with a function that makes the new state
-  from the old state with the operations. The check fails when a definition writes the starting
-  state, a constant state or an older state. A value of a different type can hold a state, for
-  example in a field of a wrapper type. The check reduces each type as the kernel does. Thus it
-  also finds a state behind a definition or an instance. When the check cannot reduce a type, it
-  counts the type as one that can hold a state. The check fails when a definition makes such a
-  value without a theorem. It also fails when a public definition that uses the reference takes
-  such a value. In a `match`, the check examines each variable of the type of the state. Such a
-  variable is correct only when it comes from the given state or from the result of an
-  operation. The check does not find a state in some values of types from modules that cannot
-  name the state, for example a `Dynamic` value. But a write cannot take the state out of such a
-  value, because the check refuses the function that does it. The check does not find a
-  metaprogram or `unsafe` code that uses a private name. The check follows a composition of
-  operations only as far as the names of the operations. A review examines these limits.
+  generation (`IdeilProofs.Gui.Lower.valid_of_gen_lt`). Each change of the caches is an
+  operation, a value of {name}`IdeilGui.CacheState.Op` or {name}`IdeilGui.CacheState.OpGet`. The
+  fields of an operation are plain data: an operation cannot hold a state or a function. The
+  function {name}`IdeilGui.CacheState.run` or {name}`IdeilGui.CacheState.runGet` does the
+  operation. One theorem for each of these functions says that each operation keeps the view or
+  makes a larger generation (`IdeilProofs.Gui.Caches.run_view`,
+  `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
+  state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
+  `runGet op`. A read gives the state only to the projections of its view, its atlas and its
+  masks. The proofs check examines each declaration of the shipped GUI. It fails when a
+  declaration breaks a rule. The rules are about the three forms of use, the initializer of the reference, the names
+  that other modules can use, the fields of the operations and the exact statements of the two
+  theorems. The check does not read C code, except for the name of the reference. The check also
+  does not read code that a metaprogram gives to the compiler directly.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.
 * `IdeilProofs.Gui.Prim.decode_encode`: the decoder in Lean gives back the primitives that

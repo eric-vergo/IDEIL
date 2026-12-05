@@ -120,28 +120,21 @@ downloaded):
    a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
    and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
-   theorems of all three; it must also refuse an operation of the caches' state without a theorem
-   (`OpWithoutTheorem`), one typed through an alias (`OpThroughAlias`), a theorem of the right name about
-   something else (`TheoremOffTopic`), theorems of the right name and subject but of the wrong form (one
-   that holds for every operation, `TheoremTautology`; one about the empty state only,
-   `TheoremAboutConstant`; one for a fixed argument and one under a hypothesis, `TheoremNarrowed`; one
-   about one state of a pair of states and one that gives the same state twice, `TheoremShapes`), a
-   guarded type with a public constructor (`PublicCtor`), and an exemption or a listed user of a reference
-   without a reason. For the writes of a reference it uses a guarded type of its own (`Cell`, with its
-   operations, theorems and reference): it must pass `Cell`, whose writers use the operations directly,
-   through a projection, a `match`, an `if` and left folds, and refuse a reference set and swapped
-   (`RefSet`), rolled back to an older state (`RefRollback`), reset to `default` or `{}` (`RefDefault`),
-   written by a public function that takes a state (`RefSetRaw`), written by a declaration that is not
-   listed (`RefUnlisted`), passed to another function (`RefPassed`), a starting value named outside
-   the initializer (`RefStartValue`), and an older state in the step of a fold, the second branch of an
-   `if` and a pattern of a `match` (`RefBranches`); a state kept in a field whose type names it only
-   through a definition's value (`RefHiddenField`: the maker, the public argument and the write with
-   the given state as the first value matched), in a class's type field reached through an instance
-   (`RefHiddenClass`), in a second reference of such a type (`RefHiddenSecondRef`), in the step of a
-   fold (`RefHiddenFold`) and in the only value a `match` takes apart (`RefHiddenOnly`); makers whose
-   result holds a state only through a dependent type (`MakerDependent`: a dependent `if`, a pair
-   whose second type depends on the first, `(α : Type) × α`); and it must pass `MatchEquation`,
-   whose writes go through `match h : c.take with`.
+   theorems of all three. For the guarded state it uses a state of its own in the caches' form (`Cell`, with
+   its operations as data, its interpreters and their theorems, and `CellRef`, a reference written in the three
+   allowed forms, also inside an `if`, a loop and a hook's initializer): it must pass both, and refuse a set, a
+   swap, writes with any function other than `run op` or `runGet op` (an operation called directly, `run`
+   expanded into a lambda, a local function named `run`), a read that is not bound and a read whose state
+   escapes, and the reference passed to a function (`RefForms`); an initializer that hands the fresh reference
+   out through a hook and a call (`RefInit`) or starts from another value (`RefInitStart`); the reference, an
+   operation of the state, the private constructor and the starting value named outside their modules,
+   through a metaprogram that names private constants (`RefElsewhere`); uses that a macro, an `unsafe`
+   definition that is the compiled code of a harmless one, and a hook's initializer write (`RefMeta`); a
+   state that holds its predecessor, written back by a `match` (`RecState`); operations whose fields hold a
+   state, a function into one, a state behind an alias or inside a wrapper, and one that gives a state as its
+   value (`OpFields`); and a public constructor, a function returning a state that is not listed, a listed
+   one that does not exist, an interpreter with compiled code of its own, a theorem about one operation only
+   and a missing theorem (`OwnerForms`). It also checks the C scan on two inline sources.
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -153,72 +146,47 @@ downloaded):
      `example`, which is elaborated and then dropped, so its axioms never reach the built environment. IDEiL's
      own modules are scanned for `theorem` declarations (`productRefusal?`);
    - no theorem reaches a definition with a compiled replacement;
-   - every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The guarded type is the
-     state of the texture caches, `IdeilGui.CacheState.State`, whose operations each keep the view or make a
-     larger generation. The checker imports the shipped GUI's root (`IdeilGui.ProductMain`, no initializer
-     run) with the theorems, and takes every definition or opaque constant of the modules it imports
-     that can name the state (those that import its module; the theorems' own left out) whose result
-     can hold a state (`makersOf`, `canHold`). That is decided by what the result type reduces to in
-     the kernel's sense, every definition and instance unfolded, not by the constants it names: the
-     state, a pair or `Option` of it, `IO.Ref State`, a type alias (`abbrev Op := State → State`), a
-     definition's value (`fam.T` with `def fam : Fam := ⟨State⟩`), an instance's type field
-     (`Store.Snap Unit` with `instance : Store Unit := ⟨State⟩`), a type with a constructor's field
-     that can hold one, its parameters as given (`inductive Kept | of (s : State)`, `Box State` for
-     `structure Box (α) where x : α`; so `capture : IO Kept` is one), and a reference or other type
-     whose parameter no data field uses, when that parameter's argument can hold one. Where
-     reduction cannot decide, the answer is that it can: a dependent `if` or a `match` stuck on a
-     variable counts when one of its branches can, a field whose type is an earlier field
-     (`(α : Type) × α`) counts, and so do an opaque constant of a module that can name the state, a
-     failure and the search's depth or step bound. The declaration's own binders count as holding
-     nothing: a function whose result is a type variable it binds (`def id (x : α) : α`) gives only
-     what its arguments give, and a write through it is refused because it is not an operation.
-     A type of a module that cannot name the state, applied only to plain types that hold none, is
-     taken to hold none. Each must be
-     the subject of the theorem named for it (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose
-     statement mentions it and `State.view`, or be exempt with its reason (the starting values: the
-     `Inhabited` and `EmptyCollection` instances; a blank reason fails). The
-     constructor of the state must be private, and so must each reference that holds one (`IdeilGui.Caches.state`). Left out
-     are only names a macro made (an `initialize`'s action), private declarations Lean generates (the
-     flat form of the private constructor) and the eliminators Lean generates (`casesOn`, `noConfusion`). An
-     exemption or a reference that names nothing fails as stale;
-   - the statement of each such theorem has one of two forms, read from its type, not its text
-     (`templateFault?`): after its binders, `view X = view s` or `view X = view s ∨ gen (view s) < gen (view
-     X)` with the `<` of `Nat`, where `s` is a binder of the state's type and `X` is the operation applied to
-     binders only, each once, `s` among them, possibly projected out of the pair it gives (`.1`, `.2`), and
-     every binder is an argument of the operation. The operation's result holds one state (`statesIn`,
-     reduced, a component of a type variable counted as one): a theorem about one state of a pair of
-     states says nothing of the other, which a write may keep. A
-     statement that holds for every operation (`(op s).view = (op s).view`), one about a constant state, one
-     with a fixed argument (`op s true`), one with a hypothesis, one about one state of a pair of states and
-     one that gives the same state twice are refused, with what did not match. The twelve theorems of
-     `IdeilProofs.Gui.Caches` have these forms as written;
-   - the writes of each guarded reference (`refFaults`). The checker walks the values, not only the types,
-     of every declaration of the walked environment. Each one whose value names the reference (other than
-     the reference and its initializer, found by its `init` attribute) must be listed in
-     `ProofsCheck.cachesUsers` with what it does, so a new writer fails until it is listed; a listed name
-     that names nothing fails as stale. In each, the reference may only be the reference argument of
-     `ST.Ref.get`, `ST.Ref.modify` or `ST.Ref.modifyGet`: `set`, `swap`, the reference passed to another
-     function or bound to a name are refused. The function given to `modify` (or the state part of the pair
-     that `modifyGet`'s function gives) must make its result from the state it gets by the operations
-     (`notMadeFrom?`): the state itself, an operation applied to states made so, a projection of an
-     operation's pair, a `match` whose alternatives are, an `if` whose branches are, a `let`, and a left
-     fold (`Array.foldl`, `List.foldl`) whose start is made so and whose step makes its result from its
-     accumulator (`touchDrawn`). Each variable that a pattern of a `match` binds and whose type reduces to
-     the state is decided by itself: it counts as made so only when it occurs in the pattern of at least
-     one value the `match` takes apart and each such value is the state made so or an operation's result
-     made so (or a component of its pair). Which value a variable comes from is read from the matcher's
-     type, whose alternatives end in the motive applied to the patterns; every argument of an alternative
-     is opened, the equation of `match h : e with` included. The types of the values taken apart play no
-     part, so a state taken out of a wrapper kept from before (whatever its type looks like), a pair built
-     in place or a fold's element is refused, also when the given state is matched beside it. A lambda
-     that ignores its argument, a starting value, an older state kept in a variable, or any other function
-     in between is refused. A public declaration that names the reference may not take an argument whose
-     type can hold a state (`canHold`, nothing counted as neutral, so an argument of a type variable or a
-     dictionary of a class with such a field is refused), and the
-     starting values (`instInhabitedState`, its `default`, `instEmptyCollectionState`, so `default` and
-     `{}`) are named by no definition of the walked roots but the reference's initializer. The matchers'
-     records are read from the entries their modules export, since the walk imports without running any
-     initializer;
+   - the state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every change of it
+     is a value of one of two closed types of operations, `IdeilGui.CacheState.Op` (the operations that give no
+     value) and `IdeilGui.CacheState.OpGet α` (those that give a value of type `α`), carried out by the
+     interpreters `run : Op → State → State` and `runGet : OpGet α → State → α × State`, which are defined
+     in the module that owns the state's private constructor. The checker imports the shipped GUI's root
+     (`IdeilGui.ProductMain`, no initializer run) with the theorems and decides these rules exactly, on the
+     elaborated declarations, with nothing reduced:
+     1. the state's constructor is private, and so is the reference `IdeilGui.Caches.state`, whose type is
+        exactly `IO.Ref State`;
+     2. the reference's initializer is exactly `IO.mkRef {}` as it elaborates (`IO.mkRef` of the
+        `EmptyCollection` instance, lifted by the standard instances): a `do` block, a hook, a call that could
+        keep the fresh reference, or another starting value is refused;
+     3. every declaration of the walked code whose value or type names the reference (unsafe, partial and
+        private ones, the target of an `implemented_by`, the initializer of another reference, what a macro, a
+        metaprogram or a name past the privacy made) is in the reference's module and uses it only in one of
+        three forms: `ST.Ref.modify state (run op)`, `ST.Ref.modifyGet state (runGet op)`, or
+        `bind (ST.Ref.get state) (fun s => b)` where `s` occurs in `b` only as the one argument of the
+        projections `State.view`, `State.atlas` and `State.masks`, so a read gives out only what they
+        project. `op` is any term: the operation is data, and the theorem holds for every one;
+     4. no declaration outside the state's module names a declaration of that module that mentions the state,
+        directly or through another one (the least set closed under mention: the constructor, the
+        operations of `State`, an alias, a family, an instance), except the type, `run`, `runGet` and the
+        three projections; the starting value only in the reference's initializer. The declarations of that
+        module whose type mentions the state after its leading binders are exactly the list `returners`, so a
+        new one needs a deliberate edit;
+     5. the operations are plain data: `Op` is a `Type` and `OpGet` a `Type → Type`, without parameters, and
+        the type of every field of every constructor, and the value type every `OpGet` constructor gives, is
+        built from a short list of data types (`Nat`, `Bool`, `String`, `ByteArray`, the fixed-width numbers,
+        `Float32`, applied by `Array`, `List`, `Option`, `Prod`) and inductive types of IDEiL's own code
+        without parameters whose fields are again such data. The state itself, a function type, a variable,
+        a sort, an alias, an opaque type or another library's type is refused, so no operation can carry a
+        state or a function into one back into the caches; `run` and `runGet` have exactly the types above;
+     6. the theorems `IdeilProofs.Gui.Caches.run_view` and `runGet_view` exist and their statements are exactly
+        `∀ op s, (run op s).view = s.view ∨ s.view.gen < (run op s).view.gen` and the same of
+        `(runGet op s).2`, compared with an expression the checker builds;
+     7. compiled code replaces neither interpreter nor `ST.Ref.get`, `modify` or `modifyGet`.
+
+     The C sources under `c/` are scanned for the reference's compiled symbol. Together these give the
+     property by construction: the reference starts as the empty state and every change of it is one
+     application of `run op` or `runGet op` to the state it holds, so each change keeps the view or makes a
+     larger generation, whatever the operation;
    - every theorem written in the source has a docstring and every module a module docstring opening with a
      `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
      with declaration ranges of its own, which the elaborator records only for a declaration written in the
@@ -276,34 +244,28 @@ root's toolchain and the git packages they share with the root's manifest to be 
   kernel does not finish. **`bv_decide`** is refused by the package's rule (below). Rejected for proofs by hand:
   the word as a number with disjoint bit fields, masks as `%`, shifts as `/`, one-bit masks through
   `Nat.testBit`, and `omega`.
-- **Operations kept on a hand-made list**, in the module docstring of `IdeilProofs.Gui.Caches` or a table
-  of the checker. A new operation that nobody adds to the list passes. Rejected for the walk over the built
-  environment of the shipped GUI. **A `run_cmd` in the proofs module** that does the same walk is refused
-  by the source scan (no metaprogram runs in a proofs file), and **the reach gate**
-  (`LeanTests/Reach/Theorems.lean`) has the product's environment but not the theorems' statements, only the
-  names in `manual/proved-subjects.tsv`; the checker has both and a self-test with planted modules.
-- **The origin of a state a `match` binds decided by the types of the values taken apart** (a state counted
-  as made when every value whose type can hold one is made so, and at least one is). It ties the soundness
-  of the writes to the test of which types can hold a state: a type that holds one only after reduction
-  (`fam.T`, an instance's type field) is not seen by a test of the constants a type names, and then the
-  given state matched beside a kept value lets the kept state through. Rejected for following each
-  variable to the values whose patterns bind it, read from the matcher's type, which needs no test of types
-  at all. **Refusing every state a `match` binds** would refuse writers that take the pair an operation
-  gives apart (`let (n, c) := c.take`).
-- **Types that hold a state found by the constants they name**, through type aliases and the
-  constructors' fields (a fixpoint over the inductive types of the environment). It misses a type that
-  names the state only through a definition's value or an instance (`fam.T`, `Store.Snap Unit`), and
-  counts a type as holding one when it only mentions it (`SizeOf State`, the `brecOn` helpers of a type
-  with such a field), so derived instances needed exemptions. Rejected for reduction (`canHold`): the
-  result type is reduced as the kernel would, each constructor's fields are read with the parameters as
-  given, and what does not reduce counts as able to hold one.
-- **A closed inductive type of cache operations with one interpreter and one theorem** (the writes as
-  values of an `inductive` of operations, run by one function from an operation and a state to a state,
-  with one theorem that every run keeps the view or makes a larger generation, and the reference written
-  only through that function). The check of the writes would become a check that one constant is used,
-  and the theorems one statement. Not taken: every writer of `IdeilGui.Caches` would be rewritten around
-  it, and the writes that give a result (`modifyGet`) need an interpreter that gives one too; the present
-  check reaches the guarantee for the writers it accepts and refuses the rest.
+- **A check that follows each write of the caches' reference to the operations**, by reduction: a theorem for
+  each operation of the state, every declaration whose result type can hold a state found by reducing its
+  type as the kernel would, and each function given to `modify` followed through projections, `match`es, `if`s
+  and folds back to the state it gets. Not taken: whether a type can hold a state is not decidable by its
+  syntax (an alias, a definition's value, an instance's type field, a dependent type), so the check needed a
+  search with bounds and an answer for what it could not decide, and its rules left escapes that are hard
+  to rule out (an initializer that hands the fresh reference out, a state taken from under its own
+  constructor and written back, a type beyond the search's reach). The closed types of operations make every rule
+  syntactic: the reference is used in three exact forms, the operations are plain data read from their
+  constructors' types, and one theorem per interpreter covers every operation and every state, so nothing
+  about other values of the state needs to be decided.
+- **A theorem per operation, with the operations found in the built environment**, without an interpreter.
+  The writers then pass functions made of the operations to `modify`, and holding a write to "made of the
+  operations" is the reduction-based check above. Not taken for the same reason; the per-operation lemmas
+  remain as the cases of the two theorems.
+- **The operations as one indexed type**, `OpGet Unit` for the operations that give no value. It would leave
+  one interpreter and one theorem, but every write that gives no value would go through `modifyGet` and
+  discard a `Unit`. Two types keep `state.modify (run op)` for those writes; the check holds both.
+- **A `run_cmd` in the proofs module** that does the check's walk is refused by the source scan (no
+  metaprogram runs in a proofs file), and **the reach gate** (`LeanTests/Reach/Theorems.lean`) has the
+  product's environment but not the theorems' statements, only the names in `manual/proved-subjects.tsv`;
+  the checker has both and a self-test with planted modules.
 - **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
   standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
   widening the allow-list is.
@@ -312,16 +274,15 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
-  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `OpWithoutTheorem.lean`,
-  `OpThroughAlias.lean`, `TheoremOffTopic.lean`, `PublicCtor.lean`, the writes of a reference refused in
-  each way (`RefSet.lean`, `RefRollback.lean`, `RefBranches.lean`, a state brought back or made through a
-  wrapper type in `RefWrapped.lean`, `RefWrappedNested.lean` and `WrapperMaker.lean`, through a type that
-  shows the state only after reduction in `RefHiddenField.lean`, `RefHiddenClass.lean`,
-  `RefHiddenSecondRef.lean`, `RefHiddenFold.lean` and `RefHiddenOnly.lean`), makers through a dependent
-  type (`MakerDependent.lean`), and `SkipKernel.lean` for the second check)
-  must each be refused with the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`,
-  `Cell.lean` and `MatchEquation.lean` must pass,
-  and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, the rules of the guarded state in
+  `RefForms.lean`, `RefInit.lean`, `RefInitStart.lean`, `RefElsewhere.lean`, `RefMeta.lean`, `RecState.lean`,
+  `OpFields.lean` and `OwnerForms.lean`, and `SkipKernel.lean` for the second check) must each be refused with
+  the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`, `CtorIdx.lean`, `Cell.lean` and
+  `CellRef.lean` must pass, and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the
+  expected theorems.
+- The caches' interpreters against the operations: `LeanTests/TextureCaches.lean` (`interpreterChecks`) runs a
+  scripted sequence through `run` and `runGet` and through the operations of `State` called directly, and
+  compares the states, the texture commands and the values.
 - What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
   definitions (`manual/proved-subjects.tsv`), and `lake exe ideil-reach check` (`LeanTests/Reach/Theorems.lean`)
   imports each shipped program's root and requires every theorem to mention a definition that program can run,
@@ -357,32 +318,27 @@ root's toolchain and the git packages they share with the root's manifest to be 
    (`layout_layout_proportional`), and sash drags and the rule that a window resize changes only the High view
    are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.
-7. **`private` is the boundary of the guarded types, and the walk reads elaborated values.** The build checks
-   that the constructor of the caches' state and the reference are private, that every declaration of a
-   module of the shipped GUI that can name the state, whose result type can hold a state once reduced, has
-   its theorem in one of the two forms or a reason, and that every use of the reference is listed and is a
-   read or a write by the operations. What remains by reading:
-   - a metaprogram that names a private declaration, and `unsafe` code (`unsafeCast` of a state, a pointer
-     write), can still reach the constructor or the reference; no product module does either, and the check
-     does not look for them;
-   - a composition is checked only as far as its head constants: an operation counts because its head is a
-     guarded maker whose theorem passed, and the check trusts that theorem for every argument; a write through
-     a function the check does not know (a fold other than `Array.foldl` and `List.foldl`, a helper of the
-     module) is refused rather than followed, so such a writer needs the check extended, not a reading;
-   - the check reads the kernel values of the declarations, the code that `#print` shows; the compiled code is
-     trusted to run what they say (limit 1), and a declaration whose compiled code is replaced
-     (`implemented_by`, `extern`) would be read by its logical value;
-   - a theorem's form is checked, not whether the operation is the right one to guard: a new kind of change of
-     the caches that is not a `State` operation (a native cache outside the state) is found only if its type
-     can hold the state;
-   - which types can hold a state is decided by reduction, and where reduction cannot decide the answer is
-     that they can. Three kinds of value are taken to hold none, though one may: a value of a type of a
-     module that cannot name the state, applied only to plain types that hold none (a `Dynamic`, which hides
-     its value behind an existential field); the result of a declaration whose type is one of its own
-     binders (a type variable, a projection of a dictionary it is given); and a value that holds a state
-     only through `unsafe` code. Such a value is not seen by the makers rule or the public-argument rule. A
-     write still cannot take a state out of it: a state a pattern binds counts only when it comes from the
-     given state or an operation's result, and the function that would take one out is not an operation,
-     so it is refused;
-   - the reasons of the listed users are read in review; the check holds what each one does, not that its
-     reason is true.
+7. **The caches' rules read the elaborated declarations.** Every declaration of the shipped GUI's environment
+   is read, whatever made it: a macro, a metaprogram, a name past `private` (a metaprogram's `mkConst` of
+   the private name; Lean 4 has no `open private`), `unsafe` and `partial` code, the target of an
+   `implemented_by`. Each is planted (`RefElsewhere`, `RefMeta`). What the rules do not read:
+   - C code, except a text scan of `c/` for the reference's compiled symbol: C code that reached the
+     reference another way (an address computed at run time, a symbol looked up by a string built in pieces)
+     is not found;
+   - code that the compiler is given without a kernel declaration that names the reference (an IR declaration
+     that a metaprogram adds straight to the compiler's tables): the IR is not read;
+   - the compiled code: the compiler is trusted to run the declarations as the kernel has them (limit 1).
+     A compiled replacement of the interpreters or of `ST.Ref.get`, `modify` and `modifyGet` is refused, and
+     Lean refuses `implemented_by` on a declaration of another module, so core's functions cannot be given
+     one; the interpreters are `@[inline]`, which changes how they are compiled, not what they compute;
+   - the state's own module beyond the rules: it may hold other values or references of the state, which no
+     other module can name (rule 4) and none of which is the reference; the list of its functions that
+     return a state is read from their types, while an alias or an instance that hides the state there is
+     kept out of other modules by the closure of rule 4, not by the list;
+   - what reads the reference's view: the theorem says that each change keeps the view or makes a larger
+     generation; that the frame lowers from `Caches.view` and keeps its bytes under that generation is the
+     product's code (`IdeilProofs.Gui.Lower.frame_bytes`, `valid_of_run`), not a rule of the check.
+
+   A read's continuation is read syntactically, so a read that renames the state (`let t := s`) or passes it
+   to a helper of its own is refused even when the helper only projects the view; such a reader is written
+   with the projections in place.
