@@ -9,7 +9,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 The `web <id> <verb> [arg]` and `expect page <id> <query> …` steps of a GUI script
 (`IdeilGui.Script`, `docs/QA-GUI.md`) act inside the page of a web tab without real input. Each is
 a JavaScript expression evaluated in the `WKWebView` of the tab (`c/ideil_gui_webtest.m`). Else it
-is a native verb (`@win`, `@find`, `@button:<title>`, `@close`, `@hit:<out|in|hole|under>`)
+is a native verb (`@win`, `@find`, `@button:<title>`, `@close`, `@hit:<verb>`)
 that acts on the window of the view. The module is pure, so the stub tests fix the scripts. The
 answer of a page action is traced (`web … evalr`). The answer of a query is what `expect page`
 compares
@@ -35,16 +35,20 @@ Actions (`action`), each with what it does and what it answers:
 * `button <title>`: presses the strip button of the detached window (`◀ ▶ ⟳ Lean Dock`). It answers
   `pressed`.
 * `close`: the close button of the detached window. It answers `closed`.
-* `hit <out|in|hole|under>`: an old left press, which AppKit made the current event but did not
-  dispatch, then the calls of `hitTest:` that AppKit makes outside a click (cursor updates,
-  layout) on the host view of the page. With `out` the press is outside the page, and the host
-  gets two calls at its middle. With `in` the press is at the middle of the page, and the host
-  gets three calls there. With `hole` the press is at the middle of the page, in a hole of an
-  overlay there: the host gets a call there, then the hole goes and the host gets a second call.
-  With `under` the press is outside the page, then the host moves under it and gets a call at the
-  press. It answers `old press <out|in|hole|under>`. The host reports a press in the page
-  (`focus`) only for a press that AppKit dispatches at that point, and one time: not for a press
-  that it was asked about before, nor for one that was current when the host was placed or shown.
+* `hit <verb>`: an old left press, which AppKit made the current event but did not dispatch, then
+  the calls of `hitTest:` that AppKit makes outside a click (cursor updates, layout) on the host
+  view of the page. With `out` the press is outside the page, and the host gets two calls at its
+  middle. With `in` the press is at the middle of the page, and the host gets a call one point
+  beside it, then two calls at it.
+  With `hole` the press is at the middle of the page, in a hole of an overlay there: the host gets
+  a call there, then the hole goes and the host gets a second call. With `under` the press is
+  outside the page, then the host moves under it and gets a call at the press. With `shown` the
+  press is at the middle of the page, the host is hidden and shown, and gets a call there. With
+  `window` the press is at the middle of the page, the host leaves its window and comes back, and
+  gets a call there. It answers `old press <verb>`. The host reports a press in the page (`focus`)
+  only for a press that AppKit dispatches at that point, and one time: not for a press that it was
+  asked about at its point before, nor for one that was current when the host was placed, shown or
+  moved to a window.
 
 Queries (`query`): `url`, `title`, `scrolly`, `win`, `findcount` (the `n of m` of the find bar),
 `text <css>` (the text of the first match), `count <css>`, `attr <name> <css>`, `js <expr>`.

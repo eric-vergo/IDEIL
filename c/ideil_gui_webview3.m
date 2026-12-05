@@ -26,17 +26,17 @@ static uint32_t packed(NSEvent *e) {
 }
 @interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @property (weak) NSEvent *seen; @end
 @implementation IdeilWebHost
-/* YES for the left press e at p (the superview's coordinates) in this window when the host was never asked about it:
- * AppKit asks at its dispatch, wherever it lands (a hole: nil), and again outside a click (cursor updates, layout). */
+/* YES for the left press e at p (the superview's coordinates) in this window when the host was never asked about it there
+ * (a question at another point leaves it fresh): AppKit asks at its dispatch (a hole: nil) and outside a click. */
 - (BOOL)press:(NSEvent *)e at:(NSPoint)p {
   if (e.type != NSEventTypeLeftMouseDown || e.window != self.window || e == self.seen) return NO;
-  self.seen = e; NSPoint q = [self.superview convertPoint:e.locationInWindow fromView:nil];
-  return fabs(q.x - p.x) <= 0.5 && fabs(q.y - p.y) <= 0.5;
+  NSPoint q = [self.superview convertPoint:e.locationInWindow fromView:nil];
+  BOOL at = fabs(q.x - p.x) <= 0.5 && fabs(q.y - p.y) <= 0.5; if (at) self.seen = e; return at;
 }
 /* Placed, shown or moved to a window: the press current then was dispatched before, so it is not the page's. */
-- (void)setFrame:(NSRect)f { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setFrame:f]; }
-- (void)setHidden:(BOOL)h { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setHidden:h]; }  /* shown or hidden */
-- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self press:NSApp.currentEvent at:NSZeroPoint]; }  /* moved to a window */
+- (void)setFrame:(NSRect)f { self.seen = NSApp.currentEvent; [super setFrame:f]; }
+- (void)setHidden:(BOOL)h { self.seen = NSApp.currentEvent; [super setHidden:h]; }  /* shown or hidden */
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; self.seen = NSApp.currentEvent; }  /* moved to a window */
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
   if (k && ideil_gui_editor_view(self.window.contentView)) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
 - (void)keyDown:(NSEvent *)e { [self forward:e]; }  /* WebKit passes on what the page did not take */

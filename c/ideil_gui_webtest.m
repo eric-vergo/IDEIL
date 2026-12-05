@@ -7,17 +7,18 @@
  * of the native verbs that act on the view's window instead of the page:
  *   @win            "win=<main|ideil.webtab|…> visible=<0|1> hidden=<0|1> key=<0|1> title=<window title>"
  *   @find           the in-page find bar (c/ideil_gui_webfind.m) as Cmd-F on the focused page opens it
- *   @button:<title> performClick on the detached window's strip button titled so (◀ ▶ ⟳ Lean Dock)
- *   @close          the detached window's close button (performClose:)
+ *   @button:<title> performClick on the detached window's strip button titled so (◀ ▶ ⟳ Lean Dock); @close its close button
  *   @hit:out|in     an old left press made AppKit's current event (posted and taken, not dispatched): outside
- *                   the page's host view (out) or at its middle (in); then hitTest: on the host at its middle,
- *                   two calls (out) or three (in), as AppKit calls it outside a click; "old press out|in"
+ *                   the page's host view (out) or at its middle (in); then hitTest: on the host as AppKit calls it
+ *                   outside a click: two calls at its middle (out), or one a point beside it and two at it (in)
  *   @hit:hole       an old press at the host's middle, in a hole there (an overlay of IDEiL's): hitTest: there
  *                   (nil), then the hole gone and hitTest: there again; "old press hole"
  *   @hit:under      an old press outside the host, then the host moved under it (as IDEiL places it) and
  *                   hitTest: at the press, then the host put back; "old press under"
- * Tabs and newlines in an answer become spaces; answers are cut at 2000 characters. No view: "(no view)".
- * Main thread. Objective-C (ARC): WKWebView and NSWindow are WebKit / AppKit API. */
+ *   @hit:shown|window  an old press at the host's middle, the host hidden and shown (shown) or out of its window and
+ *                   back (window), then hitTest: there; "old press shown|window"
+ * Tabs and newlines in an answer become spaces; answers are cut at 2000 characters. No view: "(no view)". Main thread.
+ * Objective-C (ARC): WKWebView and NSWindow are WebKit / AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -45,10 +46,9 @@ static NSString *winInfo(WKWebView *v) {
   return [NSString stringWithFormat:@"win=%@ visible=%d hidden=%d key=%d title=%@", kind, w.isVisible ? 1 : 0,
     hidden ? 1 : 0, w.isKeyWindow ? 1 : 0, w.title ?: @""];
 }
-/* @hit (above) on a tab's host view h, with how = out, in, hole or under: the press, then the calls; its answer. */
+/* @hit (above) on a tab's host view h, with how = out, in, hole, under, shown or window: the press, the calls; its answer. */
 static NSString *oldPress(NSView *h, NSString *how) {
-  if (!h.window) return @"(no host)";
-  BOOL in = [how isEqualToString:@"in"] || [how isEqualToString:@"hole"], under = [how isEqualToString:@"under"];
+  if (!h.window) return @"(no host)"; BOOL under = [how isEqualToString:@"under"], in = !under && ![how isEqualToString:@"out"];
   NSRect f = h.frame; NSPoint m = NSMakePoint(NSMidX(f), NSMidY(f));
   NSPoint p = in ? m : NSMakePoint(NSMinX(f) > 2 ? NSMinX(f) - 2 : NSMaxX(f) + 2, NSMidY(f));
   [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:[h.superview convertPoint:p
@@ -60,7 +60,11 @@ static NSString *oldPress(NSView *h, NSString *how) {
     h.holes = @[[NSValue valueWithRect:NSMakeRect(c.x - 4, c.y - 4, 8, 8)]];
     [h hitTest:m]; h.holes = holes; [h hitTest:m];
   } else if (under) { h.frame = NSOffsetRect(f, p.x - m.x, 0); [h hitTest:p]; h.frame = f; }
-  else for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:m];
+  else if ([how isEqualToString:@"shown"]) { h.hidden = YES; h.hidden = NO; [h hitTest:m]; }  /* hidden, shown again */
+  else if ([how isEqualToString:@"window"]) {  /* put back in its place among its siblings */
+    NSView *s = h.superview; NSArray *v = s.subviews; NSUInteger k = [v indexOfObject:h]; NSView *a = k + 1 < v.count ? v[k + 1] : nil;
+    [h removeFromSuperview]; [s addSubview:h positioned:(a ? NSWindowBelow : NSWindowAbove) relativeTo:a]; [h hitTest:m]; }
+  else for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:in && !k ? NSMakePoint(m.x + 1, m.y) : m];  /* in: one beside first */
   return [@"old press " stringByAppendingString:how];
 }
 /* Run query `js` (an expression or a native verb, above) in tab i on the main thread; answered later. */
