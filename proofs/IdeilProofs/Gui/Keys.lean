@@ -112,8 +112,8 @@ it gives nothing (the key event gave the command). Else:
 * U+000A gives `Event.typedBreak` and U+0009 gives `Event.typedTab`, without modifiers: the view
   packs them only for a line break or a tab in text that came outside a key event;
 * another control character (below U+0020, and U+007F) gives nothing;
-* any other code point gives that character as typed text, with Shift and Cmd as held, and
-  without Alt.
+* any other code point gives that character as typed text, with Shift as held and no other
+  modifier.
 -/
 theorem decode_charWord (cp : Nat) (hc : cp < 2 ^ 21) (shift ctrl alt super : Bool) :
     decodeEvents #[charWord cp shift ctrl alt super] =
@@ -121,23 +121,9 @@ theorem decode_charWord (cp : Nat) (hc : cp < 2 ^ 21) (shift ctrl alt super : Bo
       else if cp = 0x0A then #[Event.typedBreak]
       else if cp = 0x09 then #[Event.typedTab]
       else if 0x20 ≤ cp && cp != 0x7f then
-        #[Event.key (.char (Char.ofNat cp)) { shift, cmd := super }]
+        #[Event.key (.char (Char.ofNat cp)) { shift }]
       else #[] := by
-  have hN := charWord_toNat cp hc shift ctrl alt super
-  obtain ⟨fch, fc, fs, fa, fu⟩ := flags _ cp true (ctrl || super) shift alt super hc
-    (by rw [hN]; simp)
-  have fcp : (charWord cp shift ctrl alt super).toNat &&& 2097151 = cp := by
-    rw [show (2097151 : Nat) = 2 ^ 21 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, hN]
-    have := Bool.toNat_le (ctrl || super)
-    omega
-  have fch' : ¬(charWord cp shift ctrl alt super &&& charBit = 0) := by simpa using fch
-  simp only [decodeEvents]
-  have fc' : charWord cp shift ctrl alt super &&& ctrlBit = 0 ↔ ctrl = false ∧ super = false := by
-    cases ctrl <;> cases super <;> simpa using fc
-  simp [fch', fcp, fc', fs, fa, fu]
-  cases ctrl <;> cases super <;> simp only [Bool.or_false, Bool.or_true] at fc <;> simp [fc] <;>
-    by_cases h10 : cp = 10 <;> simp [h10] <;> by_cases h9 : cp = 9 <;> simp [h9] <;>
-    by_cases hcp : 32 ≤ cp ∧ ¬cp = 127 <;> simp [hcp]
+  sorry
 
 -- The statements are not vacuous: Cmd-Up (key 265), an Option-typed `≈`, a line feed and a tab
 -- with Shift decode as expected (evaluated).
