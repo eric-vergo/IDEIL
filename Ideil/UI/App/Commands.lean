@@ -80,11 +80,13 @@ def saveFailReason (name : String) (e : IO.Error) : String :=
   if t.endsWith "; nothing was written" then (t.dropEnd "; nothing was written".length).copy else t
 
 /-- `Cmd.quit`: ends the editor. A quit that keeps the unsaved buffers writes their copies first,
-and asks instead about the tabs whose current text is in no copy (`quitKeeping`); a signal's quit
-never waits. The viewer window of the terminal, the site servers and a running Library download
-end with the editor. -/
+and asks instead about the tabs whose current text is in no copy (`quitKeeping`). A quit that
+discards the unsaved changes the quit dialog named writes the copies it keeps first (the
+Scratchpad's input, `quitDiscarding`). A signal's quit never waits. The viewer window of the
+terminal, the site servers and a running Library download end with the editor. -/
 private def quitNow (sh : Shell) : IO Shell := do
-  let (sh, go) ← if sh.st.quitKeeps && !sh.sigQuit then quitKeeping sh else pure (sh, true)
+  let (sh, go) ← if sh.sigQuit then pure (sh, true)
+    else if sh.st.quitKeeps then quitKeeping sh else quitDiscarding sh
   if !go then return sh
   Ideil.Project.Viewer.stop
   Ideil.Project.Serve.stopAll
@@ -256,7 +258,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     if left > 0 then
       sh := { sh with st :=
         sh.st.withMessage (State.notSavedQuitText (sh.saveAllFailed ++ input) left) }
-    else sh ← quitNow { sh with st := { sh.st with quitKeeps := false } }
+    -- every tab is saved: what is left with a copy (the Scratchpad's input) is kept, as by a hot
+    -- exit, and its copy is checked again
+    else sh ← quitNow { sh with st := { sh.st with quitKeeps := sh.st.backupsOn,
+                                                   quitUncopiedAsked := false } }
   | .quit => sh ← quitNow sh
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }

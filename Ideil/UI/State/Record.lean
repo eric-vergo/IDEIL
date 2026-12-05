@@ -488,7 +488,9 @@ structure State where
   writable at the start, and the last copy write succeeded. The shell keeps it current. A quit then
   keeps the copies, and does not ask (`quitAsks`). -/
   backupsOn : Bool := false
-  /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt). -/
+  /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt).
+  Else it discards the unsaved changes the quit dialog named, and keeps the copies of what the
+  dialog did not name (`keptAtQuit`). -/
   quitKeeps : Bool := false
   /-- The quit dialog for unsaved tabs that got no recovery copy is open, or was answered. A quit
   from it continues, and does not check the copies again (`State.uncopiedQuit`). -/

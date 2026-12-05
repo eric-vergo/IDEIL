@@ -332,10 +332,10 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
     -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
     -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first (the
-    -- quit command did for hot exit: `quitKeeping`); one that discards them (the quit dialog's
-    -- Discard) removes the copies
+    -- quit command did for hot exit: `quitKeeping`); one that discards the changes the quit
+    -- dialog named (its Discard) removes their copies, never one of what the dialog did not name
     if sh.sigQuit then discard <| keepCopies sh
-    else if !sh.st.quitKeeps then discard <| clearRecovery sh (all := true)
+    else if !sh.st.quitKeeps then discard <| discardNamed sh
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err

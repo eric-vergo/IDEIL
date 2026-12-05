@@ -156,10 +156,22 @@ same stops the quit and opens the quit dialog naming those tabs (`State.uncopied
 copy could be written for a.lean.", the first tab's reason, "Your changes will be lost if you don't
 save them.", `[Save All] [Discard] [Cancel]`). Its Discard quits, keeping the other tabs' copies. Its
 Save All (as the Save All of every quit dialog) saves each unsaved tab and then quits, as VS Code's
-does (`Cmd.saveAll`, then `Cmd.quitIfSaved`); the saves drop the tabs' copies, so nothing is left for a
-hot exit. When a save fails, or the Scratchpad's input would be lost, it stays open and its message
-names what was not saved (`State.notSavedQuitText`, at most three names); staying open after every
-save was rejected for VS Code's behaviour. The
+does (`Cmd.saveAll`, then `Cmd.quitIfSaved`); the saves drop the tabs' copies. When a save fails, or
+the Scratchpad's input would be lost, it stays open and its message names what was not saved
+(`State.notSavedQuitText`, at most three names); staying open after every save was rejected for VS
+Code's behaviour.
+
+**A quit never removes the copy of something it did not save to a file and the quit dialog did not
+name** (`keptAtQuit`, `Ideil/UI/App/Files.lean`). After a Save All that saved every tab, the quit is a
+hot exit for what is left: the Scratchpad's input keeps its copy, written current and read back at
+the quit (`quitKeeping`), and comes back at the next start. The Discard of a dialog that asked about
+unsaved changes (`askToSaveOnQuit`, or copies that cannot be written) discards the changes it named
+and removes their copies (`discardNamed`, at the exit). The dialog names every unsaved tab that has a
+copy, but the Scratchpad's input only when its copy cannot be written (`scratchUnkept`); an input it
+did not name keeps its copy, written current first (`quitDiscarding`), and when that write fails the
+quit stops and the no-recovery-copy dialog names the input. Naming the input in every asking dialog
+was rejected: its Save All could not save the input, so the dialog would keep IDEiL open after every
+save succeeded. The
 same path serves Cmd-Q, the menu, the terminal UI's Ctrl-Q, the window's close button and a quit
 request from the system. With copies off (`IDEIL_RECOVERY=off`, the test suites' default) or no
 recovery folder, the quit asks as it always did. So unsaved text is never lost without a word.
@@ -333,12 +345,15 @@ Tested:
 - copies, restore and hot exit: `LeanTests/HotExit.lean` (the format both ways, damaged and hostile
   copies, durability through a stand-in that fails at each step, `TestHooks.durableStandIn`),
   `LeanTests/UnsavedWork.lean` (the uncopied-tab quit, `backupsOn`, restoring a file that cannot be
-  read as text), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  read as text, which copies each quit route removes), `tests/pty/test_unsaved_work.py` (the
+  Scratchpad's input after the quit dialog's Save All and Discard), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
   `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
   `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
   `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,
   `hotexit_noname.txt`, `recover_edit.txt`, `recover_offer.txt`,
-  `recover_offer_nohome.txt`), `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
+  `recover_offer_nohome.txt`), the flow `quit-save-all` (`tests/gui/quit_save_all.txt` and
+  `tests/gui/quit_save_all_restore.txt`: the input's copy is the one left after Save All),
+  `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
   (VS Code's behaviour observed in its pinned test copy, for the comparison);
 - the fuzz targets `recovery-copy` and `settings-session` (`LeanTests/Fuzz/Project.lean`, run by
   `LeanTests/Fuzz/Runner.lean`): structured generators

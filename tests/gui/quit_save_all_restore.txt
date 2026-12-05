@@ -1,0 +1,9 @@
+# After the quit dialog's Save All (tests/gui/app-flows.sh flow `quit-save-all`, tests/gui/quit_save_all.txt):
+# the next start restores the Scratchpad's input from the copy the quit kept, with its notice, and no tab is
+# modified.
+resize 140 40
+wait 500
+expect tabs = a.lean | b.lean
+expect scratch = #eval 6 * 7
+expect scratchrows ~ Restored the unsent input from
+quit

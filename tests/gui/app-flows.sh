@@ -1318,7 +1318,8 @@ PY
       fi
       ;;
     quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
-      # no recovery copy left (tests/gui/quit_save_all.txt); then with recovery copies on and their folder not
+      # the Scratchpad input's recovery copy the only one left, and the next start restores the input
+      # (tests/gui/quit_save_all.txt, tests/gui/quit_save_all_restore.txt); then with recovery copies on and their folder not
       # writable (tests/gui/quit_save_all_nocopy.txt); then with one file read-only: the other saved, IDEiL stays open
       # and names the file (tests/gui/quit_save_all_one_fails.txt). After each app exited, the runner reads the disk.
       w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
@@ -1331,8 +1332,13 @@ PY
         if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
             [ "$(cat "$w/proj/b.lean")" != "-- saved toodef b := 2" ]; then
           echo "app-flows: FAIL ($f: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
-        elif [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
-          echo "app-flows: FAIL ($f: recovery copies left after the quit: $(ls -A "$w/home/recover" | tr '\n' ' '))"; fail=1
+        elif [ "$(ls -A "$w/home/recover" 2>/dev/null | wc -l | tr -d ' ')" != 1 ] ||
+            ! grep -q '^kind = scratch$' "$w/home/recover/"* || ! grep -q '^#eval 6 \* 7$' "$w/home/recover/"*; then
+          echo "app-flows: FAIL ($f: the copies after the quit are not the input's alone: $(ls -A "$w/home/recover" | tr '\n' ' '))"; fail=1
+        elif ! run quit_save_all_restore "$w/proj" \
+            "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_CONFIG=$w/home/config APP_FLOWS_DIR=$w/proj" \
+            "$w/a.lean" "$w/b.lean"; then
+          :
         else
           summary="$summary $f:saved"; rm -rf "$w" "$w.run"
           w="$(mktemp -d /tmp/ideil-app-quit-save-nocopy.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home/recover"

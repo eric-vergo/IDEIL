@@ -591,17 +591,34 @@ def unsavedKey (st : State) : UInt64 :=
   st.allDocs.foldl (init := hash st.scratch.input) fun h d =>
     if d.doc.dirty then mixHash h (hash d.doc.path.toString) else h
 
+/-- The copies that a quit keeps, of the copies `wanted` that the unsaved buffers want now
+(`copyPlan`). A quit never removes a copy of something that it did not save to a file and the quit
+dialog did not name:
+
+* a quit that keeps the unsaved buffers (`keeps`: a hot exit, a quit signal, the quit after a Save
+  All of the quit dialog, which saved every tab) keeps each copy;
+* a quit that discards the unsaved changes the quit dialog named (its Discard) keeps the copy of
+  the Scratchpad's input, unless the dialog named that input too (`scratchNamed`). The dialog names
+  each unsaved tab that has a copy, so the copy of the input is the only one it can leave out. -/
+def keptAtQuit (keeps : Bool) (wanted : Array WantedCopy) (scratchNamed : Bool) :
+    Array WantedCopy :=
+  if keeps then wanted
+  else if scratchNamed then #[]
+  else wanted.filter (·.head.kind == .scratch)
+
 /-- Removes the recovery copies of this shell that no unsaved buffer wants now. The copies of the
-shell are those that it wrote or restored (`State.restoredCopies`). With `all`, it removes each
-copy, on a quit that discards the unsaved buffers. -/
-def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
+shell are those that it wrote or restored (`State.restoredCopies`). With `keep`, it removes each
+copy not in `keep` instead (`keptAtQuit`, on a quit that discards the unsaved changes). -/
+def clearRecovery (sh : Shell) (keep : Option (Array System.FilePath) := none) : IO Shell := do
   let restored := sh.st.restoredCopies
   let sh := if restored.isEmpty then sh else
     { sh with st := { sh.st with restoredCopies := #[] },
               recoverWritten := sh.recoverWritten ++
                 ((restored.map System.FilePath.mk).filter (!sh.recoverWritten.contains ·)) }
   if sh.recoverWritten.isEmpty then return sh
-  let keep ← if all then pure #[] else do pure ((← wantedCopies sh.st).map (·.path))
+  let keep ← match keep with
+    | some ps => pure ps
+    | none => do pure ((← wantedCopies sh.st).map (·.path))
   let (kept, gone) := sh.recoverWritten.partition keep.contains
   -- a copy a task is still writing is removed once written
   unless gone.isEmpty do waitRecoveryWrites
@@ -650,19 +667,13 @@ def noteCopyResults (sh : Shell) : IO Shell := do
       unless name.isEmpty do sh := warnUncopiable sh #[{ name, why := r.why }]
   return sh
 
-/-- When due (`force`: now), writes the recovery copy of each unsaved buffer (`wantedCopies`) whose
-source changed after its last copy. Tasks write the copies (`writeCopyLater`, in the two shells).
-This covers SIGKILL and a power cut, which no signal handler sees. It also removes the copies that
-nothing wants now (`clearRecovery`). -/
-def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := do
-  let some due := sh.recoverDue | return sh
-  if now < due && !force then return sh
-  let mut sh := { sh with recoverDue := none, recoverSince := none }
-  if ← recoveryOff then return sh
-  let plan ← copyPlan sh.st
-  sh := warnUncopiable sh plan.skipped
+/-- Hands each copy of `wanted` whose source changed after its last copy to a task that writes it
+(`writeCopyLater`, in the two shells). The shell records it as written (`recoverWritten`) and from
+what (`recoverSigs`). -/
+def writeWanted (sh : Shell) (wanted : Array (WantedCopy × String)) : IO Shell := do
+  let mut sh := sh
   let outs ← copyOutcomes.get
-  for (w, name) in plan.wanted do
+  for (w, name) in wanted do
     -- a write of this source already handed on is not repeated, unless it ended without a copy
     let failed := match outs[w.path.toString]? with
       | some (sig, r) => sig == w.sig && r != .written
@@ -675,6 +686,19 @@ def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := 
                         if sh.recoverWritten.contains w.path then sh.recoverWritten
                         else sh.recoverWritten.push w.path }
     catch _ => pure ()
+  return sh
+
+/-- When due (`force`: now), writes the recovery copy of each unsaved buffer (`wantedCopies`) whose
+source changed after its last copy. Tasks write the copies (`writeCopyLater`, in the two shells).
+This covers SIGKILL and a power cut, which no signal handler sees. It also removes the copies that
+nothing wants now (`clearRecovery`). -/
+def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := do
+  let some due := sh.recoverDue | return sh
+  if now < due && !force then return sh
+  let sh := { sh with recoverDue := none, recoverSince := none }
+  if ← recoveryOff then return sh
+  let plan ← copyPlan sh.st
+  let sh ← writeWanted (warnUncopiable sh plan.skipped) plan.wanted
   clearRecovery sh
 
 /-- Before a quit that keeps the unsaved buffers (a quit signal, or `State.quitKeeps`): the copy of
@@ -684,6 +708,44 @@ def keepCopies (sh : Shell) : IO Shell := do
   let sh ← syncRecovery { sh with recoverDue := some 0 } 0 (force := true)
   waitRecoveryWrites
   noteCopyResults sh
+
+/-- The copies of `st` that a quit that discards the unsaved changes the quit dialog named keeps
+(`keptAtQuit`): the copy of the Scratchpad's input, unless the dialog named it
+(`State.scratchUnkept`). -/
+def discardKept (st : State) : IO (Array (WantedCopy × String)) := do
+  let wanted := (← copyPlan st).wanted
+  let kept := keptAtQuit false (wanted.map (·.1)) st.scratchUnkept
+  return wanted.filter fun (w, _) => kept.any (·.path == w.path)
+
+/-- The quit that discards the unsaved changes the quit dialog named (its Discard, or its Quit; not
+the quit of a signal). The copies this quit keeps (`discardKept`) are written now and read back, so
+the next start restores them. Then the quit can stop the first time: when such a copy is not current,
+the result is the shell with the quit dialog that names it (`State.uncopiedQuit`), and `false`.
+
+When the user was asked one time (`State.quitUncopiedAsked`), the quit continues, and the older
+copies of what that dialog named are removed. The quit removes the other copies at the exit
+(`discardNamed`). -/
+def quitDiscarding (sh : Shell) : IO (Shell × Bool) := do
+  let kept ← discardKept sh.st
+  if kept.isEmpty || (← recoveryOff) then return (sh, true)
+  let sh ← writeWanted sh kept
+  waitRecoveryWrites
+  let sh ← noteCopyResults sh
+  let missing := (← uncopied sh.st).filter fun u => kept.any fun (w, _) => u.copy == some w.path
+  if missing.isEmpty then return (sh, true)
+  if !sh.st.quitUncopiedAsked then
+    let st := sh.st.uncopiedQuit (missing.map fun u => (u.name, u.why)) (keeps := false)
+    return ({ sh with st, needFrame := true }, false)
+  for u in missing do
+    if let some p := u.copy then
+      try Ideil.Rt.IO.remove p catch _ => pure ()
+  return (sh, true)
+
+/-- At the exit of a quit that discards the unsaved changes the quit dialog named: removes each
+copy of this shell except those the quit keeps (`discardKept`, which `quitDiscarding` wrote). -/
+def discardNamed (sh : Shell) : IO Shell := do
+  let kept ← discardKept sh.st
+  clearRecovery sh (keep := some (kept.map (·.1.path)))
 
 /-- The quit that keeps the unsaved buffers (`State.quitKeeps`, not that of a signal). It first
 writes each copy (`keepCopies`). Then the quit can stop the first time. It stops if the current text

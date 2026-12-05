@@ -25,7 +25,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import ROOT, App, copy_text, recovery_path  # noqa: E402
+from harness_py import ROOT, App, copy_text, read_copy, recovery_path  # noqa: E402
 
 MARK = "TYPEDMARK"
 
@@ -162,6 +162,120 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_for(r"No recovery copy of big\.lean: larger than a recovery copy can hold "
                    r"\(128 MiB\)", 60)
         self.assert_quit_asks(a, r"No recovery copy could be written for big\.lean")
+
+    # -- A quit removes no copy of what it did not save or name ---------------
+
+    def copy_kinds(self):
+        """The `(kind, text)` of each recovery copy in the folder, sorted."""
+        out = []
+        if os.path.isdir(self.rdir):
+            for n in os.listdir(self.rdir):
+                if n.endswith(".tmp") or n.endswith(".bad"):
+                    continue
+                r = read_copy(os.path.join(self.rdir, n))
+                if r:
+                    out.append((r[0]["kind"], r[1]))
+        return sorted(out)
+
+    def ask_config(self):
+        """A settings file with `askToSaveOnQuit = on`, so that a quit with unsaved tabs asks."""
+        cfg = os.path.join(self.tmp, "config")
+        with open(cfg, "w") as f:
+            f.write("version = 1\naskToSaveOnQuit = on\n")
+        return {"IDEIL_CONFIG": cfg}
+
+    @staticmethod
+    def disk(path):
+        """The text of the file `path`."""
+        with open(path) as f:
+            return f.read()
+
+    def scratch_input(self, a):
+        """Types `#eval 6 * 7` into the Scratchpad's input of `a` and waits for the input's
+        copy."""
+        a.send_keys("<F1>Lean: Scratchpad<Enter>")
+        a.wait_for(r"λ>")
+        a.send_keys("#eval 6 * 7")
+        a.wait_for(r"#eval 6 \* 7")
+        a.wait_until(lambda x: ("scratch", "#eval 6 * 7") in self.copy_kinds(),
+                     "the input's copy", 10)
+
+    def assert_input_back(self, paths=None, env=None):
+        """The next start on `paths` restores the Scratchpad's input `#eval 6 * 7`."""
+        b = self.start(paths=paths, env=env)
+        b.send_keys("<F1>Lean: Scratchpad<Enter>")
+        b.wait_for(r"Restored the unsent input from")
+        b.wait_for(r"λ> #eval 6 \* 7")
+
+    def test_save_then_quit_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-S saves the file, then Ctrl-Q quits without a question
+        and keeps the copy of the Scratchpad's input, which the next start restores."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-s>")
+        a.wait_until(lambda x: MARK in self.disk(self.path), "the save", 10)
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(env=env)
+
+    def test_save_all_from_the_quit_dialog_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and its Ctrl-S (Save All)
+        saves the file and quits. The file's copy goes; the copy of the Scratchpad's input, which
+        the dialog did not name, stays, and the next start restores the input."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"Unsaved changes in a\.lean\. ")
+        a.send_keys("<C-s>")
+        a.wait_exit(10)
+        self.assertIn(MARK, self.disk(self.path))
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(env=env)
+
+    def test_save_all_from_the_no_copy_dialog_keeps_the_scratchpad_input(self):
+        """A file whose name cannot name a copy and a Scratchpad input: Ctrl-Q asks about the file
+        alone (the no-recovery-copy dialog), and its Ctrl-S saves the file and quits. The input's
+        copy stays, and the next start restores the input."""
+        path = os.path.join(self.proj, "notes.lean ")
+        with open(path, "w") as f:
+            f.write("def n := 1\n")
+        a = self.start(paths=path)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"No recovery copy of notes\.lean ")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"No recovery copy could be written for notes\.lean")
+        a.send_keys("<C-s>")
+        a.wait_exit(10)
+        self.assertIn(MARK, self.disk(path))
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assert_input_back(paths=path)
+
+    def test_discard_from_the_quit_dialog_keeps_the_scratchpad_input(self):
+        """With `askToSaveOnQuit = on`: Ctrl-Q asks about `a.lean` alone, and a second Ctrl-Q
+        (Discard) quits. The file's changes and copy go and the file on disk is as it was; the
+        copy of the Scratchpad's input, which the dialog did not name, stays, and the next start
+        restores the input."""
+        env = self.ask_config()
+        a = self.start(env=env)
+        a.send_keys("-- " + MARK + " ")
+        a.wait_for(r"a\.lean\*")
+        self.scratch_input(a)
+        a.send_keys("<Esc><C-q>")
+        a.wait_for(r"Unsaved changes in a\.lean\. ")
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        self.assertEqual(self.disk(self.path), "def a := 1\n")
+        self.assertEqual(self.copy_kinds(), [("scratch", "#eval 6 * 7")])
+        self.assertEqual(self.anywhere(MARK), [], "the named changes were discarded")
+        self.assert_input_back(env=env)
 
     # -- The crash handler replaces the copy whole ---------------------------
 

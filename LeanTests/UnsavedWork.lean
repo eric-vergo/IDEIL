@@ -32,7 +32,9 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
    that succeeds again brings the quit without a prompt back; a file whose name cannot name a
    copy is named once and the quit asks about it alone, its neighbour's copy kept; a start on a
    file that no longer reads as text keeps that file's copy; the Scratchpad's input without a
-   current copy is among the uncopied (`uncopied`), after the tabs.
+   current copy is among the uncopied (`uncopied`), after the tabs. Each quit route removes
+   only the copies of what it saved or the quit dialog named (`keptAtQuit`): the Scratchpad's
+   input survives the dialog's Discard and Save All.
 5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
@@ -307,6 +309,77 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     Ideil.Rt.TestHooks.durableStandIn.set none
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-- The kind and text of each copy in the folder `rdir`, sorted by kind. -/
+def copyKinds (rdir : System.FilePath) : IO (Array (String × String)) := do
+  let cs := (← Ideil.Project.Recovery.scan rdir).filterMap fun (_, c) =>
+    c.toOption.map fun b => (match b.kind with
+      | .file => "file" | .untitled => "untitled" | .scratch => "scratch", b.text)
+  return cs.qsort (·.1 < ·.1)
+
+/-- One quit route on the stub GUI loop, in its own recovery folder under `tmp`: a start on the file
+`file` (with `askToSaveOnQuit = on` when `ask`), a keystroke in it and the Scratchpad's input
+`#eval 6 * 7`, both copies written, then the keys `keys` one step each. The value is whether the
+app quit after the last key, and the copies left in the folder. -/
+def quitRoute (tr : Stub.Rec) (tmp : System.FilePath) (name : String) (file : System.FilePath)
+    (ask : Bool) (keys : Array Key) : IO (Bool × Array (String × String)) := do
+  let rdir := tmp / s!"recover-{name}"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  copyReports.set #[]
+  copyOutcomes.set {}
+  let st0 ← initialState #[file] "" 60 12
+  let st0 := { st0 with configSaved := { st0.configSaved with askToSaveOnQuit := some ask } }
+  let some sh ← stepKeys tr { st := st0 } | return (true, #[])
+  let some sh ← stepKeys tr sh #[.char 'x'] | return (true, #[])
+  let sh := { sh with st := { sh.st with scratch := { sh.st.scratch with input := "#eval 6 * 7" } } }
+  let some sh ← stepCopies tr sh | return (true, #[])
+  let mut sh := sh
+  for k in keys do
+    match ← stepKeys tr sh #[k] with
+    | some sh' => sh := sh'
+    | none => return (true, ← copyKinds rdir)
+  return (false, ← copyKinds rdir)
+
+/-- Which copies each quit route removes (`keptAtQuit`, `clearRecovery`): a quit never removes the
+copy of something that it did not save to a file and the quit dialog did not name. -/
+def quitRouteChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  try
+    let tab : WantedCopy := { path := "/r/1-a.lean", head := { kind := .file }, src := .text "",
+                              sig := 0 }
+    let input : WantedCopy := { path := "/r/2-scratch", head := { kind := .scratch },
+                                src := .text "", sig := 0 }
+    let paths (ws : Array WantedCopy) := ws.map (·.path.toString)
+    check "quit routes: a quit that keeps the buffers keeps every copy"
+      (paths (keptAtQuit true #[tab, input] false) == #["/r/1-a.lean", "/r/2-scratch"]) ""
+    check "quit routes: Discard keeps the copy of the input the dialog did not name"
+      (paths (keptAtQuit false #[tab, input] false) == #["/r/2-scratch"]) ""
+    check "quit routes: Discard keeps no copy when the dialog named the input too"
+      (paths (keptAtQuit false #[tab, input] true)).isEmpty ""
+    let a := tmp / "a.lean"
+    let nameless := tmp / "notes.lean "
+    IO.FS.writeFile a "def a := 1\n"
+    IO.FS.writeFile nameless "def n := 1\n"
+    let tr ← Stub.new 60 12
+    let both := #[("file", "xdef a := 1\n"), ("scratch", "#eval 6 * 7")]
+    let input := #[("scratch", "#eval 6 * 7")]
+    let r ← quitRoute tr tmp "hot" a false #[.ctrl 'q']
+    check "quit routes: a hot exit keeps both copies" (r == (true, both)) s!"{r}"
+    let r ← quitRoute tr tmp "discard" a true #[.ctrl 'q', .ctrl 'q']
+    check "quit routes: Discard of the quit dialog removes the file's copy, keeps the input's"
+      (r == (true, input)) s!"{r}"
+    let disk ← IO.FS.readFile a
+    check "quit routes: … and the file on disk is as it was" (disk == "def a := 1\n") disk
+    let r ← quitRoute tr tmp "saveall" a true #[.ctrl 'q', .ctrl 's']
+    let disk ← IO.FS.readFile a
+    check "quit routes: Save All of the quit dialog saves and keeps the input's copy"
+      (r == (true, input) && disk == "xdef a := 1\n") s!"{r} {disk}"
+    let r ← quitRoute tr tmp "nocopy" nameless false #[.ctrl 'q', .ctrl 's']
+    let disk ← IO.FS.readFile nameless
+    check "quit routes: Save All of the no-recovery-copy dialog keeps the input's copy"
+      (r == (true, input) && disk == "xdef n := 1\n") s!"{r} {disk}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
 /-! ## 5. A start reads the headers of other workspaces' copies only -/
 
 /-- `Recovery.loadFor` reads a copy of another root no further than its header; a copy without a
@@ -339,6 +412,7 @@ def run (check : Check) : IO Unit := do
   restoreChecks check
   deleteChecks check
   shellChecks check
+  quitRouteChecks check
   loadChecks check
 
 end LeanTests.UnsavedWork

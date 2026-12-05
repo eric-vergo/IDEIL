@@ -128,6 +128,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.unsavedKey}
 
+{apiDecl Ideil.UI.keptAtQuit}
+
 {apiDecl Ideil.UI.clearRecovery}
 
 {apiDecl Ideil.UI.copyWarning}
@@ -136,9 +138,17 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.noteCopyResults}
 
+{apiDecl Ideil.UI.writeWanted}
+
 {apiDecl Ideil.UI.syncRecovery}
 
 {apiDecl Ideil.UI.keepCopies}
+
+{apiDecl Ideil.UI.discardKept}
+
+{apiDecl Ideil.UI.quitDiscarding}
+
+{apiDecl Ideil.UI.discardNamed}
 
 {apiDecl Ideil.UI.quitKeeping}
 

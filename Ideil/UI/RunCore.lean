@@ -155,19 +155,21 @@ The dialog has the `[Save All] [Discard] [Cancel]` of the quit dialog:
 
 * Save All saves each unsaved tab, then quits when each save succeeded (else IDEiL stays open,
   and the message names the files not saved).
-* Discard (or the quit key again) quits. It keeps the copies of the other tabs, and discards the
-  changes of these tabs.
+* Discard (or the quit key again) quits. It discards the changes of these tabs. With `keeps` (a
+  quit that keeps the unsaved buffers), it keeps the copies of the other tabs; without (a quit that
+  discards the changes an earlier quit dialog named), it keeps only what that quit keeps.
 * Cancel stays open.
 
 `quitUncopiedAsked` lets the quit from this dialog continue without a new check. -/
-def uncopiedQuit (s : State) (missing : Array (String × String)) : State :=
+def uncopiedQuit (s : State) (missing : Array (String × String)) (keeps : Bool := true) :
+    State :=
   let names := missing.map (·.1)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   let first := (missing[0]?.map fun (n, why) => s!"{n}: {why}.").getD ""
   let prompt := s!"No recovery copy of {shown}{more}. {s.keyOf .quit} again discards, \
     {s.keyOf .save} saves all, Esc cancels"
-  { s with mode := .confirmQuit, message := prompt, quitKeeps := true,
+  { s with mode := .confirmQuit, message := prompt, quitKeeps := keeps,
            quitUncopiedAsked := true }.openDialog
     { title := "Quit",
       body := #[s!"No recovery copy could be written for {shown}{more}.", first,

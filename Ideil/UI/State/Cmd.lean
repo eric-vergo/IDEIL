@@ -381,8 +381,9 @@ inductive Cmd where
   file changed on disk, is skipped and named in the message. -/
   | saveAll
   /-- The Save All of a quit question, after `saveAll`: when no tab with unsaved changes is left
-  (and no input of the Scratchpad that a quit would lose), the editor ends as with `quit`; else it
-  stays open, and the message names what was not saved, with the reasons. -/
+  (and no input of the Scratchpad that a quit would lose), the editor ends as with `quit`, and keeps
+  the copy of the Scratchpad's input as a hot exit does; else it stays open, and the message names
+  what was not saved, with the reasons. -/
   | quitIfSaved
   /-- Ends the editor (with the viewer window of the terminal and the site servers). -/
   | quit
