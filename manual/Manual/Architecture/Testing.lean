@@ -642,8 +642,9 @@ tag := "arch-testing-gates"
 
   Its summary names the `qa.sh --quick` stages that it did not run. The full suites run in the full
   gate, {file}`scripts/qa.sh`. The second stage checks the summary on stand-in steps. It also checks
-  that the gate names each stage of `qa.sh` as run or as left out, and runs the stub suite's step on a
-  stand-in test program: with a failed shard, and with a unit that no shard claimed, the step fails.
+  that the gate names each stage of `qa.sh` as run or as left out, and runs the stub suite's step on
+  a stand-in test program: with a failed shard, and with a unit that no shard claimed, the step
+  fails.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 
