@@ -70,6 +70,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -119,6 +120,37 @@ def watch_marks(app, name, secs):
             seen.append(mark)
         time.sleep(0.02)
     return seen
+
+
+class Sighting:
+    """Watches the screen of `app` from its start on a thread of its own: `seen` is true once any
+    screen showed `regex`. The message line shows only the latest message, so a later message (a
+    reload, a notice) can replace one before the test reads the screen; a test that asks whether a
+    message was shown reads this instead of the screen at one moment."""
+
+    def __init__(self, app, regex):
+        """Starts watching `app` for `regex`."""
+        self.pat = re.compile(regex)
+        self.seen = False
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._watch, args=(app,), daemon=True)
+        self._thread.start()
+
+    def _watch(self, app):
+        """Reads the screen every 10 ms until `stop`, or until `regex` was seen."""
+        while not self._stop.is_set() and not self.seen:
+            try:
+                if self.pat.search(app.text()):
+                    self.seen = True
+            except Exception:
+                return
+            time.sleep(0.01)
+
+    def stop(self):
+        """Stops watching and returns `seen`."""
+        self._stop.set()
+        self._thread.join(timeout=2)
+        return self.seen
 
 
 class VerdictCurrencyTest(unittest.TestCase):
@@ -174,21 +206,24 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.write("lean-toolchain", TOOLCHAIN)
         self.write("lakefile.toml",
                    'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\nroots = ["P.A", "P.B"]\n')
-        a = self.write("P/A.lean", "def n : Nat := 1\n")
+        self.write("P/A.lean", "def n : Nat := 1\n")
         b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := rfl\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        app = self.open([b, a])
+        # (only B is a tab: a tab of A would be reloaded from disk, and its message could replace
+        # the reason on the message line)
+        app = self.open([b])
         app.wait_for("supervised idle", timeout=120)
         app.wait_for("check: con-leche ✓", timeout=60)
         app.send_keys(HIDE_BAR)
         app.wait_for(r"B\.lean ✓✓ ", timeout=20)
         # the import changes on disk and is rebuilt: `t : n = 1` is now false (lake fails on B)
+        why = Sighting(app, "P.A was rebuilt")
         self.write("P/A.lean", "def n : Nat := 2\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertNotEqual(r.returncode, 0, "the rebuilt import should break B")
         app.wait_for(r"B\.lean ⊗\d", timeout=30)
-        self.assertIn("P.A was rebuilt", app.text())
+        self.assertTrue(why.stop(), "the message line never said why the file is checked again")
         self.assertNotRegex(app.row(0), r"B\.lean ✓")
         # no tick is left on the theorem's line
         self.assertNotRegex(app.text(), r"✓+ +2  theorem t")
@@ -246,7 +281,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.write("lean-toolchain", TOOLCHAIN)
         self.write("lakefile.toml",
                    'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\nroots = ["P.A", "P.B"]\n')
-        a = self.write("P/A.lean", "def n : Nat := 1\n")
+        self.write("P/A.lean", "def n : Nat := 1\n")
         b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := rfl\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -255,7 +290,8 @@ class VerdictCurrencyTest(unittest.TestCase):
                               ".lake", "build", "bin", "ideil-engine-hooks")
         if not os.access(hooked, os.X_OK):
             self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
-        app = self.open([b, a], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
+        # (only B is a tab, as in `test_changed_import`)
+        app = self.open([b], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
         app.wait_for("supervised idle", timeout=120)
         app.send_keys(HIDE_BAR)
         tick = r"✓+ +2  theorem t"
@@ -263,6 +299,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for(tick, timeout=20)
         # from here on a re-check's answer is held; the import is rebuilt, and B is still true
         open(os.path.join(ctl, "hold"), "w").close()
+        why = Sighting(app, "P.A was rebuilt")
         self.write("P/A.lean", "def n : Nat := 1\ndef m : Nat := 2\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -274,7 +311,7 @@ class VerdictCurrencyTest(unittest.TestCase):
             self.assertNotRegex(app.row(0), r"B\.lean ✓", "the tab kept a tick while the re-check ran")
             self.assertNotRegex(app.text(), tick, "the theorem kept its tick while the re-check ran")
             time.sleep(0.05)
-        self.assertIn("P.A was rebuilt", app.text())
+        self.assertTrue(why.stop(), "the message line never said why the file is checked again")
         os.remove(os.path.join(ctl, "hold"))
         self.release(ctl)
         app.wait_for(r"B\.lean ✓✓ ", timeout=60)
