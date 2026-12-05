@@ -42,7 +42,8 @@ as the `Mode` of the dialog names (`confirmQuit` → quit without a save, `confi
 inductive DialogAction where
   /-- Closes the dialog, and does nothing else. -/
   | cancel
-  /-- Quit: `Cmd.saveAll`. The app stays open. Quit again when there are no unsaved changes. -/
+  /-- Quit: `Cmd.saveAll`, then `Cmd.quitIfSaved`. The app quits when each save succeeded. Else it
+  stays open, and the message names the files that it did not save. -/
   | saveAll
   /-- Quits without a save, or closes the tab without a save. -/
   | discard

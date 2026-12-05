@@ -66,5 +66,8 @@ def run (check : Check) : IO Unit := do
   let (_, c5) := evs u1 [cmdQ]
   check "quit from a dialog: Cmd-Q on the quit question quits without saving"
     (c5.contains .quit && !c5.contains .saveAll) s!"{repr c5}"
+  let (_, c6) := evs u1 [.key .enter {}]
+  check "quit from a dialog: Save All on the quit question saves, then quits when each succeeded"
+    (c6 == #[.saveAll, .quitIfSaved]) s!"{repr c6}"
 
 end QuitFromDialog

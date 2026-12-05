@@ -170,7 +170,8 @@ def goneChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   let dh := dh.filter (·.path == root / "dangle.lean")
   IO.FS.removeFile (root / "dangle.lean")
   discard <| Ideil.Rt.IO.runUngated
-    { cmd := "ln", args := #["-s", (root / "nothing.lean").toString, (root / "dangle.lean").toString] }
+    { cmd := "ln",
+      args := #["-s", (root / "nothing.lean").toString, (root / "dangle.lean").toString] }
   let (df, _, dsk) ← Ideil.Project.Search.replaceOnDiskReport root dh "pin" q
   check "replace on disk: a link to nothing inside the workspace is named so"
     (df == 0 && dsk.map (·.why) == #["a link to nothing"] &&

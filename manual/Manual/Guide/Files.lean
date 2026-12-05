@@ -491,8 +491,8 @@ written and read back. For any other tab with unsaved changes, the quit asks. Th
 recovery copy could be written for a.lean." and gives the reason. It also says "Your changes will be
 lost if you don't save them.". It has {menu}[Save All], {menu}[Discard] and {menu}[Cancel].
 
-{kbd}[Cmd-Q] again discards, and {kbd}[Cmd-S] saves them all. Discard keeps the copies of the
-other tabs. If no copy can be written at all (the folder cannot be written, the disk is full), the
+{kbd}[Cmd-Q] again discards, and {kbd}[Cmd-S] does the same as {menu}[Save All]. Discard keeps
+the copies of the other tabs. If no copy can be written at all (the folder cannot be written, the disk is full), the
 quit asks about every unsaved tab.
 
 IDEiL keeps the input line of the Scratchpad in a recovery copy too. If its copy is not current, the
@@ -504,7 +504,14 @@ The quit does not ask in these cases:
 * the code of a page in the input
 * recovery copies that you set to off.
 
-{menu}[Save All] saves the tabs and stays. The input cannot be saved. {menu}[Discard] quits.
+{menu}[Save All] saves the tabs. IDEiL cannot save the input, so IDEiL stays open and names the
+input. {menu}[Discard] quits.
+
+{menu}[Save All] in a quit dialog saves each unsaved tab. When all the saves succeed, IDEiL quits,
+as VS Code does. When a save fails, IDEiL stays open. The dialog closes, and the message names the
+files that IDEiL did not save, with the reasons. Example: "Not saved, IDEiL stays open: b.lean
+(is read-only)". The message names a maximum of three files. {menu}[Save] in the dialog of
+{cmd}[Close Tab] saves the tab, and then closes it.
 
 If you press {kbd}[Cmd-Q] while a dialog is open, IDEiL closes the dialog unanswered and quits, as
 VS Code does with its own dialogs. It quits at once when the recovery copies are current.

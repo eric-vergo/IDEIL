@@ -74,6 +74,8 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.namesText}
 
+{apiDecl Ideil.UI.State.notSavedQuitText}
+
 {apiDecl Ideil.UI.State.notReplacedEntry}
 
 {apiDecl Ideil.UI.State.notChangedText}

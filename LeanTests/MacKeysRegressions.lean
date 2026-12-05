@@ -105,8 +105,8 @@ def run (check : Check) : IO Unit := do
         "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc \
           cancels") q1.message
     let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
-    check "Ctrl-S in the quit prompt saves all" (q2.mode == .normal && c2 == #[.saveAll])
-      s!"{repr c2}"
+    check "Ctrl-S in the quit prompt saves all, then quits when each save succeeded"
+      (q2.mode == .normal && c2 == #[.saveAll, .quitIfSaved]) s!"{repr c2}"
     let gq := (update { qs with isGui := true } (.key (.ctrl 'q') { ctrl := true })).1
     let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
     let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"

@@ -153,7 +153,8 @@ and asks only about those tabs, as VS Code does when a backup fails at quit.
 
 The dialog has the `[Save All] [Discard] [Cancel]` of the quit dialog:
 
-* Save All saves each unsaved tab, and IDEiL stays open.
+* Save All saves each unsaved tab, then quits when each save succeeded (else IDEiL stays open,
+  and the message names the files not saved).
 * Discard (or the quit key again) quits. It keeps the copies of the other tabs, and discards the
   changes of these tabs.
 * Cancel stays open.

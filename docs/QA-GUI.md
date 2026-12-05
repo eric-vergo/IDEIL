@@ -467,8 +467,9 @@ that held, so when it exits 0 with fewer (a step closed it before the rest), `gu
 `gui-drive: FAIL (the app exited 0 after <n> of <m> expects; …)`, one `  not run: <step>` line for each
 expect that did not run, and exits 4. Every runner of scripted flows (`tests/gui/app-flows.sh`,
 `scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow. A flow may end
-with the app's exit: when its last step is the `quit` and every expect ran, the run passes (the flow
-`quit-save-all`, `tests/gui/quit_save_all.txt`, whose runner then reads the files on disk). The flow
+with the app's exit: when its last step ends the app (the `quit`, or a key that quits) and every expect
+ran, the run passes (the flow `quit-save-all`, `tests/gui/quit_save_all.txt`, whose last step is the Enter
+that saves all and quits, and whose runner then reads the files on disk). The flow
 `search` (`tests/gui/search_in_files.txt`) reads the disk after Cancel and after Replace (`expect
 filecount`), and `tests/gui/app-flows.sh` reads it again after the app ends. A flow whose check depends
 on another process's write (an opener started by the app) waits for that write with `expect filecount`,

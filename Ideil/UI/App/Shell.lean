@@ -163,6 +163,9 @@ structure Shell where
   crashTextStale : Bool := false
   /-- True if the quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
+  /-- The tabs that the last `Cmd.saveAll` did not save: each tab's name and the reason. The Save
+  All of a quit question (`Cmd.quitIfSaved`) names them when it does not quit. -/
+  saveAllFailed : Array (String × String) := #[]
   /-- What the message line already said about recovery copies that IDEiL was unable to write
   (`Files.noteCopyResults`). The entry is `""` for the recovery folder, else the name of a tab. Each
   is said one time, and the folder again after a write succeeded. -/

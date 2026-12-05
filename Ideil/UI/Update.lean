@@ -404,8 +404,8 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     | .confirmQuit =>
       match k with
       | .ctrl 'q' => (s, #[Cmd.quit])
-      -- Save All from the prompt (the app stays open; quit again when clean)
-      | .ctrl 's' => ({ s with mode := .normal, message := "" }, #[Cmd.saveAll])
+      -- Save All from the prompt: the saves, then the quit when every save succeeded
+      | .ctrl 's' => ({ s with mode := .normal, message := "" }, #[Cmd.saveAll, Cmd.quitIfSaved])
       | .esc => ({ s with mode := .normal, message := "" }, #[])
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k

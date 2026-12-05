@@ -266,6 +266,19 @@ def namesText (root : System.FilePath) (ps : Array System.FilePath) : String :=
   let named := (ps.extract 0 3).toList.map (shownName root)
   ", ".intercalate named ++ (if ps.size > 3 then s!", and {ps.size - 3} more" else "")
 
+/-- The message when the Save All of a quit question did not save every tab, so IDEiL does not
+quit: `Not saved, IDEiL stays open: <name> (<reason>), …`. It names at most three tabs of `failed`
+(each name cut as `shownName` cuts one, each reason past `queryMax` characters, both visible-safe),
+then `, and N more`. When `failed` names no tab, it gives `left`, the count of the tabs that are
+still unsaved. -/
+def notSavedQuitText (failed : Array (String × String)) (left : Nat) : String :=
+  let entry (e : String × String) := s!"{shownText nameMax e.1} ({shownText queryMax e.2})"
+  let named := (failed.extract 0 3).toList.map entry
+  let more := if failed.size > 3 then s!", and {failed.size - 3} more" else ""
+  if failed.isEmpty then
+    s!"Not saved, IDEiL stays open: {Ideil.Core.Text.plural left "tab" "tabs"} with unsaved changes"
+  else s!"Not saved, IDEiL stays open: {", ".intercalate named}{more}"
+
 /-- One file of the message of a replace (`notChangedText`): its name (`shownName`) and, in
 brackets, the reason. Before the reason: `k of n matches: ` when IDEiL replaced the other matches
 of the file, `k matches: ` when it replaced none of more than one. -/

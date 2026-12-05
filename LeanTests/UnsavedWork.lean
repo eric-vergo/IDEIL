@@ -66,9 +66,12 @@ def quitChecks (check : Check) : IO Unit := do
     (d.title == "Quit" && d.body == #["No recovery copy could be written for B.lean .",
       "B.lean : its path begins or ends with a blank.",
       "Your changes will be lost if you don't save them."]) s!"{d.body}"
-  check "quit: Save All, Discard, Cancel; Ctrl-S saves, Ctrl-Q discards"
+  check "quit: Save All, Discard, Cancel; Ctrl-S saves all and quits, Ctrl-Q discards"
     (d.buttons.map (·.1) == #["Save All", "Discard", "Cancel"] &&
       d.keys == #[(.ctrl 's', 0), (.ctrl 'q', 1)]) ""
+  let (qa, ca) := update q (.key (.ctrl 's') {})
+  check "quit: Save All in it saves, then quits when each save succeeded"
+    (ca == #[.saveAll, .quitIfSaved] && qa.dialog?.isNone) s!"{repr ca}"
   check "quit: the message line says it too"
     (q.message.startsWith "No recovery copy of B.lean . Ctrl-Q again discards") q.message
   check "quit: the quit is asked once and keeps the other copies"

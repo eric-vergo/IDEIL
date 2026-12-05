@@ -49,7 +49,9 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
       ({ s0 with verify := { s0.verify with active := false } }.withMessage
         "Verify This Build: cancelled", #[.io (.verifyCancel s.verify.run)])
     else (s0, #[])
-  | .saveAll => (s0, #[Cmd.saveAll])
+  -- the quit question's Save All saves, then quits when every save succeeded (as VS Code does)
+  | .saveAll => (s0, if mode matches .confirmQuit then #[Cmd.saveAll, Cmd.quitIfSaved]
+      else #[Cmd.saveAll])
   | .discard =>
     match mode with
     | .confirmClose i => s0.closeTabNow i

@@ -119,12 +119,14 @@ def run (check : Check) : IO Unit := do
     (dialogOf q).map (·.body) == some #["Unsaved changes in a.lean."]) q.message
   check "quit: Ctrl-Q again quits" ((keys q [.ctrl 'q']).2.contains .quit) ""
   let (qs, cs) := keys q [.ctrl 's']
-  check "quit: Ctrl-S saves all, dialog gone"
-      (cs == #[.saveAll] && qs.overlay.isNone && qs.mode == .normal && qs.message == "") ""
+  check "quit: Ctrl-S saves all and then quits when each save succeeded, dialog gone"
+      (cs == #[.saveAll, .quitIfSaved] && qs.overlay.isNone && qs.mode == .normal &&
+        qs.message == "") ""
   let (qe, ce) := keys q [.esc]
   check "quit dialog: Esc cancels the dialog"
       (ce.isEmpty && qe.overlay.isNone && qe.mode == .normal && qe.message == "") ""
-  check "quit: Enter = Save All (selected)" ((keys q [.enter]).2 == #[.saveAll]) ""
+  check "quit: Enter = Save All (selected), then the quit when each save succeeded"
+    ((keys q [.enter]).2 == #[.saveAll, .quitIfSaved]) ""
   check "quit: Right Enter = Discard" ((keys q [.right, .enter]).2.contains .quit) ""
   check "quit: Tab Tab Enter = Cancel; Left wraps to Cancel"
       ((keys q [.tab, .tab, .enter]).1.overlay.isNone &&
@@ -134,7 +136,8 @@ def run (check : Check) : IO Unit := do
   check "quit: other keys are swallowed (modal)"
       (cx.isEmpty && (dialogOf qx).isSome && qx.buf.lines == tuiDirty.buf.lines) ""
   let (c0, c1, c2) := (buttonCell q 0, buttonCell q 1, buttonCell q 2)
-  check "quit: click [Save All]" ((evs q (click c0.1 c0.2)).2 == #[.saveAll]) s!"{c0}"
+  check "quit: click [Save All]: the saves, then the quit when each succeeded"
+    ((evs q (click c0.1 c0.2)).2 == #[.saveAll, .quitIfSaved]) s!"{c0}"
   check "quit dialog: clicking Discard quits" ((evs q (click c1.1 c1.2)).2.contains .quit) s!"{c1}"
   let (qc, ccm) := evs q (click c2.1 c2.2)
   check "quit dialog: clicking Cancel closes the dialog"

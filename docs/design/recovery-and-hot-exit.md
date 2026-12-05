@@ -154,7 +154,12 @@ current, waits for the chain, and compares each unsaved tab with the outcome of 
 write. Any unsaved tab whose current text is in no copy that was written durably and read back the
 same stops the quit and opens the quit dialog naming those tabs (`State.uncopiedQuit`: "No recovery
 copy could be written for a.lean.", the first tab's reason, "Your changes will be lost if you don't
-save them.", `[Save All] [Discard] [Cancel]`). Its Discard quits, keeping the other tabs' copies. The
+save them.", `[Save All] [Discard] [Cancel]`). Its Discard quits, keeping the other tabs' copies. Its
+Save All (as the Save All of every quit dialog) saves each unsaved tab and then quits, as VS Code's
+does (`Cmd.saveAll`, then `Cmd.quitIfSaved`); the saves drop the tabs' copies, so nothing is left for a
+hot exit. When a save fails, or the Scratchpad's input would be lost, it stays open and its message
+names what was not saved (`State.notSavedQuitText`, at most three names); staying open after every
+save was rejected for VS Code's behaviour. The
 same path serves Cmd-Q, the menu, the terminal UI's Ctrl-Q, the window's close button and a quit
 request from the system. With copies off (`IDEIL_RECOVERY=off`, the test suites' default) or no
 recovery folder, the quit asks as it always did. So unsaved text is never lost without a word.

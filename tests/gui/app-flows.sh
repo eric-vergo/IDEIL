@@ -1317,15 +1317,22 @@ PY
         fi
       fi
       ;;
-    quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved, IDEiL stays open,
-      # the next quit exits (tests/gui/quit_save_all.txt); then with recovery copies on and their folder not writable
-      # (tests/gui/quit_save_all_nocopy.txt). After each app exited, the runner reads the files on disk.
-      w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+    quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
+      # no recovery copy left (tests/gui/quit_save_all.txt); then with recovery copies on and their folder not
+      # writable (tests/gui/quit_save_all_nocopy.txt); then with one file read-only: the other saved, IDEiL stays open
+      # and names the file (tests/gui/quit_save_all_one_fails.txt). After each app exited, the runner reads the disk.
+      w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
       printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"
-      if run quit_save_all "$w/proj" "IDEIL_ENGINE=off APP_FLOWS_DIR=$w/proj" "$w/a.lean" "$w/b.lean"; then
+      # (recovery copies on, and askToSaveOnQuit = on so that the quit asks)
+      printf 'version = 1\naskToSaveOnQuit = on\n' > "$w/home/config"
+      if run quit_save_all "$w/proj" \
+          "IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_CONFIG=$w/home/config APP_FLOWS_DIR=$w/proj" \
+          "$w/a.lean" "$w/b.lean"; then
         if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
             [ "$(cat "$w/proj/b.lean")" != "-- saved toodef b := 2" ]; then
           echo "app-flows: FAIL ($f: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
+        elif [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
+          echo "app-flows: FAIL ($f: recovery copies left after the quit: $(ls -A "$w/home/recover" | tr '\n' ' '))"; fail=1
         else
           summary="$summary $f:saved"; rm -rf "$w" "$w.run"
           w="$(mktemp -d /tmp/ideil-app-quit-save-nocopy.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home/recover"
@@ -1337,6 +1344,14 @@ PY
               echo "app-flows: FAIL ($f nocopy: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
             else summary="$summary $f-nocopy:saved"; chmod 700 "$w/home/recover"; rm -rf "$w" "$w.run"; fi
           else chmod 700 "$w/home/recover"; fi
+          w="$(mktemp -d /tmp/ideil-app-quit-save-fails.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+          printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"; chmod 444 "$w/b.lean"
+          if run quit_save_all_one_fails "$w/proj" "IDEIL_ENGINE=off APP_FLOWS_DIR=$w/proj" "$w/a.lean" "$w/b.lean"; then
+            if [ "$(cat "$w/proj/a.lean")" != "-- saved by the quit dialogdef a := 1" ] ||
+                [ "$(cat "$w/proj/b.lean")" != "def b := 2" ]; then
+              echo "app-flows: FAIL ($f one-fails: on disk after the quit: '$(cat "$w/proj/a.lean")' / '$(cat "$w/proj/b.lean")')"; fail=1
+            else summary="$summary $f-one-fails:ok"; chmod 644 "$w/b.lean" "$w/proj/b.lean"; rm -rf "$w" "$w.run"; fi
+          else chmod 644 "$w/b.lean" "$w/proj/b.lean" 2>/dev/null; fi
         fi
       fi ;;
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git

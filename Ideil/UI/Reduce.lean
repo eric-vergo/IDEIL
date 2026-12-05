@@ -80,7 +80,8 @@ def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
 
 /-- The quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`, or
 `[Quit] [Cancel]` when only the command of the terminal is in the way. Ctrl-Q discards, and Ctrl-S
-saves all. With `unsaved := false`, the dialog is as for `quitPromptFor`. -/
+saves all and then quits when each save succeeded. With `unsaved := false`, the dialog is as for
+`quitPromptFor`. -/
 def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
   let names := s.quitNames unsaved
   let shown := ", ".intercalate (names.toList.take 2)

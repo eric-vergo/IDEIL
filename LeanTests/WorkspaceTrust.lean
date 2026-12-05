@@ -114,7 +114,7 @@ def blueprintTable : List (BlueprintOp × Effect) :=
 `blueprint`) with its effect. -/
 def cmdTable : List (Cmd × Effect) :=
   [(.save, .inProcess), (.saveAs "/w/a.lean" .absent, .inProcess),
-   (.saveAll, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
+   (.saveAll, .inProcess), (.quitIfSaved, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
    (.docChanged, .inProcess), (.restartEngine, .engine), (.build, .lake),
    (.setClipboard "x", .inProcess), (.requestPaste, .inProcess), (.setTitle "t", .inProcess),
    (.openFile "/w/a.lean", .inProcess), (.docSwitched, .inProcess), (.checkDisk, .inProcess),

@@ -1,0 +1,25 @@
+# Quit with unsaved changes in two tabs, one of them a read-only file (tests/gui/app-flows.sh flow
+# `quit-save-all`, third part: the runner makes b.lean read-only), then Enter on the quit dialog's default
+# button, Save All: a.lean is saved, IDEiL stays open because a save failed, the dialog is gone and the
+# message names b.lean with its reason. The close button then asks again (b.lean is unsaved) and the
+# driver's Ctrl-Q discards; the runner reads both files on disk after the app exited.
+resize 140 40
+wait 500
+expect tabs = a.lean | b.lean
+mouse press @tab:a.lean
+mouse release @tab:a.lean
+expect tab = a.lean
+type -- saved by the quit dialog
+mouse press @tab:b.lean
+mouse release @tab:b.lean
+expect tab = b.lean
+type -- not saved
+expect tabs = a.lean* | b.lean*
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+key Enter
+expect overlay = none
+expect message ~ Not saved, IDEiL stays open: b.lean (is read-only)
+expect tabs = a.lean | b.lean*
+expect filecount $APP_FLOWS_DIR/a.lean -- saved by the quit dialog = 1
+quit
