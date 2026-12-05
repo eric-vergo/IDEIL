@@ -532,9 +532,10 @@ def chromeNeeds (g : Geom) (faces : UInt32) (v : View) (ops : Array PxOp) : Need
 
 /-- The needs `n` given to the caches by `give`, which changes what `get` reads (the atlas's count
 of resets and the view): once, and again with the needs of the same chrome read from the new view
-while a call emptied the glyph atlas (`Atlas.Cache.resets` grew), at most four calls in all. An emptied atlas drops every glyph
-that the view held, also glyphs of the chrome that were not among the needs; the chrome lowered
-after it would lack them, and its bytes would be kept (`Store.needs`) until the next change. -/
+while a call emptied the glyph atlas (`Atlas.Cache.resets` grew), at most four calls in all. An
+emptied atlas drops every glyph that the view held, also glyphs of the chrome that were not among
+the needs; the chrome lowered after it would lack them, and its bytes would be kept
+(`Store.needs`) until the next change. -/
 def Needs.supply {m : Type → Type} [Monad m] (get : m (Nat × View)) (give : Needs → m Unit)
     (n : Needs) : m Unit := do
   let mut n := n

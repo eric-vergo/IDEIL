@@ -4,16 +4,13 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# A guarded type and its reference, written only with its operations
+# A guarded state, its operations as data and their interpreters
 
-Planted for the proofs check's self-test: `Cell` changes only through its operations, each with
-its theorem in one of the two forms, and the reference `cell` is read, and written only with the
-operations: directly, through a projection of a pair, a `match` on an operation's result, an
-`if` and left folds (as `IdeilGui.Caches.touchDrawn` folds `State.touch`). The check must
-pass it. The other planted modules of the reference check (`RefSet`, `RefRollback`,
-`RefDefault`, `RefSetRaw`, `RefUnlisted`, `RefPassed`, `RefStartValue`, `RefBranches`,
-`RefWrapped`, `RefWrappedNested`, `WrapperMaker`) import it, and each holds a reference of its
-own with faulty uses.
+Planted for the proofs check's self-test, in the form of `IdeilGui.CacheState`: `Cell` has a
+private constructor; `Op` and `OpGet` are its operations, with plain data fields; `run` and
+`runGet` carry them out, each with its theorem of the exact statement. The check must pass it.
+`ProofsPlanted.CellRef` holds a reference of it written in the three allowed forms; the planted
+modules of the reference rules import it.
 -/
 
 namespace ProofsPlanted.Cell
@@ -44,40 +41,49 @@ def Cell.hit (c : Cell) (k : Nat) : Cell := { c with hits := c.hits + k }
 /-- The hits of `c`, and `c` in a new generation. -/
 def Cell.take (c : Cell) : Nat × Cell := (c.hits, c.bump)
 
-/-- For every cell `c`, `c.bump.view = c.view` or `c.view.gen < c.bump.view.gen`. -/
-theorem bump_cell (c : Cell) : c.bump.view = c.view ∨ c.view.gen < c.bump.view.gen :=
-  Or.inr (Nat.lt_succ_self _)
+/-- The changes that give no value. -/
+inductive Op where
+  /-- `Cell.bump`. -/
+  | bump
+  /-- `Cell.hit`. -/
+  | hit (k : Nat)
+  /-- `Cell.hit` for each of `ks`, in order. -/
+  | hitAll (ks : Array Nat)
 
-/-- For every cell `c` and count `k`, `(c.hit k).view = c.view`. -/
-theorem hit_cell (c : Cell) (k : Nat) : (c.hit k).view = c.view := rfl
+/-- The changes that give a value. -/
+inductive OpGet : Type → Type where
+  /-- `Cell.take`. -/
+  | take : OpGet Nat
 
-/-- For every cell `c`, `c.take.2.view = c.view` or `c.view.gen < c.take.2.view.gen`. -/
-theorem take_cell (c : Cell) : c.take.2.view = c.view ∨ c.view.gen < c.take.2.view.gen :=
-  Or.inr (Nat.lt_succ_self _)
+/-- `c` changed by `op`. -/
+def run : Op → Cell → Cell
+  | .bump, c => c.bump
+  | .hit k, c => c.hit k
+  | .hitAll ks, c => ks.foldl (fun c k => c.hit k) c
 
-/-- The cell of the module. -/
-private initialize cell : IO.Ref Cell ← IO.mkRef ∅
+/-- The value of `op` and `c` changed by it. -/
+def runGet {α : Type} : OpGet α → Cell → α × Cell
+  | .take, c => c.take
 
-/-- The generation of the cell. -/
-def peek : IO Nat := return (← cell.get).view.gen
+/-- For every `op` and `c`, `(run op c).view = c.view ∨ c.view.gen < (run op c).view.gen`. -/
+theorem run_view (op : Op) (c : Cell) :
+    (run op c).view = c.view ∨ c.view.gen < (run op c).view.gen := by
+  cases op with
+  | bump => exact Or.inr (Nat.lt_succ_self _)
+  | hit k => exact Or.inl rfl
+  | hitAll ks =>
+    refine Or.inl ?_
+    show (ks.foldl (fun c k => c.hit k) c).view = c.view
+    rw [← Array.foldl_toList]
+    induction ks.toList generalizing c with
+    | nil => rfl
+    | cons k ks ih => exact ih (c.hit k)
 
-/-- The cell in a new generation. -/
-def bumpNow : IO Unit := cell.modify (·.bump)
-
-/-- The hits `ks` added, one at a time. -/
-def hitAll (ks : Array Nat) : IO Unit := cell.modify fun c => ks.foldl (fun c k => c.hit k) c
-
-/-- The hits of the pairs `ps` added, one at a time, through a pattern. -/
-def hitPairs (ps : List (Bool × Nat)) : IO Unit :=
-  cell.modify fun c => ps.foldl (fun c (_, k) => c.hit k) c
-
-/-- The hits taken. -/
-def takeNow : IO Nat := cell.modifyGet (·.take)
-
-/-- The hits taken, through a `match` on the pair, and the cell in a further generation. -/
-def takeMatched : IO Nat := cell.modifyGet fun c => let (n, c) := c.take; (n, c.bump)
-
-/-- The cell in a new generation when `b`. -/
-def bumpIf (b : Bool) : IO Unit := cell.modify fun c => if b then c.bump else c
+/-- For every `op : OpGet α` and `c`, `(runGet op c).2.view = c.view ∨
+c.view.gen < (runGet op c).2.view.gen`. -/
+theorem runGet_view {α : Type} (op : OpGet α) (c : Cell) :
+    (runGet op c).2.view = c.view ∨ c.view.gen < (runGet op c).2.view.gen := by
+  cases op with
+  | take => exact Or.inr (Nat.lt_succ_self _)
 
 end ProofsPlanted.Cell

@@ -41,48 +41,24 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
 * No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
   (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
-* Every operation of a guarded type has its theorem (`guarded`, `coverFaults`). The modules of
-  the shipped GUI (`productGuiRoot`) are imported with the theorems, and each definition of a
-  module there that can name the type of the caches' state (`IdeilGui.CacheState.State`), whose
-  result can hold a state, must be the subject of the theorem named for it
-  (`State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`), whose statement has one of two forms
-  (`templateFault?`): for every state `s` and every value of the other arguments,
-  `(op s …).view = s.view`, or that or `s.view.gen < (op s …).view.gen` (on the state of a pair
-  the operation gives, when that pair holds no other state). Whether a type can hold a state is
-  decided by what it reduces to, every definition and instance unfolded (`canHold`), not by the
-  constants it names: a type alias, `fam.T` with `def fam : Fam := ⟨State⟩`, an instance's type
-  field, a constructor's field with the parameters as given (a wrapper
-  `inductive Kept | of (s : State)` holds one, and so `capture : IO Kept` makes one), a reference
-  whose argument can hold one. What reduction cannot decide (a dependent `if` on a variable, a
-  field whose type is an earlier field, an opaque constant of a module that can name the state,
-  the search's bounds) counts as able to hold one. A starting value is exempt with its reason,
-  which must not be blank. The type's constructor must be private, and so must each reference
-  that holds a state (`IdeilGui.Caches.state`): outside their modules, the operations are then
-  the only changes of the caches.
-* Inside the module of such a reference, every declaration whose value names it is listed with
-  its reason (`Guarded.users`), and uses it only to read it with `ST.Ref.get` or to write it with
-  `ST.Ref.modify` or `modifyGet` and a function whose result is made from the state it is given
-  by the operations, also through a projection, a `match`, an `if` or a left fold
-  (`refFaults`, `notMadeFrom?`): not with `set` or `swap`, not passed to another function, not
-  with a constant, a starting or an older state. Each variable that a pattern of a `match` binds,
-  whose type reduces to the state, is decided by itself: it is made so only when it occurs in the
-  pattern of at least one value the `match` takes apart, and each such value is the given state,
-  a state made so, or an operation applied to states made so. Which value it comes from is read
-  from the matcher's type; the types of the values taken apart play no part, and a state of any
-  other origin (a wrapper kept from before, a pair built in place, a fold's element) is refused.
-  No such declaration that is public takes an argument whose type can hold a state, and the
-  starting values (`{}`, `default`) are named only by the reference's initializer. A composition
-  is followed only as far as these forms: an operation counts by its head constant, and any
-  other function between the reference and the operations is refused.
-* Not established: three kinds of value are taken to hold no state, though one may: a value of
-  a type of a module that cannot name the state, applied only to plain types that hold none (a
-  `Dynamic`); the result of a declaration whose type is one of its own binders (a type variable,
-  a projection of a dictionary it is given); a value that holds one only through `unsafe` code.
-  They are not seen by the makers rule or the public-argument rule. A write still cannot take a
-  state out of one, since a state a pattern binds counts only when it comes from the given state
-  or an operation's result, and the function that would take one out is not an operation. A
-  metaprogram or `unsafe` code that names a private declaration is not looked for, and the
-  reasons of the listed users and the exemptions are read in review.
+* The state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every
+  change is a value of a closed type of operations (`IdeilGui.CacheState.Op`, `OpGet`) carried
+  out by an interpreter (`run`, `runGet`), and each interpreter has one theorem whose statement
+  must be exactly that the view after it is the view before it or has a larger generation. The
+  modules of the shipped GUI (`productGuiRoot`) are imported with the theorems, and the check
+  decides exactly, on the elaborated declarations, these rules: the state's constructor and the
+  reference (`IdeilGui.Caches.state`) are private; the reference's initializer is exactly
+  `IO.mkRef {}`; every declaration that names the reference is in its module and uses it only as
+  a read bound to a name that only the listed projections take, `modify` with `run op` or
+  `modifyGet` with `runGet op`; no declaration outside the state's module names one of that
+  module's declarations that mention the state, except the type, the interpreters and the
+  projections, and the starting value only in the initializer; the declarations there that return
+  a state are exactly a list; the operations' fields are plain data (no state, no function, read
+  from the constructors' types); the interpreters and the three `ST.Ref` functions have no
+  compiled replacement. The C sources are scanned for the reference's compiled symbol.
+* Not established: code that the compiler is given without a declaration that names the
+  reference (an IR declaration a metaprogram adds straight to the compiler) is not read, and C
+  code is read only for the reference's symbol.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -478,748 +454,471 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
       r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
   return r
 
-/-! ## Operations and their theorems -/
+/-! ## The guarded state -/
 
-/-- A type whose values only its own operations make, each operation with a theorem about it. -/
+/-- A state guarded by construction: a type whose constructor is private, changed only by the
+interpreters `run` and `runGet` of two closed types of operations whose fields are plain data,
+each interpreter with one theorem of a fixed statement, held by one private reference that starts
+as the empty state and whose every use is a read or a write by an interpreter (`guardFaults`). -/
 structure Guarded where
-  /-- The type. Its constructors must be private: outside its module, a value of it is then made
-  only by the definitions of that module. -/
+  /-- The type of the state. Its constructor must be private. -/
   type : Name
-  /-- The namespace of the theorems. -/
-  thms : Name
-  /-- The theorem of an operation `op` is `thms` with `op`'s last name component and this suffix
-  appended: `State.glyphs` ↦ `IdeilProofs.Gui.Caches.glyphs_view`. -/
-  suffix : String
-  /-- The view of a value (a function of one argument of the type): what the theorems state of
-  the operations. -/
-  about : Name
-  /-- The generation of a view (a function from the result of `about` to `Nat`), which the
-  second form of a theorem compares (`templateFault?`). -/
+  /-- The operations that give no value (`IdeilGui.CacheState.Op`): no parameter, no index. -/
+  op : Name
+  /-- The operations that give a value, indexed by its type (`IdeilGui.CacheState.OpGet`). -/
+  opGet : Name
+  /-- The interpreter of `op`, of type `op → type → type`. -/
+  run : Name
+  /-- The interpreter of `opGet`, of type `{α : Type} → opGet α → type → α × type`. -/
+  runGet : Name
+  /-- The view of a state (`type → V`), what the theorems are about. -/
+  view : Name
+  /-- The generation of a view (`V → Nat`), which the theorems compare. -/
   gen : Name
-  /-- The references that hold a value of the type. Each must be private, so that only the
-  definitions of its own module write it. -/
-  refs : Array Name := #[]
-  /-- Every declaration whose value names one of `refs`, each with what it does with the
-  reference (`refFaults`). The initializer of a reference is not listed: it is found by its
-  `init` attribute. -/
-  users : Array (Name × String) := #[]
-  /-- The other declarations that make a value of the type without a theorem, each with its
-  reason. -/
-  exempt : Array (Name × String) := #[]
-  /-- The starting values among `exempt` (the empty state, the default one): no definition but
-  the initializer of a reference names them (`refFaults`). -/
-  starts : Array Name := #[]
+  /-- The theorem of `run` (`runStatement`). -/
+  runThm : Name
+  /-- The theorem of `runGet` (`runGetStatement`). -/
+  runGetThm : Name
+  /-- The reference that holds the state, by its name without the private prefix. -/
+  ref : Name
+  /-- The starting value: the `EmptyCollection` instance of `type`. The reference's initializer
+  is exactly `IO.mkRef` of it (`initValue`). -/
+  start : Name
+  /-- The projections of `type` that a read may apply to the state it reads (`onlyUnder`). -/
+  readers : Array Name
+  /-- Every declaration of the module of `type` whose type mentions `type` after its leading
+  binders (`returnersOf`), so that a new one needs a deliberate edit here. -/
+  returners : Array Name
 deriving Inhabited
 
-/-- The declarations of `IdeilGui.Caches` that name the reference of the caches
-(`IdeilGui.Caches.state`), each with what it does with it: reads the view, or writes the state
-with the operations named (`refFaults` checks the writes). -/
-def cachesUsers : Array (Name × String) :=
-  #[(`IdeilGui.Caches.view, "reads the view, for the other modules"),
-    (`IdeilGui.Caches.memStats, "reads the counts of the mask store"),
-    (`IdeilGui.Caches.ensure, "reads the state, to supply again what the view lacks"),
-    (`IdeilGui.Caches.ensureLoop, "reads the view, to find the glyphs still missing"),
-    (`IdeilGui.Caches.runBytes, "reads the view, to lower a run of cells"),
-    (`IdeilGui.Caches.warm, "reads the editor font's em"),
-    (`IdeilGui.Caches.uiMeasure, "reads the view, to measure text"),
-    (`IdeilGui.Caches.uiAdvances, "reads the view, to measure text"),
-    (`IdeilGui.Caches.glyphAdvance, "reads the view, for a glyph's advance"),
-    (`IdeilGui.Caches.pictureFilter, "reads the view, for a picture's texture id"),
-    (`IdeilGui.Caches.ensureGlyphs, "reads the view; writes with State.glyphs"),
-    (`IdeilGui.Caches.ensureMetrics, "reads the view; writes with State.metricsPut"),
-    (`IdeilGui.Caches.ensurePictures, "reads the view; writes with State.picturePut"),
-    (`IdeilGui.Caches.refreshMono, "writes with State.setMono"),
-    (`IdeilGui.Caches.setIcons, "writes with State.setIcons"),
-    (`IdeilGui.Caches.clearAtlas, "writes with State.clearAtlas"),
-    (`IdeilGui.Caches.touchDrawn, "writes with a fold of State.touch"),
-    (`IdeilGui.Caches.memPut, "writes with State.maskPut and State.maskNoBytes"),
-    (`IdeilGui.Caches.memHas, "writes with State.maskHas"),
-    (`IdeilGui.Caches.pictureHas, "writes with State.pictureHas"),
-    (`IdeilGui.Caches.picturePutBytes, "writes with State.picturePut")]
-
-/-- The types whose operations the check holds to their theorems. The texture caches of the window
-(`IdeilGui.CacheState.State`): each operation leaves the view as it is or makes its generation
-larger (`IdeilProofs.Gui.Caches`), so a frame lowered from an older view is lowered again. -/
+/-- The guarded states of the shipped GUI: the texture caches of the window
+(`IdeilGui.CacheState.State`, the reference `IdeilGui.Caches.state`). Every change is an
+operation, which keeps the view or makes its generation larger (`IdeilProofs.Gui.Caches`), so a
+frame lowered from an older view is lowered again. -/
 def guarded : Array Guarded :=
-  #[{ type := `IdeilGui.CacheState.State, thms := `IdeilProofs.Gui.Caches, suffix := "_view",
-      about := `IdeilGui.CacheState.State.view, gen := `IdeilGui.CacheState.View.gen,
-      refs := #[`IdeilGui.Caches.state],
-      users := cachesUsers,
-      starts := #[`IdeilGui.CacheState.instInhabitedState,
-        `IdeilGui.CacheState.instInhabitedState.default,
-        `IdeilGui.CacheState.instEmptyCollectionState],
-      exempt := #[
-        (`IdeilGui.CacheState.instInhabitedState, "a starting state: no state comes before it"),
-        (`IdeilGui.CacheState.instInhabitedState.default,
-          "the value of that instance, a starting state"),
-        (`IdeilGui.CacheState.instEmptyCollectionState,
-          "the empty caches, a starting state: no state comes before it")] }]
+  let c (n : Name) : Name := `IdeilGui.CacheState ++ n
+  #[{ type := c `State, op := c `Op, opGet := c `OpGet, run := c `run, runGet := c `runGet,
+      view := c `State.view, gen := c `View.gen,
+      runThm := `IdeilProofs.Gui.Caches.run_view, runGetThm := `IdeilProofs.Gui.Caches.runGet_view,
+      ref := `IdeilGui.Caches.state, start := c `instEmptyCollectionState,
+      readers := #[c `State.view, c `State.atlas, c `State.masks],
+      returners := #[c `State.clearAtlas, c `State.freeDropped, c `State.glyphs,
+        c `State.maskHas, c `State.maskNoBytes, c `State.maskPut, c `State.metricsPut,
+        c `State.pictureHas, c `State.picturePut, c `State.setIcons, c `State.setMono,
+        c `State.touch, c `State.touchAll, c `instEmptyCollectionState, c `instInhabitedState,
+        c `instInhabitedState.default, c `run, c `runGet] }]
 
 /-- The module whose environment holds every declaration a shipped GUI runs: the root of the
 product `ideil-gui-product`. -/
 def productGuiRoot : Name := `IdeilGui.ProductMain
 
-/-! ### Types that can hold a state -/
+/-! ### The statements and values the check compares with -/
 
-/-- What `canHold` keeps between questions: the final answers for closed types, the steps left in
-the current question, and whether the search below the current type cut a cycle (an answer
-"cannot" found below a cut is not final, so it is not kept). -/
-structure HoldState where
-  /-- Per module of the environment (by its index), whether it is the module of the guarded type
-  or imports it, directly or not (`seesType`): only such a module can name the type. -/
-  sees : Array Bool := #[]
-  /-- The final answers for closed types (no free or meta variables). -/
-  cache : Std.HashMap Expr Bool := {}
-  /-- Per inductive type, the indices of its parameters that the type of no field which is not a
-  proof mentions (`unusedParams`): those of a pointer (`ST.Ref`) or a phantom. -/
-  unused : Std.HashMap Name (Array Nat) := {}
-  /-- The steps left in the current question. -/
-  steps : Nat := 0
-  /-- Whether the search below the current type cut a cycle. -/
-  cut : Bool := false
+/-- `t` without its leading `∀` binders, read syntactically (no reduction). -/
+def conclusion : Expr → Expr
+  | .forallE _ _ b _ => conclusion b
+  | .mdata _ e => conclusion e
+  | e => e
 
-/-- The monad of the check of a guarded type: `MetaM` with what `canHold` keeps. -/
-abbrev HoldM := StateRefT HoldState MetaM
+/-- The types of the leading binders of `t`, read syntactically: the fields of a constructor's
+type after its parameters. -/
+def binderTypes : Expr → Array Expr
+  | .forallE _ d b _ => #[d] ++ binderTypes b
+  | .mdata _ e => binderTypes e
+  | _ => #[]
 
-/-- The steps `canHold` may take for one question. When they run out, the answer is "can hold",
-which refuses rather than passes. -/
-def holdSteps : Nat := 20000
+/-- `view after = view s ∨ gen (view s) < gen (view after)`, with `V` the type of a view: the
+conclusion of the theorems of `g`. -/
+def keepsOrGrows (g : Guarded) (v : Expr) (after s : Expr) : Expr :=
+  let view (e : Expr) : Expr := mkApp (mkConst g.view) e
+  let gen (e : Expr) : Expr := mkApp (mkConst g.gen) e
+  mkApp2 (mkConst ``Or)
+    (mkApp3 (mkConst ``Eq [1]) v (view after) (view s))
+    (mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (gen (view s))
+      (gen (view after)))
 
-/-- How deep `holdCore` may go below a question's type. Below that depth the answer is "can
-hold", which refuses rather than passes. -/
-def holdDepth : Nat := 256
+/-- The exact statement of `g.runThm`, with `v` the type of a view:
+`∀ (op : Op) (s : State), (run op s).view = s.view ∨ s.view.gen < (run op s).view.gen`. -/
+def runStatement (g : Guarded) (v : Expr) : Expr :=
+  .forallE `op (mkConst g.op) (.forallE `s (mkConst g.type)
+    (keepsOrGrows g v (mkApp2 (mkConst g.run) (.bvar 1) (.bvar 0)) (.bvar 0)) .default) .default
 
-/-- `t` in weak head normal form with every definition unfolded (irreducible ones and instances
-included): the head the kernel can reduce `t` to. -/
-def whnfAll (t : Expr) : MetaM Expr := withTransparency .all (whnf t)
+/-- The exact statement of `g.runGetThm`, with `v` the type of a view: `∀ {α : Type}
+(op : OpGet α) (s : State), (runGet op s).2.view = s.view ∨
+s.view.gen < (runGet op s).2.view.gen`. -/
+def runGetStatement (g : Guarded) (v : Expr) : Expr :=
+  let after := mkApp3 (mkConst ``Prod.snd [0, 0]) (.bvar 2) (mkConst g.type)
+    (mkApp3 (mkConst g.runGet) (.bvar 2) (.bvar 1) (.bvar 0))
+  .forallE `α (.sort 1) (.forallE `op (mkApp (mkConst g.opGet) (.bvar 0))
+    (.forallE `s (mkConst g.type) (keepsOrGrows g v after (.bvar 0)) .default) .default)
+    .implicit
 
-/-- Per module of `env` (by its index), whether it is the module of the constant `ty` or imports
-it, directly or not. A module comes after its imports in `env.header.moduleNames`, so one pass in
-that order is enough. Another module cannot name `ty`, in the type or in the value of any of its
-constants. -/
-def seesType (env : Environment) (ty : Name) : Array Bool := Id.run do
-  let some t := env.getModuleIdxFor? ty | return env.header.moduleNames.map fun _ => true
-  let mut out : Array Bool := #[]
-  for h : i in [0:env.header.moduleData.size] do
-    let sees := i == t.toNat || env.header.moduleData[i].imports.any fun im =>
-      match env.getModuleIdx? im.module with
-      | some j => out[j.toNat]?.getD true
-      | none => true
-    out := out.push sees
+/-- The exact type of `g.run`: `Op → State → State`. -/
+def runType (g : Guarded) : Expr :=
+  .forallE `op (mkConst g.op) (.forallE `s (mkConst g.type) (mkConst g.type) .default) .default
+
+/-- The exact type of `g.runGet`: `{α : Type} → OpGet α → State → α × State`. -/
+def runGetType (g : Guarded) : Expr :=
+  .forallE `α (.sort 1) (.forallE `op (mkApp (mkConst g.opGet) (.bvar 0))
+    (.forallE `s (mkConst g.type) (mkApp2 (mkConst ``Prod [0, 0]) (.bvar 2) (mkConst g.type))
+      .default) .default) .implicit
+
+/-- The exact value of the reference's initializer, as `initialize r : IO.Ref State ←
+IO.mkRef {}` elaborates it: `IO.mkRef` of the starting value, lifted from `BaseIO` to `IO` by the
+standard instances. -/
+def initValue (g : Guarded) : Expr :=
+  let t := mkConst g.type
+  let eio := mkApp (mkConst ``EIO) (mkConst ``IO.Error)
+  let lift := mkApp5 (mkConst ``instMonadLiftTOfMonadLift [0, 0, 0, 0]) (mkConst ``BaseIO)
+    (mkConst ``BaseIO) eio (mkApp (mkConst ``instMonadLiftBaseIOEIO) (mkConst ``IO.Error))
+    (mkApp (mkConst ``instMonadLiftT [0, 0]) (mkConst ``BaseIO))
+  mkApp5 (mkConst ``liftM [0, 0, 0]) (mkConst ``BaseIO) eio lift (mkApp (mkConst ``IO.Ref) t)
+    (mkApp2 (mkConst ``IO.mkRef) t
+      (mkApp2 (mkConst ``EmptyCollection.emptyCollection [0]) t (mkConst g.start)))
+
+/-! ### The operations are plain data -/
+
+/-- The types a field of an operation may have as they are: they hold no state and no function. -/
+def dataAtoms : Array Name :=
+  #[``Nat, ``Int, ``Bool, ``Char, ``String, ``ByteArray, ``UInt8, ``UInt16, ``UInt32, ``UInt64,
+    ``Float, ``Float32]
+
+/-- The type formers a field of an operation may apply to such types: what they hold is their
+arguments. -/
+def dataFormers : Array Name := #[``Array, ``List, ``Option, ``Prod]
+
+/-- Whether constant `c` is declared in a module under one of the roots `own`. -/
+def isOwnConst (env : Environment) (own : Array Name) (c : Name) : Bool :=
+  match env.getModuleIdxFor? c with
+  | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+  | none => false
+
+/-- Why the type `t` of a field of an operation of the state type `ty` is not plain data, or
+`none`. Plain data, read syntactically from the constructors' types with nothing reduced: a type of
+`dataAtoms`; a type of `dataFormers` applied to plain data; or an inductive type of the own code
+(`own`) other than `ty`, with no parameter and no index, whose constructors' fields are all plain
+data (a type met again inside itself counts as plain). Anything else is refused: `ty` itself, a
+function type, a variable, a sort, a definition (an alias), an opaque type, a type of another
+library. So no field can hold a state or a function into one. -/
+partial def dataFault? (env : Environment) (own : Array Name) (ty : Name) (seen : Array Name)
+    (t : Expr) : Option String :=
+  let t := t.consumeMData
+  match t.getAppFn.consumeMData with
+  | .const c _ =>
+    let args := t.getAppArgs
+    if c == ty then some s!"holds a {ty}"
+    else if dataAtoms.contains c then
+      if args.isEmpty then none else some s!"applies {c} to arguments"
+    else if dataFormers.contains c then args.findSome? (dataFault? env own ty seen)
+    else if seen.contains c then none
+    else match env.find? c with
+      | some (.inductInfo ii) =>
+        if !args.isEmpty || ii.numParams != 0 || ii.numIndices != 0 || !isOwnConst env own c then
+          some s!"is {c}, neither a listed data type nor a plain inductive type of the own code"
+        else ii.ctors.toArray.findSome? fun ctor => match env.find? ctor with
+          | some ci => (binderTypes ci.type).findSome? (dataFault? env own ty (seen.push c))
+          | none => some s!"is {c}, whose constructor {ctor} is missing"
+      | _ => some s!"is {c}, which is not an inductive type (an alias, a definition or an opaque)"
+  | _ => some "is not a named data type (a function type, a variable or a sort)"
+
+/-- The faults of the types of operations of `g`: `g.op` has no parameter and no index and is a
+`Type`; `g.opGet` has one index and no parameter and is a `Type → Type`; every field of every
+constructor of both, and the index each constructor of `g.opGet` gives, is plain data
+(`dataFault?`). -/
+def opFaults (env : Environment) (own : Array Name) (g : Guarded) : Array String := Id.run do
+  let mut out := #[]
+  for (n, indices, want) in [(g.op, 0, Expr.sort 1),
+      (g.opGet, 1, Expr.forallE `α (.sort 1) (.sort 1) .default)] do
+    let some (.inductInfo ii) := env.find? n
+      | out := out.push s!"{n}: not an inductive type, so the operations are not closed"
+        continue
+    unless ii.numParams == 0 && ii.numIndices == indices && ii.type == want do
+      out := out.push s!"{n}: its type is not {want} without parameters"
+    for ctor in ii.ctors do
+      let some ci := env.find? ctor | continue
+      for f in binderTypes ci.type do
+        if let some why := dataFault? env own g.type #[] f then
+          out := out.push s!"{ctor}: a field of type `{f}` {why}, so the operation is not \
+            plain data"
+      if indices == 1 then
+        for a in (conclusion ci.type).getAppArgs do
+          if let some why := dataFault? env own g.type #[] a then
+            out := out.push s!"{ctor}: it gives a value of type `{a}` that {why}, so the value \
+              is not plain data"
   return out
 
-/-- The indices of the parameters of the inductive type `ii` that the type of no field which is
-not a proof mentions, in any constructor: the parameter of a pointer (`ST.Ref σ α`, whose data is
-opaque and whose `α` occurs only in a proof) or of a phantom. A failure gives every index. -/
-def unusedParams (ii : InductiveVal) : MetaM (Array Nat) := do
-  let all := (List.range ii.numParams).toArray
-  try
-    let mut used : Array Bool := all.map fun _ => false
-    for ctor in ii.ctors do
-      let ci ← getConstInfo ctor
-      used ← forallTelescope ci.type fun xs _ => do
-        let mut used := used
-        for x in xs.extract ii.numParams xs.size do
-          let ft ← inferType x
-          if ← isProp ft then continue
-          for i in [0:ii.numParams] do
-            if ft.containsFVar xs[i]!.fvarId! then used := used.set! i true
-        return used
-    return all.filter (!used[·]!)
-  catch _ => return all
+/-! ### The uses of the reference -/
 
-/-- The search of `canHold` from the type `t`. `neutral` are the variables that stand for a type
-or a value chosen where the declaration is used (its own binders, the binders of a function type
-or a family); `visiting` are the types whose search is open (meeting one again answers "cannot"
-and marks the search as cut); with `top`, the answer is final for `t` even after a cut.
-
-After `t` is reduced (`whnfAll`): a proposition, a sort or a literal holds nothing; a function
-type holds what its result holds; a family what its body holds; `g.type` holds one; a variable
-holds one unless it is neutral; an inductive type holds one when a parameter that no field uses
-(`unusedParams`: a pointer's, a phantom's) has an argument that holds one, or when a field of a
-constructor holds one, its parameters as given, except that a type of a module that cannot name
-`g.type` (`seesType`), applied only to plain types that hold none, holds none; a recursor that
-is stuck holds one when one of its minor premises does; a projection of a neutral variable holds
-nothing; an opaque constant, an axiom or a definition that does not reduce holds nothing only
-when it comes from a module that cannot name `g.type` and no argument holds one. Everything
-else, a failed reduction and running out of steps or of depth included, answers "can hold". -/
-def holdCore (g : Guarded) (neutral visiting : Array Expr) (top : Bool) (t : Expr) :
-    Nat → HoldM Bool
-  | 0 => return true
-  | depth + 1 => do
-    let st ← get
-    if st.steps == 0 then return true
-    set { st with steps := st.steps - 1 }
-    let t ← try whnfAll t catch _ => return true
-    if ← (try isProp t catch _ => pure false) then return false
-    let closed := !t.hasFVar && !t.hasMVar
-    if closed then
-      if let some b := (← get).cache[t]? then return b
-    if visiting.contains t then
-      modify fun s => { s with cut := true }
-      return false
-    let saved := (← get).cut
-    modify fun s => { s with cut := false }
-    let env ← getEnv
-    let sees := (← get).sees
-    -- a constant of a module that cannot name `g.type`
-    let blind (c : Name) : Bool := match env.getModuleIdxFor? c with
-      | some i => !(sees[i.toNat]?.getD true)
-      | none => false
-    let again (ns : Array Expr) (u : Expr) : HoldM Bool :=
-      holdCore g (neutral ++ ns) (visiting.push t) false u depth
-    let isNeutral (e : Expr) : Bool := neutral.contains e
-    -- the arguments: a type or a family that holds one; with `values`, a value whose type does
-    let argsHold (args : Array Expr) (values : Bool) : HoldM Bool := do
-      for a in args do
-        let ty ← try inferType a catch _ => return true
-        if ← (try isProp ty catch _ => pure false) then continue
-        if ← (try isTypeFormerType ty catch _ => pure true) then
-          if ← again #[] a then return true
-        else if values then
-          if ← again #[] ty then return true
-      return false
-    -- whether one of the arguments is a family or a value (not a plain type, not a proof)
-    let notPlain (args : Array Expr) : HoldM Bool := args.anyM fun a => do
-      let ty ← try inferType a catch _ => return true
-      if ← (try isProp ty catch _ => pure false) then return false
-      return !(← try whnfAll ty catch _ => pure ty).isSort
-    -- a projection out of the stuck value `b`
-    let stuckBase (b : Expr) : HoldM Bool := do
-      let b ← try whnfAll b catch _ => return true
-      match b.getAppFn with
-      | .fvar _ => return !isNeutral b.getAppFn
-      | .const c _ =>
-        let atom := (env.find? c).any fun ci => ci matches .opaqueInfo _ | .axiomInfo _
-        if atom && blind c then argsHold b.getAppArgs true else return true
-      | _ => return true
-    let r ← match t with
-      | .sort _ | .lit _ => pure false
-      | .fvar _ => pure !isNeutral t
-      | .forallE .. => forallTelescope t fun xs b => again xs b
-      | .lam .. => lambdaTelescope t fun xs b => again xs b
-      | .proj _ _ b => stuckBase b
-      | .app .. | .const .. =>
-        let f := t.getAppFn
-        let args := t.getAppArgs
-        match f with
-        | .fvar _ => if isNeutral f then argsHold args false else pure true
-        | .proj _ _ b => stuckBase b
-        | .const c lvls =>
-          if c == g.type then pure true
-          else if let some pi := env.getProjectionFnInfo? c then
-            match args[pi.numParams]? with
-            | some b => stuckBase b
-            | none => pure true
-          else match env.find? c with
-            | some (.inductInfo ii) =>
-              let params := args.extract 0 ii.numParams
-              let unused ← match (← get).unused[c]? with
-                | some u => pure u
-                | none => do
-                  let u ← unusedParams ii
-                  modify fun s => { s with unused := s.unused.insert c u }
-                  pure u
-              -- a parameter no field uses (a pointer's) holds what its argument holds
-              let pointer ← unused.anyM fun i => argsHold ((params[i]?).toArray) true
-              if pointer then pure true
-              else if blind c && !(← argsHold args true) && !(← notPlain args) then pure false
-              else
-                ii.ctors.anyM fun ctor => do
-                  let cty ← try inferType (mkAppN (.const ctor lvls) params)
-                    catch _ => return true
-                  forallTelescope cty fun xs _ => xs.anyM fun x => do again #[] (← inferType x)
-            | some (.recInfo ri) =>
-              let lo := ri.numParams + ri.numMotives
-              match args[lo + ri.numMinors + ri.numIndices]? with
-              | none => pure true
-              | some major =>
-                -- the minors' binders are neutral when the major is made of neutral variables
-                -- and constants that cannot name the state
-                let open_ := major.hasAnyFVar (fun x => !isNeutral (.fvar x)) ||
-                  major.getUsedConstants.any (!blind ·)
-                (args.extract lo (lo + ri.numMinors)).anyM fun m =>
-                  lambdaTelescope m fun xs b => again (if open_ then #[] else xs) b
-            | some (.opaqueInfo _) | some (.axiomInfo _) | some (.defnInfo _)
-            | some (.quotInfo _) =>
-              if ← argsHold args true then pure true else pure !blind c
-            | _ => pure true
-        | _ => pure true
-      | _ => pure true
-    let cut := (← get).cut
-    if closed && (r || !cut || top) then
-      modify fun s => { s with cache := s.cache.insert t r }
-    modify fun s => { s with cut := saved || cut }
-    return r
-
-/-- Whether a value of the type `t` can hold a value of `g.type`, decided by what `t` reduces to
-in the kernel's sense, not by the constants it names (`holdCore` has the rules): `fam.T` with
-`def fam : Fam := ⟨State⟩`, `Store.Snap Unit` with `instance : Store Unit := ⟨State⟩`, a field
-`x : fam.T` of a structure, `IO.Ref (Option fam.T)`, a pair `(α : Type) × α` and a dependent
-`if` that gives `State` all can hold one. `neutral` are the variables that stand for what the
-user of a declaration chooses (its own binders): such a variable holds nothing by itself. Where
-reduction cannot decide (a stuck term on a variable that is not neutral, an opaque constant of a
-module that can name `g.type`, a failure, the steps `holdSteps` used up), the answer is "can
-hold". -/
-def canHold (g : Guarded) (neutral : Array Expr) (t : Expr) : HoldM Bool := do
-  if (← get).sees.isEmpty then
-    let env ← getEnv
-    modify fun s => { s with sees := seesType env g.type }
-  modify fun s => { s with steps := holdSteps, cut := false }
-  holdCore g neutral #[] true t holdDepth
-
-/-- Whether the result of a declaration of type `type` can hold a value of `g.type` (`canHold`,
-the declaration's own binders neutral, so `def id (x : α) : α` holds none: what it gives comes
-from its arguments). A failure answers "can hold". -/
-def resultHolds (g : Guarded) (type : Expr) : HoldM Bool := do
-  try forallTelescopeReducing type fun xs b => canHold g xs b catch _ => pure true
-
-/-- Whether a declaration of type `type` takes an argument whose type can hold a value of
-`g.type` (`canHold`, nothing neutral, so an argument of a type variable can hold one). A failure
-answers "it does". -/
-def argHolds (g : Guarded) (type : Expr) : HoldM Bool := do
-  try forallTelescopeReducing type fun xs _ => xs.anyM fun x => do canHold g #[] (← inferType x)
-  catch _ => pure true
-
-/-- Whether the result of a declaration of type `type` is a reference (`ST.Ref`, so `IO.Ref`). -/
-def isRefType (type : Expr) : MetaM Bool :=
-  forallTelescopeReducing type fun _ b => return (← whnf b).isAppOf ``ST.Ref
-
-/-- The declarations of `env`, in modules under the roots `own`, whose result can hold a value of
-`g.type` (`resultHolds`): the definitions and opaque constants that give `g.type`, `g.type × α`,
-`Option g.type`, `IO.Ref g.type`, an instance of a class with a field that holds one, a type with
-a field that holds one, `IO` of such a type, also where only reduction shows it (a type alias,
-`fam.T` with `def fam : Fam := ⟨State⟩`, an instance's type field). Only the modules that
-can name `g.type` are read (`seesType`): a declaration of any other module can give a value of
-`g.type` only from its arguments, as a function whose result is a type variable can, and a write
-through it is refused because it is not an operation. Left out: the names that a
-macro made (the action of an `initialize`), and the private declarations that Lean generates
-(an internal name: the flat form of a private constructor), which no other module can use, and
-the eliminators Lean generates for a type (`casesOn`, `noConfusion`), which take a value apart. A
-private declaration written in the source is kept. Sorted. -/
-def makersOf (env : Environment) (own : Array Name) (g : Guarded) : HoldM (Array Name) := do
-  let sees := seesType env g.type
-  let cands := env.constants.fold (init := #[]) fun acc n ci =>
-    let isOwn := match env.getModuleIdxFor? n with
-      | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot &&
-        sees[i.toNat]?.getD true
-      | none => false
-    let isDef := match ci with
-      | .defnInfo _ | .opaqueInfo _ => true
-      | _ => false
-    let user := privateToUserName n
-    let generated := user.hasMacroScopes || (isPrivateName n && user.isInternal) ||
-      isAuxRecursor env n || isNoConfusion env n
-    if isOwn && isDef && !generated then acc.push (n, ci.type) else acc
-  let mut found := #[]
-  for (n, ty) in cands do
-    if ← resultHolds g ty then found := found.push n
-  return found.qsort Name.lt
-
-/-- The exemptions and the listed users of a reference of the types `gs` whose reason is blank:
-an exemption states why the declaration needs no theorem, and a user what it does with the
-reference. -/
-def blankReasons (gs : Array Guarded) : Array String :=
-  gs.flatMap fun g =>
-    (g.exempt.filter (·.2.trimAscii.isEmpty)).map (fun (e, _) =>
-      s!"{e}: exempt from a theorem without a reason") ++
-    (g.users.filter (·.2.trimAscii.isEmpty)).map fun (e, _) =>
-      s!"{e}: listed as a user of a reference without a reason"
-
-/-! ### The form of a theorem -/
-
-/-- `e` with the projections `Prod.fst`, `Prod.snd` (as functions or as `Expr.proj`) taken off
-its outside. -/
-partial def peelProd (e : Expr) : Expr :=
-  let e := e.consumeMData
+/-- Whether the loose variable `depth` (the bound variable of a read, under `depth` binders)
+occurs in `e` only as the one argument of one of the projections `readers`. -/
+partial def onlyUnder (readers : Array Name) (e : Expr) (depth : Nat) : Bool :=
+  let isVar (a : Expr) : Bool := a.consumeMData == .bvar depth
   match e with
-  | .proj ``Prod _ p => peelProd p
-  | _ =>
-    if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then peelProd e.appArg!
-    else e
-
-/-- How many values of `g.type` the type `t` holds, `t` reduced (`whnfAll`): one for `g.type`
-itself, the sum of the components for a pair (`State × Cmds` one, `State × State` two,
-`State × Kept` two when a `Kept` holds a state), at least one for any other type that can hold
-one (`canHold`, nothing neutral: a type variable counts as one), none otherwise. -/
-partial def statesIn (g : Guarded) (t : Expr) : HoldM Nat := do
-  let t ← whnfAll t
-  if t.isConstOf g.type then return 1
-  if t.isAppOfArity ``Prod 2 then
-    return (← statesIn g t.appFn!.appArg!) + (← statesIn g t.appArg!)
-  return if ← canHold g #[] t then 1 else 0
-
-/-- Why the statement `type` of the theorem of the operation `op` of `g` does not have one of the
-two forms that `g`'s theorems take, or `none`. With `view := g.about` and `gen := g.gen`, after
-the binders `∀ x₁ … xₙ` of the statement, its conclusion is
-
-* `view X = view s`, or
-* `view X = view s ∨ gen (view s) < gen (view X)`, the `<` of `Nat`,
-
-where `s` is one of the binders, of type `g.type`, and `X` is `op` applied to binders only, each
-once, `s` among them, possibly followed by the projections of a pair (`(s.glyphs rs out).1`)
-and of type `g.type`. Every binder is an argument of `op`: a statement with a hypothesis, or
-about chosen values of the other arguments, does not hold for every call of the operation. The
-result of `op` holds one value of `g.type` (`statesIn`): a theorem about one state of a pair
-says nothing of the other, which a write may keep. -/
-def templateFault? (g : Guarded) (op : Name) (type : Expr) : HoldM (Option String) :=
-  forallTelescope type fun xs body => do
-    let isState (e : Expr) : MetaM Bool := do
-      return (← whnfAll (← inferType e)).isConstOf g.type
-    let viewArg? (e : Expr) : Option Expr :=
-      let e := e.consumeMData
-      if e.isAppOfArity g.about 1 then some e.appArg!.consumeMData else none
-    let body := body.consumeMData
-    let (eqn, lt?) :=
-      if body.isAppOfArity ``Or 2 then (body.appFn!.appArg!.consumeMData, some body.appArg!)
-      else (body, none)
-    let some (_, lhs, rhs) := eqn.eq?
-      | return some s!"its conclusion is not `{g.about} X = {g.about} s` (or that or a larger \
-          generation)"
-    let some s := viewArg? rhs
-      | return some s!"the right side of its `=` is not `{g.about} s`"
-    unless s.isFVar && xs.contains s && (← isState s) do
-      return some s!"the right side of its `=` is the view of `{← ppExpr s}`, not of a state \
-        `s : {g.type}` that the statement binds with ∀"
-    let some x := viewArg? lhs
-      | return some s!"the left side of its `=` is not `{g.about} X`"
-    if let some lt := lt? then
-      let lt := lt.consumeMData
-      let args := lt.getAppArgs
-      let genOf? (e : Expr) : Option Expr :=
-        let e := e.consumeMData
-        if e.isAppOfArity g.gen 1 then some e.appArg!.consumeMData else none
-      unless lt.isAppOfArity ``LT.lt 4 && args[0]!.isConstOf ``Nat &&
-          args[1]!.isConstOf ``instLTNat && genOf? args[2]! == some rhs.consumeMData &&
-          genOf? args[3]! == some lhs.consumeMData do
-        return some s!"the right side of its `∨` is not `{g.gen} ({g.about} s) < {g.gen} \
-          ({g.about} X)` with the `<` of Nat and the X of its left side"
-    let core := peelProd x
-    unless core.getAppFn.isConstOf op do
-      return some s!"its `X` is `{← ppExpr x}`, not {op} applied to the statement's binders"
-    let args := core.getAppArgs
-    for a in args do
-      unless a.isFVar && xs.contains a do
-        return some s!"{op} is applied to `{← ppExpr a}`, which is not a binder of the statement"
-    unless args.size == (args.foldl (fun acc a => if acc.contains a then acc else acc.push a)
-        #[]).size do
-      return some s!"{op} is applied to one binder twice"
-    unless args.contains s do
-      return some s!"{op} is not applied to the state `{← ppExpr s}` of the right side"
-    for b in xs do
-      unless args.contains b do
-        return some s!"its binder `{← ppExpr b}` is not an argument of {op} (a hypothesis or an \
-          extra variable)"
-    unless ← isState x do
-      return some s!"its `X`, `{← ppExpr x}`, is not a {g.type}"
-    let n ← forallTelescopeReducing (← getConstInfo op).type fun _ r => statesIn g r
-    unless n == 1 do
-      return some s!"the result of {op} holds {n} values of {g.type}, and the statement is \
-        about one of them"
-    return none
-
-/-! ### The writes of a reference -/
-
-/-- What Lean recorded of the matcher at the head of `e` (a `match` compiled to an auxiliary
-definition), with the arguments of `e`. Read from the entries that the matcher's module exported,
-since the check imports without running the extensions' import functions. -/
-def matcherApp? (env : Environment) (e : Expr) : Option (Match.MatcherInfo × Array Expr) := do
-  let .const c _ := e.getAppFn | none
-  let i ← env.getModuleIdxFor? c
-  let entry ← (Match.Extension.extension.getModuleEntries env i).find? (·.name == c)
-  return (entry.info, e.getAppArgs)
-
-/-- Whether the type of `e` reduces to `g.type` (`whnfAll`: also through an irreducible
-definition, `fam.T` or an instance's type field). -/
-def isStateOf (g : Guarded) (e : Expr) : MetaM Bool := do
-  return (← whnfAll (← inferType e)).isConstOf g.type
-
-/-- The part of `e`, after the projections `proj` of pairs (`0` the first component, the first
-projection to apply first), that is not a state made by the operations `ops` from the states
-`goods`, or `none` when it is one. Such a state is one of `goods`; an operation applied to
-arguments whose values of `g.type` are such states (at least one), or a component of the pair it
-gives; a left fold (`Array.foldl`, `List.foldl`) whose start is one and whose step makes its
-result from its accumulator so; an `if` whose branches are; a `match` whose alternatives are; a
-`let` (its value put in). Anything else is the answer: a constant state (`{}`, `default`), a
-state that the function did not get (an older state kept in a variable), a pair built of such a
-state, a state taken out of a value by any other function.
-
-A variable that a pattern of a `match` binds, whose type reduces to `g.type` (`isStateOf`), is
-decided by itself, from the values the `match` takes apart: it counts as such a state only when
-it occurs in the pattern of at least one of them, and each value in whose pattern it occurs is
-itself such a state, or an operation applied as above (or a component of its pair). Which value a
-variable comes from is read from the matcher's type, whose alternatives end in the motive applied
-to the patterns. The types of the values taken apart play no part: a variable bound from any
-other value (a wrapper kept from before, whatever its type looks like, a pair built in place, a
-fold's element) is not such a state, and returning it is the answer. Every argument of an
-alternative is opened, the equation of `match h : e with` included. -/
-partial def notMadeFrom? (g : Guarded) (ops : NameSet) (goods : Array Expr)
-    (proj : List Nat) (e : Expr) (fuel : Nat := 64) : MetaM (Option Expr) := do
-  let e := e.consumeMData.headBeta
-  if fuel == 0 then return some e
-  let again (goods : Array Expr) (proj : List Nat) (e : Expr) :=
-    notMadeFrom? g ops goods proj e (fuel - 1)
-  let opHead (a : Expr) : Bool := match a.consumeMData.getAppFn with
-    | .const c _ => ops.contains c
-    | _ => false
-  -- an operation's result: each argument of the type made so, at least one
-  let viaOp (app : Expr) : MetaM (Option Expr) := do
-    let mut any := false
-    for a in app.getAppArgs do
-      if ← isStateOf g a then
-        any := true
-        if let some bad ← again goods [] a then return some bad
-    return if any then none else some app
-  let fold (step init : Expr) : MetaM (Option Expr) := do
-    unless proj.isEmpty do return some e
-    if let some bad ← again goods [] init then return some bad
-    let .forallE _ _ b1 _ ← whnf (← inferType step) | return some step
-    withLocalDeclD `acc (.const g.type []) fun acc =>
-      withLocalDeclD `x b1.bindingDomain! fun x =>
-        again (goods.push acc) [] (mkApp2 step acc x).headBeta
-  if proj.isEmpty && goods.contains e then return none
-  if let some (info, args) := matcherApp? (← getEnv) e then
-    let discrs := args.extract (info.numParams + 1) info.getFirstAltPos
-    let alts := args.extract info.getFirstAltPos (info.getFirstAltPos + info.numAlts)
-    unless args.size == info.arity do return some e
-    -- each value taken apart: whether it is a state made so, or an operation's result on such
-    let made ← discrs.mapM fun d => do
-      if ← isStateOf g d then return (← again goods [] d).isNone
-      return opHead d && (← viaOp d.consumeMData).isNone
-    -- the alternatives' types, the motive a variable: each ends in the motive applied to the
-    -- patterns, one per value taken apart
-    let mt ← inferType (mkAppN e.getAppFn (args.extract 0 info.numParams))
-    let .forallE _ motiveTy _ _ ← whnf mt | return some e
-    let bad? : Option Expr ← withLocalDeclD `motive motiveTy fun motive => do
-      let rest ← instantiateForall mt (#[motive] ++ discrs)
-      forallBoundedTelescope rest info.numAlts fun hs _ => do
-        if hs.size != info.numAlts then return some e
-        for h : i in [0:alts.size] do
-          let alt := alts[i]
-          let altTy ← inferType hs[i]!
-          let bad ← forallTelescope altTy fun ys res => do
-            let pats := res.getAppArgs
-            unless res.getAppFn == motive && pats.size == discrs.size do return some alt
-            lambdaBoundedTelescope alt ys.size fun xs body => do
-              if xs.size != ys.size then return some alt
-              let mut gs := goods
-              for k in [0:xs.size] do
-                let x := xs[k]!
-                unless ← isStateOf g x do continue
-                let some y := ys[k]? | continue
-                let from_ := (List.range pats.size).filter fun j =>
-                  pats[j]!.containsFVar y.fvarId!
-                if !from_.isEmpty && from_.all (made[·]!) then gs := gs.push x
-              again gs proj body
-          if bad.isSome then return bad
-        return none
-    return bad?
-  match e with
-  | .letE _ _ v b _ => again goods proj (b.instantiate1 v)
-  | .proj ``Prod i p => again goods (i :: proj) p
-  | _ =>
+  | .bvar i => i != depth
+  | .mdata _ b => onlyUnder readers b depth
+  | .proj _ _ b => onlyUnder readers b depth
+  | .lam _ t b _ | .forallE _ t b _ => onlyUnder readers t depth && onlyUnder readers b (depth + 1)
+  | .letE _ t v b _ =>
+    onlyUnder readers t depth && onlyUnder readers v depth && onlyUnder readers b (depth + 1)
+  | .app .. =>
+    let fn := e.getAppFn.consumeMData
     let args := e.getAppArgs
-    if e.isAppOfArity ``Prod.fst 3 then again goods (0 :: proj) args[2]!
-    else if e.isAppOfArity ``Prod.snd 3 then again goods (1 :: proj) args[2]!
-    else if e.isAppOfArity ``Prod.mk 4 then
-      match proj with
-      | i :: rest => again goods rest args[2 + min i 1]!
-      | [] => return some e
-    else if opHead e then viaOp e
-    else if e.isAppOfArity ``ite 5 then
-      if let some bad ← again goods proj args[3]! then return some bad
-      again goods proj args[4]!
-    else if e.isAppOfArity ``Array.foldl 7 then fold args[2]! args[3]!
-    else if e.isAppOfArity ``List.foldl 5 then fold args[2]! args[3]!
-    else return some e
+    let reader := match fn with
+      | .const c _ => readers.contains c && args.size == 1 && isVar args[0]!
+      | _ => false
+    reader || (onlyUnder readers fn depth && args.all (onlyUnder readers · depth))
+  | _ => true
 
-/-- The faults of the write by `user` of the reference `ref` (a value of `g.type`) with the
-function `f` of `ST.Ref.modify` (`get := false`, `f : α → α`) or `ST.Ref.modifyGet`
-(`f : α → β × α`): the state it gives back must be made from the state it gets by the
-operations `ops` (`notMadeFrom?`). -/
-def writeFaults (g : Guarded) (ops : NameSet) (user ref : Name) (f : Expr) (get : Bool) :
-    MetaM (Array String) :=
-  withLocalDeclD `s (.const g.type []) fun s => do
-    let body := (mkApp f s).headBeta
-    match ← notMadeFrom? g ops #[s] (if get then [1] else []) body with
-    | none => return #[]
-    | some bad =>
-      let one (e : Expr) : MetaM String := do
-        let lines := (toString (← ppExpr e)).splitOn "\n"
-        return " ".intercalate (lines.map (·.trimAscii.toString))
-      return #[s!"{user}: writes {ref} with `{← one f}`, whose state `{← one bad}` is not \
-        made from the state it is given by the operations of {g.type} (an older or a starting \
-        state, or a write past them)"]
+/-- The faults of the uses of the reference constant `ref` (the private name of `g.ref`) in the
+expression `e`, the value of a declaration. The reference may occur only in these three forms:
 
-/-- The faults of the uses of the reference constant `ref` (user name `refName`) in the
-expression `e` of the value of `user`: the reference may only be the reference argument of
-`ST.Ref.get` (a read), `ST.Ref.modify` and `ST.Ref.modifyGet` (writes, `writeFaults`). Any other
-use (`set`, `swap`, `take`, the reference passed to a function or bound to a name) is a
-fault. -/
-partial def useFaults (g : Guarded) (ops : NameSet) (user ref refName : Name) (e : Expr) :
-    MetaM (Array String) := do
-  let go := useFaults g ops user ref refName
+* `ST.Ref.modify ref (run op)`, `run` being `g.run` applied to one argument;
+* `ST.Ref.modifyGet ref (runGet op)`, `runGet` being `g.runGet` applied to a type and one
+  argument;
+* `bind (ST.Ref.get ref) (fun s => b)`, the bound variable `s` occurring in `b` only as the
+  argument of a projection of `g.readers` (`onlyUnder`), so a read gives only what they project.
+
+Each form is matched on the elaborated value exactly (all arguments present, nothing between),
+and its other arguments (`op`, the instances, `b`) are walked for further uses. Any other
+occurrence (`set`, `swap`, `take`, a `get` that is not bound so, a write with any other function,
+the reference passed to a function, bound to a name or put in a value) is a fault. -/
+partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
+  let go := useFaults g ref
+  let isRef (a : Expr) : Bool := a.consumeMData.isConstOf ref
+  let others (args : Array Expr) (skip : List Nat) : Array String :=
+    (List.range args.size).foldl (init := #[]) fun acc i =>
+      if skip.contains i then acc else acc ++ go args[i]!
   match e with
   | .const c _ =>
-    return if c == ref then #[s!"{user}: uses {refName} other than as the reference of \
-      ST.Ref.get, modify or modifyGet (bound or passed on), which the check does not follow"]
+    if c == ref then #[s!"uses {g.ref} other than in `ST.Ref.get` bound to a read of its \
+      projections, `ST.Ref.modify` with `run op` or `ST.Ref.modifyGet` with `runGet op`"]
     else #[]
   | .mdata _ b | .proj _ _ b => go b
-  | .lam n t b bi | .forallE n t b bi =>
-    let ft ← go t
-    withLocalDecl n bi t fun x => return ft ++ (← go (b.instantiate1 x))
-  | .letE n t v b _ =>
-    let fv := (← go t) ++ (← go v)
-    withLetDecl n t v fun x => return fv ++ (← go (b.instantiate1 x))
+  | .lam _ t b _ | .forallE _ t b _ => go t ++ go b
+  | .letE _ t v b _ => go t ++ go v ++ go b
   | .app .. =>
-    let fn := e.getAppFn
+    let fn := e.getAppFn.consumeMData
     let args := e.getAppArgs
-    let some i := args.findIdx? (·.consumeMData.isConstOf ref)
-      | return (← go fn) ++ (← args.foldlM (fun acc a => return acc ++ (← go a)) #[])
-    let mut out := #[]
     match fn with
-    | .const ``ST.Ref.get _ => pure ()
-    | .const ``ST.Ref.modify _ | .const ``ST.Ref.modifyGet _ =>
-      match args[i + 1]? with
-      | some f => out := out ++ (← writeFaults g ops user refName f
-          (fn.isConstOf ``ST.Ref.modifyGet))
-      | none => out := out.push s!"{user}: passes {refName}'s write on unapplied"
-    | _ =>
-      let what ← match fn with
-        | .const c _ => pure (toString c)
-        | _ => do pure (toString (← ppExpr fn))
-      out := out.push s!"{user}: writes or passes {refName} with {what} (only ST.Ref.get, \
-        modify and modifyGet with an operation are allowed)"
-    for j in [0:args.size] do
-      unless j == i do out := out ++ (← go args[j]!)
-    return out
-  | _ => return #[]
+    | .const ``ST.Ref.modify _ =>
+      if args.size == 6 && isRef args[4]! then
+        let f := args[5]!.consumeMData
+        if f.isAppOfArity g.run 1 then others args [4, 5] ++ go f.appArg!
+        else #[s!"writes {g.ref} with `ST.Ref.modify` and a function that is not `{g.run} op`"] ++
+          others args [4, 5] ++ go f
+      else others args [] ++ go fn
+    | .const ``ST.Ref.modifyGet _ =>
+      if args.size == 7 && isRef args[5]! then
+        let f := args[6]!.consumeMData
+        if f.isAppOfArity g.runGet 2 then others args [5, 6] ++ go f.appArg!
+        else #[s!"writes {g.ref} with `ST.Ref.modifyGet` and a function that is not \
+          `{g.runGet} op`"] ++ others args [5, 6] ++ go f
+      else others args [] ++ go fn
+    | .const ``Bind.bind _ =>
+      let x := (args[4]?.map (·.consumeMData)).getD e
+      if args.size == 6 && x.isAppOfArity ``ST.Ref.get 5 && isRef x.appArg! then
+        match args[5]!.consumeMData with
+        | .lam _ t b _ =>
+          let bad := if onlyUnder g.readers b 0 then #[] else
+            #[s!"reads {g.ref} into a state that is used other than as the argument of \
+              {g.readers.toList}"]
+          bad ++ others args [4, 5] ++ others x.getAppArgs [4] ++ go t ++ go b
+        | k => #[s!"reads {g.ref} with a continuation that is not a function of the state"] ++
+          others args [4, 5] ++ others x.getAppArgs [4] ++ go k
+      else others args [] ++ go fn
+    | _ => others args [] ++ go fn
+  | _ => #[]
 
-/-- The faults of the references `g.refs` in `env` (declarations of the roots `own`), with `ops`
-the operations of `g.type`:
+/-! ### Which declarations can give a state -/
 
-* every declaration whose value names a reference (other than the reference and its
-  initializer, the action of its `init` attribute) is listed in `g.users` with its reason;
-* each of them uses the reference only as `useFaults` allows: reads, and writes with
-  `ST.Ref.modify` or `modifyGet` of a function whose result is made from its argument by the
-  operations (`notMadeFrom?`);
-* none of them that is public takes an argument whose type can hold a value of `g.type`
-  (`argHolds`: by reduction, and an argument of a type variable can);
-* the starting values `g.starts` appear in the value of no definition but the initializer of a
-  reference and the starting values themselves.
+/-- Whether `n` is a declaration Lean generates for an inductive type, or a constructor, a
+recursor or a type: not a function written in the source. -/
+def isTypeMachinery (env : Environment) (n : Name) : Bool :=
+  isAuxRecursor env n || isNoConfusion env n || (privateToUserName n).isInternalDetail ||
+    match env.find? n with
+    | some (.inductInfo _) | some (.ctorInfo _) | some (.recInfo _) | some (.quotInfo _)
+    | some (.thmInfo _) => true
+    | _ => false
 
-With `required`, a listed user that names nothing is a fault (stale). -/
-def refFaults (env : Environment) (own : Array Name) (g : Guarded) (ops : NameSet)
-    (required : Bool) : HoldM (Array String) := do
+/-- The constants of module `m` (by its index). -/
+def moduleConsts (env : Environment) (m : Name) : Array Name :=
+  match env.getModuleIdx? m with
+  | some i => env.header.moduleData[i.toNat]!.constNames
+  | none => #[]
+
+/-- The declarations of the module of `g.type`, other than theorems, what Lean generates for a type
+(`isTypeMachinery`) and the reference `g.ref` (checked by its own rules), whose type mentions
+`g.type` after its leading binders (`conclusion`, read syntactically), sorted: the functions that
+return a state there. -/
+def returnersOf (env : Environment) (g : Guarded) (home : Name) : Array Name :=
+  ((moduleConsts env home).filter fun n =>
+    !isTypeMachinery env n && privateToUserName n != g.ref &&
+      ((env.find? n).map fun ci => (conclusion ci.type).getUsedConstants.contains g.type).getD
+        false).qsort Name.lt
+
+/-- The declarations of the module `home` of `g.type` that mention it, directly or through
+another such declaration, in their type or value (theorems left out), with `g.type` itself: the
+least set closed under that, read syntactically. An alias, a family, an instance or a structure
+value that names the state, and every function that makes, takes or holds one, is in it. -/
+def taintOf (env : Environment) (g : Guarded) (home : Name) : NameSet := Id.run do
+  let consts := (moduleConsts env home).filterMap fun n => match env.find? n with
+    | some (.thmInfo _) | none => none
+    | some ci =>
+      let used := ci.type.getUsedConstants ++
+        ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
+      some (n, used)
+  let mut taint : NameSet := ({} : NameSet).insert g.type
+  let mut grew := true
+  while grew do
+    grew := false
+    for (n, used) in consts do
+      if !taint.contains n && used.any taint.contains then
+        taint := taint.insert n
+        grew := true
+  return taint
+
+/-! ### The check -/
+
+/-- The faults of the guarded state `g` in `env`, whose own code is the modules under the roots
+`own` (and whose plain data types are those of the modules under `data`, `dataFault?`). The
+rules, each decided exactly on the elaborated declarations:
+
+1. The constructor of `g.type` is private, and so is the reference `g.ref`, whose type is exactly
+   `IO.Ref g.type`.
+2. The initializer of the reference is exactly `IO.mkRef` of the starting value (`initValue`):
+   no `do` block, no hook, no call that could hand the fresh reference out.
+3. Every declaration of the own code whose value or type names the reference is in its module,
+   and uses it only in the three forms of `useFaults`. Every declaration counts: unsafe,
+   partial and private ones, a target of `implemented_by`, a declaration that a macro, a
+   metaprogram or `open private` made.
+4. No declaration of the own code outside the module of `g.type` names a declaration of that
+   module that mentions the state (`taintOf`: the constructor, the operations of the state,
+   aliases, instances), except `g.type`, `g.run`, `g.runGet` and `g.readers`; the starting value
+   `g.start` only in the reference's initializer. The declarations of that module that return a
+   state (`returnersOf`) are exactly `g.returners`.
+5. The operations are plain data (`opFaults`), and `g.run` and `g.runGet` have exactly the types
+   `runType` and `runGetType`.
+6. `g.runThm` and `g.runGetThm` are theorems whose statements are exactly `runStatement` and
+   `runGetStatement`.
+7. Compiled code replaces neither interpreter, nor `ST.Ref.get`, `modify` or `modifyGet`
+   (`replacedBy?`).
+
+With `required`, a guarded type missing from `env` is a fault; otherwise it is skipped. -/
+def guardFaults (env : Environment) (own data : Array Name) (g : Guarded) (required : Bool) :
+    Array String := Id.run do
+  let some (.inductInfo ti) := env.find? g.type
+    | return if required then #[s!"{g.type}: not found, so its writes are not checked"] else #[]
+  let some home := (env.getModuleIdxFor? g.type).map (env.header.moduleNames[·.toNat]!)
+    | return #[s!"{g.type}: no module"]
+  let mut out := #[]
+  for c in ti.ctors do
+    unless isPrivateName c do
+      out := out.push s!"{g.type}: its constructor {c} is public, so code outside its module can \
+        make a state that no operation made"
+  -- the reference and its initializer
   let refs := env.constants.fold (init := #[]) fun acc n _ =>
-    if g.refs.contains (privateToUserName n) then acc.push n else acc
-  let inits := refs.filterMap (getInitFnNameFor? env ·)
-  let isOwn (n : Name) : Bool := match env.getModuleIdxFor? n with
-    | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
-    | none => false
-  let mut out := #[]
-  let mut seen : Array Name := #[]
+    if privateToUserName n == g.ref then acc.push n else acc
+  let some ref := refs[0]? | return out.push s!"{g.ref}: not found, so its uses are not checked"
+  let refMod := (env.getModuleIdxFor? ref).map (env.header.moduleNames[·.toNat]!)
+  unless isPrivateName ref do
+    out := out.push s!"{g.ref}: the reference is not private"
+  if let some ci := env.find? ref then
+    unless ci.type == mkApp (mkConst ``IO.Ref) (mkConst g.type) do
+      out := out.push s!"{g.ref}: its type `{ci.type}` is not exactly IO.Ref {g.type}"
+  let init? := getInitFnNameFor? env ref
+  match init? >>= env.find? with
+  | some ci =>
+    unless ci.value? == some (initValue g) do
+      out := out.push s!"{g.ref}: its initializer is not exactly `IO.mkRef` of the starting \
+        value {g.start} (a `do` block, a hook or a call could hand the fresh reference out)"
+  | none => out := out.push s!"{g.ref}: no initializer found"
+  -- every declaration of the own code: its uses of the reference, and what it names of the
+  -- module of the state
+  let taint := taintOf env g home
+  let allowed : Array Name := #[g.type, g.run, g.runGet] ++ g.readers
   for (n, ci) in env.constants.toList do
-    if refs.contains n || inits.contains n then continue
-    let some v := ci.value? (allowOpaque := true) | continue
-    let used := v.getUsedConstants
+    if n == ref || !isOwnConst env own n then continue
     let user := privateToUserName n
-    if isOwn n && !g.starts.contains user && !(ci matches .thmInfo _) then
-      for c in g.starts do
-        if used.any (privateToUserName · == c) then
-          out := out.push s!"{user}: names the starting value {c}, which only the initializer \
-            of a reference may name"
-    for r in refs do
-      unless used.contains r do continue
-      let refName := privateToUserName r
-      if g.users.any (·.1 == user) then seen := seen.push user
-      else out := out.push s!"{user}: names the reference {refName} and is not listed with its \
-        reason (ProofsCheck.guarded, users)"
-      if !isPrivateName n && (← argHolds g ci.type) then
-        out := out.push s!"{user}: is public, takes a value that can hold a {g.type} and names \
-          the reference {refName}, so any state can reach it"
-      out := out ++ (← useFaults g ops user r refName v)
-  if required then
-    for (u, _) in g.users do
-      unless seen.contains u do
-        out := out.push s!"{u}: listed as a user of a reference of {g.type}, but no declaration \
-          of that name names one (stale)"
+    let some m := (env.getModuleIdxFor? n).map (env.header.moduleNames[·.toNat]!) | continue
+    let value? := ci.value? (allowOpaque := true)
+    let used := ci.type.getUsedConstants ++ (value?.map (·.getUsedConstants)).getD #[]
+    if used.contains ref then
+      if some m != refMod then
+        out := out.push s!"{user}: names {g.ref} outside its module ({m})"
+      if ci.type.getUsedConstants.contains ref then
+        out := out.push s!"{user}: names {g.ref} in its type"
+      if let some v := value? then
+        out := out ++ (useFaults g ref v).map (s!"{user}: " ++ ·)
+    if m == home || (ci matches .thmInfo _) then continue
+    let mut named : Array Name := #[]
+    for u in used do
+      if taint.contains u && !allowed.contains u && !named.contains u then
+        named := named.push u
+        if u == g.start then
+          unless init? == some n do
+            out := out.push s!"{user}: names the starting value {g.start}, which only the \
+              initializer of {g.ref} may name"
+        else
+          out := out.push s!"{user}: names {privateToUserName u}, which can make or hold a \
+            {g.type}, outside {home} (only {allowed.toList} may be named there)"
+  -- the declarations of the module of the state that return a state
+  let found := returnersOf env g home
+  for n in found do
+    unless g.returners.contains (privateToUserName n) do
+      out := out.push s!"{privateToUserName n}: returns a {g.type} and is not listed \
+        (ProofsCheck.guarded, returners)"
+  for n in g.returners do
+    unless found.any (privateToUserName · == n) do
+      out := out.push s!"{n}: listed as returning a {g.type}, but no such declaration of \
+        {home} does (stale)"
+  -- the operations and the interpreters
+  out := out ++ opFaults env data g
+  for (n, want) in [(g.run, runType g), (g.runGet, runGetType g)] do
+    match env.find? n with
+    | some (.defnInfo d) =>
+      unless d.type == want do
+        out := out.push s!"{n}: its type is not exactly `{want}`"
+    | _ => out := out.push s!"{n}: not a definition"
+  for c in [g.run, g.runGet, ``ST.Ref.get, ``ST.Ref.modify, ``ST.Ref.modifyGet] do
+    if let some how := replacedBy? env c then
+      out := out.push s!"{c}: compiled code replaces it ({how})"
+  -- the theorems
+  let v? := (env.find? g.view).bind fun ci => match ci.type with
+    | .forallE _ _ b _ => if b.hasLooseBVars then none else some b
+    | _ => none
+  match v? with
+  | none => out := out.push s!"{g.view}: not a function of one {g.type}"
+  | some v =>
+    for (n, want) in [(g.runThm, runStatement g v), (g.runGetThm, runGetStatement g v)] do
+      match env.find? n with
+      | some (.thmInfo t) =>
+        unless t.type == want do
+          out := out.push s!"{n}: its statement is not exactly `{want}`"
+      | _ => out := out.push s!"{n}: no such theorem"
   return out
 
-/-- The faults of the guarded type `g` in `env` (declarations of the roots `own`), for
-`coverFaults`: a reference that is not private; a reference (`ST.Ref`) whose result can hold a
-value of `g.type` and is not one of `g.refs`; a declaration whose result can hold one
-(`makersOf`) and is neither a reference, nor exempt, nor the subject of its theorem (named by
-`Guarded.suffix`, its statement mentioning both the declaration and `Guarded.about`, in one of
-the two forms, `templateFault?`); the faults of the references (`refFaults`). With `required`, a
-reference or an exemption that names nothing is a fault (stale). -/
-def typeFaults (env : Environment) (own : Array Name) (g : Guarded) (required : Bool) :
-    HoldM (Array String) := do
+/-- The faults of the guarded states `gs` in `env` (`guardFaults`, own code under the roots
+`own`, plain data types under `data`). With `required`, a guarded type missing from `env` is a
+fault. -/
+def coverFaults (env : Environment) (own data : Array Name) (gs : Array Guarded)
+    (required : Bool) : Array String :=
+  gs.flatMap (guardFaults env own data · required)
+
+/-- The reference of one of the guarded states `gs` that the C source `src` names by its compiled
+symbol (its name mangled as the compiler names its global, `Name.mangle`), or `none`. C code that
+names it could write the reference past the rules, which read only Lean declarations. -/
+def cNamesRef (src : String) (gs : Array Guarded) : Option Name :=
+  gs.findSome? fun g => if (src.splitOn (g.ref.mangle "")).length > 1 then some g.ref else none
+
+/-- The C sources under `dir` (`.c`, `.m`, `.h`) that name the compiled symbol of the reference of
+one of the guarded states `gs` (`cNamesRef`). -/
+def cFaults (dir : System.FilePath) (gs : Array Guarded) : IO (Array String) := do
+  unless ← dir.isDir do return #[s!"{dir}: not found, so the C sources are not read"]
   let mut out := #[]
-  let mut refsSeen : Array Name := #[]
-  let mut exemptSeen : Array Name := #[]
-  let makers ← makersOf env own g
-  let ops := makers.foldl (init := ({} : NameSet)) fun acc n =>
-    let user := privateToUserName n
-    if g.refs.contains user || g.exempt.any (·.1 == user) then acc else acc.insert n
-  out := out ++ (← refFaults env own g ops required)
-  for n in makers do
-    let user := privateToUserName n
-    if g.refs.contains user then
-      refsSeen := refsSeen.push user
-      unless isPrivateName n do
-        out := out.push s!"{user}: a reference to a {g.type} that is not private, so code \
-          outside its module can write it past the operations"
-      continue
-    if g.exempt.any (·.1 == user) then
-      exemptSeen := exemptSeen.push user
-      continue
-    let thm := g.thms.str ((user.componentsRev.headD .anonymous).toString ++ g.suffix)
-    match env.find? thm with
-    | some (.thmInfo t) =>
-      let used := t.type.getUsedConstants
-      if !(used.contains n && used.contains g.about) then
-        out := out.push s!"{thm}: its statement does not mention both {user} and {g.about}"
-      else if let some why ← templateFault? g n t.type then
-        out := out.push s!"{thm}: its statement is not of the form of the theorems of \
-          {g.type}: {why}"
-    | _ =>
-      let ty := (env.find? n).map (·.type) |>.getD (.sort .zero)
-      if ← (try isRefType ty catch _ => pure false) then
-        out := out.push s!"{user}: a reference that can hold a {g.type} and is not one of its \
-          guarded references (ProofsCheck.guarded, refs)"
-      else
-        out := out.push s!"{user}: its result can hold a {g.type}, and it has no theorem \
-          {thm} (nor a reason in ProofsCheck.guarded)"
-  if required then
-    for r in g.refs do
-      unless refsSeen.contains r do
-        out := out.push s!"{r}: listed as a reference to a {g.type}, but no declaration of \
-          that name holds one (stale)"
-    for (e, _) in g.exempt do
-      unless exemptSeen.contains e do
-        out := out.push s!"{e}: exempt from a theorem, but no declaration of that name can \
-          give a {g.type} (stale)"
-  return out
-
-/-- The faults of the types `gs` in `env` (declarations of the roots `own`): an exemption without a
-reason (`blankReasons`); a public constructor; and the faults of each type's declarations and
-references (`typeFaults`). With `required`, a type missing from `env` is a fault, and so is a
-reference or an exemption that names nothing (stale). -/
-def coverFaults (env : Environment) (own : Array Name) (gs : Array Guarded) (required : Bool) :
-    IO (Array String) := do
-  let ctx : Core.Context := { fileName := "<proofs>", fileMap := default, maxHeartbeats := 0 }
-  let mut out := blankReasons gs
-  for g in gs do
-    let some (.inductInfo ti) := env.find? g.type
-      | if required then out := out.push s!"{g.type}: not found, so its operations are not checked"
-        continue
-    for c in ti.ctors do
-      unless isPrivateName c do
-        out := out.push s!"{g.type}: its constructor {c} is public, so code outside its module \
-          can make a value that no operation made"
-    let (fs, _) ← (((typeFaults env own g required).run' {}).run' {} {}).toIO ctx { env }
-    out := out ++ fs
+  for e in ← dir.readDir do
+    unless [".c", ".m", ".h"].any (e.fileName.endsWith ·) do continue
+    if let some r := cNamesRef (← IO.FS.readFile e.path) gs then
+      out := out.push s!"{e.path}: names the compiled symbol of the reference {r}"
   return out
 
 /-! ## Writing the chapter and the index -/
@@ -1287,29 +986,20 @@ each run:
 * The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,
   `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add
   declarations. It also fails on a theorem without a docstring.
-* Some types change only through their operations. The stage fails when an operation of the state
-  of the texture caches of the GUI (`IdeilGui.CacheState.State`) has no theorem. The theorem of an
-  operation `op` is `IdeilProofs.Gui.Caches.op_view`. Its statement must be about each state `s`
-  and each value of the other arguments. It must say that the view after `op` is the view of `s`,
-  or that it is the view of `s` or has a larger generation. The stage also fails when the
-  constructor of the state is not private, or the reference that holds the caches
-  (`IdeilGui.Caches.state`) is not private.
-* The stage also examines each use of that reference. Each definition that uses it must be on a
-  list, with its reason. A definition can read the reference. It can write the reference only
-  with a function that makes the new state from the state that it gets, with the operations. The
-  stage fails on a write of a constant state, of the starting state or of an older state, and on
-  a reference that is given to a different function. It also fails when a public definition that
-  uses the reference takes a state, and when a definition other than the initializer of the
-  reference uses the starting state.
-* A value of a different type can hold a state, for example in a field of a wrapper type. The
-  stage reduces each type as the kernel does. Thus it also finds a state behind a definition or
-  an instance. When it cannot reduce a type, it counts the type as one that can hold a state. It
-  fails when a definition makes such a value without a theorem. It also fails when a public
-  definition that uses the reference takes such a value. In a `match`, each variable of the type
-  of the state must come from the given state or from the result of an operation. The stage does
-  not find a state in some values of types from modules that cannot name the state, for example
-  a `Dynamic` value. But a write cannot take the state out of such a value, because the stage
-  refuses the function that does it.
+* The texture caches of the GUI change only through operations. Each change is a value of a
+  closed type of operations (`IdeilGui.CacheState.Op` and `IdeilGui.CacheState.OpGet`). The
+  function `run` or `runGet` carries out the operation. The stage fails when the theorem of `run`
+  or of `runGet` does not have exactly this statement: for each operation and each state, the
+  view after the operation is the view before it, or it has a larger generation.
+* The stage reads each declaration of the shipped GUI. It fails when a declaration breaks a rule
+  of the caches. The constructor of the state and the reference that holds the caches
+  (`IdeilGui.Caches.state`) must be private. The reference must start as `IO.mkRef \{}` exactly.
+  Each use of the reference must be in its module, and in one of three forms. A read gives the
+  state to a function that only applies the listed projections to it. A write is `modify` with
+  `run op`, or `modifyGet` with `runGet op`. The fields of an operation must be plain data, so an
+  operation cannot hold a state or a function. Outside the module of the state, a declaration can
+  use only the type, `run`, `runGet` and the projections. Only the initializer of the reference
+  can use the starting state. The stage also scans the C files for the name of the reference.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
@@ -1409,26 +1099,24 @@ def ownRoots : Array Name := #[`Ideil, `IdeilGui]
 
 /-- Imports `mods` and checks them against `allowed`, their sources read from below `root`, with
 `own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test),
-and the operations of the types `cover` that the imports hold (`coverFaults`, a missing type
-skipped). -/
+and the guarded states `cover` that the imports hold (`coverFaults`, a missing type skipped). -/
 def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
     (own : Array Name := ownRoots) (cover : Array Guarded := #[]) : IO Report := do
   enableInits  -- each import switches initializers off again when it ends
   let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := true)
   let r ← check env allowed mods root own
-  return { r with faults := r.faults ++ (← coverFaults env own cover false) }
+  return { r with faults := r.faults ++ coverFaults env own own cover false }
 
-/-- The faults of the types `guarded` in the environment of the shipped GUI's root
-(`productGuiRoot`) with the modules `mods` of theorems: every declaration a shipped GUI can run
-whose result can hold a value of such a type has its theorem (`coverFaults`, each type
-required). Every module the root imports is walked, whatever its root (`Ideil`, `IdeilGui` or
-another library of the build), except the theorems' own (`IdeilProofs`), as far as it can name
-the type (`makersOf`). The import runs no initializer. -/
+/-- The faults of the states `guarded` in the environment of the shipped GUI's root
+(`productGuiRoot`) with the modules `mods` of theorems (`coverFaults`, each state required).
+Every declaration of every module the root imports is walked, whatever its root (`Ideil`,
+`IdeilGui` or another library of the build), except the theorems' own (`IdeilProofs`); the plain
+data types of the operations are those of `ownRoots`. The import runs no initializer. -/
 def coverProduct (mods : Array Name) : IO (Array String) := do
   let env ← importModules ((#[productGuiRoot] ++ mods).map fun m => { module := m }) {}
   let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>
     if m.getRoot == `IdeilProofs || acc.contains m.getRoot then acc else acc.push m.getRoot
-  coverFaults env roots guarded true
+  return coverFaults env roots ownRoots guarded true
 
 /-- Where the planted faults' sources are, from `proofs/` (the library `ProofsPlanted`'s
 `srcDir`). -/
@@ -1452,143 +1140,90 @@ def planted : List (Name × List String) :=
    (`ProofsPlanted.PropInstance, []),
    (`ProofsPlanted.Replaced, ["ProofsPlanted.Replaced.nice, which compiled code replaces"]),
    (`ProofsPlanted.CtorIdx, []),
-   (`ProofsPlanted.OpWithoutTheorem,
-     ["IdeilGui.CacheState.State.forget: its result can hold a IdeilGui.CacheState.State, and \
-       it has no theorem"]),
-   (`ProofsPlanted.OpThroughAlias,
-     ["IdeilGui.CacheState.State.forgetAll: its result can hold a IdeilGui.CacheState.State"]),
-   (`ProofsPlanted.TheoremOffTopic, ["its statement does not mention both"]),
-   (`ProofsPlanted.TheoremTautology,
-     ["forgetT_view: its statement is not of the form", "the right side of its `=` is the view \
-       of `s.forgetT`"]),
-   (`ProofsPlanted.TheoremAboutConstant,
-     ["forgetK_view: its statement is not of the form", "the right side of its `=` is the view \
-       of `∅`"]),
-   (`ProofsPlanted.TheoremNarrowed,
-     ["forgetF_view: its statement is not of the form", "is applied to `true`, which is not a \
-       binder", "forgetH_view: its statement is not of the form", "is not an argument of"]),
-   (`ProofsPlanted.TheoremShapes,
-     ["forgetP_view: its statement is not of the form", "holds 2 values of",
-      "forgetD_view: its statement is not of the form", "is applied to one binder twice"]),
-   (`ProofsPlanted.PublicCtor, ["its constructor ProofsPlanted.PublicCtor.Box.mk is public"]),
    (`ProofsPlanted.Cell, []),
-   (`ProofsPlanted.RefSet,
-     ["RefSet.reset: writes or passes ProofsPlanted.RefSet.cell with ST.Ref.set",
-      "RefSet.swapIn: writes or passes ProofsPlanted.RefSet.cell with ST.Ref.swap",
-      "RefSet.reset: names the starting value ProofsPlanted.Cell.instEmptyCollectionCell"]),
-   (`ProofsPlanted.RefRollback,
-     ["RefRollback.rollback: writes ProofsPlanted.RefRollback.cell with `fun x => old`",
-      "RefRollback.rollbackBumped: writes ProofsPlanted.RefRollback.cell with"]),
-   (`ProofsPlanted.RefDefault,
-     ["RefDefault.resetDefault: writes ProofsPlanted.RefDefault.cell with",
-      "RefDefault.resetEmpty: writes ProofsPlanted.RefDefault.cell with",
-      "RefDefault.resetDefault: names the starting value ProofsPlanted.Cell.instInhabitedCell"]),
-   (`ProofsPlanted.RefSetRaw,
-     ["RefSetRaw.setRaw: is public, takes a value that can hold a ProofsPlanted.Cell.Cell",
-      "RefSetRaw.sendFrame: names the starting value"]),
-   (`ProofsPlanted.RefUnlisted,
-     ["RefUnlisted.bumpTwice: names the reference ProofsPlanted.RefUnlisted.cell and is not \
-       listed"]),
-   (`ProofsPlanted.RefPassed,
-     ["RefPassed.leak: writes or passes ProofsPlanted.RefPassed.cell with \
-       ProofsPlanted.RefPassed.put"]),
-   (`ProofsPlanted.RefBranches,
-     ["RefBranches.foldOld: writes ProofsPlanted.RefBranches.cell with",
-      "RefBranches.elseOld: writes ProofsPlanted.RefBranches.cell with",
-      "RefBranches.matchOld: writes ProofsPlanted.RefBranches.cell with"]),
-   (`ProofsPlanted.RefStartValue,
-     ["RefStartValue.hitFresh: names the starting value \
-       ProofsPlanted.Cell.instEmptyCollectionCell"]),
-   (`ProofsPlanted.RefWrapped,
-     ["RefWrapped.rollbackWrapped: writes ProofsPlanted.RefWrapped.cell with",
-      "RefWrapped.restore: writes ProofsPlanted.RefWrapped.cell with",
-      "RefWrapped.restore: is public, takes a value that can hold a \
-        ProofsPlanted.Cell.Cell"]),
-   (`ProofsPlanted.RefWrappedNested,
-     ["RefWrappedNested.rollbackShelved: writes ProofsPlanted.RefWrappedNested.cell with",
-      "RefWrappedNested.rollbackFolded: writes ProofsPlanted.RefWrappedNested.cell with",
-      "RefWrappedNested.restoreShelf: writes ProofsPlanted.RefWrappedNested.cell with",
-      "RefWrappedNested.restoreShelf: is public, takes a value that can hold a \
-        ProofsPlanted.Cell.Cell",
-      "RefWrappedNested.shelve: its result can hold a ProofsPlanted.Cell.Cell, and it has no \
-        theorem"]),
-   (`ProofsPlanted.WrapperMaker,
-     ["WrapperMaker.capture: its result can hold a ProofsPlanted.Cell.Cell, and it has no theorem",
-      "WrapperMaker.keep: its result can hold a ProofsPlanted.Cell.Cell, and it has no theorem"]),
-   (`ProofsPlanted.RefHiddenField,
-     ["has no theorem ProofsPlanted.Cell.keepH_cell",
-      "RefHiddenField.restoreH: writes ProofsPlanted.RefHiddenField.cell with",
-      "RefHiddenField.restoreH: is public, takes a value that can hold a \
-        ProofsPlanted.Cell.Cell"]),
-   (`ProofsPlanted.RefHiddenClass,
-     ["has no theorem ProofsPlanted.Cell.keepS_cell",
-      "RefHiddenClass.restoreS: writes ProofsPlanted.RefHiddenClass.cell with"]),
-   (`ProofsPlanted.RefHiddenSecondRef,
-     ["RefHiddenSecondRef.backup: a reference that can hold a ProofsPlanted.Cell.Cell",
-      "RefHiddenSecondRef.undo: writes ProofsPlanted.RefHiddenSecondRef.cell with"]),
-   (`ProofsPlanted.RefHiddenFold,
-     ["RefHiddenFold.restoreFold: writes ProofsPlanted.RefHiddenFold.cell with"]),
-   (`ProofsPlanted.RefHiddenOnly,
-     ["RefHiddenOnly.restoreOnly: writes ProofsPlanted.RefHiddenOnly.cell with"]),
-   (`ProofsPlanted.MatchEquation, []),
-   (`ProofsPlanted.MakerDependent,
-     ["has no theorem ProofsPlanted.Cell.pickIf_cell",
-      "has no theorem ProofsPlanted.Cell.keepSigma_cell",
-      "has no theorem ProofsPlanted.Cell.keepSome_cell"])]
+   (`ProofsPlanted.CellRef, []),
+   (`ProofsPlanted.RefForms,
+     ["RefForms.reset: uses ProofsPlanted.RefForms.cell other than",
+      "RefForms.reset: names the starting value",
+      "RefForms.swapIn: uses ProofsPlanted.RefForms.cell other than",
+      "RefForms.rollback: reads ProofsPlanted.RefForms.cell into a state that is used other than",
+      "RefForms.rollback: writes ProofsPlanted.RefForms.cell with `ST.Ref.modify` and a function \
+        that is not",
+      "RefForms.bumpDirect: writes ProofsPlanted.RefForms.cell with `ST.Ref.modify`",
+      "RefForms.bumpDirect: names ProofsPlanted.Cell.Cell.bump, which can make or hold",
+      "RefForms.bumpExpanded: writes ProofsPlanted.RefForms.cell with `ST.Ref.modify`",
+      "RefForms.takeExpanded: writes ProofsPlanted.RefForms.cell with `ST.Ref.modifyGet`",
+      "RefForms.bumpShadowed: writes ProofsPlanted.RefForms.cell with `ST.Ref.modify`",
+      "RefForms.leak: uses ProofsPlanted.RefForms.cell other than",
+      "RefForms.leakBound: uses ProofsPlanted.RefForms.cell other than",
+      "RefForms.passOn: uses ProofsPlanted.RefForms.cell other than"]),
+   (`ProofsPlanted.RefInit,
+     ["ProofsPlanted.RefInit.cell: its initializer is not exactly `IO.mkRef`"]),
+   (`ProofsPlanted.RefInitStart,
+     ["ProofsPlanted.RefInitStart.cell: its initializer is not exactly `IO.mkRef`"]),
+   (`ProofsPlanted.RefElsewhere,
+     ["RefElsewhere.bumpThere: names ProofsPlanted.CellRef.cell outside its module",
+      "RefElsewhere.bumped: names ProofsPlanted.Cell.Cell.bump, which can make or hold",
+      "RefElsewhere.made: names ProofsPlanted.Cell.Cell.mk, which can make or hold",
+      "names the starting value ProofsPlanted.Cell.instEmptyCollectionCell, which only"]),
+   (`ProofsPlanted.RefMeta,
+     ["RefMeta.viaMacro: uses ProofsPlanted.RefMeta.cell other than",
+      "RefMeta.evil: uses ProofsPlanted.RefMeta.cell other than",
+      "RefMeta.initFn", "uses ProofsPlanted.RefMeta.cell other than"]),
+   (`ProofsPlanted.RecState,
+     ["RecState.undo: writes ProofsPlanted.RecState.hist with `ST.Ref.modify` and a function \
+       that is not"]),
+   (`ProofsPlanted.OpFields,
+     ["OpFields.Op.restore: a field of type `ProofsPlanted.OpFields.Cell` holds a",
+      "OpFields.Op.compute: a field of type",
+      "OpFields.Op.alias: a field of type `ProofsPlanted.OpFields.Same` is \
+        ProofsPlanted.OpFields.Same, which is not an inductive type",
+      "OpFields.Op.wrapped: a field of type `ProofsPlanted.OpFields.Kept` holds a",
+      "OpFields.OpGet.peek: it gives a value of type `ProofsPlanted.OpFields.Cell`"]),
+   (`ProofsPlanted.OwnerForms,
+     ["OwnerForms.Cell: its constructor ProofsPlanted.OwnerForms.Cell.mk is public",
+      "OwnerForms.Cell.seven: returns a ProofsPlanted.OwnerForms.Cell and is not listed",
+      "OwnerForms.Cell.zero: listed as returning a ProofsPlanted.OwnerForms.Cell, but no such",
+      "ProofsPlanted.OwnerForms.run: compiled code replaces it (implemented_by",
+      "ProofsPlanted.OwnerForms.run_view: its statement is not exactly",
+      "ProofsPlanted.OwnerForms.runGet_view: no such theorem"])]
 
-/-- The planted modules of the reference check (`ProofsPlanted.Cell` and those importing it),
-each holding a reference `cell` of its own. -/
-def plantedCellMods : Array Name :=
-  #[`Cell, `RefSet, `RefRollback, `RefDefault, `RefSetRaw, `RefUnlisted, `RefPassed,
-    `RefStartValue, `RefBranches, `RefWrapped, `RefWrappedNested, `WrapperMaker, `RefHiddenField,
-    `RefHiddenClass, `RefHiddenSecondRef, `RefHiddenFold, `RefHiddenOnly, `MatchEquation]
+/-- The guarded state of a planted module `home` (its type `home.ty`, the operations `Op`,
+`OpGet`, the interpreters `run`, `runGet` and their theorems `run_view`, `runGet_view`, the view
+`ty.view` of generation `Tick.gen`, the starting value `instEmptyCollection<ty>`), held by the
+reference `ref`, with the declarations that return a state `returners` (each under `home`). -/
+def plantGuard (home ty ref : Name) (readers returners : Array Name) : Guarded :=
+  let o (n : Name) : Name := home ++ n
+  { type := o ty, op := o `Op, opGet := o `OpGet, run := o `run, runGet := o `runGet,
+    view := o (ty ++ `view), gen := o `Tick.gen, runThm := o `run_view,
+    runGetThm := o `runGet_view, ref,
+    start := o (Name.mkSimple s!"instEmptyCollection{ty}"), readers := readers.map o,
+    returners := returners.map o }
 
-/-- The planted types the self-test adds to `guarded`: one whose constructor is public, and
-`ProofsPlanted.Cell.Cell`, whose references the planted modules write. Every planted user of a
-reference is listed, but for the one that `RefUnlisted` plants: the other plants are refused for
-what they do, not for being absent from the list. -/
-def plantedGuarded : Array Guarded :=
-  let cell (n : Name) : Name := `ProofsPlanted.Cell ++ n
-  #[{ type := `ProofsPlanted.PublicCtor.Box, thms := `ProofsPlanted.PublicCtor, suffix := "_box",
-      about := `ProofsPlanted.PublicCtor.Box.n, gen := `ProofsPlanted.PublicCtor.Box.n },
-    { type := cell `Cell, thms := `ProofsPlanted.Cell, suffix := "_cell",
-      about := cell `Cell.view, gen := cell `Tick.gen,
-      refs := plantedCellMods.map fun m => `ProofsPlanted ++ m ++ `cell,
-      users := #[(cell `peek, "reads"), (cell `bumpNow, "bump"), (cell `hitAll, "a fold of hit"),
-        (cell `hitPairs, "a fold of hit through a pattern"), (cell `takeNow, "take"),
-        (cell `takeMatched, "take, matched, then bump"), (cell `bumpIf, "bump or nothing"),
-        (`ProofsPlanted.RefSet.reset, "planted"), (`ProofsPlanted.RefSet.swapIn, "planted"),
-        (`ProofsPlanted.RefRollback.rollback, "planted"),
-        (`ProofsPlanted.RefRollback.rollbackBumped, "planted"),
-        (`ProofsPlanted.RefDefault.resetDefault, "planted"),
-        (`ProofsPlanted.RefDefault.resetEmpty, "planted"),
-        (`ProofsPlanted.RefSetRaw.setRaw, "planted"), (`ProofsPlanted.RefPassed.leak, "planted"),
-        (`ProofsPlanted.RefStartValue.hitFresh, "planted"),
-        (`ProofsPlanted.RefBranches.foldOld, "planted"),
-        (`ProofsPlanted.RefBranches.elseOld, "planted"),
-        (`ProofsPlanted.RefBranches.matchOld, "planted"),
-        (`ProofsPlanted.RefWrapped.rollbackWrapped, "planted"),
-        (`ProofsPlanted.RefWrapped.restore, "planted"),
-        (`ProofsPlanted.RefWrappedNested.rollbackShelved, "planted"),
-        (`ProofsPlanted.RefWrappedNested.rollbackFolded, "planted"),
-        (`ProofsPlanted.RefWrappedNested.restoreShelf, "planted"),
-        (`ProofsPlanted.RefWrappedNested.shelve, "reads, and keeps the cell on a shelf"),
-        (`ProofsPlanted.WrapperMaker.capture, "reads, and keeps the cell aside"),
-        (`ProofsPlanted.RefHiddenField.keepH, "reads, and keeps the cell in a Hidden"),
-        (`ProofsPlanted.RefHiddenField.restoreH, "planted"),
-        (`ProofsPlanted.RefHiddenClass.keepS, "reads, and gives the cell as a snapshot"),
-        (`ProofsPlanted.RefHiddenClass.restoreS, "planted"),
-        (`ProofsPlanted.RefHiddenSecondRef.save, "reads, and keeps the cell in a second reference"),
-        (`ProofsPlanted.RefHiddenSecondRef.undo, "planted"),
-        (`ProofsPlanted.RefHiddenFold.restoreFold, "planted"),
-        (`ProofsPlanted.RefHiddenOnly.restoreOnly, "planted"),
-        (`ProofsPlanted.MatchEquation.takeBumped, "take, matched with an equation, then bump"),
-        (`ProofsPlanted.MatchEquation.bumpTaken, "take, matched with an equation, then bump")],
-      starts := #[cell `instInhabitedCell, cell `instInhabitedCell.default,
-        cell `instEmptyCollectionCell],
-      exempt := #[(cell `instInhabitedCell, "a starting value"),
-        (cell `instInhabitedCell.default, "the value of that instance"),
-        (cell `instEmptyCollectionCell, "the empty cell")] }]
+/-- The guarded state of `ProofsPlanted.Cell` held by the reference `cell` of module `m`. -/
+def cellGuard (m : Name) : Guarded :=
+  plantGuard `ProofsPlanted.Cell `Cell (`ProofsPlanted ++ m ++ `cell) #[`Cell.view, `Cell.hits]
+    #[`Cell.bump, `Cell.hit, `Cell.take, `instEmptyCollectionCell, `instInhabitedCell,
+      `instInhabitedCell.default, `run, `runGet]
+
+/-- The guarded states the self-test checks a planted module `m` with. -/
+def plantedGuarded (m : Name) : Array Guarded :=
+  match m with
+  | `ProofsPlanted.CellRef | `ProofsPlanted.RefForms | `ProofsPlanted.RefInit
+  | `ProofsPlanted.RefInitStart | `ProofsPlanted.RefMeta => #[cellGuard (m.componentsRev.head!)]
+  | `ProofsPlanted.RefElsewhere => #[cellGuard `CellRef]
+  | `ProofsPlanted.RecState =>
+    #[plantGuard m `Hist (m ++ `hist) #[`Hist.view]
+      #[`Hist.bump, `instEmptyCollectionHist, `instInhabitedHist, `run, `runGet]]
+  | `ProofsPlanted.OpFields =>
+    #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]
+      #[`Cell.bump, `instEmptyCollectionCell, `instInhabitedCell, `instInhabitedCell.default,
+        `run, `runGet]]
+  | `ProofsPlanted.OwnerForms =>
+    #[plantGuard m `Cell (m ++ `cell) #[`Cell.view]
+      #[`Cell.bump, `Cell.zero, `instEmptyCollectionCell, `instInhabitedCell,
+        `instInhabitedCell.default, `run, `runGet, `runImpl]]
+  | _ => #[]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
 order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
@@ -1611,14 +1246,19 @@ def scanCases : List (Bool × String × List Nat) :=
    (false, "inductive K where\n  | theorem\n  | other\ndef k := `Lean.Parser.Command.«theorem»\n" ++
      "@[simp] private theorem u : True := trivial", [5])]
 
+/-- C sources and whether `cNamesRef` must find the reference of the caches in them. -/
+def cCases : List (String × Bool) :=
+  [("extern lean_object* l___private_IdeilGui_Caches_0__IdeilGui_Caches_state;", true),
+   ("lean_object* ideil_gui_tex_run(b_lean_obj_arg cmds);", false)]
+
 /-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
-`plantedListed` names, the scan reports the lines `scanCases` gives, an exemption without a reason
-is refused, and `sorryAx` is refused even when it is on the allow-list. -/
+`plantedListed` names, the scan reports the lines `scanCases` gives, the C scan finds the
+reference's symbol as `cCases` says, and `sorryAx` is refused even when it is on the allow-list. -/
 def selftest : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
     let r ← load #[m] allowedAxioms plantedRoot (ownRoots.push `ProofsPlanted)
-      (guarded ++ plantedGuarded)
+      (plantedGuarded m)
     let got := "; ".intercalate r.faults.toList
     let pass := if want.isEmpty then r.faults.isEmpty && r.mods.all (·.thms.size > 0)
       else want.all fun w => r.faults.any fun f => (f.splitOn w).length > 1
@@ -1637,12 +1277,12 @@ def selftest : IO Bool := do
     let pass := got == want
     IO.println s!"{if pass then "ok  " else "FAIL"} scan reports lines {got} of {repr src}"
     ok := ok && pass
-  let blank := blankReasons #[{ plantedGuarded[0]! with
-    exempt := #[(`ProofsPlanted.x, " ")], users := #[(`ProofsPlanted.y, "")] }]
-  let pass := blank.size == 2 && (blankReasons (guarded ++ plantedGuarded)).isEmpty
-  IO.println s!"{if pass then "ok  " else "FAIL"} an exemption or a listed user without a \
-    reason is refused"
-  ok := ok && pass
+  for (src, want) in cCases do
+    let got := (cNamesRef src guarded).isSome
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} C source naming the reference: {got} for \
+      {repr src}"
+    ok := ok && pass
   let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
@@ -1693,7 +1333,7 @@ def main (args : List String) : IO UInt32 := do
         let file := sourceFile ".." m
         for hit in scanSource productRefusal? (← IO.FS.readFile file) do
           faults := faults.push s!"{file}: {hit}"
-    let r := { r with faults := faults ++ (← coverProduct mods) }
+    let r := { r with faults := faults ++ (← coverProduct mods) ++ (← cFaults "../c" guarded) }
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)
