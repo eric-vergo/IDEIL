@@ -328,8 +328,8 @@ def pty_rows_bound(rows):
 def selftest_pty(d, lst):
     """The pty runner (tests/pty/run_par.py) on a planted suite: tests that fail once then pass: unmarked
     (FLAKY); marked, failed by a time bound (RETRIED); marked, failed by a state check, by a bound and a state
-    check in two subtests, or by an exception that names a bound (each FLAKY); one that always fails (FAIL);
-    returns the faults found."""
+    check in two subtests, by a state check in a subtest and then a bound of the test, or by an exception that
+    names a bound (each FLAKY); one that always fails (FAIL); returns the faults found."""
     bad = []
     suite = os.path.join(d, "pty")
     os.makedirs(suite)
@@ -356,6 +356,11 @@ def selftest_pty(d, lst):
                 "            for k in (1, 2):\n"
                 "                with self.subTest(k=k):\n"
                 "                    self.fail(BOUND + 'bound' if k == 1 else 'a state check')\n"
+                "    def test_marked_state_then_bound(self):\n"
+                "        if not once('marked_state_then_bound'):\n"
+                "            with self.subTest(case='state'):\n"
+                "                self.fail('a state check in a subtest')\n"
+                "            self.fail(BOUND + 'then the bound of the test')\n"
                 "    def test_marked_error(self):\n"
                 "        if not once('marked_error'):\n"
                 "            raise RuntimeError(BOUND + 'an exception is never a time bound')\n"
@@ -373,7 +378,9 @@ def selftest_pty(d, lst):
     for want in ("test_unmarked (test_plant.Plant.test_unmarked) ... FLAKY", "pty: FLAKY: test_plant.Plant.test_unmarked",
                  "pty: RETRIED: test_plant.Plant.test_marked ", "test_always (test_plant.Plant.test_always) ... FAIL",
                  "pty: FLAKY: test_plant.Plant.test_marked_state ", "pty: FLAKY: test_plant.Plant.test_marked_both ",
-                 "pty: FLAKY: test_plant.Plant.test_marked_error ", "FAILED (failures=1, flaky=4, retried=1)"):
+                 "pty: FLAKY: test_plant.Plant.test_marked_error ",
+                 "pty: FLAKY: test_plant.Plant.test_marked_state_then_bound ",
+                 "FAILED (failures=1, flaky=5, retried=1)"):
         if want not in out:
             bad.append("pty runner: no %r in its output:\n%s" % (want, out[-1500:]))
     if p.returncode != 1:

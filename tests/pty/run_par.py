@@ -183,15 +183,25 @@ class Recorder(unittest.TextTestResult):
         r = self.records.setdefault(test.id(), {"desc": self.getDescription(test), "secs": 0.0, "notes": ""})
         r["word"], r["detail"] = word, detail
 
+    def _bad(self, test, word, text):
+        """Add a failure (`word` FAIL) or an error (ERROR) with its text to a test's record. The record
+        keeps the worst word (ERROR over FAIL) and every text, in order: a failed subtest that a later
+        failure of the test follows still shows, so the retry rule (`only_time_bounds`) sees both."""
+        r = self.records.setdefault(test.id(), {"desc": self.getDescription(test), "secs": 0.0, "notes": ""})
+        prev = r.get("word") if r.get("word") in ("FAIL", "ERROR") else None
+        r["word"] = "ERROR" if "ERROR" in (word, prev) else "FAIL"
+        r["detail"] = (r.get("detail", "") + "\n" if prev else "") + text
+
     def addFailure(self, test, err):
-        """Record FAIL with its traceback."""
+        """Record FAIL with its traceback, after any failed subtest of the same test."""
         super().addFailure(test, err)
-        self._rec(test, "FAIL", self.failures[-1][1])
+        self._bad(test, "FAIL", self.failures[-1][1])
 
     def addError(self, test, err):
-        """Record ERROR with its traceback (also class-fixture errors, under their own id)."""
+        """Record ERROR with its traceback (also class-fixture errors, under their own id), after any
+        failed subtest of the same test."""
         super().addError(test, err)
-        self._rec(test, "ERROR", self.errors[-1][1])
+        self._bad(test, "ERROR", self.errors[-1][1])
 
     def addSubTest(self, test, subtest, err):
         """Record a failed or erring subtest on its test (FAIL, or ERROR when any subtest erred),
@@ -201,10 +211,7 @@ class Recorder(unittest.TextTestResult):
             return
         word = "FAIL" if issubclass(err[0], test.failureException) else "ERROR"
         text = (self.failures if word == "FAIL" else self.errors)[-1][1]
-        r = self.records.setdefault(test.id(), {"desc": self.getDescription(test), "secs": 0.0, "notes": ""})
-        prev = r.get("word") if r.get("word") in ("FAIL", "ERROR") else None
-        r["word"] = "ERROR" if "ERROR" in (word, prev) else "FAIL"
-        r["detail"] = (r.get("detail", "") if prev else "") + "%s\n%s" % (subtest, text)
+        self._bad(test, word, "%s\n%s" % (subtest, text))
 
     def addSkip(self, test, reason):
         """Record a skip with its reason, as unittest words it."""

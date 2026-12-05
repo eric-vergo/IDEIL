@@ -228,7 +228,9 @@ prints nothing.
   RETRIED, whatever `FAIL` lines it printed: the job itself is then among its failed checks. In the pty
   runner a listed test is RETRIED only when its first run's word is FAIL and each failure in it starts
   with `load_bound`'s words (`time bound exceeded: `): an error, a dead shard or another assertion is
-  FLAKY. A failed subtest makes its test FAIL (or ERROR) in the pty runner, as in the serial run. A retry that fails again fails. Only the
+  FLAKY. A failed subtest makes its test FAIL (or ERROR) in the pty runner, as in the serial run, and a
+  later failure of the same test is added to its record, never put in its place, so a state check that
+  failed in a subtest still counts when a bound fails after it. A retry that fails again fails. Only the
   checks that were retried before are retried; the retry is kept for the others because it tells a
   flaky check (an intermittent defect, to be found) from a broken one. A per-runner allow-list of
   retried checks was rejected for one list with a reason per row, read by every runner.
@@ -430,7 +432,8 @@ engine output line) failed that suite after its retry, with every other check pa
   script's folder), `scripts/retry_rule.py selftest` (a planted check that fails once then passes:
   FLAKY unmarked, RETRIED marked; marked, but its first run killed by a signal, timed out or ended with
   status 2: FLAKY; one that always fails: FAIL; through par.py; and through the pty runner a marked test
-  failed by a state check, by a bound and a state check in two subtests, or by an exception: FLAKY; and
+  failed by a state check, by a bound and a state check in two subtests, by a state check in a subtest
+  and then a bound of the test, or by an exception: FLAKY; and
   the list's pty rows each one test that asserts only through `load_bound`),
   `scripts/crashdump-check.sh selftest`, `tests/build/par_groups.sh` (`par-selftest`),
   `scripts/toolchain-suites-check.py` and `scripts/trust-suites-check.py` with planted cases.
