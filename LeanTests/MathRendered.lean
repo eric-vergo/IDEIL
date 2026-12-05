@@ -271,8 +271,8 @@ def timing (check : Check) : IO Unit := do
   IO.println
       s!"keystroke frame (update + prepareFrame + render + composition, 1200×800 \
             pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
-  check "timing: a keystroke frame with the formulas drawn stays under 9 ms"
-      (times.getD 1 0 < 9000) s!"{res}"
+  LeanTests.Support.boundCheck check "timing: a keystroke frame with the formulas drawn stays under 9 ms" (times.getD 1 0)
+    9000 s!"µs; {res}" (strict := true)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

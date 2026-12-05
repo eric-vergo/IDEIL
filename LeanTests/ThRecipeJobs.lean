@@ -538,7 +538,8 @@ def runTiming (ck : Check) : IO Unit := do
       (extra.zip extra').map fun (a, b) => if b.2 < a.2 then b else a)
   try Ideil.Rt.IO.removeAll dir catch _ => pure ()
   let worst := rows.foldl (fun a (_, _, p) => max a p) (0 : Float)
-  let over := rows.filter fun (_, _, p) => p > 10
+  let worstFirst := rows.foldl (init := (0 : Float)) fun a (n, _, p) =>
+    if n.startsWith "first edit" then max a p else a
   let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
   let ex := s!"recipe arrival with a kept edit {extra[0]!.1}/{extra[0]!.2} ms; start-up read \
     {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a \
@@ -549,9 +550,8 @@ def runTiming (ck : Check) : IO Unit := do
     IO.println s!"timing: not comparable (load {load})"
     ck "designer key and click timing (not comparable above load 33)" true ""
   else
-    let firstOk := rows.all fun (n, _, p) => !n.startsWith "first edit" || p ≤ 4
-    ck "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not; \
-      no designer key or click more than 10 ms" (over.isEmpty && firstOk)
-      s!"worst {worst}: {over.map (·.1)}; {line}"
+    LeanTests.Support.boundCheck ck "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not"
+      worstFirst 4 line
+    LeanTests.Support.boundCheck ck "no designer key or click costs the main thread more than 10 ms (p95)" worst 10 line
 
 end ThRecipeJobs

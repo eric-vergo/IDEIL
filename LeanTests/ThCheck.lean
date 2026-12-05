@@ -471,12 +471,14 @@ def runTiming (ck : Check) : IO Unit := do
   -- `a` on the Check page fixes every failure of the theme as one edit: 50 ms
   -- (the budget holds in the GUI drawn in cells, as above; the pixel GUI's figures are printed:
   -- there a move to another scene composes it in points, the compositor's cost)
-  let keysOver (rows : Array (String × Float × Float)) : Bool :=
-    rows.any fun (n, _, p) =>
-      if n.startsWith "report" || (n.splitOn "(px)").length > 1 then false
-      else if n.startsWith "a " then p > 50 else p > 10
+  -- the largest share of its budget a key's p95 takes (the report and the pixel GUI's rows have
+  -- none)
+  let share (rows : Array (String × Float × Float)) : Float :=
+    rows.foldl (init := 0) fun a (n, _, p) =>
+      if n.startsWith "report" || (n.splitOn "(px)").length > 1 then a
+      else max a (p / (if n.startsWith "a " then 50 else 10))
   let first ← measure
-  let (load, rows) ← if !keysOver first.2 then pure first else do
+  let (load, rows) ← if share first.2 ≤ 1 then pure first else do
     let (l', r') ← measure
     pure (max first.1 l', (first.2.zip r').map fun (a, b) => if b.2.2 < a.2.2 then b else a)
   let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
@@ -484,7 +486,7 @@ def runTiming (ck : Check) : IO Unit := do
   if load > 33 then
     ck "Check page key timing (not comparable above load 33)" true ""
   else
-    ck "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
-      failure fixed as one edit, 50 ms)" (!keysOver rows) line
+    LeanTests.Support.boundCheck ck "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
+      failure fixed as one edit, 50 ms)" (share rows) 1 s!"the largest share of a budget; {line}"
 
 end ThCheck

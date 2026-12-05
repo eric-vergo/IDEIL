@@ -11,10 +11,12 @@
 # Each row's reason says the quantity it bounds.
 # Row: <runner> <check glob> <reason>. The check is the job (a qa stage, an accept row, a GUI flow, an engine
 # lane, a pty test id) or `<job>:<check>` for a named failed check inside a job (a test binary's `FAIL: <name>`
-# line, an engine lane's `FAIL <name>` line). The Lean suites' timing units also run once more inside their own
-# stage, above the load limit or without the timing lock (LeanTests/Support/Units.lean); that is the same rule.
-qa unit-timing:* the unit suite's timing stage (IDEIL_TEST_SHARD=timing: only the units whose name contains `timing`, LeanTests/Support/Units.lean): CPU times and wall times of a step, a lookup or a frame against a fixed budget or a reference measured in the same run (LeanTests/Support/Timing.lean)
-qa gui-timing:* the stub suite's timing stage (IDEIL_TEST_SHARD=timing, as above): CPU times and wall times of frames, keys and jobs on large inputs against a fixed budget or a reference measured in the same run
+# line, an engine lane's `FAIL <name>` line). The Lean suites' timing stages are retried only when every failed check
+# of the stage is a bound (`FAIL: time bound exceeded: <name>`, LeanTests/Support/Check.lean `boundCheck`), never by
+# the stage's name. Their timing units also run once more inside their own stage, above the load limit or without
+# the timing lock (LeanTests/Support/Units.lean); that is the same rule.
+qa unit-timing:time?bound?exceeded:?* (a glob: `?` stands for each space) a failed bound of the unit suite's timing stage (IDEIL_TEST_SHARD=timing: the units whose name contains `timing`, LeanTests/Support/Units.lean): each bound goes through LeanTests/Support/Check.lean `boundCheck`, whose failed check is named `time bound exceeded: <name>`, a CPU or wall time of a step, a lookup or a frame against a fixed budget or a reference measured in the same run; a state check of the same unit is an ordinary check without that prefix, so a stage whose failed checks are not all bounds is FLAKY (scripts/retry_rule.py selftest holds the timing units to this)
+qa gui-timing:time?bound?exceeded:?* (a glob, as above) a failed bound of the stub suite's timing stage (IDEIL_TEST_SHARD=timing, as above): CPU and wall times of frames, keys and jobs on large inputs against a fixed budget or a reference measured in the same run, each through `boundCheck`
 pty test_colour_query.TermColorsTest.test_startup_not_delayed the wall time to the first screen with a silent terminal, as the median of three launches, minus the same median with the colour query off (load_bound)
 pty test_settings_files.RefusedThemeFilesTest.test_first_screen_time the wall time to the first screen with each refused theme file, against the launch without a theme file plus a fixed margin (load_bound; the messages and the memory are checks of their own)
 pty test_stress.Big50kTest.test_open_time the wall time from the start to the first screen of a 50,000-line file (load_bound; the moves in it are a check of its own)

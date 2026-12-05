@@ -98,8 +98,10 @@ def lineLinear (check : Check) : IO Unit := do
   let ok := match ls with
     | some ls => ls.size == 2 && (ls[0]?.map (·.utf8ByteSize)) == some 15728640
     | none => false
-  check "child line: a 15 MiB line is split in linear time (under 1.5 s)" (ok && dt < 1500)
-    s!"{dt} ms, {ls.map (·.size)} lines"
+  LeanTests.Support.boundCheck check "child line: a 15 MiB line is split in linear time (under 1.5 s)" dt 1500 "ms"
+    (strict := true)
+  check "child line: a 15 MiB line is read whole, then the next line" ok
+    s!"{ls.map (·.size)} lines"
 
 /-- `lineLinear` as a timing unit (the timing stage of `scripts/qa.sh` runs it). -/
 def lineTiming (check : Check) : IO Unit := lineLinear check

@@ -244,7 +244,9 @@ def timing (check : Check) : IO Unit := do
       s!"GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} \
             ops), keystroke frame {kms} ms CPU ({kwall} ms wall; {n2} ops, chrome \
             {scr1.chrome.size})"
-  check "timing: 50k keystroke frame with the pixel status bar < 100 ms"
-      (kms < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{kms} ms CPU"
+  LeanTests.Support.boundCheck check "timing: 50k keystroke frame with the pixel status bar < 100 ms" kms 100
+    s!"CPU time in ms; {kwall} ms wall" (strict := true)
+  check "timing: the 50k keystroke frame draws its ops and the pixel chrome"
+    (n2 > 0 && scr1.chrome.size > 5) s!"{n2} ops, chrome {scr1.chrome.size}"
 
 end PixelChromeBase

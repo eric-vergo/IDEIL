@@ -206,12 +206,15 @@ def globTiming (check : Check) : IO Unit := do
   let as (n : Nat) := String.ofList (List.replicate n 'a')
   for (name, want) in [(as 40, false), (as 19 ++ "b", false), (as 40 ++ "b", true)] do
     let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
+    LeanTests.Support.boundCheck check s!"glob: `*a` × 20 + `*b` against {name.length} letters ending \
+      `{name.takeEnd 1}` is decided in under 1 ms" ns 1000000 "ns" (strict := true)
     check s!"glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
-      is decided ({want}) in under 1 ms" (r == want && ns < 1000000) s!"{ns} ns, matched {r}"
+      is decided {want}" (r == want) s!"matched {r}"
   let rules := Ignore.parse (pat ++ "\n")
   let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ as 19 ++ "b") false
-  check "glob: the same pattern in a `.gitignore`, one path, under 1 ms"
-    (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
+  LeanTests.Support.boundCheck check "glob: the same pattern in a `.gitignore`, one path, under 1 ms" ns 1000000 "ns"
+    (strict := true)
+  check "glob: the same pattern in a `.gitignore` does not ignore the path" (!r) s!"ignored {r}"
 
 /-- The behaviour checks (parts 1 to 3; the glob's time, `globTiming`, is a unit of its own):
 they need only the long-standing entry points. -/

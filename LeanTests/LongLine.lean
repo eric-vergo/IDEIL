@@ -543,8 +543,8 @@ def timing (check : Check) : IO Unit := do
     IO.println s!"long line timing, {name}: {small} / {mid} / {big} µs at 2,000 / 200,000 / \
       2,000,000 characters"
     let detail := s!"{small} / {mid} / {big} µs"
-    check s!"long line: {name} with 2,000,000 characters on screen within the keystroke budget"
-      (big ≤ budgetUs) detail
+    LeanTests.Support.boundCheck check s!"long line: {name} with 2,000,000 characters on screen within the keystroke \
+      budget" big budgetUs detail
     -- the infoview's layout of a message finds its line breaks by a byte scan of the whole
     -- message (a few ms at 2 MB), so that one may cost more against a short message
     -- an edit inside a non-ASCII line builds the new line from the two parts around the caret
@@ -557,8 +557,10 @@ def timing (check : Check) : IO Unit := do
     let edit := (name.splitOn "non-ASCII").length > 1
     let k := if name == "the infoview and Problems quoting it" then 8 else if edit then 2 else 4
     let slack := if edit then 1500 else 1000
-    check s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character frame"
-      (big ≤ k * small + slack && mid ≤ k * small + slack) detail
+    LeanTests.Support.boundCheck check s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character \
+      frame" big (k * small + slack) detail
+    LeanTests.Support.boundCheck check s!"long line: {name} with 200,000 characters at most {k} × the 2,000-character \
+      frame" mid (k * small + slack) detail
 
 /-- The median frame of 10 characters typed on the long line of `n` characters (not ASCII with
 `utf8`) from column `col` on, in µs. -/

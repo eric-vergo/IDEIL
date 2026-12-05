@@ -744,9 +744,10 @@ failure above the core-count load is reported not comparable): git and its runni
 within a second of the cancel. -/
 def cancelTiming (check : Check) : IO Unit := withTempDir fun tmp => do
   let (r, dt, left) ← cancelRun tmp "timed" true
-  check "shell runGit: Cancel ends git and its child within a second"
-    ((match r with | .ok .cancelled => true | _ => false) && dt < 1000 && left.isEmpty)
-    s!"{dt} ms; left {left}"
+  LeanTests.Support.boundCheck check "shell runGit: Cancel ends git and its child within a second" dt 1000 "ms"
+    (strict := true)
+  check "shell runGit: Cancel ends the run as cancelled, with no process of it left"
+    ((match r with | .ok .cancelled => true | _ => false) && left.isEmpty) s!"left {left}"
 
 /-- Run `act` with the test hook `.libraryCatalogue` reading `f` (the other hooks as before). -/
 def withCatalogue {α : Type} (f : System.FilePath) (act : IO α) : IO α := do

@@ -409,14 +409,18 @@ def timing (ck : Check) : IO Unit := do
       return (← ThProv.loadAvg, out)
     load := max load load'
     rows := rows ++ r.map fun x => (w, h, x)
+  -- the largest share of its budget a row's p95 takes, and the rows over theirs
+  let mut share : Float := 0
   let mut over : Array String := #[]
   for (w, h, x) in rows do
     let (m, p) := ThProv.stats x.samples
     IO.println s!"timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
-    if p > x.budget then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
+    let r := p / x.budget
+    share := max share r
+    if r > 1 then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
   IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \
     on a quiet machine)" else ""}"
-  ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
-    s!"load {load}: {over}"
+  LeanTests.Support.boundCheck ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" share 1
+    s!"the largest share of a budget; load {load}: {over}"
 
 end ThBudget

@@ -451,6 +451,7 @@ def runTiming (ck : Check) : IO Unit := do
     ck "designer timing (not comparable above load 33)" true ""
   else
     IO.println s!"timing: {line}"
-    ck "seed nudge p95 ≤ 4 ms; reach p95 ≤ 4 ms" (a.2 ≤ 4 && b.2 ≤ 4) line
+    LeanTests.Support.boundCheck ck "seed nudge p95 ≤ 4 ms" a.2 4 line
+    LeanTests.Support.boundCheck ck "reach p95 ≤ 4 ms" b.2 4 line
 
 end ThDesigner

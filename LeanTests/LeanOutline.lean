@@ -394,7 +394,9 @@ def timing (check : Check) : IO Unit := do
   IO.println s!"syntactic Lean outline: 50k lines, {bs.size} symbols in {ms} ms CPU ({wall} ms \
     wall)"
   -- 150 ms: the bound for a full pass over 50k lines, measured on an Apple M2 Ultra
-  check "scanner: 50k lines < 150 ms" (ms < 150 && bs.size == (big.size + 1) / 2)
-      s!"{ms} ms CPU, {bs.size} symbols"
+  LeanTests.Support.boundCheck check "scanner: 50k lines < 150 ms" ms 150 s!"CPU time in ms; {wall} ms wall"
+    (strict := true)
+  check "scanner: 50k lines give one symbol for every two lines" (bs.size == (big.size + 1) / 2)
+    s!"{bs.size} symbols"
 
 end LeanOutline

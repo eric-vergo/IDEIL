@@ -455,22 +455,24 @@ def timing (ck : Check) : IO Unit := do
     { label := s!"Complex.weierstrassFactor_lemma_{i}_of_zeta_bound",
       detail := s!"PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/File{i % 37}.lean" }
   let owner := "WorkspaceSymbols.timing"
-  let (worst, load) ← LeanTests.Support.withTimingLock (owner := owner) do
+  let (worst, load, rows) ← LeanTests.Support.withTimingLock (owner := owner) do
     let load ← LeanTests.Support.loadAvg
     let mut worst := 0
+    let mut rows := 0
     for q in ["w", "weier", "wfz", "zeta bound", "Complex.weierstrassFactor_lemma_999"] do
       let mut best := 1000000
       for _ in [0:3] do
         -- ten rankings in one reading (the query passed in each time, so none is shared)
         let (n, ms, _) ← LeanTests.Support.timedPure fun _ =>
           (List.replicate 10 q).foldl (fun acc q => acc + (QuickPick.wsRank q items).size) 0
-        if n > 10 * 1000 then worst := worst + 1000
+        rows := max rows n
         best := min best ((ms + 9) / 10)
       worst := max worst best
-    return (worst, load)
-  ck s!"workspace symbols timing: 1,000 rows ranked in at most 16 ms \
-    (slowest query's best of 3: {worst} ms, load {load})"
-    (worst ≤ 16) ""
+    return (worst, load, rows)
+  LeanTests.Support.boundCheck ck "workspace symbols timing: 1,000 rows ranked in at most 16 ms" worst 16
+    s!"slowest query's best of 3, ms; load {load}"
+  ck "workspace symbols timing: a ranking of the 1,000 rows gives at most 1,000"
+    (rows ≤ 10 * 1000) s!"{rows} in ten rankings"
 
 /-- Every check of this module. -/
 def run (ck : Check) : IO Unit := do

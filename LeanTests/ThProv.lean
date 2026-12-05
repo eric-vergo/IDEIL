@@ -920,9 +920,8 @@ def runTiming (ck : Check) : IO Unit := do
     ck "probe timing (not comparable above load 33)" true ""
   else
     IO.println s!"provenance timing: {line}"
-    ck "real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
-      (a.2 ≤ 10 && b.2 ≤ 10)
-      line
+    LeanTests.Support.boundCheck ck "real + value probe + decode p95 ≤ 10 ms" a.2 10 line
+    LeanTests.Support.boundCheck ck "owner job p95 ≤ 10 ms" b.2 10 line
 
 /-! ## Running -/
 

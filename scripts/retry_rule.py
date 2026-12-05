@@ -34,7 +34,8 @@ prints one line per job (`<runner>: RETRIED: <name> (…)`, `<runner>: FLAKY: <n
 `--checks` (group 1), prefixed `<job>:`; none matched: the job's name. Exit status 0 when no job ended FLAKY or FAIL, 1 otherwise, 2 on a bad
 argument. `verdict` prints the word and exits 0 for RETRIED, 1 otherwise. `selftest` runs planted jobs
 through par.py and `rerun` (a check that fails once then passes, unmarked and marked; one that always
-fails) and checks that every runner above goes through this file.
+fails) and checks that every runner above goes through this file; the Lean suites' timing stages under the list, and the
+timing units of LeanTests with each bound through `boundCheck` (`lean_bounds_outside_helper`, with planted units).
 
 Python, not Lean: it runs around scripts/par.py and the shell runners before anything is built.
 """
@@ -272,6 +273,7 @@ def selftest():
         if "never a time bound" not in p.stdout:
             bad.append("a crashed first run's FLAKY line does not say why: %r" % p.stdout)
         bad += selftest_pty(d, lst)
+        bad += selftest_timing_stages(d)
         bad += pty_rows_bound(read_list(LIST))
         # planted rows: a glob over a class, a test with no bound, a test with a bound and a state check
         for row in ("test_stress.StressTest.*", "test_stress.StressTest.test_paste_10k_chars",
@@ -339,7 +341,8 @@ DECL = re.compile(r"^(?:@\[|theorem |lemma |def |private |protected |partial |no
 
 
 def lean_strip(text):
-    """Lean source with its comments and string literals blanked (a string is `""`), line breaks kept."""
+    """Lean source with its comments and string literals blanked (a string is `""` and blanks), so that line
+    breaks and columns are kept."""
     out, i, n = [], 0, len(text)
     while i < n:
         if text.startswith("/-", i):
@@ -360,7 +363,7 @@ def lean_strip(text):
             j = i + 1
             while j < n and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
-            out.append('""' + "\n" * text[i:j].count("\n"))
+            out.append('""' + "".join(c if c == "\n" else " " for c in text[i + 1:j]))
             i = j + 1
         else:
             out.append(text[i])
@@ -368,10 +371,12 @@ def lean_strip(text):
     return "".join(out)
 
 
-def lean_defs():
-    """Every top-level `def` of LeanTests as [file, namespace, name, first line, body lines (`lean_strip`ped)]."""
+def lean_defs(top=None):
+    """Every top-level `def` of LeanTests (or the folder `top`) as [file, namespace, name, first line, body lines
+    (`lean_strip`ped)]."""
+    top = top or LEAN
     defs = []
-    for root, _, files in os.walk(LEAN):
+    for root, _, files in os.walk(top):
         for fn in sorted(files):
             if not fn.endswith(".lean"):
                 continue
@@ -387,7 +392,7 @@ def lean_defs():
                     ns.pop()
                 d = re.match(r"^(?:(?:private|protected|partial|noncomputable) )*def ([\w.'!?]+)", line)
                 if d:
-                    cur = [os.path.relpath(path, os.path.dirname(LEAN)), ".".join(ns), d.group(1), i + 1, []]
+                    cur = [os.path.relpath(path, os.path.dirname(top)), ".".join(ns), d.group(1), i + 1, []]
                     defs.append(cur)
                 elif cur is not None and DECL.match(line):
                     cur = None
@@ -396,31 +401,44 @@ def lean_defs():
     return defs
 
 
-def lean_timing_units():
+def lean_timing_units(top=None):
     """The timing units of the two `units% do` mains (LeanTests/StubUnits.lean with `ck`, LeanTests/Unit.lean with
     `r`): (the main's file, the unit's name as written), each unit whose last name component contains `timing`
     (LeanTests/Support/Units.lean `isTimingUnit`)."""
     units = []
     for main, arg in (("StubUnits.lean", "ck"), ("Unit.lean", "r")):
-        with open(os.path.join(LEAN, main), encoding="utf-8") as f:
+        path = os.path.join(top or LEAN, main)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
             body = lean_strip(f.read()).split("units% do", 1)[1]
         for line in body.split("\n"):
             m = re.match(r"^\s+([A-Za-z][\w.']*)\s(.*)$", line)
             if m and re.search(r"\b%s\b" % arg, m.group(2)) and "timing" in m.group(1).split(".")[-1].lower():
-                units.append(("LeanTests/" + main, m.group(1)))
+                units.append((os.path.basename(top or LEAN) + "/" + main, m.group(1)))
     return units
+
+
+# the defs by their last name component, for `lean_resolve` (one index for the list it was made from)
+RESOLVE = {}
 
 
 def lean_resolve(defs, file, ns, name):
     """The defs a name used in `file` under the namespace `ns` can mean: a qualified name by its last components,
     a bare one in the same file (the same namespace first)."""
+    if id(defs) not in RESOLVE:
+        index = {}
+        for d in defs:
+            index.setdefault(d[2].split(".")[-1], []).append(d)
+        RESOLVE[id(defs)] = index
     parts = [p for p in name.split(".") if p != "LeanTests"]
     short, qual = parts[-1], parts[:-1]
+    cands = RESOLVE[id(defs)].get(short, [])
     if qual:
         q = ".".join(qual)
-        return [d for d in defs if d[2] == short and (d[1] == q or d[1].endswith("." + q))] or \
-            [d for d in defs if d[2] == ".".join(parts) or d[2].endswith("." + ".".join(parts))]
-    same = [d for d in defs if d[0] == file and d[2] == short]
+        return [d for d in cands if d[2] == short and (d[1] == q or d[1].endswith("." + q))] or \
+            [d for d in cands if d[2] == ".".join(parts) or d[2].endswith("." + ".".join(parts))]
+    same = [d for d in cands if d[0] == file and d[2] == short]
     return [d for d in same if d[1] == ns] or same
 
 
@@ -441,8 +459,13 @@ def lean_split(text, sep):
 def lean_outer(text):
     """`text` without its outer parentheses, when one pair encloses all of it."""
     t = text.strip()
-    while t.startswith("(") and t.endswith(")") and len(lean_split(t[1:-1], ")")) == 1 and \
-            t[1:-1].count("(") == t[1:-1].count(")"):
+    while t.startswith("(") and t.endswith(")"):
+        depth = 0
+        for k, ch in enumerate(t):
+            depth += ch in "([{⟨"
+            depth -= ch in ")]}⟩"
+            if depth == 0 and k < len(t) - 1:
+                return t
         t = t[1:-1].strip()
     return t
 
@@ -450,10 +473,14 @@ def lean_outer(text):
 NUMBER = re.compile(r"^(?:Nat|Int|Float|UInt\d+|(?:Array|List) (?:Nat|Float|UInt\d+)|\(?Float × Float\)?)$")
 
 
-def lean_number_structures():
-    """The structures of LeanTests whose fields are all numbers (`NUMBER`), such as a record of phase times."""
+def lean_number_structures(top=None):
+    """The structures of LeanTests whose fields are all numbers (`NUMBER`), such as a record of phase times (read
+    once per process)."""
+    top = top or LEAN
+    if ("records", top) in RESOLVE:
+        return RESOLVE[("records", top)]
     out = set()
-    for root, _, files in os.walk(LEAN):
+    for root, _, files in os.walk(top):
         for fn in files:
             if not fn.endswith(".lean"):
                 continue
@@ -463,6 +490,7 @@ def lean_number_structures():
                 fields = re.findall(r"^[ \t]+\w+ : ([^:=\n]+?)(?: :=.*)?$", m.group(2), re.M)
                 if fields and all(NUMBER.match(t.strip()) for t in fields):
                     out.add(m.group(1))
+    RESOLVE[("records", top)] = out
     return out
 
 
@@ -478,11 +506,11 @@ def lean_returns(d, records=frozenset()):
             for c in lean_split(lean_outer(ty), "×")]
 
 
-def lean_clock_defs(defs):
+def lean_clock_defs(defs, top=None):
     """The LeanTests defs that read a clock (`CLOCKS`), directly or through another such def, and return a number
     (`lean_returns`): `(file, namespace, name)` to the number flags of their components."""
     names = set(CLOCKS)
-    records = lean_number_structures()
+    records = lean_number_structures(top)
     out = {}
     while True:
         more = {}
@@ -495,9 +523,20 @@ def lean_clock_defs(defs):
                 if any(flags):
                     more[key] = flags
         if not more:
-            return out
+            break
         out.update(more)
         names |= {k[2].split(".")[-1] for k in more}
+    # a component is a time only when the def's own returns build it from a measured value
+    for _ in range(2):
+        for d in defs:
+            key = (d[0], d[1], d[2])
+            if key not in out or len(out[key]) < 2:
+                continue
+            _, rets = lean_scan(d, defs, out, with_returns=True, top=top)
+            rets = [r for r in rets if len(r) == len(out[key])]
+            if rets:
+                out[key] = [f and any(r[i] for r in rets) for i, f in enumerate(out[key])]
+    return out
 
 
 def names_of_clocks(clocks):
@@ -515,13 +554,14 @@ def lean_unless_conditions(text):
     return re.sub(r"\b(?:if|while)\b.*?\b(?:then|do)\b", " ", text)
 
 
-def lean_scan(d, defs, clocks):
+def lean_scan(d, defs, clocks, with_returns=False, top=None):
     """The asserted conditions of the def `d` that hold a bound: an order comparison on a measured value, or a
     verdict computed from one (`lean_assertions`). A measured value is a name bound from a clock (`CLOCKS`, the
     time components of `timed`), from a component of a clock def's result that is a number (`lean_clock_defs`), or
     from an expression with a measured name; a verdict is a name bound from a comparison on a measured value
     (outside a branch's condition) or from another verdict. The body is read in order, so a name bound again from
-    something else is no longer measured. Returns (line index, condition) pairs."""
+    something else is no longer measured. Returns (line index, condition) pairs; with `with_returns`, also which
+    components of each `return (…)` or `pure (…)` are measured."""
     body = d[4]
     text = "\n".join(body)
     starts = [0]
@@ -530,11 +570,21 @@ def lean_scan(d, defs, clocks):
     events = []
     for m in re.finditer(r"(?:\blet(?:\s+mut)?\s+|^[ \t]*(?=\S)(?!let\b|for\b)|\bfor\s+)([\w\s,_'()]+?)\s*(←|:=|\bin\b)\s*([^\n;]*)",
                          text, re.M):
-        events.append((m.start(), "bind", m.group(1), m.group(3)))
+        rhs = m.group(3)
+        if rhs.rstrip().endswith(" do") or rhs.rstrip() == "do":
+            # the block of a `do` on the right: its deeper-indented lines are part of the value
+            k = text.count("\n", 0, m.start())
+            ind = len(body[k]) - len(body[k].lstrip())
+            j = k + 1
+            while j < len(body) and (not body[j].strip() or len(body[j]) - len(body[j].lstrip()) > ind):
+                j += 1
+            rhs = rhs + " " + " ".join(body[k + 1:j])
+        events.append((m.start(), "bind", m.group(1), rhs))
     for m in re.finditer(r"([\w'.]+)\.\w+[?!]?\s+fun\s+([\w\s,_'()]+?)\s*=>", text):
         events.append((m.start(), "fun", m.group(2), m.group(1)))
     # a local function (`let f args : T := …` with its indented block) that reads a clock is a clock too
     local = set(names_of_clocks(clocks))
+    records = lean_number_structures(top)
     for k, line in enumerate(body):
         m = re.match(r"^([ \t]*)let\s+([\w']+)\s+(?:[^=←]*?):=", line) or \
             re.match(r"^([ \t]*)let\s+([\w']+)\s*:\s*[^=←]*?:=", line)
@@ -544,12 +594,19 @@ def lean_scan(d, defs, clocks):
         while j < len(body) and (not body[j].strip() or len(body[j]) - len(body[j].lstrip()) > len(m.group(1))):
             j += 1
         if set(re.findall(r"[\w']+", "\n".join(body[k:j])[m.end() - len(m.group(1)):])) & (local | CLOCKS):
-            events.append((starts[k], "clock", m.group(2), ""))
+            flags = lean_returns([d[0], d[1], m.group(2), 0, [line.strip()]], records)
+            events.append((starts[k], "clock", m.group(2), flags if any(flags) else [True]))
+    # a statement `if C then x := …` (on one line or with the assignment on the next) makes `x` a verdict when
+    # C compares a measured value
+    for m in re.finditer(r"\bif\b([^\n]*?)\bthen\b\s*(?:\n\s*)?([\w']+)\s*:=([^\n]*)", text):
+        events.append((m.start(), "cond", m.group(2), (m.group(1), m.group(3))))
+    for m in re.finditer(r"\b(?:return|pure)\s+(\([^\n]*)", text):
+        events.append((m.start(), "ret", m.group(1), ""))
     asserts = lean_assertions(body)
     for k, cond in asserts:
         events.append((starts[k] + len(body[k]) - 1, "assert", k, cond))
     events.sort(key=lambda e: (e[0], e[1] != "bind"))
-    measured, verdict, bad, local_clocks = set(), set(), [], set()
+    measured, verdict, bad, local_clocks, returns = set(), set(), [], {}, []
 
     def names(pat):
         return [v for v in re.findall(r"[\w']+", pat) if v not in ("let", "mut", "_", "for") and not v[0].isdigit()]
@@ -558,45 +615,72 @@ def lean_scan(d, defs, clocks):
         e = lean_unless_conditions(expr)
         return bool(ORDER.search(e)) and bool(set(re.findall(r"[\w']+", e)) & measured)
 
+    def expr_parts(e):
+        """Which components of the value of `e` are measured: a branch's two arms, a tuple's components, a
+        clock's or a clock def's time components, else whether `e` holds a measured name."""
+        e = e.strip()
+        m = re.match(r"^if\b(.*?)\bthen\b(.*?)\belse\b(.*)$", e, re.S)
+        if m:
+            a, b = expr_parts(m.group(2)), expr_parts(m.group(3))
+            if len(a) == len(b):
+                return [x or y for x, y in zip(a, b)]
+            return [any(a) or any(b)]
+        m = re.match(r"^(?:pure|return)\s+(.*)$", e, re.S)
+        if m:
+            return expr_parts(m.group(1))
+        inner = lean_outer(e)
+        comps = lean_split(inner, ",")
+        if inner != e and len(comps) > 1:
+            return [bool(set(re.findall(r"[\w']+", c)) & measured) for c in comps]
+        head = re.match(r"^\(?\s*(?:←\s*)?([A-Za-z][\w'.]*)", e)
+        if head:
+            h = head.group(1)
+            short = h.split(".")[-1]
+            if short in CLOCKS:
+                return CLOCK_PARTS.get(short, [True])
+            if h in local_clocks:
+                return local_clocks[h]
+            for c in lean_resolve(defs, d[0], d[1], h):
+                if (c[0], c[1], c[2]) in clocks:
+                    return clocks[(c[0], c[1], c[2])]
+        return [bool(set(re.findall(r"[\w']+", e)) & (measured | CLOCKS | set(local_clocks)))]
+
     for _, kind, a, b in events:
         if kind == "assert":
             toks = set(re.findall(r"[\w']+", b))
             if on_measured(b) or toks & verdict:
                 bad.append((a, b))
             continue
+        if kind == "ret":
+            returns.append(expr_parts(a))
+            continue
+        if kind == "cond":
+            # (a branch that keeps the least or the largest time assigns a measured value: no verdict)
+            cond, value = b
+            if ORDER.search(cond) and set(re.findall(r"[\w']+", cond)) & measured and \
+                    not set(re.findall(r"[\w']+", value)) & measured:
+                verdict.add(a)
+            continue
         if kind == "clock":
-            local_clocks.add(a)
+            local_clocks[a] = b
             continue
         if kind == "fun":
             if set(re.findall(r"[\w']+", b)) & measured:
                 measured.update(names(a))
             continue
         pat, rhs = a, b
-        head = re.match(r"\s*\(?\s*([A-Za-z][\w'.]*)", rhs)
-        parts = None
-        if head:
-            h = head.group(1)
-            short = h.split(".")[-1]
-            if short in CLOCKS:
-                parts = CLOCK_PARTS.get(short, [True])
-            elif h in local_clocks:
-                parts = [True]
-            else:
-                for c in lean_resolve(defs, d[0], d[1], h):
-                    if (c[0], c[1], c[2]) in clocks:
-                        parts = clocks[(c[0], c[1], c[2])]
+        parts = expr_parts(rhs)
         lhs = lean_split(lean_outer(pat), ",")
-        if parts is not None and len(parts) > 1 and len(lhs) == len(parts):
+        if len(parts) > 1 and len(lhs) == len(parts):
             got = [(names(p), f) for p, f in zip(lhs, parts)]
         else:
-            m_rhs = parts is not None and any(parts) or bool(set(re.findall(r"[\w']+", rhs)) & measured)
-            got = [(names(pat), m_rhs)]
+            got = [(names(pat), any(parts))]
         is_verdict = on_measured(rhs) or bool(set(re.findall(r"[\w']+", rhs)) & verdict)
         for ns_, f in got:
             for v in ns_:
                 (measured.add if f else measured.discard)(v)
                 (verdict.add if is_verdict else verdict.discard)(v)
-    return bad
+    return (bad, returns) if with_returns else bad
 
 
 def lean_assertions(body):
@@ -645,15 +729,15 @@ def lean_assertions(body):
     return out
 
 
-def lean_bounds_outside_helper():
+def lean_bounds_outside_helper(top=None):
     """The faults of the timing units: in each function a timing unit reaches (through the names it calls, in
     LeanTests), an ordinary check's condition (or a `(verdict, detail)` handed to one) that holds an order
     comparison on a measured value, or a verdict computed from one: such a bound belongs in `boundCheck`, and a
     state of the same run in a check of its own. Returns the faults as `file:line: …`."""
-    defs = lean_defs()
-    clocks = lean_clock_defs(defs)
+    defs = lean_defs(top)
+    clocks = lean_clock_defs(defs, top)
     bad, seen, todo = [], {}, []
-    for main, unit in lean_timing_units():
+    for main, unit in lean_timing_units(top):
         found = lean_resolve(defs, main, "", unit)
         if not found:
             bad.append("%s: the timing unit %s has no def in LeanTests" % (main, unit))
@@ -671,10 +755,102 @@ def lean_bounds_outside_helper():
         unit = seen.get((d[0], d[1], d[2]))
         if unit is None:
             continue
-        for i, cond in lean_scan(d, defs, clocks):
+        for i, cond in lean_scan(d, defs, clocks, top=top):
             bad.append("%s:%d: %s (%s): a bound in an ordinary check: %s" %
                        (d[0], d[3] + i, unit, d[2], " ".join(cond.split())[:120]))
     return sorted(set(bad))
+
+
+# planted timing units for `lean_bounds_outside_helper`: each `bad*` must be found, each `good*` must not
+PLANT_UNITS = """def all (r : IO.Ref Result) (ck : Check) : IO Unit := units% do
+  Plant.timing ck
+  Plant.goodTiming ck
+"""
+PLANT = """namespace Plant
+def twoTimes (f : Unit -> Nat) : IO (Nat × Nat) := do
+  let t0 ← IO.monoNanosNow
+  let n := f ()
+  let t1 ← IO.monoNanosNow
+  return (t1 - t0, n)
+def badInCheck (check : Check) : IO Unit := do
+  let (n, ms, _) ← LeanTests.Support.timedPure fun _ => 3
+  check "a bound beside a state" (ms < 5 && n == 3) ""
+def badReturned : IO (Bool × String) := do
+  let t0 ← IO.monoMsNow
+  let t1 ← IO.monoMsNow
+  return (t1 - t0 ≤ 5, s!"{t1 - t0} ms")
+def badVerdict (check : Check) : IO Unit := do
+  let (t, n) ← twoTimes fun _ => 3
+  let ok := t ≤ 5 && n == 3
+  check "a verdict of a bound" ok ""
+def badCollected (check : Check) : IO Unit := do
+  let mut slow := #[]
+  for _ in [0:3] do
+    let (ms, _) ← twoTimes fun _ => 1
+    if ms ≥ 50 then slow := slow.push "slow"
+  check "a list of the slow runs" slow.isEmpty ""
+def badRecord : IO LeanTests.Support.Measured := do
+  let t0 ← IO.monoNanosNow
+  let t1 ← IO.monoNanosNow
+  return { states := #[("a bound among the states", t1 - t0 ≤ 5)] }
+def timing (check : Check) : IO Unit := do
+  badInCheck check
+  let (ok, d) ← badReturned
+  check "returned" ok d
+  badVerdict check
+  badCollected check
+  (← badRecord).report check
+def goodTiming (check : Check) : IO Unit := do
+  let (n, ms, _) ← LeanTests.Support.timedPure fun _ => 3
+  LeanTests.Support.boundCheck check "a bound" ms 5
+  check "the state of the same run" (n == 3) ""
+  let (t, k) ← twoTimes fun _ => 3
+  LeanTests.Support.boundCheck check "a bound of a clock def" t 5
+  check "the value of the clock def is no time" (k > 2) ""
+  let deadline := (← IO.monoMsNow) + 100
+  while (← IO.monoMsNow) < deadline do IO.sleep 10
+  let mut best := 1000
+  for _ in [0:3] do
+    let t0 ← IO.monoMsNow
+    let t1 ← IO.monoMsNow
+    if t1 - t0 < best then best := t1 - t0
+  LeanTests.Support.boundCheck check "the least of three" best 5
+end Plant
+"""
+
+
+def selftest_timing_stages(d):
+    """The timing stages of the Lean suites under the real list (a state check failing once in a timing stage is
+    FLAKY, a bound failing once RETRIED, both together FLAKY), the timing units of LeanTests with no bound outside
+    `boundCheck`, and the planted units of `PLANT` (each `bad…` found, the `good…` unit clean); returns the
+    faults."""
+    bad = []
+    rows = read_list(LIST)
+    for checks, want in (
+            (["unit-timing:large file: the cursor lands on line 500001"], "FLAKY"),
+            (["gui-timing:find large: the match count is 3"], "FLAKY"),
+            (["unit-timing"], "FLAKY"),
+            (["gui-timing:time bound exceeded: find: each key typed into the bar"], "RETRIED"),
+            (["unit-timing:time bound exceeded: lex 10k lines < 200 ms"], "RETRIED"),
+            (["gui-timing:time bound exceeded: a bound", "gui-timing:a state of the same run"], "FLAKY")):
+        got = verdict("qa", True, checks, rows)
+        if got != want:
+            bad.append("timing stage: %s gave %s, want %s" % (checks, got, want))
+    for f in lean_bounds_outside_helper():
+        bad.append("timing unit: " + f)
+    top = os.path.join(d, "LeanTests")
+    os.makedirs(top)
+    with open(os.path.join(top, "StubUnits.lean"), "w", encoding="utf-8") as f:
+        f.write(PLANT_UNITS)
+    with open(os.path.join(top, "Plant.lean"), "w", encoding="utf-8") as f:
+        f.write(PLANT)
+    found = lean_bounds_outside_helper(top)
+    for fn in ("badInCheck", "badReturned", "badVerdict", "badCollected", "badRecord"):
+        if not any("(%s)" % fn in x for x in found):
+            bad.append("timing unit plant: no fault found in %s: %s" % (fn, found))
+    if any("(goodTiming)" in x for x in found):
+        bad.append("timing unit plant: a fault found in the clean unit: %s" % found)
+    return bad
 
 
 def selftest_pty(d, lst):
