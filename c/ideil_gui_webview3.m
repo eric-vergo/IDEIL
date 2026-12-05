@@ -26,14 +26,17 @@ static uint32_t packed(NSEvent *e) {
 }
 @interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @property (weak) NSEvent *seen; @end
 @implementation IdeilWebHost
-/* YES once for the left press e when it is at point p (the superview's coordinates) in this view's window: AppKit
- * also calls hitTest: outside a click (cursor updates, layout, accessibility) while an old press is current. */
+/* YES for the left press e at p (the superview's coordinates) in this window when the host was never asked about it:
+ * AppKit asks at its dispatch, wherever it lands (a hole: nil), and again outside a click (cursor updates, layout). */
 - (BOOL)press:(NSEvent *)e at:(NSPoint)p {
   if (e.type != NSEventTypeLeftMouseDown || e.window != self.window || e == self.seen) return NO;
-  NSPoint q = [self.superview convertPoint:e.locationInWindow fromView:nil];
-  if (fabs(q.x - p.x) > 0.5 || fabs(q.y - p.y) > 0.5) return NO;
-  self.seen = e; return YES;
+  self.seen = e; NSPoint q = [self.superview convertPoint:e.locationInWindow fromView:nil];
+  return fabs(q.x - p.x) <= 0.5 && fabs(q.y - p.y) <= 0.5;
 }
+/* Placed, shown or moved to a window: the press current then was dispatched before, so it is not the page's. */
+- (void)setFrame:(NSRect)f { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setFrame:f]; }
+- (void)setHidden:(BOOL)h { [self press:NSApp.currentEvent at:NSZeroPoint]; [super setHidden:h]; }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self press:NSApp.currentEvent at:NSZeroPoint]; }
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
   if (k && ideil_gui_editor_view(self.window.contentView)) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
 - (void)keyDown:(NSEvent *)e { [self forward:e]; }  /* WebKit passes on what the page did not take */
@@ -54,14 +57,14 @@ static uint32_t packed(NSEvent *e) {
 - (void)mouseDown:(NSEvent *)e {}
 - (void)rightMouseDown:(NSEvent *)e {}
 - (NSView *)hitTest:(NSPoint)p {  /* a press in an overlay's hole goes to the editor's view */
-  NSPoint q = [self convertPoint:p fromView:self.superview];
+  NSPoint q = [self convertPoint:p fromView:self.superview]; BOOL fresh = [self press:NSApp.currentEvent at:p];
   for (NSValue *r in self.holes) if (NSPointInRect(q, r.rectValue)) return nil;
   NSView *h = [super hitTest:p];
   /* a press that lands on the host itself (the page view's frame not covering it) goes to the page, not
    * to mouseDown {} above; the event says which view took it ("focus <id> host|page") */
   BOOL host = h == self && self.subviews.count > 0;
   if (host) { NSView *w = self.subviews.firstObject; w.frame = self.bounds; h = [w hitTest:q] ?: w; }
-  if (h && [self press:NSApp.currentEvent at:p]) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
+  if (h && fresh) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
   return h;
 }
 @end

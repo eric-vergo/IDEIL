@@ -638,10 +638,13 @@ web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, cli
                                     clicktext send IDEiL a press in the page first (the user's
                                     hand: a `lean:` link or a link to another site acts only after
                                     one, Ideil.UI.WebGate), eval sends none (a page script);
-                                    hit out|in: an old press made current without its dispatch,
-                                    then hitTest: calls on the page's host view, as AppKit makes
-                                    them outside a click (a `focus` line comes only for a press at
-                                    the point of the call, one time)
+                                    hit out|in|hole|under: an old press made current without its
+                                    dispatch, then hitTest: calls on the page's host view, as
+                                    AppKit makes them outside a click (hole: the first call in a
+                                    hole of an overlay, then the hole gone; under: the host moved
+                                    under a press outside it); a `focus` line comes only for a
+                                    press at the point of the first call that asks about it, one
+                                    time, never for a press current when the host was placed
 web <id> flood <n> <link>           test build only: queue in one native call `n` lines a page can
                                     cause in bulk, then a press in the page and a jump to <link>
                                     (`ideil_gui_webview_flood`, `Driver.flood`): the web gate's
