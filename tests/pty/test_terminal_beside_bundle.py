@@ -90,10 +90,12 @@ class TerminalBesideBundleTest(unittest.TestCase):
                                text=True)
             commands.append(r.stdout.strip())
         self.assertTrue(commands, "no engine worker runs: %r" % app.descendants())
-        prog = commands[0].split(" ")[0]
-        self.assertEqual(os.path.dirname(prog), self.out,
-                         "the worker is not the one beside the editor: %r" % commands)
-        self.assertTrue(os.path.realpath(prog).startswith(os.path.join(self.out, "IDEiL.app") + "/"),
+        # (the program path may hold spaces: the command line is compared by its prefix)
+        prog = os.path.join(self.out, "ideil-engine-rt")
+        self.assertTrue(commands[0].startswith(prog + " "),
+                        "the worker is not the one beside the editor: %r" % commands)
+        self.assertTrue(os.path.realpath(prog).startswith(os.path.join(os.path.realpath(self.out),
+                                                                       "IDEiL.app") + "/"),
                         "the worker beside the editor does not lead into the bundle: %r" % prog)
 
     def test_moved_away_from_the_bundle_uses_the_embedded_engine_and_says_so(self):
