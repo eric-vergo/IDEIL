@@ -57,6 +57,16 @@
 # Shell, not Lean: it makes the directory and runs git, Lake and the checker before any IDEiL
 # program exists.
 set -u
+# The script itself runs with a clean environment: it starts again under `env -i` with the system's
+# bash (whose start-up the dynamic loader's variables do not reach), keeping only the thread count.
+# The toolchain is found under the account's home as the user database gives it (never HOME,
+# ELAN_HOME or another variable of the caller): `<home>/.elan/toolchains/<lean-toolchain>`.
+if [ -z "${IDEIL_SEALED_CLEAN:-}" ]; then
+  _home="$(/usr/bin/dscl . -read "/Users/$(/usr/bin/id -un)" NFSHomeDirectory | /usr/bin/awk '{ print $2 }')"
+  exec /usr/bin/env -i IDEIL_SEALED_CLEAN=1 IDEIL_SEALED_HOME="$_home" \
+    LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C \
+    /bin/bash "$0" "$@"
+fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; checkout="$(cd "$here/.." && pwd -P)"
 
 # usage: the header's usage lines on stderr, exit 2.
@@ -73,13 +83,14 @@ cleangit() {
 }
 # sha <file>: its SHA-256.
 sha() { /usr/bin/shasum -a 256 "$1" | cut -d' ' -f1; }
-# toolchain_dir: the folder of the toolchain the exported lean-toolchain names, in elan's folder of
-# the real home, printed; fails when it is not installed.
+# toolchain_dir FILE: the folder of the toolchain the lean-toolchain FILE names, in elan's folder of
+# the account's home (IDEIL_SEALED_HOME, from the user database), printed; fails when it is not
+# installed.
 toolchain_dir() {
   local t d
   t="$(tr -d '[:space:]' <"$1")"
   case "$t" in leanprover/lean4:v[0-9]*) ;; *) return 1 ;; esac
-  d="${ELAN_HOME:-${IDEIL_REAL_HOME:-$HOME}/.elan}/toolchains/$(printf '%s' "$t" | sed 's|/|--|g; s|:|---|g')"
+  d="$IDEIL_SEALED_HOME/.elan/toolchains/$(printf '%s' "$t" | sed 's|/|--|g; s|:|---|g')"
   [ -x "$d/bin/lake" ] && [ -x "$d/bin/lean" ] || return 1
   (cd "$d" && pwd -P)
 }
@@ -159,6 +170,7 @@ export_tree() {
   local commit="$1" untracked
   mkdir -p "$S/src" "$S/plants" || return 1
   if [ -n "$commit" ]; then
+    cleangit -C "$checkout" ls-tree -r --name-only "$commit" | grep '\.lean$' >"$S/scan/tracked-lean.txt"
     cleangit -C "$checkout" archive --format=tar "$commit" -- "${export_paths[@]}" | tar -x -C "$S/src" \
       || return 1
     cleangit -C "$checkout" archive --format=tar "$commit" -- tests/fixtures/proofs | tar -x -C "$S/plants" \
@@ -170,6 +182,7 @@ export_tree() {
       printf '  %s\n' $untracked | head -20
       return 1
     fi
+    cleangit -C "$checkout" ls-files -- '*.lean' >"$S/scan/tracked-lean.txt"
     (cd "$checkout" && cleangit ls-files -z -- "${export_paths[@]}" | cpio -0pdm "$S/src" 2>"$S/logs/export.err") \
       || { cat "$S/logs/export.err"; return 1; }
     (cd "$checkout" && cleangit ls-files -z -- tests/fixtures/proofs | cpio -0pdm "$S/plants" 2>>"$S/logs/export.err") \
@@ -262,6 +275,19 @@ PY
     fi
   fi
   cat "$S/scan/modules.txt" "$S/scan/more.txt" >"$S/scan/all.txt"
+  # a tracked .lean file of the checkout under a walked top-level name (in any letter case) that the
+  # sealed build does not copy (a root-level IdeilProofs/ beside proofs/IdeilProofs/): another
+  # search path over the checkout would find it
+  /usr/bin/python3 -I - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" <<'PY' || return 1
+import os, sys
+tops = {m.split(".")[0].lower() for m in open(sys.argv[1]).read().split()}
+bad = [p for p in open(sys.argv[2]).read().splitlines()
+       if p.split("/")[0].removesuffix(".lean").lower() in tops
+       and not os.path.isfile(os.path.join(sys.argv[3], p))]
+for p in bad:
+    print(f"sealed-build: {p}: a tracked file under a walked name, outside the files the sealed build copies")
+sys.exit(1 if bad else 0)
+PY
   [ "$(grep -c . "$S/scan/map.tsv")" = "$(grep -c . "$S/scan/all.txt")" ] || return 1
   echo "  $(wc -l <"$S/scan/map.tsv" | tr -d ' ') modules resolved by Lake, $(wc -l <"$S/scan/roots.txt" | tr -d ' ') source roots"
 }
