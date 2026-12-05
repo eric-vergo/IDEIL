@@ -10,7 +10,8 @@ import Ideil.UI.Event
 
 The native view's queue (`c/ideil_native_queue.c`, drained by `ideil_gui_poll`) packs each key
 and character event of the window into a `UInt32`:
-- bit 30 set: a character event, with the code point in bits 0..20;
+- bit 30 set: a character event, with the code point in bits 0..20 (U+000A and U+0009: a line
+  break and a tab typed outside a key event);
 - else a key event (a press or a repeat), with the key number in bits 0..15 (GLFW's numbering,
   `IdeilGui.NativeKeys`).
 
@@ -92,7 +93,10 @@ where
 
 /-- Decodes the events of one frame with their modifiers. Character events when Ctrl or Cmd is held
 are dropped, because the key event already gave `.ctrl c`. Characters never carry `alt`. On macOS,
-Option composes characters (Option-x is `≈`), which are text. -/
+Option composes characters (Option-x is `≈`), which are text. A character event of U+000A is a
+typed line break (`Event.typedBreak`) and one of U+0009 a typed tab (`Event.typedTab`), without
+modifiers: the view sends them only for a line break or a tab in text that came outside a key event
+(dictation's "new line"). Other control characters are dropped. -/
 def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
   let mut out : Array Event := #[]
   -- Option-` (the terminal toggle) is the grave dead key on a US layout: its
@@ -105,7 +109,10 @@ def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
     let mods : Mods := { ctrl, shift := e &&& shiftBit != 0, alt, cmd := e &&& cmdBit != 0 }
     if e &&& charBit != 0 then
       let cp := (e &&& 0x1FFFFF).toNat
-      if !ctrl && cp ≥ 0x20 && cp != 0x7f then
+      if ctrl then continue
+      if cp == 0x0A then out := out.push .typedBreak
+      else if cp == 0x09 then out := out.push .typedTab
+      else if cp ≥ 0x20 && cp != 0x7f then
         out := out.push (.key (.char (Char.ofNat cp)) { mods with alt := false })
     else if let some k := ofKeyCode (e &&& 0xFFFF).toNat ctrl alt then
       -- Cmd-+ is Cmd-Shift-= on a US layout: zoom in either way

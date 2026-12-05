@@ -193,20 +193,21 @@ def before (s : State) (l : Layout) : String :=
   Ideil.Core.Text.window (s.buf.getLine p.line) (p.col - n) n s.buf.hint
 
 /-- True for an event after which the GUI sends the text before the caret (`before`) to the native
-view again, also when the text did not change: typed text, a replacement and a composition (also
-its end). The view adds typed text to its copy of the text before the caret, also text that the
+view again, also when the text did not change: typed text (a line break and a tab typed outside a
+key event too), a replacement and a composition (also its end). The view adds typed text to its copy of the text before the caret, also text that the
 editor does not use (a key that ends a pending chord without a command). The text from Lean
 replaces that copy. The view deletes only text that Lean sent, so it deletes only text that is in
 the document. -/
 def refreshes : Event → Bool
-  | .key (.char _) _ | .replace _ | .compose _ => true
+  | .key (.char _) _ | .replace _ | .compose _ | .typedBreak | .typedTab => true
   | _ => false
 
 /-- True for an event that one of the native view's text messages gives: a typed code point (one
-character word) and a replacement (one erase word). The view counts the messages that it sends in
-the same unit (`c/ideil_native_doc.m`). -/
+character word), a line break or a tab typed outside a key event (one character word of U+000A or
+U+0009) and a replacement (one erase word). The view counts the messages that it sends in the same
+unit (`c/ideil_native_doc.m`). -/
 def isTextMessage : Event → Bool
-  | .key (.char _) _ | .replace _ => true
+  | .key (.char _) _ | .replace _ | .typedBreak | .typedTab => true
   | _ => false
 
 /-- True when the editor took the text of event `e`, which changed the state `s` to `s'`. The
@@ -215,7 +216,12 @@ caret (`Buffer.cur`, as `State.replaceBefore` reads it) stays on its line:
 
 * for the typed code point `c`, the caret is one code point further, and the line has the bytes of
   `c` more;
-* for a replacement of `k` code points, the caret is `k` code points back.
+* for a replacement of `k` code points, the caret is `k` code points back;
+* for a typed line break, without a selection in `s`, the caret is on the next line and the buffer
+  has one line more (the new line's indent is the editor's: the view knows it only from Lean's
+  next text);
+* for a typed tab, without a selection in `s`, the caret is further on its line, and the line has
+  one byte more for each column that the caret moved (spaces or a tab character).
 
 A key that ends a pending chord without a command, and text that goes to the find widget, to an
 input of the pixel chrome or to the terminal, give false. So do typed text over a selection (more
@@ -233,6 +239,17 @@ def tookText (s s' : State) : Event → Bool
     let p := s.buf.cur
     let q := s'.buf.cur
     s.editorTakesText && s'.active == s.active && q.line == p.line && q.col + k == p.col
+  | .typedBreak =>
+    let p := s.buf.cur
+    let q := s'.buf.cur
+    s.editorTakesText && s'.active == s.active && s.selection?.isNone && q.line == p.line + 1 &&
+      s'.buf.lineCount == s.buf.lineCount + 1
+  | .typedTab =>
+    let p := s.buf.cur
+    let q := s'.buf.cur
+    s.editorTakesText && s'.active == s.active && s.selection?.isNone && q.line == p.line &&
+      p.col < q.col &&
+      (s'.buf.getLine p.line).utf8ByteSize == (s.buf.getLine p.line).utf8ByteSize + (q.col - p.col)
   | _ => false
 
 /-- The caret as the native view's count sees it: the active tab, the cursor (`Buffer.cursor`, not

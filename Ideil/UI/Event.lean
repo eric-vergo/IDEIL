@@ -15,8 +15,9 @@ of these:
   `Ideil.Term.InputEvent` has them);
 * the own events of the shells: a resize, the close button of the window, the clock tick, and the
   answer of an asynchronous job (`AppMsg`);
-* in the GUI, the text that an input method composes (`Composition`), and the replacement of the
-  text before the caret by the text that it commits.
+* in the GUI, the text that an input method composes (`Composition`), the replacement of the
+  text before the caret by the text that it commits, and a line break or tab typed outside a key
+  event.
 
 It is defined here, in the layer of the user interface, because `app` carries the message type of
 the user interface. The terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds
@@ -64,6 +65,15 @@ inductive Event where
   /-- GUI only: the text that the input method commits next replaces the `n` code points before the
   caret (macOS press-and-hold: `e` held, then `é` chosen). -/
   | replace (n : Nat)
+  /-- GUI only: a line break in text that came outside a key event (dictation's "new line", an
+  input method). It is typed text, not the Return key: the editor breaks the line with its indent
+  rule, an open completion popup closes without its suggestion, a single-line input ignores it, and
+  the terminal gets Return (`State.typedBreak`). -/
+  | typedBreak
+  /-- GUI only: a tab in text that came outside a key event (dictation's "tab"). It is typed text,
+  not the Tab key: the editor inserts its tab, an open completion popup closes without its
+  suggestion, a single-line input ignores it, and the terminal gets Tab (`State.typedBreak`). -/
+  | typedTab
 deriving Repr, BEq, Inhabited
 
 /-- The event of the decoder as a reducer event (same constructor, same arguments). -/

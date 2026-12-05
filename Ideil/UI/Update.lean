@@ -481,6 +481,25 @@ def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
     cmds := cmds ++ c
   return (s.modifyDoc fun d => { d with undo := d.undo.replacing }, cmds)
 
+/-- A line break (`tab` false) or a tab (`tab` true) typed outside a key event (`Event.typedBreak`,
+`Event.typedTab`: dictation's "new line" and "tab", an input method). It is typed text, as in VS
+Code, not the Return or Tab key. Typed text cancels a pending chord (as in `replaceBefore`); then:
+
+* the terminal, when it takes the keys (`termCaptures`, no dialog), gets Return or Tab as from
+  the keyboard;
+* where the editor takes the text (`editorTakesText`), an open completion popup closes without
+  its suggestion, and the editor makes the edit of its Return or Tab key without a popup: the line
+  breaks with the indent rule (`Indent.insertNewline`), or the tab goes in (`Indent.tab`), over the
+  selection when there is one;
+* elsewhere (a dialog, the quick pick and its inputs, the find widget, the Explorer's name input,
+  a pane) nothing happens: a single-line input ignores a typed line break. -/
+def typedBreak (s : State) (tab : Bool) : State × Array Cmd :=
+  let k := if tab then Key.tab else .enter
+  let s := { s with chord? := none }
+  if s.dialog?.isNone && s.termCaptures then s.keyEvent k {}
+  else if s.editorTakesText then { s with completion? := none }.keyEvent k {}
+  else (s, #[])
+
 /-- The event reducer, without the work on the title (see `update`):
 
 * Keys go to `keyEvent` (Shift-Tab does nothing).
@@ -494,6 +513,8 @@ def replaceBefore (s : State) (n : Nat) : State × Array Cmd := Id.run do
 * `.compose` keeps the input method's composition, which the GUI shows at the caret.
 * `.replace` deletes the code points before the caret that the committed text replaces
   (`replaceBefore`).
+* `.typedBreak` and `.typedTab` are a line break and a tab typed outside a key event
+  (`typedBreak`).
 * `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
@@ -506,6 +527,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .compose c => ({ s with composition := c }, #[])
   | .replace n => s.replaceBefore n
+  | .typedBreak => s.typedBreak false
+  | .typedTab => s.typedBreak true
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
     -- engine answers, mouse-rest hover; the quick pick's typed-search delays

@@ -40,6 +40,7 @@ def eventWhat : Event → String
   | .focus _ => "a focus change" | .closeRequest => "the close button" | .tick _ => "a tick"
   | .app _ => "a background job's answer" | .compose _ => "an input method's composition"
   | .replace _ => "an input method's replacement"
+  | .typedBreak => "a typed line break" | .typedTab => "a typed tab"
 
 /-- With `IDEIL_GUI_TRACE=1`, the loop notes what asked for each frame (`noteCause`), for the `why`
 field of the frame trace. Else nothing is collected. -/
@@ -59,7 +60,7 @@ def takeCauses : IO (Array String) := causes.modifyGet (·, #[])
 def eventTag : Event → String
   | .key .. => "key" | .mouse _ => "mouse" | .resize .. => "resize" | .focus _ => "focus"
   | .closeRequest => "close" | .tick _ => "tick" | .app _ => "job" | .compose _ => "compose"
-  | .replace _ => "replace"
+  | .replace _ => "replace" | .typedBreak => "break" | .typedTab => "tab"
 
 /-- The fields an engine update sets, joined by `+`, for the frame trace's causes. -/
 def EngineUpdate.tag (u : EngineUpdate) : String :=
