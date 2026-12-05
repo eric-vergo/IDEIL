@@ -76,6 +76,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.inToolchainLib}
 
+{apiDecl Ideil.Engine.Embedded.inPackagesOfAny}
+
 {apiDecl Ideil.Engine.Embedded.inPackagesOf}
 
 {apiDecl Ideil.Engine.Embedded.importParts}

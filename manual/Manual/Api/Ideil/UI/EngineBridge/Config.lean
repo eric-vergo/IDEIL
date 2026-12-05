@@ -76,4 +76,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.inputsIntervalMs}
 
+{apiDecl Ideil.UI.EngineBridge.pushCost}
+
+{apiDecl Ideil.UI.EngineBridge.leastCost}
+
 {apiDecl Ideil.UI.EngineBridge.realOr}
