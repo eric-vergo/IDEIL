@@ -38,8 +38,8 @@ static int g_bykey;  /* inside the bar's key-equivalent dispatch (main thread) *
   if (g_tail - g_head < RING) g_ring[g_tail++ % RING] = (unsigned)sender.tag | (key ? 1u << 16 : 0);
   pthread_mutex_unlock(&g_mu);
 }
-- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action {
-  return NO; }  /* the menu claims none, so the key goes on to the editor's view */
+/* menuHasKeyEquivalent: the menu claims none, so the key goes on to the editor's view. */
+- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action { return NO; }
 @end
 static IdeilMenuTarget *g_target;
 int ideil_gui_background(void);  /* c/ideil_gui_bg.m: a test instance that never activates */

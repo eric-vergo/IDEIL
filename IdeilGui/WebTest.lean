@@ -9,8 +9,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 The `web <id> <verb> [arg]` and `expect page <id> <query> …` steps of a GUI script
 (`IdeilGui.Script`, `docs/QA-GUI.md`) act inside the page of a web tab without real input. Each is
 a JavaScript expression evaluated in the `WKWebView` of the tab (`c/ideil_gui_webtest.m`). Else it
-is a native verb (`@win`, `@find`, `@button:<title>`, `@close`, `@hit:<out|in>`) that acts on the window of the
-view. The module is pure, so the stub tests fix the scripts. The answer of a page action is traced
+is a native verb (`@win`, `@find`, `@button:<title>`, `@close`, `@hit:<out|in>`) that acts on the
+window of the view. The module is pure, so the stub tests fix the scripts. The answer of a page action is traced
 (`web … evalr`). The answer of a query is what `expect page` compares (`IdeilGui.Probe`).
 
 Actions (`action`), each with what it does and what it answers:
