@@ -477,7 +477,8 @@ nav_external)  # navigation over the external engine, on both routes
 # tests/gui/nav_external_plain.txt on one of tests/fixtures/oldtc (4.34.1's plain `lean --server`), each step checked by
 # `expect`: hover, Go to Definition and Back, Find All References with the other file's uses, quick fixes, completion;
 # a fixture whose toolchain is not installed is skipped with its name
-for nv in beam plain; do
+for nflow in tests/gui/nav_external_beam.txt tests/gui/nav_external_plain.txt; do
+  nv="${nflow##*_}"; nv="${nv%.txt}"  # beam, plain
   if [ "$nv" = beam ]; then nfx=beam436; nsub=Beam436; else nfx=oldtc; nsub=Oldtc; fi
   ntc="$(cat "tests/fixtures/$nfx/lean-toolchain")"
   ntd="$(ideil_toolchain_dir "$ntc")" || { echo "gui-smoke: nav_external_$nv SKIP ($ntc not installed)"; continue; }
@@ -488,7 +489,7 @@ for nv in beam plain; do
     printf 'import Oldtc.Outline\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n\ndef p : Oldtc.Pair := ⟨1, 2⟩\n\ndef q : Nat := p.fst\n' >"$nfile"
   fi
   (cd "$wNv/proj" && "$ntd/bin/lake" build >"$wNv/build.log" 2>&1) || true  # the other files' uses come from their .ilean
-  rNv="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wNv/proj/$nsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/nav_external_$nv.txt" "$nfile")" && ! echo "$rNv" | grep -q "^shot missing" && res="$res"$'\n'"$rNv" || { echo "$rNv"; echo "gui-smoke: FAIL (tests/gui/nav_external_$nv.txt)"; rm -rf "$wNv"; exit 1; }
+  rNv="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wNv/proj/$nsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "$nflow" "$nfile")" && ! echo "$rNv" | grep -q "^shot missing" && res="$res"$'\n'"$rNv" || { echo "$rNv"; echo "gui-smoke: FAIL (tests/gui/nav_external_$nv.txt)"; rm -rf "$wNv"; exit 1; }
   rm -rf "$wNv"
 done
 ;;
@@ -518,7 +519,8 @@ wk_workers() {
   done
   echo "${out[@]:-}"
 }
-for wv in check goals; do
+for wflow in tests/gui/worker_kill_check.txt tests/gui/worker_kill_goals.txt; do
+  wv="${wflow##*_}"; wv="${wv%.txt}"  # check, goals
   if [ "$wv" = check ]; then wfx=oldtc; wsub=Oldtc; wmark='^probe engine'; else wfx=beam436; wsub=Beam436; wmark='^probe goals'; fi
   wtc="$(cat "tests/fixtures/$wfx/lean-toolchain")"
   ideil_toolchain_dir "$wtc" >/dev/null || { echo "gui-smoke: worker_kill_$wv SKIP ($wtc not installed)"; continue; }
@@ -529,7 +531,7 @@ for wv in check goals; do
   fi
   wlog="$wW/proj/$wsub.run/gui.log"
   GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wW/proj/$wsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" \
-    GUI_DRIVE_PIDFILE="$wW/gui.pid" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/worker_kill_$wv.txt" "$wfile" >"$wW/drive.out" 2>&1 &
+    GUI_DRIVE_PIDFILE="$wW/gui.pid" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "$wflow" "$wfile" >"$wW/drive.out" 2>&1 &
   wdrive=$!; wkilled=""; own_pids="$own_pids $wdrive"
   for _ in $(seq 1 1200); do
     if grep -q "$wmark" "$wlog" 2>/dev/null; then

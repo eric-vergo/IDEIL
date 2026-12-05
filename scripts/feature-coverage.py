@@ -30,8 +30,11 @@ A cited gui script is *run by a runner* when the closure of the runners names it
 from scripts/qa.sh, scripts/accept.sh, scripts/gate.sh (their fixed lists), scripts/gui-smoke.sh and
 scripts/gui-regress.sh (whose flows smoke-flows.list and app-flows.list name, gen-registry.py --check holding each
 listed flow to its arm), tests/gui/app-flows.sh and every tests/pty/test_*.py (the pty runner's discovery), each
-`scripts/…` and `tests/…` script one of them names (`.sh`, `.py`) is added, until none is new. A `.sh` reference is
-run when its path is named in that closure, a `.txt` step script when its name is. Otherwise the row passes only
+`scripts/…` and `tests/…` script one of them names in a command (`.sh`, `.py`) is added, until none is new. Only
+command text counts (`command_text`): a shell file without its comments and its `echo` / `printf` messages, a
+Python file's string constants that its calls pass (directly or through a name assigned a constant), never a
+comment or a docstring. A `.sh` reference is run when it is in that closure, a `.txt` step script when its name
+is in the closure's command text. Otherwise the row passes only
 when its real-QA cell marks the script manual: `manual: docs/hand-tests/<file>.md`, a hand test that exists and
 names the script.
 
@@ -232,9 +235,68 @@ RUNNER_ROOTS = ["scripts/qa.sh", "scripts/accept.sh", "scripts/gate.sh", "script
 SCRIPT_REF = re.compile(r"(?<![\w./-])((?:scripts|tests)/[\w./-]+\.(?:sh|py))")
 
 
+def shell_commands(text):
+    """A shell file's text with what is not a command taken out: each comment (from a `#` outside quotes at a
+    word's start to the line's end) and the arguments of `echo` and `printf` (a message, not a command)."""
+    out = []
+    for line in text.split("\n"):
+        q, cut = None, len(line)
+        for i, ch in enumerate(line):
+            if q:
+                if ch == q and (q == "'" or line[i - 1] != "\\"):
+                    q = None
+            elif ch in "'\"":
+                q = ch
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t;(|&"):
+                cut = i
+                break
+        out.append(re.sub(r"(^|[;&|({]\s*|\b(?:then|do|else)\s+)(?:echo|printf)\b[^;&|\n]*", r"\1", line[:cut]))
+    return "\n".join(out)
+
+
+def python_calls(text):
+    """The string constants a Python file's executed calls pass: each string literal inside a call's arguments,
+    and each module- or function-level string constant assigned to a name that a call's arguments use. Comments,
+    docstrings and other strings are left out. A file that does not parse gives its text without comments."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return re.sub(r"#.*", "", text)
+    consts = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+            for t in n.targets:
+                if isinstance(t, ast.Name):
+                    consts.setdefault(t.id, []).append(n.value.value)
+    found = []
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        for a in list(n.args) + [k.value for k in n.keywords]:
+            for m in ast.walk(a):
+                if isinstance(m, ast.Constant) and isinstance(m.value, str):
+                    found.append(m.value)
+                elif isinstance(m, ast.Name) and m.id in consts:
+                    found += consts[m.id]
+    return "\n".join(found)
+
+
+def command_text(path, text):
+    """The part of a runner file's text that runs things (`shell_commands` for a shell script,
+    `python_calls` for Python, the text itself otherwise): a mention in a comment, a docstring or a
+    message never makes a script run."""
+    if path.endswith(".py"):
+        return python_calls(text)
+    if path.endswith(".sh"):
+        return shell_commands(text)
+    return text
+
+
 def runner_closure(root=ROOT):
-    """The set of runner files (relative paths) and their joined text: RUNNER_ROOTS, every tests/pty/test_*.py,
-    and each script under scripts/ or tests/ that one of them names, transitively."""
+    """The set of runner files (relative paths) and their joined command text (`command_text`): RUNNER_ROOTS,
+    every tests/pty/test_*.py, and each script under scripts/ or tests/ that one of them names in a command,
+    transitively."""
     todo = [r for r in RUNNER_ROOTS if os.path.isfile(os.path.join(root, r))]
     pty = os.path.join(root, "tests", "pty")
     if os.path.isdir(pty):
@@ -245,7 +307,7 @@ def runner_closure(root=ROOT):
         if f in seen:
             continue
         seen.add(f)
-        t = read(os.path.join(root, f))
+        t = command_text(f, read(os.path.join(root, f)))
         texts.append(t)
         for ref in SCRIPT_REF.findall(t):
             ref = os.path.normpath(ref)
@@ -259,7 +321,7 @@ def run_error(root, closure, ref, path, real_qa):
     their text) or marked manual in the row's real-QA cell; else the error text."""
     files, text = closure
     if path.endswith(".sh"):
-        if path in files or path in text:
+        if path in files:
             return None
     elif re.search(r"(?<![\w-])" + re.escape(ref) + r"(?![\w-])", text):
         return None
@@ -292,13 +354,27 @@ def selftest_runners():
         put("tests/pty/test_a.py", "run('tests/gui/from_pty.sh')\n")
         put("tests/gui/from_pty.sh", "true\n")
         put("docs/hand-tests/display.md", "Run tests/gui/orphan.sh by hand and look.\n")
+        # mentions that run nothing: a comment and a message in a runner, a comment and a docstring in a pty test
+        put("scripts/qa.sh", "bash scripts/inner.sh\n# bash tests/gui/in_comment.sh\nx=1  # tests/gui/in_comment2.sh\n"
+                             "echo 'see tests/gui/in_echo.sh'\nbash -c 'bash tests/gui/quoted.sh'\n")
+        put("tests/pty/test_b.py", '"""Mentions tests/gui/in_docstring.sh."""\n# run tests/gui/in_pycomment.sh\n'
+                                   'S = "tests/gui/by_name.sh"\nsubprocess.run(["bash", S])\n'
+                                   'x = "tests/gui/unused_string.sh"\n')
+        for n in ("in_comment", "in_comment2", "in_echo", "quoted", "in_docstring", "in_pycomment", "by_name",
+                  "unused_string"):
+            put("tests/gui/%s.sh" % n, "true\n")
         c = runner_closure(d)
         cases = [("reached", "tests/gui/reached.sh", "", True), ("flow_reached", "tests/gui/flow_reached.txt", "", True),
                  ("from_pty", "tests/gui/from_pty.sh", "", True), ("orphan", "tests/gui/orphan.sh", "", False),
                  ("flow_orphan", "tests/gui/flow_orphan.txt", "", False),
                  ("orphan", "tests/gui/orphan.sh", "manual: docs/hand-tests/display.md", True),
                  ("orphan", "tests/gui/orphan.sh", "manual: docs/hand-tests/none.md", False),
-                 ("flow_orphan", "tests/gui/flow_orphan.txt", "manual: docs/hand-tests/display.md", False)]
+                 ("flow_orphan", "tests/gui/flow_orphan.txt", "manual: docs/hand-tests/display.md", False),
+                 ("in_comment", "tests/gui/in_comment.sh", "", False), ("in_comment2", "tests/gui/in_comment2.sh", "", False),
+                 ("in_echo", "tests/gui/in_echo.sh", "", False), ("quoted", "tests/gui/quoted.sh", "", True),
+                 ("in_docstring", "tests/gui/in_docstring.sh", "", False),
+                 ("in_pycomment", "tests/gui/in_pycomment.sh", "", False), ("by_name", "tests/gui/by_name.sh", "", True),
+                 ("unused_string", "tests/gui/unused_string.sh", "", False)]
         for ref, path, qa, ok in cases:
             got = run_error(d, c, ref, path, qa) is None
             if got != ok:

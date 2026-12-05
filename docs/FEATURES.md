@@ -1092,7 +1092,7 @@ row in the sections above). The Area column names the design note that covers th
 | Library Remove and Update without a Trash use VS Code's permanent-delete wording, Cancel selected | library-and-books | none | `Library: Library Remove, no Trash: VS Code's permanent delete` | none | `library_local` | none |
 | The Library's record keeps only values within their rules | library-and-books | none | `Library: Library record: ` | none | none | none |
 | String control sequences the terminal sends are never typed | keys-and-menus, theme-designer | none | `StringSequences: string sequences: ` | `131_long_osc_not_typed`; `132_long_osc_designer` | none | none |
-| Settings files are read bounded, with a message naming what was not read | theme-designer | none | `SettingsFiles: settings reader: ` | `test_settings_files.py::BoundedThemeReadTest.test_refused_files` | none | none |
+| Settings files are read bounded, with a message naming what was not read | theme-designer | none | `SettingsFiles: settings reader: ` | `test_settings_files.py::RefusedThemeFilesTest.test_refusal_messages`; `test_settings_files.py::RefusedThemeFilesTest.test_memory_bound`; `test_settings_files.py::RefusedThemeFilesTest.test_first_screen_time` | none | none |
 | Settings writes are atomic and flushed | workspace-and-files | none | `SettingsFiles: settings writer: ` | none | none | none |
 | Export asks before replacing a colour theme and replaces a link, not its target | theme-designer | none | `ThImport: export: `; `ThImport: export prompt: ` | `135_export_theme_replace` | `theme_export` | none |
 | Save Theme outside the designer writes the designer's recipe | theme-designer | none | none | `133_save_theme_outside_designer` | none | none |
