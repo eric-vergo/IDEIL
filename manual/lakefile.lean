@@ -52,9 +52,9 @@ lean_exe «ideil-figures-sheet» where
 
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
 the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Native` and
-`IdeilGui.CacheNative` (`ideil-gui`'s objects). The manual imports those modules only for their docstrings and never calls
-them. Generated from the sources at build time (nothing to keep in sync by hand); every function
-stub aborts. -/
+`IdeilGui.CacheNative` (`ideil-gui`'s objects). The manual imports those modules only for their
+docstrings and never calls them. Generated from the sources at build time (nothing to keep in sync
+by hand); every function stub aborts. -/
 target docs_stubs_o pkg : System.FilePath := do
   let dir := pkg.dir / ".." / "IdeilGui"
   let cFile := pkg.buildDir / "c" / "docs_stubs.c"
