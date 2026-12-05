@@ -123,8 +123,13 @@ table: "Reading accept.sh" below).
   min(8, cores / 3)) through `scripts/par.py`, which ends each job's process group with the job; every
   job also takes one of the **machine-wide test slots** (`IDEIL_TEST_SLOTS`, default cores / 2; an
   `flock` on `/tmp/ideil-test-slots/slot-<k>`, shared by every runner of every worktree). A flow, test,
-  lane or check that fails while others run is run once more alone and named on a `retried alone` line
-  (it passes only when that run passes; in `qa.sh`'s summary `ok(retried)`); every job has its own temp
+  lane or check that fails while others run is run once more alone (`scripts/retry_rule.py`, one rule for
+  every runner). When that run passes, the result is **RETRIED**, a counted pass, only if the check is
+  marked timing-bound in `scripts/timing-bound.txt` (it asserts a duration, a rate or a CPU budget; each
+  row says why); any other check is **FLAKY**, which is not a pass: the stage and the run end non-green,
+  the first run's log is kept as `<name>.first.log` and named. A retry that fails again is FAIL. The
+  lines: `<runner>: RETRIED: <check> (timing-bound: …; first log …)`, `<runner>: FLAKY: <check> (…)`;
+  `qa.sh`'s summary `<stage>=RETRIED(…)` or `<stage>=FLAKY(…)` and `QA PASS (…; retried: …)`; every job has its own temp
   dirs, config, work dir and shot names, one log (`<out>/logs/<flow>.log`,
   `.lake/engine-test-out/par/<lane>.log`, `<log-dir>/shard-<k>.log`). `--serial` (and
   `gui-smoke.sh --foreground`, `qa.sh --serial`, `tests/engine/run.sh --serial`,
@@ -179,7 +184,8 @@ bash scripts/watch.sh status              # on/off, suite, since, the watch slot
   is held or another runner waits for it, that flow runs hidden instead (`watch: <flow> runs hidden
   (…)`).
 - **Results**: as a hidden run (same flows, checks, logs, summary); a flow that fails watched runs once
-  more hidden (`retried hidden`); `accept.sh`'s row starts with `(watched)`.
+  more hidden under the same retry rule (RETRIED only when it is timing-bound, else FLAKY);
+  `accept.sh`'s row starts with `(watched)`.
 - **Cost**: a watched gui-smoke is serial, so it takes many times as long as a hidden one, and
   `accept.sh`'s phase 2 waits for it; a watched golden run costs about what a hidden one does.
 
@@ -197,13 +203,15 @@ ACCEPT FAIL (1 of 15 checks not passed: 0 failed (), 1 skipped (bundle-test))
 ```
 
 One row per check: `result` PASS, FAIL or SKIPPED (a check the run cannot make, with its reason in the
-summary: never a silent pass), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
+summary: never a silent pass), RETRIED (a timing-bound check that failed beside the others and passed
+alone: a pass, counted on the last line), FLAKY (any other check that passed only alone: not a pass,
+its first log named), or `PASS` with `reused: …` in the summary; `seconds` its wall time;
 `dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails
 the run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N
 passed …`, `gui-smoke: PASS …`, `native view: N passed, 0 failed`, …) and the next line its log. A FAIL row: open that log (each suite names
-the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
+the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` (with `; k retried (…)`) only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
-(…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
+(…), Y flaky (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
 hand-over on made-up rows, without running a check.
 
 ## Isolation: a scratch HOME for every run
@@ -217,7 +225,14 @@ The design is in `docs/design/testing.md`.
    `scripts/home-isolate.sh` after `crashpad-off.sh` (Python suites: `scripts/home_isolate.py`):
    `HOME` and `CFFIXED_USER_HOME` are a fresh `/tmp/ideil-home.<random>`, with `ELAN_HOME`, `PATH`,
    `PYTHONUSERBASE` and the Playwright browsers still the real ones and `IDEIL_REAL_HOME` the real
-   home. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
+   home. The home records its holder (`.ideil-home-holder`: the shell's pid and its start time) and is
+   removed when that shell exits (an EXIT trap, set when the shell has none; a script that sets its own
+   replaces it). No run removes another run's home: `python3 -I scripts/home_isolate.py sweep`, which
+   `qa.sh` and `accept.sh` run first, removes only homes whose holder is gone (the pid not running, or
+   running with another start time) and keeps every home without a record; `--root DIR` points it at a
+   private folder (its self-test does; never test it on the shared `/tmp` while other runs are live).
+   It can be sourced from bash or zsh; in a shell where it cannot find its own folder it prints an error
+   and returns 1 before it changes anything. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
    too; a one-off launch by hand: `source scripts/home-isolate.sh` in that shell first, with the
    isolation variables on the command line of that launch. Never run a bare `lean`, `lake` or `elan`
    under a scratch HOME (so nothing is downloaded): use the toolchain's own `lake` by its full path.
@@ -428,9 +443,8 @@ named targets instead (below): the chrome is not on the cell grid.
 ## Scripted: `IDEIL_GUI_SCRIPT` and `scripts/gui-drive.sh`
 
 ```
-bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean
-shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke_palette.png
-shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke.png
+bash scripts/gui-drive.sh tests/gui/dialog_shot.txt tests/fixtures/ok.lean
+shot: /tmp/ideil-gui-drive.<checkout>/dialog_shot.png
 gui-drive: exit 0
 ```
 
@@ -439,19 +453,23 @@ than the checkout's (`scripts/fresh-binary.sh`: Lake's trace for a build's binar
 content of a fresh build, compared by normalised hash, so an identical copy passes whatever its time;
 `GUI_DRIVE_STALE_OK=1` runs an older one on purpose), runs it as a background instance
 (`IDEIL_GUI_BACKGROUND=1`, no lock needed; `GUI_FOREGROUND=1` for a visible window), copies the files
-into a temp dir (the app edits them; that dir also holds `gui.log`, the app's stderr, so the file tree
-shows `gui.log` then the files), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
+into a temp dir (the app edits them; it is the app's workspace, so nothing of the runner is in it: the
+app's stderr `gui.log` and the timeout marker go to the sibling folder `<work>.run`, `GUI_DRIVE_RUN`
+names another; a caller reads `<work>.run/gui.log`), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
 `IDEIL_RECENT=off`, `IDEIL_GUI_NO_DIALOGS=1` (no native file panels) and `IDEIL_SESSION=off`, prints every
 PNG the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`, default
 120 s). A run passes only when every `expect` step of its script ran: the app logs `expect ok` for each
 that held, so when it exits 0 with fewer (a step closed it before the rest), `gui-drive.sh` prints
 `gui-drive: FAIL (the app exited 0 after <n> of <m> expects; …)`, one `  not run: <step>` line for each
 expect that did not run, and exits 4. Every runner of scripted flows (`tests/gui/app-flows.sh`,
-`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow. Because the count
-reads `gui.log` in the work folder, a flow that searches or replaces across its workspace opens a subfolder
-as the workspace (a folder argument), so that the search never reads the log and a replace never rewrites
-it: the flow `search` (`tests/gui/search_in_files.txt`) does this, and reads the disk after Cancel and after
-Replace (`expect filecount`), and `tests/gui/app-flows.sh` reads it again after the app ends.
+`scripts/gui-smoke.sh`, `scripts/gui-regress.sh`) goes through it and fails such a flow. A flow may end
+with the app's exit: when its last step is the `quit` and every expect ran, the run passes (the flow
+`quit-save-all`, `tests/gui/quit_save_all.txt`, whose runner then reads the files on disk). The flow
+`search` (`tests/gui/search_in_files.txt`) reads the disk after Cancel and after Replace (`expect
+filecount`), and `tests/gui/app-flows.sh` reads it again after the app ends. A flow whose check depends
+on another process's write (an opener started by the app) waits for that write with `expect filecount`,
+never for the app's message (the flows `gate` and `mailto`, whose opener writes a second late on
+purpose).
 `bash scripts/gui-drive.sh --selftest` runs `tests/gui/quit_before_expects.txt`, whose app closes before
 its last two expects, and passes only when that run fails so. Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`; the
 app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
@@ -518,8 +536,8 @@ PNG shows the effect of every step before it. A parse error makes the app exit 1
 quits after that many milliseconds; `IDEIL_GUI_SHOT_CANVAS=1` makes every shot the canvas texture alone
 (cells only: no pane lines, tab boxes or cursor).
 
-`scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way and prints the shot
-paths, then the per-feature flows (`--list` names them). The command bar's `≡` opens the whole menu
+`scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way (with a copy of
+`nav.lean` in its work folder for the second tab) and prints the shot paths, then the per-feature flows (`--list` names them). The command bar's `≡` opens the whole menu
 tree as a two-level menu, so a mouse-only flow can reach any menu command without the `menu` step too;
 a right press on the status bar opens the panel menu (Problems … Scratchpad, Key Reference)
 (`tests/gui/menus_mouse.txt`).

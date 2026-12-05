@@ -153,8 +153,14 @@ a cell is malformed, or a cited test does not exist. "A test exists" means, per 
 a string literal starting with the cited prefix in the cited `LeanTests/<File>.lean`, and the file
 belongs to that layer's executable (a prefix, because many check names are interpolated); or a cited
 `engine:` text in `tests/engine/run.sh`; pty, the scenario file or `def test_x` in the cited Python
-file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh`; real QA, free text whose
-paths are checked. Mouse targets and behaviours are not enumerable from the code; their cited tests
+file; gui script, `tests/gui/<name>.txt` / `.sh` or `scripts/<name>.sh` that a runner runs; real QA,
+free text whose paths are checked. "A runner runs it" is exact: the closure of `qa.sh`, `accept.sh`,
+`gate.sh`, `gui-smoke.sh`, `gui-regress.sh`, `tests/gui/app-flows.sh` and every `tests/pty/test_*.py`
+(the pty runner's discovery), adding each `scripts/…` or `tests/…` script one of them names until
+none is new, names the script's path (a `.sh`) or its name (a `.txt` step script); otherwise the row's
+real-QA cell marks it `manual: docs/hand-tests/<file>.md`, a hand test that exists and names the
+script. A test that exists and that nothing runs tests nothing; the rule's self-test plants a reached,
+an orphaned and a manual script. Mouse targets and behaviours are not enumerable from the code; their cited tests
 are still validated. Menu rows are covered by a registry-wide wiring check (every menu id runs its
 command by mouse and by key equivalent) and single keys and chords by round-trip checks; whether the
 command's behaviour is tested is the command row's business. `--suggest` prints heuristic rows for
@@ -234,8 +240,10 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
   1800 s): the shard that takes the verdict oracle (`LeanTests/VerdictOracle.lean`, about 141 s of a
   173 s shard, the other shards about 33 s each, measured with the units' times) and the engine
   suite (about 105 s idle and beside the other stages, once past 360 s under a heavier load) are
-  bounded at twice what was seen, so a stage does not pass only on its retry, and `ok(retried)` means a check failed the
-  first time; the retry names the failed checks. Splitting the stub suite into stages by selectors was
+  bounded at twice what was seen, so a stage does not pass only on its retry. A failed test-binary stage
+  runs once more alone (`scripts/retry_rule.py`); its pass is `RETRIED`, a counted pass, only when every
+  check that failed the first time (its `FAIL:` lines) is timing-bound (`scripts/timing-bound.txt`: the
+  timing stages' units), and `FLAKY`, a failure, otherwise; the retry names the failed checks. Splitting the stub suite into stages by selectors was
   rejected: it needs a selector per half and a check that the halves equal the suite.
 - **Every entry point is run.** `LeanTests/TestEntryPoints.lean`, a unit of the stub suite, reads the
   sources under `LeanTests/` and fails, by name, on every entry point (a public top-level `def` whose
@@ -251,7 +259,9 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
 
 ### The gate a change runs before it is merged
 
-`scripts/gate.sh` runs, on a branch with the main line merged in: the build with warnings as
+`scripts/gate.sh` runs, on a branch with the main line merged in (its logs in `/tmp/<id>-gate`, which
+records the gate's pid and start time: a folder whose gate still runs is refused, an older one is moved
+aside, never deleted): the build with warnings as
 errors and the executables named; the change's own tests (stub units by name, always with the units
 that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
 engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
@@ -273,7 +283,9 @@ in the gate. `scripts/release-check.sh <tree>` runs
 `scripts/release_check.py`, which reads every file and path and fails on a path under a user's home
 folder (other than the placeholder names the tests use), a tool's scratch folder, a working-session
 link or id, the working branch's name, a work identifier, a numbered working round, a working log, a
-word for a workflow role, a word from a private list, a path under `docs/`, `scripts/`, `LeanTests/`
+word for a workflow role, a word from a private list, a short work tag (in a Lean file read in its
+comments, docstrings, strings and the Verso text after `#doc`, without fenced code blocks and inline
+code spans; a lower-case word of two letter-and-digit groups counts in prose too), a path under `docs/`, `scripts/`, `LeanTests/`
 or `tests/` that a text file names and the tree does not hold, a file over 1 MiB, and a missing
 `README.md`, `LICENSE` or `SECURITY.md`. A hit is accepted only by a row of the tree's
 `scripts/release-allow.txt` (`<rule> <path glob> <regular expression>`); a row that accepts nothing
@@ -306,7 +318,9 @@ Where a figure below names no machine or no date, it was not recorded.
 
 ## What is tested and what is proved
 
-- Every gate here has a self-test run as a stage of `scripts/qa.sh`: `style-check.sh --selftest`,
+- Every gate here has a self-test run as a stage of `scripts/qa.sh`: `feature-coverage.py --selftest`
+  (in `feature-coverage`: the run-by-a-runner rule on a planted tree), `retry_rule.py selftest` (in
+  `qa-retry-selftest`), `style-check.sh --selftest`,
   `ideil-doc-check --selftest` (in `doc-check`), `purity-doc.py selftest` (in `purity`),
   `brand-check.sh --selftest`, `docs-build.sh --selftest`, `layer-check.sh` (its self-test first),
   `gate.sh --selftest`, `tests/build/par_groups.sh`, `tests/build/qa_first_failures.sh`
@@ -322,8 +336,9 @@ Where a figure below names no machine or no date, it was not recorded.
   in `docs/STYLE.md` covers them.
 - The purity gate cannot judge whether a comment is right, and does not see functions defined inside
   here-documents or JavaScript strings.
-- The feature matrix checks that cited tests exist, not that they test what the row says; the rows'
-  meaning is reviewed by reading.
+- The feature matrix checks that cited tests exist and are run, not that they test what the row says;
+  the rows' meaning is reviewed by reading. A runner arm that a list does not name still counts as run
+  (`gen-registry.py --check` holds each listed flow to its arm, not each arm to a listing).
 - The quick gate's figures and limits are taken from the machine they were measured on; on a much
   slower machine a limit can be reached.
 - The release check searches for patterns; a private matter phrased in words not on its lists is not

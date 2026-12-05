@@ -176,9 +176,10 @@ bulk. Then it queues a press in the page and a jump to `link`, with which the fl
 ends. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten times. When the
 app exits with code 0 before all `expect` steps run, {file}`scripts/gui-drive.sh` fails the run
 with exit code 4. It also names each `expect` step that did not run. All flow runners use it. The
-runner writes the log of the app (`gui.log`) into the work folder, where it counts the
-`expect` steps that ran. Thus a flow that searches or replaces in all the files of its workspace
-opens a subfolder as the workspace (the flow `search` of {file}`tests/gui/app-flows.sh`).
+runner writes the log of the app (`gui.log`) into the folder `<work>.run` next to the work folder,
+and counts the `expect` steps that ran there. The work folder is the workspace of the app. Thus the
+Explorer, Go to File and the search do not show the files of the runner, and a replace cannot change
+them. A flow can end when the app exits, if its last step is `quit` and each `expect` step ran.
 
 ```
 resize 140 40
@@ -271,6 +272,11 @@ IDEiL reads the registry from the code, and nobody keeps it by hand. `ideil-feat
 * A feature has no row.
 * A row names a feature that is gone.
 * A row cites a test that does not exist.
+* A row cites a GUI script that no runner runs. The runners are {file}`scripts/qa.sh`,
+  {file}`scripts/accept.sh`, {file}`scripts/gate.sh`, {file}`scripts/gui-smoke.sh`,
+  {file}`scripts/gui-regress.sh`, {file}`tests/gui/app-flows.sh`, the modules of the pty suite, and
+  each script that they name. A script that a person runs by hand gets the mark
+  `manual: docs/hand-tests/<file>.md` in the column of real QA.
 
 Thus a new command without a test cannot land without notice. Also, a renamed test cannot leave its
 rows without a test.
@@ -477,6 +483,12 @@ tag := "arch-testing-gates"
   {file}`scripts/home-isolate.sh` sources {file}`scripts/env.sh`, so each suite does.
   {file}`scripts/home_isolate.py` is its Python twin.
 
+  The scratch home of a run records the process that made it, and the run removes the home when it
+  exits. `python3 -I scripts/home_isolate.py sweep` removes only the homes whose process is gone. It
+  never removes a home of a run that continues. You can source {file}`scripts/home-isolate.sh` from
+  bash or zsh. {file}`scripts/gate.sh` does not use the log folder of a gate that continues, and it
+  moves an old log folder aside.
+
   A fixture names its own toolchain in its {file}`lean-toolchain`. Its tests run that toolchain by
   full path. If it is not installed, they skip and name it.
 
@@ -505,7 +517,7 @@ tag := "arch-testing-gates"
   ({file}`scripts/release-tree.sh` exports that tree). It fails in these cases:
 
   * a machine path
-  * a work identifier or a workflow word
+  * a work identifier or a workflow word, also in the prose of the manual and in docstrings
   * a path that a text names and that the tree does not hold
   * a file over 1 MiB
   * a missing {file}`README.md`, {file}`LICENSE` or {file}`SECURITY.md`
@@ -647,8 +659,9 @@ tag := "arch-testing-gates"
 
   A check that the run cannot make (a missing fixture, a tool that is not there) is a `SKIPPED` row
   with its reason. It is never a silent pass, and the last line counts it as not passed:
-  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. The last line is
-  `ACCEPT PASS` only when each check passed.
+  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`. A check that failed and then
+  passed alone is a `RETRIED` row when it is in {file}`scripts/timing-bound.txt`, and a `FLAKY` row
+  otherwise. A `FLAKY` row is not a pass. The last line is `ACCEPT PASS` only when each check passed.
 
   `bash scripts/accept.sh --selftest` checks those rows and the last line on made-up rows. It also
   checks the hand-over between the bundle checks, and runs no check (the `accept-selftest` stage of
@@ -672,8 +685,12 @@ tag := "arch-testing-gate-run"
 * It starts fewer stages while the load average is above the number of cores. Thus a gate next to
   other gates does not keep its own stages from the CPU until their time limits.
 * Each stage has a limit of at least one and a half times the longest run seen next to other gates.
-* A failed test binary runs one more time alone, again through `par.py`. It is reported
-  `ok(retried)`, with the checks that failed the first time.
+* A failed test binary runs one more time alone, again through `par.py`
+  ({file}`scripts/retry_rule.py`). If that run passes, and each check that failed the first time is
+  in {file}`scripts/timing-bound.txt`, the stage is `RETRIED`. This is a pass, and the summary counts
+  it. Each line of the list names a check that measures a duration, a rate or a CPU budget, and gives
+  the reason. If another check failed the first time, the stage is `FLAKY`. This is a failure, and
+  the log of the first run stays as `<stage>.first.log`. All runners use the same rule.
 * It runs each job in its own process group, and ends the group when the job ends. Thus no child of
   a finished or timed-out stage continues to run. The stage `par-selftest`
   ({file}`tests/build/par_groups.sh`) checks this.

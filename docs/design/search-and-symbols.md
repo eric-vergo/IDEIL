@@ -156,7 +156,11 @@ lazy quantifiers, and capture groups.
   is `no longer there`, and the write is told not to create (`writeChecked … (create := false)`), so a
   replace never brings a deleted file back. Names in the message are the path in the folder, cut in
   the middle past `State.nameMax` (48) characters, with control characters as their pictures
-  (`Screen.safeText`), so the terminal and the GUI toast show the same bounded text.
+  (`Screen.safeText`), so the terminal and the GUI toast show the same bounded text. The query and
+  the replacement in the replacement prompt, the confirmation and the no-match message take the same
+  form past `State.queryMax` (60) characters (`State.shownQuery`, through the shared
+  `State.shownText`): a query pasted with a line break or a bidirectional control cannot split or
+  reorder the prompt.
 - **Inputs take the text as typed**: abbreviations expand only in the editor, in every quick-pick input
   (the search prompts, the palette, Go to File, Go to Line, rename, the commit message), as in VS Code.
   A Unicode character still reaches an input by paste or by the selection the prompt starts with.

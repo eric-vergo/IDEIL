@@ -65,7 +65,15 @@ fresh scratch folder `ideil-home.<random>` in the system's temporary folder, one
 `HOME` for `NSHomeDirectory`, the Caches and Application Support folders and WebKit's data store. What
 needs the real home is passed explicitly: `ELAN_HOME` (and the toolchain's `bin`, below),
 `PYTHONUSERBASE`, `PLAYWRIGHT_BROWSERS_PATH`; `IDEIL_REAL_HOME` keeps the real home for the read-only
-tools. Nested scripts keep the scratch home they got; scratch homes older than a day are removed.
+tools. Nested scripts keep the scratch home they got. A home records its holder (`.ideil-home-holder`:
+the pid of the shell or Python process that made it and that pid's start time) and is removed when
+that process exits (an EXIT trap set when the shell has none; `atexit` in Python, only in the process
+that made it). No run removes another's home: `home_isolate.py sweep` (run first by `qa.sh` and
+`accept.sh`) removes only homes whose holder is gone, the pid not running or running with another
+start time, and keeps every home without a record, which an older checkout's run may still use. An
+age rule was rejected: a long run's home is old and still in use. The script finds its own folder
+before it changes anything (`BASH_SOURCE` in bash, `%x` in zsh) and refuses with status 1 where it
+cannot.
 `open -n` does not pass the shell's environment to the app it starts, so launches through it add the
 `--env` arguments in `IDEIL_OPEN_ISOLATE`. There is no switch to turn the isolation off.
 
@@ -194,10 +202,16 @@ prints nothing.
   first leaves); the engine lanes that build or import Mathlib twice; the Mathlib pty tests (one
   Mathlib process per run); `tests/pty/test_crash.py`, a serial pass after the shards so its signals
   and aborting fixtures never compete with them; `scripts/mathlib-check.sh` under its own lock.
-- **Retries are reported, never silent.** A pty test, an engine lane, a GUI flow or a test binary that
-  fails under parallel load runs once more alone and is named (`pty: retried alone: <id> …`,
-  `ok(retried)`); `accept.sh` reruns a whole check once after the others. A check passes only when
-  that run passes, so a real breakage fails twice.
+- **A pass on a retry is green only for a timing-bound check.** A pty test, an engine lane, a GUI
+  flow, a test binary's stage or an acceptance check that fails beside other work runs once more alone,
+  through one rule (`scripts/retry_rule.py`: the shell runners hand it par.py's job list and summary,
+  the pty runner calls its verdict). When the retry passes, the result is RETRIED, a counted pass, only
+  when every check that failed the first time is a row of `scripts/timing-bound.txt` (runner, check
+  glob, reason: the check asserts a duration, a rate or a CPU budget); otherwise it is FLAKY, a failure
+  of the stage and the run with the first log kept and named. A retry that fails again fails. Only the
+  checks that were retried before are retried; the retry is kept for the others because it tells a
+  flaky check (an intermittent defect, to be found) from a broken one. A per-runner allow-list of
+  retried checks was rejected for one list with a reason per row, read by every runner.
 - **Result stamps.** `scripts/tree-stamp.sh` keys a pass on a hash of the working tree's content
   (tracked and untracked files written as a git tree through a scratch index) and of the built
   binaries the checks run, so `accept.sh` and `mac-smoke.sh` do not run a check that already passed on
@@ -391,7 +405,10 @@ engine output line) failed that suite after its retry, with every other check pa
 ## What is tested and what is proved
 
 - The tooling's self-tests run as gate stages: `scripts/gui-lock.sh selftest`, `scripts/watch.sh
-  selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`,
+  selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`, `scripts/home_isolate.py
+  selftest` (the sweep on a private root, the removal at exit from bash and zsh, the refusal without the
+  script's folder), `scripts/retry_rule.py selftest` (a planted check that fails once then passes:
+  FLAKY unmarked, RETRIED marked; one that always fails: FAIL; through par.py and the pty runner),
   `scripts/crashdump-check.sh selftest`, `tests/build/par_groups.sh` (`par-selftest`),
   `scripts/toolchain-suites-check.py` and `scripts/trust-suites-check.py` with planted cases.
 - `LeanTests/ConfigDirectory.lean` (the settings directory rule) and `tests/pty/test_settings_directory.py` (real runs

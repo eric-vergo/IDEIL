@@ -274,7 +274,8 @@ The message names at most three files, and files that IDEiL partly replaced come
 gives the number of the other files and of their matches, for example `, and 2 more (3 matches)`.
 Thus the matches replaced and the matches that the message names add up to the count of the dialog.
 Each name is the path in the folder. IDEiL cuts a name of more than 48 characters in the middle
-with `…`. A control character in a name shows as its picture, for example `␛` for ESC.
+with `…`. A control character in a name shows as its picture, for example `␛` for ESC. The prompt
+and the dialog show the query and the replacement in the same way, cut past 60 characters.
 
 IDEiL writes a file only if its real path (every symbolic link resolved) is inside the folder. It
 checks this again directly before the write. Thus a link that changed after the search cannot send
