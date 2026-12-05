@@ -1606,11 +1606,12 @@ file := "Build-bundle-and-gate-scripts"
 
   The proofs gate (stage `proofs` of `scripts/qa.sh`). First it builds the checker, which imports
   only the modules of Lean, before it builds code of IDEiL. It copies the checker out of the tree
-  and records its SHA-256. Then the checker scans the sources of each module that the programs and
-  the theorems import, before the build. The code that runs during a build must be in files that
-  the check pins, and each `initialize` must make a reference. Then the gate builds the theorems
-  (warnings as errors), the root of each program and the planted faults, and runs the self-test of
-  the check.
+  and records its SHA-256. Before the first run of Lake, it compares the lakefiles and manifests of
+  the dependencies with `scripts/dependency-pins.txt`. Then the checker reads the sources of each
+  module that the programs and the theorems import with the parser of the Lean toolchain, before
+  the build. A file with a form that is not on the closed lists of the check must be pinned by its
+  digest, and each `initialize` must make a reference. Then the gate builds the theorems (warnings
+  as errors), the root of each program and the planted faults, and runs the self-test of the check.
 
   The verdict process reads the data of the modules and runs none of their code. It checks the
   axioms of each declaration against the allow-list, the sources for banned tactics and options,
@@ -1624,7 +1625,8 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it orders the builds and processes of a second Lake package and
   compares files. The Lean program `proofs/ProofsCheck.lean` does the checks.
 
-  License: Apache-2.0. The file defines `main`, `step`, `modules`, `checked`, `verdict`, `recheck`.
+  License: Apache-2.0. The file defines `main`, `step`, `modules`, `checked`, `verdict`, `recheck`,
+  `dependency_files`, `dependencies_pinned`.
 
 
 # GUI shims (C, CoreFoundation)

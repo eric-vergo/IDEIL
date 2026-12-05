@@ -106,11 +106,13 @@ compares each step with a model that uses lists of characters.
 The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
 each run:
 
+* Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with
+  their pinned digests.
 * The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker
   that it keeps outside the tree.
-* Before the build, the checker scans the sources of the modules. Code that runs during a build
-  must be in a file that the check pins. Each `initialize` must make a reference and do nothing
-  more.
+* Before the build, the checker reads the sources of the modules with the parser of the Lean
+  toolchain. Each node of each command must have a kind on a closed list. A file with a different
+  node must be pinned by its digest. Each `initialize` must make a reference and do nothing more.
 * The package is built with warnings as errors.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.

@@ -18,9 +18,11 @@ The parts:
 - `proofs/ProofsCheck.lean`: the axiom, docstring and source check, and the generator of the chapter and of
   its index; `proofs/ProofsCheck/Digest.lean` (SHA-256 and the digest of a declaration) and
   `proofs/ProofsCheck/Pins.lean` (the closed lists of C bindings, `unsafe` declarations, pinned digests and
-  the source files of build-time code), the library `ProofsCheckParts`. The checker imports only Lean's own
-  modules.
-- `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`.
+  the source files pinned whole) and `proofs/ProofsCheck/Parse.lean` (the scan's reading of a source with the
+  toolchain's parser, and its closed lists of node kinds, attributes and names), the library
+  `ProofsCheckParts`. The checker imports only Lean's own modules.
+- `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`; `scripts/dependency-pins.txt`: the
+  digests of the dependencies' lakefiles and manifests, which the gate checks before Lake runs.
 - `manual/Manual/ProvedProperties.lean` (generated): the chapter; `manual/proved.tsv` (generated): the index
   from which `scripts/api-coverage.sh` adds a line to each API page naming the theorems about its module.
 - `docs/STYLE.md`, "Pure code" and "Proofs (`proofs/`)": the rules for writing code that can be proved about and
@@ -185,8 +187,10 @@ comparison of the generated files; the second check. Each step that runs the che
 copy's SHA-256 with the one recorded when it was built. The script is one function called at its end, so
 bash has read all of it before any step runs.
 
-1. **Checker, scan, build.** The checker (`lake build --wfail ideil-proofs-check`) imports only Lean's own
-   modules, so its build compiles and runs nothing of IDEiL's; it is built before anything of IDEiL is, copied
+1. **Dependencies, checker, scan, build.** Before any `lake` run, the lakefile and manifest of every package
+   under the root's `.lake/packages` are compared with `scripts/dependency-pins.txt`. The checker (`lake -R
+   build --wfail ideil-proofs-check`, the lakefiles elaborated again) imports only Lean's own modules, so its
+   build compiles and runs nothing of IDEiL's; it is built before anything of IDEiL is, copied
    into the scratch directory (outside the repository, mode `500`) and its SHA-256 recorded. The
    toolchain runtime's symbols are listed (`nm -gjU` of `libleanshared.dylib`). Then the **source scan before
    the build** (`--scan`, below) reads the sources of every module the program roots and the theorems import.
@@ -405,43 +409,161 @@ bash has read all of it before any step runs.
 
 ### The source scan before the build
 
-A metaprogram of a walked module runs while the modules are built, with the rights of the build, before any
-check of the built declarations: it could rewrite the checker, its inputs or the script, or the `.olean` files
-the verdict reads (the review planted `run_cmd` blocks that added a `_unsafe_rec` past the elaborator and that
-patched the compiler's LCNF table, and an initializer that forged the verdict). So the walked modules' sources
-are scanned before anything of them is built (`ideil-proofs-check --scan`, `scanFaults`): the modules the
-program roots and the theorems import, found from the sources' headers (`Lean.Elab.parseImports`) on the
-package's source path, without the toolchain's. In each source's code (comments, docstrings, strings,
-character and name literals skipped):
+A metaprogram of a walked module runs while the modules are built, with the rights of the build,
+before any check of the built declarations: it could rewrite the checker, its inputs or the
+script, or the `.olean` files the verdict reads (the reviews planted `run_cmd` blocks that added
+a `_unsafe_rec` past the elaborator and that patched the compiler's LCNF table, an initializer
+that forged the verdict, and an `#eval` after `open Lean in`). A verdict that reads declarations
+cannot see compiled code that such a metaprogram patched. So the design rests on one property,
+which only the scan before the build gives: **no code of a walked module that is not pinned runs
+while the modules are built**.
 
-- a command that runs code while a module is built, or defines syntax that can expand to one, at the start of a
-  command (`entryCommands`: `run_cmd`, `run_elab`, `run_meta`, `#eval`, `elab`, `elab_rules`, `macro`,
-  `macro_rules`, `syntax`, `notation`, the `infix` forms, `simproc`, `register_option` and the like), an
-  attribute that makes a declaration run at build time or replaces compiled code (`entryAttrs`:
-  `implemented_by`, `term_elab`, `command_elab`, `tactic`, `macro`, `csimp`, `env_linter`, the `builtin_`
-  forms), or `native_decide` and `run_tac` anywhere, pins the file whole: its text's SHA-256 is on
-  `Pins.metaFiles`, and so is every walked file it imports. Today: `Ideil/Core/LineDiff.lean` (the two
-  `implemented_by`), `Ideil/Engine/RuntimePins.lean` and `Ideil/Kernel/CheckerPins.lean` (two term elaborators
-  that read the toolchain's libraries at build time) and `Ideil/Kernel/BuildHash.lean`, which they import;
-- `initialize`, `builtin_initialize`, `unsafe` and the attributes `extern`, `export` and `init` are counted per
-  file (`Pins.metaSites`); a new one needs a deliberate edit;
-- every `initialize` is `initialize r : T ← IO.mkRef e` with a term `e` that binds nothing (`initShapeFault?`):
-  such an initializer allocates a reference and evaluates a pure term when an importing module is built. The
-  product's other initializers (trace switches read from the environment, a mutex, the installation of the
-  trust decision) are `builtin_initialize`, which runs when a program starts and never in a build;
-- every `extern` names a symbol that an object built from `c/` defines and that is not the runtime's
-  (`externSymsAt`), so no binding of the runtime can be called at build time.
+**What is walked.** The modules the program roots and the theorems import, found from the
+sources' headers by Lake's own header reader (`Lean.parseImports'`, whose imports Lake hands to
+`lean`), on the package's source path without the toolchain's: IDEiL's own modules and the
+modules of the packages it requires (LeAnTeX and PILean), read from the root's
+`.lake/packages`, the folders the app is built from (583 files today, 114 of them the
+dependencies': 102 of LeAnTeX, 12 of PILean). The proofs package shares those folders
+(`packagesDir := "../.lake/packages"` in `proofs/lakefile.lean`), so the scan, the build and the
+verdict read one tree of dependency sources and build outputs, the one the app links.
 
-A token hidden by a macro is not seen by a text scan; a macro needs a file that defines one, and that file is
-pinned whole. Pure code cannot run an action: an action runs at build time only through an initializer (held to
-`IO.mkRef`), an elaborator or macro (pinned files), an unsafe declaration or replacement (counted, and pinned
-after the build), or an `extern` (only symbols of `c/`, which no `lean` process has). After the build the verdict
-holds the same surface on the declarations (`compiledFaults`: the initializer form, the closed lists, the digests,
-the environment writers), so a declaration that a hidden token made is refused there too.
+**How a source is read** (`ideil-proofs-check --scan`, `proofs/ProofsCheck/Parse.lean`). Each
+source is parsed with the toolchain's own parser, header and commands, as `lean` parses it when
+Lake builds the module, and the syntax trees are judged, not the text:
 
-`IdeilProofs.Support` sits inside the library's glob, so it is exported, axiom-checked and scanned like every
-module; it is not listed in the chapter. A library outside the glob would escape the second check and the scan, and a
-theorem there could carry an unchecked declaration into a listed one.
+- *The parser's tables.* `lean` parses a file's commands with the parser tables of the modules it
+  imported. The scan imports the toolchain modules the walked files import (`importModules`
+  without extensions: no initializer and no extension of any module runs) and, for each file,
+  builds exactly the toolchain's part of those tables: the parser entries of every toolchain
+  module in the file's import closure, added with the toolchain's own import function
+  (`ScopedEnvExtension.addImportedFn`). No walked module is imported. To that come the syntax
+  declarations of the pinned files the file imports, in the one form the scan reads exactly
+  (below). What else `lean` would have can differ only in ways the scan proves harmless, or
+  refuses:
+  - the scoped syntax of the toolchain, which an `open` or a `namespace` makes active (which
+    namespace an `open` reaches depends on the walked namespaces, which the scan does not know):
+    the entries of every toolchain namespace the file may make active (`mayActivate`: one of its
+    opened names is a suffix of the namespace) must be inert for it (`inertFor`): each parser
+    among them is indexed by first tokens none of which occurs in the file's text, and each token
+    they add is in the file's token table already or occurs nowhere in its text. Lean's parser
+    tries an indexed parser only at one of its first tokens, and a token changes how text is split
+    only where it occurs, so the file parses the same whether `lean` activates them or not;
+  - the options and the open namespaces: the parser reads them only in quotations and in the
+    resolution of parser names there (Lean 4.36's `Lean.Parser`), and quotations are not allowed;
+  - the header: Lake's header reader and the frontend's must find the same imports; a file of
+    the module system or with a `#lang` line is refused.
+- *Syntax from walked files.* No allowed form adds a parser entry, so only a pinned file can.
+  A pinned file whose only build-time forms are global `syntax` declarations of atoms
+  (`syntax (name := k) "a%" : term`) and elaborator attributes for those kinds is read exactly:
+  its parser is `leadingNode k maxPrec` of the atoms, as `Lean.Elab.Command.elabSyntax` builds it,
+  and the scan adds it to the file's own parse and to every importer's (`addAtomSyntax`). A use
+  of such syntax in a file that is not pinned is a node of kind `k`, which is not allowed. Any
+  other pinned file with a build-time form may change the parser's tables (a `macro_rules` on a
+  toolchain kind, a `notation`, a metaprogram), and every walked file that imports it must be
+  pinned too (`Read.openSyntax`).
+- *What is allowed.* Every node of every command's tree has a kind on the closed list
+  `Parse.allowedKinds` (the 345 kinds the walked code uses today, each reviewed: declarations,
+  terms, tactics, `open`, `namespace`, `section`, `variable`, `set_option`, `export`, `mutual`,
+  `#guard`, the `in` combinators, which the walk reads like every other node, `@[simp]`,
+  `@[instance]`, `universe`, `protected`). On top of that: every attribute name (`@[n]`) is on
+  `allowedAttrs` (`inline`, `noinline`, `macro_inline`, `always_inline`, `match_pattern`,
+  `reducible`, `irreducible`, `semireducible`); every `deriving` class on `allowedDeriving` (the
+  toolchain's handlers of `Inhabited`, `Nonempty`, `Repr`, `BEq`, `DecidableEq`, `Hashable`,
+  `Ord`, `ToJson`, `FromJson`); every tactic configuration item on `allowedConfig` (`+kernel`;
+  not `+native`, and no configuration term, which the toolchain evaluates); every option on
+  `allowedOptions` (`maxRecDepth`, `maxHeartbeats`); no identifier names the kernel's evaluation
+  of compiled code (`reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`);
+  every `initialize` is `initialize r : T ← IO.mkRef e` with no `do` and no `←` in `e`; every
+  `extern` names a symbol that an object built from `c/` defines and that is not the runtime's.
+  Not allowed, among others: `#eval`, `#exit`, `run_cmd`, `run_elab`, `run_meta`, `elab`,
+  `elab_rules`, `macro`, `macro_rules`, `syntax`, `declare_syntax_cat`, `notation`, the `infix`,
+  `prefix` and `postfix` forms, `simproc`, `register_option` and the other `register_` and
+  `declare_` commands, `attribute`, `deriving instance`, `#guard_msgs`, quotations,
+  `native_decide`, `run_tac`, `by_elab`, `unsafe`, `@[implemented_by]`, `@[init]`, `@[export]`,
+  `@[command_elab]` and every attribute not listed, whatever the name's quoting.
+- *Pins.* A source with a form outside these lists, or with text the toolchain's parser does not
+  read, must be pinned whole: its text's SHA-256 is on `Pins.metaFiles`. When the form may run
+  code while modules are built (`Parse.Need.build`: everything but the next case), the walked
+  files it imports are pinned too, since that code can call theirs. When the form only gives the
+  file compiled code of its own (`Parse.Need.own`: `unsafe`, `implemented_by`), the file alone is
+  pinned. Today 7 files: `Ideil/Kernel/CheckerPins.lean` and `Ideil/Engine/RuntimePins.lean`
+  (two term elaborators that read the toolchain's libraries at build time, each an atom-only
+  `syntax` with its `@[term_elab]`) and `Ideil/Kernel/BuildHash.lean`, which they import;
+  `Ideil/Core/LineDiff.lean` (two `implemented_by`), `Ideil/Project/AutoBlueprintCore.lean`,
+  `Ideil/Engine/Embedded.lean` and `EngineMain.lean` (`unsafe`). No dependency file is pinned:
+  the LeAnTeX and PILean modules in the closure hold no form outside the lists.
+- *Counts.* In the other sources, `initialize`, `builtin_initialize` and `extern` are counted per
+  file (`Pins.metaSites`), as the parse finds them; a new one needs a deliberate edit.
+
+`lake exe ideil-proofs-check --scan --print ROOT…` (the roots of `scripts/proofs-check.sh`'s scan
+step) prints both lists as the sources have them, each pinned file with why; a change of a pinned
+file, a new pin and a dependency's move (below) are made by replacing the lists with that output
+after reading the diff of the files concerned.
+
+**Why an allowed file runs no walked code at build time.** Assumptions: the toolchain (its
+parser, elaborator, kernel, compiler and interpreter, and Lake) behaves as its source says; Lake
+runs `lean` on each module with the imports of its own header reader and with the options,
+plugins and libraries that the lakefiles name, and the lakefiles are pinned (the trusted base,
+below); the build folders are written only by the build (no program built from walked code has
+written them before the check). Then, for a walked file `F` that is not pinned:
+
+1. The tree the scan judges is the tree `lean` parses (the reading above).
+2. While `F` is built, `lean` runs code of a walked module only through: an elaborator, macro,
+   attribute handler, deriving handler, simproc or tactic of a walked module; an initializer of a
+   walked module that `F` imports, which `lean` runs when it imports the module; the
+   interpreter's evaluation of a walked term; or the kernel's evaluation of compiled code. The
+   compiler compiles walked definitions and runs none.
+3. A walked elaborator, macro, handler, simproc or tactic is registered only by a form that is
+   not allowed (a syntax command, an `elab`, `macro`, `simproc`, `register_` command, an
+   elaborator or parser attribute) or by an initializer that is not `IO.mkRef e`: so it is in a
+   pinned file, and is used either through its own syntax kind (not allowed in `F`) or, when it
+   rewires a toolchain kind, only by files that must be pinned (`Read.openSyntax`). The
+   toolchain's deriving handlers are the only ones `F` can name.
+4. A walked initializer that `F` imports is `IO.mkRef e` (or a `builtin_initialize`, which runs
+   only when a program starts, not in `lean`): it allocates a reference and evaluates the pure
+   term `e`.
+5. The interpreter evaluates walked terms for `#guard` and for those `e`; the toolchain's
+   elaborators of the allowed kinds evaluate no other walked term (configuration terms and
+   `+native` are not allowed). The kernel evaluates compiled code only for `Lean.reduceBool` and
+   `Lean.reduceNat`, which no allowed file names, and which only `native_decide` and
+   `decide +native` would introduce.
+6. Evaluating a pure term performs no action: a safe declaration cannot name an unsafe one (the
+   kernel's rule), so a pure term reaches unsafe code only through an `implemented_by` (pinned),
+   an `extern` (a symbol of `c/`, which no `lean` process has: the interpreter fails), or the
+   toolchain's own; and in Lean 4.36 `IO.RealWorld` is opaque, so no pure term can run an `IO`
+   action (applying one to a world does not type-check, and `Void.mk` needs a world). The pinned
+   unsafe code is `IO`-typed (the two `extract`/`scriptMain`, `enableInitializersExecution` in
+   `IO` blocks) or a pointer comparison (`samePtrImpl`, `sameOrEqImpl`), so a pure term reaches
+   no action through it either. What remains is the toolchain's pure functions that write
+   diagnostics (`dbgTrace`, `panic!`).
+
+So in a build only the pinned files' code runs (the two term elaborators, where their syntax is
+used, which is only in their own files) besides the toolchain's, together with the `IO.mkRef`
+allocations and the evaluation of pure walked terms that perform no action. After the build the
+verdict holds the same surface on the declarations (`compiledFaults`: the initializer form, the
+closed lists, the digests, the environment writers).
+
+**Residual risk: the pinned syntax and elaborators.** A file that is not pinned cannot use a
+pinned file's syntax (its kind is not allowed), and a pinned file whose build-time code may write
+the parser's tables or rewire a toolchain kind forces every importer to be pinned. So a hostile
+file that is not pinned cannot combine the fixed pinned syntax into a build-time effect. The
+pinned elaborators themselves read files and run `/usr/bin/shasum` while their own module is
+built (reviewed: they return a literal and write nothing); no pinned or dependency file defines
+an `elab` that evaluates its argument or a macro that expands to a command.
+
+**Dependency configuration.** Lake runs a package's lakefile when it loads the workspace, before
+any check. `scripts/proofs-check.sh` therefore compares the lakefile and the manifest of every
+package under the root's `.lake/packages` with `scripts/dependency-pins.txt` (SHA-256) before its
+first `lake` run, and fails on a file that differs or is not listed; it runs Lake's first load of
+the proofs package and of the engine with `-R`, so the pinned lakefiles are elaborated again
+rather than a saved configuration loaded. On a deliberate move of a dependency's pin, `bash
+scripts/proofs-check.sh --dependency-pins` prints the new lines, and `--scan --print` the new
+source pins if a dependency file needs one; both are reviewed as a change of the trusted base.
+
+`IdeilProofs.Support` sits inside the library's glob, so it is exported, axiom-checked and scanned
+like every module; it is not listed in the chapter. A library outside the glob would escape the
+second check and the scan, and a theorem there could carry an unchecked declaration into a listed
+one.
 
 ### The chapter
 
@@ -591,8 +713,61 @@ root's toolchain and the git packages they share with the root's manifest to be 
   still rewrite another module's `.olean` inside the build folder. Not taken; the source scan keeps such code
   out before the build.
 
+- **Finding build-time commands in the text** (a tokenizer that skips comments and strings, and a command
+  word at the start of a line after attributes and modifiers). An `#eval` after `open Lean in`, after
+  `set_option … in` or on the line of a declaration passed with no fault and ran in the build, and the
+  tokenizer lost its place in some files (it did not see three `builtin_initialize` of
+  `Ideil/Project/Setup.lean` and four `initialize` of `Ideil/UI/App/Files.lean`). Rejected for the
+  toolchain's parser and a closed list of node kinds, which judges every node wherever it stands.
+- **Parsing with the builtin parsers only** (an empty environment). Most of Lean's own notation (`+`,
+  `::`, `×`, `if`, `[…]`) is defined by `syntax` and `notation` in `Init` and is not builtin, so every
+  file failed to parse. Taken instead: the toolchain's parser tables of the modules each file imports,
+  added from the modules' data with the toolchain's import function, without loading any extension.
+- **One environment for all files** (the union of the toolchain modules the walked files import). 580 of
+  the 583 files parsed with it, but a file would be parsed with tables it does not import. Rejected for one
+  set of tables per set of toolchain imports (cached), exact by construction.
+- **Loading the toolchain's extensions with `importModules (loadExts := true)`**. Lean 4.36 requires
+  initializers to be enabled for it, and the checker refuses to run with them. Not needed: the parser's
+  entries are read from the modules' data and added with the toolchain's own `addImportedFn`.
+- **Loading the pinned files' parser tables from their `.olean`**. The scan runs before the build, when
+  those files may not exist or may be stale. Taken instead: the one form of syntax the walked code declares
+  (a global `syntax` of atoms) is rebuilt from the parsed declaration, as `elabSyntax` builds it; any other
+  syntax forces its importers to be pinned.
+- **Emulating `open` and `namespace` for the toolchain's scoped syntax.** Which namespace an `open`
+  reaches depends on the walked namespaces, which are not known before the build. Rejected for the
+  inertness rule, which holds whether `lean` activates a namespace or not.
+- **Pinning every importer of a file with `unsafe`** (the rule for build-time code). `EngineMain.lean` and
+  `Ideil/Engine/Embedded.lean` import most of the engine, which would then all be pinned. Not needed:
+  `unsafe` and `implemented_by` code runs only in the programs, or where a pure term reaches it, and the
+  pinned unsafe code performs no action from a pure term; the file alone is pinned.
+- **Allowing `#guard`, `initialize` terms and configuration terms by argument alone.** Configuration terms
+  are refused (the toolchain evaluates them and they can name any walked function); `#guard` and the
+  `IO.mkRef` term are allowed because a pure term performs no action in Lean 4.36 (`IO.RealWorld` is opaque;
+  an experiment that applied `IO.FS.writeFile` to a world did not type-check) and all unsafe code is pinned.
+- **Two dependency trees** (`proofs/.lake/packages` for the check, the root's for the app). The check
+  judged other copies than the app links, both editable. Rejected for `packagesDir := "../.lake/packages"`
+  in `proofs/lakefile.lean`, which Lake 4.36 honours without moving any pin.
+
 ## What is tested and what is proved
 
+- The scan's self-test (`scanSelftest`): 23 forms that run code at build time or define syntax (`#eval`,
+  `run_cmd`, `run_elab`, `run_meta`, `elab`, `macro`, `syntax`, `declare_syntax_cat`, `notation`, `infixl`,
+  `prefix`, `macro_rules`, `elab_rules`, `simproc`, `register_option`, an `initialize` that runs an action,
+  `@[init]`, `@[command_elab]` plain and «quoted», `#exit`, `#guard_msgs in #eval`, `deriving instance`,
+  `attribute`), each in 13 positions (the start of a line, after `open … in`, `set_option … in`,
+  `variable … in` and two combinators, inside a `namespace`, after a docstring, after an attribute and
+  modifiers, on a declaration's line, on a continuation line, after a Unicode space, after a byte-order mark,
+  inside `mutual`), must each be refused; so must `native_decide` deep in a proof, `run_tac`,
+  `decide +native`, `Lean.ofReduceBool`, a configuration term, an unknown attribute, a `deriving` class of the
+  file's, initializers with `do` and `←`, an `extern` of the runtime and one with inline C, a quotation, an
+  `unsafe` term, a use of a pinned file's syntax in an importer, an importer of a pinned file with a
+  `macro_rules`, the toolchain's scoped syntax used after its `open`, a module of the module system and a
+  `#lang` line; and a file of allowed forms, an importer of a pinned file that does not use its syntax and an
+  `open` of scoped syntax that the file does not use must pass. Each mutation (the command after `in` not
+  read, every command kind allowed, every attribute allowed, terms and tactics not read, identifiers not
+  judged, scoped syntax not checked) must let one of the refused plants pass. The change that broke the
+  textual scan (an `#eval` after `open Lean in` in `IdeilGui/Native.lean`) is applied to a copy of the file's
+  text in memory and scanned with its real imports: it must be refused.
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `CompiledRewrite.lean`, the rules of
@@ -629,21 +804,40 @@ The guarantee (the caches' state changes only by `run` or `runGet` of an operati
 raising its generation, and compiled code computes what the theorems are about) rests on these, and on nothing
 else the check could read:
 
-1. **The Lean toolchain** (`lean-toolchain`: its kernel, elaborator, compiler, runtime and libraries, and the
-   `.olean` format it writes), and con-leche for the second check.
-2. **The check's own sources and build**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/`, `proofs/lakefile.lean`,
+1. **The Lean toolchain** (`lean-toolchain`: its kernel, elaborator, compiler, interpreter, runtime and
+   libraries, its parser and the parser tables of its modules, which the scan reads as `lean` does, Lake,
+   and the `.olean` format it writes), and con-leche for the second check. The scan's argument also takes
+   from the toolchain that its pure functions perform no action beyond writing diagnostics (`dbgTrace`,
+   `panic!`), that `IO.RealWorld` stays opaque, and that its parser reads the options and the open namespaces
+   only for quotations (Lean 4.36's `Lean.Parser`).
+2. **The check's own sources and build**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the closed
+   lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
    `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`, `scripts/env.sh`, the
-   root `lakefile.lean` and `lake-manifest.json` (Lake runs them to build anything), and the plants under
-   `tests/fixtures/proofs/` (their metaprograms run when the plants are built). `scripts/trusted-base.txt`
-   lists these files; `scripts/release-check.sh` prints the ones a branch changed.
-3. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
+   root `lakefile.lean` and `lake-manifest.json` (Lake runs them to build anything; the root lakefile's
+   `globs` decide which modules a library holds, and the scan walks what the program roots import), the
+   dependencies' lakefiles and manifests as pinned in `scripts/dependency-pins.txt` (Lake runs them too;
+   the script checks them before its first `lake` run), and the plants under `tests/fixtures/proofs/` (their
+   metaprograms run when the plants are built). `scripts/trusted-base.txt` lists these files;
+   `scripts/release-check.sh` prints the ones a branch changed.
+3. **One tree of dependencies**: the proofs package reads LeAnTeX and PILean from the root's
+   `.lake/packages` (`packagesDir`), the sources and build outputs the app is built from, so the scan, the
+   build and the verdict judge what the app links; their sources are walked code like IDEiL's.
+4. **The build folders as the build wrote them**: no program built from walked code has written the root's or
+   the proofs package's `.lake` before the check (the gate runs the check on the build it made; a test run of
+   the programs beforehand is outside this guarantee). Lake's saved configurations are not trusted (`-R`), but
+   a changed `.olean` or compiled object whose sources and trace are unchanged is not rebuilt by Lake.
+5. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
    C function computes, that it treats borrowed objects as read-only, and that no C file reaches the state by
    another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is.
-4. **The pinned build-time code**: the files on `Pins.metaFiles` (`Ideil/Core/LineDiff.lean`,
-   `Ideil/Engine/RuntimePins.lean`, `Ideil/Kernel/CheckerPins.lean`, `Ideil/Kernel/BuildHash.lean`), whose code
-   runs while modules are built, and the bodies of the pinned replacements and unsafe declarations. A change
-   of one is a deliberate edit of the pins.
-5. **What could not be closed in Lean 4.36**: the `_unsafe_rec` copy of a recursive definition computes that
+6. **The pinned files**: the files on `Pins.metaFiles`, reviewed as code whose text is fixed by its digest:
+   `Ideil/Kernel/CheckerPins.lean` and `Ideil/Engine/RuntimePins.lean`, whose term elaborators run while their
+   own modules are built (they read the toolchain's libraries and run `/usr/bin/shasum`, and write nothing to
+   the environment), with `Ideil/Kernel/BuildHash.lean`, which they import; `Ideil/Core/LineDiff.lean`,
+   `Ideil/Project/AutoBlueprintCore.lean`, `Ideil/Engine/Embedded.lean` and `EngineMain.lean`, whose unsafe
+   code and replacements run only in the programs (pointer comparisons and `IO` code, so no pure term reaches
+   an action through them); and the bodies of the pinned replacements and unsafe declarations
+   (`Pins.digests`). A change of one is a deliberate edit of the pins.
+7. **What could not be closed in Lean 4.36**: the `_unsafe_rec` copy of a recursive definition computes that
    definition (the equation lemmas need the elaborator's extensions, which the verdict process does not
    load), and compiled code is the toolchain's compilation of the declarations the check reads (a fresh
    compilation in Lean 4.36 does not give back the stored code: below).
@@ -676,9 +870,11 @@ else the check could read:
      the compiler's tables or an environment writer. The compiled code itself is not compared with a fresh
      compilation (see "Alternatives considered"), so the pinned files' build-time code is trusted;
    - the build itself: code of the walked modules runs while they are built only as the source scan allows (the
-     pinned files, `IO.mkRef` initializers), the checker is built before any of it and run from a copy outside
-     the tree, checked by digest, and the verdict process runs none of it. A pinned file's code (the two
-     term elaborators and what they import) runs with the rights of the build and is trusted as reviewed code;
+     pinned files; `IO.mkRef` initializers and `#guard`, which evaluate pure terms that perform no action:
+     "Why an allowed file runs no walked code at build time"), the checker is built before any of it and run
+     from a copy outside the tree, checked by digest, and the verdict process runs none of it. A pinned file's
+     code (the two term elaborators and what they import) runs with the rights of the build and is trusted as
+     reviewed code;
    - `@[inline]`, `@[macro_inline]` and `@[specialize]`, which change how a definition is compiled, not what a
      terminating pure definition computes, and are not refused.
 2. **C code is a model read off the source.** The theorems about the packed words prove the decoder against the

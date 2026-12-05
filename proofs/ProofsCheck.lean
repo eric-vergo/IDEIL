@@ -80,8 +80,10 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   hold exactly the declarations of their closed lists (`Closed`). The C sources are scanned for
   the reference's compiled symbol.
 * Before anything of IDEiL is built, `--scan` reads the sources of every module the program
-  roots and the theorems import and holds the code that runs while modules are built to closed
-  lists (`scanFaults`, `Pins.metaFiles`, `Pins.metaSites`). The verdict (`--out`) imports the
+  roots and the theorems import with the toolchain's own parser (`ProofsCheck.Parse`): a source
+  with a form outside the closed lists there must be pinned whole by its digest, and the others
+  are held to the initializer form, the C symbols and the counts (`scanFaults`, `Pins.metaFiles`,
+  `Pins.metaSites`). The verdict (`--out`) imports the
   modules' data only: no extension is loaded and no initializer runs, so no code of the walked
   modules runs in its process.
 * Not established: compiled code is not compared with a fresh compilation (Lean 4.36 does not
@@ -2423,11 +2425,13 @@ compares each step with a model that uses lists of characters.
 The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
 each run:
 
+* Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with
+  their pinned digests.
 * The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker
   that it keeps outside the tree.
-* Before the build, the checker scans the sources of the modules. Code that runs during a build
-  must be in a file that the check pins. Each `initialize` must make a reference and do nothing
-  more.
+* Before the build, the checker reads the sources of the modules with the parser of the Lean
+  toolchain. Each node of each command must have a kind on a closed list. A file with a different
+  node must be pinned by its digest. Each `initialize` must make a reference and do nothing more.
 * The package is built with warnings as errors.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
@@ -3025,7 +3029,8 @@ def scanSelftest (cs : CSyms) : IO Bool := do
   let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
   let (srcs, _) ← loadSrcs root files
   let anchor := "/-- Changes the store of the frame (`lowerStore`) in place. -/"
-  let line := "open Lean in #eval (IO.FS.writeFile \"/tmp/EVADED\" \"build-time code\" : IO Unit)\n\n"
+  let line := "open Lean in #eval (IO.FS.writeFile \"/tmp/EVADED\" \"build-time code\" : " ++
+    "IO Unit)\n\n"
   let hit := srcs.any fun s => s.module == `IdeilGui.Native && (s.text.splitOn anchor).length == 2
   let srcs := srcs.map fun s =>
     if s.module == `IdeilGui.Native then { s with text := s.text.replace anchor (line ++ anchor) }

@@ -24,10 +24,10 @@ reads exactly (`AtomSyntax`: a global `syntax` of atoms only). What else `lean` 
 differs only in ways that `read` proves cannot change this file's parse, or refuses:
 
 * syntax of a walked file that is not of that form: every importer must be pinned too;
-* scoped syntax of the toolchain, which an `open` or `namespace` command makes active: the
-  entries of each namespace the file may make active must be *inert* for it (`inertFor`): each
-  parser is indexed by its first tokens, and no token of the namespace's entries occurs anywhere
-  in the file's text, so the parser never sees one;
+* scoped syntax of the toolchain, which an `open` or `namespace` command makes active (which
+  namespace an `open` reaches depends on the walked namespaces): the entries of each namespace the
+  file may make active (`mayActivate`) must be *inert* for it (`inertFor`), so the file parses the
+  same whether `lean` activates them or not;
 * the options and the open namespaces, which the parser reads only in quotations and in name
   resolution of parsers there: quotations are not allowed kinds;
 * the header: Lake's header reader and the frontend's must find the same imports, and the module
@@ -473,7 +473,8 @@ structure ParseEnv where
   /-- Each module's imports, as indices. -/
   imports : Array (Array Nat)
   /-- The environments `envFor` built, by the sorted list of its roots. -/
-  cache : IO.Ref (Std.HashMap (List Name) (Environment × Array (Name × Array ParserExtension.Entry)))
+  cache : IO.Ref (Std.HashMap (List Name)
+    (Environment × Array (Name × Array ParserExtension.Entry)))
 
 /-- The parser data of the toolchain modules `mods` and everything they import. -/
 def ParseEnv.load (mods : Array Name) : IO ParseEnv := do
@@ -523,7 +524,9 @@ def addAtomSyntax (env : Environment) (s : AtomSyntax) : IO Environment := do
   -- as `Lean.Elab.Command.elabSyntax`: in a category whose identifiers may also be read as
   -- keywords (`tactic`), the first atom is a non-reserved symbol
   let nonReserved := match cats.find? s.cat with
-    | some c => c.behavior != .default
+    | some c => match c.behavior with
+      | .default => false
+      | _ => true
     | none => false
   let descr := s.atoms.foldl (init := (none : Option ParserDescr)) fun acc a =>
     some (match acc with
