@@ -593,7 +593,7 @@ input reach it; the GUI's scripted runs and `ideil-native-test` (which `tests/gu
 starts as a background instance) share the one mode, and the test checks that the window is on no
 screen. Test input (`c/ideil_native_inject.m`, declared in `LeanTests/NativeView.lean`, so no module
 of the product holds the hook; `c/ideil_native_inject_ime.m` takes its `mark`, `unmark`, `markover`,
-`commit`, `before`, `took`, `moved`, `script` and `taken` lines, which call the view's text input as an input
+`commit`, `before`, `took`, `moved`, `script`, `taken` and `text` lines, which call the view's text input as an input
 method does (`mark` and `markover` without a text send the empty marked text, `markover` over the code
 units before the caret; a text `u:<hex>,…` gives UTF-16 units, so a commit can hold a line feed), set the text before the caret that Lean sends (with the count of a step that took every
 text message, took some of them, or moved the caret by other input), make the next key's input method commit text and give
@@ -601,7 +601,9 @@ text message, took some of them, or moved the caret by other input), make the ne
 key's commit (`script !<text>` sends the empty marked text first, as an input method may end a
 composition on Control-J before its commit), and with `taken` make the next key's input method take it and send no command back,
 committing text over the code units before the caret, as press-and-hold's accent menu does on Return
-or a digit, or nothing, as for an arrow; `doc` reads the document the input method sees and
+or a digit, or nothing, as for an arrow; `text` gives `c/ideil_native_text.c` a commit with given
+modifiers over given code points, with no rule of the view first, so a check sees that its words never
+outgrow its count; `doc` reads the document the input method sees and
 `refusals` the refused commits, through `c/ideil_native_inject_doc.m`) posts real `NSEvent`s into the process's own queue (`postEvent:`), so the
 poll dispatches them through AppKit as the window server's: key, flags and mouse events from `NSEvent`'s
 makers; a middle button through a `CGEvent` copy (only it can set the button number); a scroll event as

@@ -59,13 +59,12 @@ void ideil_native_release(uint32_t first, int late) {
 /* A code point that goes to Lean as text: not a control (below 32, 127-159) and not one of AppKit's
  * function keys (U+F700-U+F7FF only: the same block of another plane, 🟢 U+1F7E2 among them, is text). */
 static int kept(uint32_t c) { return c >= 32 && !(c > 126 && c < 160) && (c < 0xf700 || c > 0xf7ff); }
-/* How many of the n code points cp, committed with modifiers m, go to Lean: none with Control or Command
- * (the key's own text, whose key word carries the chord), so no text word carries either. */
+/* Whether code point c, committed with modifiers m, goes to Lean: a kept one, and none with Control or Command
+ * (the key's own text, whose key word carries the chord). The count and the words of ideil_native_text use it. */
+static int sent(uint32_t c, uint32_t m) { return !(m & 10) && kept(c); }
+/* How many of the n code points cp, committed with modifiers m, go to Lean (sent). */
 size_t ideil_native_kept(const uint32_t *cp, size_t n, uint32_t m) {
-  size_t c = 0;
-  for (size_t i = 0; i < n && !(m & 10); i++) c += kept(cp[i]);
-  return c;
-}
+  size_t c = 0; for (size_t i = 0; i < n; i++) c += sent(cp[i], m); return c; }
 /* Whether code point i of cp is a line break or a tab that a commit outside a key event gives as typed text:
  * LF, CR and CR LF (one break, at the CR), and HT. U+2028 and U+2029 are text. */
 static int brk1(const uint32_t *cp, size_t i) {
@@ -90,7 +89,7 @@ int ideil_native_text(const uint32_t *cp, size_t n, unsigned k, uint32_t m, int 
   if (!w) return 0;
   if (k) w[j++] = 0xa0000000u | (k < 0xffff ? k : 0xffff);
   for (size_t i = 0; i < n; i++)
-    if (kept(cp[i])) w[j++] = cp[i] | 1u << 30 | ideil_native_keymods(m);
+    if (sent(cp[i], m)) w[j++] = cp[i] | 1u << 30 | ideil_native_keymods(m);
     else if (b && brk1(cp, i)) w[j++] = (cp[i] == 9 ? 9u : 10u) | 1u << 30;
   int ok = ideil_native_put(w, j); free(w); return ok;
 }

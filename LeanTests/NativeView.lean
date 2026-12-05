@@ -642,6 +642,11 @@ def firstDiff (a b : Array UInt32) : String :=
 /-- The checks that a commit is one edit: its erase message and its text reach Lean together, in
 the order they came, or not at all. -/
 def commits (ck : String → Bool → String → IO Unit) : IO Unit := do
+  -- the text layer sends only the words that its count sized: text with Control over a range gives
+  -- the erase alone (no code point of text with Control or Command is sent)
+  let (w, _) ← drive ["text 1 2 ab"]
+  ck "committed text: the text layer's message for text with Control over a range is its erase"
+    (same w #[Compose.eraseWord 1]) s!"{w}"
   settle
   let (w, _) ← drive ["before A", "commit 0 1 🟢"]
   let d ← doc

@@ -678,8 +678,8 @@ file := "GUI-shims-C"
   Why not Lean: C: plain memory and stderr, callable from the view's Objective-C files.
 
   License: Apache-2.0. The file defines `ideil_native_refused`, `ideil_native_refuse`, `fits`,
-  `ideil_native_put`, `ideil_native_hold`, `ideil_native_release`, `kept`, `ideil_native_kept`,
-  `brk1`, `ideil_native_breaks`, `ideil_native_text`.
+  `ideil_native_put`, `ideil_native_hold`, `ideil_native_release`, `kept`, `sent`,
+  `ideil_native_kept`, `brk1`, `ideil_native_breaks`, `ideil_native_text`.
 
 
 # Build, bundle and gate scripts
@@ -2093,7 +2093,9 @@ file := "Test-only-native-code-Objective-C"
   whose input method commits text and gives insertNewline: back (as a dead key and Return do;
   AppKit gives posted events no dead key's commit), and a key whose input method takes it and sends
   no command back, with text over the code units before the caret or nothing (as press-and-hold's
-  accent menu does); a text may be UTF-16 units in hex (a lone surrogate) and repeated to a length.
+  accent menu does), and the message that `c/ideil_native_text.c` makes for a commit with given
+  modifiers over given code points, with no rule of the view first; a text may be UTF-16 units in
+  hex (a lone surrogate) and repeated to a length.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and the Objective-C runtime are AppKit's.
 

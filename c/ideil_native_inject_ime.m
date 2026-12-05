@@ -17,6 +17,8 @@
  *                                 as a dead key's accent then Return does (not AppKit's own handling); a
  *                                 text `!<text>` first ends the composition with the empty marked text,
  *                                 then commits text, as an input method may end one on Control-J
+ *   text <k> <mods> <text>        the text layer's message (c/ideil_native_text.c) for text committed with
+ *                                 mods over the k code points before the caret, no rule of the view first
  *   taken [<u> <text> [<c>]]      the next key's input method takes it and sends no command back: with text,
  *                                 it commits text over the u UTF-16 units before the caret, as press-and-hold's
  *                                 accent menu does on Return or a digit; without, it sends nothing (an arrow)
@@ -69,12 +71,14 @@ int ideil_native_inject_ime(const char *line) {
   else if (sscanf(line, "took %u %255s", &n, t) >= 1) k = 7;
   else if (!strncmp(line, "moved", 5)) { sscanf(line, "moved %255s", t); k = 8; }
   else if (sscanf(line, "script %255s", t) == 1) k = 6;
+  else if (sscanf(line, "text %u %u %255s", &a, &n, t) == 3) k = 10;
   else if (!strncmp(line, "taken", 5)) { sscanf(line, "taken %u %255s %u", &a, t, &c); k = 9; } else return 0;
   NSString *x = text(t, c);
   ideil_gui_on_main(^{
     NSView<NSTextInputClient> *v = view(); NSUInteger c = v.selectedRange.location, u = MIN(a, c);
     if (k == 1) [v setMarkedText:x selectedRange:NSMakeRange(a, n) replacementRange:NSMakeRange(NSNotFound, 0)];
     if (k == 2) [v unmarkText];
+    if (k == 10) { NSData *d = [x dataUsingEncoding:NSUTF32LittleEndianStringEncoding]; ideil_native_text(d.bytes, d.length / 4, a, n, 0, 0); }
     if (k == 3) [v setMarkedText:x selectedRange:NSMakeRange(x.length, 0) replacementRange:NSMakeRange(c - u, u)];
     if (k == 4) [v insertText:x replacementRange:s < 0 ? NSMakeRange(NSNotFound, 0) : NSMakeRange((NSUInteger)s, n)];
     if (k == 5 || k == 8) g_taken = ideil_native_owed() - (k == 8);

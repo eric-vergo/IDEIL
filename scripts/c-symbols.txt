@@ -2165,14 +2165,17 @@ ideil_native_inject_ime.o	U	_class_getInstanceMethod
 ideil_native_inject_ime.o	U	_ideil_gui_on_main
 ideil_native_inject_ime.o	U	_ideil_native_owed
 ideil_native_inject_ime.o	U	_ideil_native_set_caret
+ideil_native_inject_ime.o	U	_ideil_native_text
 ideil_native_inject_ime.o	U	_ideil_native_window
 ideil_native_inject_ime.o	U	_method_getImplementation
 ideil_native_inject_ime.o	U	_method_getTypeEncoding
 ideil_native_inject_ime.o	U	_objc_claimAutoreleasedReturnValue
 ideil_native_inject_ime.o	U	_objc_msgSend$UTF8String
 ideil_native_inject_ime.o	U	_objc_msgSend$appendString:
+ideil_native_inject_ime.o	U	_objc_msgSend$bytes
 ideil_native_inject_ime.o	U	_objc_msgSend$contentView
 ideil_native_inject_ime.o	U	_objc_msgSend$copy
+ideil_native_inject_ime.o	U	_objc_msgSend$dataUsingEncoding:
 ideil_native_inject_ime.o	U	_objc_msgSend$doCommandBySelector:
 ideil_native_inject_ime.o	U	_objc_msgSend$hasPrefix:
 ideil_native_inject_ime.o	U	_objc_msgSend$insertText:replacementRange:
