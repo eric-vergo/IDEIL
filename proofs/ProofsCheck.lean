@@ -2062,6 +2062,7 @@ def planted : List (Name × List String) :=
       "ProofsPlanted.HomeExtras.Cell.zero: on the list of",
       "HomeExtrasRef.cell: compiled code replaces it (implemented_by",
       "HomeExtrasRef.settle: names ProofsPlanted.HomeExtras._rollback",
+      "HomeExtrasRef.startUp: names ProofsPlanted.HomeExtras._rollback",
       "HomeExtrasRef.settle: compiled as ProofsPlanted.HomeExtras._rollback",
       "HomeExtrasRef.texRun: compiled code replaces it (extern)",
       "HomeExtrasRef.settle: declared in ProofsPlanted.HomeExtrasRef and not on its list"]),
@@ -2080,7 +2081,9 @@ def planted : List (Name × List String) :=
       "WriteLift.takeTwice: writes ProofsPlanted.WriteLift.cell through instances"]),
    (`ProofsPlanted.ForeignAttr,
      ["ProofsPlanted.ForeignAttr: an implemented_by entry for ProofsPlanted.Cell.Cell.bump",
-      "ProofsPlanted.ForeignAttr: an init entry for ProofsPlanted.Cell.run"]),
+      "ProofsPlanted.ForeignAttr: an init entry for ProofsPlanted.Cell.run",
+      "ForeignAttr.small: its compiled code ProofsPlanted.ForeignAttr.wide (implemented_by) has \
+        another type"]),
    (`ProofsPlanted.UnsafeRec,
      ["UnsafeRec.settle._unsafe_rec: the compiler runs it in place of \
        ProofsPlanted.UnsafeRec.settle"]),
@@ -2089,6 +2092,8 @@ def planted : List (Name × List String) :=
       "ExternForms.inlineC: an extern with inline C code",
       "ExternForms.succC: an extern on a declaration that is not an opaque",
       "ExternForms.peekC: compiled code replaces it (extern)"]),
+   (`ProofsPlanted.CtorIdxForged,
+     ["CtorIdxForged.Pair.ctorIdx: compiled as ProofsPlanted.CtorIdxForged.Pair.ctorIdx._impl"]),
    (`ProofsPlanted.OpaqueImpl,
      ["OpaqueImpl.hidden: compiled as ProofsPlanted.OpaqueImpl.hiddenImpl",
       "OpaqueImpl.total: compiled as ProofsPlanted.OpaqueImpl.totalImpl",

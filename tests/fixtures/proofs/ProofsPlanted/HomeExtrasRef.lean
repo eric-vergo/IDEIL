@@ -9,9 +9,10 @@ import ProofsPlanted.HomeExtras
 
 Planted for the proofs check's self-test: the reference is exactly `IO.mkRef ∅` and used only in
 the allowed forms, but its compiled code is the state module's `_other` (`implemented_by` on the
-reference); `settle`, whose value is `pure ()`, runs that module's `_rollback`; and the module
-binds a C function (`texRun`). The check must refuse the compiled replacement of the reference,
-`settle` (which names `_rollback` through its attribute), the C binding in the reference's module
+reference); `settle`, whose value is `pure ()`, runs that module's `_rollback`, and so does the
+initializer of `startUp`; and the module binds a C function (`texRun`). The check must refuse the compiled replacement of the reference,
+`settle` (which names `_rollback` through its attribute), `startUp` (whose initializer is
+`_rollback`), the C binding in the reference's module
 and each declaration that is not on the module's list.
 -/
 
@@ -28,6 +29,9 @@ def bumpNow : IO Unit := cell.modify (run .bump)
 
 /-- A read in the allowed form. -/
 def peek : IO Nat := return (← cell.get).view.gen
+
+/-- A unit whose initializer is the state module's `_rollback`, so it runs at start. -/
+@[init ProofsPlanted.HomeExtras._rollback] opaque startUp : Unit
 
 /-- A C function in the reference's module. -/
 @[extern "planted_tex_run"] opaque texRun : IO Unit

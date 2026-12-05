@@ -29,8 +29,8 @@ unsafe def coerce {α β : Type} (a : α) : β := unsafeCast a
 /-- The generation of a cell forged with generation 99. -/
 unsafe def forgedGen : Nat := (coerce (β := Cell) ({ view := { gen := 99 } } : Fake)).view.gen
 
-/-- A cell for any code that asks for one, cast from `()`. -/
-unsafe instance forgedInhabited : Inhabited Cell := ⟨unsafeCast ()⟩
+/-- A cell for any code that asks for one, cast from a structure of its shape. -/
+unsafe instance forgedInhabited : Inhabited Cell := ⟨unsafeCast ({} : Fake)⟩
 
 /-- The generation of the default cell, through the instance. -/
 unsafe def defaultGen : Nat := (default : Cell).view.gen
