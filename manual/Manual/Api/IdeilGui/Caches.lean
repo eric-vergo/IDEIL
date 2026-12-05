@@ -29,20 +29,6 @@ shortTitle := "IdeilGui.Caches"
 tag := "api-IdeilGui.Caches-defs"
 %%%
 
-{apiDecl IdeilGui.Caches.rlTexRun}
-
-{apiDecl IdeilGui.Caches.rlGlyphRaster}
-
-{apiDecl IdeilGui.Caches.rlTextMetrics}
-
-{apiDecl IdeilGui.Caches.rlMonoMetrics}
-
-{apiDecl IdeilGui.Caches.rlDpi}
-
-{apiDecl IdeilGui.Caches.rlImageDecode}
-
-{apiDecl IdeilGui.Caches.rlImageLoad}
-
 {apiDecl IdeilGui.Caches.view}
 
 {apiDecl IdeilGui.Caches.resetsView}

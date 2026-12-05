@@ -102,6 +102,7 @@ IdeilProofs.Gui.Caches.metricsPut_view	IdeilGui.CacheState.State.metricsPut
 IdeilProofs.Gui.Caches.pictureHas_view	IdeilGui.CacheState.State.pictureHas
 IdeilProofs.Gui.Caches.picturePut_view	IdeilGui.CacheState.State.picturePut
 IdeilProofs.Gui.Caches.runGet_view	IdeilGui.CacheState.runGet
+IdeilProofs.Gui.Caches.run_touchAll_view	IdeilGui.CacheState.run
 IdeilProofs.Gui.Caches.run_view	IdeilGui.CacheState.run
 IdeilProofs.Gui.Caches.setIcons_view	IdeilGui.CacheState.State.setIcons
 IdeilProofs.Gui.Caches.setMono_view	IdeilGui.CacheState.State.setMono

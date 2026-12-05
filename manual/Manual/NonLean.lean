@@ -1591,9 +1591,13 @@ file := "Build-bundle-and-gate-scripts"
   for banned tactics and options, and the docstring of each theorem. It builds the root of each
   program, in its product and its test build. In the two builds of the GUI, it checks the rules of
   the state of the texture caches. The reference has its exact private name, and each use of it is
-  a read of the view or a write by `run op` or `runGet op`. No other declaration can keep a state.
-  The two interpreters have their theorems with the exact statement. In the imports of each
-  program, it refuses compiled code outside the toolchain that replaces a function (`csimp`) or
+  a read of the view or a write by `run op` or `runGet op`. Outside the module of the state, no
+  declaration other than the reference, its initializer and a proof has a type that can keep a
+  state. Near the state, no declaration has compiled code of its own or is `unsafe`. The module of
+  the state and the module of the reference hold exactly the declarations of two lists in the
+  check. The two interpreters have their theorems with the exact statement. In the imports of each
+  program, it refuses compiled code outside the toolchain that replaces a function (`csimp`, an
+  `implemented_by` that is not on the list of the check, an `extern` that is not a C binding) or
   gives a symbol (`export`). It compares the generated chapter and index with the committed ones.
 
   Why not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files.

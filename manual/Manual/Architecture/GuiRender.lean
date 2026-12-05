@@ -321,12 +321,18 @@ These theorems are about the lowering ({ref "proved-properties"}[Proved Properti
   `IdeilProofs.Gui.Caches.runGet_view`). The reference that holds the caches starts as the empty
   state. The module {api}`IdeilGui.Caches` writes the reference only with `run op` or
   `runGet op`. A read gives the state only to the projections of its view, its atlas and its
-  masks. The proofs check examines each declaration of the two builds of the GUI. It fails when
-  a declaration breaks a rule. The rules are about the reference, its exact private name and its
-  initializer. They are also about the three forms of use, with the standard instances of `IO`.
-  Other rules control the names that other modules can use, the declarations that can keep a
-  state and the casts of a state. The last rules control the fields of the operations and the
-  exact statements of the two theorems. The check does not read C code, except for the name of the
+  masks. In a frame, `Native.sendFrame` writes the caches one time between its read of the view
+  and the hand-off of the bytes. That write is `run (.touchAll u)`, and
+  `IdeilProofs.Gui.Caches.run_touchAll_view` proves that it keeps the view. The proofs check
+  examines each declaration of the two builds of the GUI. It fails when a declaration breaks a
+  rule. The rules are about the reference, its exact private name and its initializer. They are
+  also about the three forms of use, with the standard instances of `IO`. Other rules control the
+  names that other modules can use, the declarations that can keep a state and the casts of a
+  state. Near the state, the check refuses compiled code of a declaration's own and `unsafe` code.
+  The module of the state and the module of the reference must hold exactly the declarations of
+  two lists in the check. Thus the C functions of the caches are in their own module,
+  {api}`IdeilGui.CacheNative`. The last rules control the fields of the operations and the exact
+  statements of the two theorems. The check does not read C code, except for the name of the
   reference. The check also does not read code that a metaprogram gives to the compiler directly.
 * `IdeilProofs.Gui.Lower.frame_balanced`: thus the bytes that the GUI sends for a frame are the
   bytes of a list of primitives that pops each clip that it pushes.

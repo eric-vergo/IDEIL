@@ -40,35 +40,45 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   kernel, and metaprograms that add declarations past the elaborator (`refusal?`). IDEiL's own
   modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
 * No theorem's statement reaches, through the definitions of any module the toolchain does not
-  ship (`toolchainModules`), one that compiled code replaces (`implemented_by`, `extern`,
-  `csimp`): the theorem would be about a value the app never runs.
-* No module the toolchain does not ship, in the theorems' imports or in those of a program root
-  (`programRoots`), adds a `csimp` rewrite, declares anything of the form of a `csimp` lemma or
-  exports a symbol (`compiledFaults`): a `csimp` rewrite can replace a core function in compiled
-  code while the kernel keeps it. No program root imports a test module (`testModuleFaults`).
+  ship (`toolchainModules`), a constant that compiled code replaces (`replacedBy?`:
+  `implemented_by` on any constant, an `opaque` included; `extern` on a constant with a body;
+  `csimp`; the `_unsafe_rec` of a `partial` definition): the theorem would be about a value the
+  app never runs.
+* In the modules the toolchain does not ship, in the theorems' imports or in those of a program
+  root (`programRoots`), compiled code is the toolchain's compilation of the declarations
+  (`compiledFaults`): no `csimp` rewrite, nothing of the form of a `csimp` lemma, no `export`; an
+  `implemented_by` only on `allowedReplacements` (each with its reason) or as the compiler's own
+  constructor index (`compilerCtorIdx`); an `extern` only on an `opaque` whose type takes no type,
+  with its C code under `c/`; a `_unsafe_rec` only in the elaborator's form; and no attribute entry
+  of a module for another module's declaration (each read from the module's own entries). No
+  program root imports a test module (`testModuleFaults`).
 * The state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every
   change is a value of a closed type of operations (`IdeilGui.CacheState.Op`, `OpGet`) carried
   out by an interpreter (`run`, `runGet`), and each interpreter has one theorem whose statement
   must be exactly that the view after it is the view before it or has a larger generation. The
   modules of the GUI's two builds (`guiRoots`) are each imported with the theorems, and the check
-  decides exactly, on the elaborated declarations, the same rules in both: the state's
-  constructor is private; the reference is exactly the private name of `IdeilGui.Caches.state` in
-  its module, of type `IO.Ref State`, and no other constant has its user name; its initializer is
-  exactly `IO.mkRef {}`; every declaration that names the reference is in its module and uses it
-  only as a read bound to a name that only the listed projections take, `modify` with `run op` or
-  `modifyGet` with `runGet op`, each through the standard instances of `IO`; no declaration
-  outside the state's module, of any kind, names one of that module's declarations that mention
-  the state, except the type, the interpreters and the projections, and the starting value only
-  in the initializer; outside it no declaration but the reference has a type that can hold a
-  state, and nothing casts to or from one; the declarations there that return a state are exactly
-  a list; the operations' fields are plain data (no state, no function, read from the
-  constructors' types); nothing that the interpreters or the starting value reach, nor the three
-  `ST.Ref` functions, has a compiled replacement. The C sources are scanned for the reference's
-  compiled symbol.
-* Not established: code that the compiler is given without a declaration that names the
-  reference (an IR declaration a metaprogram adds straight to the compiler) is not read; C code is
-  read only for the reference's symbol; `unsafe` code that forges a value of a type that does not
-  name the state is not refused; the toolchain's compiled code is trusted.
+  decides exactly, on the elaborated declarations, the same rules in both; no rule trusts a tag,
+  a name shape or a side table that a metaprogram can set, other than the attributes the compiler
+  reads, which count as edges (`namesOf`): the state's constructor is private; the reference is
+  exactly the private name of `IdeilGui.Caches.state` in its module, of type `IO.Ref State`, and
+  no other constant has its user name; its initializer is exactly `IO.mkRef {}`; every declaration
+  that names the reference is in its module and uses it only as a read bound to a name that only
+  the listed projections take, `modify` with `run op` or `modifyGet` with `runGet op`, each
+  through the standard instances of `IO`; no declaration outside the state's module, of any kind,
+  names one of that module's declarations that name the state, except the type, the interpreters
+  and the projections, and the starting value only in the initializer; outside it no declaration
+  but the reference has a type that can hold a state, and nothing casts to or from one; the
+  operations' fields are plain data; nothing that the interpreters or the starting value reach,
+  nor the three `ST.Ref` functions, has a compiled replacement; nothing near the state has compiled
+  code of its own, and no `unsafe` code names it; the state's module and the reference's module
+  hold exactly the declarations of their closed lists (`Closed`). The C sources are scanned for
+  the reference's compiled symbol.
+* Not established: compiler-internal code that no kernel declaration names (an IR or LCNF
+  declaration a metaprogram writes straight into the compiler's tables, or an attribute entry
+  set while a module compiles and removed before it is written) is not read; C code is read only
+  for the reference's symbol; that the `_unsafe_rec` copy of a recursive definition is its
+  equations is the elaborator's promise; a metaprogram runs at build time with the rights of the
+  build and could change what this check reads; the toolchain's compiled code is trusted.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -1260,7 +1270,9 @@ instance of the code's own (a `Bind` that keeps what it binds, a lift that runs 
 comes between the reference and the form. The other arguments (`op`, `b`) are walked for further
 uses. Any other occurrence (`set`, `swap`, `take`, a `get` that is not bound so, a write with any
 other function,
-the reference passed to a function, bound to a name or put in a value) is a fault. -/
+the reference passed to a function, bound to a name or put in a value) is a fault. (It is
+`partial`: it matches whole applications, head and arguments, and the arguments of
+`Expr.getAppArgs` are not subterms the termination checker sees.) -/
 partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
   let go := useFaults g ref
   let isRef (a : Expr) : Bool := a.consumeMData.isConstOf ref
@@ -1430,17 +1442,15 @@ def closedFaults (env : Environment) (m : Name) (listed : Array (String × UInt6
     seen := seen.push user
     match listed.find? (·.1 == user) with
     | none =>
-      out := out.push s!"{user}: declared in {m} and not on its list (ProofsCheck.guarded, \
-        {field}): a declaration there needs a deliberate edit of that list \
-        (`lake exe ideil-proofs-check --closed` prints it)"
+      out := out.push s!"{user}: declared in {m} and not on its list ({field}): add it there \
+        deliberately (`lake exe ideil-proofs-check --closed` prints the list)"
     | some (_, h) =>
       if withType && h != typePrint ci.type then
-        out := out.push s!"{user}: its type is not the one on the list of {m} \
-          (ProofsCheck.guarded, {field}); a change there needs a deliberate edit of that list"
+        out := out.push s!"{user}: its type is not the one on the list of {m} ({field}): \
+          change the list deliberately"
   for (n, _) in listed do
     unless seen.contains n do
-      out := out.push s!"{n}: on the list of {m} (ProofsCheck.guarded, {field}) but not declared \
-        there (stale)"
+      out := out.push s!"{n}: on the list of {m} ({field}) but not declared there (stale)"
   return out
 
 /-! ### The check -/
@@ -1576,9 +1586,9 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
       if let some how := (replacedBy? env n).orElse fun _ =>
           if isExtern env n then some "extern" else
           (getExportNameFor? env n).map (s!"exported as {·}") then
-        out := out.push s!"{user}: compiled code replaces it ({how}), and it is near {g.type} \
-          (in {m}, or naming the state, a type that holds one, the reference or the \
-          interpreters): nothing there may have compiled code of its own"
+        out := out.push s!"{user}: compiled code replaces it ({how}); nothing in {home} or \
+          {g.refModule}, and nothing that names the state, a type that holds one, the reference \
+          or the interpreters, may have compiled code of its own"
     -- rule 11: no unsafe code near the state
     if ci.isUnsafe && !ctorImpl n then
       if m == home || m == g.refModule then
@@ -1628,11 +1638,12 @@ def guardFaults (env : Environment) (tool : NameSet) (own data : Array Name) (g 
             {g.type}, outside {home} (only {allowed.toList} may be named there)"
   -- rule 12: the closed lists of the two modules
   match g.homeDecls with
-  | some l => out := out ++ closedFaults env home l true (fun _ => false) "homeDecls"
+  | some l => out := out ++ closedFaults env home l true (fun _ => false) "ProofsCheck.Closed"
   | none => if required then out := out.push s!"{home}: no closed list (homeDecls)"
   match g.refDecls with
   | some l =>
-    out := out ++ closedFaults env g.refModule (l.map (·, 0)) false (init? == some ·) "refDecls"
+    out := out ++ closedFaults env g.refModule (l.map (·, 0)) false (init? == some ·)
+      "ProofsCheck.Closed"
   | none => if required then out := out.push s!"{g.refModule}: no closed list (refDecls)"
   -- the operations and the interpreters
   out := out ++ opFaults env data g
@@ -1735,12 +1746,17 @@ not listed.
 
 A theorem covers what its statement says about the logical value of the definition. The app runs
 that definition compiled. In compiled code, native implementations replace parts of the library of
-core Lean, and IDEiL trusts these implementations here. No theorem is about a definition of IDEiL
-that compiled code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses such a
-theorem. Outside the toolchain, no module can replace a function in compiled code or give a
-symbol to the C code. The gate refuses each `csimp` lemma and each `export` in IDEiL and in the
-packages that it uses. Thus IDEiL trusts only the compiled code of the toolchain. For code in C,
-the statement is about a Lean model of the C expression. Code can read
+core Lean, and IDEiL trusts these implementations here. No theorem is about a constant of IDEiL
+that compiled code replaces (`implemented_by`, `extern` on a definition, `csimp`, a `partial`
+definition), and the gate refuses such a theorem. Outside the toolchain, the gate refuses each
+`csimp` lemma and each `export`, in IDEiL and in the packages that it uses. It also refuses each
+`implemented_by`, except the constructor index that the compiler makes and six replacements
+that the check lists with their reasons. An `extern` must bind an `opaque` to a C function in a
+file under `c/`. Thus IDEiL trusts the compiled code of the toolchain, the C code and the six
+listed replacements, and no theorem reaches one of these replacements. The compiler runs a
+recursive definition from a copy of its equations that Lean makes, and IDEiL trusts this copy as
+part of the toolchain. For code in C, the statement is about a Lean model of the C expression.
+Code can read
 the disk or serve requests. For such code, the statement is about a model of the disk or of the
 state of the server, as each group says.
 
@@ -1784,8 +1800,13 @@ each run:
   must be plain data, so an operation cannot hold a state or a function. Outside the module of
   the state, a declaration can use only the type, `run`, `runGet` and the projections. Only the
   initializer of the reference can use the starting state. Outside that module, only the
-  reference can have a type that holds a state, and no code can cast a value to a state. The
-  stage also scans the C files for the name of the reference.
+  reference, its initializer and the proof that its type has a value can have a type that holds
+  a state. No Lean code outside the toolchain can cast a value to or from a state. Near the
+  state, no declaration can have compiled code of its own, and no `unsafe` declaration can name
+  the state. The module of the state and the module of the reference must hold exactly the
+  declarations of two lists in the check. The stage also scans the C files for the name of the
+  reference. It does not read C code in other ways, or code that a metaprogram gives to the
+  compiler directly.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
