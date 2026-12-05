@@ -290,7 +290,9 @@ difference. The ceiling of 30 s, twice the packages' interval for Mathlib at a m
 stated worst case at 30 s and a round whatever the load; past it the part takes up to 5 % of one core.
 Weighed and not taken: T from the last round alone with no ceiling (one round slowed by a busy moment
 sets the next interval, and only the 1.5 s answer deadline caps it, at 150 s: with a Mathlib file opened
-inside Mathlib the mark changed 11.8 to 30.8 s after a rebuild); the mean of the window (one slow round
+inside Mathlib the mark changed 11.8 to 30.8 s after a rebuild; with the window and the ceiling,
+0.38 to 13.8 s after a touched import over eleven touches of both engines at a load average of 4.5 to
+14.8 on 24 cores); the mean of the window (one slow round
 still stretches by a quarter of its time); the largest of the window (the opposite of the aim); a ceiling
 of 10 s (Mathlib's packages at a moderate load would pass the 1 % share). The rounds run on tasks of their own (the worker's reader runs queries on
 tasks of their own too), and a hover asked during a round was answered in the time it takes alone (1 to

@@ -202,7 +202,13 @@ workspace (9,138 modules, N = 45,586 files), at a load average of 6 to 12 on 24 
 | a hover alone, and during a round of the packages | 4 ms, 1 ms | 1 ms, 1 ms |
 
 The machine was not idle; under more load T grows, and with it the interval of the packages, up to
-30 s (the part `own` stays at 2 s while the shortest of its last four rounds takes at most 20 ms). The rounds run on tasks of their own,
+30 s (the part `own` stays at 2 s while the shortest of its last four rounds takes at most 20 ms).
+A large part `own`, measured: `Mathlib.lean` opened in the Mathlib package of a copy of a Mathlib
+project, so that every one of its imports is of the part `own`, and one imported `.olean` touched
+(its time changed, no build) at a random moment; the tab's mark changed 0.91 to 13.8 s after the
+touch with the supervised engine (six touches, load average 8.6 to 14.8 on 24 cores) and 0.38 to
+7.1 s with the embedded one (five touches, load average 4.5 to 8.1), within the bound
+`min(30 s, max(2 s, 100 T₁)) + T₁`. The rounds run on tasks of their own,
 never on the UI thread, and a request made while one runs is not held up by it (the hover row).
 
 **Why the slow interval of the packages is sound, and what bounds it.** A file under
