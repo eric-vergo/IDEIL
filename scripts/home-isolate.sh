@@ -68,6 +68,26 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
+# The shells the suites start (the terminal panel, `launch-elan` flows) read no start-up file of the
+# real home: zsh reads its rc files from ZDOTDIR, bash an interactive file from BASH_ENV, sh from
+# ENV. ZDOTDIR points at the scratch home; BASH_ENV, ENV and PROMPT_COMMAND go; so does every other
+# variable whose value names the real home (XDG_* folders, a tool's cache folder), except those the
+# suites need from it on purpose (`_hi_keep`): the toolchain (ELAN_HOME, the suite toolchain), the
+# Python user site, the browser cache, IDEIL_* settings a caller names, and PATH, PWD and OLDPWD.
+# The Python twin is home_isolate.scrub().
+export ZDOTDIR="$HOME"
+unset BASH_ENV ENV PROMPT_COMMAND USER_ZDOTDIR
+_hi_keep=" HOME CFFIXED_USER_HOME ZDOTDIR ELAN_HOME PYTHONUSERBASE PLAYWRIGHT_BROWSERS_PATH PATH PWD OLDPWD "
+for _hi_n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+  case "$_hi_keep" in *" $_hi_n "*) continue ;; esac
+  case "$_hi_n" in IDEIL_*) continue ;; esac
+  eval "_hi_v=\${$_hi_n-}"
+  case "$_hi_v" in
+    "$IDEIL_REAL_HOME" | "$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME" | *:"$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME":*)
+      unset "$_hi_n" ;;
+  esac
+done
+unset _hi_n _hi_v _hi_keep
 # The toolchain every suite runs under (docs/design/testing.md): the one this
 # checkout's lean-toolchain names, its bin first on PATH, never elan's default (scripts/env.sh).
 # shellcheck source=env.sh
@@ -92,7 +112,7 @@ export IDEIL_LIBRARY="${IDEIL_LIBRARY:-off}"
 # says; the suites keep it shown (the test build's IDEIL_STATUS_BAR hook) unless the caller names
 # another value (a test of the hidden default sets off). The Python twin is in home_isolate.isolate().
 export IDEIL_STATUS_BAR="${IDEIL_STATUS_BAR:-on}"
-IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME"
+IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME" --env "ZDOTDIR=$ZDOTDIR"
   --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH"
   --env "IDEIL_TRUST=$IDEIL_TRUST" --env "IDEIL_LIBRARY=$IDEIL_LIBRARY"
   --env "IDEIL_STATUS_BAR=$IDEIL_STATUS_BAR")

@@ -52,12 +52,34 @@ HOLDER = ".ideil-home-holder"
 GROUP = ".ideil-home-group"
 
 
+# the variables naming the real home that the suites need from it on purpose (scripts/home-isolate.sh `_hi_keep`)
+KEEP = {"HOME", "CFFIXED_USER_HOME", "ZDOTDIR", "ELAN_HOME", "PYTHONUSERBASE", "PLAYWRIGHT_BROWSERS_PATH", "PATH",
+        "PWD", "OLDPWD"}
+
+
+def names_home(value, real):
+    """Whether `value` names the folder `real` or a path under it (alone or as one item of a `:` list)."""
+    return any(v == real or v.startswith(real + "/") for v in value.split(":"))
+
+
+def scrub(env, real, scratch):
+    """The shells the suites start read no start-up file of the real home `real`: ZDOTDIR is the scratch home,
+    BASH_ENV, ENV, PROMPT_COMMAND and USER_ZDOTDIR go, and so does every other variable that names `real`, except
+    `KEEP` and the IDEIL_* settings a caller names (scripts/home-isolate.sh does the same)."""
+    env["ZDOTDIR"] = scratch
+    for k in ("BASH_ENV", "ENV", "PROMPT_COMMAND", "USER_ZDOTDIR"):
+        env.pop(k, None)
+    for k in [k for k, v in env.items() if k not in KEEP and not k.startswith("IDEIL_") and names_home(v, real)]:
+        env.pop(k, None)
+
+
 def isolate():
     """Redirect HOME for this process and its children (idempotent); returns the scratch home."""
     env = os.environ
     real = env.get("IDEIL_REAL_HOME")
     if real and env.get("HOME") and env["HOME"] != real:
         env.setdefault("CFFIXED_USER_HOME", env["HOME"])
+        scrub(env, real, env["HOME"])
         env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh
         env.setdefault("IDEIL_STATUS_BAR", "on")  # the suites' status bar, as home-isolate.sh
         pin_toolchain()
@@ -84,6 +106,7 @@ def isolate():
     atexit.register(remove_own, scratch, pid)
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
+    scrub(env, real, scratch)
     env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh
     env.setdefault("IDEIL_STATUS_BAR", "on")  # the suites' status bar, as home-isolate.sh
     pin_toolchain()
@@ -399,6 +422,47 @@ def selftest():
                     shutil.rmtree(made, ignore_errors=True)
             else:
                 bad.append("bash: sourcing with a background child failed: %r %r" % (p.stdout, p.stderr))
+        # a planted start-up file in a fake real home's ZDOTDIR is not read by a shell a suite starts, through the
+        # sourced script and through isolate()
+        owner = os.path.join(root, "owner")
+        os.mkdir(owner)
+        mark = os.path.join(root, "rc-was-read")
+        for rc in (".zshenv", ".zprofile", ".zshrc", ".bashrc", ".profile"):
+            with open(os.path.join(owner, rc), "w", encoding="utf-8") as f:
+                f.write("echo %s >> %s\n" % (rc, mark))
+        base = {k: v for k, v in os.environ.items() if k not in ("IDEIL_REAL_HOME", "CFFIXED_USER_HOME", "IDEIL_TRUST")}
+        elan = os.environ.get("ELAN_HOME") or os.path.join(os.environ.get("IDEIL_REAL_HOME") or
+                                                           os.path.expanduser("~"), ".elan")
+        base.update(HOME=owner, ZDOTDIR=owner, ELAN_HOME=elan, XDG_CONFIG_HOME=os.path.join(owner, ".config"),
+                    PROMPT_COMMAND="echo prompt >> %s" % mark)
+        planted = {"BASH_ENV": os.path.join(owner, ".bashrc"), "ENV": os.path.join(owner, ".profile")}
+        if shutil.which("zsh"):
+            # (BASH_ENV and ENV are set inside the shell that sources the script, so that only the shells it
+            # starts could read them)
+            p = subprocess.run(["bash", "-c", 'export BASH_ENV="$2" ENV="$3"; source "$1" >/dev/null 2>&1 && '
+                                'zsh -i -c true && bash -c true && env', "x", script, planted["BASH_ENV"],
+                                planted["ENV"]], capture_output=True, text=True, env=base, check=False)
+            if os.path.exists(mark):
+                with open(mark, encoding="utf-8") as f:
+                    bad.append("a test shell read the real home's start-up files: %r" % f.read())
+                os.remove(mark)
+            left = [ln.split("=", 1)[0] for ln in p.stdout.splitlines() if "=" in ln and
+                    names_home(ln.split("=", 1)[1], owner) and ln.split("=", 1)[0] not in KEEP and
+                    not ln.startswith("IDEIL_")]
+            if p.returncode != 0 or left:
+                bad.append("the sourced script left variables naming the real home: %r %r" % (left, p.stderr[-300:]))
+            code = ("import sys, subprocess, os; sys.path.insert(0, %r); import home_isolate as h; h.isolate(); "
+                    "subprocess.run(['zsh', '-i', '-c', 'true']); subprocess.run(['bash', '-c', 'true']); "
+                    "print(sorted(k for k, v in os.environ.items() if h.names_home(v, %r)))" % (here, owner))
+            q = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                               env=dict(base, **planted), check=False)
+            if os.path.exists(mark):
+                with open(mark, encoding="utf-8") as f:
+                    bad.append("a shell started after isolate() read the real home's start-up files: %r" % f.read())
+                os.remove(mark)
+            left = q.stdout.strip()
+            if q.returncode != 0 or any(k in left for k in ("ZDOTDIR", "XDG_CONFIG_HOME", "BASH_ENV", "'ENV'")):
+                bad.append("isolate() left a variable naming the real home: %r %r" % (left, q.stderr[-300:]))
         # a copy of the script whose folder lacks env.sh: refused before HOME changes
         lone = os.path.join(root, "lone")
         os.mkdir(lone)
