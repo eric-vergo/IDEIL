@@ -14,13 +14,20 @@ downloads off unless the caller names a folder (`IDEIL_LIBRARY`), keeps the stat
 test build unless the caller says (`IDEIL_STATUS_BAR=on`), names the suites' workspace trust (`trust()`, docs/design/testing.md) and pins the toolchain the
 suite runs under (`pin_toolchain()`, the twin of scripts/env.sh, docs/design/testing.md):
 the one this checkout's lean-toolchain names, its bin first on PATH, never elan's default.
-Exit status: none (a library).
+`engine_lib_why()` says whether the checkout's engine library is older than its sources, the check
+the terminal harness and the engine suite make before they start workers on it.
+
+    python3 -I scripts/home_isolate.py engine-lib
+
+prints why when it is not current. Exit status: 0 when it is current, 1 otherwise (else a library).
 Python, not Lean: the pty and QA suites are Python and must set their own process environment
 before they spawn anything.
 """
 
+import json
 import os
 import site
+import subprocess
 import sys
 import tempfile
 
@@ -131,3 +138,64 @@ def trust(home):
         f.write("".join(dict.fromkeys(l + "\n" for l in lines)))
     env["IDEIL_TRUST"] = path
     return path
+
+
+def missing_packages(root):
+    """The packages of `root`'s lake-manifest.json that are not on disk: each git package's folder
+    under the manifest's packagesDir (`.lake/packages/<name>`, the name without its `«»`), each path
+    package's `dir`. Lake clones a missing git package before it builds anything."""
+    try:
+        with open(os.path.join(root, "lake-manifest.json"), encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return []
+    pdir = m.get("packagesDir") or ".lake/packages"
+    out = []
+    for p in m.get("packages", []):
+        name = str(p.get("name", "")).strip("«»")
+        d = p.get("dir") if p.get("type") == "path" else os.path.join(pdir, name)
+        if d and not os.path.isdir(os.path.join(root, d)):
+            out.append(name)
+    return out
+
+
+def engine_lib_why(root=CHECKOUT, lake=None):
+    """None when the engine library of the checkout `root` (.lake/build/lib/libideil_engine.dylib)
+    needs no rebuild, else why. No test executable depends on the library (a bare `lake build` builds
+    it), so a hand run in a checkout whose `.lake` was copied from another, or after a change of the
+    engine, could start workers on a library built from other sources. Lake's own trace decides
+    (`lake build --no-build ideil-engine-lib`, by content: a file only touched is not a change; exit
+    3 is "needs a rebuild"), run with `lake` (default: the toolchain's own by its path, never elan's
+    proxy). Lake is not run when a package of the manifest is not on disk (it would clone it), and
+    runs with GIT_ALLOW_PROTOCOL=file, so git fetches nothing from the network."""
+    if lake is None:
+        tc = toolchain_dir()
+        if tc is None:
+            return "the toolchain of lean-toolchain is not installed"
+        lake = os.path.join(tc, "bin", "lake")
+    missing = missing_packages(root)
+    if missing:
+        return (f"the engine library was not checked: the checkout has no folder for the package "
+                f"{missing[0]} of lake-manifest.json, and Lake would clone it")
+    env = dict(os.environ, GIT_ALLOW_PROTOCOL="file")
+    r = subprocess.run([lake, "build", "--no-build", "ideil-engine-lib"], cwd=root, env=env,
+                       capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    if r.returncode == 3:
+        return ("the engine library (.lake/build/lib/libideil_engine.dylib) is older than its "
+                "sources: run `lake build ideil-engine-lib` (or a bare `lake build`) first")
+    lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+    return (f"the engine library was not checked: `lake build --no-build ideil-engine-lib` failed "
+            f"with exit code {r.returncode}, not the exit code 3 of a needed rebuild "
+            f"({lines[-1] if lines else 'no output'})")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["engine-lib"]:
+        why = engine_lib_why()
+        if why:
+            print(why)
+        sys.exit(1 if why else 0)
+    sys.stderr.write("usage: python3 -I scripts/home_isolate.py engine-lib\n")
+    sys.exit(2)

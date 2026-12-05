@@ -41,7 +41,16 @@ update=0; serial=0
 [ "${1:-}" = "--serial" ] && serial=1
 
 # the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
-[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
+# (a lane run by hand builds nothing: it refuses an engine library older than its sources, the
+# check of the terminal harness, made offline; the lanes the parent starts take its build)
+if [ -z "${ENGINE_LANE:-}" ]; then
+  "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
+  export ENGINE_SUITE_BUILT=1
+elif [ -z "${ENGINE_SUITE_BUILT:-}" ]; then
+  if ! why=$(python3 -I scripts/home_isolate.py engine-lib); then
+    echo "FAIL engine library: $why"; echo "engine tests: 0 passed, 1 failed"; exit 1
+  fi
+fi
 bin="$root/.lake/build/bin/ideil-engine"
 # the engine program's test build (EngineTestMain.lean): the checks that need a test hook in the engine itself (a
 # worker's fault, a worker's memory read from a file) run it; the shipped engine honours none

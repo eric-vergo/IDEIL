@@ -193,24 +193,11 @@ _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 
 
 def engine_lib_stale():
-    """None when the checkout's engine library needs no rebuild, else why. No test executable
-    depends on the library (a bare `lake build` builds it, as the gates do), so a hand run in a
-    checkout whose `.lake` was copied from another, or after a change of the engine, can start
-    workers on a library built from other sources. Lake's own trace decides (`lake build --no-build
-    ideil-engine-lib`, by content: a file only touched is not a change), with the toolchain's own
-    `lake` by its path (HOME is a scratch home here). The answer is kept for the run."""
+    """None when the checkout's engine library needs no rebuild, else why
+    (`home_isolate.engine_lib_why`: Lake's own trace, run offline, never where it would clone a
+    package). The answer is kept for the run."""
     if not _ENGINE_LIB:
-        tc = home_isolate.toolchain_dir()
-        why = None
-        if tc is None:
-            why = "the toolchain of lean-toolchain is not installed"
-        else:
-            r = subprocess.run([os.path.join(tc, "bin", "lake"), "build", "--no-build",
-                                "ideil-engine-lib"], cwd=ROOT, capture_output=True, text=True)
-            if r.returncode != 0:
-                why = ("the engine library (.lake/build/lib/libideil_engine.dylib) is older than "
-                       "its sources: run `lake build ideil-engine-lib` (or a bare `lake build`) first")
-        _ENGINE_LIB.append(why)
+        _ENGINE_LIB.append(home_isolate.engine_lib_why(ROOT))
     return _ENGINE_LIB[0]
 
 

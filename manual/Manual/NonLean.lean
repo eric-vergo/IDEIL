@@ -1186,13 +1186,14 @@ file := "Build-bundle-and-gate-scripts"
 
   The Python side of home-isolate.sh. Before the pty and QA suites start anything, they set HOME to
   a scratch directory for each run. They also name the workspace trust of the suites. They put the
-  toolchain of the checkout first on PATH (the twin of env.sh).
+  toolchain of the checkout first on PATH (the twin of env.sh). They check that the engine library
+  of the checkout is not older than its sources, offline, before a test starts workers on it.
 
   Why not Lean: Python, not Lean: the pty and QA suites are Python, and must set the environment of
   their own process before they start anything.
 
   License: Apache-2.0. The file defines `isolate`, `toolchain_name`, `toolchain_dir`,
-  `drop_elan_bins`, `pin_toolchain`, `trust`.
+  `drop_elan_bins`, `pin_toolchain`, `trust`, `missing_packages`, `engine_lib_why`.
 
 : `scripts/identity.sh` (code)
 
@@ -3288,6 +3289,17 @@ file := "Test-suites-and-harness"
   Why not Lean: Python because it tests the harness of the terminal suite itself, which is Python.
 
   License: Apache-2.0. The file defines `LoadBoundTest`.
+
+: `tests/pty/test_engine_lib_check.py` (code)
+
+  The check of the engine library before a terminal test or an engine lane starts workers on it. A
+  stale library is refused with its message. A current one lets the app start. Another failure of
+  Lake says that it is another failure. Lake does not run where it would clone a package, and it
+  runs offline.
+
+  Why not Lean: Python because it tests the harness of the terminal suite itself, which is Python.
+
+  License: Apache-2.0. The file defines `EngineLibCheckTest`.
 
 : `tests/pty/test_bracketed_paste.py` (code)
 
