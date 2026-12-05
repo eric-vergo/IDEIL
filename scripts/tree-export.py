@@ -270,6 +270,8 @@ def selftest():
             git(r, "update-ref", "HEAD", c)
 
         def run(dest, *a):
+            """export into t/dest (from a[0] when given, else the working folder): (status, output);
+            a run of the planted filter is recorded."""
             import io
             import contextlib
             buf = io.StringIO()

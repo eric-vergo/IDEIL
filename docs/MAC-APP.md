@@ -10,11 +10,11 @@
   `--install` copies it there only when the user asks. Its programs and libraries come only from a
   **sealed build** (`scripts/sealed-build.sh`; `docs/design/proofs-package.md`, "The sealed build"):
   the proofs check and the product's build in one fresh private directory, from the checkout's tracked
-  files and the packages' pinned revisions, never from the checkout's `.lake`. `bundle-app.sh` runs one
-  first (in `IDEIL_SEALED_ROOT`, default `/tmp/ideil-sealed`; the path is kept in `dist/.sealed`), or
-  takes the one `--sealed DIR --seal-digest SHA256` names; it refuses to bundle unless the seal
-  manifest says PASS for the checkout's commit and every copied file, and every object and library its
-  link named, has its sealed digest.
+  files and the packages' pinned revisions, never from the checkout's `.lake`. The assembly is
+  `scripts/release-build.sh --bundle`, the release's three phases ("The release in three phases" of the
+  same note): the untrusted steps in a sandbox first, then the sealed build (in `IDEIL_SEALED_ROOT`,
+  default the account's own temporary folder; the path is kept in `dist/.sealed`), then the assembly by
+  trusted scripts, which ends by comparing every program of the bundle with the seal.
 - the **test build** (`--flavour test`, `dist/test/IDEiL.app`): the same app with the hooks, for the
   suites and the bundle's own checks. `--test` builds it and opens it twice on a copy of
   `tests/fixtures/ok.lean` (as a document and with arguments) under the GUI lock and checks that each
@@ -68,40 +68,52 @@ from the published tree (`scripts/release-tree.sh`) and builds from it:
 
 ```
 bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DATE \
-     [--books DIR] [--generator-sources LIST] [--packages-from CHECKOUT]
+     [--books DIR | --no-books] [--no-docs] [--generator-sources LIST | --no-generator] \
+     [--packages-from CHECKOUT] [--phase-a-builds CHECKOUT]
 ```
 
-1. It exports the tree into the folder and makes the one commit there with the given author and
+`DATE` is a form git reads without the local time zone, such as `--date '@0 +0000'` (seconds since
+1970 and an offset, quoted because of the space) or `--date 2026-01-31T12:00:00+0000`.
+
+1. It exports the tree into the folder, each file from its blob (no attribute, filter or line-ending
+   conversion of the checkout applies), and makes the one commit there with the given author and
    committer name, e-mail and date, the message `IDEiL <version>` (or `--message`), and no setting of the
    machine (no global or system git configuration, no signature, no hooks). The same export with the
    same values gives the same commit hash on any machine: `--commit-only` prints it and stops, so the
-   hash is known before anything is built or pushed.
-2. It runs the release check on the commit's files and puts each pinned package into the release
-   checkout at its manifest revision from the git objects of an existing checkout's package folders
-   (`--packages-from`, default the checkout it runs from): sources only, no working-copy edit and no
-   build product of that checkout; git is then limited to local transports, so nothing is fetched.
-3. It runs the sealed build of the commit (`scripts/sealed-build.sh build --commit`): the proofs check
-   and the product's programs in one new private directory, which must end PASS.
-4. It runs `scripts/bundle-app.sh --dmg --sealed <that directory> --seal-digest <its digest>` in the
-   release checkout: the bundled programs are the sealed build's, verified against its seal
-   manifest.
-5. It checks the result: the checkout still clean at the commit, the manual's Source links and the build
-   identity naming it, the signature ad hoc, `ideil --verify-build`, and `dmg-build.sh check` on the
-   image; then prints the commit hash, the sealed directory and its seal's digest, the identity, and
-   the size and SHA-256 of the executable and of the image.
+   hash is known before anything is built or pushed. The scripts it runs must be the commit's.
+2. **Phase A**, before any sealed build exists: the release check, the pictures (`ideil-art`), the
+   manual, the book and the generator, each in the sandbox of `scripts/phase-a.sb` (it writes only its
+   own folder; the sealed build's folder, the toolchain and the scripts are out of reach; no network).
+   Their outputs are data files, whose digests the release records once no process of the phase is left.
+3. **Phase B**: the sealed build of the commit (`scripts/sealed-build.sh build --commit`): every file of
+   the toolchain against `scripts/toolchain-pins.txt`, then the proofs check and the product's programs
+   in one new private directory, which must end PASS. The pinned packages come from the git objects of
+   an existing checkout's package folders (`--packages-from`): sources only, nothing fetched.
+4. **Phase C**, trusted scripts and system tools only: the proofs stage (the manual's generated pages
+   must be the verdict's, the self-test, con-leche's check), the bundle from the sealed programs and the
+   checked data, the identity, the product check, the signature, `ideil --verify-build` on a copy in the
+   sandbox, and last the **final verification**: every program of the bundle and the terminal editor
+   beside it is compared with the seal's normalised digest of its sealed file (the signature cut off and
+   the identity slot reset), the data with the phase-A manifest, the bundle with its
+   `BUILD-OUTPUTS.json`; then the disk image is built, attached read-only and checked the same way. Only
+   then it prints the commit hash, the sealed directory and its seal's digest, the identity, and the
+   size and SHA-256 of the executable and of the image.
 
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
 two steps by hand: push that one commit (the folder's `main`, a commit without a parent) to the
 repository under a tag of its own, and attach the image and its `.sha256` to a release of that tag.
 The bundle is signed ad hoc; a signature with a Developer ID and notarization
 are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
-hash, so they come before the image is published). The sealed build compiles IDEiL, LeAnTeX, PILean
-and the C objects of `c/` from source with the toolchain and the system's C compiler, so the bundled
-programs are the bytes the proofs check judged. The rest of the bundle is built in the release
-checkout and added as data (the pictures, the manual, the book, the catalogue, the licences, the
-source), except the blueprint site generator, a library that the shared-runtime launcher runs in its
-own process, built by `scripts/generator-build.sh` from its own pinned packages; neither is covered by
-what the proofs check establishes about the GUI's caches.
+hash, so they come before the image is published). The bundled programs are the bytes the proofs check
+judged: the final verification compares each with the seal manifest's normalised digest, in the bundle
+and inside the image, against a seal whose digest the release kept from the sealed build. This holds
+while no other process of the building account writes the sealed directory, the toolchain or the
+release's output during the release. The rest of the bundle is data (the pictures, the manual, the
+book, the fonts from phase A; the catalogue, the licences and the source from the commit), and the
+blueprint site generator, a library that the shared-runtime launcher runs in its own process, built in
+phase A from its own pinned packages: the release checks that these are the bytes phase A wrote, not
+what they contain, and the proofs check says nothing about them. `--no-books` leaves the book out
+(the release has no other way to the built Reference than `--books DIR`).
 
 ## What is inside
 

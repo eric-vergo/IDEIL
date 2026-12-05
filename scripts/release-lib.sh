@@ -46,9 +46,12 @@ rl_private_dir() {
 # rl_marker DIR: writes DIR/.sealed-build, the marker the bounded removal requires: the folder's
 # name, the process that made it and that process's start time.
 rl_marker() {
-  printf 'ideil-sealed-build %s %s %s\n' "${1##*/}" "$$" "$(/bin/ps -o lstart= -p $$ | /usr/bin/tr -s ' ')" \
-    >"$1/.sealed-build"
+  printf 'ideil-sealed-build %s %s %s\n' "${1##*/}" "$$" "$(rl_started $$)" >"$1/.sealed-build"
 }
+
+# rl_started PID: the start time of process PID as `ps -o lstart=` gives it, its blanks trimmed and
+# squeezed (empty when no such process runs).
+rl_started() { /bin/ps -o lstart= -p "$1" 2>/dev/null | /usr/bin/awk '{ $1 = $1; print }'; }
 
 # rl_bounded_remove ROOT DIR: removes DIR, and only when (a) DIR lies directly under ROOT (the
 # physical path of a root the caller made or was given), (b) its name is seal.XXXXXX,
@@ -80,7 +83,8 @@ rl_stale_sweep() {
     [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/.sealed-build" ] || continue
     case "${d##*/}" in seal.*) [ ! -e "$d/SEAL" ] || continue ;; esac
     read -r _ _ pid start <"$d/.sealed-build" || continue
-    [ "$(/bin/ps -o lstart= -p "$pid" 2>/dev/null | /usr/bin/tr -s ' ')" != "$start" ] || continue
+    [ -n "$pid" ] && [ -n "$start" ] || continue
+    [ "$(rl_started "$pid")" != "$start" ] || continue
     rl_bounded_remove "$root" "$d" && echo "removed $d, left by a run that was stopped"
   done
 }

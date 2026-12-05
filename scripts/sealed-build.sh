@@ -788,6 +788,16 @@ rules_selftest() {
       "$here/release-build.sh" "$here/bundle-app.sh" "$here/release-lib.sh" >/dev/null; then
     echo "rules selftest: a caller reads control data from the sealed build's output"; bad=1
   fi
+  # the sweep: a folder whose maker runs (this process) stays, one whose maker is gone goes, a link
+  # and a folder without the marker stay
+  mkdir -p "$T/realroot/seal.live01" "$T/realroot/seal.dead01" "$T/realroot/seal.nomark" "$T/victim"
+  rl_marker "$T/realroot/seal.live01"
+  printf 'ideil-sealed-build seal.dead01 999999 Thu Jan 1 00:00:00 1970\n' >"$T/realroot/seal.dead01/.sealed-build"
+  ln -s "$T/victim" "$T/realroot/seal.link01"
+  rl_stale_sweep "$T/realroot" >/dev/null
+  [ -d "$T/realroot/seal.live01" ] || { echo "rules selftest: the sweep removed a running build's folder"; bad=1; }
+  [ ! -e "$T/realroot/seal.dead01" ] || { echo "rules selftest: the sweep kept a stopped build's folder"; bad=1; }
+  [ -d "$T/realroot/seal.nomark" ] && [ -d "$T/victim" ] || { echo "rules selftest: the sweep removed a folder it may not"; bad=1; }
   chmod 700 "$T/openroot"; /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
   echo "sealed-build rules selftest: FAIL"; return 1

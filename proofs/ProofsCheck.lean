@@ -2595,9 +2595,11 @@ The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks 
 each run:
 
 * The stage runs in a sealed build (`scripts/sealed-build.sh`). For each run, the script makes a
-  new private directory. It copies only the tracked sources of the checked libraries into it. It
-  puts each package that IDEiL requires there at its pinned revision, from the git objects of the
-  package. Each program runs there with a clean environment and the pinned toolchain.
+  new private directory. It writes only the tracked sources of the checked libraries into it, each
+  file from its git blob. It puts each package that IDEiL requires there at its pinned revision, from
+  the git objects of the package. Each program runs there with a clean environment and the pinned
+  toolchain. Before a program of the toolchain runs, the script compares each file of the toolchain
+  with its pinned digest (`scripts/toolchain-pins.txt`).
 * Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with
   their pinned digests.
 * The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker
@@ -2608,8 +2610,15 @@ each run:
   make a reference and do nothing more. The stage fails when a name of a checked module is also
   in another source folder, or when a symbolic link is on the path to a checked file.
 * The package and the product programs are built in the sealed directory, with warnings as
-  errors. The script then writes the SHA-256 of each built file into a seal manifest. The app
-  bundle gets its programs only from a sealed directory whose manifest says PASS.
+  errors. The script then writes the SHA-256 of each built file into a seal manifest.
+* The release script (`scripts/release-build.sh`) makes the app bundle in three phases. First, a
+  sandbox runs the steps that this check does not read: the pictures, the manual, the books and
+  the generator. These steps can write only to their own folder. Then the sealed build runs. Then
+  trusted scripts put the bundle together from the sealed programs. As its last step, the release
+  script compares each program of the bundle with its digest in the seal manifest.
+* The check says nothing about the generator library and the other data of the bundle. It says
+  nothing about what the engine processes do with the code of a project. The tests of the gate
+  run on the build of the developer, not on the sealed build.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the

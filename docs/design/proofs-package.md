@@ -609,15 +609,18 @@ directory, the toolchain or the release's output while a release runs.
 
 The bundle's programs and libraries (`Contents/MacOS/IDEiL`, `ideil-engine`, `ideil-engine-rt`,
 `Contents/Frameworks/libideil_engine.dylib`, and `ideil` beside it) are the sealed build's, then stamped
-with the build identity (a fixed slot, `scripts/identity.sh stamp`) and signed; the provenance check
-compares them, with the slot reset and the signature cut off, with the sealed files. Everything else is
-built in the release checkout and added as files: data (the icon set, `logo.png` and `file-icons.bin`
-drawn by `ideil-art`, the manual's site, the Language Reference, the catalogue, the fonts, the
-licences, `Credits.html`, `src/` and the two build manifests) and one library of code,
-`Contents/Frameworks/libideil_vbp.dylib`, the blueprint site generator, built by
-`scripts/generator-build.sh` from its own pinned packages and run by `ideil-engine-rt` in a process of
-its own. None of these is covered by what the check establishes about the GUI's caches: the GUI reads
-`file-icons.bin` and the fonts as data, and the generator never shares the GUI's process.
+with the build identity (a fixed slot, `scripts/identity.sh stamp`) and signed; the final verification
+compares each, with the slot reset and the signature cut off, with the normalised digest the seal
+lists for its sealed file, in the bundle and inside the disk image. Everything else is phase A's output
+or a tracked file of the commit, added as files: data (the icon set, `logo.png` and `file-icons.bin`
+drawn by `ideil-art`, the manual's site, the Language Reference, the fonts; the catalogue, the
+licences, `Credits.html`, `src/` and the two build manifests from the commit and the trusted scripts)
+and one library of code, `Contents/Frameworks/libideil_vbp.dylib`, the blueprint site generator,
+built by `scripts/generator-build.sh` in phase A from its own pinned packages and run by
+`ideil-engine-rt` in a process of its own. The release checks that these are the bytes phase A wrote
+(the phase-A manifest), not what they say or do: none of them is covered by what the check
+establishes about the GUI's caches. The GUI reads `file-icons.bin` and the fonts as data, and the
+generator never shares the GUI's process.
 
 ### The source scan before the build
 
@@ -823,6 +826,18 @@ manifest; `scripts/identity.sh`), so the chapter's source links resolve in the a
 build read each package's own files. `scripts/toolchain-suites-check.py` (rule H) requires them to name the
 root's toolchain and the git packages they share with the root's manifest to be at its revisions.
 
+`scripts/toolchain-pins.txt` holds the SHA-256 of every file of the pinned toolchain's folder (`bin/`,
+`lib/` with the core libraries' `.olean`, `.ir` and archive files and the shared runtime, `include/`,
+`share/`, `src/`, the licence files): every file, because the sealed build runs, links or imports from
+most of them and a list of exceptions would have to be reviewed whenever Lean changes its layout. The
+first pin was taken from the installation on the build machine and trusts it. A deliberate update
+(a new Lean version, or a check of the installation): download the official release archive
+(`lean-<version>-darwin_aarch64.tar.zst` from the `leanprover/lean4` release of that tag) into an empty
+folder, compare its SHA-256 with the one the release page publishes, unpack it, and compare its files
+with the installation's (`diff -r`); then run `bash scripts/sealed-build.sh toolchain-pins --print
+>scripts/toolchain-pins.txt` and review the change like code. `toolchain-pins --check` compares the
+installation with the committed pins.
+
 ## Alternatives considered
 
 - **A root module `IdeilProofs.lean` importing every file**, with a check that none is missing. Every new group
@@ -994,7 +1009,20 @@ root's toolchain and the git packages they share with the root's manifest to be 
   build, where nothing but the walked modules' build runs and the scan reads Lake's own answer.
 - **The sealed directory from the checkout's files with `cp`** instead of `git ls-files` or `git
   archive`. Untracked files would enter. Taken: the tracked files as on disk for a gate before a
-  commit, `git archive` of the commit for a release, an untracked `.lean` file a fault.
+  commit, each file's blob for a release, an untracked `.lean` file a fault.
+- **`git archive` of the commit.** It applies the `export-ignore` and `export-subst` attributes, the
+  checkout's filters (`smudge`) and its end-of-line conversion, read from the commit's `.gitattributes`,
+  from `info/attributes` and from the checkout's configuration: a module could be left out of the
+  release (and the manual still list its theorems), or a filter command could run. Taken: the blobs by
+  `git cat-file --batch`, with those attributes refused on an exported path.
+- **The release's untrusted steps after the sealed build** (the art tool, the manual, the books, the
+  generator and the release check run where the bundle is assembled, as they did). Their code is not
+  scanned, and a payload in the art tool rewrote the sealed GUI and the bundle's copy with the release
+  reporting success. Taken: they run first, in a sandbox that cannot write the sealed root, and give
+  data only; the assembly runs no repository program and ends with the final verification.
+- **Comparing a bundled program with the sealed file on disk** (the provenance check). The file on disk
+  is only as good as the directory it lies in. Taken: the comparison against the seal's normalised
+  digests, whose seal digest the release kept in memory.
 - **The packages by `git fetch` from the package folder, or by `git archive` there.** Both run git in
   that folder, which reads its configuration (an edited working copy is in the threat model), and a
   plain export leaves no repository, so Lake would fetch the package. Taken: the object files copied,
@@ -1066,50 +1094,76 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 ## The trusted base
 
-**What the check establishes for the shipped binary.** The GUI that `IDEiL.app` ships is the
-sealed build's `ideil-gui-product`, linked only from objects compiled in the sealed directory from
-the committed sources and the pinned packages, and the check judged those sources and the `.olean`
-files of that same build; in it, the caches' state changes only by `run` or `runGet` of an
-operation of the closed types, each of which keeps the view or raises its generation, and compiled
-code computes what the theorems are about. This rests on the toolchain, con-leche, the system's C
-compiler and SDK, git, the check's own sources and scripts, the pinned dependency revisions and
-lakefiles, the reviewed C code and pinned files, and the file system outside the sealed step; on
-nothing in the checkout's `.lake`.
+**What the check establishes for the shipped binary.** Under the condition that no other process of
+the building account writes the sealed directory, the toolchain or the release's output while a
+release runs: the programs and the engine library that `IDEiL.app` ships, and the terminal editor
+beside it, are the sealed build's `ideil-gui-product`, `ideil-engine`, `ideil-engine-rt`,
+`libideil_engine.dylib` and `ideil-product`, byte for byte outside the code signature and the identity
+slot; the release's last step compares each with the seal's normalised digest, in the bundle and again
+inside the disk image, against a seal whose digest the release kept in memory from the sealed build.
+They were linked only from objects compiled in the sealed directory from the release commit's blobs
+and the pinned packages, by a toolchain each of whose files had its pinned digest; the check judged
+those sources and the `.olean` files of that same build, and the manual's generated pages equal its
+verdict; in it, the caches' state changes only by `run` or `runGet` of an operation of the closed
+types, each of which keeps the view or raises its generation, and compiled code computes what the
+theorems are about. Before the sealed build began, repository code the check does not scan ran only in
+phase A's sandbox, which cannot write the sealed root, the toolchain, phase C's folder or the trusted
+scripts, and no process of phase A was left; from its start to the image's digest only the scanned
+build and the trusted scripts ran. This rests on the trusted base below, and on nothing in the
+checkout's build folders.
+
+**What it does not cover.** The generator library and the bundled data (the pictures, the manual, the
+Reference, the fonts): the release checks that they are the bytes its sandboxed phase wrote, not what
+they contain. The engine processes' behaviour on project code: they run the user's toolchain on the
+user's files. The tests the gate runs: they run on the developer's build, not on the sealed one.
 
 The guarantee rests on these, and on nothing else the check could read:
 
-1. **The Lean toolchain** (`lean-toolchain`: its kernel, elaborator, compiler, interpreter, runtime and
+1. **The Lean toolchain** (`lean-toolchain`, each of its files at the digest `scripts/toolchain-pins.txt`
+   lists; the first pin trusts the installation it was taken from: its kernel, elaborator, compiler, interpreter, runtime and
    libraries, its parser and the parser tables of its modules, which the scan reads as `lean` does, Lake
    and its answer for each module's source file, and the `.olean` format it writes), and con-leche for
    the second check. The scan's argument also takes from the toolchain that its pure functions perform no
    action beyond writing diagnostics (`dbgTrace`, `panic!`), that `IO.RealWorld` stays opaque, and that
    its parser reads the options and the open namespaces only for quotations (Lean 4.36's `Lean.Parser`).
    With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the Command Line Tools'
-   clang) and SDK (xcrun's), which compile `c/` and link the programs; git, which exports the sources
-   and checks the packages' objects (`fsck`); `/usr/bin/shasum`.
+   clang) and SDK (xcrun's), which compile `c/` and link the programs; `/usr/bin/git`, which exports the
+   sources and checks the packages' objects (`fsck`); `/usr/bin/shasum`, `/usr/bin/python3` (the
+   export, the response files, the manifests), `/usr/bin/sandbox-exec`, `/usr/bin/codesign`,
+   `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil`, `/usr/bin/otool` and `/usr/bin/nm`,
+   each named by its absolute path (the seal records the versions of git, shasum, Python and xcrun).
 2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the
    closed lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
    `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`,
-   `scripts/sealed-build.sh`, the release scripts that take the sealed binaries (`scripts/release-build.sh`,
+   `scripts/sealed-build.sh`, `scripts/release-lib.sh`, `scripts/tree-export.py` (the attribute-free
+   export), the release scripts that take the sealed binaries (`scripts/release-build.sh`,
    `scripts/bundle-app.sh`, `scripts/identity.sh`, which stamps the identity slot, `scripts/build-manifest.py`,
-   `scripts/release-tree.sh`, `scripts/dmg-build.sh`), the root `lakefile.lean` and `lake-manifest.json`
+   `scripts/product-check.sh` (its static mode), `scripts/release-tree.sh`, `scripts/dmg-build.sh` with
+   `scripts/dmg-layout.py` and `scripts/dmg-layout-read.py`), the sandbox profile `scripts/phase-a.sb`,
+   the pin files `scripts/toolchain-pins.txt` and `scripts/dependency-pins.txt`, `.gitattributes` (the
+   export refuses the attributes that would change a file), the root `lakefile.lean` and `lake-manifest.json`
    (Lake runs them to build anything; the root lakefile's libraries decide which file Lake builds each
    module from, and its link arguments are checked by the sealed build), the dependencies' lakefiles and
    manifests as pinned in `scripts/dependency-pins.txt` (Lake runs them too; the sealed build checks them
    before its first `lake` run), and the plants under `tests/fixtures/proofs/` (their metaprograms run
    when the plants are built, in a copy of the sealed directory). `scripts/trusted-base.txt` lists these
-   files; `scripts/release-check.sh` prints the ones a branch changed, and the gate runs the proofs when
-   one changed.
+   files; `scripts/release-check.sh` prints the ones a branch changed, and the release refuses to run
+   when one of its scripts differs from the release commit's. con-leche runs in the release's proofs
+   stage, so it stays in the release's trusted base. Untrusted and confined: phase A's sources
+   (`IdeilArt/`, `manual/`, `generator/`, `scripts/release-check.sh`, `scripts/release_check.py`,
+   `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):
+   they produce data only and cannot write the sealed directory, the toolchain or the bundle's code.
 3. **The pinned dependency revisions**: LeAnTeX and PILean at the revisions of the root manifest, taken
    from their git objects (checked by hash), so their working copies, untracked files and build folders
    in the checkout are not read; their sources at those revisions are walked code like IDEiL's.
-4. **The file system outside the sealed step**: the sealed directory, from its creation to the end of
-   the bundle, is written only by the sealed build (the scan reads only the walked modules, and code that
-   is not walked never shares a build tree with them: the tests, the drawing code, the manual and the
-   generator build in the checkout, and no product root imports a test module, rule T). Someone who can
-   write that directory while it exists, or the toolchain's folder, can replace the release already; the
-   seal's digest is handed from the sealed build to the bundle in memory, so a manifest changed after the
-   sealed build ended is refused, and the directory is read-only after it.
+4. **The building account and its machine**: the account, its home, its toolchain installation and the
+   operating system, with the condition that no other process of the account writes the sealed
+   directory, the toolchain or the release's output while a release runs. Repository code that ran in
+   an earlier, unrelated run and changed the toolchain is found by its pins; repository code of the
+   release itself runs before the sealed build, in the sandbox, and cannot write those places; the
+   seal's digest is handed from the sealed build to the release in memory (the result file is written
+   once, by the sealed build, after its builds have ended), so a manifest changed after the sealed build
+   is refused, and the directory is read-only after it.
 5. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
    C function computes, that it treats borrowed objects as read-only, and that no C file reaches the state by
    another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is; compiled
