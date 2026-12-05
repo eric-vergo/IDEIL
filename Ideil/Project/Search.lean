@@ -153,6 +153,15 @@ def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do
   let some real ← Ideil.Project.ConfigDir.realPath? p.toString | return false
   return Ideil.Project.Tree.insideReal rootReal real && !Ideil.Project.Tree.underGit rootReal real
 
+/-- Why a replace may not read or write the file `p` of the workspace whose real path is
+`rootReal`, or `none` when it may (`insideWorkspace`). The reason is `no longer there` when nothing
+is at `p`, not even a symbolic link (the file was deleted after the search). Otherwise it is
+`outside the workspace`. -/
+def placeRefusal? (rootReal : String) (p : System.FilePath) : IO (Option String) := do
+  if ← insideWorkspace rootReal p then return none
+  if !(← Ideil.Rt.IO.isLink p) && !(← Ideil.Rt.IO.fileExists p) then return some "no longer there"
+  return some "outside the workspace"
+
 /-- Replaces the hits by `r` in their files on disk under the workspace `root`. Each file is loaded
 and saved one time. `$1` and `$&` are expanded when `q` is a regular expression. IDEiL skips a hit
 whose line changed after the search.
@@ -162,9 +171,13 @@ same applies to a file in the `.git` folder of a repository there. The check run
 is loaded, and again immediately before it is written. Thus a symbolic link put in after the search
 cannot send a write outside the workspace. The write is `Document.save` (`Rt.IO.writeChecked`).
 
-The result is the number of files changed, the number of hits replaced, and each file that IDEiL
-did not change with the reason (`outside the workspace`, `not readable`, `read-only`,
-`changed since the search`, `changed on disk`, `not written`), in the order of the files. -/
+The result is the number of files changed, the number of hits replaced, and each file in which
+IDEiL did not replace all its hits (`NotReplaced`), in the order of the files. The reasons are
+`no longer there`, `outside the workspace`, `not readable`, `read-only`, `changed since the search`,
+`changed on disk` and `not written` for a file that IDEiL did not change, and
+`lines changed since the search` for a file that it wrote with only the hits whose lines did not
+change. Thus the hits replaced and the hits that the records did not replace add up to the size of
+`edits`. IDEiL never creates a file that is no longer there. -/
 def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : String)
     (q : SearchQuery := {}) : IO (Nat × Nat × Array NotReplaced) := do
   let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
@@ -175,19 +188,23 @@ def replaceOnDiskReport (root : System.FilePath) (edits : Array SearchHit) (r : 
     let skip (why : String) : NotReplaced :=
       { path := p, missed := hs.size, planned := hs.size, why }
     try
-      unless ← insideWorkspace rootReal p do
-        skipped := skipped.push (skip "outside the workspace"); continue
+      if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
       let (d, b) ← Document.load p
       if d.loadError.isSome then skipped := skipped.push (skip "not readable"); continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then skipped := skipped.push (skip "changed since the search"); continue
-      unless ← insideWorkspace rootReal p do
-        skipped := skipped.push (skip "outside the workspace"); continue
+      if let some why ← placeRefusal? rootReal p then skipped := skipped.push (skip why); continue
       -- (`writeChecked` refuses such a file too; this names the reason)
       unless ← Ideil.Rt.IO.sysWritable p.toString do
         skipped := skipped.push (skip "read-only"); continue
-      match ← Document.save d { b with lines } with
-      | .saved _ => files := files + 1; hits := hits + n
+      match ← Document.save d { b with lines } (create := false) with
+      | .saved _ =>
+        files := files + 1; hits := hits + n
+        if n < hs.size then
+          skipped := skipped.push
+            { path := p, missed := hs.size - n, planned := hs.size,
+              why := "lines changed since the search" }
+      | .changedOnDisk .absent => skipped := skipped.push (skip "no longer there")
       | .changedOnDisk _ => skipped := skipped.push (skip "changed on disk")
     catch _ => skipped := skipped.push (skip "not written")
   return (files, hits, skipped)

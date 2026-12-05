@@ -220,16 +220,18 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
 
 /-- Writes `b` to the user file `p`, which the caller recorded as `r` (see the module doc). The
 function creates the file when nothing is there, and replaces it when the recorded file is there. If
-not, it writes nothing, and the outcome tells what it found. It throws when the system refuses a
-step. The file then keeps its old contents, except for a write in place, where a failed write can
-leave the file partly written. -/
-def writeChecked (p : System.FilePath) (b : ByteArray) (r : Recorded) : IO WriteOutcome := do
+not, it writes nothing, and the outcome tells what it found. With `create := false`, a path where
+nothing is is also a conflict (`.conflict .absent`): Replace in Files never creates a file that was
+deleted after its search. It throws when the system refuses a step. The file then keeps its old
+contents, except for a write in place, where a failed write can leave the file partly written. -/
+def writeChecked (p : System.FilePath) (b : ByteArray) (r : Recorded) (create : Bool := true) :
+    IO WriteOutcome := do
   let found ← observe p
   standIn "found" p
   match SaveStep.decide r found with
   | .refuse => return .refused (← refusedText p found)
   | .conflict => return .conflict found
-  | .create => createNew p b
+  | .create => if create then createNew p b else return .conflict found
   | .replace id => replaceKnown p b id
 
 end Ideil.Rt.IO
