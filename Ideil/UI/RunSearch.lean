@@ -202,6 +202,13 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
 
+/-- The part of `otherPlan` whose files the focused group's tabs that can be written do not hold
+(`replacePlan`'s first part): a file open in both groups is one file, counted with the matches of
+the focused group's tab. -/
+def otherOnlyPlan (s : State) : Array (Nat × Array SearchHit) :=
+  let mine := s.replacePlan.1.filterMap fun (_, hs) => hs[0]?.map (·.path)
+  s.otherPlan.filter fun (_, hs) => !(hs[0]?.any fun h => mine.contains h.path)
+
 /-- The hits in the read-only tabs of the focused group (inside the root of the search), from their
 buffers. -/
 def readOnlyHits (s : State) : Array SearchHit :=
@@ -303,7 +310,8 @@ def replaceConfirmText (s : State) : Except String (Array String × Nat) :=
   if s.search.running.isSome then
     .error "The search is still running; try again when it is done" else
   let (bufs, disk) := s.replacePlan
-  let bufs := bufs ++ s.otherPlan
+  -- a file open in both groups counts one time (`otherOnlyPlan`)
+  let bufs := bufs ++ s.otherOnlyPlan
   let ro := s.readOnlyPlan
   let k := ro.foldl (· + ·.missed) 0
   let n := bufs.foldl (· + ·.2.size) 0 + disk.size
@@ -349,11 +357,14 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   let r := s.search.replacement
   let (bufs, disk) := s.replacePlan
   let ro := s.readOnlyPlan
-  -- the other editor group's open files first, in their buffers
-  let other := s.otherPlan
-  let (s, nb0, fb0) := if other.isEmpty then (s, 0, 0) else
-    let (s2, _, n, f) := s.swapped.replaceInBufs other r
+  -- the other editor group's open files first, in their buffers; a file that the focused group
+  -- also holds is replaced in both tabs and counted one time, with the focused group's matches
+  let only := s.otherOnlyPlan
+  let shared := s.otherPlan.filter fun (i, _) => !only.any (·.1 == i)
+  let (s, nb0, fb0) := if only.isEmpty then (s, 0, 0) else
+    let (s2, _, n, f) := s.swapped.replaceInBufs only r
     (s2.swapped, n, f)
+  let s := if shared.isEmpty then s else (s.swapped.replaceInBufs shared r).1.swapped
   -- then the focused group's
   let (s, cmds, n1, f1) := s.replaceInBufs bufs r
   let (nb, fb) := (nb0 + n1, fb0 + f1)

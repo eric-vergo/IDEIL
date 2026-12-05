@@ -9,7 +9,9 @@ import Ideil.UI.RunDisk
 # A save never writes over a file it has not seen
 
 These are properties of two decisions. `Ideil.Core.SaveStep.decide` is the decision that
-`Ideil.Rt.IO.writeChecked` follows for each save of a file of the user (`Document.save`).
+`Ideil.Rt.IO.writeChecked` follows for each save of a file of the user (`Document.save`), with one
+difference: when the caller gives `create := false` (Replace in Files), the writer changes a
+`create` decision to a conflict (`.conflict .absent`) and writes nothing.
 `Ideil.UI.RunDisk.decide` is the disk check for each open tab. The input is the file that the tab
 recorded at load or at its last save, and the result of a look at the path:
 

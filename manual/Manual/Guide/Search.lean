@@ -268,7 +268,11 @@ The reasons are these:
 * `lines changed since the search`: some matched lines changed. IDEiL replaced the other matches.
 * `changed on disk`: a different program wrote the file during the replace.
 * `no longer there`: a program deleted the file after the search. IDEiL does not make it again.
+* `a link to nothing`: the file is now a symbolic link to a path that does not exist.
 * `outside the workspace`, `not readable` and `not written`.
+
+A file that is open in the two editor groups is one file. The dialog and the message count it and
+its matches one time. IDEiL replaces the text in the two tabs.
 
 The message names at most three files, and files that IDEiL partly replaced come first. Then it
 gives the number of the other files and of their matches, for example `, and 2 more (3 matches)`.

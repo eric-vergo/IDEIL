@@ -152,6 +152,29 @@ def goneChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   let absent := match r with | .changedOnDisk .absent => true | _ => false
   check "replace on disk: the write does not create a file deleted after its load"
     (absent && !(← (root / "late.lean").pathExists)) ""
+  -- deleted after the writer's own first look (between `observe` and the replace): no longer
+  -- there, not an error of the write
+  IO.FS.writeFile (root / "racy.lean") "needle racy\n"
+  let (rh, _) ← Ideil.Project.Search.searchFiles root q
+  let rh := rh.filter (·.path == root / "racy.lean")
+  Ideil.Rt.TestHooks.saveStandIn.set (some fun step p => do
+    if step == "found" then IO.FS.removeFile p)
+  let (rf, rn, rsk) ← try Ideil.Project.Search.replaceOnDiskReport root rh "pin" q
+    finally Ideil.Rt.TestHooks.saveStandIn.set none
+  check "replace on disk: a file deleted after the writer's first look is named no longer there"
+    (rf == 0 && rn == 0 && rsk.map (·.why) == #["no longer there"] &&
+      !(← (root / "racy.lean").pathExists)) s!"{rf} {rn} {repr rsk}"
+  -- a symbolic link to nothing inside the workspace, put in after the search: a link to nothing
+  IO.FS.writeFile (root / "dangle.lean") "needle dangle\n"
+  let (dh, _) ← Ideil.Project.Search.searchFiles root q
+  let dh := dh.filter (·.path == root / "dangle.lean")
+  IO.FS.removeFile (root / "dangle.lean")
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "ln", args := #["-s", (root / "nothing.lean").toString, (root / "dangle.lean").toString] }
+  let (df, _, dsk) ← Ideil.Project.Search.replaceOnDiskReport root dh "pin" q
+  check "replace on disk: a link to nothing inside the workspace is named so"
+    (df == 0 && dsk.map (·.why) == #["a link to nothing"] &&
+      !(← (root / "nothing.lean").pathExists)) s!"{df} {repr dsk}"
 
 /-- The case of a review: a search finds 13 matches in 9 files (two in the open tab, one of them
 only in its buffer). Then, on disk, a line goes above the hit of `allstale.lean`, the first of the
@@ -297,6 +320,34 @@ def queryChecks (check : Check) : IO Unit := withRtTempDir fun root => do
   check "replace message: no matches names the query bounded and visible-safe"
     (none.startsWith s!"No matches for {shown} to replace" && !none.any ctl) none
 
+/-- A file open, and writable, in both editor groups is one file with its matches one time: the
+dialog's count, the button and the message say so, and both tabs get the replaced text. -/
+def bothGroupsChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  let (a, b) := (root / "a.lean", root / "b.lean")
+  IO.FS.writeFile a "def a := 1\ndef a2 := 2\n"
+  IO.FS.writeFile b "def b := 3\n"
+  let (da, ba) ← Document.load a
+  let tab : EditorDoc := { buf := ba, doc := da }
+  let s : State := { docs := #[tab], other? := some { docs := #[tab] }, cols := 160, rows := 30,
+                     tree := FileTree.ofRoot root.toString "/" }
+  let sh ← shellDrive { st := s } #[.app (.command .findInFiles)]
+  let sh ← shellDrive sh (typing "def" ++ #[.key .enter {}])
+  let sh ← openConfirm sh false "theorem_or_def"
+  let body := (sh.st.dialog?.map (·.body)).getD #[]
+  check "replace in both groups: the dialog counts the file and its matches one time"
+    (body == #["Replace \"def\" → \"theorem_or_def\": 3 matches in 2 files?"]) s!"{body}"
+  check "replace in both groups: the button counts 3"
+    (dialogOf sh.st == some ("Replace in Files", #["Replace 3", "Cancel"])) s!"{dialogOf sh.st}"
+  let sh ← shellDrive sh #[.key .enter {}]
+  let msg := sh.st.message
+  check "replace in both groups: the message counts 3 matches in 2 files"
+    (msg == "Replaced 3 matches in 2 files" && accounted msg == 3) msg
+  let other := (sh.st.other?.map (·.docs.map (·.buf.lines))).getD #[]
+  check "replace in both groups: both tabs show the replaced text"
+    (sh.st.docs[0]!.buf.lines == #["theorem_or_def a := 1", "theorem_or_def a2 := 2"] &&
+      other == #[#["theorem_or_def a := 1", "theorem_or_def a2 := 2"]] &&
+      (← IO.FS.readFile b) == "theorem_or_def b := 3\n") s!"{sh.st.docs[0]!.buf.lines} {other}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   textChecks check
@@ -305,6 +356,7 @@ def run (check : Check) : IO Unit := do
   goneChecks check
   partStaleChecks check
   readOnlyTabChecks check
+  bothGroupsChecks check
   checksFor check false
   checksFor check true
 

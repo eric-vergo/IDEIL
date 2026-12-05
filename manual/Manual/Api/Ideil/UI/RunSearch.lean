@@ -56,6 +56,8 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.otherPlan}
 
+{apiDecl Ideil.UI.State.otherOnlyPlan}
+
 {apiDecl Ideil.UI.State.readOnlyHits}
 
 {apiDecl Ideil.UI.State.readOnlyPlan}

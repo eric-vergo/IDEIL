@@ -153,8 +153,11 @@ lazy quantifiers, and capture groups.
   replace names each file not wholly replaced (`NotReplaced`: the matches missed, of those planned,
   and the reason), partly replaced files first, at most three, then `and N more (K matches)`; so the
   replaced matches and the named ones add up to the dialog's count. A file deleted after the search
-  is `no longer there`, and the write is told not to create (`writeChecked … (create := false)`), so a
-  replace never brings a deleted file back. Names in the message are the path in the folder, cut in
+  is `no longer there`, also when it goes after the writer's own look (`replaceKnown` gives
+  `.conflict .absent`), and the write is told not to create (`writeChecked … (create := false)`), so a
+  replace never brings a deleted file back; a symbolic link to nothing put in its place is `a link to
+  nothing`. A file open and writable in both editor groups is one file: the count takes the focused
+  group's tab (`State.otherOnlyPlan`), and both tabs get the replaced text. Names in the message are the path in the folder, cut in
   the middle past `State.nameMax` (48) characters, with control characters as their pictures
   (`Screen.safeText`), so the terminal and the GUI toast show the same bounded text. The query and
   the replacement in the replacement prompt, the confirmation and the no-match message take the same

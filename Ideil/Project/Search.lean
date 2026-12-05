@@ -155,11 +155,16 @@ def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do
 
 /-- Why a replace may not read or write the file `p` of the workspace whose real path is
 `rootReal`, or `none` when it may (`insideWorkspace`). The reason is `no longer there` when nothing
-is at `p`, not even a symbolic link (the file was deleted after the search). Otherwise it is
-`outside the workspace`. -/
+is at `p`, not even a symbolic link (the file was deleted after the search), `a link to nothing`
+for a symbolic link whose target does not exist, and `a link that cannot be followed` for one
+that cannot be resolved for another reason (a loop). Otherwise it is `outside the workspace`. -/
 def placeRefusal? (rootReal : String) (p : System.FilePath) : IO (Option String) := do
   if ← insideWorkspace rootReal p then return none
-  if !(← Ideil.Rt.IO.isLink p) && !(← Ideil.Rt.IO.fileExists p) then return some "no longer there"
+  if ← Ideil.Rt.IO.isLink p then
+    if ← Ideil.Rt.IO.fileExists p then return some "outside the workspace"
+    return some (if (← Ideil.Rt.IO.linkRefusal p) == "is a symbolic link to nothing" then
+      "a link to nothing" else "a link that cannot be followed")
+  if !(← Ideil.Rt.IO.fileExists p) then return some "no longer there"
   return some "outside the workspace"
 
 /-- Replaces the hits by `r` in their files on disk under the workspace `root`. Each file is loaded
@@ -173,8 +178,9 @@ cannot send a write outside the workspace. The write is `Document.save` (`Rt.IO.
 
 The result is the number of files changed, the number of hits replaced, and each file in which
 IDEiL did not replace all its hits (`NotReplaced`), in the order of the files. The reasons are
-`no longer there`, `outside the workspace`, `not readable`, `read-only`, `changed since the search`,
-`changed on disk` and `not written` for a file that IDEiL did not change, and
+`no longer there`, `a link to nothing`, `a link that cannot be followed`, `outside the workspace`,
+`not readable`, `read-only`, `changed since the search`, `changed on disk` and `not written` for a
+file that IDEiL did not change, and
 `lines changed since the search` for a file that it wrote with only the hits whose lines did not
 change. Thus the hits replaced and the hits that the records did not replace add up to the size of
 `edits`. IDEiL never creates a file that is no longer there. -/
