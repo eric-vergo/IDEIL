@@ -666,9 +666,9 @@ file := "GUI-shims-C"
 : `c/ideil_native_text.c` (code)
 
   The native view's text words: committed text as one message, the erase message (bits 31 and 29
-  and a count) and the code points with bit 30 (none with Command, controls or AppKit's function
-  keys U+F700-U+F7FF) and, outside a key event, each line break and tab as the text word of U+000A
-  or U+0009 with no modifier in its place, whole or refused whole; every message but a
+  and a count) and the code points with bit 30 (none with Control or Command, controls or AppKit's
+  function keys U+F700-U+F7FF) and, outside a key event, each line break and tab as the text word
+  of U+000A or U+0009 with no modifier in its place, whole or refused whole; every message but a
   composition's end leaves room for one, so an end always goes in; the hold keeps what the input
   method sends while it has a key, measured against the queue's room at the hold less the taken
   word's place, so everything it took goes in at the release, in the order it came, the word that
@@ -1850,17 +1850,18 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
   The native view's text input (NSTextInputClient), its changes: committed text to
   `c/ideil_native_commit.m`, with the modifiers and time of the key event that the view handles
-  (none and the time now outside a key event, never AppKit's current event), without Command while
-  text is marked; each change of the marked text (an input method's composition, at most 4096 code
-  points to Lean, with the count of the code points before the caret that it takes the place of,
-  which stay until the commit) to the queue as one message for Lean (IdeilGui.Compose), which draws
-  it; the empty marked text, over a range or not, is the plain end of the composition and erases
-  nothing; a key that the input method takes followed directly by the word that withdraws its key
-  word (taken: no command came back and, without marked text before the key, the key has characters
-  and no modifier but Shift and no text came without a replacement range, as in press-and-hold's
-  accent menu); a key that comes back as a command after the words the input method sent for it;
-  Escape while text is marked cancels; unmarkText, a click, a key with Command
-  (`c/ideil_native_keys.m`) and the focus going commit the marked text, without Command.
+  (none and the time now outside a key event, never AppKit's current event), Control and Command
+  kept only on the key's own text (no range, no marked text), whose code points are not sent; each
+  change of the marked text (an input method's composition, at most 4096 code points to Lean, with
+  the count of the code points before the caret that it takes the place of, which stay until the
+  commit) to the queue as one message for Lean (IdeilGui.Compose), which draws it; the empty marked
+  text, over a range or not, is the plain end of the composition and erases nothing; a key that the
+  input method takes followed directly by the word that withdraws its key word (taken: no command
+  came back and, without marked text before the key, the key has characters and no modifier but
+  Shift and no text came without a replacement range, as in press-and-hold's accent menu); a key
+  that comes back as a command after the words the input method sent for it; Escape while text is
+  marked cancels; unmarkText, a click, a key with Command (`c/ideil_native_keys.m`) and the focus
+  going commit the marked text, without Control or Command.
 
   Why not Lean: Objective-C (ARC): NSTextInputClient and NSTextInputContext are AppKit API.
 
@@ -1875,8 +1876,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   word of U+000A or U+0009 (each counted as a text message; the erase alone for an empty text over
   a range, as NSTextView deletes; nothing, and no erase, when non-empty text has no UTF-32 form or
   nothing to send); after a break the view's copy of the text before the caret is the text after
-  it; a refused commit beeps (NSBeep; not a key's own text or text with Command, not from a
-  background instance).
+  it; a refused commit beeps (NSBeep; not a key's own text, not from a background instance).
 
   Why not Lean: Objective-C (ARC): NSString and NSBeep are AppKit API.
 

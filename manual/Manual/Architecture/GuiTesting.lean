@@ -283,7 +283,9 @@ these items:
 * a repeat gives a word only for a key that repeats, and a modifier key gives a press;
 * a right Shift gives a press while the left Shift is held, and Command gives a press again after
   the focus went and came back;
-* committed text gives its code points, and gives none with Command;
+* committed text gives its code points, and gives none with Control or Command;
+* text that an input method commits during Control-J, Control-M or Control-I ends the composition
+  and goes in;
 * the grave dead key and E give `è`, and {name}`IdeilGui.Keys.undoDeadGrave` gives a plain `e`;
 * the buttons, drags, motion and both wheels give the mouse words in canvas pixels;
 * the size in device pixels, the minimum size, the focus and a close request;

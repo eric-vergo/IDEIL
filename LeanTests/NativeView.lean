@@ -21,11 +21,13 @@ posts real `NSEvent`s to it (`inject`), lets AppKit dispatch them to the view
    press when it goes down, also the right one while the left is held, and again after the focus
    went and came back; each word decodes (`Keys.decodeEvents`) to the event that the word's model
    states;
-2. text: committed text gives its code points with bit 30, none with Command, Return no text, none
+2. text: committed text gives its code points with bit 30, none with Control or Command, Return
+   no text, none
    in AppKit's function-key range U+F700..U+F7FF, while the same block of every other plane is
    text (🟢 and 🟰 among them); marked
    text gives the composition's message, and a key, a click, a key with Command and the focus going
-   commit it first (a commit keeps its text when Command is held); text that the input method
+   commit it first (a commit keeps its text when Command is held, and text that an input method
+   commits on Control-J, Control-M or Control-I goes in); text that the input method
    commits for a key that comes back as a command goes in before the key; a key that the input
    method takes without marked text (press-and-hold's accent menu: an arrow, Return or a digit
    that picks a letter) is withdrawn, and no key of the map that AppKit's text input gives back
@@ -265,6 +267,21 @@ def keys (ck : String → Bool → String → IO Unit) : IO Unit := do
     (same w (committed.push (83 ||| keyMods 8)) &&
       Compose.decode w == #[.key (.char 'x') {}, .key (.ctrl 's') (evMods 8), .compose {}])
     s!"{w}"
+  -- an input method that commits the marked text during a Control chord (Kotoeri's Control-J,
+  -- Control-M, Control-I): the committed text carries no Control, so Lean takes it; the chord's
+  -- key word follows it (the input method sent a command back)
+  for (mac, g, name) in [(38, 74, "J"), (46, 77, "M"), (34, 73, "I")] do
+    let (w, _) ← drive ["mark 3 0 abc", "script a", s!"key {mac} 2 0"]
+    ck s!"marked text: text committed during Control-{name} goes in, then the chord's key word"
+      (same w #[0x80000003, 0x61, 0x62, 0x63, 3, 0, 0x80000000, 0, 0, 0x40000061,
+          g ||| keyMods 2] &&
+        (Compose.decode w).contains (.key (.char 'a') {})) s!"{w} {repr (Compose.decode w)}"
+  -- a Control chord's own text is the chord's: its key word alone, no text word, no refusal
+  let r2 ← refusals
+  let (w, _) ← drive ["key 18 2 0 1"]
+  let r3 ← refusals
+  ck "text: no text with Control, the key word alone" (same w #[49 ||| keyMods 2] && r3 == r2)
+    s!"{w} {r3 - r2} refusals"
   let (w, _) ← drive ["mark 0 0 x", "focus 0"]
   let _ ← drive ["focus 1"]
   ck "marked text: the focus going commits it" (same w committed) s!"{w}"

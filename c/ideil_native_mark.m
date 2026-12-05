@@ -18,8 +18,9 @@
  * going and a key with Command (c/ideil_native_view.m, c/ideil_native_keys.m) commit the marked text first
  * (ideil_native_mark_commit), as VS Code does: the text goes in at the caret, then the click or the command acts.
  * Committed text has the modifiers of the key event that the view handles, never AppKit's current event; outside a
- * key event it has none. Text committed while text was marked never carries Command, so a command key that ends a
- * composition keeps its text. Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
+ * key event it has none. Only the key's own text carries Control or Command, and then nothing of it is sent (the key
+ * word carries the chord); so text that ends a composition on a Control or Command key keeps its text.
+ * Main thread. Objective-C (ARC): NSTextInputClient is AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
@@ -43,9 +44,12 @@ static void mark(NSString *t, NSRange sel, unsigned k) {
   ideil_native_put(w, n + 3);
 }
 void ideil_native_mark_end(void) { mark(nil, NSMakeRange(0, 0), 0); }  /* the composition ends (if one is open) */
-/* Text s committed with modifiers m over the replacement range r (c/ideil_native_commit.m), without Command
- * when text was marked. */
-static void commit(NSString *s, NSRange r, uint32_t m, double ts) { ideil_native_commit(s, r, g_marked ? m & ~8u : m, ts, g_key); }
+/* Text s committed with modifiers m over the replacement range r (c/ideil_native_commit.m). Only the key's own
+ * text (in a key event, no range, no marked text) keeps Control and Command; other text has neither. */
+static void commit(NSString *s, NSRange r, uint32_t m, double ts) {
+  int own = g_key && !g_marked && r.location == NSNotFound;
+  ideil_native_commit(s, r, own ? m : m & ~10u, ts, g_key);
+}
 /* The marked text committed as typed text, and the input method told to forget it (its answers to that are
  * not taken: the text is in). Nothing without marked text. */
 void ideil_native_mark_commit(void) {

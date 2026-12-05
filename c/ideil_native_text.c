@@ -59,20 +59,22 @@ void ideil_native_release(uint32_t first, int late) {
 /* A code point that goes to Lean as text: not a control (below 32, 127-159) and not one of AppKit's
  * function keys (U+F700-U+F7FF only: the same block of another plane, 🟢 U+1F7E2 among them, is text). */
 static int kept(uint32_t c) { return c >= 32 && !(c > 126 && c < 160) && (c < 0xf700 || c > 0xf7ff); }
-/* How many of the n code points cp, committed with modifiers m, go to Lean: none with Command. */
+/* How many of the n code points cp, committed with modifiers m, go to Lean: none with Control or Command
+ * (the key's own text, whose key word carries the chord), so no text word carries either. */
 size_t ideil_native_kept(const uint32_t *cp, size_t n, uint32_t m) {
   size_t c = 0;
-  for (size_t i = 0; i < n && !(m & 8); i++) c += kept(cp[i]);
+  for (size_t i = 0; i < n && !(m & 10); i++) c += kept(cp[i]);
   return c;
 }
 /* Whether code point i of cp is a line break or a tab that a commit outside a key event gives as typed text:
  * LF, CR and CR LF (one break, at the CR), and HT. U+2028 and U+2029 are text. */
 static int brk1(const uint32_t *cp, size_t i) {
   uint32_t c = cp[i]; return c == 13 || c == 9 || (c == 10 && !(i && cp[i - 1] == 13)); }
-/* How many of the n code points cp, committed with modifiers m, are such breaks and tabs: none with Command. */
+/* How many of the n code points cp, committed with modifiers m, are such breaks and tabs: none with Control or
+ * Command. */
 size_t ideil_native_breaks(const uint32_t *cp, size_t n, uint32_t m) {
   size_t b = 0;
-  for (size_t i = 0; i < n && !(m & 8); i++) b += brk1(cp, i);
+  for (size_t i = 0; i < n && !(m & 10); i++) b += brk1(cp, i);
   return b;
 }
 /* Committed text that replaces the k code points before the caret, as one message: the erase message (bits

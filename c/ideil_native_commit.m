@@ -9,9 +9,9 @@
  * (c/ideil_native_doc.m). An empty text over a range sends the erase alone, as NSTextView deletes. Text without
  * a UTF-32 form (a lone surrogate), or non-empty text of which nothing is sent, is refused: nothing sent or
  * erased, the view's copy kept, a beep (also for a commit with no room in the queue; not from a background
- * instance, which no user sees). A key's own text (no range, inside its key event) and text with Command are
- * the key's: its word acts, nothing is refused. Main thread. Objective-C (ARC): NSString and NSBeep are
- * AppKit's. */
+ * instance, which no user sees). A key's own text (no range, inside its key event; the only text that keeps
+ * Control or Command, c/ideil_native_mark.m) is the key's: its word acts, nothing is refused.
+ * Main thread. Objective-C (ARC): NSString and NSBeep are AppKit's. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include "ideil_native.h"
@@ -24,7 +24,7 @@ void ideil_native_commit(NSString *s, NSRange r, uint32_t m, double ts, int key)
   unsigned k = !bad && (c || b || r.location != NSNotFound) ? ideil_native_replaced(r, s, c + b) : 0;
   if (b) ideil_native_newline(s);  /* the copy is the text after the last break */
   ideil_native_mark_end(); int ok = ideil_native_text(d.bytes, n, k, m, !key, ts);
-  if (bad ? d && (m & 8 || own) : ok) return;  /* sent, or the key's own text, or text with Command */
+  if (bad ? d && own : ok) return;  /* sent, or the key's own text */
   ideil_native_refuse(s.length, k, !bad ? "room" : d ? "filter" : "convert"); if (!ideil_gui_background()) NSBeep();
 }
 #endif

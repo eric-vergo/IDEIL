@@ -62,7 +62,7 @@ through the app's window), the goldens `ime_composition` and `ime_composition_ov
     and back is a press).
   - Text: each code point of committed text with bit 30 and the modifier bits of the key event that
     the view handles when the text comes (none outside a key event: "Modifiers of committed text"
-    below); none with Command, none below 32 or in 127-159 (but a line break or tab outside a key
+    below); none with Control or Command, none below 32 or in 127-159 (but a line break or tab outside a key
     event: "Line breaks and tabs" below), none in AppKit's function-key range
     (`0xF700`-`0xF7FF`, exactly: the test is on the whole code point, so the same block in every
     other plane, such as 🟢 `U+1F7E2`, 🟰 `U+1F7F0` and the private use planes, is text; the native
@@ -141,7 +141,7 @@ goes. VS Code is the reference for what is shown.
   message whole or not at all (`ideil_native_push`).
 - **A commit is one message.** `insertText:replacementRange:` converts its text to code points first
   (`dataUsingEncoding:` to UTF-32, which fails for a string with a lone surrogate) and keeps the code
-  points Lean takes (`ideil_native_kept`: none with Command, no control, none of AppKit's function
+  points Lean takes (`ideil_native_kept`: none with Control or Command, no control, none of AppKit's function
   keys), and outside a key event its line breaks and tabs ("Line breaks and tabs" below). Then, as
   one message (`ideil_native_commit`, `c/ideil_native_commit.m`; `ideil_native_text`,
   `c/ideil_native_text.c`), the erase message for the code points before the caret that the range
@@ -171,8 +171,8 @@ goes. VS Code is the reference for what is shown.
   they do not take) for text that does not convert, for non-empty text of which nothing is sent,
   and for a commit without room; with `IDEIL_GUI_TRACE=1` it also writes an `fcr` line
   (`IdeilGui.FrameTrace`). Not refused: a key's own text (the text that comes without a range while
-  the view has the key, such as F20's function-key code point or Control-W's control character)
-  and text with Command, because the key's word acts for them. A background instance does not beep:
+  the view has the key, such as F20's function-key code point, Control-W's control character or
+  the text of a Command or Control chord), because the key's word acts for it. A background instance does not beep:
   no user sees it. The test program counts the refusals (`refusals`).
 
   Alternatives not taken: the erase message and the text as two messages (a full queue or a failed
@@ -236,6 +236,17 @@ goes. VS Code is the reference for what is shown.
   Spotlight; the Character Viewer) stays in it. With a stale Command the commit was dropped with
   no refusal and no beep; with a stale Control its words carried the Control bit and the decoder
   dropped every character; with a stale Shift a dictated tab would be Shift-Tab.
+
+  **No text word carries Control or Command.** Only the key's own text (inside its key event,
+  without a replacement range, with no marked text before it) keeps the key's Control and Command,
+  and the view then sends none of its code points: the key word already carries the chord
+  (Control-W, Command-S). Every other committed text has neither bit: the text that ends a
+  composition (an input method such as Kotoeri commits the marked text on Control-J, Control-M or
+  Control-I, and on a Command key), and text over a replacement range. So Lean's decoder, which
+  drops a character with Control (`IdeilGui.Keys.decodeEvents`), never meets committed text. The
+  native suite commits marked `abc` during Control-J, Control-M and Control-I and gets the text,
+  then the chord's key word. Alternative not taken: strip only Command from text that ends a
+  composition; the Control bit then made the decoder drop the committed text.
 - **Keys that the input method takes.** A key word goes into the queue before the text input sees the
   key, as without an input method. The view then gives the key to `interpretKeyEvents:` and watches
   what comes back while it has it: a command (`doCommandBySelector:`), text without a replacement
@@ -282,8 +293,8 @@ goes. VS Code is the reference for what is shown.
     claim no key equivalent (`c/ideil_gui_menu.m`), so such a key reaches `keyDown:`; the keys of the
     App and Window menus (Command-H, Command-Option-H, Command-M) do not, but hiding the app or
     minimizing the window takes the focus away, which commits. Text that
-    `insertText:` commits while text is marked never carries the Command bit, so an input method that
-    commits on such a key keeps its text (the queue drops the code points of text typed with Command).
+    `insertText:` commits while text is marked carries neither Command nor Control ("No text word
+    carries Control or Command" above), so an input method that commits on such a key keeps its text.
   - the focus going (the window resigns key, as at Command-Tab) and the window closing commit the
     marked text (`ideil_native_keys_reset`).
 
