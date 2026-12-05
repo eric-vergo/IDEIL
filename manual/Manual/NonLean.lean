@@ -1487,8 +1487,9 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: the scripts that source it run before any IDEiL program exists.
 
   License: Apache-2.0. The file defines `rl_user_tmp`, `rl_plain_path`, `rl_root_ok`,
-  `rl_private_dir`, `rl_marker`, `rl_bounded_remove`, `rl_stale_sweep`, `rl_result_new`,
-  `rl_result_get`, `rl_result_drop`, `rl_proofs_stage`, `rl_sandboxed`, `rl_left_processes`.
+  `rl_private_dir`, `rl_marker`, `rl_started`, `rl_bounded_remove`, `rl_stale_sweep`,
+  `rl_result_new`, `rl_result_get`, `rl_result_drop`, `rl_proofs_stage`, `rl_sandboxed`,
+  `rl_left_processes`.
 
 : `scripts/tree-export.py` (code)
 

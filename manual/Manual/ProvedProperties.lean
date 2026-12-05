@@ -108,9 +108,9 @@ each run:
 
 * The stage runs in a sealed build (`scripts/sealed-build.sh`). For each run, the script makes a
   new private directory. It writes only the tracked sources of the checked libraries into it, each
-  file from its git blob. It puts each package that IDEiL requires there at its pinned revision, from
-  the git objects of the package. Each program runs there with a clean environment and the pinned
-  toolchain. Before a program of the toolchain runs, the script compares each file of the toolchain
+  file from its git blob. It puts each package that IDEiL requires there at its pinned revision,
+  from the git objects of the package. Each program runs there with a clean environment and the
+  pinned toolchain. Before a program of the toolchain runs, the script compares each file of the toolchain
   with its pinned digest (`scripts/toolchain-pins.txt`).
 * Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with
   their pinned digests.
