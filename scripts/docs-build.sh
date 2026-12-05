@@ -230,7 +230,7 @@ else
   echo "== lake build ideil-art-logo (the manual's logo)"
   "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art-logo >/dev/null || { echo "docs-build: FAIL (lake build ideil-art-logo)"; exit 1; }
   echo "== lake build (manual/)"
-  log="$(mktemp /tmp/ideil-docs-build.XXXXXX)"
+  log="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-build.XXXXXX)"
   if ! (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" build) >"$log" 2>&1; then
     if [ -n "$(ls "$wanted" 2>/dev/null)" ]; then
       echo "   pages asked for new highlighted modules: $(ls "$wanted" | tr '\n' ' ')"
@@ -251,7 +251,7 @@ else
   echo "== ideil-manual --output _out"
   rm -rf manual/_out
   (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) | tail -3
-  glog="$(mktemp /tmp/ideil-docs-gen.XXXXXX)"; code=0
+  glog="$(mktemp "${TMPDIR:-/tmp}"/ideil-docs-gen.XXXXXX)"; code=0
   (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
   tail -3 "$glog"
   why="$(generator_problems "$code" "$glog")"; rm -f "$glog"

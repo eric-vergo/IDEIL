@@ -33,7 +33,7 @@ tracked_list() {
 # list_selftest: a tracked file with a non-ASCII name holding a fault must be reported.
 list_selftest() {
   local d list got rc sub
-  d="$(mktemp -d /tmp/ideil-release-list.XXXXXX)" || return 1
+  d="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-release-list.XXXXXX)" || return 1
   list="$d/list"
   sub=docs; git -C "$d" init -q . && mkdir "$d/$sub" || { rm -rf "$d"; return 1; }
   printf 'text\n' >"$d/README.md"; printf 'text\n' >"$d/LICENSE"; printf 'text\n' >"$d/SECURITY.md"
@@ -58,7 +58,7 @@ ignored_tracked() {
 # ignored_selftest: a tracked path that .gitignore ignores must be reported.
 ignored_selftest() {
   local d got
-  d="$(mktemp -d /tmp/ideil-release-ignored.XXXXXX)" || return 1
+  d="$(mktemp -d "${TMPDIR:-/tmp}"/ideil-release-ignored.XXXXXX)" || return 1
   git -C "$d" init -q . && printf 'notes/\n' >"$d/.gitignore" && mkdir "$d/notes" \
     && printf 'text\n' >"$d/notes/plan.md" && git -C "$d" add .gitignore \
     && git -C "$d" add -f notes/plan.md || { rm -rf "$d"; return 1; }
@@ -81,7 +81,7 @@ trusted_changes() {
   git -C "$r" diff --name-only "$base" -- $paths | sed 's/^/trusted base changed (review it as the check): /'
 }
 if [ "${1:-}" = "--tracked" ]; then
-  list="$(mktemp /tmp/ideil-release-files.XXXXXX)"; trap 'rm -f "$list"' EXIT
+  list="$(mktemp "${TMPDIR:-/tmp}"/ideil-release-files.XXXXXX)"; trap 'rm -f "$list"' EXIT
   tracked_list "$root" "$list"
   python3 -I "$here/release_check.py" "$root" --files-from "$list"; rc=$?
   ignored_tracked "$root" || rc=1
