@@ -1,0 +1,1067 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""The release's trusted handling of untrusted bytes: phase A's output tree, the strings read from
+the repository, the bundle's description and the signature policy (docs/design/proofs-package.md,
+"The release in three phases"). Run as `/usr/bin/python3 -I -S`; it reads no environment variable.
+
+    release-data.py take SRC DEST MANIFEST     phase A's output SRC into the private copy DEST
+    release-data.py check DIR MANIFEST         DIR is exactly what MANIFEST lists
+    release-data.py digest MANIFEST PATH KIND  the sha256 (KIND sha256) or normalised (normal) digest
+    release-data.py final APP --seal SEAL --manifest M --sign IDENTITY [--editor FILE]
+    release-data.py identity-html FILE|DIR ID [--manifest M --prefix P]
+    release-data.py srclinks MANUAL REF [--manifest M --prefix P]
+    release-data.py version FILE | toolchain FILE | identity TEXT
+    release-data.py plist COMMITTED OUT --version V --identity ID
+    release-data.py entitlements PROGRAM OUT
+    release-data.py tools TRUSTED-BASE SCRIPT...
+    release-data.py selftest
+
+Every value that comes from the repository or from phase A is hostile bytes here: a name, a file's
+contents, a count, a size, a path. None reaches a shell, a `sed` or `perl` program text, an option
+position or a path join without a containment check.
+
+* `take` walks SRC through folder descriptors (`openat` with `O_NOFOLLOW | O_DIRECTORY`, so no
+  symbolic link is followed even if one is swapped in during the walk) and accepts only a tree in
+  which every entry is a regular file or a folder (no link, FIFO, socket or device), no entry has
+  the setuid, setgid or sticky bit, no file has more than one hard link, every name is made of
+  `NAME_CHARS` (ASCII letters, digits, `.`, `_`, `-`, `@` and `,`: the honest manual, the
+  Reference, the icon set and the fonts need no other; a name may start with `-` or `.`, as the
+  manual's `-verso-data` and the Reference's `.fingerprint` do, and no path from this tree ever
+  reaches an option position: every consumer joins it under an absolute folder), no name is `.`
+  or `..` or longer than 200 bytes, no path is longer than 1024 bytes or deeper than 32 folders,
+  and the totals stay under `MAX_ENTRIES` entries and `MAX_BYTES` bytes. It copies each file's
+  bytes into DEST (new files, `O_EXCL | O_NOFOLLOW`, mode 0644 or 0755 by the owner's execute bit;
+  no extended attribute is copied, so the copy carries none), hashing the bytes it copies, and
+  writes MANIFEST: JSON with every folder and, for every file, its SHA-256, its size, its execute
+  bit and, for a Mach-O file, its normalised SHA-256 (`build-manifest.py`'s `file_entry`). Then it
+  walks SRC again and fails when SRC no longer matches (an entry added or changed during the copy).
+* `check` walks DIR the same way and requires exactly MANIFEST's folders and files, each with its
+  digest and execute bit.
+* `final` is the comparison of the final verification on a bundle: every Mach-O file of APP (and
+  the editor beside it) against SEAL's normalised digest of its sealed file (`PROGRAMS`; the
+  generator against MANIFEST's), any other Mach-O file a fault; each program's signature in its
+  exact form (`SIGNING`: the code directory's flags and the entitlements, for the signing identity
+  IDENTITY); the files copied unchanged from phase A (`logo.png`, `file-icons.bin`, the Reference,
+  the fonts) against MANIFEST; no symbolic link anywhere in APP.
+* `identity-html` and `srclinks` rewrite, by exact byte replacement, one FILE, or the `.html`
+  files under DIR: with `--manifest`, only the files the phase-A manifest lists under the prefix
+  P, each addressed by its manifest path under DIR; without, every `.html` file of DIR's tree,
+  which must have the form `take` requires (a published site's copy). They replace the
+  identity between `<!--ideil-identity-->` and `<!--/ideil-identity-->`, and the manual's Source
+  address `<repository>/blob/main` (from its `ideil-source-url` meta tag, which must have the form
+  `SOURCE_URL`) followed by `"`, `/` or `#`, which becomes `<repository>/blob/<commit>`.
+* `version`, `toolchain` and `identity` print a value only when it has its exact form (`VERSION`,
+  `TOOLCHAIN`, `IDENTITY`); `plist` writes the bundle's `Info.plist` from `INFO_PLIST`, a fixed key
+  set, with the two version keys and `IDEiLBuildIdentity` filled in, after checking that the
+  committed `mac/Info.plist` holds exactly that key set (so no launch setting such as
+  `LSEnvironment` can come from the commit); `entitlements` writes the entitlements a program is
+  signed with.
+* `tools` lists the commands that the given phase-C scripts run and fails on one named without an
+  absolute path or not on the trusted base's tool list (its `#tool <path>` lines).
+
+Exit status: 0 when all is well, 1 on a problem (each printed), 2 on bad usage.
+Python, not Lean: it runs in the release's trusted phases, before any IDEiL program of the release
+may run, as the system's Python with no site packages and no environment.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import plistlib
+import re
+import stat
+import struct
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMA = "ideil-phase-a/2"
+NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-@,")
+MAX_NAME, MAX_PATH, MAX_DEPTH = 200, 1024, 32
+MAX_ENTRIES, MAX_BYTES = 100_000, 4 << 30
+VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?\Z")
+MAX_VERSION = 40
+TOOLCHAIN = re.compile(r"leanprover/lean4:v([0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?)\Z")
+IDENTITY = re.compile(r"(?P<version>[^ ]+) \(commit [0-9a-f]{12}(-dirty)?, source [0-9a-f]{12}"
+                      r"(, inputs [0-9a-f]{12})?, Lean [0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?, "
+                      r"[0-9]{4}-[0-9]{2}-[0-9]{2}\)\Z")
+SOURCE_URL = re.compile(r"https://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}/blob/main\Z")
+MARK_OPEN, MARK_CLOSE = b"<!--ideil-identity-->", b"<!--/ideil-identity-->"
+# The programs of the bundle and the sealed file each is (compared with SEAL's normalised digest).
+PROGRAMS = {"Contents/MacOS/IDEiL": ".lake/build/bin/ideil-gui-product",
+            "Contents/MacOS/ideil-engine": ".lake/build/bin/ideil-engine",
+            "Contents/MacOS/ideil-engine-rt": ".lake/build/bin/ideil-engine-rt",
+            "Contents/Frameworks/libideil_engine.dylib": ".lake/build/lib/libideil_engine.dylib"}
+EDITOR = ".lake/build/bin/ideil-product"
+GENERATOR = "Contents/Frameworks/libideil_vbp.dylib"
+# The signature each program carries (the release's signing step and the final verification):
+# the code directory's flags besides `adhoc` (which an ad hoc signature adds), and the
+# entitlements. The executables run with the hardened runtime, so the dynamic loader ignores every
+# DYLD_* variable; the engine, its shared-runtime launcher and the terminal editor (which holds the
+# engine) load the Lean toolchain's libraries, IDEiL's engine library, the generator library and
+# Lake's plugins, none signed by a team of IDEiL's, so library validation is off for them; the GUI
+# loads only system frameworks and keeps it. No program may be debugged (no get-task-allow), take
+# DYLD_* variables or map writable code.
+RUNTIME = 0x10000
+NO_LV = {"com.apple.security.cs.disable-library-validation": True}
+SIGNING = {"Contents/MacOS/IDEiL": (RUNTIME, {}),
+           "Contents/MacOS/ideil-engine": (RUNTIME, NO_LV),
+           "Contents/MacOS/ideil-engine-rt": (RUNTIME, NO_LV),
+           "Contents/Frameworks/libideil_engine.dylib": (0, {}),
+           GENERATOR: (0, {}),
+           "ideil": (RUNTIME, NO_LV)}
+# The bundle's Info.plist: every key IDEiL.app has, and nothing from the commit but the version
+# (checked by VERSION) and the build identity (checked by IDENTITY).
+INFO_PLIST = {
+    "CFBundleName": "IDEiL", "CFBundleDisplayName": "IDEiL",
+    "CFBundleIdentifier": "io.github.eric-vergo.ideil",
+    "CFBundleVersion": "@VERSION@", "CFBundleShortVersionString": "@VERSION@",
+    "CFBundlePackageType": "APPL", "CFBundleSignature": "????", "CFBundleExecutable": "IDEiL",
+    "CFBundleIconFile": "IDEiL.icns", "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleDevelopmentRegion": "en", "LSMinimumSystemVersion": "26.0",
+    "LSArchitecturePriority": ["arm64"],
+    "LSApplicationCategoryType": "public.app-category.developer-tools",
+    "NSPrincipalClass": "NSApplication", "NSHighResolutionCapable": True,
+    "NSSupportsAutomaticGraphicsSwitching": True,
+    "NSHumanReadableCopyright": "Released under the Apache License 2.0",
+    "CFBundleDocumentTypes": [
+        {"CFBundleTypeName": "Lean source file", "CFBundleTypeRole": "Editor",
+         "LSHandlerRank": "Alternate", "LSItemContentTypes": ["org.leanprover.lean-source"]},
+        {"CFBundleTypeName": "Folder", "CFBundleTypeRole": "Viewer",
+         "LSHandlerRank": "Alternate", "LSItemContentTypes": ["public.folder"]}],
+    "UTExportedTypeDeclarations": [
+        {"UTTypeIdentifier": "org.leanprover.lean-source",
+         "UTTypeDescription": "Lean source file", "UTTypeConformsTo": ["public.source-code"],
+         "UTTypeTagSpecification": {"public.filename-extension": ["lean"]}}],
+    "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True}}
+# The shell's builtins and keywords that the `tools` check does not take for programs.
+SHELL_WORDS = frozenset("""
+. : [ [[ ]] alias bg break builtin case cd command continue declare do done echo elif else esac
+eval exec exit export false fg fi for function getopts hash if in local printf pwd read readonly
+return select set shift source test then time trap true type typeset ulimit umask unalias unset
+until wait while { } ! ( ) mapfile let caller compgen complete disown enable help history jobs
+kill logout popd pushd shopt suspend times dirs
+""".split())
+
+
+def _bm():
+    """build-manifest.py, loaded from its path beside this script (no search path is read)."""
+    spec = importlib.util.spec_from_file_location("build_manifest", os.path.join(HERE, "build-manifest.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+BM = _bm()
+
+
+class Refused(Exception):
+    """A tree, a value or a file that the release refuses; the message says why."""
+
+
+def name_fault(name):
+    """Why a name of phase A's tree is refused (None when it is accepted)."""
+    if name in (".", ".."):
+        return "the name . or .."
+    if len(name.encode("utf-8", "surrogateescape")) > MAX_NAME:
+        return f"a name longer than {MAX_NAME} bytes"
+    bad = sorted({c for c in name if c not in NAME_CHARS})
+    if bad:
+        return "a name with the characters " + ", ".join(repr(c) for c in bad[:5])
+    return None
+
+
+def walk(root, visit_file, visit_dir=None):
+    """Walk the tree at root through folder descriptors; refuse it (Refused) unless it has the form
+    the module docstring states. visit_file(rel, dir_fd, name, st) and visit_dir(rel) are called
+    for each accepted entry, in sorted order; visit_file opens the file itself (relative to
+    dir_fd, O_NOFOLLOW). Returns (entries, bytes)."""
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    count, total = 0, 0
+    stack = [("", fd, 0)]
+    try:
+        while stack:
+            rel, dfd, depth = stack.pop()
+            try:
+                names = sorted(os.listdir(dfd))
+                subdirs = []
+                for name in names:
+                    path = f"{rel}{name}"
+                    why = name_fault(name)
+                    if why:
+                        raise Refused(f"{path!r}: {why}")
+                    if len(path.encode()) > MAX_PATH:
+                        raise Refused(f"{path[:80]!r}...: a path longer than {MAX_PATH} bytes")
+                    count += 1
+                    if count > MAX_ENTRIES:
+                        raise Refused(f"more than {MAX_ENTRIES} entries")
+                    st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+                    if st.st_mode & 0o7000:
+                        raise Refused(f"{path}: a setuid, setgid or sticky bit")
+                    if stat.S_ISDIR(st.st_mode):
+                        if depth + 1 > MAX_DEPTH:
+                            raise Refused(f"{path}: deeper than {MAX_DEPTH} folders")
+                        subdirs.append((path, name, st))
+                    elif stat.S_ISREG(st.st_mode):
+                        if st.st_nlink != 1:
+                            raise Refused(f"{path}: {st.st_nlink} hard links")
+                        total += st.st_size
+                        if total > MAX_BYTES:
+                            raise Refused(f"more than {MAX_BYTES} bytes")
+                        visit_file(path, dfd, name, st)
+                    else:
+                        kind = ("a symbolic link" if stat.S_ISLNK(st.st_mode) else "a FIFO"
+                                if stat.S_ISFIFO(st.st_mode) else "a socket" if stat.S_ISSOCK(st.st_mode)
+                                else "a device")
+                        raise Refused(f"{path}: {kind}, not a file or a folder")
+                for path, name, st in reversed(subdirs):
+                    cfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dfd)
+                    cst = os.fstat(cfd)
+                    if (cst.st_ino, cst.st_dev) != (st.st_ino, st.st_dev):
+                        os.close(cfd)
+                        raise Refused(f"{path}: changed while it was read")
+                    if visit_dir:
+                        visit_dir(path)
+                    stack.append((path + "/", cfd, depth + 1))
+            finally:
+                os.close(dfd)
+    except BaseException:
+        for _, d, _ in stack:
+            try:
+                os.close(d)
+            except OSError:
+                pass
+        raise
+    return count, total
+
+
+def read_file(dfd, name, st, path):
+    """The bytes of the regular file name in folder dfd, opened without following a link; the file
+    must be the one st describes and have its size."""
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dfd)
+    try:
+        fst = os.fstat(fd)
+        if (fst.st_ino, fst.st_dev) != (st.st_ino, st.st_dev) or not stat.S_ISREG(fst.st_mode):
+            raise Refused(f"{path}: changed while it was read")
+        chunks, n = [], 0
+        while True:
+            b = os.read(fd, 1 << 20)
+            if not b:
+                break
+            n += len(b)
+            if n > st.st_size:
+                raise Refused(f"{path}: grew while it was read")
+            chunks.append(b)
+        if n != st.st_size:
+            raise Refused(f"{path}: changed size while it was read")
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def entry_of(data, st):
+    """The manifest's entry for a file with bytes data and status st."""
+    e = {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+         "exec": bool(st.st_mode & 0o100), "normal": None}
+    try:
+        is_macho = BM.macho_load_commands(data) is not None
+    except ValueError as err:
+        raise Refused(f"a Mach-O file the release does not take: {err}") from None
+    if is_macho:
+        e["normal"] = BM.file_entry_bytes(data)["sha256"]
+    return e
+
+
+def scan(root):
+    """The manifest document of the tree at root (walk's form; nothing is copied)."""
+    files, dirs = {}, []
+
+    def visit(path, dfd, name, st):
+        """Record one file."""
+        try:
+            files[path] = entry_of(read_file(dfd, name, st, path), st)
+        except Refused as e:
+            raise Refused(f"{path}: {e}") from None
+    walk(root, visit, dirs.append)
+    return {"schema": SCHEMA, "dirs": sorted(dirs, key=str.encode),
+            "files": {k: files[k] for k in sorted(files, key=str.encode)}}
+
+
+def write_new(dest_fd, path, data, executable):
+    """data into a new file at path under the folder descriptor dest_fd: each folder on the way is
+    made there (mkdirat) and opened without following a link; the file is created new."""
+    parts = path.split("/")
+    fd = os.dup(dest_fd)
+    try:
+        for part in parts[:-1]:
+            try:
+                os.mkdir(part, 0o755, dir_fd=fd)
+            except FileExistsError:
+                pass
+            nfd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = nfd
+        out = os.open(parts[-1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                      0o755 if executable else 0o644, dir_fd=fd)
+        with os.fdopen(out, "wb") as f:
+            f.write(data)
+    finally:
+        os.close(fd)
+
+
+def take(src, dest, manifest):
+    """The `take` command: copy phase A's tree src into the new folder dest, write the manifest."""
+    if os.path.lexists(dest):
+        raise Refused(f"{dest} exists")
+    os.mkdir(dest, 0o700)
+    dfd = os.open(dest, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    files, dirs = {}, []
+    try:
+        def visit(path, sfd, name, st):
+            """Copy one file, hashing the bytes copied."""
+            data = read_file(sfd, name, st, path)
+            try:
+                files[path] = entry_of(data, st)
+            except Refused as e:
+                raise Refused(f"{path}: {e}") from None
+            write_new(dfd, path, data, files[path]["exec"])
+
+        def visit_dir(path):
+            """Record and make one folder."""
+            dirs.append(path)
+            write_dir(dfd, path)
+        count, total = walk(src, visit, visit_dir)
+    finally:
+        os.close(dfd)
+    doc = {"schema": SCHEMA, "dirs": sorted(dirs, key=str.encode),
+           "files": {k: files[k] for k in sorted(files, key=str.encode)}}
+    with open(manifest, "x", encoding="ascii") as f:
+        f.write(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=True) + "\n")
+    again = compare(scan(src), doc)
+    if again:
+        raise Refused("phase A's tree changed while it was copied: " + "; ".join(again[:5]))
+    return count, total
+
+
+def write_dir(dest_fd, path):
+    """Make the folder path under dest_fd (its parents first), following no link."""
+    fd = os.dup(dest_fd)
+    try:
+        for part in path.split("/"):
+            try:
+                os.mkdir(part, 0o755, dir_fd=fd)
+            except FileExistsError:
+                pass
+            nfd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = nfd
+    finally:
+        os.close(fd)
+
+
+def load_manifest(path):
+    """The phase-A manifest at path, checked for its form (Refused otherwise)."""
+    with open(path, encoding="ascii") as f:
+        doc = json.load(f)
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA or not isinstance(doc.get("files"), dict) \
+            or not isinstance(doc.get("dirs"), list):
+        raise Refused(f"{path}: not a phase-A manifest")
+    for p in list(doc["files"]) + doc["dirs"]:
+        if not isinstance(p, str) or any(name_fault(n) for n in p.split("/")):
+            raise Refused(f"{path}: a path of another form: {p!r}")
+    return doc
+
+
+def compare(now, want):
+    """Lines for each difference between two manifest documents (none when equal)."""
+    out = []
+    for d in sorted(set(now["dirs"]) ^ set(want["dirs"]), key=str.encode):
+        out.append(("not in the phase-A manifest: " if d in now["dirs"] else "missing: ") + d + "/")
+    for p in sorted(set(now["files"]) | set(want["files"]), key=str.encode):
+        a, b = now["files"].get(p), want["files"].get(p)
+        if b is None:
+            out.append(f"not in the phase-A manifest: {p}")
+        elif a is None:
+            out.append(f"missing: {p}")
+        elif (a["sha256"], a["exec"]) != (b["sha256"], b["exec"]):
+            out.append(f"not the phase-A digest: {p}")
+    return out
+
+
+def read_seal(path):
+    """SEAL's `file` and `normal` lines as {(kind, path): digest}; a path listed twice for one kind
+    is refused."""
+    out = {}
+    with open(path, "rb") as f:
+        for line in f.read().split(b"\n"):
+            parts = line.split(b" ")
+            if len(parts) < 3 or parts[0] not in (b"file", b"normal"):
+                continue
+            key = (parts[0].decode(), b" ".join(parts[2:]).decode("utf-8", "surrogateescape").lstrip(" "))
+            if key in out:
+                raise Refused(f"SEAL lists {key[1]!r} twice")
+            out[key] = parts[1].decode("ascii", "replace")
+    return out
+
+
+def signing_policy(sign, rel):
+    """(flags, entitlements) a program at bundle path rel must carry when signed with identity sign
+    (`-`: ad hoc, which adds the adhoc flag)."""
+    flags, ents = SIGNING[rel]
+    return flags | (0x2 if sign == "-" else 0), ents
+
+
+def signature_problems(data, sign, rel):
+    """What is wrong with the signature of the program rel (bytes data) for SIGNING."""
+    try:
+        flags, ents = BM.signature_info(data)
+    except ValueError as e:
+        return [f"{rel}: its signature: {e}"]
+    want_flags, want_ents = signing_policy(sign, rel)
+    out = []
+    if flags != want_flags:
+        out.append(f"{rel}: signed with the flags {BM.flag_names(flags)}, not {BM.flag_names(want_flags)}")
+    if ents != want_ents:
+        out.append(f"{rel}: signed with the entitlements {sorted(ents)}, not {sorted(want_ents)}")
+    return out
+
+
+def final(app, seal, manifest, sign, editor):
+    """The `final` command's problems (see the module docstring)."""
+    sealed = read_seal(seal)
+    man = load_manifest(manifest)
+    out = []
+    for d, ds, fs in os.walk(app):
+        for n in ds + fs:
+            p = os.path.join(d, n)
+            rel = os.path.relpath(p, app)
+            st = os.lstat(p)
+            if stat.S_ISLNK(st.st_mode) or not (stat.S_ISREG(st.st_mode) or stat.S_ISDIR(st.st_mode)):
+                out.append(f"{rel}: not a file or a folder")
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            with open(p, "rb") as f:
+                head = f.read(4)
+            magic = struct.unpack(">I", head)[0] if len(head) == 4 else 0
+            if magic not in (0xCFFAEDFE, 0xCEFAEDFE, 0xFEEDFACF, 0xFEEDFACE) + BM.FAT_MAGICS:
+                continue
+            with open(p, "rb") as f:
+                data = f.read()
+            if rel in PROGRAMS:
+                want = sealed.get(("normal", PROGRAMS[rel]))
+            elif rel == GENERATOR:
+                want = (man["files"].get("libideil_vbp.dylib") or {}).get("normal")
+            else:
+                out.append(f"{rel}: a Mach-O file the bundle may not hold")
+                continue
+            try:
+                got = BM.file_entry_bytes(data)["sha256"]
+            except ValueError as e:
+                out.append(f"{rel}: {e}")
+                continue
+            if not want or got != want:
+                out.append(f"{rel}: not the checked program (normalised digest)")
+            out += signature_problems(data, sign, rel)
+    for rel in PROGRAMS:
+        if not os.path.isfile(os.path.join(app, rel)):
+            out.append(f"{rel}: missing")
+    if editor:
+        with open(editor, "rb") as f:
+            data = f.read()
+        try:
+            got = BM.file_entry_bytes(data)["sha256"]
+        except ValueError as e:
+            got = None
+            out.append(f"{os.path.basename(editor)}: {e}")
+        if got is not None and got != sealed.get(("normal", EDITOR)):
+            out.append(f"{os.path.basename(editor)}: not the checked terminal editor (normalised digest)")
+        out += signature_problems(data, sign, "ideil")
+    res = os.path.join(app, "Contents", "Resources")
+    for rel, e in man["files"].items():
+        if rel in ("logo.png", "file-icons.bin") or rel.startswith(("books/", "fonts/")):
+            p = os.path.join(res, rel)
+            if not os.path.isfile(p) or os.path.islink(p) or BM.sha256_file(p) != e["sha256"]:
+                out.append(f"Resources/{rel}: not as the phase-A manifest lists it")
+    return out
+
+
+def rewrite_listed(top, manifest, prefix, fn):
+    """Apply fn(bytes) -> bytes to each .html file under top: with a manifest, only the manifest's
+    files under prefix, each at top/<path without prefix>; without one (None), every .html file
+    of top's tree, which must have walk's form. Files are read and written without following a
+    link; returns the number of files changed."""
+    if manifest:
+        rels = [r[len(prefix):] for r in load_manifest(manifest)["files"] if r.startswith(prefix)]
+    else:
+        rels = list(scan(top)["files"])
+    return sum(rewrite_file(os.path.join(top, r), fn) for r in rels if r.endswith(".html"))
+
+
+def rewrite_file(p, fn):
+    """Apply fn to the bytes of the regular file p (opened without following a link) and write the
+    result back when it differs; 1 when it changed, else 0."""
+    fd = os.open(p, os.O_RDWR | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r+b") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise Refused(f"{p}: not a file")
+        data = f.read()
+        new = fn(data)
+        if new == data:
+            return 0
+        f.seek(0)
+        f.write(new)
+        f.truncate()
+    return 1
+
+
+def stamp_identity(data, ident):
+    """data with the text between each identity marker pair replaced by ident (exact bytes)."""
+    out, i = [], 0
+    while True:
+        a = data.find(MARK_OPEN, i)
+        if a < 0:
+            break
+        b = data.find(MARK_CLOSE, a + len(MARK_OPEN))
+        if b < 0:
+            break
+        out += [data[i:a + len(MARK_OPEN)], ident]
+        i = b
+    out.append(data[i:])
+    return b"".join(out)
+
+
+def source_url(manual):
+    """The manual's Source address (its `ideil-source-url` meta tag), checked for SOURCE_URL; ''
+    when the tag is absent."""
+    p = os.path.join(manual, "index.html")
+    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f:
+        text = f.read(1 << 22).decode("utf-8", "replace")
+    m = re.search(r'<meta name="ideil-source-url" content="([^"<>]{0,300})"', text)
+    if not m:
+        return ""
+    if not SOURCE_URL.match(m.group(1)):
+        raise Refused(f"the manual's Source address {m.group(1)!r} is not of the form {SOURCE_URL.pattern}")
+    return m.group(1)
+
+
+def srclinks(manual, manifest, prefix, ref):
+    """The `srclinks` command: point the Source links of the manual at manual (files as
+    rewrite_listed selects them) at ref (`blob/<commit>`, or `dirty`, which changes nothing); the
+    output line."""
+    url = source_url(manual)
+    if not url:
+        return "none"
+    if ref == "dirty":
+        return "blob/main (dirty tree)"
+    if not re.fullmatch(r"blob/[0-9a-f]{40}", ref):
+        raise Refused(f"the link target {ref!r} is not blob/<commit>")
+    frm, to = url.encode(), (url[:-len("main")] + ref[len("blob/"):]).encode()
+    pat = re.compile(re.escape(frm) + rb'(?=["/#])')
+    rewrite_listed(manual, manifest, prefix, lambda d: pat.sub(lambda _m: to, d))
+    return ref
+
+
+def check_version(text):
+    """The version of Ideil/Core/Version.lean's text, checked for VERSION (Refused otherwise)."""
+    found = re.findall(r'^def version : String := "([^"\n]*)"$', text, re.M)
+    if len(found) != 1:
+        raise Refused(f"Ideil/Core/Version.lean defines the version {len(found)} times")
+    v = found[0]
+    if len(v) > MAX_VERSION or not VERSION.match(v):
+        raise Refused(f"the version {v[:60]!r} is not of the form {VERSION.pattern}")
+    return v
+
+
+def check_toolchain(text):
+    """The toolchain name of lean-toolchain's text and its Lean version, checked for TOOLCHAIN."""
+    name = text.strip()
+    m = TOOLCHAIN.match(name)
+    if not m or text not in (name, name + "\n"):
+        raise Refused(f"lean-toolchain {text[:60]!r} is not of the form {TOOLCHAIN.pattern}")
+    return name, m.group(1)
+
+
+def check_identity(text, version=None):
+    """text when it is a build identity (IDENTITY) of version (when given)."""
+    m = IDENTITY.match(text)
+    if not m or not VERSION.match(m.group("version")) or (version and m.group("version") != version):
+        raise Refused(f"the identity {text[:80]!r} is not of the form the release writes")
+    return text
+
+
+def plist_doc(version, ident):
+    """The bundle's Info.plist document for a checked version and identity."""
+    doc = json.loads(json.dumps(INFO_PLIST))
+    doc["CFBundleVersion"] = doc["CFBundleShortVersionString"] = check_version(
+        f'def version : String := "{version}"')
+    doc["IDEiLBuildIdentity"] = check_identity(ident, version)
+    return doc
+
+
+def make_plist(committed, out, version, ident):
+    """The `plist` command."""
+    with open(committed, "rb") as f:
+        try:
+            have = plistlib.load(f)
+        except Exception as e:  # noqa: BLE001 (any parse failure refuses the file)
+            raise Refused(f"{committed}: not a property list: {e}") from None
+    if have != INFO_PLIST:
+        keys = sorted(set(have) ^ set(INFO_PLIST)) if isinstance(have, dict) else ["(not a dictionary)"]
+        diff = keys or sorted(k for k in INFO_PLIST if have.get(k) != INFO_PLIST[k])
+        raise Refused(f"{committed} is not the bundle description this script writes (keys {diff[:6]})")
+    with open(out, "xb") as f:
+        plistlib.dump(plist_doc(version, ident), f, fmt=plistlib.FMT_XML, sort_keys=True)
+
+
+def make_entitlements(program, out):
+    """The `entitlements` command: the entitlements plist of a program (by its bundle path)."""
+    with open(out, "xb") as f:
+        plistlib.dump(SIGNING[program][1], f, fmt=plistlib.FMT_XML, sort_keys=True)
+
+
+def trusted_tools(base):
+    """The `#tool <path>` lines of scripts/trusted-base.txt."""
+    out = set()
+    with open(base, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#tool "):
+                out.add(line.split()[1])
+    return out
+
+
+def shell_commands(text):
+    """(line number, word, offset) for each command word of a bash script: the first word of each
+    simple command after assignments and redirections, at the start of a line, after `|`, `;`,
+    `&&`, `||`, `(`, `$(`, `{`, `!`, a backquote, a keyword that starts a command list, and after
+    `exec`, `command`, `env` and `xargs` with their options. Comments, quoted text (a `$(...)`
+    inside double quotes is code), heredoc bodies, arithmetic and `case` patterns are skipped; the
+    names of functions are left to the caller. offset is the word's position in text."""
+    out, in_case, base = [], 0, 0
+    sep = re.compile(r"\|\||&&|;;|[|;&{}`()]|\bthen\b|\bdo\b|\belse\b|\bif\b|\belif\b|\bwhile\b|"
+                     r"\buntil\b|!|\btime\b")
+    for no, line in enumerate(strip_text(text).split("\n"), 1):
+        line = re.sub(r"[0-9]*(>>|>&|<&|&>|>|<)[0-9-]*", lambda m: " " * len(m.group()), line)
+        line = re.sub(r"=~.*?\]\]", lambda m: " " * (len(m.group()) - 2) + "]]", line.replace("{}", "__"))
+        line = line.replace("$(", "  ")
+        if in_case and re.match(r"^\s*\(?[^\s()]+\)", line):
+            k = line.index(")") + 1
+            line = " " * k + line[k:]
+        cuts = [0] + [p for m in sep.finditer(line) for p in (m.start(), m.end())] + [len(line)]
+        for a, b in zip(cuts[0::2], cuts[1::2]):
+            words = [(m.group(), m.start()) for m in re.finditer(r"\S+", line[a:b])]
+            if words[:1] and words[0][0] == "case":
+                in_case += 1
+                continue
+            if words[:1] and words[0][0] == "esac":
+                in_case = max(0, in_case - 1)
+                continue
+            while words and re.match(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=", words[0][0]):
+                words = words[1:]
+            while words and words[0][0] in ("exec", "command", "builtin", "env", "xargs",
+                                            "/usr/bin/env", "/usr/bin/xargs"):
+                if words[0][0].startswith("/"):
+                    out.append((no, words[0][0], base + a + words[0][1]))
+                words = words[1:]
+                while words and (words[0][0].startswith("-") or "=" in words[0][0]):
+                    words = words[1:]
+            if words:
+                out.append((no, words[0][0], base + a + words[0][1]))
+        base += len(line) + 1
+    return out
+
+
+def strip_text(text):
+    """text with comments, quoted text, heredoc bodies and arithmetic blanked: each removed
+    character becomes a space and newlines stay, so lines and offsets are those of text; a
+    `$(...)` inside double quotes stays code."""
+    out, i, stack, depth = [], 0, [None], [0]
+    pending, n = [], len(text)
+
+    def blank(a, b):
+        """The blanked form of text[a:b] (newlines kept)."""
+        return "".join("\n" if ch == "\n" else " " for ch in text[a:b])
+    while i < n:
+        c, q = text[i], stack[-1]
+        if c == "\n" and q != "'":
+            out.append("\n")
+            i += 1
+            while pending:
+                tag, dash = pending.pop(0)
+                while i < n:
+                    j = text.find("\n", i)
+                    j = n if j < 0 else j
+                    body = text[i:j]
+                    out.append(blank(i, j) + ("\n" if j < n else ""))
+                    i = j + 1
+                    if (body.lstrip("\t") if dash else body) == tag:
+                        break
+            continue
+        if q == "'":
+            if c == "'":
+                stack.pop()
+                depth.pop()
+            out.append("'" if c == "'" else blank(i, i + 1))
+            i += 1
+            continue
+        if q == '"':
+            if c == "\\":
+                out.append(blank(i, i + 2))
+                i += 2
+                continue
+            if c == '"':
+                stack.pop()
+                depth.pop()
+                out.append('"')
+            elif text.startswith("$(", i) and not text.startswith("$((", i):
+                out.append("$(")
+                stack.append(None)
+                depth.append(0)
+                i += 2
+                continue
+            else:
+                out.append(blank(i, i + 1))
+            i += 1
+            continue
+        if text.startswith("$((", i):
+            j = text.find("))", i)
+            j = n if j < 0 else j + 2
+            out.append("0" + blank(i + 1, j))
+            i = j
+            continue
+        if text.startswith("<<", i) and not text.startswith("<<<", i):
+            m = re.match(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2", text[i:])
+            if m:
+                pending.append((m.group(3), bool(m.group(1))))
+                out.append(blank(i, i + m.end()))
+                i += m.end()
+                continue
+        if c == "\\":
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if c == "'":
+            stack.append("'")
+            depth.append(0)
+            out.append("'")
+        elif c == '"':
+            stack.append('"')
+            depth.append(0)
+            out.append('"')
+        elif c == "(":
+            depth[-1] += 1
+            out.append(c)
+        elif c == ")":
+            if depth[-1] == 0 and len(stack) > 1:
+                stack.pop()
+                depth.pop()
+            else:
+                depth[-1] -= 1
+            out.append(c)
+        elif c == "#" and (i == 0 or text[i - 1] in " \t;(\n"):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(blank(i, j))
+            i = j
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def tool_problems(base, scripts):
+    """The `tools` command's problems, and the tools seen."""
+    allowed = trusted_tools(base)
+    seen, out = set(), []
+    texts = {s: open(s, encoding="utf-8").read() for s in scripts}
+    funcs = set()
+    for text in texts.values():
+        funcs |= set(re.findall(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{", text, re.M))
+    for script, text in texts.items():
+        for no, w, _ in shell_commands(text):
+            w = w.strip("\"'")
+            if not w or w in SHELL_WORDS or w in funcs or w.startswith(("$", "-", "\\", "<", ">")) \
+                    or re.fullmatch(r"[0-9]*[<>].*|[*)(]+|.*\)", w) or w.startswith("${"):
+                continue
+            if w.startswith("/"):
+                seen.add(w)
+                if w not in allowed:
+                    out.append(f"{os.path.basename(script)}:{no}: {w} is not on the trusted base's tool list")
+            elif re.fullmatch(r"[A-Za-z0-9_.+-]+", w):
+                out.append(f"{os.path.basename(script)}:{no}: {w} is run without an absolute path")
+    return out, seen
+
+
+def selftest():
+    """Plants for every rule: names and entries refused, the manifest, the copy, the late change,
+    the rewriting of listed files only, the version, identity and Info.plist forms, the signature
+    policy and the tool check. Returns the exit status."""
+    bad = []
+
+    def expect(name, cond):
+        """Print one result line; remember a failure."""
+        print(("  ok   " if cond else "  FAIL ") + name)
+        if not cond:
+            bad.append(name)
+
+    def refused(fn):
+        """Whether fn() raises Refused."""
+        try:
+            fn()
+        except Refused:
+            return True
+        return False
+    with tempfile.TemporaryDirectory(prefix="release-data-selftest.") as t:
+        def tree(name, extra):
+            """A small honest tree at t/name, with extra(root) applied."""
+            r = os.path.join(t, name)
+            os.makedirs(os.path.join(r, "html-multi", "-verso-data"))
+            with open(os.path.join(r, "html-multi", "index.html"), "wb") as f:
+                f.write(b'<meta name="ideil-source-url" content="https://github.com/o/r/blob/main">'
+                        b'<!--ideil-identity-->x<!--/ideil-identity--> <a href="https://github.com/o/r/blob/main/a">')
+            with open(os.path.join(r, "logo.png"), "wb") as f:
+                f.write(b"png")
+            extra(r)
+            return r
+        honest = tree("honest", lambda r: None)
+        n, _ = take(honest, os.path.join(t, "copy"), os.path.join(t, "m.json"))
+        expect("an honest tree is taken", n == 4 and os.path.isfile(os.path.join(t, "copy", "logo.png")))
+        expect("the copy equals the manifest", compare(scan(os.path.join(t, "copy")),
+                                                      load_manifest(os.path.join(t, "m.json"))) == [])
+
+        def plant(name, fn):
+            """take() of an honest tree with fn applied refuses it, and writes nothing outside."""
+            r = tree(name, fn)
+            ok = refused(lambda: take(r, os.path.join(t, name + "-copy"), os.path.join(t, name + ".json")))
+            expect(f"refused: {name}", ok and not os.path.exists(os.path.join(t, "victim.html")))
+        victim_dir = os.path.join(t, "victimdir")
+        os.makedirs(victim_dir)
+        plant("newline name", lambda r: os.makedirs(os.path.join(r, "q\n" + victim_dir)))
+        plant("tab name", lambda r: open(os.path.join(r, "a\tb.html"), "w").close())
+        plant("long name", lambda r: open(os.path.join(r, "x" * 250 + ".html"), "w").close())
+        plant("10,000-character path", lambda r: deep(r, ["d" * 200] * 50))
+        plant("blank, quote and $( name", lambda r: open(os.path.join(r, "a $(touch x)'.html"), "w").close())
+        plant("non-ASCII name", lambda r: open(os.path.join(r, "é.html"), "w").close())
+        plant("bidi name", lambda r: open(os.path.join(r, "a‮gnp.html"), "w").close())
+        plant("symbolic link", lambda r: os.symlink(victim_dir, os.path.join(r, "html-multi", "l")))
+        plant("FIFO", lambda r: os.mkfifo(os.path.join(r, "f")))
+        plant("hard link", lambda r: os.link(os.path.join(r, "logo.png"), os.path.join(r, "logo2.png")))
+        plant("setuid bit", lambda r: os.chmod(os.path.join(r, "logo.png"), 0o4755))
+        plant("fat Mach-O", lambda r: open(os.path.join(r, "fat"), "wb").write(
+            struct.pack(">II", 0xCAFEBABE, 1) + bytes(64)))
+        expect("a leading dash is accepted (the manual's -verso-data)", name_fault("-verso-data") is None)
+        expect("'..' is refused", name_fault("..") is not None)
+        # a late change: SRC changes after the copy (the second walk)
+        late = tree("late", lambda r: None)
+        orig = scan
+        globals()["scan"] = lambda root: (open(os.path.join(late, "added"), "w").close(), orig(root))[1]
+        try:
+            expect("an entry added during the copy is refused",
+                   refused(lambda: take(late, os.path.join(t, "late-copy"), os.path.join(t, "late.json"))))
+        finally:
+            globals()["scan"] = orig
+        # check: a changed, an added and a removed file
+        c = os.path.join(t, "copy")
+        m = os.path.join(t, "m.json")
+        with open(os.path.join(c, "extra"), "w") as f:
+            f.write("x")
+        expect("check names an added file", compare(scan(c), load_manifest(m)) == ["not in the phase-A manifest: extra"])
+        os.remove(os.path.join(c, "extra"))
+        with open(os.path.join(c, "logo.png"), "wb") as f:
+            f.write(b"PNG")
+        expect("check names a changed file", compare(scan(c), load_manifest(m)) == ["not the phase-A digest: logo.png"])
+        os.symlink(victim_dir, os.path.join(c, "link"))
+        expect("check refuses a symbolic link", refused(lambda: scan(c)))
+        os.remove(os.path.join(c, "link"))
+        # rewriting: only listed files, addressed under the given folder
+        res = os.path.join(t, "res")
+        os.makedirs(os.path.join(res, "html-multi"))
+        with open(os.path.join(res, "html-multi", "index.html"), "wb") as f:
+            f.write(b'<meta name="ideil-source-url" content="https://github.com/o/r/blob/main">'
+                    b'<!--ideil-identity-->x<!--/ideil-identity--> "https://github.com/o/r/blob/main/a"')
+        with open(os.path.join(res, "html-multi", "unlisted.html"), "wb") as f:
+            f.write(b"<!--ideil-identity-->x<!--/ideil-identity-->")
+        with open(os.path.join(victim_dir, "victim.html"), "wb") as f:
+            f.write(b"<!--ideil-identity-->x<!--/ideil-identity-->")
+        rewrite_listed(os.path.join(res, "html-multi"), m, "html-multi/", lambda d: stamp_identity(d, b"ID"))
+        with open(os.path.join(res, "html-multi", "index.html"), "rb") as f:
+            stamped = f.read()
+        with open(os.path.join(res, "html-multi", "unlisted.html"), "rb") as f:
+            unlisted = f.read()
+        with open(os.path.join(victim_dir, "victim.html"), "rb") as f:
+            victim = f.read()
+        expect("the identity goes into a listed page", b"<!--ideil-identity-->ID<!--/" in stamped)
+        expect("an unlisted page and a victim elsewhere are untouched",
+               b">x<" in unlisted and b">x<" in victim)
+        ref = "blob/" + "a" * 40
+        expect("the Source links point at the commit",
+               srclinks(os.path.join(res, "html-multi"), m, "html-multi/", ref) == ref
+               and b"/blob/" + b"a" * 40 + b"/a" in open(os.path.join(res, "html-multi", "index.html"), "rb").read())
+        expect("a rewrite through a symbolic link is refused",
+               (os.symlink(os.path.join(victim_dir, "victim.html"), os.path.join(t, "l.html")) or True)
+               and raises_os(lambda: rewrite_file(os.path.join(t, "l.html"), lambda d: d + b"!")))
+        with open(os.path.join(res, "html-multi", "index.html"), "wb") as f:
+            f.write(b'<meta name="ideil-source-url" content="https://evil/$(x)/blob/main">')
+        expect("a Source address of another form is refused", refused(lambda: source_url(os.path.join(res, "html-multi"))))
+        # values from the repository
+        expect("the version 0.1.0 is taken", check_version('def version : String := "0.1.0"\n') == "0.1.0")
+        for v in ("0.1/w /tmp/x", "0.1 x", "0.1\";x", "1", "0.1.0-" + "a" * 50, "$(id)"):
+            expect(f"the version {v[:20]!r} is refused", refused(lambda v=v: check_version(f'def version : String := "{v}"')))
+        expect("two version lines are refused", refused(lambda: check_version(
+            'def version : String := "1.0"\ndef version : String := "2.0"\n')))
+        expect("the toolchain name is taken", check_toolchain("leanprover/lean4:v4.36.0\n")[1] == "4.36.0")
+        expect("a toolchain name with .. is refused", refused(lambda: check_toolchain("leanprover/lean4:v4.36.0/../..\n")))
+        good_id = "0.1.0 (commit 0123456789ab, source 0123456789ab, inputs 0123456789ab, Lean 4.36.0, 1970-01-01)"
+        expect("an identity of the release's form is taken", check_identity(good_id, "0.1.0") == good_id)
+        expect("an identity with another version is refused", refused(lambda: check_identity(good_id, "0.2.0")))
+        # Info.plist
+        com = os.path.join(t, "Info.plist")
+        with open(com, "wb") as f:
+            plistlib.dump(INFO_PLIST, f)
+        make_plist(com, os.path.join(t, "out.plist"), "0.1.0", good_id)
+        with open(os.path.join(t, "out.plist"), "rb") as f:
+            got = plistlib.load(f)
+        expect("Info.plist is written from the fixed key set", got["CFBundleVersion"] == "0.1.0"
+               and got["IDEiLBuildIdentity"] == good_id and set(got) == set(INFO_PLIST) | {"IDEiLBuildIdentity"})
+        for key, val in (("LSEnvironment", {"DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"}),
+                         ("CFBundleURLTypes", [{"CFBundleURLSchemes": ["x"]}]),
+                         ("NSPrincipalClass", "Other")):
+            d = dict(INFO_PLIST)
+            d[key] = val
+            with open(com, "wb") as f:
+                plistlib.dump(d, f)
+            expect(f"a committed Info.plist with {key} is refused",
+                   refused(lambda: make_plist(com, os.path.join(t, key + ".plist"), "0.1.0", good_id)))
+        # the signature policy
+        expect("an ad hoc GUI must carry adhoc and runtime", signing_policy("-", "Contents/MacOS/IDEiL") == (0x10002, {}))
+        expect("the engine launcher may load the toolchain's libraries",
+               signing_policy("-", "Contents/MacOS/ideil-engine-rt")[1] == NO_LV)
+        # the tool check
+        s = os.path.join(t, "s.sh")
+        with open(s, "w") as f:
+            f.write("f() { :; }\nf; /usr/bin/true | /usr/bin/perl -e 1\nsed -n p x # sed in a comment\n"
+                    "echo 'perl in a string'; x=\"$(/bin/ls)\"\n")
+        b = os.path.join(t, "tb.txt")
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/true\n#tool /bin/ls\n")
+        probs, seen = tool_problems(b, [s])
+        expect("the tool check names an unlisted tool and a bare name only",
+               sorted(p.split(": ", 1)[1] for p in probs) == ["/usr/bin/perl is not on the trusted base's tool list",
+                                                               "sed is run without an absolute path"]
+               and seen == {"/usr/bin/true", "/usr/bin/perl", "/bin/ls"})
+    print("release-data selftest: " + ("FAIL" if bad else "PASS"))
+    return 1 if bad else 0
+
+
+def deep(root, names):
+    """Make the folders names, each inside the last, under root (through folder descriptors, so the
+    path may be longer than the system's limit for one path)."""
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    for n in names:
+        os.mkdir(n, dir_fd=fd)
+        nfd = os.open(n, os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
+        os.close(fd)
+        fd = nfd
+    os.close(fd)
+
+
+def raises_os(fn):
+    """Whether fn() raises OSError (a refused open)."""
+    try:
+        fn()
+    except OSError:
+        return True
+    return False
+
+
+def main(argv):
+    """Parse argv and run the command; returns the exit status."""
+    try:
+        return run(argv)
+    except Refused as e:
+        print(f"release-data: {e}")
+        return 1
+    except (OSError, ValueError, KeyError) as e:
+        print(f"release-data: {type(e).__name__}: {e}")
+        return 1
+
+
+def run(argv):
+    """The commands (see the module docstring)."""
+    cmd, rest = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "take" and len(rest) == 3:
+        n, total = take(*rest)
+        print(f"release-data: {n} entries, {total} bytes taken from phase A")
+        return 0
+    if cmd == "check" and len(rest) == 2:
+        probs = compare(scan(rest[0]), load_manifest(rest[1]))
+        for p in probs:
+            print(p)
+        return 1 if probs else 0
+    if cmd == "digest" and len(rest) == 3 and rest[2] in ("sha256", "normal"):
+        e = load_manifest(rest[0])["files"].get(rest[1])
+        if not e or not e[rest[2]]:
+            return 1
+        print(e[rest[2]])
+        return 0
+    if cmd == "final" and rest:
+        opts = dict(zip(rest[1::2], rest[2::2]))
+        if set(opts) - {"--seal", "--manifest", "--sign", "--editor"} or len(rest) % 2 != 1 \
+                or not {"--seal", "--manifest", "--sign"} <= set(opts):
+            return usage()
+        probs = final(rest[0], opts["--seal"], opts["--manifest"], opts["--sign"], opts.get("--editor"))
+        for p in probs:
+            print(p)
+        return 1 if probs else 0
+    if cmd in ("identity-html", "srclinks") and len(rest) in (2, 6):
+        opts = dict(zip(rest[2::2], rest[3::2]))
+        if len(rest) == 6 and set(opts) != {"--manifest", "--prefix"}:
+            return usage()
+        if cmd == "srclinks":
+            print(srclinks(rest[0], opts.get("--manifest"), opts.get("--prefix", ""), rest[1]))
+            return 0
+        ident = check_identity(rest[1]).encode()
+        if os.path.isfile(rest[0]) and not opts:
+            n = rewrite_file(rest[0], lambda d: stamp_identity(d, ident))
+        else:
+            n = rewrite_listed(rest[0], opts.get("--manifest"), opts.get("--prefix", ""),
+                               lambda d: stamp_identity(d, ident))
+        print(f"release-data: the identity in {n} pages")
+        return 0
+    if cmd in ("version", "toolchain") and len(rest) == 1:
+        with open(rest[0], encoding="utf-8") as f:
+            text = f.read(1 << 16)
+        print(check_version(text) if cmd == "version" else " ".join(check_toolchain(text)))
+        return 0
+    if cmd == "identity" and len(rest) == 1:
+        print(check_identity(rest[0]))
+        return 0
+    if cmd == "plist" and len(rest) == 6 and rest[2] == "--version" and rest[4] == "--identity":
+        make_plist(rest[0], rest[1], rest[3], rest[5])
+        return 0
+    if cmd == "entitlements" and len(rest) == 2 and rest[0] in SIGNING:
+        make_entitlements(rest[0], rest[1])
+        return 0
+    if cmd == "tools" and len(rest) >= 2:
+        probs, seen = tool_problems(rest[0], rest[1:])
+        for p in probs:
+            print(p)
+        if not probs:
+            print(f"release-data: {len(seen)} system tools, each by its absolute path and on the list")
+        return 1 if probs else 0
+    if cmd == "selftest" and not rest:
+        return selftest()
+    return usage()
+
+
+def usage():
+    """Print the usage lines; exit status 2."""
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
