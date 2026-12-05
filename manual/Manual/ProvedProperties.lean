@@ -80,7 +80,10 @@ A theorem covers what its statement says about the logical value of the definiti
 that definition compiled. In compiled code, native implementations replace parts of the library of
 core Lean, and IDEiL trusts these implementations here. No theorem is about a definition of IDEiL
 that compiled code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses such a
-theorem. For code in C, the statement is about a Lean model of the C expression. Code can read
+theorem. Outside the toolchain, no module can replace a function in compiled code or give a
+symbol to the C code. The gate refuses each `csimp` lemma and each `export` in IDEiL and in the
+packages that it uses. Thus IDEiL trusts only the compiled code of the toolchain. For code in C,
+the statement is about a Lean model of the C expression. Code can read
 the disk or serve requests. For such code, the statement is about a model of the disk or of the
 state of the server, as each group says.
 
@@ -114,15 +117,18 @@ each run:
   function `run` or `runGet` carries out the operation. The stage fails when the theorem of `run`
   or of `runGet` does not have exactly this statement: for each operation and each state, the
   view after the operation is the view before it, or it has a larger generation.
-* The stage reads each declaration of the shipped GUI. It fails when a declaration breaks a rule
-  of the caches. The constructor of the state and the reference that holds the caches
-  (`IdeilGui.Caches.state`) must be private. The reference must start as `IO.mkRef {}` exactly.
-  Each use of the reference must be in its module, and in one of three forms. A read gives the
-  state to a function that only applies the listed projections to it. A write is `modify` with
-  `run op`, or `modifyGet` with `runGet op`. The fields of an operation must be plain data, so an
-  operation cannot hold a state or a function. Outside the module of the state, a declaration can
-  use only the type, `run`, `runGet` and the projections. Only the initializer of the reference
-  can use the starting state. The stage also scans the C files for the name of the reference.
+* The stage reads each declaration of the two builds of the GUI. It fails when a declaration
+  breaks a rule of the caches. The constructor of the state must be private. The reference that
+  holds the caches must have the exact private name of `IdeilGui.Caches.state`, and no other
+  constant can have its name. The reference must start as `IO.mkRef {}` exactly. Each use of the
+  reference must be in its module, and in one of three forms, with the standard instances of
+  `IO`. A read gives the state to a function that only applies the listed projections to it. A
+  write is `modify` with `run op`, or `modifyGet` with `runGet op`. The fields of an operation
+  must be plain data, so an operation cannot hold a state or a function. Outside the module of
+  the state, a declaration can use only the type, `run`, `runGet` and the projections. Only the
+  initializer of the reference can use the starting state. Outside that module, only the
+  reference can have a type that holds a state, and no code can cast a value to a state. The
+  stage also scans the C files for the name of the reference.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,

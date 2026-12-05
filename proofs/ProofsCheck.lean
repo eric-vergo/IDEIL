@@ -39,26 +39,36 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   environment: `sorry`, `native_decide`, `bv_decide`, the options that hide a `sorry` or skip the
   kernel, and metaprograms that add declarations past the elaborator (`refusal?`). IDEiL's own
   modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
-* No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
-  (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
+* No theorem's statement reaches, through the definitions of any module the toolchain does not
+  ship (`toolchainModules`), one that compiled code replaces (`implemented_by`, `extern`,
+  `csimp`): the theorem would be about a value the app never runs.
+* No module the toolchain does not ship, in the theorems' imports or in those of a program root
+  (`programRoots`), adds a `csimp` rewrite, declares anything of the form of a `csimp` lemma or
+  exports a symbol (`compiledFaults`): a `csimp` rewrite can replace a core function in compiled
+  code while the kernel keeps it. No program root imports a test module (`testModuleFaults`).
 * The state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every
   change is a value of a closed type of operations (`IdeilGui.CacheState.Op`, `OpGet`) carried
   out by an interpreter (`run`, `runGet`), and each interpreter has one theorem whose statement
   must be exactly that the view after it is the view before it or has a larger generation. The
-  modules of the shipped GUI (`productGuiRoot`) are imported with the theorems, and the check
-  decides exactly, on the elaborated declarations, these rules: the state's constructor and the
-  reference (`IdeilGui.Caches.state`) are private; the reference's initializer is exactly
-  `IO.mkRef {}`; every declaration that names the reference is in its module and uses it only as
-  a read bound to a name that only the listed projections take, `modify` with `run op` or
-  `modifyGet` with `runGet op`; no declaration outside the state's module names one of that
-  module's declarations that mention the state, except the type, the interpreters and the
-  projections, and the starting value only in the initializer; the declarations there that return
-  a state are exactly a list; the operations' fields are plain data (no state, no function, read
-  from the constructors' types); the interpreters and the three `ST.Ref` functions have no
-  compiled replacement. The C sources are scanned for the reference's compiled symbol.
+  modules of the GUI's two builds (`guiRoots`) are each imported with the theorems, and the check
+  decides exactly, on the elaborated declarations, the same rules in both: the state's
+  constructor is private; the reference is exactly the private name of `IdeilGui.Caches.state` in
+  its module, of type `IO.Ref State`, and no other constant has its user name; its initializer is
+  exactly `IO.mkRef {}`; every declaration that names the reference is in its module and uses it
+  only as a read bound to a name that only the listed projections take, `modify` with `run op` or
+  `modifyGet` with `runGet op`, each through the standard instances of `IO`; no declaration
+  outside the state's module, of any kind, names one of that module's declarations that mention
+  the state, except the type, the interpreters and the projections, and the starting value only
+  in the initializer; outside it no declaration but the reference has a type that can hold a
+  state, and nothing casts to or from one; the declarations there that return a state are exactly
+  a list; the operations' fields are plain data (no state, no function, read from the
+  constructors' types); nothing that the interpreters or the starting value reach, nor the three
+  `ST.Ref` functions, has a compiled replacement. The C sources are scanned for the reference's
+  compiled symbol.
 * Not established: code that the compiler is given without a declaration that names the
-  reference (an IR declaration a metaprogram adds straight to the compiler) is not read, and C
-  code is read only for the reference's symbol.
+  reference (an IR declaration a metaprogram adds straight to the compiler) is not read; C code is
+  read only for the reference's symbol; `unsafe` code that forges a value of a type that does not
+  name the state is not refused; the toolchain's compiled code is trusted.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
   decided by kind and origin (`isPublicTheorem`), not by name.
@@ -790,7 +800,8 @@ Each form is matched on the elaborated value exactly (all arguments present, not
 Its monad, instances and state type are pinned to those of `IO` (`refArgs`, `bindArgs`), so no
 instance of the code's own (a `Bind` that keeps what it binds, a lift that runs the action twice)
 comes between the reference and the form. The other arguments (`op`, `b`) are walked for further
-uses. Any other occurrence (`set`, `swap`, `take`, a `get` that is not bound so, a write with any other function,
+uses. Any other occurrence (`set`, `swap`, `take`, a `get` that is not bound so, a write with any
+other function,
 the reference passed to a function, bound to a name or put in a value) is a fault. -/
 partial def useFaults (g : Guarded) (ref : Name) (e : Expr) : Array String :=
   let go := useFaults g ref
@@ -1172,7 +1183,10 @@ A theorem covers what its statement says about the logical value of the definiti
 that definition compiled. In compiled code, native implementations replace parts of the library of
 core Lean, and IDEiL trusts these implementations here. No theorem is about a definition of IDEiL
 that compiled code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses such a
-theorem. For code in C, the statement is about a Lean model of the C expression. Code can read
+theorem. Outside the toolchain, no module can replace a function in compiled code or give a
+symbol to the C code. The gate refuses each `csimp` lemma and each `export` in IDEiL and in the
+packages that it uses. Thus IDEiL trusts only the compiled code of the toolchain. For code in C,
+the statement is about a Lean model of the C expression. Code can read
 the disk or serve requests. For such code, the statement is about a model of the disk or of the
 state of the server, as each group says.
 
@@ -1206,15 +1220,18 @@ each run:
   function `run` or `runGet` carries out the operation. The stage fails when the theorem of `run`
   or of `runGet` does not have exactly this statement: for each operation and each state, the
   view after the operation is the view before it, or it has a larger generation.
-* The stage reads each declaration of the shipped GUI. It fails when a declaration breaks a rule
-  of the caches. The constructor of the state and the reference that holds the caches
-  (`IdeilGui.Caches.state`) must be private. The reference must start as `IO.mkRef \{}` exactly.
-  Each use of the reference must be in its module, and in one of three forms. A read gives the
-  state to a function that only applies the listed projections to it. A write is `modify` with
-  `run op`, or `modifyGet` with `runGet op`. The fields of an operation must be plain data, so an
-  operation cannot hold a state or a function. Outside the module of the state, a declaration can
-  use only the type, `run`, `runGet` and the projections. Only the initializer of the reference
-  can use the starting state. The stage also scans the C files for the name of the reference.
+* The stage reads each declaration of the two builds of the GUI. It fails when a declaration
+  breaks a rule of the caches. The constructor of the state must be private. The reference that
+  holds the caches must have the exact private name of `IdeilGui.Caches.state`, and no other
+  constant can have its name. The reference must start as `IO.mkRef \{}` exactly. Each use of the
+  reference must be in its module, and in one of three forms, with the standard instances of
+  `IO`. A read gives the state to a function that only applies the listed projections to it. A
+  write is `modify` with `run op`, or `modifyGet` with `runGet op`. The fields of an operation
+  must be plain data, so an operation cannot hold a state or a function. Outside the module of
+  the state, a declaration can use only the type, `run`, `runGet` and the projections. Only the
+  initializer of the reference can use the starting state. Outside that module, only the
+  reference can have a type that holds a state, and no code can cast a value to a state. The
+  stage also scans the C files for the name of the reference.
 
 Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
 docstring says the same in words, and tells where the property stops. Where the two are different,
@@ -1347,7 +1364,8 @@ def coverProduct (mods : Array Name) : IO (Array String) := do
     let gui := guiRoots.contains root
     let env ← importModules ((#[root] ++ if gui then mods else #[]).map fun m => { module := m }) {}
     let tool ← toolchainModules env
-    let mut faults := compiledFaults env tool (isProofsModule ·) ++ testModuleFaults env #[`LeanTests]
+    let mut faults :=
+      compiledFaults env tool (isProofsModule ·) ++ testModuleFaults env #[`LeanTests]
     if gui then
       let roots := env.header.moduleNames.foldl (init := #[]) fun acc m =>
         if m.getRoot == `IdeilProofs || acc.contains m.getRoot then acc else acc.push m.getRoot
