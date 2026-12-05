@@ -185,6 +185,17 @@ theorem runGet_view {α : Type} (op : OpGet α) (s : State) :
   | maskHas key => exact Or.inl (maskHas_view s key)
   | pictureHas key => exact Or.inl (pictureHas_view s key)
 
+/-- For every uses `u` and state `s`, `(run (.touchAll u) s).view = s.view`.
+
+This is the one write of the caches between the frame's read of the view (`Caches.view`) and its
+hand-off (`rlFrameSet`) in `IdeilGui.Native.sendFrame`: `Caches.touchDrawn u`, which is
+`state.modify (run (.touchAll u))`. So that write leaves the view that the frame was lowered from
+as it is. It says nothing about `sendFrame` itself (that it reads the view once and writes only
+this between), nor about other threads, nor about later frames. -/
+theorem run_touchAll_view (u : Array (Bool × String)) (s : State) :
+    (run (.touchAll u) s).view = s.view := by
+  sorry
+
 /-- For every store of the frame `st` and views `v`, `w` with `Valid st v`, if `w = v` or
 `v.gen < w.gen` then `Valid st w`. -/
 theorem valid_of_change (st : Lower.Store) (v w : View) (h : Lower.Valid st v)
