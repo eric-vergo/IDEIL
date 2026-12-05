@@ -355,7 +355,7 @@ PY
   out="$("${PY[@]}" - "$0" <<'PY'
 import sys
 t = open(sys.argv[1]).read()
-t = t[t.index('step "phase C: the final verification'):]
+t = t[t.rindex('step "phase C: the final verification'):]  # the run's, not this test's own text
 marks = ['sealed-build.sh" verify', "data_problems", 'final_check "$app"', "dmg-build.sh build",
          "attach -quiet -readonly", 'final_check "$mnt/IDEiL.app"', "release-build: image"]
 at = [t.find(m) for m in marks]
