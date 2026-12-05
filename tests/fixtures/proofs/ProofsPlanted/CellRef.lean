@@ -43,8 +43,9 @@ def mixed (b : Bool) (ks : List Nat) : IO Unit := do
   for k in ks do
     if (← cell.get).view.gen < 10 then cell.modify (run (.hit k))
 
-/-- `peek` is itself: a theorem about the module's code that names no part of the state. -/
-theorem peek_eq : peek = peek := rfl
+/-- `peek` applied through a function is `peek`: a theorem about the module's code that names no
+part of the state. -/
+theorem peek_app : (fun _ : Unit => peek) () = peek := rfl
 
 /-- A callback that bumps the cell: still a write by `run`. -/
 initialize bumper : IO.Ref (IO Unit) ← IO.mkRef (cell.modify (run .bump))
