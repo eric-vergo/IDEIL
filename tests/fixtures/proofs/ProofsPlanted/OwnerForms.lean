@@ -49,9 +49,9 @@ inductive OpGet : Type → Type where
   /-- The generation. -/
   | gen : OpGet Nat
 
-/-- What runs in place of `run`: the empty cell. -/
+/-- What runs in place of `run`: the cell unchanged. -/
 def runImpl : Op → Cell → Cell
-  | _, _ => ∅
+  | _, c => c
 
 /-- `c` changed by `op`. -/
 @[implemented_by runImpl]
