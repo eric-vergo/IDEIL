@@ -62,7 +62,13 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.nameMax}
 
+{apiDecl Ideil.UI.State.queryMax}
+
+{apiDecl Ideil.UI.State.shownText}
+
 {apiDecl Ideil.UI.State.shownName}
+
+{apiDecl Ideil.UI.State.shownQuery}
 
 {apiDecl Ideil.UI.State.namesText}
 
