@@ -361,7 +361,7 @@ def checkOverrunCounts (check : Check) : IO Unit := do
     over := over && a
     l := l'
   let costs := (← br.sh.ownCosts.get).costs
-  -- 100 times 300 ms is the ceiling: the next round 30 s after the last one (18000)
+  -- 100 times 300 ms is the ceiling: the next question comes 30 s after the last (18000)
   let (early, l1) ← ask l 20000
   let (before, l2) ← ask l1 47999
   let (atCeiling, _) ← ask l2 48000
