@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import ProofsCheck.Digest
+import ProofsCheck.Parse
 import ProofsCheck.Pins
 
 /-!
@@ -351,145 +352,38 @@ def runtimeShaped (sym : String) : Bool :=
 A metaprogram of a walked module runs while the modules are built, with the rights of the build,
 before any check of the built declarations: it could change the checker, its inputs or the
 script. So the walked modules' sources are scanned before anything of them is built
-(`--scan`), and the code that a build runs is held to closed lists (`Pins.metaFiles`,
-`Pins.metaSites`): the commands and attributes that run code while a module is built
-(`entryWords`) only in files pinned by their SHA-256 with the files they import; every other word
-of `metaWords` only as often as its file's entry says; each `initialize` only as
-`initialize r : T ← IO.mkRef e` (`initShapeFault?`); and each `extern` only with a symbol
-defined under `c/`. -/
+(`--scan`): each is read with the toolchain's own parser (`ProofsCheck.Parse.read`), and a
+source that holds a form outside the closed lists of `ProofsCheck.Parse` must be pinned whole by
+its SHA-256 (`Pins.metaFiles`): with the walked files it imports when the form may run code
+while modules are built (`Parse.Need.build`), alone when it gives the file compiled code of its
+own (`Parse.Need.own`). In the other sources each `initialize` is
+`initialize r : T ← IO.mkRef e` with no action in `e`, each `extern` names a symbol defined under
+`c/`, the `initialize`, `builtin_initialize` and `extern` forms are counted per file
+(`Pins.metaSites`), and a file that imports a pinned file whose build-time code may change the
+parser's tables is refused. -/
 
-/-- The commands that run code while a module is built, or define syntax that can expand to one:
-a file whose code has one at the start of a command (`isCommandLine`) is pinned whole by its
-SHA-256, with the walked files it imports. `#guard`, `#check`, `#print` and `#guard_msgs`
-evaluate or print pure terms and are not among them. -/
-def entryCommands : Array String :=
-  #["run_cmd", "run_elab", "run_meta", "elab", "elab_rules", "macro", "macro_rules", "syntax",
-    "declare_syntax_cat", "notation", "infix", "infixl", "infixr", "prefix", "postfix",
-    "#eval", "#exit", "simproc", "dsimproc", "builtin_simproc", "register_option",
-    "register_builtin_option", "register_simp_attr", "register_label_attr",
-    "declare_config_elab", "declare_command_config_elab", "initialize_simps_projections"]
+/-- The words counted per file in `Pins.metaSites`: the commands `initialize` and
+`builtin_initialize` and the attribute `extern`. -/
+def countedWords : Array String := #["initialize", "builtin_initialize", "extern"]
 
-/-- The attributes that make a declaration run while a module is built, or replace its compiled
-code (after `[` or `,`): a file that holds one is pinned whole, as for `entryCommands`. -/
-def entryAttrs : Array String :=
-  #["implemented_by", "command_elab", "term_elab", "tactic", "macro", "simproc", "csimp",
-    "builtin_command_elab", "builtin_term_elab", "builtin_tactic", "builtin_macro",
-    "builtin_init", "env_linter", "delab", "app_unexpander", "builtin_doc"]
+/-- How often the counted word `w` occurs in the source read as `r`. -/
+def countOf (r : Parse.Read) (w : String) : Nat :=
+  if w == "initialize" then r.inits
+  else if w == "builtin_initialize" then r.builtinInits
+  else if w == "extern" then r.externs.size
+  else 0
 
-/-- The words anywhere in code that pin a file whole: `native_decide` and `run_tac`, which run
-code of the build in a proof. -/
-def entryAnywhere : Array String := #["native_decide", "run_tac"]
-
-/-- Words counted by file in the closed list `Pins.metaSites`: the commands `initialize` and
-`builtin_initialize`, `unsafe` anywhere, and the attributes `extern`, `export` and `init` (after
-`[` or `,`). -/
-def countedWords : Array String :=
-  #["initialize", "builtin_initialize", "unsafe", "extern", "export", "init"]
-
-/-- What the source scan before the build records of a token (`sig` the code character before
-it), before the command shape is checked (`metaHits`): `cmd:<word>` for a word of
-`entryCommands` or `initialize`/`builtin_initialize`, `attr:<word>` for an attribute of
-`entryAttrs` or `extern`, `export`, `init` after `[` or `,`, `any:<word>` for `entryAnywhere` and
-`unsafe`, or `none`. -/
-def metaWord? (sig : Char) (tok : String) : Option String :=
-  if entryCommands.contains tok || tok == "initialize" || tok == "builtin_initialize" then
-    some s!"cmd:{tok}"
-  else if (sig == '[' || sig == ',') &&
-      (entryAttrs.contains tok || ["extern", "export", "init"].contains tok) then
-    some s!"attr:{tok}"
-  else if entryAnywhere.contains tok || tok == "unsafe" then some s!"any:{tok}"
-  else none
-
-/-- Whether line `ln` of `src` starts a command with `word`: after white space, attributes
-`@[…]` and the modifiers `private`, `protected`, `local`, `scoped`, `noncomputable`, `partial`,
-`unsafe`, `meta` and `public`, the word comes first. -/
-def isCommandLine (src : String) (ln : Nat) (word : String) : Bool :=
-  let line := ((src.splitOn "\n")[ln - 1]?).getD ""
-  let rec strip (fuel : Nat) (l : String) : String :=
-    match fuel with
-    | 0 => l
-    | fuel + 1 =>
-      let l := l.trimAsciiStart.toString
-      if l.startsWith "@[" then strip fuel ((l.dropWhile (· != ']')).drop 1).toString
-      else match ["private ", "protected ", "local ", "scoped ", "noncomputable ", "partial ",
-          "unsafe ", "meta ", "public "].find? (l.startsWith ·) with
-        | some m => strip fuel (l.drop m.length).toString
-        | none => l
-  let rest := strip 12 line
-  rest.startsWith word && ((rest.drop word.length).toString.toList.head?).all fun c => !isIdRest c
-
-/-- The words of `metaWord?` in the code of `src` (comments, docstrings, strings, character and
-name literals skipped), with their lines, as `entry:<word>` (a word that pins its file:
-`entryCommands` at the start of a command, `entryAttrs`, `entryAnywhere`) or `count:<word>` (a
-word of `countedWords`, a command word only at the start of a command). -/
-def metaHits (src : String) : Array (Nat × String) :=
-  let (_, _, hits) := scanCode metaWord? none '\n' '\n' src.toList 1 #[]
-  hits.filterMap fun (ln, w) =>
-    match w.splitOn ":" with
-    | ["cmd", word] =>
-      if !isCommandLine src ln word then none
-      else if word == "initialize" || word == "builtin_initialize" then some (ln, s!"count:{word}")
-      else some (ln, s!"entry:{word}")
-    | ["attr", word] =>
-      some (ln, if ["extern", "export", "init"].contains word then s!"count:{word}"
-        else s!"entry:{word}")
-    | ["any", word] => some (ln, if word == "unsafe" then "count:unsafe" else s!"entry:{word}")
-    | _ => none
-
-/-- The rest of the command that starts at line `ln` (1-based) of `src`: that line and the lines
-after it up to the next line that starts in its first column with a character other than a space
-or a `|`, or the end. -/
-def commandText (src : String) (ln : Nat) : String :=
-  let lines := (src.splitOn "\n").drop (ln - 1)
-  match lines with
-  | [] => ""
-  | first :: rest =>
-    let more := rest.takeWhile fun l => l.isEmpty || l.startsWith " " || l.startsWith "|"
-    "\n".intercalate (first :: more)
-
-/-- Why the `initialize` command at line `ln` of `src` is not of the form
-`[private] initialize r : T ← IO.mkRef e` with `e` a term that binds and runs nothing (no `←`,
-`<-`, `do`, `>>=`, `>>`, `*>`, `<*`, `<*>`, `<$>`, `<&>`), or `none`. Such an initializer, run
-while an importing module is built, allocates a reference and evaluates a pure term. -/
-def initShapeFault? (src : String) (ln : Nat) : Option String :=
-  let t := commandText src ln
-  let afterArrow := (t.splitOn "←").drop 1
-  let head := ((t.splitOn "←").headD "")
-  let rhs := ("←".intercalate afterArrow).trimAscii.toString
-  let banned := ["←", "<-", " do", "\tdo", ">>=", ">>", "*>", "<*", "<$>", "<&>"]
-  if afterArrow.isEmpty || !(head.splitOn ":").length ≥ 2 then
-    some "an initializer that is not `initialize r : T ← IO.mkRef e`"
-  else if !rhs.startsWith "IO.mkRef" then
-    some "an initializer whose action is not `IO.mkRef e`"
-  else match banned.find? fun b => (rhs.splitOn b).length > 1 with
-    | some b => some s!"an initializer whose term `e` holds `{b.trimAscii}`, so it runs an action"
-    | none => none
-
-/-- The C symbols that the `extern` attributes at line `ln` of `src` name: after `extern`, an
-optional arity and backend, the first string literal or identifier. `inline` gives itself. -/
-def externSymsAt (src : String) (ln : Nat) : Array String := Id.run do
-  let t := commandText src ln
-  let mut out := #[]
-  for part in (t.splitOn "extern").drop 1 do
-    let words := (part.splitOn " ").filter (!·.isEmpty)
-    let words := words.dropWhile fun w => w.all Char.isDigit
-    match words with
-    | w :: rest =>
-      let w := if w == "c" then rest.headD w else w
-      let w := (w.takeWhile fun c => c != ']' && c != ',' && c != '\n').toString
-      out := out.push (if w.startsWith "\"" then ((w.drop 1).takeWhile (· != '"')).toString else w)
-    | [] => out := out.push ""
-  return out
-
-/-- The modules that the modules `roots` import, read from their sources' headers through the
-source search path `sp` (the roots included), without the toolchain's (`tool`: those whose
-`.olean` is under the toolchain's library), each with its source file. A module with no source
-on the path is reported. -/
+/-- The modules that the modules `roots` import, read from their sources' headers by Lake's own
+header reader (`Lean.parseImports'`, whose imports Lake gives `lean`) through the source search
+path `sp` (the roots included), without the toolchain's (`tool`: those whose `.olean` is under
+the toolchain's library), each with its source file, and every module's imports. A module with
+no source on the path, or a header Lake cannot read, is reported. -/
 partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name → IO Bool) :
-    IO (Array (Name × System.FilePath) × Array String) := do
+    IO (Array (Name × System.FilePath) × Std.HashMap Name (Array Name) × Array String) := do
   let mut seen : NameSet := {}
   let mut todo := roots.toList
   let mut out := #[]
+  let mut imports : Std.HashMap Name (Array Name) := {}
   let mut missing := #[]
   while true do
     match todo with
@@ -503,84 +397,199 @@ partial def sourceClosure (sp : SearchPath) (roots : Array Name) (tool : Name �
       | none => missing := missing.push s!"{m}: no source on the search path, so it is not scanned"
       | some f =>
         out := out.push (m, f)
-        let (imps, _, _) ← Lean.Elab.parseImports (← IO.FS.readFile f) (some f.toString)
-        todo := imps.toList.map (·.module) ++ todo
-  return (out, missing)
+        match ← (do Lean.parseImports' (← IO.FS.readFile f) f.toString).toBaseIO with
+        | .ok h =>
+          let imps := h.imports.map (·.module)
+          imports := imports.insert m imps
+          todo := imps.toList ++ todo
+        | .error e => missing := missing.push s!"{m}: Lake cannot read its header: {e}"
+  return (out, imports, missing)
 
 /-- The path of `f` from the repository's root (`root`), or `f` itself outside it. -/
 def repoPath (root f : System.FilePath) : String :=
   let r := root.toString ++ "/"
   if f.toString.startsWith r then (f.toString.drop r.length).toString else f.toString
 
-/-- The modules of `files` that are pinned whole: those whose source has an entry word
-(`metaHits`), and the modules of `files` they import (`imports`), transitively. -/
-def pinnedModules (files : Array (Name × System.FilePath))
-    (imports : Std.HashMap Name (Array Name)) : IO NameSet := do
-  let mut entry : Array Name := #[]
-  for (m, f) in files do
-    if (metaHits (← IO.FS.readFile f)).any (·.2.startsWith "entry:") then entry := entry.push m
-  let walked : NameSet := files.foldl (·.insert ·.1) {}
-  let mut pinned : NameSet := {}
-  let mut todo := entry.toList
+/-- One walked source: its module, its path from the repository's root and its text. -/
+structure Src where
+  /-- The module. -/
+  module : Name
+  /-- The path from the repository's root. -/
+  path : String
+  /-- The text. -/
+  text : String
+
+/-- The walked modules that `m` imports, transitively (`m` not included unless it imports
+itself), through the import graph `imports` restricted to `walked`. -/
+partial def walkedClosure (imports : Std.HashMap Name (Array Name)) (walked : NameSet) (m : Name) :
+    Array Name := Id.run do
+  let mut seen : NameSet := {}
+  let mut out := #[]
+  let mut todo := ((imports.getD m #[]).filter walked.contains).toList
   while true do
     match todo with
     | [] => break
-    | m :: rest =>
+    | x :: rest =>
       todo := rest
-      if pinned.contains m || !walked.contains m then continue
-      pinned := pinned.insert m
-      todo := (imports.getD m #[]).toList ++ todo
-  return pinned
+      if seen.contains x then continue
+      seen := seen.insert x
+      out := out.push x
+      todo := ((imports.getD x #[]).filter walked.contains).toList ++ todo
+  return out
 
-/-- The faults of the source scan before the build (see the section's docstring), for the
-sources `files` (module, file) and the import graph `imports` of their modules, `root` the
-repository root and `cs` the C symbols. -/
-def scanFaults (root : System.FilePath) (files : Array (Name × System.FilePath))
-    (imports : Std.HashMap Name (Array Name)) (cs : CSyms) : IO (Array String) := do
+/-- The walked sources in import order: every module after the walked modules it imports. -/
+partial def importOrder (imports : Std.HashMap Name (Array Name)) (srcs : Array Src) :
+    Array Src := Id.run do
+  let byName : Std.HashMap Name Src := srcs.foldl (fun m s => m.insert s.module s) {}
+  let mut done : NameSet := {}
   let mut out := #[]
-  let mut srcs : Std.HashMap Name String := {}
-  for (m, f) in files do
-    srcs := srcs.insert m (← IO.FS.readFile f)
-  let pinned ← pinnedModules files imports
-  for (m, f) in files do
-    let src := srcs.getD m ""
-    let path := repoPath root f
-    if pinned.contains m then
-      let d := Digest.sha256 src.toUTF8
-      match Pins.metaFiles.find? (·.1 == path) with
+  for s in srcs do
+    let mut stack : List (Name × Bool) := [(s.module, false)]
+    while true do
+      match stack with
+      | [] => break
+      | (m, expanded) :: rest =>
+        stack := rest
+        if done.contains m then continue
+        if expanded then
+          done := done.insert m
+          if let some x := byName[m]? then out := out.push x
+        else
+          stack := (m, true) :: rest
+          for i in imports.getD m #[] do
+            if byName.contains i && !done.contains i then stack := (i, false) :: stack
+  return out
+
+/-- Reads every walked source of `srcs` (`Parse.read`, with mutation `mu`) in import order, each
+with the toolchain's parser tables of its import closure (`Parse.ParseEnv.envFor`, one per set of
+toolchain modules, from `pe`) and the atom-only syntax of the walked files it imports. Returns
+each module's reading. A module that `srcs` import but that is neither walked nor in `pe` is
+reported. -/
+def readAll (pe : Parse.ParseEnv) (mu : Parse.Mutation) (srcs : Array Src)
+    (imports : Std.HashMap Name (Array Name)) :
+    IO (Std.HashMap Name Parse.Read × Array String) := do
+  let walked : NameSet := srcs.foldl (·.insert ·.module) {}
+  let mut reads : Std.HashMap Name Parse.Read := {}
+  let mut missing := #[]
+  for s in importOrder imports srcs do
+    let closure := walkedClosure imports walked s.module
+    let mut tool : NameSet := {}
+    for m in closure.push s.module do
+      for i in imports.getD m #[] do
+        unless walked.contains i do
+          if pe.index.contains i then tool := tool.insert i
+          else missing := missing.push s!"{m}: imports {i}, which is neither walked nor the \
+            toolchain's"
+    let (env, scopedEs) ← pe.envFor tool.toArray
+    let mut env := env
+    unless mu.noImportedSyntax do
+      for p in closure do
+        for x in (reads.getD p {}).syntaxes do env ← Parse.addAtomSyntax env x
+    reads := reads.insert s.module (← Parse.read mu env scopedEs s.path s.text)
+  return (reads, missing.toList.eraseDups.toArray)
+
+/-- The verdict of the source scan on the walked sources `srcs` with their import graph
+`imports` (`readAll`, mutation `mu`), against the pins `files` (path, SHA-256: the files pinned
+whole) and `sites` (path, word, count: `countedWords` per file) and the C symbols `cs`: the
+faults, and every pinned file with why it is pinned. See the section's docstring. -/
+def scanVerdict (pe : Parse.ParseEnv) (mu : Parse.Mutation) (srcs : Array Src)
+    (imports : Std.HashMap Name (Array Name)) (files : Array (String × String))
+    (sites : Array (String × String × Nat)) (cs : CSyms) :
+    IO (Array String × Array (Src × String)) := do
+  let (reads, missing) ← readAll pe mu srcs imports
+  let walked : NameSet := srcs.foldl (·.insert ·.module) {}
+  let byName : Std.HashMap Name Src := srcs.foldl (fun m s => m.insert s.module s) {}
+  let mut out := missing
+  -- the files pinned with their imports, and why
+  let mut why : Std.HashMap Name String := {}
+  for s in srcs do
+    let r := reads.getD s.module {}
+    if let some u := r.uses.find? (·.need == .build) then
+      why := why.insert s.module s!"code that may run while modules are built: line {u.line}: \
+        {u.what}"
+  for s in srcs do
+    if (reads.getD s.module {}).uses.any (·.need == .build) then
+      for i in walkedClosure imports walked s.module do
+        unless why.contains i do why := why.insert i s!"imported by {s.path}, which holds code \
+          that may run while modules are built"
+  for s in srcs do
+    let r := reads.getD s.module {}
+    if !why.contains s.module then
+      if let some u := r.uses.find? (·.need == .own) then
+        why := why.insert s.module s!"compiled code of its own: line {u.line}: {u.what}"
+  let mut pinned := #[]
+  for s in srcs do
+    let r := reads.getD s.module {}
+    for f in r.faults do out := out.push s!"{s.path}: {f}"
+    if let some w := why[s.module]? then
+      pinned := pinned.push (s, w)
+      let d := Digest.sha256 s.text.toUTF8
+      match files.find? (·.1 == s.path) with
       | some (_, want) =>
         unless want == d do
-          out := out.push s!"{path}: holds code that runs while modules are built (or is imported \
-            by such a file), and its text is not the one pinned (ProofsCheck.Pins.metaFiles): \
-            change the pin deliberately"
+          out := out.push s!"{s.path}: must be pinned whole ({w}), and its text is not the one \
+            pinned (ProofsCheck.Pins.metaFiles): change the pin deliberately"
       | none =>
-        let words := ((metaHits src).filter (·.2.startsWith "entry:")).map
-          fun h => (h.2.drop 6).toString
-        out := out.push s!"{path}: holds code that runs while modules are built \
-          ({words.toList.eraseDups}), or is imported by such a file, and is not pinned \
+        out := out.push s!"{s.path}: must be pinned whole ({w}), and is not pinned \
           (ProofsCheck.Pins.metaFiles)"
       continue
-    let hits := metaHits src
+    for p in walkedClosure imports walked s.module do
+      if (reads.getD p {}).openSyntax then
+        let pp := (byName[p]?.map (·.path)).getD p.toString
+        out := out.push s!"{s.path}: imports {pp}, whose code that runs while modules are built \
+          may change how this file parses, and is not pinned (ProofsCheck.Pins.metaFiles)"
     for w in countedWords do
-      let n := (hits.filter (·.2 == s!"count:{w}")).size
-      let want := ((Pins.metaSites.find? fun (p, x, _) => p == path && x == w).map (·.2.2)).getD 0
+      let n := countOf r w
+      let want := ((sites.find? fun (p, x, _) => p == s.path && x == w).map (·.2.2)).getD 0
       unless n == want do
-        out := out.push s!"{path}: `{w}` {n} times, the closed list says {want} \
+        out := out.push s!"{s.path}: `{w}` {n} times, the closed list says {want} \
           (ProofsCheck.Pins.metaSites)"
-    for (ln, w) in hits do
-      if w == "count:initialize" then
-        if let some why := initShapeFault? src ln then
-          out := out.push s!"{path}: line {ln}: {why}"
-      if w == "count:extern" then
-        for sym in externSymsAt src ln do
-          if sym == "inline" || runtimeShaped sym || cs.runtime.contains sym ||
-              !cs.defined.contains sym then
-            out := out.push s!"{path}: line {ln}: an extern bound to `{sym}`, which no object \
+    for (ln, msg) in r.initFaults do out := out.push s!"{s.path}: line {ln}: {msg}"
+    for (ln, syms) in r.externs do
+      for sym? in syms do
+        match sym? with
+        | some sym =>
+          if runtimeShaped sym || cs.runtime.contains sym || !cs.defined.contains sym then
+            out := out.push s!"{s.path}: line {ln}: an extern bound to `{sym}`, which no object \
               built from c/ defines, or a symbol of the runtime"
-  for (p, _) in Pins.metaFiles do
-    unless files.any (repoPath root ·.2 == p) do
-      out := out.push s!"{p}: pinned (ProofsCheck.Pins.metaFiles) but not scanned (stale)"
-  return out
+        | none =>
+          out := out.push s!"{s.path}: line {ln}: an extern with inline C code or no symbol"
+  for (p, _) in files do
+    match srcs.find? (·.path == p) with
+    | none => out := out.push s!"{p}: pinned (ProofsCheck.Pins.metaFiles) but not scanned (stale)"
+    | some s =>
+      unless why.contains s.module do
+        out := out.push s!"{p}: pinned (ProofsCheck.Pins.metaFiles) but holds nothing that \
+          needs a pin (stale)"
+  return (out, pinned)
+
+/-- The toolchain modules that the walked modules of `srcs` import directly. -/
+def toolImports (srcs : Array Src) (imports : Std.HashMap Name (Array Name)) : Array Name :=
+  let walked : NameSet := srcs.foldl (·.insert ·.module) {}
+  let all := srcs.foldl (fun acc s => acc ++ (imports.getD s.module #[])) #[]
+  (all.filter (!walked.contains ·)).toList.eraseDups.toArray
+
+/-- Reads the sources `files` (module, file) as `Src`, with paths from `root`; a file that is not
+valid UTF-8 (which Lake refuses to read) is reported. -/
+def loadSrcs (root : System.FilePath) (files : Array (Name × System.FilePath)) :
+    IO (Array Src × Array String) := do
+  let mut out := #[]
+  let mut bad := #[]
+  for (m, f) in files do
+    match ← (IO.FS.readFile f).toBaseIO with
+    | .ok t => out := out.push { module := m, path := repoPath root f, text := t }
+    | .error e => bad := bad.push s!"{repoPath root f}: cannot be read as text: {e}"
+  return (out, bad)
+
+/-- The faults of the source scan before the build (see the section's docstring) for the sources
+`files` (module, file) and the import graph `imports` of their modules, `root` the repository
+root, `cs` the C symbols, against the pins of `ProofsCheck.Pins`. -/
+def scanFaults (root : System.FilePath) (files : Array (Name × System.FilePath))
+    (imports : Std.HashMap Name (Array Name)) (cs : CSyms) : IO (Array String) := do
+  let (srcs, bad) ← loadSrcs root files
+  let pe ← Parse.ParseEnv.load (toolImports srcs imports)
+  let (faults, _) ← scanVerdict pe {} srcs imports Pins.metaFiles Pins.metaSites cs
+  return bad ++ faults
 
 /-- `--scan ROOT…`: the source scan before the build over the modules that the roots import (run
 from `proofs/`, with `LEAN_SRC_PATH` set by `lake env`), printing each fault, the pins as the
@@ -592,29 +601,27 @@ def scanMain (roots : Array Name) (cs : CSyms) (print : Bool) : IO UInt32 := do
     match ← (findOLean m).toBaseIO with
     | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
     | .error _ => return false
-  let (files, missing) ← sourceClosure sp roots tool
+  let (files, imports, missing) ← sourceClosure sp roots tool
   let root ← IO.FS.realPath ".."
-  let mut imports : Std.HashMap Name (Array Name) := {}
-  for (m, f) in files do
-    let (imps, _, _) ← Lean.Elab.parseImports (← IO.FS.readFile f) (some f.toString)
-    imports := imports.insert m (imps.map (·.module))
   let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
-  let faults := missing ++ (← scanFaults root files imports cs)
+  let (srcs, bad) ← loadSrcs root files
+  let pe ← Parse.ParseEnv.load (toolImports srcs imports)
+  let (faults, pinned) ← scanVerdict pe {} srcs imports Pins.metaFiles Pins.metaSites cs
+  let faults := missing ++ bad ++ faults
   if print then
     let q (s : String) : String := (repr s).pretty
-    let pinned ← pinnedModules files imports
+    let (reads, _) ← readAll pe {} srcs imports
     IO.println "def metaFiles / metaSites as the sources have them:"
-    for (m, f) in files do
-      let src ← IO.FS.readFile f
-      let hits := metaHits src
-      if pinned.contains m then
-        IO.println s!"  entry ({q (repoPath root f)}, {q (Digest.sha256 src.toUTF8)}),  -- {m}"
-        continue
+    for (s, w) in pinned do
+      IO.println s!"  entry ({q s.path}, {q (Digest.sha256 s.text.toUTF8)}),  -- {w}"
+    for s in srcs do
+      if pinned.any (·.1.module == s.module) then continue
       for w in countedWords do
-        let n := (hits.filter (·.2 == s!"count:{w}")).size
-        if n > 0 then IO.println s!"  ({q (repoPath root f)}, {q w}, {n}),"
+        let n := countOf (reads.getD s.module {}) w
+        if n > 0 then IO.println s!"  ({q s.path}, {q w}, {n}),"
   for f in faults do IO.println s!"FAIL {f}"
-  IO.println s!"proofs scan: {files.size} source files of the walked modules; {faults.size} faults"
+  IO.println s!"proofs scan: {files.size} source files of the walked modules, read with the \
+    toolchain's parser; {pinned.size} pinned whole; {faults.size} faults"
   return if faults.isEmpty then 0 else 1
 
 /-! ## Reading the environment -/
@@ -2840,27 +2847,6 @@ def scanCases : List (Bool × String × List Nat) :=
    (false, "inductive K where\n  | theorem\n  | other\ndef k := `Lean.Parser.Command.«theorem»\n" ++
      "@[simp] private theorem u : True := trivial", [5])]
 
-/-- Source texts and what the source scan before the build must record of them (`metaHits`): an
-entry word pins its file, a counted word is counted, and a word in a comment, a string, a name
-literal or a constructor's name is not seen. -/
-def metaCases : List (String × List String) :=
-  [("run_cmd pure ()\ninductive K where\n  | syntax\n  | elab", ["entry:run_cmd"]),
-   ("/-- elab -/ def f := \"macro\" -- unsafe\ndef g := `syntax", []),
-   ("@[extern \"lean_st_ref_put\"] opaque f : Unit", ["count:extern"]),
-   ("private initialize x : IO.Ref Nat ← IO.mkRef 0", ["count:initialize"]),
-   ("@[inline, implemented_by g] def f := 1\nscoped syntax \"x\" : term", ["entry:implemented_by",
-     "entry:syntax"]),
-   ("unsafe def f := 1\ndef g := 0", ["count:unsafe"])]
-
-/-- `initialize` commands and whether `initShapeFault?` must refuse them. -/
-def initCases : List (String × Bool) :=
-  [("initialize x : IO.Ref Nat ← IO.mkRef 0", false),
-   ("private initialize x : IO.Ref (Array Nat) ←\n  IO.mkRef #[1, 2]", false),
-   ("initialize x : IO.Ref Nat ← do IO.mkRef 0", true),
-   ("initialize x : IO.Ref Nat ← IO.mkRef (← pure 0)", true),
-   ("initialize IO.println \"x\"", true),
-   ("initialize x : Bool ← return true", true)]
-
 /-- Messages and their SHA-256 digests (FIPS 180-4's examples, and a million `a`s cut to a
 thousand), for `Digest.sha256`. -/
 def shaCases : List (String × String) :=
@@ -2874,10 +2860,185 @@ def shaCases : List (String × String) :=
 /-- The planted sources of the source scan (`scanFaults`) and words that its fault lines must
 contain, each in one of them. -/
 def scanPlanted : List (Name × List String) :=
-  [(`ProofsPlanted.MetaScan, ["holds code that runs while modules are built ([implemented_by])"]),
+  [(`ProofsPlanted.MetaScan, ["must be pinned whole (compiled code of its own"]),
    (`ProofsPlanted.MetaCounts,
-     ["`unsafe` 1 times, the closed list says 0", "`initialize` 1 times",
-      "an initializer whose term `e` holds `←`", "an extern bound to `lean_st_ref_put`"])]
+     ["`initialize` 1 times, the closed list says 0", "an initializer whose term `e` holds `do`",
+      "an extern bound to `lean_st_ref_put`"])]
+
+/-- The forms by which a file could run code while modules are built, or define syntax: each,
+in each position of `entryPositions`, must make the file one that must be pinned. -/
+def entryForms : List String :=
+  ["#eval (IO.FS.writeFile \"/tmp/ideil-never\" \"x\" : IO Unit)",
+   "run_cmd Lean.logInfo \"x\"", "run_elab pure ()", "run_meta pure ()",
+   "elab \"zz%\" : term => return Lean.mkConst ``Nat.zero", "macro \"zz%\" : term => `(0)",
+   "syntax \"zz%\" : term", "declare_syntax_cat zz", "notation \"zz%\" => 0",
+   "infixl:65 \" +++ \" => Nat.add", "prefix:max \"√√\" => Nat.succ",
+   "macro_rules | `(tactic| trivial) => `(tactic| rfl)",
+   "elab_rules : tactic | `(tactic| trivial) => pure ()",
+   "simproc zz (Nat.succ _) := fun _ => return .continue",
+   "register_option zz.opt : Bool := { defValue := false, descr := \"\" }",
+   "initialize IO.println \"x\"", "@[init] def zzInit : IO Unit := pure ()",
+   "@[command_elab Lean.Parser.Command.check] def zzE : Lean.Elab.Command.CommandElab :=\n" ++
+     "  fun _ => pure ()",
+   "@[«command_elab» Lean.Parser.Command.check] def zzF : Lean.Elab.Command.CommandElab :=\n" ++
+     "  fun _ => pure ()",
+   "#exit", "/-- info: 2 -/\n#guard_msgs in\n#eval 1 + 1", "deriving instance Repr for Unit",
+   "attribute [local instance] instInhabitedNat"]
+
+/-- The positions an entry form is planted in (a function of the form's text): the start of a
+line, after each `… in` combinator and after two, inside a `namespace`, after a docstring, after
+an attribute and modifiers, on the line of a declaration, on a continuation line, after a Unicode
+space, after a byte-order mark, and inside `mutual`. -/
+def entryPositions : List (String × (String → String)) :=
+  [("column 0", id), ("open … in", ("open Lean in\n" ++ ·)),
+   ("set_option … in", ("set_option maxRecDepth 100 in\n" ++ ·)),
+   ("variable … in", ("variable (n : Nat) in\n" ++ ·)),
+   ("two combinators", ("open Lean in\nset_option maxRecDepth 100 in " ++ ·)),
+   ("namespace", fun t => "namespace Zz\n" ++ t ++ "\nend Zz"),
+   ("docstring", ("/-- A docstring. -/\n" ++ ·)), ("modifiers", ("@[inline] private " ++ ·)),
+   ("same line", ("def zzA := 1 " ++ ·)), ("continuation", ("def zzB :=\n  1\n  " ++ ·)),
+   ("Unicode space", (" " ++ ·)), ("byte-order mark", ("﻿" ++ ·)),
+   ("mutual", fun t => "mutual\n" ++ t ++ "\nend")]
+
+/-- Planted sources of the parse-based scan, as (name, modules (name under `Plant`, text), the
+modules pinned by their digests, words a fault line must contain; none: the plant must pass). -/
+def parsePlants : List (String × List (String × String) × List String × List String) :=
+  [("native_decide deep in a proof", [("A", "theorem zzT : 2 + 2 = 4 := by\n  have h : True := " ++
+      "by\n    exact True.intro\n  native_decide")], [], ["nativeDecide"]),
+   ("run_tac in a proof", [("A", "import Lean\nexample : True := by\n  run_tac pure ()")], [],
+     ["must be pinned"]),
+   ("decide +native", [("A", "example : 10 < 11 := by decide +native")], [], ["`native`"]),
+   ("the kernel's compiled evaluation", [("A", "theorem zzR : (fun _ => true) 1 = true :=\n" ++
+      "  Lean.ofReduceBool _ _ rfl")], [], ["ofReduceBool"]),
+   ("a configuration term", [("A", "example : True := by simp (config := { decide := true })")],
+     [], ["must be pinned"]),
+   ("an unknown attribute", [("A", "@[zz_attr] def zzU := 1")], [], ["`zz_attr`"]),
+   ("a deriving handler of the file's", [("A", "class ZzC (α : Type) where\nstructure ZzS " ++
+      "where\n  x : Nat\n  deriving ZzC")], [], ["`deriving ZzC`"]),
+   ("an initializer with do", [("A", "initialize zzR : IO.Ref Nat ← do IO.mkRef 0")], [],
+     ["not `IO.mkRef e`"]),
+   ("an initializer with ←", [("A", "initialize zzR : IO.Ref Nat ← IO.mkRef (← pure 0)")], [],
+     ["holds `do` or `←`"]),
+   ("an extern of the runtime", [("A", "@[extern \"lean_st_ref_put\"] opaque zzP (r : @& Nat) " ++
+      "(v : Nat) : BaseIO Unit")], [], ["lean_st_ref_put"]),
+   ("an extern with inline C", [("A", "@[extern c inline \"#1\"] opaque zzQ : Nat → Nat")], [],
+     ["inline C code"]),
+   ("a quotation", [("A", "import Lean\nopen Lean in\ndef zzQ : MacroM Syntax := `(1)")], [],
+     ["must be pinned"]),
+   ("an unsafe term", [("A", "def zzS : Nat := unsafe (unsafeCast ())")], [],
+     ["compiled code of its own"]),
+   ("a use of a pinned file's syntax", [("Syn", synText), ("A", "import Plant.Syn\n" ++
+      "def zzY : Nat := zz%")], ["Syn"], ["zzK"]),
+   ("a pinned file's syntax, not used", [("Syn", synText), ("A", "import Plant.Syn\n" ++
+      "def zzY : Nat := 1")], ["Syn"], []),
+   ("a pinned file whose rules change a toolchain kind", [("Rules", "import Lean\n" ++
+      "macro_rules | `(tactic| trivial) => `(tactic| rfl)"), ("A", "import Plant.Rules\n" ++
+      "example : True := True.intro")], ["Rules"], ["may change how this file parses"]),
+   ("the toolchain's scoped syntax, used", [("A", "open Lean.Order in\ndef zzO := 1 -- ⊑")], [],
+     ["scoped syntax of `Lean.Order`"]),
+   ("the toolchain's scoped syntax, unused", [("A", "open Lean.Order in\ndef zzO := 1")], [], []),
+   ("allowed forms", [("A", "import Lean\nnamespace Zz\nopen Lean in\nset_option maxRecDepth " ++
+      "100 in\n/-- A docstring. -/\n@[inline] private def zzG (n : Nat) : Nat := n + 1\n#guard " ++
+      "zzG 1 == 2\nstructure ZzS where\n  x : Nat\n" ++
+      "  deriving Repr, BEq\nexample : 2 + 2 = 4 := by decide\nend Zz")], [], []),
+   ("an initializer the closed list does not count", [("A", "initialize zzR : IO.Ref Nat ← " ++
+      "IO.mkRef 0")], [], ["`initialize` 1 times, the closed list says 0"]),
+   ("a module of the module system", [("A", "module\ndef zzM := 1")], [], ["module system"]),
+   ("a #lang line", [("A", "#lang lean4\ndef zzL := 1")], [], ["#lang"])]
+where
+  /-- A file that declares atom-only syntax with its elaborator, and uses it. -/
+  synText : String := "import Lean\nopen Lean Elab Term\nsyntax (name := zzK) \"zz%\" : term\n" ++
+    "@[term_elab zzK] def elabZz : TermElab := fun _ _ => return mkNatLit 0\n" ++
+    "def zzX : Nat := zz%"
+
+/-- The mutations of the scan the self-test must catch (`Parse.Mutation`). -/
+def scanMutations : List (String × Parse.Mutation) :=
+  [("the command after `in` not read", { noIn := true }),
+   ("every command kind allowed", { anyCommand := true }),
+   ("every attribute allowed", { anyAttr := true }),
+   ("terms and tactics not read", { noTerms := true }),
+   ("identifiers not judged", { noIdents := true }),
+   ("the toolchain's scoped syntax not checked", { noScoped := true })]
+
+/-- The scan's verdict on one planted set of sources `mods` (name under `Plant`, text), with the
+modules `pins` pinned by their digests, under mutation `mu`: the fault lines. -/
+def plantFaults (pe : Parse.ParseEnv) (mu : Parse.Mutation) (cs : CSyms)
+    (mods : List (String × String)) (pins : List String) : IO (Array String) := do
+  let srcs := mods.toArray.map fun (m, t) =>
+    ({ module := `Plant ++ m.toName, path := s!"plant/{m}.lean", text := t } : Src)
+  let mut imports : Std.HashMap Name (Array Name) := {}
+  for s in srcs do
+    match ← (Lean.parseImports' s.text s.path).toBaseIO with
+    | .ok h => imports := imports.insert s.module (h.imports.map (·.module))
+    | .error _ => imports := imports.insert s.module #[`Init]
+  let files := (srcs.filter fun s => pins.any (s!"plant/{·}.lean" == s.path)).map fun s =>
+    (s.path, Digest.sha256 s.text.toUTF8)
+  let (faults, _) ← scanVerdict pe mu srcs imports files #[] cs
+  return faults
+
+/-- The self-test of the parse-based source scan: every entry form in every position is refused,
+every planted source gets its verdict, each mutation of `scanMutations` lets some refused plant
+pass, and the change that broke the textual scan (an `#eval` after `open Lean in` in
+`IdeilGui/Native.lean`, applied to a copy of its text in memory, with its real imports) is
+refused. -/
+def scanSelftest (cs : CSyms) : IO Bool := do
+  let mut ok := true
+  let pe ← Parse.ParseEnv.load #[`Init, `Lean]
+  let mut refused : Array (String × List (String × String) × List String) := #[]
+  let mut nEntry := 0
+  for form in entryForms do
+    for (pos, put) in entryPositions do
+      let mods := [("A", "import Lean\n" ++ put form)]
+      let faults ← plantFaults pe {} cs mods []
+      if faults.isEmpty then
+        ok := false
+        IO.println s!"FAIL an entry form passes ({pos}): {repr form}"
+      else
+        nEntry := nEntry + 1
+        refused := refused.push (s!"{form} ({pos})", mods, [])
+  IO.println s!"{if nEntry == entryForms.length * entryPositions.length then "ok  " else "FAIL"} \
+    {nEntry} of {entryForms.length * entryPositions.length} entry forms in their positions refused"
+  for (name, mods, pins, want) in parsePlants do
+    let faults ← plantFaults pe {} cs mods pins
+    let pass := if want.isEmpty then faults.isEmpty
+      else want.all fun w => faults.any fun f => (f.splitOn w).length > 1
+    IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build, {name}: \
+      {if faults.isEmpty then "passes" else "; ".intercalate faults.toList}"
+    ok := ok && pass
+    unless want.isEmpty do refused := refused.push (name, mods, pins)
+  for (name, mu) in scanMutations do
+    let mut caught := none
+    for (plant, mods, pins) in refused do
+      if caught.isNone && (← plantFaults pe mu cs mods pins).isEmpty then caught := some plant
+    IO.println s!"{if caught.isSome then "ok  " else "FAIL"} mutation ({name}) caught by: \
+      {caught.getD "no plant"}"
+    ok := ok && caught.isSome
+  -- the change that broke the textual scan, on a copy of the real file in memory
+  let sp ← getSrcSearchPath
+  let lib := ((← findSysroot) / "lib" / "lean").toString
+  let tool (m : Name) : IO Bool := do
+    match ← (findOLean m).toBaseIO with
+    | .ok p => return p.toString.startsWith (lib ++ "/") && (← p.pathExists)
+    | .error _ => return false
+  let (files, imports, _) ← sourceClosure sp #[`IdeilGui.Native] tool
+  let root ← IO.FS.realPath ".."
+  let files ← files.mapM fun (m, f) => do return (m, ← IO.FS.realPath f)
+  let (srcs, _) ← loadSrcs root files
+  let anchor := "/-- Changes the store of the frame (`lowerStore`) in place. -/"
+  let line := "open Lean in #eval (IO.FS.writeFile \"/tmp/EVADED\" \"build-time code\" : IO Unit)\n\n"
+  let hit := srcs.any fun s => s.module == `IdeilGui.Native && (s.text.splitOn anchor).length == 2
+  let srcs := srcs.map fun s =>
+    if s.module == `IdeilGui.Native then { s with text := s.text.replace anchor (line ++ anchor) }
+    else s
+  let pe' ← Parse.ParseEnv.load (toolImports srcs imports)
+  let (faults, _) ← scanVerdict pe' {} srcs imports Pins.metaFiles Pins.metaSites cs
+  let mine := faults.filter fun f =>
+    (f.splitOn "IdeilGui/Native.lean: must be pinned whole").length > 1 &&
+      (f.splitOn "Lean.Parser.Command.eval").length > 1
+  let pass := hit && !mine.isEmpty
+  IO.println s!"{if pass then "ok  " else "FAIL"} the #eval after `open Lean in` in a copy of \
+    IdeilGui/Native.lean: {if mine.isEmpty then "passes" else mine[0]!}"
+  return ok && pass
 
 /-- C sources and whether `cNamesRef` must find the reference of the caches in them. -/
 def cCases : List (String × Bool) :=
@@ -2916,17 +3077,6 @@ def selftest (cs : CSyms) : IO Bool := do
     IO.println s!"{if pass then "ok  " else "FAIL"} C source naming the reference: {got} for \
       {repr src}"
     ok := ok && pass
-  for (src, want) in metaCases do
-    let got := (metaHits src).toList.map (·.2)
-    let pass := got == want
-    IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build records {got} of \
-      {repr src}"
-    ok := ok && pass
-  for (src, want) in initCases do
-    let got := (initShapeFault? src 1).isSome
-    let pass := got == want
-    IO.println s!"{if pass then "ok  " else "FAIL"} initializer refused: {got} for {repr src}"
-    ok := ok && pass
   for (msg, want) in shaCases do
     let got := Digest.sha256 msg.toUTF8
     let pass := got == want
@@ -2936,12 +3086,16 @@ def selftest (cs : CSyms) : IO Bool := do
   let root ← IO.FS.realPath ".."
   for (m, want) in scanPlanted do
     let f ← IO.FS.realPath (sourceFile plantedRoot m)
-    let faults ← scanFaults root #[(m, f)] {} cs
+    let h ← Lean.parseImports' (← IO.FS.readFile f) f.toString
+    let imps : Std.HashMap Name (Array Name) := ({} : Std.HashMap Name (Array Name)).insert m
+      (h.imports.map (·.module))
+    let faults ← scanFaults root #[(m, f)] imps cs
     let mine := faults.filter fun l => (l.splitOn (repoPath root f)).length > 1
     let pass := want.all fun w => mine.any fun l => (l.splitOn w).length > 1
     IO.println s!"{if pass then "ok  " else "FAIL"} scan before the build of {m}: \
       {"; ".intercalate mine.toList}"
     ok := ok && pass
+  ok := (← scanSelftest cs) && ok
   let env ← importModules #[{ module := `ProofsPlanted.CellRef }] {}
   let tests := testModuleFaults env #[`ProofsPlanted]
   let pass := tests.size == 2 && (testModuleFaults env #[`LeanTests]).isEmpty

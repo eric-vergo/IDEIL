@@ -99,13 +99,16 @@ def termTargets (text : FileMap) (tree : InfoTree) (ti : TermInfo) : MetaM (Arra
       out := out ++ (← declTargets n)
   return out
 
-/-- `import M` (header command info) → module `M`, range 0:0. -/
+/-- `import M` (header command info) → module `M`, range 0:0. The node is read by its kind and
+its five parts (`public`, `meta`, `import`, `all`, the module name), without a syntax quotation, so
+the source scan before the build reads this file with the toolchain's parser alone. -/
 def importTarget (ci : CommandInfo) : Array RawTarget :=
   if !(ci matches ⟨`import, _⟩) then #[] else
-  match ci.stx with
-  | `(Parser.Module.import| $[public]? $[meta]? import $[all]? $mod) =>
-    #[{ module? := some mod.getId, range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, selection := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩ }]
-  | _ => #[]
+  let stx := ci.stx
+  if stx.isOfKind ``Parser.Module.import && stx.getNumArgs == 5 && stx[4].isIdent then
+    #[{ module? := some stx[4].getId, range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩,
+        selection := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩ }]
+  else #[]
 
 /-- `Lean.Server.locationLinksDefault`: the elaborator of the hovered syntax. -/
 def fallbackTargets (info : Info) : MetaM (Array RawTarget) := do

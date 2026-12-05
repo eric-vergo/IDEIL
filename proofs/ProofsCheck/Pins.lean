@@ -21,12 +21,17 @@ elaborator, a macro or syntax, an `implemented_by`), with the walked files they 
 from the repository's root, SHA-256 of the text): `ProofsCheck.scanFaults`. -/
 def metaFiles : Array (String × String) := #[
   ("Ideil/Core/LineDiff.lean", "aee2cbfa6f88daace1430187700f38a8d0d77617b387c87de8cd2bea22413ab5"),
+  ("Ideil/Project/AutoBlueprintCore.lean",
+    "b4e114b0ccdb0bcaf600f6a26955c468653eb46c1afb3d307442a81232593998"),
+  ("Ideil/Engine/Embedded.lean",
+    "9ba9bb2a8c4b62d220b6fad9693f7eb07c93a8098bdee33503434c74b6ffb0c1"),
   ("Ideil/Kernel/CheckerPins.lean",
     "3995c62e9524795bef56080698e8d1809965575679c3fded9fb4def0c70d204a"),
   ("Ideil/Kernel/BuildHash.lean",
     "67fd6aa0ad5ae9c5ab1cd4e21c9e86a1f83f589319c21eb8165539e6e19512c1"),
   ("Ideil/Engine/RuntimePins.lean",
-    "19a458da8ec392c1e3a04b752233485012a478709b425e396340c29b3efceedf")]
+    "19a458da8ec392c1e3a04b752233485012a478709b425e396340c29b3efceedf"),
+  ("EngineMain.lean", "11a18e4cd9e69f30167216f767ee919a877e9ce3e58ef602657a62b44ffdedce")]
 
 /-- How often each word of `ProofsCheck.countedWords` occurs in the code of each walked source
 file that is not pinned whole, as (path, word, count); a word not listed for a file must not
@@ -39,8 +44,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/Rt/IO.lean", "builtin_initialize", 2),
   ("Ideil/Rt/IO.lean", "extern", 24),
   ("Ideil/Rt/Signal.lean", "extern", 4),
-  ("proofs/.lake/packages/leantex/LeAnTeX/Doc/Front.lean", "init", 1),
-  ("Ideil/UI/App/Files.lean", "initialize", 3),
+  ("Ideil/UI/App/Files.lean", "initialize", 7),
   ("Ideil/Rt/CheckedWrite.lean", "builtin_initialize", 1),
   ("Ideil/Rt/CheckedWrite.lean", "extern", 6),
   ("Ideil/Project/Recovery.lean", "initialize", 2),
@@ -52,19 +56,16 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/Rt/Sysroot.lean", "initialize", 1),
   ("Ideil/Project/Trust.lean", "initialize", 3),
   ("Ideil/Project/Trust.lean", "builtin_initialize", 1),
+  ("Ideil/Project/Setup.lean", "builtin_initialize", 3),
   ("Ideil/Project/Tree.lean", "initialize", 1),
   ("Ideil/Rt/Permit.lean", "initialize", 1),
   ("Ideil/UI/App/Jobs.lean", "initialize", 1),
-  ("Ideil/Project/AutoBlueprintCore.lean", "unsafe", 2),
   ("Ideil/Project/AutoBlueprintCache.lean", "initialize", 1),
   ("Ideil/Project/Ilean.lean", "initialize", 1),
   ("Ideil/Rt/Qos.lean", "extern", 5),
   ("Ideil/Rt/Proc.lean", "extern", 1),
-  ("Ideil/Engine/Embedded.lean", "builtin_initialize", 3),
-  ("Ideil/Engine/Embedded.lean", "unsafe", 2),
   ("Ideil/Engine/Embedded/Plugins.lean", "builtin_initialize", 3),
-  ("Ideil/Rt/Interp/Eval.lean", "init", 1),
-  ("Ideil/Engine/SharedRuntime.lean", "builtin_initialize", 2),
+  ("Ideil/Engine/SharedRuntime.lean", "builtin_initialize", 4),
   ("Ideil/Project/BlueprintCache.lean", "initialize", 3),
   ("Ideil/Project/Session.lean", "initialize", 3),
   ("Ideil/Project/CodeSite.lean", "initialize", 1),
@@ -77,6 +78,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/Project/ScratchFile.lean", "initialize", 1),
   ("Ideil/Project/Search.lean", "initialize", 1),
   ("Ideil/Project/Search.lean", "builtin_initialize", 1),
+  ("Ideil/Project/Serve.lean", "initialize", 1),
   ("Ideil/Rt/Net.lean", "extern", 2),
   ("Ideil/Project/ThemeFile.lean", "initialize", 1),
   ("Ideil/Project/Viewer.lean", "initialize", 1),
@@ -86,7 +88,6 @@ def metaSites : Array (String × String × Nat) := #[
   ("Ideil/UI/EngineBridge/Goals.lean", "builtin_initialize", 1),
   ("Ideil/UI/EngineBridge/Symbols.lean", "builtin_initialize", 1),
   ("Ideil/Project/WorkspaceSymbols.lean", "initialize", 1),
-  ("EngineMain.lean", "unsafe", 2),
   ("IdeilGui/Loop.lean", "initialize", 5),
   ("IdeilGui/Render.lean", "initialize", 5),
   ("IdeilGui/MaskStore.lean", "initialize", 1),
@@ -97,8 +98,7 @@ def metaSites : Array (String × String × Nat) := #[
   ("IdeilGui/Native.lean", "initialize", 15),
   ("IdeilGui/Native.lean", "extern", 54),
   ("IdeilGui/Caches.lean", "initialize", 1),
-  ("IdeilGui/CacheNative.lean", "extern", 7),
-  ("proofs/IdeilProofs/UI/ThemeRecipe.lean", "init", 3)]
+  ("IdeilGui/CacheNative.lean", "extern", 7)]
 
 /-- The C bindings (`@[extern]` on an `opaque`) of the code outside the toolchain, as (declaration
 by its name without a private prefix, C symbol). Each symbol is defined by an object built from
