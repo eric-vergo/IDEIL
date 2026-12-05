@@ -495,7 +495,8 @@ entry has the pool key (`""` for the engine in front) and a path of its project.
 number from the creation of the engine. The keys whose number is different now are left in
 `Shared.settingsChanged`, with the number compared. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
-    (tokens : Array (String × System.FilePath × UInt64) := #[]) : IO Unit := do
+    (tokens : Array (String × System.FilePath × UInt64) := #[]) (counts : Bool := true) :
+    IO Unit := do
   br.sh.inputsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -553,7 +554,7 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
           br.sh.inputsAnswers.modify (·.push (answer none))
       -- (a round that did not ask the engine in front, the settings alone, measures nothing)
       if asks.any (·.front) then br.sh.inputsCostMs.set (settingsMs + (← frontMs.get))
-      br.sh.inputsRounds.modify (· + 1)
+      if counts then br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
 
@@ -742,9 +743,13 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
         !(← br.sh.opBusy.get) then
       if let some g ← br.sh.guard.get then tokens := tokens.push ("", loc.path, ← Guard.tokenOf g)
   let lastSettingsMs := if periodic || settingsDue then now else loc.lastSettingsMs
+  -- (a round of the settings alone, with a question to the engine in front not due, is no round
+  -- of questions about the inputs: a reader that waits for the engines to be asked does not count
+  -- it)
+  let counts := unconfirmed || periodic || active?.isNone
   if front?.isNone && picked.isEmpty && tokens.isEmpty then
     -- a round with no engine to ask is answered in full at once
-    br.sh.inputsRounds.modify (· + 1)
+    if counts then br.sh.inputsRounds.modify (· + 1)
     return { loc with inputsSweep := false, lastSettingsMs, lastInputsMs := if periodic then now
       else loc.lastInputsMs }
   let (afterBuild, lastInputsMs) :=
@@ -752,7 +757,7 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   let asks := front?.toArray ++ picked.map fun m =>
     ({ key := m.key, front := false, epoch := 0, engine := m.engine,
        guard? := some m.state.guard } : InputsAsk)
-  startInputs br asks afterBuild tokens
+  startInputs br asks afterBuild tokens counts
   return { loc with inputsSweep := false, lastInputsMs, lastSettingsMs }
 
 /-- A build of a workspace ended. Nothing counts as confirmed until the engines were asked again

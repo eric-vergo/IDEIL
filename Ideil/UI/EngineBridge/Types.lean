@@ -486,7 +486,8 @@ structure Shared where
   inputsSilent : IO.Ref (Array String)
   /-- How many rounds of questions about the inputs of the engines were answered in full
   (`startInputs`). The periodic question continues when the bridge is at rest (`quiescent`). A
-  reader that waits until each engine was asked counts the rounds. -/
+  reader that waits until each engine was asked counts the rounds. A round that compares the
+  settings alone, while the question to the engine in front is not due, is not counted. -/
   inputsRounds : IO.Ref Nat
   /-- The measured duration (ms) of the periodic work of the last round of questions about the
   inputs: the reading of the projects' settings, and the time the engine in front took to answer
