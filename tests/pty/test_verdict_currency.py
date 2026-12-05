@@ -210,9 +210,10 @@ class VerdictCurrencyTest(unittest.TestCase):
         b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := rfl\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        # (only B is a tab: a tab of A would be reloaded from disk, and its message could replace
-        # the reason on the message line)
-        app = self.open([b])
+        # (B beside a file that nothing changes, not beside A: a tab of A would be reloaded from
+        # disk, and its message could replace the reason on the message line)
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.open([b, other])
         app.wait_for("supervised idle", timeout=120)
         app.wait_for("check: con-leche ✓", timeout=60)
         app.send_keys(HIDE_BAR)
@@ -290,8 +291,9 @@ class VerdictCurrencyTest(unittest.TestCase):
                               ".lake", "build", "bin", "ideil-engine-hooks")
         if not os.access(hooked, os.X_OK):
             self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
-        # (only B is a tab, as in `test_changed_import`)
-        app = self.open([b], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
+        # (B beside a file that nothing changes, as in `test_changed_import`)
+        other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        app = self.open([b, other], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
         app.wait_for("supervised idle", timeout=120)
         app.send_keys(HIDE_BAR)
         tick = r"✓+ +2  theorem t"
