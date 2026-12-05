@@ -577,6 +577,21 @@ def workspacePrecompiles (ws : Workspace) : IO Bool := do
     let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
     return lakefilePrecompiles t
 
+/-- True if the text of a lakefile turns Lake's artifact cache on (`enableArtifactCache`, with
+`true` on the line). Then Lake can name build products in its cache for the imports of a file
+(`SetupResult.importArts`). Comment lines are ignored, as in `lakefilePrecompiles`. -/
+def lakefileCaches (text : String) : Bool :=
+  (text.splitOn "\n").any fun l =>
+    let l := l.trimAscii.toString
+    let code := (((l.splitOn "--").headD "").splitOn " #").headD ""
+    !l.startsWith "#" && hasSub code "enableArtifactCache" && hasSub code "true"
+
+/-- The lakefile of the workspace turns Lake's artifact cache on (`lakefileCaches`). -/
+def workspaceCaches (ws : Workspace) : IO Bool := do
+  #[ws.root / "lakefile.lean", ws.root / "lakefile.toml"].anyM fun f => do
+    let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
+    return lakefileCaches t
+
 /-! ## The project record -/
 
 /-- The stamp of one watched file: modification time (seconds, nanoseconds) and size in bytes. It is
@@ -744,6 +759,12 @@ structure ProjectRecord where
   /-- True if the project has precompiled libraries (`workspacePrecompiles`, or a per-file answer
   listed shared libraries or plugins). Then a later file does not start from the record. -/
   precompiled : Bool
+  /-- True if an answer of Lake for a file of the project named build products in Lake's artifact
+  cache (`SetupResult.importArts`), or the lakefile of the workspace turns the cache on
+  (`lakefileCaches`). The setup of the record has no such products, and the import of a later file
+  would read other files than the ones Lake names for it. Then a later file does not start from the
+  record. -/
+  cacheArts : Bool := false
   /-- The options of the file whose lookup made the record (`SetupResult.options`). A later file
   starts with them, and its own answer restarts it when its options are different. -/
   options : String := "{}"
@@ -763,18 +784,21 @@ all be true:
 * unchanged files;
 * `file` inside the root;
 * no precompiled libraries, unless `servePrecompiled`. An engine that cannot load the plugins of
-  Lake elaborates such a file in the same way, with or without its own answer. -/
+  Lake elaborates such a file in the same way, with or without its own answer;
+* no build products in Lake's artifact cache (`cacheArts`), for any engine. -/
 def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array SettingsFile)
     (file : System.FilePath) (servePrecompiled : Bool := false) : Bool :=
   r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root &&
-    (!r.precompiled || servePrecompiled)
+    (!r.precompiled || servePrecompiled) && !r.cacheArts
 
-/-- `r` after a file's own late answer: its roots are added, and shared libraries or plugins in it
-mark the project as precompiled. An answer with a warning changes nothing. -/
+/-- `r` after a file's own late answer: its roots are added, shared libraries or plugins in it
+mark the project as precompiled, and build products in Lake's artifact cache mark it as such
+(`cacheArts`). An answer with a warning changes nothing. -/
 def merge (r : ProjectRecord) (late : SetupResult) : ProjectRecord :=
   if late.warning?.isSome then r
   else { r with leanPath := appendNew r.leanPath late.searchPath,
-                precompiled := r.precompiled || !late.dynlibs.isEmpty || !late.plugins.isEmpty }
+                precompiled := r.precompiled || !late.dynlibs.isEmpty || !late.plugins.isEmpty,
+                cacheArts := r.cacheArts || !late.importArts.isEmpty }
 
 end ProjectRecord
 
@@ -799,7 +823,8 @@ as precompiled stays so when the settings do not change. -/
 def putRecord (r : ProjectRecord) : IO Unit :=
   records.modify fun rs =>
     let old? := rs.find? fun o => o.root == r.root && o.stamp == r.stamp
-    let r := { r with precompiled := r.precompiled || (old?.map (·.precompiled)).getD false }
+    let r := { r with precompiled := r.precompiled || (old?.map (·.precompiled)).getD false,
+                      cacheArts := r.cacheArts || (old?.map (·.cacheArts)).getD false }
     (rs.filter (·.root != r.root)).push r
 
 /-- The cached answer of `file` itself in `ws`, when the settings are what they were, text included
@@ -846,9 +871,10 @@ def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
     | some w, none => { warning? := some w }
   let srcPath := (env?.map (·.2)).getD #[]
   let precompiled := !r.dynlibs.isEmpty || !r.plugins.isEmpty || (← workspacePrecompiles ws)
+  let cacheArts := !r.importArts.isEmpty || (← workspaceCaches ws)
   let rec? : Option ProjectRecord := env?.map fun (lp, sp) =>
     { root := ws.root, stamp, leanPath := appendNew lp libs, srcPath := sp, precompiled,
-      options := r.options }
+      cacheArts, options := r.options }
   return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
 
 /-- The uncached full lookup's result (`computeFull`). -/
