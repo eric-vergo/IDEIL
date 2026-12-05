@@ -209,6 +209,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     -- the status bar's items are the active document's: a report about another tab (a hidden
     -- one whose check is no longer confirmed) changes that tab only
     engineRun := if forActive then u.engineRun.getD s.engineRun else s.engineRun
+    recheckWhy := if forActive then u.recheckWhy.getD s.recheckWhy else s.recheckWhy
     checkRun := if forActive then u.checkRun.getD s.checkRun else s.checkRun
     message := u.message.getD s.message
     build := match u.build with

@@ -707,7 +707,8 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
       | .changed what =>
         if let some g := a.guard? then Guard.qualify g (rebuiltWhy what)
         if loc.restartAt.isNone then
-          loc := { loc with restartAt := some now, inputsEpoch? := none }
+          loc := { loc with restartAt := some now, inputsEpoch? := none,
+                            recheckWhy := rebuiltWhy what }
           ups := ups.push { path := some loc.path, message := some (inputsChangedMessage what) }
       | .untracked =>
         -- an engine that lists no imports: its documents are checked again after a build
@@ -1147,6 +1148,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                                declStatus := some forgotStatuses }
       out := { out with message := some s!"Checking again: {why}",
                         declStatus := some forgotStatuses }
+      -- (the reason stays where the check state is described while that check runs)
+      loc := { loc with recheckWhy := why }
   -- too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
     let maxI ← maxImports
@@ -1518,6 +1521,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label, engineRun := some item }
+  -- why the engine checks the file again, while it does: until it states a finished check
+  -- again, stops or fails (the message line may say something else by then)
+  let recheckWhy := if finished || err.isSome || stopped then "" else loc.recheckWhy
+  loc := { loc with recheckWhy }
+  if loc.recheckWhySent != some recheckWhy then
+    loc := { loc with recheckWhySent := some recheckWhy }
+    out := { out with recheckWhy := some recheckWhy }
   -- the next round of questions about the inputs (the active engine only once it finished)
   loc ← askInputs br loc now
     (if stated && !busy && !stopped && !switching then eng? else none)

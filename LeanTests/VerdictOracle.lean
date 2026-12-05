@@ -2423,6 +2423,38 @@ def owedRun : IO (Bool × Option TabCheck × Array String) :=
       return sh.st.tabCheck? 1 matches some (.passed _)
     return (owed, sh'.st.tabCheck? 1, ← run.bad.get)
 
+/-- The reason of a check that runs again: the import of the shown tab (`A.lean`) is rebuilt while
+its worker is held busy, so the check that the change starts runs for a while; a later message (a
+reload of another tab) then takes the message line. What the hover of the tab and of the engine
+item say during that check (`State.describeCheck`, `PxTargets.engineTip`), after the message, and
+the reason the state holds once the worker is let go and the tab shows the double tick again. -/
+def recheckWhyRun : IO (String × Option String × String × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let sims ← registry.get
+    let some (_, simA) := sims[0]? | throw (IO.userError "the scene has two stand-ins")
+    run.w.inputs.modify (· + 1)
+    -- the bridge finds the change; the worker is held busy before the check it starts can end
+    let (sh, _) ← run.till sh "an import rebuilt" fun _ =>
+      return !(← run.br.loc.get).recheckWhy.isEmpty
+    simA.modify ({ · with holdFinish := true })
+    let (sh, _) ← run.till sh "the check again" fun sh =>
+      return !sh.st.recheckWhy.isEmpty && (sh.st.tabCheck? sh.st.active matches some (.checking _))
+    -- a later message takes the message line; the check still runs
+    let mut sh := { sh with st := sh.st.withMessage "Reloaded from disk: B.lean" }
+    for _ in [0:20] do
+      IO.sleep 1
+      sh ← run.step sh
+    let i := sh.st.active
+    let tip := match sh.st.tabCheck? i with
+      | some c => sh.st.describeCheck i c
+      | none => ""
+    let engine := PxTargets.engineTip sh.st
+    let message := sh.st.message
+    simA.modify ({ · with holdFinish := false })
+    sh ← run.settle sh "the check let go"
+    sh ← run.tillPassed sh "the check let go" sh.st.active
+    return (tip, engine, message ++ "|" ++ sh.st.recheckWhy, ← run.bad.get)
+
 /-- The checks of the runs above. -/
 def ground (check : Check) : IO Unit := do
   let (a, a2, bad) ← aliasedRun
@@ -2499,6 +2531,15 @@ def ground (check : Check) : IO Unit := do
       before the first was carried out keeps what the bridge kept of it (the re-check stays owed), \
       is re-checked when shown, and holds the double tick"
     (owed && (b matches some (.passed _)) && bad.isEmpty) s!"{owed} {repr b} {bad.toList.take 2}"
+  let (tip, engine, after, bad) ← recheckWhyRun
+  let why := EngineBridge.rebuiltWhy "Dep"
+  check "verdict oracle: while the check that a rebuilt import started runs, the hover of the tab \
+      and of the engine item say why, also after a later message took the message line; once the \
+      engine states the check finished the reason is gone"
+    (tip == State.checkingAgainText why none &&
+      engine.any (·.startsWith (State.checkingAgainText why none)) &&
+      after == "Reloaded from disk: B.lean|" && bad.isEmpty)
+    s!"{tip} / {engine} / {after} {bad.toList.take 2}"
 
 /-! ## The loop's look at the disk -/
 

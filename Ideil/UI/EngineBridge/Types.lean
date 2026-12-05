@@ -112,6 +112,13 @@ structure Local where
   busySinceMs : Nat := 0
   /-- The engine label last sent (`supervised idle`, …). -/
   label : String := ""
+  /-- Why the engine checks the followed document again, when a change found outside the editor
+  started that check (`rebuiltWhy`: an import was rebuilt; the settings of its project changed);
+  `""` for every other check. It stays from that change until the engine states a finished check
+  again, stops or fails, whatever the message line shows meanwhile (`EngineUpdate.recheckWhy`). -/
+  recheckWhy : String := ""
+  /-- The `recheckWhy` last sent (`none`: not sent for this document yet). -/
+  recheckWhySent : Option String := none
   /-- The engine error last announced (an error is announced one time). -/
   shownError : Option String := none
   /-- True if the engine reported the document's worker stopped at the last poll

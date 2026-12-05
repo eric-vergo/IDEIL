@@ -489,6 +489,25 @@ def problemsEmptyText (s : State) : String :=
   else s!"No problems found in the open files or the last build; {n} open Lean \
     file{if n == 1 then " is" else "s are"} not checked"
 
+/-- What the hover of a tab in its check (`TabCheck.checking`, `line?`) says when the engine checks
+the file again because of a change found outside the editor (`why`). -/
+def checkingAgainText (why : String) (line? : Option Nat) : String :=
+  match line? with
+  | some l => s!"Checking again (line {l}): {why}"
+  | none => s!"Checking again: {why}"
+
+/-- What the hover of tab `i` says of its check state `c`: `TabCheck.describe`, except for the
+active tab in its check while the engine checks it again because of a change found outside the
+editor (`State.recheckWhy`): then the reason, for as long as that check runs, whatever the message
+line shows. -/
+def describeCheck (s : State) (i : Nat) (c : TabCheck) : String :=
+  match c with
+  | .checking line? =>
+    if i == s.active && !s.drawingOther && !s.recheckWhy.isEmpty then
+      checkingAgainText s.recheckWhy line?
+    else c.describe
+  | _ => c.describe
+
 /-- The check state that the tab of document `i` shows: `tabCheck?` when `tabChecksShown` is true.
 -/
 def tabCheckShown? (s : State) (i : Nat) : Option TabCheck :=

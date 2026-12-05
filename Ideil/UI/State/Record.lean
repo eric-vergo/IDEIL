@@ -289,6 +289,9 @@ structure State where
   /-- What the engine item says, as data (`EngineUpdate.engineRun`). Tabs and the colors of the
   status bar read it. -/
   engineRun : EngineRun := .none
+  /-- Why the engine checks the active document again (`EngineUpdate.recheckWhy`; `""`: no such
+  check runs). It is a reason, never a mark: no check state is derived from it. -/
+  recheckWhy : String := ""
   /-- A counter of the moments at which the build products of the followed tab's check are to be
   looked at again in full, at once (`State.wantInputs`): the window came back to the front, or a
   file was saved. The engine bridge compares it with the value it last saw, and asks the engine in
