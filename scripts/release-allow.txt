@@ -98,7 +98,6 @@ dangling manual/tests/RoleChecks.lean ^c/(a|ideil_no_such_file)\.c$
 dangling scripts/docs-ratchet.py ^c/a\.c$
 dangling scripts/docs-shots.sh ^manual/static/shots/x-dark\.png$
 dangling scripts/product-check.sh ^(Ideil/Planted\.lean|c/planted\.c)$
-dangling scripts/proofs-check.sh ^proofs/DIR$
 dangling scripts/style-check.py ^(Ideil/Core/A|Ideil/CoreX|Ideil/UI/VM/RunX|manual/Page)\.lean$
 dangling tests/build/verify-build.sh ^Ideil/A\.lean$
 dangling scripts/brand-check.sh ^mac/IDE[iI]L\.icns$

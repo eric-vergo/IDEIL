@@ -482,11 +482,11 @@ selftest() {
   cp -c -R "$S/src" "$P/src" && chmod -R u+w "$P/src" && cp -R "$S/plants/tests" "$P/src/" || return 1
   mkdir -p "$P/home" "$P/tmp" "$P/logs"
   sed "s|$S/src/|$P/src/|" "$S/scan/map.tsv" >"$P/map.tsv"
-  local S0="$S"; S="$P"; checker_sum="$(awk '$1 == "checker" { print $2 }' "$S0/SEAL")"
+  local S_sealed="$S"; S="$P"; checker_sum="$(awk '$1 == "checker" { print $2 }' "$S_sealed/SEAL")"
   lp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_PATH)" || return 1
   lsp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_SRC_PATH)" || return 1
   # the planted faults carry a `sorry` on purpose: built without --wfail
-  run planted proofs "$lake" build ProofsPlanted || { S="$S0"; return 1; }
+  run planted proofs "$lake" build ProofsPlanted || { S="$S_sealed"; return 1; }
   # the toolchain's compiler panics (and goes on: a panic does not stop `lean`) when it writes
   # ProofsPlanted.UnsafeRec and ProofsPlanted.UnsafeRecForms, whose metaprograms add a
   # `_unsafe_rec` past the elaborator, so the compiler's tables lack its entries (an assertion of
@@ -498,17 +498,17 @@ selftest() {
     echo "   the compiler's panics while the plants were written: $(echo $panics)"
     if echo "$panics" | grep -qvE ' ProofsPlanted\.UnsafeRec(Forms)?$'; then
       echo "sealed-build: a plant other than ProofsPlanted.UnsafeRec and UnsafeRecForms made the compiler panic"
-      S="$S0"; return 1
+      S="$S_sealed"; return 1
     fi
   fi
-  mkdir -p "$S/bin" "$S/scan" && cp "$S0/bin/ideil-proofs-check" "$S/bin/" && cp "$S0/scan/runtime-symbols.txt" "$S/scan/"
+  mkdir -p "$S/bin" "$S/scan" && cp "$S_sealed/bin/ideil-proofs-check" "$S/bin/" && cp "$S_sealed/scan/runtime-symbols.txt" "$S/scan/"
   echo "-- selftest"
   check --selftest --lake-files "$P/map.tsv" >"$S/logs/selftest.log" 2>&1; rc=$?
   if [ $rc = 0 ]; then tail -n 8 "$S/logs/selftest.log"; else grep -v '^ok  ' "$S/logs/selftest.log" | tail -n 40; fi
   # the second checker on the plants: Clean accepted, SkipKernel rejected (the copy's engine is
   # the sealed one: its digest checked)
   if [ $rc = 0 ]; then
-    [ "$(sha "$S/src/.lake/build/bin/ideil-engine")" = "$(awk '$1 == "file" && $3 == ".lake/build/bin/ideil-engine" { print $2 }' "$S0/SEAL")" ] \
+    [ "$(sha "$S/src/.lake/build/bin/ideil-engine")" = "$(awk '$1 == "file" && $3 == ".lake/build/bin/ideil-engine" { print $2 }' "$S_sealed/SEAL")" ] \
       || { echo "sealed-build: the copy's ideil-engine is not the sealed one"; rc=1; }
   fi
   if [ $rc = 0 ]; then
@@ -522,7 +522,7 @@ selftest() {
     case "$out" in *"con-leche: rejected: "*) [ $r = 1 ] || rc=1 ;; *) rc=1 ;; esac
     [ $rc = 0 ] || echo "sealed-build: ProofsPlanted.SkipKernel was not rejected (exit $r)"
   fi
-  S="$S0"
+  S="$S_sealed"
   [ $rc = 0 ] && chmod -R u+w "$P" && rm -rf "$P"
   return $rc
 }

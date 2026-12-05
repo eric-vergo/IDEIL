@@ -541,9 +541,9 @@ def resolutionFaults (mu : ResolveMutation) (roots : Array System.FilePath)
       for e in ← r.readDir do
         let key := if e.fileName.endsWith ".lean" then (e.fileName.dropEnd 5).toString
           else e.fileName
-        if let some (top, owner) := tops[key.toLower]? then
-          if (owner != r && key == top) || (owner == r && key != top) then
-            out := out.push s!"{e.path}: the walked name {top} (from {owner}) also under the \
+        if let some (top, home) := tops[key.toLower]? then
+          if (home != r && key == top) || (home == r && key != top) then
+            out := out.push s!"{e.path}: the walked name {top} (from {home}) also under the \
               source root {r}, where a search path can find it"
       for (m, f) in files do
         if rootOf roots f == some r then continue
@@ -557,8 +557,8 @@ def resolutionFaults (mu : ResolveMutation) (roots : Array System.FilePath)
       for (p, rel) in ← leanFilesUnder r (roots.filter (· != r)) do
         let top := (rel.headD "").toLower
         let top := if top.endsWith "/" then (top.dropEnd 1).toString else top
-        let some (_, owner) := tops[top]? | continue
-        unless owner == r do continue
+        let some (_, home) := tops[top]? | continue
+        unless home == r do continue
         let m : Name := rel.foldl (fun n c => Name.str n c) .anonymous
         unless lake[m]? == some p do
           out := out.push s!"{p}: a source file under a walked name that Lake does not build as \

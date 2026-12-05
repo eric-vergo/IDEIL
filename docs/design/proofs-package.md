@@ -467,7 +467,7 @@ same bytes.
   resolves to the Command Line Tools' clang, and the SDK is xcrun's), `LANG=C`, git without global or
   system configuration and with local transports only, `LAKE_NO_CACHE=true`, `LAKE_ARTIFACT_CACHE=false`
   and `LEAN_NUM_THREADS`; the toolchain is `$ELAN_HOME/toolchains/<lean-toolchain>` by absolute path
-  (`proofs/lean-toolchain` must name the same: an owner whose elan folder is elsewhere gets a refusal,
+  (`proofs/lean-toolchain` must name the same: an account whose elan folder is elsewhere gets a refusal,
   not another toolchain), and the checker gets `LEAN_SYSROOT`, `LEAN_PATH` and
   `LEAN_SRC_PATH` from that Lake. `LEAN_PATH`, `LEAN_SRC_PATH`, `LAKE_HOME`, `LEAN_SYSROOT`,
   `ELAN_TOOLCHAIN`, `LEAN_CC`, `LAKE_ARTIFACT_CACHE`, `LAKE_CONFIG`, `DYLD_*` and the caller's `PATH` do
@@ -882,7 +882,7 @@ root's toolchain and the git packages they share with the root's manifest to be 
   judged other copies than the app links, both editable. Rejected for `packagesDir := "../.lake/packages"`
   in `proofs/lakefile.lean`, which Lake 4.36 honours without moving any pin.
 - **The check in the developer's tree, its build folders trusted.** A test module's `#eval` (legal test
-  code, run when the gate built the tests) recompiled `IdeilGui/Caches.c` with a start-up function into
+  code, run when the gate built the tests) recompiled the C that Lake generated for `IdeilGui.Caches`, with a start-up function, into
   the object Lake links, leaving the `.olean`, `.trace` and `.hash` alone; the check read the honest
   `.olean` and passed, and the product then linked the forged object. A copy of `ProductMain.lean`
   under LeAnTeX's folder was what the scan read while Lake built the real one. Rejected for the sealed
