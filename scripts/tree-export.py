@@ -240,10 +240,10 @@ def selftest():
     bad = []
     with tempfile.TemporaryDirectory(prefix="tree-export-selftest.") as t:
         r = os.path.join(t, "repo")
-        os.makedirs(os.path.join(r, "Ideil"))
+        os.makedirs(os.path.join(r, "Lib"))
         git(t, "init", "-q", "--template=", r)
-        for p, d in {"Ideil/A.lean": b"def a := 1 -- $Format:%H$\n", "B.lean": b"def b := 2\n",
-                     "docs/x.md": b"x\n", ".gitattributes": b"docs/** linguist-vendored\n"}.items():
+        for p, d in {"Lib/A.lean": b"def a := 1 -- $Format:%H$\n", "B.lean": b"def b := 2\n",
+                     "notes/x.md": b"x\n", ".gitattributes": b"notes/** linguist-vendored\n"}.items():
             os.makedirs(os.path.dirname(os.path.join(r, p)) or r, exist_ok=True)
             with open(os.path.join(r, p), "wb") as f:
                 f.write(d)
@@ -277,37 +277,37 @@ def selftest():
                 os.remove(marker)
             with contextlib.redirect_stdout(buf):
                 rc = export({"repo": r, "dest": os.path.join(t, dest), "commit": a[0] if a else None,
-                             "attr_root": None, "paths": ["*.lean", "Ideil/"]})
+                             "attr_root": None, "paths": ["*.lean", "Lib/"]})
             if os.path.exists(marker):
                 bad.append(f"a filter of the repository's configuration ran during the export {dest}")
             return rc, buf.getvalue()
 
         rc, out = run("c1", "HEAD")
-        with open(os.path.join(t, "c1", "Ideil", "A.lean"), "rb") as f:
+        with open(os.path.join(t, "c1", "Lib", "A.lean"), "rb") as f:
             same = f.read() == b"def a := 1 -- $Format:%H$\n"
         if rc != 0 or not same or "2 files, committed" not in out:
             bad.append(f"commit export with planted filter and export-subst: rc {rc}, {out!r}, same {same}")
         rc, out = run("w1")
         if rc != 0 or "committed" not in out:
             bad.append(f"clean worktree export: {out!r}")
-        with open(os.path.join(r, "Ideil", "A.lean"), "ab") as f:
+        with open(os.path.join(r, "Lib", "A.lean"), "ab") as f:
             f.write(b"-- edit\n")
-        git(r, "update-index", "--assume-unchanged", "Ideil/A.lean")
+        git(r, "update-index", "--assume-unchanged", "Lib/A.lean")
         rc, out = run("w2")
         if "worktree-modified" not in out:
             bad.append(f"assume-unchanged hid an edit: {out!r}")
-        git(r, "update-index", "--no-assume-unchanged", "Ideil/A.lean")
-        git(r, "update-index", "--skip-worktree", "Ideil/A.lean")
+        git(r, "update-index", "--no-assume-unchanged", "Lib/A.lean")
+        git(r, "update-index", "--skip-worktree", "Lib/A.lean")
         rc, out = run("w3")
         if "worktree-modified" not in out:
             bad.append(f"skip-worktree hid an edit: {out!r}")
-        git(r, "update-index", "--no-skip-worktree", "Ideil/A.lean")
-        stage("Ideil/A.lean")
+        git(r, "update-index", "--no-skip-worktree", "Lib/A.lean")
+        stage("Lib/A.lean")
         rc, out = run("w4")
         if "staged-modified" not in out:
             bad.append(f"a staged edit: {out!r}")
         with open(os.path.join(r, ".gitattributes"), "a") as f:
-            f.write("Ideil/A.lean export-ignore\n")
+            f.write("Lib/A.lean export-ignore\n")
         stage(".gitattributes")
         commit("y")
         rc, out = run("c2", "HEAD")
@@ -318,9 +318,9 @@ def selftest():
             bad.append(f"export-ignore (worktree) was not refused: {out!r}")
         git(r, "rm", "-q", "--cached", ".gitattributes")
         os.remove(os.path.join(r, ".gitattributes"))
-        os.symlink("B.lean", os.path.join(r, "Ideil", "L.lean"))
+        os.symlink("B.lean", os.path.join(r, "Lib", "L.lean"))
         oid = git(r, "hash-object", "-w", "--stdin", data=b"B.lean").decode().strip()
-        git(r, "update-index", "--add", "--cacheinfo", f"120000,{oid},Ideil/L.lean")
+        git(r, "update-index", "--add", "--cacheinfo", f"120000,{oid},Lib/L.lean")
         commit("z")
         rc, out = run("c3", "HEAD")
         if rc != 1 or "symbolic link" not in out:
