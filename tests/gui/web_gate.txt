@@ -6,7 +6,8 @@
 # site as `open`, and IDEiL acts on neither (no press). `web 1 click` stands for the user's press: the jump lands,
 # and of five pressed links to another site at most three open the browser. Last, a real press: the runner taps
 # the page (an in-process mouse event, AppKit's own path: the page's view reports the press, one time; an old press
-# that AppKit calls hitTest: for outside a click reports nothing more, `web 1 hit`). Then a flood of
+# that AppKit calls hitTest: for outside a click reports nothing more, also after a hole over the page closed or
+# the page's host was placed under it, `web 1 hit`). Then a flood of
 # the web queue in one call, followed by a press and a jump: the jump still lands.
 resize 140 40
 wait 1500
@@ -53,6 +54,14 @@ expect 10000 log old press out = true
 expect logcount focus = 1
 web 1 hit in
 expect 10000 log old press in = true
+expect logcount focus = 2
+# an old press that the page's host was asked about in a hole of an overlay, then the hole gone, and an old
+# press outside the host, then the host placed under it: neither reports the press when AppKit asks again
+web 1 hit hole
+expect 10000 log old press hole = true
+expect logcount focus = 2
+web 1 hit under
+expect 10000 log old press under = true
 expect logcount focus = 2
 # a flood of the page's own navigations (about a hundred, one native call, no frame between them) cannot push
 # out the press and the jump queued after it: the queue keeps its last places for them (SECURITY S-6)

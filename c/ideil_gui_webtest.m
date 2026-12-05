@@ -12,6 +12,10 @@
  *   @hit:out|in     an old left press made AppKit's current event (posted and taken, not dispatched): outside
  *                   the page's host view (out) or at its middle (in); then hitTest: on the host at its middle,
  *                   two calls (out) or three (in), as AppKit calls it outside a click; "old press out|in"
+ *   @hit:hole       an old press at the host's middle, in a hole there (an overlay of IDEiL's): hitTest: there
+ *                   (nil), then the hole gone and hitTest: there again; "old press hole"
+ *   @hit:under      an old press outside the host, then the host moved under it (as IDEiL places it) and
+ *                   hitTest: at the press, then the host put back; "old press under"
  * Tabs and newlines in an answer become spaces; answers are cut at 2000 characters. No view: "(no view)".
  * Main thread. Objective-C (ARC): WKWebView and NSWindow are WebKit / AppKit API. */
 #ifdef __APPLE__
@@ -40,17 +44,23 @@ static NSString *winInfo(WKWebView *v) {
   return [NSString stringWithFormat:@"win=%@ visible=%d hidden=%d key=%d title=%@", kind, w.isVisible ? 1 : 0,
     hidden ? 1 : 0, w.isKeyWindow ? 1 : 0, w.title ?: @""];
 }
-/* @hit (above) on a tab's host view h: the press, then the calls; its answer. */
-static NSString *oldPress(NSView *h, BOOL in) {
+/* @hit (above) on a tab's host view h, with how = out, in, hole or under: the press, then the calls; its answer. */
+static NSString *oldPress(NSView *h, NSString *how) {
   if (!h.window) return @"(no host)";
+  BOOL in = [how isEqualToString:@"in"] || [how isEqualToString:@"hole"], under = [how isEqualToString:@"under"];
   NSRect f = h.frame; NSPoint m = NSMakePoint(NSMidX(f), NSMidY(f));
   NSPoint p = in ? m : NSMakePoint(NSMinX(f) > 2 ? NSMinX(f) - 2 : NSMaxX(f) + 2, NSMidY(f));
   [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:[h.superview convertPoint:p
     toView:nil] modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:h.window.windowNumber
     context:nil eventNumber:0 clickCount:1 pressure:1] atStart:YES];
   [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDown untilDate:NSDate.distantPast inMode:NSDefaultRunLoopMode dequeue:YES];
-  for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:m];
-  return in ? @"old press in" : @"old press out";
+  if ([how isEqualToString:@"hole"]) {  /* a hole of 8 points around the middle, in the host's coordinates */
+    id holes = [h valueForKey:@"holes"]; NSPoint c = [h convertPoint:m fromView:h.superview];
+    [h setValue:@[[NSValue valueWithRect:NSMakeRect(c.x - 4, c.y - 4, 8, 8)]] forKey:@"holes"];
+    [h hitTest:m]; [h setValue:holes forKey:@"holes"]; [h hitTest:m];
+  } else if (under) { h.frame = NSOffsetRect(f, p.x - m.x, 0); [h hitTest:p]; h.frame = f; }
+  else for (int k = 0; k < (in ? 3 : 2); k++) [h hitTest:m];
+  return [@"old press " stringByAppendingString:how];
 }
 /* Run query `js` (an expression or a native verb, above) in tab i on the main thread; answered later. */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js, lean_obj_arg wo) {
@@ -65,7 +75,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag,
       else answer(i, t, @"(not detached)");
       return;
     }
-    if ([q hasPrefix:@"@hit:"]) { answer(i, t, oldPress(ideil_webview_host(i), [q hasSuffix:@"in"])); return; }
+    if ([q hasPrefix:@"@hit:"]) { answer(i, t, oldPress(ideil_webview_host(i), [q substringFromIndex:5])); return; }
     if ([q hasPrefix:@"@button:"]) {
       NSButton *b = v.window ? buttonIn(v.window.contentView, [q substringFromIndex:8]) : nil;
       if (b) { [b performClick:nil]; answer(i, t, @"pressed"); } else answer(i, t, @"(no button)");
