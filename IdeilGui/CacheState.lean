@@ -184,7 +184,7 @@ def State.maskPut (s : State) (key : String) (px : ByteArray) (w h : Nat) : Stat
   ({ s with view := s.view.bump fun v => { v with masks := v.masks.insert key (id, w, h) } },
     cmds, id)
 
-/-- The words of the requests `rs` for the native rasterizer (`IdeilGui.Caches.rlGlyphRaster`):
+/-- The words of the requests `rs` for the native rasterizer (`IdeilGui.CacheNative.rlGlyphRaster`):
 for each, the code point, its em in points and `k` (the bits of 32-bit floats), the weight and
 the font. -/
 def rasterReq (rs : Array Req) : ByteArray :=

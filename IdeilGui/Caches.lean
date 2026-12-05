@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import IdeilGui.CacheNative
 import IdeilGui.Lower
 import Std.Data.HashSet
 
@@ -12,8 +13,7 @@ The caches of the native backend (`IdeilGui.Native`): the glyph atlas (`IdeilGui
 of the formulas' masks and the store of the pictures (`IdeilGui.MaskStore`), with the texture ids
 (`IdeilGui.TexCmd.Ids`) that they share. Lean decides what each cache keeps and where, and the
 lowering of a frame draws from the caches' view (`IdeilGui.CacheState.View`). The native side
-rasterizes, decodes and carries out the texture commands (`c/ideil_gui_raster.c`,
-`c/ideil_gui_image.c`, `c/ideil_gui_imgmem.c`).
+rasterizes, decodes and carries out the texture commands (`IdeilGui.CacheNative`).
 
 Before a frame's chrome or a run of cells is lowered, the Lean thread gives the caches the glyphs,
 text metrics and picture files that the view does not hold (`ensure`, `runBytes`): it rasterizes
@@ -48,36 +48,7 @@ each read is `state.get` bound to a name that only the projections `State.view`,
 
 namespace IdeilGui.Caches
 
-open IdeilGui.TexCmd IdeilGui.CacheState
-
-/-- Carries out the texture commands `cmds` (`IdeilGui.TexCmd.Cmds`) on the main thread. The
-result is the ids of the textures that `new` could not make. -/
-@[extern "ideil_gui_tex_run"] opaque rlTexRun (cmds : @& ByteArray) : IO (Array UInt32)
-
-/-- The glyphs of the requests `req` (`CacheState.rasterReq`) rasterized by CoreText on the main
-thread, in the form that `CacheState.State.glyphs` reads (`c/ideil_gui_raster.c`). -/
-@[extern "ideil_gui_glyph_raster"] opaque rlGlyphRaster (req : @& ByteArray) : IO ByteArray
-
-/-- For each (em in points, weight) of `req` (two 32-bit words), the line box and the ascent of the
-UI text in points, as the bits of two 32-bit floats. Main thread. -/
-@[extern "ideil_gui_text_metrics"] opaque rlTextMetrics (req : @& ByteArray) : IO ByteArray
-
-/-- The editor font's em in canvas pixels, then its line box and ascent there (the bits of 32-bit
-floats). Main thread. -/
-@[extern "ideil_gui_mono_metrics"] opaque rlMonoMetrics : IO (Array UInt32)
-
-/-- The window's device pixels per point (`ideil_gui_dpi`), as the bits of a 32-bit float. Main
-thread. -/
-@[extern "ideil_gui_dpi_bits"] opaque rlDpi : IO UInt32
-
-/-- `bytes` decoded as the format of extension `ext`: the width and height (32-bit words), then the
-RGBA pixels, rows from the top. The result is empty when they do not decode. Any thread. -/
-@[extern "ideil_gui_image_decode"]
-opaque rlImageDecode (ext : @& String) (bytes : @& ByteArray) : IO ByteArray
-
-/-- The picture at `path` decoded, as `rlImageDecode` gives it. The file is read only when it is a
-regular file of at most 64 MiB, opened without a wait (`c/ideil_gui_image.c`). Any thread. -/
-@[extern "ideil_gui_image_load"] opaque rlImageLoad (path : @& String) : IO ByteArray
+open IdeilGui.TexCmd IdeilGui.CacheState IdeilGui.CacheNative
 
 /-- The caches of the window, from the empty state. It is private, and every use of it is
 `state.get` (bound to a name that only the projections `State.view`, `State.atlas` and
