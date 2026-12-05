@@ -2578,7 +2578,7 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it starts the built app and reads its log, as
   `live_resize_check.sh` does.
 
-  License: Apache-2.0. The file defines `stop`, `run`.
+  License: Apache-2.0. The file defines `stop`, `run`, `judge`.
 
 : `tests/gui/inline_ime_check.sh` (code)
 
