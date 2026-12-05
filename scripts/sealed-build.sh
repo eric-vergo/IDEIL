@@ -176,12 +176,9 @@ export_tree() {
     cleangit -C "$checkout" archive --format=tar "$commit" -- tests/fixtures/proofs | tar -x -C "$S/plants" \
       || return 1
   else
-    untracked="$(cleangit -C "$checkout" ls-files -o -- '*.lean' | grep -v -e '^\.lake/' -e '/\.lake/' || true)"
-    if [ -n "$untracked" ]; then
-      echo "sealed-build: untracked .lean files in this checkout (the sealed build reads tracked files only):"
-      printf '  %s\n' $untracked | head -20
-      return 1
-    fi
+    # untracked .lean files (ignored ones too), judged once Lake has named the walked names
+    cleangit -C "$checkout" ls-files -o -- '*.lean' | grep -v -e '^\.lake/' -e '/\.lake/' \
+      >"$S/scan/untracked-lean.txt" || true
     cleangit -C "$checkout" ls-files -- '*.lean' >"$S/scan/tracked-lean.txt"
     (cd "$checkout" && cleangit ls-files -z -- "${export_paths[@]}" | cpio -0pdm "$S/src" 2>"$S/logs/export.err") \
       || { cat "$S/logs/export.err"; return 1; }
@@ -278,14 +275,24 @@ PY
   # a tracked .lean file of the checkout under a walked top-level name (in any letter case) that the
   # sealed build does not copy (a root-level IdeilProofs/ beside proofs/IdeilProofs/): another
   # search path over the checkout would find it
-  /usr/bin/python3 -I - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" <<'PY' || return 1
+  # and an untracked .lean file of the checkout at its top level, or under a walked top-level name
+  # at its top level or in proofs/ (the source roots a search path over the checkout would take)
+  touch "$S/scan/untracked-lean.txt"
+  /usr/bin/python3 -I - "$S/scan/modules.txt" "$S/scan/tracked-lean.txt" "$S/src" \
+      "$S/scan/untracked-lean.txt" <<'PY' || return 1
 import os, sys
 tops = {m.split(".")[0].lower() for m in open(sys.argv[1]).read().split()}
-bad = [p for p in open(sys.argv[2]).read().splitlines()
-       if p.split("/")[0].removesuffix(".lean").lower() in tops
-       and not os.path.isfile(os.path.join(sys.argv[3], p))]
-for p in bad:
-    print(f"sealed-build: {p}: a tracked file under a walked name, outside the files the sealed build copies")
+top = lambda p: p.split("/")[0].removesuffix(".lean").lower()
+bad = [f"{p}: a tracked file under a walked name, outside the files the sealed build copies"
+       for p in open(sys.argv[2]).read().splitlines()
+       if top(p) in tops and not os.path.isfile(os.path.join(sys.argv[3], p))]
+for p in open(sys.argv[4]).read().splitlines():
+    rel = p.removeprefix("proofs/")
+    if "/" not in p or top(p) in tops or top(rel) in tops:
+        bad.append(f"{p}: an untracked file where a search path over the checkout finds it "
+                   "(the sealed build reads tracked files only)")
+for b in bad:
+    print("sealed-build: " + b)
 sys.exit(1 if bad else 0)
 PY
   [ "$(grep -c . "$S/scan/map.tsv")" = "$(grep -c . "$S/scan/all.txt")" ] || return 1

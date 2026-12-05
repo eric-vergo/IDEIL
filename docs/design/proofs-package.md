@@ -446,8 +446,10 @@ same bytes.
   `Ideil/Project/Scaffold.lean` embeds), `proofs/`, `scripts/c-symbols.txt` and
   `scripts/dependency-pins.txt`: with `--commit`, `git archive` of that commit; without it, the files
   `git ls-files` lists, as they are on disk, so a gate before a commit checks the edits it will commit.
-  An untracked `.lean` file anywhere in the checkout outside a `.lake` folder is then a fault: it is
-  not copied, and it would be a file another search path could read. So is a tracked `.lean` file under
+  An untracked `.lean` file (ignored ones included) at the checkout's top level, or under a walked
+  top-level name at the top level or in `proofs/`, is then a fault: it is not copied, and it is a file
+  a search path over the checkout could read (the bundle's own copy of the sources under `dist/` is no
+  such place). So is a tracked `.lean` file under
   a walked top-level name (in any letter case) that the sealed build does not copy, such as a
   root-level `IdeilProofs/` beside `proofs/IdeilProofs/`. The seal records which (`exported
   commit`, `exported worktree`, or `exported worktree-modified` when tracked files differ from HEAD).
