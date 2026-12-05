@@ -47,6 +47,8 @@ tag := "api-Ideil.Engine.Worker-defs"
 
 {apiDecl Ideil.Engine.Worker.readImportArts}
 
+{apiDecl Ideil.Engine.Worker.readPreamble}
+
 {apiDecl Ideil.Engine.Worker.msgMaxBytes}
 
 {apiDecl Ideil.Engine.Worker.pushMaxBytes}

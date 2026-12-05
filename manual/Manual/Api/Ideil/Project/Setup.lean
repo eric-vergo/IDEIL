@@ -123,6 +123,10 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.workspacePrecompiles}
 
+{apiDecl Ideil.Project.lakefileCaches}
+
+{apiDecl Ideil.Project.workspaceCaches}
+
 {apiDecl Ideil.Project.FileStamp}
 
 {apiDecl Ideil.Project.watchedFiles}

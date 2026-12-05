@@ -863,18 +863,20 @@ project (`Ideil.Project.Scaffold.create`). See the module docstring for the outp
 Workspace trust is checked first, as for the command.
 ```
 
-{apiSource "EngineMain.lean" 997}
+{apiSource "EngineMain.lean" 999}
 
 ```apiMarkdown
 **`serve`** (def)
 
 `ideil-engine --serve …`, the worker of the supervised engine. It never returns, but ends the
-process: exit 0 on `shutdown` or EOF, 3 for the fault `worker-exit-on-goals` of the test build. Its
+process: exit 0 on `shutdown` or EOF, 1 with the reason on stderr when its start fails (lines of
+`--import-arts` that are missing or do not read, an engine that cannot be created), 3 for the
+fault `worker-exit-on-goals` of the test build. Its
 threads run at the user-initiated priority, or at utility after the parent parks it
 (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 1014}
+{apiSource "EngineMain.lean" 1022}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -883,7 +885,7 @@ threads run at the user-initiated priority, or at utility after the parent parks
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 1023}
+{apiSource "EngineMain.lean" 1031}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -895,7 +897,7 @@ as a supervisor does it (the second answered from the kept verdict). It prints
 when the libraries match, else 1.
 ```
 
-{apiSource "EngineMain.lean" 1042}
+{apiSource "EngineMain.lean" 1050}
 
 ```apiMarkdown
 **`checkExport`** (def)
@@ -906,7 +908,7 @@ by the rule of the re-check for the constants that `NAMES` lists (one printed na
 `--check`.
 ```
 
-{apiSource "EngineMain.lean" 1051}
+{apiSource "EngineMain.lean" 1059}
 
 ```apiMarkdown
 **`engineMain`** (def)

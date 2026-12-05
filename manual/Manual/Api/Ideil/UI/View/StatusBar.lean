@@ -47,6 +47,8 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.compactCheck}
 
+{apiDecl Ideil.UI.tickGlyphs}
+
 {apiDecl Ideil.UI.hasTick}
 
 {apiDecl Ideil.UI.checkTextChanged}

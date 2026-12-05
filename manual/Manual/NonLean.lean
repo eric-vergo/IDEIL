@@ -3113,6 +3113,21 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `make_project`, `TrustAtRestartTest`.
 
+: `tests/pty/test_import_watch.py` (code)
+
+  Terminal tests of how soon a build outside IDEiL takes the double tick away, by where the rebuilt
+  import lives. A small workspace has a package under `.lake/packages`, and the test build holds
+  the interval of the packages long. A rebuilt module of the workspace takes the tick away within 2
+  s and one round. A rebuilt package is not seen on that interval. The focus report of the terminal
+  and a save look at every input at once. The interval of the packages bounds a change with no
+  event. A changed manifest takes the tick away within the 2 s comparison of the settings.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. They also run the `lake` of the toolchain beside it. In this
+  repository, Lean has no replacement for the `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `mark`, `until_mark_leaves`, `ImportWatchTest`.
+
 : `tests/pty/test_project_settings.py` (code)
 
   Terminal tests that a file shows as checked only if it was checked with the options that its

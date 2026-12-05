@@ -28,6 +28,10 @@ shortTitle := "UI.State.Engine"
 tag := "api-Ideil.UI.State.Engine-defs"
 %%%
 
+{apiDecl Ideil.UI.State.wantInputs}
+
+{apiDecl Ideil.UI.State.noteWindowFocus}
+
 {apiDecl Ideil.UI.State.infoWidth}
 
 {apiDecl Ideil.UI.State.infoBodyRows}
