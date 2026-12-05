@@ -1,8 +1,9 @@
 name = "lakeproj"
 defaultTargets = ["Lakeproj"]
 
-# Fixture: `B` imports `A`; `Bad` has a deliberate error for the
+# Fixture: `B` imports `A`; `ModForms` imports `ModTarget` in each import form of the module
+# system (go to definition on an import line); `Bad` has a deliberate error for the
 # build-error navigation test.
 [[lean_lib]]
 name = "Lakeproj"
-roots = ["Lakeproj.A", "Lakeproj.B", "Lakeproj.Bad"]
+roots = ["Lakeproj.A", "Lakeproj.B", "Lakeproj.Bad", "Lakeproj.ModTarget", "Lakeproj.ModForms"]
