@@ -21,8 +21,10 @@ The parts:
   the source files pinned whole) and `proofs/ProofsCheck/Parse.lean` (the scan's reading of a source with the
   toolchain's parser, and its closed lists of node kinds, attributes and names), the library
   `ProofsCheckParts`. The checker imports only Lean's own modules.
-- `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`; `scripts/dependency-pins.txt`: the
-  digests of the dependencies' lakefiles and manifests, which the gate checks before Lake runs.
+- `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`; `scripts/sealed-build.sh`: the
+  sealed build it runs in, which also makes the binaries the release bundles ("The sealed build");
+  `scripts/dependency-pins.txt`: the digests of the dependencies' lakefiles and manifests, which the sealed
+  build checks before Lake runs.
 - `manual/Manual/ProvedProperties.lean` (generated): the chapter; `manual/proved.tsv` (generated): the index
   from which `scripts/api-coverage.sh` adds a line to each API page naming the theorems about its module.
 - `docs/STYLE.md`, "Pure code" and "Proofs (`proofs/`)": the rules for writing code that can be proved about and
@@ -177,35 +179,55 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 
 ### The gate
 
-`bash scripts/proofs-check.sh` runs, with the pinned toolchain's `lake` and `leanexport` by full path (from
-`scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
-downloaded):
+`bash scripts/proofs-check.sh` runs the check in a sealed build (`scripts/sealed-build.sh build`, next
+section): a new private directory per run, holding the tracked sources of the walked libraries as
+they are on disk, the dependencies at their pinned revisions from their git objects, and nothing
+built; every program in it runs with a clean environment and the toolchain that `lean-toolchain`
+pins, named by absolute path (nothing is downloaded; elan's proxies are never called). The
+checkout's own `.lake`, where the tests, the drawing code, the manual and the generator build, is
+never what the check reads.
 
-The steps run in this order (the process layout): the checker is built and copied out of the tree; the
-source scan; the build of the theorems, the program roots and the plants; the self-test; the verdict and the
-comparison of the generated files; the second check. Each step that runs the checker first compares the
-copy's SHA-256 with the one recorded when it was built. The script is one function called at its end, so
-bash has read all of it before any step runs.
+The steps run in this order (the process layout): inside the sealed directory, the dependencies'
+configuration checked, the checker built and copied out of the build folders, the source files Lake
+builds each walked module from, the source scan, the build of the theorems, the program roots and
+the product's executables, the check of their link inputs, the verdict, the seal manifest, the
+directory made read-only; then, outside it, the comparison of the generated files, the self-test in
+a copy of the sealed directory, and the second check. Each step that runs the checker first compares
+the copy's SHA-256 with the one recorded when it was built. Both scripts are one function called at
+their end, so bash has read all of each before any step runs.
 
-1. **Dependencies, checker, scan, build.** Before any `lake` run, the lakefile and manifest of every package
-   under the root's `.lake/packages` are compared with `scripts/dependency-pins.txt`. The checker (`lake -R
-   build --wfail ideil-proofs-check`, the lakefiles elaborated again) imports only Lean's own modules, so its
-   build compiles and runs nothing of IDEiL's; it is built before anything of IDEiL is, copied
-   into the scratch directory (outside the repository, mode `500`) and its SHA-256 recorded. The
-   toolchain runtime's symbols are listed (`nm -gjU` of `libleanshared.dylib`). Then the **source scan before
-   the build** (`--scan`, below) reads the sources of every module the program roots and the theorems import.
-   Only then are the library (warnings as errors), the roots of every program (`+IdeilGui.ProductMain
-   +IdeilGui.Main +ProductMain +Main +EngineProductMain +EngineTestMain`) and the plants built: the build is
-   where code of the walked modules first runs.
+1. **Dependencies, checker, scan, build.** Before any `lake` run, the lakefile and manifest of every
+   package in the sealed directory's `.lake/packages` are compared with `scripts/dependency-pins.txt`
+   (the exported copy). The checker (`lake -R build --wfail ideil-proofs-check`, the lakefiles
+   elaborated) imports only Lean's own modules, so its build compiles and runs nothing of IDEiL's; it
+   is built before anything of IDEiL is, copied to the sealed directory's `bin/` (mode `500`) and its
+   SHA-256 recorded. The toolchain runtime's symbols are listed (`nm -gjU` of `libleanshared.dylib`).
+   Lake then names the walked modules (`lake query +R:transImports` of every program root and every
+   theorem module) and each one's source file (`lake query +M:lean`, the file the owning library's
+   source directory gives), and every other `.lean` file under a walked top-level name in the source
+   root Lake builds that name from. Then the **source scan before the build** (`--scan --lake-files
+   --source-roots`, below) reads exactly those files. Only then are the library (warnings as errors),
+   the roots of every program (`+IdeilGui.ProductMain +IdeilGui.Main +ProductMain +Main
+   +EngineProductMain +EngineTestMain`) and the product's executables (`ideil-gui-product`,
+   `ideil-product`, `ideil-engine`, `ideil-engine-lib`, `ideil-engine-rt`) built there, LeAnTeX, PILean
+   and the C objects of `c/` compiled from source: the build is where code of the walked modules first
+   runs. The plants are not built there.
 2. **Second check** (run last, after step 5: the engine is IDEiL's own program, so it runs only after the
-   verdict and the comparison are done): every constant the package declares (the names come from `ideil-proofs-check
-   --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
-   `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
-   must accept every named constant. The IDEiL modules the package imports are taken as checked (they were
-   compiled by the same toolchain).
-3. **Self-test** (not with `--update`): build `ProofsPlanted`, require the second check to accept
-   `ProofsPlanted.Clean` and to reject `ProofsPlanted.SkipKernel` (a declaration Lean's kernel never checked),
-   and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
+   verdict and the comparison are done; it is the sealed build's `ideil-engine`, run with a scratch HOME):
+   every constant the package declares (the names come from `ideil-proofs-check --names`) is exported
+   from the sealed `.olean` files with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is
+   judged by `ideil-engine --check-export EXPORT NAMES`, which applies the rule of
+   `Ideil.Kernel.Verify.judge`: con-leche must accept every named constant. The IDEiL modules the package
+   imports are taken as checked (they were compiled by the same toolchain).
+3. **Self-test** (not with `--update`; `scripts/sealed-build.sh selftest`): in a copy of the sealed
+   directory (`plants.XXXXXX` beside it, an APFS clone made after the sealed one is read-only, so the
+   plants' metaprograms never run in or write the sealed build) the tracked `tests/fixtures/proofs` is
+   added and `ProofsPlanted` built; the toolchain's compiler panics (and goes on, as a panic does not stop
+   `lean`) when it writes `ProofsPlanted.UnsafeRec` and `ProofsPlanted.UnsafeRecForms`, whose metaprograms
+   add a `_unsafe_rec` past the elaborator so the compiler's tables lack its entries (`getImpureDeclIndices`);
+   a panic while any other plant is written fails the step. The second check must accept
+   `ProofsPlanted.Clean` and reject `ProofsPlanted.SkipKernel` (a declaration Lean's kernel never checked),
+   and `ideil-proofs-check --selftest` must refuse each planted fault of
    `tests/fixtures/proofs/ProofsPlanted/` with the expected reason (a `sorry`, a `sorry` hidden by
    `warn.sorry`, an axiom, `native_decide` in a theorem and in an `example`, `bv_decide`, a missing docstring,
    a missing module title, a theorem reaching a definition with a compiled replacement (`Replaced`) and one
@@ -251,7 +273,8 @@ bash has read all of it before any step runs.
    `unsafe` declarations in the reference's module (`TaggedHolder`); a generic cast used at the state and an
    `unsafe` instance used implicitly (`GenericCast`); writes in the allowed forms through a lift of the
    module's own (`WriteLift`); an `extern` whose type names the state (`ExternForms`). It also checks the C
-   scan on two inline sources and the test-module rule on a planted import.
+   scan on two inline sources, the test-module rule on a planted import, and the rules of where a walked
+   source comes from on planted layouts of source roots (`resolveSelftest`, below).
 4. **Check** (`ideil-proofs-check --out DIR`, the verdict; the script takes the stage's exit status and the
    fault count from this process alone). The process imports the modules' `.olean` data only:
    `importModules` without `loadExts`, initializers never enabled (`main` refuses to start if they are), no
@@ -403,9 +426,87 @@ bash has read all of it before any step runs.
      source; not private, not an instance, not a projection of a `Prop` field), with Lean's exact internal forms
      (`eq_1`, `proof_2`) and reserved names (`f.induct`, `g.congr_simp`) as a second filter; their axioms are
      still checked.
-5. **Compare** the generated `ProvedProperties.lean`, `proved.tsv` and `proved-subjects.tsv` with the committed
-   ones, right after the verdict; a difference fails the gate. `--update` writes them instead (and skips the
-   second check).
+5. **Compare** the generated `ProvedProperties.lean`, `proved.tsv` and `proved-subjects.tsv` (written by the
+   verdict into the sealed directory) with the committed ones, right after the sealed build; a difference
+   fails the gate. `--update` writes them instead (and skips the self-test and the second check).
+
+### The sealed build
+
+`scripts/sealed-build.sh build [--root DIR] [--commit REV] [--packages-from DIR]` is the one step whose
+output both the check and the release read, so that the verified build and the shipped build are the
+same bytes.
+
+- **The directory.** `mktemp -d <root>/seal.XXXXXX` (default root `/tmp/ideil-sealed`; a root inside the
+  checkout is refused): a new directory each run, never one that exists already, outside every tree
+  that other code builds in. It holds `src/` (the workspace), `plants/` (the tracked plants, built only
+  in a copy), `home/` and `tmp/` (the HOME and TMPDIR of every program run there), `bin/` (the checker's
+  copy), `scan/`, `out/`, `logs/` and `SEAL`.
+- **What goes in.** `src/` gets the tracked files of the root's lakefile, manifest, toolchain and
+  licence, the root modules, `Ideil/`, `IdeilGui/`, `c/`, `generator/lake-manifest.json` (which
+  `Ideil/Project/Scaffold.lean` embeds), `proofs/`, `scripts/c-symbols.txt` and
+  `scripts/dependency-pins.txt`: with `--commit`, `git archive` of that commit; without it, the files
+  `git ls-files` lists, as they are on disk, so a gate before a commit checks the edits it will commit.
+  An untracked `.lean` file anywhere in the checkout outside a `.lake` folder is then a fault: it is
+  not copied, and it would be a file another search path could read. The seal records which (`exported
+  commit`, `exported worktree`, or `exported worktree-modified` when tracked files differ from HEAD).
+  Each git package of the root's manifest goes to `src/.lake/packages/<p>` at its manifest revision from
+  the git objects of the package folder in `--packages-from` (default the checkout): only the object
+  files (packs and loose objects; never `objects/info`, so no alternates; a `.git` file or an alternates
+  file refuses the package), checked by `git fsck --strict` (every object's hash) and the revision
+  checked out, with `origin` set to the manifest's URL; nothing else of that folder is read, and no git
+  command runs in it. So a working-copy edit, an untracked file and a build product of a package folder
+  cannot enter, and Lake finds each package at its revision without fetching (it needs a git repository
+  at the revision). Every package checkout here held its pinned revision's objects locally.
+- **The clean environment.** Every program runs under `env -i` with `HOME` and `TMPDIR` inside the
+  directory, `PATH=/usr/bin:/bin:/usr/sbin:/sbin` (so the C compiler is `/usr/bin/cc`, which xcrun
+  resolves to the Command Line Tools' clang, and the SDK is xcrun's), `LANG=C`, git without global or
+  system configuration and with local transports only, `LAKE_NO_CACHE=true`, `LAKE_ARTIFACT_CACHE=false`
+  and `LEAN_NUM_THREADS`; the toolchain is `$ELAN_HOME/toolchains/<lean-toolchain>` by absolute path
+  (`proofs/lean-toolchain` must name the same), and the checker gets `LEAN_SYSROOT`, `LEAN_PATH` and
+  `LEAN_SRC_PATH` from that Lake. `LEAN_PATH`, `LEAN_SRC_PATH`, `LAKE_HOME`, `LEAN_SYSROOT`,
+  `ELAN_TOOLCHAIN`, `LEAN_CC`, `LAKE_ARTIFACT_CACHE`, `LAKE_CONFIG`, `DYLD_*` and the caller's `PATH` do
+  not reach it. Nothing else runs there: no test library, no `IdeilArt`, no manual or generator build,
+  no default target (only named targets are built; the root lakefile and the packages have no
+  `extraDepTargets`), no suite.
+- **The order** is the gate's step 1 above, then: the link inputs of each product executable (every
+  path its `.rsp` names: the objects, archives, `-L` and `-F` folders) must be under `src/`, the
+  toolchain or the SDK's folder; the verdict (`--out out/`) on the sealed `.olean` files; the **seal
+  manifest** `SEAL`: the commit, the export's kind and the digest of the exported files, the toolchain
+  and the SHA-256 of its `lean`, the C compiler's path and version, the SDK, the checker's SHA-256, the
+  scan's and the verdict's lines, `result PASS` or `result FAIL`, and the SHA-256 of every `.olean`,
+  `.ilean`, `.ir`, `.c`, `.o`, archive and library under the three build folders and of each product
+  executable and library; then `chmod -R a-w`. The last line names the directory and the seal's
+  SHA-256.
+- **Time.** The whole sealed build takes 227 s on this machine (M2 Ultra, `LEAN_NUM_THREADS=8`): the
+  checker, Lake's answers and the scan about 25 s, the build of the theorems, the roots and the product
+  from nothing 169 s, the verdict 17 s; the self-test in its copy 54 s and the second check 25 s more.
+  No dependency of the product is large (LeAnTeX's 306 and PILean's 12 compiled modules are in the
+  169 s). A cache of sealed builds was not made: it would add the file system it lives in to the trust,
+  and the time does not need it.
+- **What the release takes from it.** `scripts/sealed-build.sh verify SEALED --commit SHA --digest D
+  FILE…` passes only when `SEAL` has the digest `D` (given by the caller that ran the sealed build),
+  says PASS for that commit (and was exported from the commit's files, unless `--allow-modified`), and
+  each `FILE` and every file its link response file names under `src/` has its sealed digest.
+  `scripts/release-build.sh` runs a sealed build of the release commit (`--commit`), and
+  `scripts/bundle-app.sh --sealed DIR --seal-digest D` copies the product's five programs and libraries
+  from it only after `verify`, and checks each copy's digest again before it stamps it;
+  `bundle-app.sh` without `--sealed` runs a sealed build of the checkout's tracked files first. The
+  test flavour still builds from the checkout's `.lake`; it is never bundled into an image or
+  installed.
+
+### What the release bundles
+
+The bundle's programs and libraries (`Contents/MacOS/IDEiL`, `ideil-engine`, `ideil-engine-rt`,
+`Contents/Frameworks/libideil_engine.dylib`, and `ideil` beside it) are the sealed build's, then stamped
+with the build identity (a fixed slot, `scripts/identity.sh stamp`) and signed; the provenance check
+compares them, with the slot reset and the signature cut off, with the sealed files. Everything else is
+built in the release checkout and added as files: data (the icon set, `logo.png` and `file-icons.bin`
+drawn by `ideil-art`, the manual's site, the Language Reference, the catalogue, the fonts, the
+licences, `Credits.html`, `src/` and the two build manifests) and one library of code,
+`Contents/Frameworks/libideil_vbp.dylib`, the blueprint site generator, built by
+`scripts/generator-build.sh` from its own pinned packages and run by `ideil-engine-rt` in a process of
+its own. None of these is covered by what the check establishes about the GUI's caches: the GUI reads
+`file-icons.bin` and the fonts as data, and the generator never shares the GUI's process.
 
 ### The source scan before the build
 
@@ -420,12 +521,29 @@ while the modules are built**.
 
 **What is walked.** The modules the program roots and the theorems import, found from the
 sources' headers by Lake's own header reader (`Lean.parseImports'`, whose imports Lake hands to
-`lean`), on the package's source path without the toolchain's: IDEiL's own modules and the
-modules of the packages it requires (LeAnTeX and PILean), read from the root's
-`.lake/packages`, the folders the app is built from (583 files today, 114 of them the
-dependencies': 102 of LeAnTeX, 12 of PILean). The proofs package shares those folders
-(`packagesDir := "../.lake/packages"` in `proofs/lakefile.lean`), so the scan, the build and the
-verdict read one tree of dependency sources and build outputs, the one the app links.
+`lean`), without the toolchain's: IDEiL's own modules and the modules of the packages it requires
+(LeAnTeX and PILean), in the sealed directory (583 files today, 114 of them the dependencies': 102
+of LeAnTeX, 12 of PILean). The proofs package shares the root's package folders (`packagesDir :=
+"../.lake/packages"` in `proofs/lakefile.lean`), so the scan, the build, the verdict and the
+product's link read one tree of sources and build outputs.
+
+**The scan reads the file Lake builds.** Each module's source is the file Lake names for it (`lake
+query +M:lean`: the source directory of the library or executable that owns the module, as Lake
+resolves it to build it), handed to the checker as `module<TAB>path` lines; the checker walks no
+search path (an earlier scan took the first folder of the source search path that held the
+module's top-level name, and a copy of an unchanged `ProductMain.lean` under LeAnTeX's folder was
+read while Lake built the real one). On top (`resolutionFaults`, with the source roots of `lake env
+printenv LEAN_SRC_PATH`): a walked file outside every source root or not at `<root>/A/B.lean` for
+`A.B`; a symbolic link or a letter case other than the module name's on the way to it (its real
+path differs); a walked top-level name, spelled as the module, under another source root, or spelled
+otherwise in its own; a walked module's file under another source root in any letter case; and a
+`.lean` file under a walked top-level name in its source root that Lake builds for no module or
+from another file, are faults. A folder of a walked name in another letter case that holds no
+walked module's file is allowed: PILean's `leantex/` is one. In the sealed build only tracked files
+and pinned package revisions exist, so these rules hold for what is committed; the planted layouts
+of `resolveSelftest` (the two shadows the reviews made, a copy of `IdeilGui/Caches.lean` in a
+dependency, a folder in another letter case, a symbolic link to a file and to a folder, a stray
+file, a file at another place, a file outside every root) and its four mutations test them.
 
 **How a source is read** (`ideil-proofs-check --scan`, `proofs/ProofsCheck/Parse.lean`). Each
 source is parsed with the toolchain's own parser, header and commands, as `lean` parses it when
@@ -444,7 +562,10 @@ Lake builds the module, and the syntax trees are judged, not the text:
     namespace an `open` reaches depends on the walked namespaces, which the scan does not know):
     the entries of every toolchain namespace the file may make active (`mayActivate`: one of its
     opened names is a suffix of the namespace) must be inert for it (`inertFor`): each parser
-    among them is indexed by first tokens none of which occurs in the file's text, and each token
+    among them is indexed by first tokens that are words (a first token that stands for a token
+    class, `ident`, `num`, `str`, `name`, `char`, `scientific` and the others of
+    `Parse.tokenClasses`, is taken as present, since the parser is tried at every token of its
+    class) none of which occurs in the file's text, and each token
     they add is in the file's token table already or occurs nowhere in its text. Lean's parser
     tries an indexed parser only at one of its first tokens, and a token changes how text is split
     only where it occurs, so the file parses the same whether `lean` activates them or not;
@@ -508,10 +629,13 @@ after reading the diff of the files concerned.
 parser, elaborator, kernel, compiler and interpreter, and Lake) behaves as its source says; Lake
 runs `lean` on each module with the imports of its own header reader and with the options,
 plugins and libraries that the lakefiles name, and the lakefiles are pinned (the trusted base,
-below); the build folders are written only by the build (no program built from walked code has
-written them before the check). Then, for a walked file `F` that is not pinned:
+below); the build folders are those of the sealed directory, new for the run and written only by
+the build of the walked modules there (no other program runs in it). Then, for a walked file `F`
+that is not pinned:
 
-1. The tree the scan judges is the tree `lean` parses (the reading above).
+1. The file the scan judges is the file Lake hands to `lean` (Lake's own answer for the module,
+   in the directory Lake builds in), and the tree the scan judges is the tree `lean` parses (the
+   reading above).
 2. While `F` is built, `lean` runs code of a walked module only through: an elaborator, macro,
    attribute handler, deriving handler, simproc or tactic of a walked module; an initializer of a
    walked module that `F` imports, which `lean` runs when it imports the module; the
@@ -556,13 +680,13 @@ built (reviewed: they return a literal and write nothing); no pinned or dependen
 an `elab` that evaluates its argument or a macro that expands to a command.
 
 **Dependency configuration.** Lake runs a package's lakefile when it loads the workspace, before
-any check. `scripts/proofs-check.sh` therefore compares the lakefile and the manifest of every
-package under the root's `.lake/packages` with `scripts/dependency-pins.txt` (SHA-256) before its
-first `lake` run, and fails on a file that differs or is not listed; it runs Lake's first load of
-the proofs package and of the engine with `-R`, so the pinned lakefiles are elaborated again
-rather than a saved configuration loaded. On a deliberate move of a dependency's pin, `bash
-scripts/proofs-check.sh --dependency-pins` prints the new lines, and `--scan --print` the new
-source pins if a dependency file needs one; both are reviewed as a change of the trusted base.
+any check. The sealed build therefore compares the lakefile and the manifest of every package in
+its `.lake/packages` (each at its manifest revision, from git objects) with the exported
+`scripts/dependency-pins.txt` (SHA-256) before its first `lake` run, and fails on a file that
+differs or is not listed; no saved configuration exists in the new directory. On a deliberate move
+of a dependency's pin, `bash scripts/proofs-check.sh --dependency-pins` prints the new lines for
+the checkout's package folders, and `--scan --print` the new source pins if a dependency file needs
+one; both are reviewed as a change of the trusted base.
 
 `IdeilProofs.Support` sits inside the library's glob, so it is exported, axiom-checked and scanned
 like every module; it is not listed in the chapter. A library outside the glob would escape the
@@ -715,7 +839,7 @@ root's toolchain and the git packages they share with the root's manifest to be 
   every binding that takes a type of the state's content.
 - **Running the build in a sandbox** (`sandbox-exec`, writes only into the build folders). A metaprogram could
   still rewrite another module's `.olean` inside the build folder. Not taken; the source scan keeps such code
-  out before the build.
+  out before the build, and the sealed build keeps every other program's code out of the build folders.
 
 - **Finding build-time commands in the text** (a tokenizer that skips comments and strings, and a command
   word at the start of a line after attributes and modifiers). An `#eval` after `open Lean in`, after
@@ -751,6 +875,26 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - **Two dependency trees** (`proofs/.lake/packages` for the check, the root's for the app). The check
   judged other copies than the app links, both editable. Rejected for `packagesDir := "../.lake/packages"`
   in `proofs/lakefile.lean`, which Lake 4.36 honours without moving any pin.
+- **The check in the developer's tree, its build folders trusted.** A test module's `#eval` (legal test
+  code, run when the gate built the tests) recompiled `IdeilGui/Caches.c` with a start-up function into
+  the object Lake links, leaving the `.olean`, `.trace` and `.hash` alone; the check read the honest
+  `.olean` and passed, and the product then linked the forged object. A copy of `ProductMain.lean`
+  under LeAnTeX's folder was what the scan read while Lake built the real one. Rejected for the sealed
+  build, where nothing but the walked modules' build runs and the scan reads Lake's own answer.
+- **The sealed directory from the checkout's files with `cp`** instead of `git ls-files` or `git
+  archive`. Untracked files would enter. Taken: the tracked files as on disk for a gate before a
+  commit, `git archive` of the commit for a release, an untracked `.lean` file a fault.
+- **The packages by `git fetch` from the package folder, or by `git archive` there.** Both run git in
+  that folder, which reads its configuration (an edited working copy is in the threat model), and a
+  plain export leaves no repository, so Lake would fetch the package. Taken: the object files copied,
+  checked by `git fsck`, the revision checked out.
+- **A cache of sealed builds** (keyed by the digest of every input, made only by the sealed step,
+  read-only, checked again before use). It would add the folder it lives in to the trust. Not made: the
+  whole sealed build takes 227 s.
+- **Re-implementing Lake's choice of a module's file** (the libraries' source directories and globs,
+  read from the lakefile). A second resolution can differ from Lake's. Taken: Lake's own answer
+  (`lake query +M:lean`), with the faults of `resolutionFaults` for what a search path could find
+  besides.
 
 ## What is tested and what is proved
 
@@ -766,11 +910,17 @@ root's toolchain and the git packages they share with the root's manifest to be 
   file's, initializers with `do` and `←`, an `extern` of the runtime and one with inline C, a quotation, an
   `unsafe` term, a use of a pinned file's syntax in an importer, an importer of a pinned file with a
   `macro_rules`, the toolchain's scoped syntax used after its `open`, a module of the module system and a
-  `#lang` line, a walked `mkRef` that an initializer's `IO.mkRef` would name and a `def IO.mkRef` in a
-  namespace; and a file of allowed forms, an importer of a pinned file that does not use its syntax and an
+  `#lang` line, a walked `mkRef` that an initializer's `IO.mkRef` would name, a `def IO.mkRef` in a
+  namespace, a declared name ending in `mkRef` whose body names no `mkRef` (the rule of declared names
+  alone: the identifier rule judges only names that are used), a refused option (`set_option
+  autoImplicit`), and a use of a pinned file's syntax that also parses without it (`zz% 2`, which
+  parses as `zz % 2` without the pinned syntax); a scoped parser indexed by a token class (an
+  identifier, a number) is not inert for a text without the class's name; and a file of allowed forms, an importer of a pinned file that does not use its syntax and an
   `open` of scoped syntax that the file does not use must pass. Each mutation (the command after `in` not
   read, every command kind allowed, every attribute allowed, terms and tactics not read, identifiers not
-  judged, scoped syntax not checked) must let one of the refused plants pass. The change that broke the
+  judged, scoped syntax not checked, the pinned files' syntax not added to their importers, declared
+  names not judged) must let one of the refused plants pass. The rules of where a walked source comes
+  from have their own planted layouts and four mutations (`resolveSelftest`). The change that broke the
   textual scan (an `#eval` after `open Lean in` in `IdeilGui/Native.lean`) is applied to a copy of the file's
   text in memory and scanned with its real imports: it must be refused.
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
@@ -805,39 +955,59 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 ## The trusted base
 
-The guarantee (the caches' state changes only by `run` or `runGet` of an operation, each keeping the view or
-raising its generation, and compiled code computes what the theorems are about) rests on these, and on nothing
-else the check could read:
+**What the check establishes for the shipped binary.** The GUI that `IDEiL.app` ships is the
+sealed build's `ideil-gui-product`, linked only from objects compiled in the sealed directory from
+the committed sources and the pinned packages, and the check judged those sources and the `.olean`
+files of that same build; in it, the caches' state changes only by `run` or `runGet` of an
+operation of the closed types, each of which keeps the view or raises its generation, and compiled
+code computes what the theorems are about. This rests on the toolchain, con-leche, the system's C
+compiler and SDK, git, the check's own sources and scripts, the pinned dependency revisions and
+lakefiles, the reviewed C code and pinned files, and the file system outside the sealed step; on
+nothing in the checkout's `.lake`.
+
+The guarantee rests on these, and on nothing else the check could read:
 
 1. **The Lean toolchain** (`lean-toolchain`: its kernel, elaborator, compiler, interpreter, runtime and
-   libraries, its parser and the parser tables of its modules, which the scan reads as `lean` does, Lake,
-   and the `.olean` format it writes), and con-leche for the second check. The scan's argument also takes
-   from the toolchain that its pure functions perform no action beyond writing diagnostics (`dbgTrace`,
-   `panic!`), that `IO.RealWorld` stays opaque, and that its parser reads the options and the open namespaces
-   only for quotations (Lean 4.36's `Lean.Parser`).
-2. **The check's own sources and build**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the closed
-   lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
-   `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`, `scripts/env.sh`, the
-   root `lakefile.lean` and `lake-manifest.json` (Lake runs them to build anything; the root lakefile's
-   `globs` decide which modules a library holds, and the scan walks what the program roots import), the
-   dependencies' lakefiles and manifests as pinned in `scripts/dependency-pins.txt` (Lake runs them too;
-   the script checks them before its first `lake` run), and the plants under `tests/fixtures/proofs/` (their
-   metaprograms run when the plants are built). `scripts/trusted-base.txt` lists these files;
-   `scripts/release-check.sh` prints the ones a branch changed.
-3. **One tree of dependencies**: the proofs package reads LeAnTeX and PILean from the root's
-   `.lake/packages` (`packagesDir`), the sources and build outputs the app is built from, so the scan, the
-   build and the verdict judge what the app links; their sources are walked code like IDEiL's.
-4. **The build folders as the build wrote them**: nothing but the build of the walked modules has written the
-   root's or the proofs package's `.lake` before the check. The scan reads only the walked modules; code that
-   is not walked can run in the same tree before the proofs stage and write those folders: build-time forms
-   of the test modules and of the drawing code (`LeanTests` and `IdeilArt`, 276 files, some with `elab` and
-   `syntax`), the `ideil-art` program that the root lakefile's default targets run, the builds of the manual and
-   of the generator (their Verso code runs while they build, and they build IDEiL's modules into the root's
-   `.lake`), and every program a suite runs. Lake's saved configurations are not trusted (`-R`), but a changed
-   `.olean` or compiled object whose sources and trace are unchanged is not rebuilt by Lake.
+   libraries, its parser and the parser tables of its modules, which the scan reads as `lean` does, Lake
+   and its answer for each module's source file, and the `.olean` format it writes), and con-leche for
+   the second check. The scan's argument also takes from the toolchain that its pure functions perform no
+   action beyond writing diagnostics (`dbgTrace`, `panic!`), that `IO.RealWorld` stays opaque, and that
+   its parser reads the options and the open namespaces only for quotations (Lean 4.36's `Lean.Parser`).
+   With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the Command Line Tools'
+   clang) and SDK (xcrun's), which compile `c/` and link the programs; git, which exports the sources
+   and checks the packages' objects (`fsck`); `/usr/bin/shasum`.
+2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the
+   closed lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
+   `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`,
+   `scripts/sealed-build.sh`, the release scripts that take the sealed binaries (`scripts/release-build.sh`,
+   `scripts/bundle-app.sh`, `scripts/identity.sh`, which stamps the identity slot, `scripts/build-manifest.py`,
+   `scripts/release-tree.sh`, `scripts/dmg-build.sh`), the root `lakefile.lean` and `lake-manifest.json`
+   (Lake runs them to build anything; the root lakefile's libraries decide which file Lake builds each
+   module from, and its link arguments are checked by the sealed build), the dependencies' lakefiles and
+   manifests as pinned in `scripts/dependency-pins.txt` (Lake runs them too; the sealed build checks them
+   before its first `lake` run), and the plants under `tests/fixtures/proofs/` (their metaprograms run
+   when the plants are built, in a copy of the sealed directory). `scripts/trusted-base.txt` lists these
+   files; `scripts/release-check.sh` prints the ones a branch changed, and the gate runs the proofs when
+   one changed.
+3. **The pinned dependency revisions**: LeAnTeX and PILean at the revisions of the root manifest, taken
+   from their git objects (checked by hash), so their working copies, untracked files and build folders
+   in the checkout are not read; their sources at those revisions are walked code like IDEiL's.
+4. **The file system outside the sealed step**: the sealed directory, from its creation to the end of
+   the bundle, is written only by the sealed build (the scan reads only the walked modules, and code that
+   is not walked never shares a build tree with them: the tests, the drawing code, the manual and the
+   generator build in the checkout, and no product root imports a test module, rule T). Someone who can
+   write that directory while it exists, or the toolchain's folder, can replace the release already; the
+   seal's digest is handed from the sealed build to the bundle in memory, so a manifest changed after the
+   sealed build ended is refused, and the directory is read-only after it.
 5. **C code under `c/`** for the bindings on `Pins.externs`, as recorded in `scripts/c-symbols.txt`: what each
    C function computes, that it treats borrowed objects as read-only, and that no C file reaches the state by
-   another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is.
+   another way (a pasted symbol, a load-time constructor). Reviewed like code, as every C file is; compiled
+   in the sealed directory from the tracked sources by the lakefile's rules with the system compiler.
+   The product's link names nothing else: the objects and archives of the sealed directory, the
+   toolchain's libraries and folders, and the SDK's frameworks and `usr/lib` (`-F`, `-L`, the frameworks
+   AppKit, Metal, QuartzCore, IOSurface, ImageIO, CoreGraphics, CoreText, CoreServices, Foundation,
+   UniformTypeIdentifiers, WebKit and Cocoa, and `-lobjc`); the sealed build checks every path of each
+   product executable's link response file.
 6. **The pinned files**: the files on `Pins.metaFiles`, reviewed as code whose text is fixed by its digest:
    `Ideil/Kernel/CheckerPins.lean` and `Ideil/Engine/RuntimePins.lean`, whose term elaborators run while their
    own modules are built (they read the toolchain's libraries and run `/usr/bin/shasum`, and write nothing to
@@ -881,9 +1051,10 @@ else the check could read:
    - the build itself: code of the walked modules runs while they are built only as the source scan allows (the
      pinned files; `IO.mkRef` initializers and `#guard`, which evaluate pure terms that perform no action:
      "Why an allowed file runs no walked code at build time"), the checker is built before any of it and run
-     from a copy outside the tree, checked by digest, and the verdict process runs none of it. A pinned file's
-     code (the two term elaborators and what they import) runs with the rights of the build and is trusted as
-     reviewed code;
+     from a copy outside the build folders, checked by digest, and the verdict process runs none of it. A
+     pinned file's code (the two term elaborators and what they import) runs with the rights of the build and
+     is trusted as reviewed code. No other code runs in the sealed directory, so the objects the product links
+     are the compilation of the declarations the check read;
    - `@[inline]`, `@[macro_inline]` and `@[specialize]`, which change how a definition is compiled, not what a
      terminating pure definition computes, and are not refused.
 2. **C code is a model read off the source.** The theorems about the packed words prove the decoder against the
@@ -936,7 +1107,7 @@ else the check could read:
      cast from another object (`unsafeCast () : Nat`) far from the state is not refused. The theorems hold for
      every operation, and the rules hold for values that are what their types say;
    - test code: `LeanTests` builds states directly and calls the operations of `State`; no program root may
-     import it, and it is not walked;
+     import it, it is not walked, and it is never built in the sealed directory;
    - a module in the build that no program root imports: it is not in any program, so it changes no compiled
      code that runs;
    - what reads the reference's view beyond the frame's one write. `IdeilProofs.Gui.Lower.frame_bytes` and

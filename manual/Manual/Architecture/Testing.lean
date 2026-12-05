@@ -392,6 +392,15 @@ tag := "arch-testing-gates"
   The theorems about the code of IDEiL are in the separate Lake package {file}`proofs/`. The check
   has these parts:
 
+  * The check runs in a sealed build ({file}`scripts/sealed-build.sh`). The script makes a new
+    private directory for each run. It copies only the tracked sources of the checked libraries into
+    it. It puts each dependency there at its pinned revision, from the git objects of the package.
+    The check never reads the build folders of the checkout.
+  * In the sealed directory, Lake builds the checker first. Lake then names the source file of each
+    checked module. The checker scans those files before Lake builds anything of IDEiL. Lake then
+    builds the theorems and the product programs, and the checker reads the built modules.
+  * The script writes a seal manifest with the SHA-256 of each built file. The bundle script copies
+    the product programs only from a sealed directory whose manifest says PASS.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and

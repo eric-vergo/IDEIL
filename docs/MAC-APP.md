@@ -7,7 +7,14 @@
 - the **product** (the default, `dist/IDEiL.app`): what a user gets. It honours no test hook
   (`Ideil.Rt.TestHooks`) and links none of the C test objects, which `scripts/product-check.sh static`
   checks before the bundle is signed. Only the product goes into a disk image or `/Applications`, and
-  `--install` copies it there only when the user asks.
+  `--install` copies it there only when the user asks. Its programs and libraries come only from a
+  **sealed build** (`scripts/sealed-build.sh`; `docs/design/proofs-package.md`, "The sealed build"):
+  the proofs check and the product's build in one fresh private directory, from the checkout's tracked
+  files and the packages' pinned revisions, never from the checkout's `.lake`. `bundle-app.sh` runs one
+  first (in `IDEIL_SEALED_ROOT`, default `/tmp/ideil-sealed`; the path is kept in `dist/.sealed`), or
+  takes the one `--sealed DIR --seal-digest SHA256` names; it refuses to bundle unless the seal
+  manifest says PASS for the checkout's commit and every copied file, and every object and library its
+  link named, has its sealed digest.
 - the **test build** (`--flavour test`, `dist/test/IDEiL.app`): the same app with the hooks, for the
   suites and the bundle's own checks. `--test` builds it and opens it twice on a copy of
   `tests/fixtures/ok.lean` (as a document and with arguments) under the GUI lock and checks that each
@@ -69,22 +76,32 @@ bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DA
    machine (no global or system git configuration, no signature, no hooks). The same export with the
    same values gives the same commit hash on any machine: `--commit-only` prints it and stops, so the
    hash is known before anything is built or pushed.
-2. It runs the release check on the commit's files, copies the pinned package folders from an existing
-   checkout (`--packages-from`, default the checkout it runs from; git is then limited to local
-   transports, so nothing is fetched), and runs `scripts/bundle-app.sh --dmg` in that checkout.
-3. It checks the result: the checkout still clean at the commit, the manual's Source links and the build
+2. It runs the release check on the commit's files and puts each pinned package into the release
+   checkout at its manifest revision from the git objects of an existing checkout's package folders
+   (`--packages-from`, default the checkout it runs from): sources only, no working-copy edit and no
+   build product of that checkout; git is then limited to local transports, so nothing is fetched.
+3. It runs the sealed build of the commit (`scripts/sealed-build.sh build --commit`): the proofs check
+   and the product's programs in one new private directory, which must end PASS.
+4. It runs `scripts/bundle-app.sh --dmg --sealed <that directory> --seal-digest <its digest>` in the
+   release checkout: the bundled programs are the sealed build's, verified against its seal
+   manifest.
+5. It checks the result: the checkout still clean at the commit, the manual's Source links and the build
    identity naming it, the signature ad hoc, `ideil --verify-build`, and `dmg-build.sh check` on the
-   image; then prints the commit hash, the identity, and the size and SHA-256 of the executable and of
-   the image.
+   image; then prints the commit hash, the sealed directory and its seal's digest, the identity, and
+   the size and SHA-256 of the executable and of the image.
 
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
 two steps by hand: push that one commit (the folder's `main`, a commit without a parent) to the
 repository under a tag of its own, and attach the image and its `.sha256` to a release of that tag.
 The bundle is signed ad hoc; a signature with a Developer ID and notarization
 are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
-hash, so they come before the image is published). The package folders are copied as they are, their
-built files included, so the script proves that the product builds from the commit with the pinned
-packages, not that the packages build from nothing.
+hash, so they come before the image is published). The sealed build compiles IDEiL, LeAnTeX, PILean
+and the C objects of `c/` from source with the toolchain and the system's C compiler, so the bundled
+programs are the bytes the proofs check judged. The rest of the bundle is built in the release
+checkout and added as data (the pictures, the manual, the book, the catalogue, the licences, the
+source), except the blueprint site generator, a library that the shared-runtime launcher runs in its
+own process, built by `scripts/generator-build.sh` from its own pinned packages; neither is covered by
+what the proofs check establishes about the GUI's caches.
 
 ## What is inside
 

@@ -796,14 +796,17 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/bundle-app.sh` (code)
 
   The script builds `dist/IDEiL.app` (macOS, Apple Silicon): the editor's window as a
-  double-clickable app. By default it builds the product. With --flavour test or --test, it builds
-  the test build (with the test hooks) in `dist/test`/.
+  double-clickable app. By default it builds the product: its programs and libraries come only from
+  a sealed build (`scripts/sealed-build.sh`), which it runs first or takes with --sealed, after
+  `sealed-build.sh verify` says that the seal manifest is PASS for the commit and each copied file
+  and link input has its sealed digest. With --flavour test or --test, it builds the test build
+  (with the test hooks) in `dist/test`/ from the checkout's .lake.
 
   Why not Lean: Shell, not Lean: it controls lake, codesign, hdiutil, open and cp to assemble a
   bundle. It must work before any IDEiL binary exists.
 
   License: Apache-2.0. The file defines `unstamped_pages`, `licence_problems`, `books_problems`,
-  `provenance_check`, `manifest_field`, `generator_problems`, `slide_font_problems`.
+  `provenance_check`, `manifest_field`, `generator_problems`, `slide_font_problems`, `sealed_copy`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -1303,8 +1306,9 @@ file := "Build-bundle-and-gate-scripts"
 
   The one gate that a change runs before it lands. It does the build with warnings as errors, and
   the own tests of the change with the units that pin recorded values. It runs each fast static and
-  documentation check of `qa.sh --quick`. It runs the proofs if the branch changed them, or a
-  module that names the state of the texture caches.
+  documentation check of `qa.sh --quick`. It runs the proofs (in a sealed build) if the branch
+  changed them, a file of `scripts/trusted-base.txt`, or a module that names the state of the
+  texture caches.
 
   On request, it runs the guards of the digests and the manual build. The summary names the
   `qa.sh --quick` stages that did not run, and has one PASS or FAIL line. A self-test makes sure
@@ -1338,8 +1342,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/release-build.sh` (code)
 
   The script makes a release. It makes the published tree as one commit with a reproducible hash.
-  It builds the product bundle and the disk image from that commit, checks them and describes them.
-  It pushes and installs nothing.
+  It puts the pinned packages in from their git objects (sources only), runs the sealed build of
+  that commit, and builds the product bundle and the disk image from it with the sealed binaries
+  only; it checks them and describes them. It pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the export and the bundle script around a checkout
   that has no build yet.
@@ -1433,10 +1438,10 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/dependency-pins.txt` (data)
 
   The SHA-256 digests of the lakefiles and manifests of the packages that IDEiL requires, as the
-  app and the proofs check read them from the root's `.lake/packages`. Lake runs a package's
-  lakefile when it loads the workspace, so `scripts/proofs-check.sh` compares the digests before it
-  runs Lake. `bash scripts/proofs-check.sh --dependency-pins` prints the lines for a deliberate
-  change of a pin.
+  sealed build puts them at their pinned revisions. Lake runs a package's lakefile when it loads
+  the workspace, so `scripts/sealed-build.sh` compares the digests before it runs Lake.
+  `bash scripts/proofs-check.sh --dependency-pins` prints the lines for a deliberate change of a
+  pin.
 
   Why not Lean: Data, not Lean: one digest and path for each line, read by a shell script before
   any Lean program can run.
@@ -1446,8 +1451,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/trusted-base.txt` (data)
 
   The files of the trusted base of the proofs check: the sources and the build of the check itself,
-  which the check cannot judge. `bash scripts/release-check.sh --tracked` prints the files of the
-  list that a branch changed.
+  the sealed build and the release scripts that bundle its binaries, the lakefiles and pins and the
+  C code, which the check cannot judge. The gate runs the proofs when a branch changed one.
+  `bash scripts/release-check.sh --tracked` prints the files of the list that a branch changed.
 
   Why not Lean: Data, not Lean: one path for each line, read by a shell script.
 
@@ -1604,29 +1610,42 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/proofs-check.sh` (code)
 
-  The proofs gate (stage `proofs` of `scripts/qa.sh`). First it builds the checker, which imports
-  only the modules of Lean, before it builds code of IDEiL. It copies the checker out of the tree
-  and records its SHA-256. Before the first run of Lake, it compares the lakefiles and manifests of
-  the dependencies with `scripts/dependency-pins.txt`. Then the checker reads the sources of each
-  module that the programs and the theorems import with the parser of the Lean toolchain, before
-  the build. A file with a form that is not on the closed lists of the check must be pinned by its
-  digest, and each `initialize` must make a reference. Then the gate builds the theorems (warnings
-  as errors), the root of each program and the planted faults, and runs the self-test of the check.
+  The proofs gate (stage `proofs` of `scripts/qa.sh`). It runs the sealed build
+  (`scripts/sealed-build.sh`), so it never reads the build folders of the checkout: there the
+  checker, which imports only the modules of Lean, is built first and copied out with its SHA-256;
+  Lake names the source file of each module that the programs and the theorems import, and the
+  checker reads those files with the parser of the Lean toolchain before the build; then the
+  theorems, the program roots and the product programs are built and the verdict reads the built
+  modules.
 
-  The verdict process reads the data of the modules and runs none of their code. It checks the
-  axioms of each declaration against the allow-list, the sources for banned tactics and options,
-  and the docstring of each theorem. In the two builds of the GUI, it checks the rules of the state
-  of the texture caches. In the imports of each program, it refuses compiled code outside the
-  toolchain that is not on a closed list of the check: each `extern` must bind a function under c/,
-  and each `unsafe` declaration and replacement has a pinned digest. It compares the generated
-  chapter and index with the committed ones. At the end, con-leche checks an export of the
-  theorems.
+  It compares the generated chapter and index with the committed ones, runs the self-test of the
+  check on the planted faults in a copy of the sealed directory, and at the end has con-leche check
+  an export of the theorems, with the sealed engine.
 
-  Why not Lean: Shell, not Lean: it orders the builds and processes of a second Lake package and
+  Why not Lean: Shell, not Lean: it orders the sealed build, the self-test and the second check and
   compares files. The Lean program `proofs/ProofsCheck.lean` does the checks.
 
-  License: Apache-2.0. The file defines `main`, `step`, `modules`, `checked`, `verdict`, `recheck`,
-  `dependency_files`, `dependencies_pinned`.
+  License: Apache-2.0. The file defines `main`.
+
+: `scripts/sealed-build.sh` (code)
+
+  The sealed build: a new private directory for each run with only the tracked sources of the
+  checked libraries (or `git archive` of a commit), each pinned package at its revision from its
+  git objects (checked by `git fsck`), and the toolchain. Every program there runs with a clean
+  environment: the dependencies' configuration against their pins, the checker built first, Lake's
+  answer for the source file of each checked module, the source scan, the build of the theorems,
+  the program roots and the product programs, the check of their link inputs, the verdict, and a
+  seal manifest with the SHA-256 of each built file; then the directory is read-only. It also
+  verifies a sealed directory for the release scripts, runs the self-test in a copy of it, runs the
+  second check on it, and puts pinned packages into a release checkout.
+
+  Why not Lean: Shell, not Lean: it makes the directory and runs git, Lake and the checker before
+  any IDEiL program exists.
+
+  License: Apache-2.0. The file defines `usage`, `say`, `die`, `cleangit`, `sha`, `toolchain_dir`,
+  `materialize`, `sealed_env`, `run`, `checker_ok`, `check`, `export_tree`, `tree_digest`,
+  `pins_checked`, `resolve`, `link_check`, `write_seal`, `build`, `sealed_ok`, `verify`, `adopt`,
+  `selftest`, `recheck`, `recheck_here`, `main`.
 
 
 # GUI shims (C, CoreFoundation)

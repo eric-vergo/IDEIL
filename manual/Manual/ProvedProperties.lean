@@ -106,14 +106,22 @@ compares each step with a model that uses lists of characters.
 The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
 each run:
 
+* The stage runs in a sealed build (`scripts/sealed-build.sh`). For each run, the script makes a
+  new private directory. It copies only the tracked sources of the checked libraries into it. It
+  puts each package that IDEiL requires there at its pinned revision, from the git objects of the
+  package. Each program runs there with a clean environment and the pinned toolchain.
 * Before Lake runs, the stage compares the lakefiles of the packages that IDEiL requires with
   their pinned digests.
 * The stage builds the checker before it builds code of IDEiL, and it runs a copy of the checker
   that it keeps outside the tree.
-* Before the build, the checker reads the sources of the modules with the parser of the Lean
-  toolchain. Each node of each command must have a kind on a closed list. A file with a different
-  node must be pinned by its digest. Each `initialize` must make a reference and do nothing more.
-* The package is built with warnings as errors.
+* Lake names the source file of each module that it builds. Before the build, the checker reads
+  those files with the parser of the Lean toolchain. Each node of each command must have a kind on
+  a closed list. A file with a different node must be pinned by its digest. Each `initialize` must
+  make a reference and do nothing more. The stage fails when a name of a checked module is also
+  in another source folder, or when a symbolic link is on the path to a checked file.
+* The package and the product programs are built in the sealed directory, with warnings as
+  errors. The script then writes the SHA-256 of each built file into a seal manifest. The app
+  bundle gets its programs only from a sealed directory whose manifest says PASS.
 * The process that gives the verdict reads only the data of the built modules. It runs no code
   of these modules.
 * Each declaration of the built modules is exported with all that it uses. Then con-leche, the
