@@ -49,8 +49,10 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   (`compiledFaults`): no `csimp` rewrite, nothing of the form of a `csimp` lemma, no `export`; an
   `implemented_by` only on `allowedReplacements` (each with its reason) or as the compiler's own
   constructor index (`compilerCtorIdx`); an `extern` only on an `opaque` whose type takes no type,
-  with its C code under `c/`; a `_unsafe_rec` only in the elaborator's form; and no attribute entry
-  of a module for another module's declaration (each read from the module's own entries). No
+  with its C code under `c/`; a `_unsafe_rec` only in the elaborator's form; the compiler's tables of
+  auxiliary recursors, `noConfusion` and projections only in the elaborator's form
+  (`tableFaults`); and no attribute entry of a module for another module's declaration (each read
+  from the module's own entries). No
   program root imports a test module (`testModuleFaults`).
 * The state of the texture caches is guarded by construction (`guarded`, `guardFaults`). Every
   change is a value of a closed type of operations (`IdeilGui.CacheState.Op`, `OpGet`) carried
@@ -77,7 +79,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   declaration a metaprogram writes straight into the compiler's tables, or an attribute entry
   set while a module compiles and removed before it is written) is not read; C code is read only
   for the reference's symbol; that the `_unsafe_rec` copy of a recursive definition is its
-  equations is the elaborator's promise; a metaprogram runs at build time with the rights of the
+  equations is the elaborator's promise; the arity of a `noConfusion` entry is not recomputed and
+  the sparse `casesOn` table, private to Lean, is not read; a metaprogram runs at build time with the rights of the
   build and could change what this check reads; the toolchain's compiled code is trusted.
 * Every theorem written in the source has a docstring, and every module a module docstring
   opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
@@ -669,6 +672,58 @@ def unsafeRecFault? (env : Environment) (i : Nat) (n : Name) : Option String := 
     some s!"{privateToUserName n}: the compiler runs it in place of {privateToUserName p}, which \
       is neither a partial nor a recursive definition of the same module and type"
 
+/-- Whether a prefix of `n`, with or without its private prefix (`n` itself excluded), is an
+inductive type declared in module `i`: the type whose machinery a generated declaration is (`casesOn`, `noConfusion`, a constructor's
+`elim`, the `match_on_same_ctor` of a derived instance). -/
+def ofInductiveIn (env : Environment) (i : Nat) (n : Name) : Bool :=
+  go n.getPrefix || go (privateToUserName n).getPrefix
+where
+  /-- `p` or one of its prefixes is such a type. -/
+  go : Name → Bool
+    | .anonymous => false
+    | p@(.str q _) | p@(.num q _) =>
+      ((env.find? p matches some (.inductInfo _)) &&
+        (env.getModuleIdxFor? p).map (·.toNat) == some i) || go q
+
+/-- Whether `v` is the value of the projection of field `j` of `S` with `k` parameters: exactly
+`fun params self => self.j` (`.proj S j self`). -/
+def isProjValue (s : Name) (k j : Nat) (v : Expr) : Bool :=
+  match lambdasBody v (k + 1) |>.consumeMData with
+  | .proj s' j' (.bvar 0) => s' == s && j' == j
+  | _ => false
+where
+  /-- `e` without its first `n` leading `fun` binders. -/
+  lambdasBody : Expr → Nat → Expr
+    | .lam _ _ b _, n + 1 => lambdasBody b n
+    | e, _ => e
+
+/-- The faults of the tables by which the compiler compiles a call other than from the callee's
+value, in module `i` (`m`): the auxiliary-recursor tag (a `casesOn` becomes a case split), the
+`noConfusion` table and the projection table (a call becomes a field read). An entry for a
+declaration of another module is a fault; an entry of the module's own is the elaborator's form:
+an auxiliary recursor or `noConfusion` is machinery of an inductive type of the module
+(`ofInductiveIn`), and a projection's value is exactly that field read (`isProjValue`) of a
+structure of the module. Lean refuses to give another module's declaration such an entry, but a
+metaprogram can write one, and the compiler then follows the entry, not the value. -/
+def tableFaults (env : Environment) (i : Nat) (m : Name) : Array String := Id.run do
+  let own (n : Name) : Bool := (env.getModuleIdxFor? n).map (·.toNat) == some i
+  let mut out := #[]
+  let bad (what : String) (n : Name) : String :=
+    s!"{privateToUserName n}: {what} entry of {m} that is not the elaborator's (the compiler \
+      follows the entry, not the value)"
+  for n in auxRecExt.getModuleEntries env i do
+    unless own n && ofInductiveIn env i n do out := out.push (bad "an auxiliary-recursor" n)
+  for (n, _) in noConfusionExt.getModuleEntries env i do
+    unless own n && ofInductiveIn env i n do out := out.push (bad "a noConfusion" n)
+  for (n, info) in projectionFnInfoExt.getModuleEntries env i do
+    let ok := own n && match env.find? info.ctorName, (env.find? n).bind (·.value? true) with
+      | some (.ctorInfo c), some v =>
+        (env.getModuleIdxFor? c.induct).map (·.toNat) == some i && c.numParams == info.numParams &&
+          isProjValue c.induct info.numParams info.i v
+      | _, _ => false
+    unless ok do out := out.push (bad "a projection" n)
+  return out
+
 /-- The faults of compiled code in the modules of `env` that the toolchain does not ship
 (`tool`), except those for which `skip` holds (the theorems' own modules, which no program
 links). The attributes that tell the compiler what to run are read from each module's own
@@ -680,6 +735,9 @@ entries (where its own compiled code read them), not from the merged state:
 * every `implemented_by` that is not the compiler's constructor index or on
   `allowedReplacements` (`implFault?`), and every `extern` that is not a plain C binding
   (`externFault?`);
+* every entry of the tables by which the compiler compiles a call from something other than the
+  callee's value (`casesOn`, `noConfusion`, projections) that is not the elaborator's
+  (`tableFaults`);
 * every constant `p._unsafe_rec` that is not Lean's form of the `partial` definition `p`
   (`unsafeRecFault?`): the compiler compiles `p` from it;
 * every `@[csimp]` rewrite such a module adds, global or scoped: it makes compiled code run
@@ -711,6 +769,7 @@ def compiledFaults (env : Environment) (tool : NameSet) (skip : Name → Bool) :
       unless own n do out := out.push (foreign "init" n)
     for (n, _) in builtinInitAttr.ext.getModuleEntries env i do
       unless own n do out := out.push (foreign "builtin_init" n)
+    out := out ++ tableFaults env i m
     for e in Compiler.CSimp.ext.ext.getModuleEntries env i do
       let x := match e with
         | .global x => x
@@ -2092,6 +2151,9 @@ def planted : List (Name × List String) :=
       "ExternForms.inlineC: an extern with inline C code",
       "ExternForms.succC: an extern on a declaration that is not an opaque",
       "ExternForms.peekC: compiled code replaces it (extern)"]),
+   (`ProofsPlanted.TableEntries,
+     ["TableEntries.first: a projection entry", "TableEntries.same: a noConfusion entry",
+      "TableEntries.other: an auxiliary-recursor entry"]),
    (`ProofsPlanted.CtorIdxForged,
      ["CtorIdxForged.Pair.ctorIdx: compiled as ProofsPlanted.CtorIdxForged.Pair.ctorIdx._impl"]),
    (`ProofsPlanted.OpaqueImpl,

@@ -66,7 +66,8 @@ Which definitions a theorem may be about is constrained in four ways:
   Beyond what the theorems reach, the modules outside the toolchain, in the imports of the theorems and of
   every program root (`programRoots`: the terminal editor, the engine and the GUI, each in its product and its
   test build), may replace compiled code only in the forms below (`compiledFaults`, the planted cases
-  `ProofsPlanted.CompiledRewrite`, `ForeignAttr`, `CtorIdxForged`, `UnsafeRec`, `ExternForms`, `OpaqueImpl`):
+  `ProofsPlanted.CompiledRewrite`, `ForeignAttr`, `CtorIdxForged`, `TableEntries`, `UnsafeRec`, `ExternForms`,
+  `OpaqueImpl`):
   - no `csimp` rewrite (read from the extension's entries of each module, global and scoped), nothing of the
     form of a `csimp` lemma (`@f = @g`, both constants: a local attribute leaves no entry, so the form is what
     can be read), and no `@[export]` (a symbol of its own choosing could stand for a function of the toolchain
@@ -89,8 +90,13 @@ Which definitions a theorem may be about is constrained in four ways:
     elaborator's form: an unsafe or `partial` definition of the module and type of `p`, beside a `partial`
     definition (an `opaque`) or a recursive definition of that module (`isRecursiveDef`: its value names a
     recursor, `brecOn`, `binductionOn` or `WellFounded.fix`, directly or through its `_unary` form);
-  - no attribute entry (`implemented_by`, `extern`, `export`, `init`, `builtin_init`) that a module holds for a
-    declaration of another module. Lean refuses `attribute [implemented_by f] g` when `g` is imported, but a
+  - no entry of the tables by which the compiler compiles a call from something other than the callee's value
+    that is not the elaborator's (`tableFaults`, the planted case `ProofsPlanted.TableEntries`): the
+    auxiliary-recursor tag (a `casesOn` becomes a case split) and the `noConfusion` table only on machinery of
+    an inductive type of the same module, and the projection table (a call becomes a field read) only on a
+    declaration of the same module whose value is exactly that field read;
+  - no attribute entry (`implemented_by`, `extern`, `export`, `init`, `builtin_init`, the tables above) that a
+    module holds for a declaration of another module. Lean refuses `attribute [implemented_by f] g` when `g` is imported, but a
     metaprogram can write the entry, and the module's own compiled code then follows it; the attributes are
     read from each module's own entries, where its compiled code read them.
 
@@ -162,7 +168,9 @@ downloaded):
    and compiled code replaced outside the toolchain: a `csimp` theorem, a `csimp` definition with a local
    attribute, a `csimp` attribute on a lemma of the toolchain and an `export` (`CompiledRewrite`); attribute
    entries a metaprogram writes for another module's declarations and compiled code of another type
-   (`ForeignAttr`); a constructor index given compiled code of its own (`CtorIdxForged`); a `_unsafe_rec` beside a
+   (`ForeignAttr`); a constructor index given compiled code of its own (`CtorIdxForged`); a projection, a
+   `noConfusion` and an auxiliary-recursor entry on declarations that are none of these (`TableEntries`); a
+   `_unsafe_rec` beside a
    function that is not recursive (`UnsafeRec`); an `extern` whose type takes a type, one with inline C code
    and one on a definition with a body (`ExternForms`)) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
@@ -470,7 +478,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
   `RefMoved.lean`, `RefLeak.lean`, `RefInit.lean`, `RefInitStart.lean`, `RefElsewhere.lean`, `Holders.lean`,
   `RefMeta.lean`, `RecState.lean`, `OpFields.lean`, `OwnerForms.lean`, `HomeExtras.lean` with
   `HomeExtrasRef.lean`, `TaggedHolder.lean`, `GenericCast.lean` and `WriteLift.lean`, the compiled-code rules
-  in `ForeignAttr.lean`, `CtorIdxForged.lean`, `UnsafeRec.lean`, `ExternForms.lean` and `OpaqueImpl.lean`, and
+  in `ForeignAttr.lean`, `CtorIdxForged.lean`, `TableEntries.lean`, `UnsafeRec.lean`, `ExternForms.lean` and
+  `OpaqueImpl.lean`, and
   `SkipKernel.lean` for
   the second check) must each be refused with the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`, `CtorIdx.lean`, `Cell.lean` and
   `CellRef.lean` must pass, and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the
@@ -545,9 +554,13 @@ root's toolchain and the git packages they share with the root's manifest to be 
      module is written, and the only source of "the declarations of a module"; a constant a metaprogram
      declares under another module's private prefix belongs to the module that declared it (`RefMoved`);
    - the `_unsafe_rec` name, which the compiler itself reads: the check follows the compiler's rule;
-   - nothing else: no matcher, auxiliary-recursor, `noConfusion`, projection or instance table is read by a
-     rule (the chapter's docstring checks read instances and declaration ranges, which decide what is listed,
-     not what is allowed).
+   - the compiler's tables of auxiliary recursors, `noConfusion` and projections: an entry is the
+     elaborator's form or a fault (`tableFaults`). The arity a `noConfusion` entry gives is not recomputed;
+     the sparse `casesOn` table is private to Lean and is not read (its entries are on the matchers Lean
+     makes, which the closed lists name in the two guarded modules); the matcher table only decides how a
+     matcher's value is inlined, so it changes no value;
+   - nothing else: no rule skips a declaration for a tag or an entry of these tables (the chapter's docstring
+     checks read instances and declaration ranges, which decide what is listed, not what is allowed).
 
    What the rules do not read:
    - C code, except a text scan of `c/` for the reference's compiled symbol: C code that reached the
