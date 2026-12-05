@@ -376,10 +376,10 @@ the mark from before.
   to the front and when you save a file. It also does this when a build that IDEiL ran ends, and
   when `lake-manifest.json` or a lakefile changes. Thus, when you build in a terminal and then go
   back to IDEiL, IDEiL examines all imports at once. This is also true if Lean checked the file
-  while the build still wrote its imports, and the check was not able to load them. IDEiL watches what the check looked for. When
-  the build writes it, IDEiL checks the file again automatically, with no Restart Engine. An
-  imported source that you edit but do not build changes no mark. Lean itself still uses the built
-  file. IDEiL watches each part of a built module that Lean reads, also the private part of a
+  while the build still wrote its imports, and the check was not able to load them. IDEiL watches
+  what the check looked for. When the build writes it, IDEiL checks the file again automatically,
+  with no Restart Engine. An imported source that you edit but do not build changes no mark. Lean
+  itself still uses the built file. IDEiL watches each part of a built module that Lean reads, also the private part of a
   `module` file. IDEiL compares the time and size of each part.
   {ref "marks-known-limits"}[Known Limits] gives what IDEiL does not watch.
 * *A symbolic link on the path of the tab that you look at, with a new target*: IDEiL examines the
