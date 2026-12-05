@@ -66,7 +66,7 @@ Which definitions a theorem may be about is constrained in four ways:
   Beyond what the theorems reach, the modules outside the toolchain, in the imports of the theorems and of
   every program root (`programRoots`: the terminal editor, the engine and the GUI, each in its product and its
   test build), may replace compiled code only in the forms below (`compiledFaults`, the planted cases
-  `ProofsPlanted.CompiledRewrite`, `ForeignAttr`, `UnsafeRec`, `ExternForms`, `OpaqueImpl`):
+  `ProofsPlanted.CompiledRewrite`, `ForeignAttr`, `CtorIdxForged`, `UnsafeRec`, `ExternForms`, `OpaqueImpl`):
   - no `csimp` rewrite (read from the extension's entries of each module, global and scoped), nothing of the
     form of a `csimp` lemma (`@f = @g`, both constants: a local attribute leaves no entry, so the form is what
     can be read), and no `@[export]` (a symbol of its own choosing could stand for a function of the toolchain
@@ -77,9 +77,9 @@ Which definitions a theorem may be about is constrained in four ways:
     hold no types, the condition its docstring sets; no test compares its two forms, the suites run it through
     its callers, and nothing proves the runtime's pointer comparison), `Ideil.Core.samePtr` (`false` to the
     kernel; run, a pointer comparison; its callers are caches that give back what a new calculation gives,
-    whatever it says, and `LeanTests/MathCost.lean` and `LeanTests/PaneMath.lean` test that they hit), and four `unsafe` blocks, which
-    Lean elaborates to an `opaque` implemented by an unsafe definition: `Lean.enableInitializersExecution`
-    before the engine imports a project (`Ideil.Engine.Embedded`, twice, and `autoBlueprintHandler` in
+    whatever it says, and `LeanTests/MathCost.lean` and `LeanTests/PaneMath.lean` test that they hit), and
+    four `unsafe` blocks, which Lean elaborates to an `opaque` implemented by an unsafe definition:
+    `Lean.enableInitializersExecution` before the engine imports a project (`Ideil.Engine.Embedded`, twice, and `autoBlueprintHandler` in
     `EngineMain.lean`) and the blueprint extraction (`AutoBlueprintCore.extract`, from `autoBlueprintHandler`).
     No theorem may reach any of them (`replacedBy?`);
   - an `extern` only on an `opaque` whose type takes no type and no universe (so the C code cannot give a value
@@ -161,7 +161,8 @@ downloaded):
    reaching an `opaque` with one (`OpaqueImpl`, which also plants two replacements that are not on the list),
    and compiled code replaced outside the toolchain: a `csimp` theorem, a `csimp` definition with a local
    attribute, a `csimp` attribute on a lemma of the toolchain and an `export` (`CompiledRewrite`); attribute
-   entries a metaprogram writes for another module's declarations (`ForeignAttr`); a `_unsafe_rec` beside a
+   entries a metaprogram writes for another module's declarations and compiled code of another type
+   (`ForeignAttr`); a constructor index given compiled code of its own (`CtorIdxForged`); a `_unsafe_rec` beside a
    function that is not recursive (`UnsafeRec`); an `extern` whose type takes a type, one with inline C code
    and one on a definition with a body (`ExternForms`)) and must pass
    `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
@@ -190,8 +191,9 @@ downloaded):
    operation only and a missing theorem (`OwnerForms`); a state's module with declarations that are not on
    its closed list (a second reference and a rollback named like internal declarations, `_other` and
    `_rollback`), an `unsafe` declaration and a compiled replacement there, a listed type changed and a stale
-   name, with a reference compiled as that second reference, a harmless function compiled as the rollback
-   and a C binding in the reference's module (`HomeExtras`, `HomeExtrasRef`); a second reference tagged as
+   name, with a reference compiled as that second reference, a harmless function compiled as the rollback,
+   a declaration whose initializer is the rollback and a C binding in the reference's module (`HomeExtras`,
+   `HomeExtrasRef`); a second reference tagged as
    an auxiliary recursor by a metaprogram, a cell forged by a cast whose type arguments are variables and
    `unsafe` declarations in the reference's module (`TaggedHolder`); a generic cast used at the state and an
    `unsafe` instance used implicitly (`GenericCast`); writes in the allowed forms through a lift of the
@@ -468,7 +470,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
   `RefMoved.lean`, `RefLeak.lean`, `RefInit.lean`, `RefInitStart.lean`, `RefElsewhere.lean`, `Holders.lean`,
   `RefMeta.lean`, `RecState.lean`, `OpFields.lean`, `OwnerForms.lean`, `HomeExtras.lean` with
   `HomeExtrasRef.lean`, `TaggedHolder.lean`, `GenericCast.lean` and `WriteLift.lean`, the compiled-code rules
-  in `ForeignAttr.lean`, `UnsafeRec.lean`, `ExternForms.lean` and `OpaqueImpl.lean`, and `SkipKernel.lean` for
+  in `ForeignAttr.lean`, `CtorIdxForged.lean`, `UnsafeRec.lean`, `ExternForms.lean` and `OpaqueImpl.lean`, and
+  `SkipKernel.lean` for
   the second check) must each be refused with the expected reason; `Clean.lean`, `Generated.lean`, `PropInstance.lean`, `CtorIdx.lean`, `Cell.lean` and
   `CellRef.lean` must pass, and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the
   expected theorems.
