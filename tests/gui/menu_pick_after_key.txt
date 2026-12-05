@@ -1,0 +1,12 @@
+# A menu item chosen as the mouse or VoiceOver chooses it, while a key press is still AppKit's current event, is
+# the item's command, not its key equivalent (tests/gui/app-flows.sh flow `menupick`: IDEIL_GUI_INJECT a file the
+# runner appends one line to once `probe sidebar` is in the log). The line presses Command-K through AppKit (a
+# pending chord; no release, so the press stays the current event), then chooses View ▸ Toggle Sidebar: the
+# command closes the sidebar. Its key equivalent Command-B after Command-K would end the chord as not bound.
+resize 140 40
+wait 1500
+expect sidebar = true
+probe sidebar
+expect 15000 sidebar = false
+expect message !~ is not bound
+quit

@@ -4,7 +4,7 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
-# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
+# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate menupick policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
@@ -184,6 +184,13 @@ for f in $flows; do
         if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w"
         else echo "app-flows: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
       fi
+      wait ;;
+    menupick)  # a menu item chosen while a key press is still AppKit's current event runs its command
+      w="$(mktemp -d /tmp/ideil-app-menupick.XXXXXX)"; : >"$w/inject"
+      ( for _ in $(seq 1 600); do
+          if grep -q '^probe sidebar' "$w/gui.log" 2>/dev/null; then echo "menupick View Toggle Sidebar" >>"$w/inject"; break; fi
+          sleep 0.1; done ) &
+      run menu_pick_after_key "$w" "IDEIL_ENGINE=off IDEIL_GUI_INJECT=$w/inject" tests/fixtures/ok.lean && rm -rf "$w"
       wait ;;
     mailto)  # a pressed mailto: link, with or without a target, goes to the system; a page script's does not
       w="$(mktemp -d /tmp/ideil-app-mailto.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-mailto.html "$w/docs/index.html"

@@ -1700,11 +1700,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_inject.m` (code)
 
   In-process test input, only in the test build. The file posts the `tap` lines of
-  `IDEIL_GUI_INJECT` into the event queue of the app itself.
+  `IDEIL_GUI_INJECT` into the event queue of the app itself. A `menupick` line presses Command-K
+  through AppKit and then chooses a menu item, as the mouse or VoiceOver chooses it.
 
   Why not Lean: Objective-C (ARC): NSEvent and NSApp are AppKit API.
 
-  License: Apache-2.0. The file defines `post1`, `where`, `follow`, `ideil_gui_inject_start`.
+  License: Apache-2.0. The file defines `post1`, `where`, `menupick`, `follow`,
+  `ideil_gui_inject_start`.
 
 : `c/ideil_gui_inject2.m` (code)
 
@@ -1941,12 +1943,13 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_menu.m` (code)
 
-  The macOS menu bar and activation.
+  The macOS menu bar and activation. An item is fired by its key only inside the key-equivalent
+  dispatch of the bar, not because the current event is a key press.
 
   Why not Lean: Objective-C (ARC): NSMenu, `target/action` and activation are AppKit.
 
   License: Apache-2.0. The file defines `ideil_gui_cocoa_activate`, `item`, `ideil_gui_menu_build`,
-  `ideil_gui_menu_poll`, `IdeilMenuTarget`.
+  `ideil_gui_menu_poll`, `IdeilMenuBar`, `IdeilMenuTarget`.
 
 : `c/ideil_gui_open.m` (code)
 
