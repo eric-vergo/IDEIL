@@ -19,8 +19,10 @@ The output is unittest's verbose output in discovery order (each test's line, it
 FAIL/ERROR blocks, `Ran N tests in Xs`, then `OK (...)` or `FAILED (...)`), as the serial run prints
 it, so scripts/qa.sh and its readers see the same lines. A test that fails in a parallel shard is run once
 more alone after all shards finished, under the runners' retry rule (scripts/retry_rule.py): when the retry
-passes, a test that scripts/timing-bound.txt marks (it asserts a duration: a paste, a timed open, a storm of
-resizes) is RETRIED, a counted pass (`pty: RETRIED: <id> …`), and any other test is FLAKY, a failure
+passes, a test that scripts/timing-bound.txt marks (it asserts only a time bound: a timed open, a storm of
+resizes) and whose first run failed by time bounds alone (FAIL, each failure from `load_bound`: never an
+error, a crash, a timeout or a dead shard) is RETRIED, a counted pass (`pty: RETRIED: <id> …`), and any
+other test is FLAKY, a failure
 (`pty: FLAKY: <id> …`, its word FLAKY, `FAILED (flaky=N)`), its first log named; a retry that fails again
 fails. `--serial`: one process, no retry.
 `IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)); each shard starts when one of the
@@ -39,9 +41,13 @@ import subprocess
 import sys
 import time
 import traceback
+import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# the start of a time bound's failure text (tests/pty/harness_py.py TIME_BOUND; not imported, so this runner
+# loads without the harness's modules)
+TIME_BOUND = "time bound exceeded: "
 # the folder the suite is discovered in: this one, or IDEIL_PTY_START (scripts/retry_rule.py's self-test plants a
 # suite there)
 START = os.environ.get("IDEIL_PTY_START") or HERE
@@ -187,6 +193,19 @@ class Recorder(unittest.TextTestResult):
         super().addError(test, err)
         self._rec(test, "ERROR", self.errors[-1][1])
 
+    def addSubTest(self, test, subtest, err):
+        """Record a failed or erring subtest on its test (FAIL, or ERROR when any subtest erred),
+        with each subtest's traceback appended: a test with a failed subtest never reads `ok`."""
+        super().addSubTest(test, subtest, err)
+        if err is None:
+            return
+        word = "FAIL" if issubclass(err[0], test.failureException) else "ERROR"
+        text = (self.failures if word == "FAIL" else self.errors)[-1][1]
+        r = self.records.setdefault(test.id(), {"desc": self.getDescription(test), "secs": 0.0, "notes": ""})
+        prev = r.get("word") if r.get("word") in ("FAIL", "ERROR") else None
+        r["word"] = "ERROR" if "ERROR" in (word, prev) else "FAIL"
+        r["detail"] = (r.get("detail", "") if prev else "") + "%s\n%s" % (subtest, text)
+
     def addSkip(self, test, reason):
         """Record a skip with its reason, as unittest words it."""
         super().addSkip(test, reason)
@@ -217,6 +236,17 @@ def worker(ids_file, out_json, log_path):
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump({"records": res.records, "secs": time.time() - t0}, f)
     return 0
+
+
+def only_time_bounds(record):
+    """Whether a failed test's first run failed by time bounds alone: its word is FAIL (not ERROR, not
+    missing: an exception, a crash, a timeout or a dead shard is never a time bound) and every failure in
+    its text starts with the harness's TIME_BOUND words (tests/pty/harness_py.py `load_bound`)."""
+    if record.get("word") != "FAIL":
+        return False
+    detail = record.get("detail", "")
+    fails = re.findall(r"^\w*(?:Error|Exception|Failure)\b.*$", detail, re.M)
+    return bool(fails) and all(TIME_BOUND in f for f in fails)
 
 
 def default_jobs():
@@ -320,13 +350,15 @@ def main(argv):
             if r and r["word"] not in ("FAIL", "ERROR"):
                 r["notes"] = first.get("notes", "") + r.get("notes", "")
                 entry = (i, first["word"], first.get("log", "?"), r["log"])
-                if retry_rule.verdict("pty", True, [i], rows) == "RETRIED":
+                if (retry_rule.verdict("pty", True, [i], rows) == "RETRIED"
+                        and only_time_bounds(first)):
                     retried.append(entry + (retry_rule.reason_for("pty", i, rows),))
                 else:
                     flaky.append(entry)
                     r["word"] = "FLAKY"
                     r["detail"] = ("failed in its shard (%s), then passed alone; not timing-bound "
-                                   "(scripts/timing-bound.txt)\n%s" % (first["word"], first.get("detail", "")))
+                                   "(scripts/timing-bound.txt), or its first run failed otherwise than by "
+                                   "a time bound\n%s" % (first["word"], first.get("detail", "")))
                     r["first_log"] = first.get("log", "?")
                 records[i] = r
             elif r:

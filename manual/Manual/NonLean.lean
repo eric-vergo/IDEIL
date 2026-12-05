@@ -1409,8 +1409,9 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python, not Lean: it runs around `scripts/par.py` and the shell runners before
   anything is built.
 
-  License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `read_jobs`,
-  `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`, `selftest_pty`, `main`.
+  License: Apache-2.0. The file defines `read_list`, `reason_for`, `verdict`, `abnormal_end`,
+  `read_jobs`, `read_summary`, `first_copy`, `failed_checks`, `rerun`, `selftest`,
+  `pty_rows_bound`, `selftest_pty`, `main`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -1704,13 +1705,15 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_bg.m` (code)
 
   A test hook, the background instance. With `IDEIL_GUI_BACKGROUND`=1, the app never becomes the
-  active or frontmost application, and none of its windows is ever on a screen. Thus scripted runs
-  can go side by side and next to a real-input run.
+  active or frontmost application, and none of its windows is ever on a screen. AppKit's own
+  requests to be in front are dropped (and counted) before they reach the window server. Thus
+  scripted runs can go side by side and next to a real-input run.
 
   Why not Lean: Objective-C (ARC): AppKit and the Objective-C runtime's method replacement.
 
   License: Apache-2.0. The file defines `ideil_gui_background`, `park`, `order`, `policy`, `keep`,
-  `noArg`, `noBool`, `noOpts`, `noFrom`, `board`, `swap`, `ideil_gui_bg_install`.
+  `noArg`, `noBool`, `noOpts`, `noFrom`, `noAsk`, `ideil_gui_bg_drops`, `board`, `swap`,
+  `ideil_gui_bg_install`.
 
 : `c/ideil_gui_watch.m` (code)
 
@@ -2670,7 +2673,8 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/native_view.sh` (code)
 
-  The native view's suite: runs ideil-native-test under a scratch home with crash dumps off.
+  The native view's suite: runs ideil-native-test under a scratch home with crash dumps off, then
+  fails on any front request of its pid in the system log (`tests/gui/front_requests.py`).
 
   Why not Lean: Shell, not Lean: it sets the scratch home and the crash-dump guard before the
   program starts.
@@ -2716,6 +2720,18 @@ file := "Test-suites-and-harness"
   Why not Lean: Shell, not Lean: it tests a shell script by running it with a fake `open` on PATH.
 
   License: Apache-2.0.
+
+: `tests/gui/front_requests.py` (code)
+
+  The front-request guard of a hidden GUI run: reads the system log of a finished run and fails
+  when a line of the window server about a front request, refused or granted, belongs to the run's
+  pid, or when the log has no creation line of that pid. Run by `tests/gui/native_view.sh`; a
+  self-test scans planted log lines.
+
+  Why not Lean: Python because it reads the system log from a shell runner after the program ended,
+  with only the standard library.
+
+  License: Apache-2.0. The file defines `front_lines`, `report`, `check`, `selftest`, `main`.
 
 : `tests/gui/png_probe.py` (code)
 
@@ -3095,7 +3111,8 @@ file := "Test-suites-and-harness"
   its API.
 
   License: Apache-2.0. The file defines `flatten`, `discover`, `has_class_fixture`, `units_of`,
-  `read_durations`, `assign`, `Tee`, `Recorder`, `worker`, `default_jobs`, `run_shards`, `main`.
+  `read_durations`, `assign`, `Tee`, `Recorder`, `worker`, `only_time_bounds`, `default_jobs`,
+  `run_shards`, `main`.
 
 : `tests/pty/test_blueprint_commands.py` (code)
 
@@ -3518,7 +3535,8 @@ file := "Test-suites-and-harness"
   from outside the process under test. In this repository, Lean has no replacement for the
   `pty/pexpect/pyte/unittest` stack of Python.
 
-  License: Apache-2.0. The file defines `ensure_big50k`, `_Timeout`, `_alarm`, `StressTest`.
+  License: Apache-2.0. The file defines `ensure_big50k`, `_Timeout`, `_alarm`, `StressTest`,
+  `_ClassApps`, `Big50kTest`, `ResizeStormTest`.
 
 : `tests/pty/test_colour_query.py` (code)
 
@@ -3599,7 +3617,8 @@ file := "Test-suites-and-harness"
   from outside the process under test. In this repository, Lean has no replacement for the
   `pty/pexpect/pyte/unittest` stack of Python.
 
-  License: Apache-2.0. The file defines `rss_mb`, `BoundedThemeReadTest`.
+  License: Apache-2.0. The file defines `rss_mb`, `launch`, `scratch`, `case_dir`,
+  `RefusedThemeFilesTest`, `BoundedThemeReadTest`.
 
 
 # QA and review tools

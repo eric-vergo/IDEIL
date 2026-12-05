@@ -216,8 +216,14 @@ prints nothing.
   through one rule (`scripts/retry_rule.py`: the shell runners hand it par.py's job list and summary,
   the pty runner calls its verdict). When the retry passes, the result is RETRIED, a counted pass, only
   when every check that failed the first time is a row of `scripts/timing-bound.txt` (runner, check
-  glob, reason: the check asserts a duration, a rate or a CPU budget); otherwise it is FLAKY, a failure
-  of the stage and the run with the first log kept and named. A retry that fails again fails. Only the
+  glob, reason: the check asserts only a time, CPU or memory bound, and a test that also checks a state
+  is split so that the bound is a test of its own); otherwise it is FLAKY, a failure of the stage and the
+  run with the first log kept and named. A first run that crashed, was killed by a signal, timed out or
+  ended with another status than the runner's "checks failed" one (`--fail-codes`, default 1) is never
+  RETRIED, whatever `FAIL` lines it printed: the job itself is then among its failed checks. In the pty
+  runner a listed test is RETRIED only when its first run's word is FAIL and each failure in it starts
+  with `load_bound`'s words (`time bound exceeded: `): an error, a dead shard or another assertion is
+  FLAKY. A failed subtest makes its test FAIL (or ERROR) in the pty runner, as in the serial run. A retry that fails again fails. Only the
   checks that were retried before are retried; the retry is kept for the others because it tells a
   flaky check (an intermittent defect, to be found) from a broken one. A per-runner allow-list of
   retried checks was rejected for one list with a reason per row, read by every runner.
@@ -417,7 +423,10 @@ engine output line) failed that suite after its retry, with every other check pa
   selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`, `scripts/home_isolate.py
   selftest` (the sweep on a private root, the removal at exit from bash and zsh, the refusal without the
   script's folder), `scripts/retry_rule.py selftest` (a planted check that fails once then passes:
-  FLAKY unmarked, RETRIED marked; one that always fails: FAIL; through par.py and the pty runner),
+  FLAKY unmarked, RETRIED marked; marked, but its first run killed by a signal, timed out or ended with
+  status 2: FLAKY; one that always fails: FAIL; through par.py; and through the pty runner a marked test
+  failed by a state check, by a bound and a state check in two subtests, or by an exception: FLAKY; and
+  the list's pty rows each one test that asserts only through `load_bound`),
   `scripts/crashdump-check.sh selftest`, `tests/build/par_groups.sh` (`par-selftest`),
   `scripts/toolchain-suites-check.py` and `scripts/trust-suites-check.py` with planted cases.
 - `LeanTests/ConfigDirectory.lean` (the settings directory rule) and `tests/pty/test_settings_directory.py` (real runs

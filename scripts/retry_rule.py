@@ -4,7 +4,7 @@
 
     python3 -I scripts/retry_rule.py verdict RUNNER ok|fail CHECK...
     python3 -I scripts/retry_rule.py rerun --runner R --jobs JOBFILE --logs DIR [--only GLOB,...]
-        [--checks REGEX] [--keep PATTERN]... [--env K=V]... [--prefix CMD] [--list FILE]
+        [--checks REGEX] [--keep PATTERN]... [--env K=V]... [--prefix CMD] [--list FILE] [--fail-codes N,...]
     python3 -I scripts/retry_rule.py timing-bound RUNNER CHECK
     python3 -I scripts/retry_rule.py selftest
 
@@ -18,8 +18,11 @@ check that failed beside other work once more alone. The verdict of that second 
 - it passed and some check that failed the first time is not on the list: FLAKY. FLAKY is not a pass: the
   stage and the run end non-green, and the first run's log is kept as `<name>.first.log` and named.
 
-A check that failed without a name (the job died, no FAIL line) is the job itself (its name), which is
-timing-bound only when the list names it.
+A check that failed without a name (no FAIL line) is the job itself (its name), which is timing-bound only
+when the list names it. A job whose first run did not end with the runner's "checks failed" status (`--fail-codes`,
+default 1: a crash or a signal, a timeout's 124, a missing program's 127, any other code) is never RETRIED,
+whatever FAIL lines it printed: the job itself is then among its failed checks, and a pass of the second run is
+FLAKY.
 
 `rerun` works on the job file and `<DIR>/summary.tsv` of a scripts/par.py run: for each job whose status is
 not `ok` (and whose name matches a glob of `--only`, when given) it keeps each of its logs (`--keep` patterns
@@ -77,13 +80,21 @@ def reason_for(runner, check, rows):
     return None
 
 
-def verdict(runner, retry_ok, checks, rows):
-    """FAIL when the retry failed; RETRIED when it passed and every check is timing-bound; else FLAKY."""
+def verdict(runner, retry_ok, checks, rows, abnormal=False):
+    """FAIL when the retry failed; RETRIED when it passed, the first run ended normally (not `abnormal`) and
+    every check is timing-bound; else FLAKY."""
     if not retry_ok:
         return "FAIL"
-    if checks and all(reason_for(runner, c, rows) for c in checks):
+    if not abnormal and checks and all(reason_for(runner, c, rows) for c in checks):
         return "RETRIED"
     return "FLAKY"
+
+
+def abnormal_end(status, codes):
+    """Whether a par.py status (`FAIL(<rc>)`) is not the runner's "checks failed" status: an exit code
+    outside `codes`, a signal (a negative code, or 128 + the signal from a shell), anything unreadable."""
+    m = re.match(r"^FAIL\((-?\d+)\)$", status or "")
+    return not m or int(m.group(1)) not in codes
 
 
 def read_jobs(path):
@@ -129,7 +140,7 @@ def failed_checks(name, logs, pattern):
     return found or [name]
 
 
-def rerun(runner, jobfile, logs, pattern, env, prefix, list_path, only=(), keep=()):
+def rerun(runner, jobfile, logs, pattern, env, prefix, list_path, only=(), keep=(), codes=(1,)):
     """Run every job of `logs`/summary.tsv that did not pass (and matches `only`) once more alone; write and
     print the verdicts; returns 1 when one ended FLAKY or FAIL, else 0."""
     rows = read_list(list_path)
@@ -150,6 +161,9 @@ def rerun(runner, jobfile, logs, pattern, env, prefix, list_path, only=(), keep=
                 kept.append(first_copy(src))
         first = kept[0] if kept else first_copy(log)
         checks = failed_checks(name, kept, pattern)
+        odd = abnormal_end(st, codes)
+        if odd and name not in checks:
+            checks.append(name)
         rdir = os.path.join(logs, "retry")
         os.makedirs(rdir, exist_ok=True)
         rjobs = os.path.join(rdir, name + ".tsv")
@@ -174,7 +188,7 @@ def rerun(runner, jobfile, logs, pattern, env, prefix, list_path, only=(), keep=
             pass
         if os.path.exists(os.path.join(rdir, name + ".log")):
             shutil.copyfile(os.path.join(rdir, name + ".log"), log)
-        v = verdict(runner, rst == "ok", checks, rows)
+        v = verdict(runner, rst == "ok", checks, rows, odd)
         names = "; ".join(c[len(name) + 1:] if c.startswith(name + ":") else c for c in checks)[:200]
         firsts = ", ".join(kept) or first
         if v == "RETRIED":
@@ -185,8 +199,10 @@ def rerun(runner, jobfile, logs, pattern, env, prefix, list_path, only=(), keep=
         elif v == "FLAKY":
             row[1] = "FLAKY"
             bad += 1
-            print("%s: FLAKY: %s (failed, then passed alone; not timing-bound; first run failed: %s; first log %s)"
-                  % (runner, name, names, firsts))
+            why = ("its first run ended %s, not with the checks-failed status: never a time bound" % st
+                   if odd else "not timing-bound")
+            print("%s: FLAKY: %s (failed, then passed alone; %s; first run failed: %s; first log %s)"
+                  % (runner, name, why, names, firsts))
         else:
             row[1] = rst if rst.startswith("FAIL") else "FAIL(1)"
             bad += 1
@@ -207,7 +223,11 @@ def selftest():
         lst = os.path.join(d, "list.txt")
         with open(lst, "w", encoding="utf-8") as f:
             f.write("# planted\nplant marked:slow* reason: the planted check of the job is marked\n"
-                    "plant timed reason: the job, which names no check, is marked\n")
+                    "plant timed reason: the job, which names no check, is marked\n"
+                    "plant segv:slow* reason: marked, but its first run is killed by a signal\n"
+                    "plant timeout:slow* reason: marked, but its first run times out\n"
+                    "plant exit2:slow* reason: marked, but its first run ends with status 2\n"
+                    "plant segv reason: the job itself is marked too: still never retried after a crash\n")
         jobs = os.path.join(d, "jobs.tsv")
         once = "if [ -e %s/$N.ran ]; then echo pass; else touch %s/$N.ran; echo 'FAIL: slow step'; exit 1; fi"
         with open(jobs, "w", encoding="utf-8") as f:
@@ -215,6 +235,9 @@ def selftest():
                 f.write("%s\tN=%s; %s\n" % (n, n, once % (d, d)))
             f.write("timed\tN=timed; %s\n" % (once % (d, d)).replace("echo 'FAIL: slow step'; ", ""))
             f.write("always\techo 'FAIL: always'; exit 1\n")
+            # a marked check's FAIL line, then a crash, a timeout, a status that is not "checks failed"
+            for n, end in (("segv", "kill -SEGV $$"), ("timeout", "exit 124"), ("exit2", "exit 2")):
+                f.write("%s\tN=%s; %s\n" % (n, n, (once % (d, d)).replace("exit 1; fi", "%s; fi" % end)))
             f.write("fine\techo fine\n")
         logs = os.path.join(d, "logs")
         subprocess.run([sys.executable, "-I", os.path.join(HERE, "par.py"), "-j", "2", "--no-slot", "*",
@@ -224,7 +247,8 @@ def selftest():
                             "--jobs", jobs, "--logs", logs, "--checks", r"^FAIL: (.*)", "--list", lst],
                            capture_output=True, text=True, check=False)
         got = {r[0]: r[1] for r in read_summary(os.path.join(logs, "summary.tsv"))}
-        want = {"unmarked": "FLAKY", "marked": "RETRIED", "timed": "RETRIED", "always": "FAIL(1)", "fine": "ok"}
+        want = {"unmarked": "FLAKY", "marked": "RETRIED", "timed": "RETRIED", "always": "FAIL(1)", "fine": "ok",
+                "segv": "FLAKY", "timeout": "FLAKY", "exit2": "FLAKY"}
         for k, v in want.items():
             if got.get(k) != v:
                 bad.append("%s: %s, want %s" % (k, got.get(k), v))
@@ -241,8 +265,19 @@ def selftest():
             bad.append("an unnamed or unmarked check is not FLAKY")
         if verdict("other", True, ["marked"], rows) != "FLAKY":
             bad.append("a row of another runner marks a check")
+        for st, want_odd in (("FAIL(1)", False), ("FAIL(2)", True), ("FAIL(124)", True), ("FAIL(-11)", True),
+                             ("FAIL(139)", True), ("", True)):
+            if abnormal_end(st, (1,)) != want_odd:
+                bad.append("the first status %r is %s" % (st, "abnormal" if not want_odd else "normal"))
+        if "never a time bound" not in p.stdout:
+            bad.append("a crashed first run's FLAKY line does not say why: %r" % p.stdout)
         bad += selftest_pty(d, lst)
-        read_list(LIST)
+        bad += pty_rows_bound(read_list(LIST))
+        # planted rows: a glob over a class, a test with no bound, a test with a bound and a state check
+        for row in ("test_stress.StressTest.*", "test_stress.StressTest.test_paste_10k_chars",
+                    "test_stress.StressTest.test_monkey_rss_bounded"):
+            if not pty_rows_bound([("pty", row, "planted")]):
+                bad.append("the planted list row %s is accepted" % row)
         for r in RUNNERS:
             with open(os.path.join(os.path.dirname(HERE), r), encoding="utf-8") as f:
                 if "retry_rule" not in f.read():
@@ -255,9 +290,46 @@ def selftest():
     return 0 if not bad else 1
 
 
+def pty_rows_bound(rows):
+    """The faults of the list's pty rows: each names one test (no glob) that exists in tests/pty and whose body
+    asserts through `load_bound` and through no `assert…` or `fail` call of its own (its state checks are other
+    tests); returns the faults found."""
+    import ast
+    bad = []
+    for runner, glob, _ in rows:
+        if runner != "pty":
+            continue
+        parts = glob.split(".")
+        if len(parts) != 3 or any(c in glob for c in "*?["):
+            bad.append("pty row %s: not one test (module.Class.test)" % glob)
+            continue
+        path = os.path.join(os.path.dirname(HERE), "tests", "pty", parts[0] + ".py")
+        try:
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError) as e:
+            bad.append("pty row %s: %s" % (glob, e))
+            continue
+        fn = [n for c in tree.body if isinstance(c, ast.ClassDef) and c.name == parts[1]
+              for n in c.body if isinstance(n, ast.FunctionDef) and n.name == parts[2]]
+        if not fn:
+            bad.append("pty row %s: no such test in %s" % (glob, path))
+            continue
+        calls = [n.func for n in ast.walk(fn[0]) if isinstance(n, ast.Call)]
+        names = [c.id if isinstance(c, ast.Name) else c.attr if isinstance(c, ast.Attribute) else "" for c in calls]
+        if "load_bound" not in names:
+            bad.append("pty row %s: the test does not assert through load_bound" % glob)
+        others = [n for n in names if n.startswith("assert") or n == "fail"]
+        if others:
+            bad.append("pty row %s: the test also asserts a state (%s): split it" % (glob, ", ".join(others)))
+    return bad
+
+
 def selftest_pty(d, lst):
-    """The pty runner (tests/pty/run_par.py) on a planted suite: a test that fails once then passes, unmarked
-    (FLAKY) and marked (RETRIED), one that always fails (FAIL); returns the faults found."""
+    """The pty runner (tests/pty/run_par.py) on a planted suite: tests that fail once then pass: unmarked
+    (FLAKY); marked, failed by a time bound (RETRIED); marked, failed by a state check, by a bound and a state
+    check in two subtests, or by an exception that names a bound (each FLAKY); one that always fails (FAIL);
+    returns the faults found."""
     bad = []
     suite = os.path.join(d, "pty")
     os.makedirs(suite)
@@ -270,25 +342,38 @@ def selftest_pty(d, lst):
                 "        return True\n"
                 "    open(p, 'w').close()\n"
                 "    return False\n"
+                "BOUND = 'time bound exceeded: '\n"
                 "class Plant(unittest.TestCase):\n"
                 "    def test_unmarked(self):\n"
                 "        self.assertTrue(once('unmarked'))\n"
                 "    def test_marked(self):\n"
-                "        self.assertTrue(once('marked'))\n"
+                "        if not once('marked'):\n"
+                "            self.fail(BOUND + 'the planted bound')\n"
+                "    def test_marked_state(self):\n"
+                "        self.assertTrue(once('marked_state'), 'a state check, not a time bound')\n"
+                "    def test_marked_both(self):\n"
+                "        if not once('marked_both'):\n"
+                "            for k in (1, 2):\n"
+                "                with self.subTest(k=k):\n"
+                "                    self.fail(BOUND + 'bound' if k == 1 else 'a state check')\n"
+                "    def test_marked_error(self):\n"
+                "        if not once('marked_error'):\n"
+                "            raise RuntimeError(BOUND + 'an exception is never a time bound')\n"
                 "    def test_always(self):\n"
                 "        self.fail('always')\n"
                 "    def test_fine(self):\n"
                 "        pass\n" % suite)
     with open(lst, "a", encoding="utf-8") as f:
-        f.write("pty test_plant.Plant.test_marked reason: the planted test is marked\n")
+        f.write("pty test_plant.Plant.test_marked* reason: the planted tests are marked\n")
     env = dict(os.environ, IDEIL_PTY_START=suite, IDEIL_TIMING_BOUND_LIST=lst, IDEIL_TEST_SLOTS="0")
     p = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "tests", "pty", "run_par.py"), "-j", "2",
                         "--log-dir", os.path.join(d, "pty-logs"), "--durations", os.path.join(d, "none.tsv")],
                        capture_output=True, text=True, env=env, check=False)
     out = p.stdout
     for want in ("test_unmarked (test_plant.Plant.test_unmarked) ... FLAKY", "pty: FLAKY: test_plant.Plant.test_unmarked",
-                 "pty: RETRIED: test_plant.Plant.test_marked", "test_always (test_plant.Plant.test_always) ... FAIL",
-                 "FAILED (failures=1, flaky=1, retried=1)"):
+                 "pty: RETRIED: test_plant.Plant.test_marked ", "test_always (test_plant.Plant.test_always) ... FAIL",
+                 "pty: FLAKY: test_plant.Plant.test_marked_state ", "pty: FLAKY: test_plant.Plant.test_marked_both ",
+                 "pty: FLAKY: test_plant.Plant.test_marked_error ", "FAILED (failures=1, flaky=4, retried=1)"):
         if want not in out:
             bad.append("pty runner: no %r in its output:\n%s" % (want, out[-1500:]))
     if p.returncode != 1:
@@ -314,7 +399,7 @@ def main(argv):
         return 0 if why else 1
     if cmd == "rerun":
         opts = {"--runner": None, "--jobs": None, "--logs": None, "--checks": "", "--prefix": "", "--list": LIST,
-                "--only": ""}
+                "--only": "", "--fail-codes": "1"}
         env, keep, i = [], [], 0
         while i < len(rest):
             k = rest[i]
@@ -332,8 +417,13 @@ def main(argv):
             print("retry_rule: rerun needs --runner, --jobs and --logs", file=sys.stderr)
             return 2
         only = [g for g in opts["--only"].split(",") if g]
+        try:
+            codes = tuple(int(c) for c in opts["--fail-codes"].split(",") if c)
+        except ValueError:
+            print("retry_rule: --fail-codes takes exit codes: %s" % opts["--fail-codes"], file=sys.stderr)
+            return 2
         return rerun(opts["--runner"], opts["--jobs"], opts["--logs"], opts["--checks"], env,
-                     opts["--prefix"], opts["--list"], only, keep)
+                     opts["--prefix"], opts["--list"], only, keep, codes)
     print(__doc__)
     return 2
 

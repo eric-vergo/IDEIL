@@ -49,11 +49,16 @@ def timing_max_load():
         return float(os.cpu_count() or 1)
 
 
+# The words a time bound's failure starts with (`load_bound`): tests/pty/run_par.py counts a retried pass of
+# a test that scripts/timing-bound.txt lists as RETRIED only when every failure of its first run says so.
+TIME_BOUND = "time bound exceeded: "
+
+
 def load_bound(test, ok, msg):
     """A check that bounds a wall time: it passes when `ok`; when it fails while the 1-minute load
     average is above `timing_max_load()`, it prints `NOT COMPARABLE: <test> (load <l> > <max>;
     <msg>)` on stderr and skips the test instead of failing it, as the Lean suites report a timing
-    check measured on a busy machine; at or below that load it fails with `msg`."""
+    check measured on a busy machine; at or below that load it fails with `TIME_BOUND` and `msg`."""
     if ok:
         return
     load, limit = os.getloadavg()[0], timing_max_load()
@@ -61,7 +66,7 @@ def load_bound(test, ok, msg):
         sys.stderr.write("NOT COMPARABLE: %s (load %.1f > %.0f; %s)\n"
                          % (test.id(), load, limit, msg))
         test.skipTest("not comparable at load %.1f: %s" % (load, msg))
-    test.fail(msg)
+    test.fail(TIME_BOUND + msg)
 
 
 def quiet_crashes():

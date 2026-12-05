@@ -243,7 +243,9 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
   bounded at twice what was seen, so a stage does not pass only on its retry. A failed test-binary stage
   runs once more alone (`scripts/retry_rule.py`); its pass is `RETRIED`, a counted pass, only when every
   check that failed the first time (its `FAIL:` lines) is timing-bound (`scripts/timing-bound.txt`: the
-  timing stages' units), and `FLAKY`, a failure, otherwise; the retry names the failed checks. Splitting the stub suite into stages by selectors was
+  timing stages' units) and the first run ended with the "checks failed" status 1 (a crash, a signal or
+  the stage's timeout is never retried as a bound), and `FLAKY`, a failure, otherwise; the retry names
+  the failed checks, each whole. Splitting the stub suite into stages by selectors was
   rejected: it needs a selector per half and a check that the halves equal the suite.
 - **Every entry point is run.** `LeanTests/TestEntryPoints.lean`, a unit of the stub suite, reads the
   sources under `LeanTests/` and fails, by name, on every entry point (a public top-level `def` whose

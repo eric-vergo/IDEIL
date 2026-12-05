@@ -53,6 +53,8 @@ def _alarm(_sig, _frame):
 
 @unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
 class StressTest(unittest.TestCase):
+    """The paste and the monkey: what they assert is the app's state (none of these is timing-bound)."""
+
     def setUp(self):
         """Create the temporary directory and arm a TEST_TIMEOUT-second alarm."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-stress-")
@@ -80,34 +82,6 @@ class StressTest(unittest.TestCase):
         a.wait_for(r"IDEiL  ", timeout)
         return a
 
-    def test_big50k_open_and_navigate(self):
-        """A 50 000-line file opens in under 15 s, and Ctrl-End, PgUp, Ctrl-Home, PgDn, an edit and
-        its undo land on the expected lines.
-        """
-        path = ensure_big50k()
-        t0 = time.time()
-        # the waits are generous (functional); the 15 s bound below is the timing check
-        a = self.app(path, 120, 40, timeout=60)
-        a.wait_for(r"-- line 38\b", 60)
-        t_open = time.time() - t0
-        a.send_keys("<C-End>")
-        t = a.wait_for(r"Ln 50001, Col 24", 10)
-        self.assertIn("def last : Nat := 50000", t)
-        a.send_keys("<PgUp>" * 20)
-        a.wait_for(r"Ln 49241, Col", 10)  # 50001 - 20 * 38
-        a.send_keys("<C-Home>")
-        a.wait_for(r"Ln 1, Col 1 ", 10)
-        a.send_keys("<PgDn>" * 100)
-        a.wait_for(r"Ln 3801, Col 1 ", 10)
-        # an edit and its undo in the big buffer
-        a.send_keys("X")
-        a.wait_for(r"big50k\.lean\*  Ln 3801, Col 2 ", 10)
-        a.send_keys("<C-z>")
-        a.wait_for(r"Ln 3801, Col 1 ", 10)
-        load_bound(self, t_open < 15.0, "opening 50k lines took %.1f s" % t_open)
-        self.assertTrue(a.proc.isalive())
-        sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (t_open, a.proc_rss()))
-
     def test_paste_10k_chars(self):
         """A 10 000-character bracketed paste arrives complete, saves exactly, and one undo step
         removes all of it.
@@ -134,38 +108,10 @@ class StressTest(unittest.TestCase):
         a.wait_for(r"Ln 1, Col 1 ", 10)
         self.assertEqual(a.row(0)[6:].strip(), "")
 
-    def test_resize_storm(self):
-        """Twenty random resizes are absorbed quickly, then the app repaints to match a fresh
-        instance of the final size, and Ctrl-L restores a wiped screen.
-        """
-        path = os.path.join(FIXTURES, "big5k.lean")
-        a = self.app(path, 120, 40)
-        a.send_keys("<F9>")
-        a.wait_for(r"│ Infoview")
-        rnd = random.Random(3)
-        t0 = time.time()
-        for _ in range(20):
-            a.resize(rnd.randint(30, 200), rnd.randint(5, 60))
-            time.sleep(0.1)
-            a.pump()
-        self.assertLess(time.time() - t0, 3.0)
-        a.resize(100, 30)
-        fresh = self.app(path, 100, 30)
-        fresh.send_keys("<F9>")
-        fresh.wait_for(r"│ Infoview")
-        # the app repaints fully after the final size change, without help
-        a.wait_until(lambda x: x.text() == fresh.text(), "repaint matching a fresh 100x30 instance",
-                     10)
-        # and Ctrl-L restores a wiped terminal model
-        a.stream.feed(b"\x1b[2J")
-        a.send_keys("<C-l>")
-        a.wait_until(lambda x: x.text() == fresh.text(), "Ctrl-L redraw", 10)
-        self.assertTrue(a.row(29).startswith("IDEiL  "))
-        self.assertTrue(a.proc.isalive())
-
     def test_monkey_rss_bounded(self):
         """A random key and resize monkey for MONKEY_SECONDS leaves the app alive and its memory
-        within three times its starting size.
+        within three times its starting size (a memory peak bounded by the undo history's limits,
+        not by the machine's load, so a failure is never a busy machine's).
         """
         # A small file: the undo history keeps line changes within a step limit and a line budget
         # (Ideil/Core/Undo.lean), so the memory stays within three times its start.
@@ -194,6 +140,131 @@ class StressTest(unittest.TestCase):
         sys.stderr.write("[monkey %d actions, rss first %d kB max %d kB] " % (sent, first, peak))
         self.assertLessEqual(peak, 3 * first,
                              "RSS grew from %d kB to %d kB: %s" % (first, peak, samples))
+
+
+class _ClassApps(unittest.TestCase):
+    """A class whose apps live for the whole class: `setUpClass` starts them and measures, each test
+    asserts one thing about what was measured, so a time bound and the state checks are separate
+    tests (scripts/timing-bound.txt lists only the time bounds)."""
+
+    @classmethod
+    def start(cls, path, cols, rows, timeout=10):
+        """Start the app on `path` with the engine off and wait up to `timeout` s for the title bar."""
+        a = App(path, cols, rows, env={"IDEIL_ENGINE": "off"})
+        cls.apps.append(a)
+        a.wait_for(r"IDEiL  ", timeout)
+        return a
+
+    @classmethod
+    def setUpClass(cls):
+        """Arm the alarm and run the class's measurement (`measure`)."""
+        cls.apps = []
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+        try:
+            cls.measure()
+        except BaseException:
+            cls.tearDownClass()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        """Disarm the alarm, dump and close the apps."""
+        signal.alarm(0)
+        for a in cls.apps:
+            a.dump("stress-" + cls.__name__)
+            a.close()
+        cls.apps = []
+
+    def setUp(self):
+        """Re-arm the alarm for this test."""
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+
+    def tearDown(self):
+        """Disarm the alarm."""
+        signal.alarm(0)
+
+
+@unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
+class Big50kTest(_ClassApps):
+    """A 50 000-line file: the time to its first screen (timing-bound) and the moves in it."""
+
+    @classmethod
+    def measure(cls):
+        """Open the file at 120 x 40 and record the seconds to its first screen."""
+        path = ensure_big50k()
+        t0 = time.time()
+        # the waits are generous (functional); the bound of `test_open_time` is the timing check
+        cls.app = cls.start(path, 120, 40, timeout=60)
+        cls.app.wait_for(r"-- line 38\b", 60)
+        cls.t_open = time.time() - t0
+        sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (cls.t_open, cls.app.proc_rss()))
+
+    def test_open_time(self):
+        """The file shows its first screen within 15 s (the only assertion: a wall time)."""
+        load_bound(self, self.t_open < 15.0, "opening 50k lines took %.1f s" % self.t_open)
+
+    def test_navigate(self):
+        """Ctrl-End, PgUp, Ctrl-Home, PgDn, an edit and its undo land on the expected lines."""
+        a = self.app
+        a.send_keys("<C-End>")
+        t = a.wait_for(r"Ln 50001, Col 24", 10)
+        self.assertIn("def last : Nat := 50000", t)
+        a.send_keys("<PgUp>" * 20)
+        a.wait_for(r"Ln 49241, Col", 10)  # 50001 - 20 * 38
+        a.send_keys("<C-Home>")
+        a.wait_for(r"Ln 1, Col 1 ", 10)
+        a.send_keys("<PgDn>" * 100)
+        a.wait_for(r"Ln 3801, Col 1 ", 10)
+        # an edit and its undo in the big buffer
+        a.send_keys("X")
+        a.wait_for(r"big50k\.lean\*  Ln 3801, Col 2 ", 10)
+        a.send_keys("<C-z>")
+        a.wait_for(r"Ln 3801, Col 1 ", 10)
+        self.assertTrue(a.proc.isalive())
+
+
+@unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
+class ResizeStormTest(_ClassApps):
+    """Twenty random resizes: the time they take (timing-bound), then the repaint after them."""
+
+    @classmethod
+    def measure(cls):
+        """Open big5k.lean with the infoview at 120 x 40, resize it twenty times, record the time."""
+        cls.path = os.path.join(FIXTURES, "big5k.lean")
+        a = cls.app = cls.start(cls.path, 120, 40)
+        a.send_keys("<F9>")
+        a.wait_for(r"│ Infoview")
+        rnd = random.Random(3)
+        t0 = time.time()
+        for _ in range(20):
+            a.resize(rnd.randint(30, 200), rnd.randint(5, 60))
+            time.sleep(0.1)
+            a.pump()
+        cls.t_storm = time.time() - t0
+
+    def test_storm_time(self):
+        """The twenty resizes with their 0.1 s pauses are absorbed within 3 s (only a wall time)."""
+        load_bound(self, self.t_storm < 3.0, "twenty resizes took %.2f s" % self.t_storm)
+
+    def test_repaint(self):
+        """The app repaints to match a fresh instance of the final size, and Ctrl-L restores a wiped
+        screen."""
+        a = self.app
+        a.resize(100, 30)
+        fresh = self.start(self.path, 100, 30)
+        fresh.send_keys("<F9>")
+        fresh.wait_for(r"│ Infoview")
+        # the app repaints fully after the final size change, without help
+        a.wait_until(lambda x: x.text() == fresh.text(), "repaint matching a fresh 100x30 instance",
+                     10)
+        # and Ctrl-L restores a wiped terminal model
+        a.stream.feed(b"\x1b[2J")
+        a.send_keys("<C-l>")
+        a.wait_until(lambda x: x.text() == fresh.text(), "Ctrl-L redraw", 10)
+        self.assertTrue(a.row(29).startswith("IDEiL  "))
+        self.assertTrue(a.proc.isalive())
 
 
 if __name__ == "__main__":

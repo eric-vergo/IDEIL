@@ -147,9 +147,9 @@ if [ $FAILED -eq 0 ]; then
   stage unit-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test
 fi
 # first_failures LOG...: the names of the failed checks in a test binary's logs (its `FAIL: <name>` lines),
-# at most three, `; `-separated, each cut to 70 characters ("" when none is named).
+# at most three, `; `-separated, each whole ("" when none is named).
 first_failures() {
-  cat "$@" 2>/dev/null | sed -n 's/^FAIL: //p' | cut -c1-70 | head -3 | paste -sd ';' - | sed 's/;/; /g'
+  cat "$@" 2>/dev/null | sed -n 's/^FAIL: //p' | head -3 | awk 'NR > 1 { printf "; " } { printf "%s", $0 }'
 }
 # the test stages: name, timeout, command (in the serial run's order; between them the build stages)
 T=()

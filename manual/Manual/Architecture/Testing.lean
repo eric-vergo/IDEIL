@@ -693,8 +693,10 @@ tag := "arch-testing-gate-run"
 * A failed test binary runs one more time alone, again through `par.py`
   ({file}`scripts/retry_rule.py`). If that run passes, and each check that failed the first time is
   in {file}`scripts/timing-bound.txt`, the stage is `RETRIED`. This is a pass, and the summary
-  counts it. Each line of the list names a check that measures a duration, a rate or a CPU budget,
-  and gives the reason. If another check failed the first time, the stage is `FLAKY`. This is a
+  counts it. Each line of the list names a check that asserts only a time, CPU or memory bound,
+  and gives the quantity that it bounds. If another check failed the first time, the stage is
+  `FLAKY`. If the first run crashed, stopped on a signal or a time limit, or ended with a status
+  other than 1, the stage is also `FLAKY`, whatever checks it named. This is a
   failure, and the log of the first run stays as `<stage>.first.log`. All runners use the same rule.
 * It runs each job in its own process group, and ends the group when the job ends. Thus no child of
   a finished or timed-out stage continues to run. The stage `par-selftest`

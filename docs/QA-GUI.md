@@ -125,8 +125,9 @@ table: "Reading accept.sh" below).
   `flock` on `/tmp/ideil-test-slots/slot-<k>`, shared by every runner of every worktree). A flow, test,
   lane or check that fails while others run is run once more alone (`scripts/retry_rule.py`, one rule for
   every runner). When that run passes, the result is **RETRIED**, a counted pass, only if the check is
-  marked timing-bound in `scripts/timing-bound.txt` (it asserts a duration, a rate or a CPU budget; each
-  row says why); any other check is **FLAKY**, which is not a pass: the stage and the run end non-green,
+  marked timing-bound in `scripts/timing-bound.txt` (it asserts only a time, CPU or memory bound; each
+  row says the quantity) and its first run ended with the runner's "checks failed" status (never after a
+  crash, a signal or a timeout); any other check is **FLAKY**, which is not a pass: the stage and the run end non-green,
   the first run's log is kept as `<name>.first.log` and named. A retry that fails again is FAIL. The
   lines: `<runner>: RETRIED: <check> (timing-bound: …; first log …)`, `<runner>: FLAKY: <check> (…)`;
   `qa.sh`'s summary `<stage>=RETRIED(…)` or `<stage>=FLAKY(…)` and `QA PASS (…; retried: …)`; every job has its own temp
