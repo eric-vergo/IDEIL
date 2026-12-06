@@ -57,6 +57,7 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   # and its process group when it leads one (its children are then in it, also after it exits)
   [ "$(ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ')" = "$$" ] && echo "$$" >"$_hi_h/.ideil-home-group"
   export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
+  _hi_first=1
   # removed when this shell exits (unless the shell already has an EXIT trap, which is left as it is)
   # shellcheck disable=SC2064
   # (the list goes through a file: a command substitution's subshell does not see zsh's traps)
@@ -70,24 +71,30 @@ fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
 # The shells the suites start (the terminal panel, `launch-elan` flows) read no start-up file of the
 # real home: zsh reads its rc files from ZDOTDIR, bash an interactive file from BASH_ENV, sh from
-# ENV. ZDOTDIR points at the scratch home; BASH_ENV, ENV and PROMPT_COMMAND go; so does every other
-# variable whose value names the real home (XDG_* folders, a tool's cache folder), except those the
-# suites need from it on purpose (`_hi_keep`): the toolchain (ELAN_HOME, the suite toolchain), the
-# Python user site, the browser cache, IDEIL_* settings a caller names, and PATH, PWD and OLDPWD.
-# The Python twin is home_isolate.scrub().
+# ENV. ZDOTDIR points at the scratch home; BASH_ENV, ENV and PROMPT_COMMAND go. At the first
+# isolation (not in a nested script, whose caller set its variables on purpose) so does every other
+# variable whose value is a path in the real home or a `:` list of paths with one there (XDG_*
+# folders, a tool's cache folder), except those the suites need from it (`_hi_keep`): the toolchain
+# (ELAN_HOME, the suite toolchain), the Python user site, the browser cache, IDEIL_* settings, and
+# PATH, PWD and OLDPWD. A value with a blank or a `=` is a setting, not a path, and stays. The Python
+# twin is home_isolate.scrub().
 export ZDOTDIR="$HOME"
 unset BASH_ENV ENV PROMPT_COMMAND USER_ZDOTDIR
-_hi_keep=" HOME CFFIXED_USER_HOME ZDOTDIR ELAN_HOME PYTHONUSERBASE PLAYWRIGHT_BROWSERS_PATH PATH PWD OLDPWD "
-for _hi_n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
-  case "$_hi_keep" in *" $_hi_n "*) continue ;; esac
-  case "$_hi_n" in IDEIL_*) continue ;; esac
-  eval "_hi_v=\${$_hi_n-}"
-  case "$_hi_v" in
-    "$IDEIL_REAL_HOME" | "$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME" | *:"$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME":*)
-      unset "$_hi_n" ;;
-  esac
-done
-unset _hi_n _hi_v _hi_keep
+if [ -n "${_hi_first:-}" ]; then
+  _hi_keep=" HOME CFFIXED_USER_HOME ZDOTDIR ELAN_HOME PYTHONUSERBASE PLAYWRIGHT_BROWSERS_PATH PATH PWD OLDPWD "
+  for _hi_n in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+    case "$_hi_keep" in *" $_hi_n "*) continue ;; esac
+    case "$_hi_n" in IDEIL_*) continue ;; esac
+    eval "_hi_v=\${$_hi_n-}"
+    case "$_hi_v" in *" "* | *=*) continue ;; esac
+    case "$_hi_v" in
+      "$IDEIL_REAL_HOME" | "$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME" | *:"$IDEIL_REAL_HOME"/* | *:"$IDEIL_REAL_HOME":*)
+        unset "$_hi_n" ;;
+    esac
+  done
+  unset _hi_n _hi_v _hi_keep
+fi
+unset _hi_first
 # The toolchain every suite runs under (docs/design/testing.md): the one this
 # checkout's lean-toolchain names, its bin first on PATH, never elan's default (scripts/env.sh).
 # shellcheck source=env.sh

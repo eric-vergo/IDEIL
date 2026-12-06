@@ -58,17 +58,23 @@ KEEP = {"HOME", "CFFIXED_USER_HOME", "ZDOTDIR", "ELAN_HOME", "PYTHONUSERBASE", "
 
 
 def names_home(value, real):
-    """Whether `value` names the folder `real` or a path under it (alone or as one item of a `:` list)."""
+    """Whether `value` names the folder `real` or a path under it (alone or as one item of a `:` list); a value with
+    a blank or a `=` is a setting, not a path."""
+    if " " in value or "=" in value:
+        return False
     return any(v == real or v.startswith(real + "/") for v in value.split(":"))
 
 
-def scrub(env, real, scratch):
+def scrub(env, real, scratch, first=True):
     """The shells the suites start read no start-up file of the real home `real`: ZDOTDIR is the scratch home,
-    BASH_ENV, ENV, PROMPT_COMMAND and USER_ZDOTDIR go, and so does every other variable that names `real`, except
-    `KEEP` and the IDEIL_* settings a caller names (scripts/home-isolate.sh does the same)."""
+    BASH_ENV, ENV, PROMPT_COMMAND and USER_ZDOTDIR go, and at the first isolation (`first`; a nested process keeps
+    what its caller set on purpose) so does every other variable that names `real`, except `KEEP` and the IDEIL_*
+    settings (scripts/home-isolate.sh does the same)."""
     env["ZDOTDIR"] = scratch
     for k in ("BASH_ENV", "ENV", "PROMPT_COMMAND", "USER_ZDOTDIR"):
         env.pop(k, None)
+    if not first:
+        return
     for k in [k for k, v in env.items() if k not in KEEP and not k.startswith("IDEIL_") and names_home(v, real)]:
         env.pop(k, None)
 
@@ -79,7 +85,7 @@ def isolate():
     real = env.get("IDEIL_REAL_HOME")
     if real and env.get("HOME") and env["HOME"] != real:
         env.setdefault("CFFIXED_USER_HOME", env["HOME"])
-        scrub(env, real, env["HOME"])
+        scrub(env, real, env["HOME"], first=False)
         env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh
         env.setdefault("IDEIL_STATUS_BAR", "on")  # the suites' status bar, as home-isolate.sh
         pin_toolchain()
@@ -435,6 +441,8 @@ def selftest():
                                                            os.path.expanduser("~"), ".elan")
         base.update(HOME=realhome, ZDOTDIR=realhome, ELAN_HOME=elan, XDG_CONFIG_HOME=os.path.join(realhome, ".config"),
                     PROMPT_COMMAND="echo prompt >> %s" % mark)
+        # a setting that names a path there among other words (a runner's GUI_DRIVE_ENV) is no path: it stays
+        base["SUITE_SETTING"] = "X=1 PATH=%s/bin" % realhome
         planted = {"BASH_ENV": os.path.join(realhome, ".bashrc"), "ENV": os.path.join(realhome, ".profile")}
         if shutil.which("zsh"):
             # (BASH_ENV and ENV are set inside the shell that sources the script, so that only the shells it
@@ -451,6 +459,8 @@ def selftest():
                     not ln.startswith("IDEIL_")]
             if p.returncode != 0 or left:
                 bad.append("the sourced script left variables naming the real home: %r %r" % (left, p.stderr[-300:]))
+            if "SUITE_SETTING=X=1" not in p.stdout:
+                bad.append("the sourced script dropped a setting that names a path in the real home")
             code = ("import sys, subprocess, os; sys.path.insert(0, %r); import home_isolate as h; h.isolate(); "
                     "subprocess.run(['zsh', '-i', '-c', 'true']); subprocess.run(['bash', '-c', 'true']); "
                     "print(sorted(k for k, v in os.environ.items() if h.names_home(v, %r)))" % (here, realhome))
