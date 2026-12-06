@@ -1320,7 +1320,9 @@ PY
     quit-save-all)  # the quit dialog's default button, Save All, by Enter: two unsaved tabs saved and IDEiL quits,
       # the Scratchpad input's recovery copy the only one left, and the next start restores the input
       # (tests/gui/quit_save_all.txt, tests/gui/quit_save_all_restore.txt); then with recovery copies on and their folder not
-      # writable (tests/gui/quit_save_all_nocopy.txt); then with one file read-only: the other saved, IDEiL stays open
+      # writable, the Scratchpad's input asked about alone after Save All (tests/gui/quit_save_all_nocopy.txt); then with
+      # recovery copies off, likewise (tests/gui/quit_save_all_input_off.txt); then with one file read-only: the other
+      # saved, IDEiL stays open
       # and names the file (tests/gui/quit_save_all_one_fails.txt). After each app exited, the runner reads the disk.
       w="$(mktemp -d /tmp/ideil-app-quit-save.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/home"
       printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"
@@ -1350,6 +1352,13 @@ PY
               echo "app-flows: FAIL ($f nocopy: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
             else summary="$summary $f-nocopy:saved"; chmod 700 "$w/home/recover"; rm -rf "$w" "$w.run"; fi
           else chmod 700 "$w/home/recover"; fi
+          w="$(mktemp -d /tmp/ideil-app-quit-save-off.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
+          if run quit_save_all_input_off "$w/proj" "IDEIL_ENGINE=off IDEIL_RECOVERY=off APP_FLOWS_DIR=$w/proj" \
+              tests/fixtures/ok.lean; then
+            if [ "$(head -1 "$w/proj/ok.lean")" != "-- saved with recovery copies off$(head -1 tests/fixtures/ok.lean)" ]; then
+              echo "app-flows: FAIL ($f copies off: on disk after the quit: '$(head -1 "$w/proj/ok.lean")')"; fail=1
+            else summary="$summary $f-copies-off:saved"; rm -rf "$w" "$w.run"; fi
+          fi
           w="$(mktemp -d /tmp/ideil-app-quit-save-fails.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj"
           printf 'def a := 1\n' > "$w/a.lean"; printf 'def b := 2\n' > "$w/b.lean"; chmod 444 "$w/b.lean"
           if run quit_save_all_one_fails "$w/proj" "IDEIL_ENGINE=off APP_FLOWS_DIR=$w/proj" "$w/a.lean" "$w/b.lean"; then

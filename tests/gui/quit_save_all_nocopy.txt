@@ -1,12 +1,21 @@
 # Quit when no recovery copy can be written (tests/gui/app-flows.sh flow `quit-save-all`, second part: the
-# recovery folder cannot be written, mode 0500), then Enter on the quit dialog's default button, Save All: the
-# file is saved and IDEiL quits; the runner reads the file on disk after the app exited.
+# recovery folder cannot be written, mode 0500), with an unsaved file and the Scratchpad's input: the quit dialog
+# names both; Enter on its default button, Save All, saves the file, and the quit then asks about the input alone
+# (it cannot be saved to a file: Quit and Cancel); the quit key again quits. The runner reads the file on disk
+# after the app exited.
 resize 140 40
 wait 500
 type -- saved although no copy could be written
 expect dirty = true
 expect 15000 message ~ Recovery copies cannot be written
+menu Lean Scratchpad
+expect focus = panel
+type #eval 6 * 7
+expect scratch = #eval 6 * 7
 menu IDEiL Quit IDEiL
 expect overlay = dialog Quit [Save All, Discard, Cancel]
-expect message ~ Unsaved changes in ok.lean
+expect message ~ Unsaved changes in ok.lean, the Scratchpad's input
 key Enter
+expect overlay = dialog Quit [Quit, Cancel]
+expect message ~ The Scratchpad's input has no recovery copy and cannot be saved
+key C-q
