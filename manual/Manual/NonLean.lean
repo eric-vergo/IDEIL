@@ -797,13 +797,14 @@ file := "Build-bundle-and-gate-scripts"
 
   The script builds `dist/IDEiL.app` (macOS, Apple Silicon): the editor's window as a
   double-clickable app. The assembly is `scripts/release-build.sh` --bundle, which the script runs
-  before it sources a file: the untrusted steps in the sandbox, the sealed build, and the assembly
-  by trusted scripts with the final check. The product's programs come only from the sealed build.
-  With --flavour test or --test, the programs come from the checkout's .lake, in `dist/test`/; the
-  claim does not cover the test build.
+  exactly once, before it sources a file: the untrusted steps in the sandbox, the sealed build, and
+  the assembly by trusted scripts with the final check. The product's programs come only from the
+  sealed build. With --flavour test or --test, the programs come from the checkout's .lake, in
+  `dist/test`/; the claim does not cover the test build.
 
   The script also runs the checks of the test bundle (--test, --test-only), the provenance check
-  (--provenance-only) and the copy to `/Applications` (--install).
+  (--provenance-only) and the copy to `/Applications` (--install). Only these test paths start
+  again under `scripts/crashpad-off.sh`, with the whole command line.
 
   Why not Lean: Shell, not Lean: it controls lake, codesign, hdiutil, open and cp to assemble a
   bundle. It must work before any IDEiL binary exists.
@@ -1063,35 +1064,40 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/identity.sh` (code)
 
   The build identity of a bundle: commit, source hash, input manifest hash, toolchain and date. The
-  script supplies the source with its manifest, and writes the stamp into the identity slot of the
-  binaries. It puts the identity into the bundled HTML, and verifies the manifest. It sets the
-  Source links of the bundled manual to the build commit (main for a dirty tree).
+  script supplies the source with its manifest (the names from the NUL-separated output of git,
+  refused when a name has a blank, a control character or a `.`, `..` or `.git` part), and writes
+  the stamp into the identity slot of the binaries. It puts the identity into HTML pages, sets the
+  Source links of a manual to the build commit (main for a dirty tree) through
+  `scripts/release-data.py`, and verifies the manifest.
 
   Why not Lean: Shell, not Lean: it runs when `scripts/bundle-app.sh` assembles the bundle, on
   files that git lists and on the bytes of built binaries. The byte patch and the hashing are a few
   lines of python3.
 
-  License: Apache-2.0. The file defines `usage`, `shipped_files`, `dirty`, `identity_of`,
-  `link_ref`, `source_url`, `entries`.
+  License: Apache-2.0. The file defines `usage`, `dirty`, `identity_of`, `link_ref`, `source_url`,
+  `copy_source`, `entries`.
 
 : `scripts/build-manifest.py` (code)
 
   The build manifests of a bundle. BUILD-INPUTS.json lists the flavour, the source, the toolchain,
   the Lake packages pinned by git, vendored dependencies, compilers, SDK and settings.
   BUILD-OUTPUTS.json lists the hash of each file, and the tree hash of the manual. In Mach-O files,
-  the hash is of the normalized file, with the signature cut off and the identity slot reset. The
-  script compares the manifests with a bundle. It also makes sure that no binary holds a `/Users`/
-  path except the paths of the toolchain itself.
+  the hash is of the normalized file, with the signature cut off and the identity slot reset. A
+  universal, 32-bit or malformed Mach-O file, and a file with bytes after its signature, is
+  refused. The script also reads the flags and the entitlements of a signature. The script compares
+  the manifests with a bundle. It also makes sure that no binary holds a `/Users`/ path except the
+  paths of the toolchain itself.
 
   Why not Lean: Python, not Lean: it runs when `scripts/bundle-app.sh` assembles the bundle, before
   a binary of the build can run. It reads git, the compilers and the bytes of the binaries.
 
   License: Apache-2.0. The file defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
-  `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `stamped_slot`,
-  `editor_problems`, `codesign_problem`, `file_entry`, `toolchain_dir`, `sdk_of`, `lake_packages`,
-  `generator_packages`, `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`,
-  `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `user_strings`, `allowed_strings`,
-  `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
+  `tree_hash`, `macho_load_commands`, `signature_info`, `flag_names`, `reset_slot`, `normal_macho`,
+  `stamped_slot`, `editor_problems`, `codesign_problem`, `file_entry`, `file_entry_bytes`,
+  `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`, `inputs`, `write_json`,
+  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
+  `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
+  `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1347,22 +1353,23 @@ file := "Build-bundle-and-gate-scripts"
   The script makes a release in three phases, or assembles a bundle for bundle-app.sh (--bundle).
   Before a release, it makes the published tree as one commit with a reproducible hash. Phase A
   runs each untrusted step (the release check, the art, the manual, the books, the generator) in
-  the sandbox of `scripts/phase-a.sb`, checks that no process of the phase stays, and records the
-  digests of the output. Phase B is the sealed build of the commit.
+  the sandbox of `scripts/phase-a.sb`. Then `scripts/release-data.py` copies the output of phase A
+  into the private folder of phase C, with its manifest. Phase B is the sealed build of the commit.
 
-  Phase C uses only trusted scripts and system tools: the proofs stage, the assembly from the
-  sealed programs and the checked data, the signature, and `ideil --verify-build` on a copy in the
-  sandbox. The last step that touches the artifacts is the final check: each program against the
-  normalized digest in the seal, the data against the manifest of phase A, and the same check in
-  the disk image. It pushes and installs nothing.
+  Phase C uses only trusted scripts and system tools: the proofs stage, the check of the Proved
+  Properties chapter against the verdict and its first page written from the verdict
+  (`scripts/proved-pages.py`), the assembly from the sealed programs and the checked data, the
+  signature with the hardened runtime, and `ideil --verify-build` on a copy in the sandbox. The
+  last step that touches the artifacts is the final check: each program against the normalized
+  digest in the seal and its signature flags and entitlements, the data against the manifest of
+  phase A, and the same check in the disk image. It pushes and installs nothing.
 
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
 
   License: Apache-2.0. The file defines `usage`, `fail`, `step`, `clean_git`, `size_hash`, `sha`,
-  `normal`, `is_macho`, `seal_line`, `pa_run`, `pa_manifest`, `data_problems`, `pa_digest_of`,
-  `take`, `code_problems`, `same_data`, `final_check`, `finish`, `selftest`, `recheck_release`,
-  `main`.
+  `normal`, `seal_line`, `pa_run`, `take`, `final_check`, `finish`, `sign_one`, `selftest`,
+  `recheck_release`, `main`.
 
 : `scripts/release-check.sh` (code)
 
@@ -1468,9 +1475,10 @@ file := "Build-bundle-and-gate-scripts"
   The files of the trusted base of the proofs check and of the release: the sources and the build
   of the check itself, the sealed build, every script, profile and pin file that phases B and C of
   the release run or read, the lakefiles and the C code, which the check cannot judge. Its header
-  names the trust outside the repository and the untrusted, sandboxed phase A.
-  `bash scripts/release-check.sh --tracked` prints the files of the list that a branch changed, and
-  the release refuses a script of the list that is not the release commit's.
+  names the trust outside the repository and the untrusted, sandboxed phase A, and its `#tool`
+  lines name each system tool that phases B and C run. `bash scripts/release-check.sh --tracked`
+  prints the files of the list that a branch changed, and the release refuses a script of the list
+  that is not the release commit's.
 
   Why not Lean: Data, not Lean: one path for each line, read by a shell script.
 
@@ -1482,14 +1490,15 @@ file := "Build-bundle-and-gate-scripts"
   checks of a sealed root (owned by the account, not writable by others, not a symbolic link), the
   bounded removal of a sealed directory (directly under its root, its name, its marker, no link
   followed), the result file of the sealed build, the proofs stage that the gate and the release
-  both run, the sandbox of phase A and the check that no process of phase A stays.
+  both run (the module names read NUL-separated), the sandbox of phase A and the check that reports
+  a process of phase A that stays.
 
   Why not Lean: Shell, not Lean: the scripts that source it run before any IDEiL program exists.
 
   License: Apache-2.0. The file defines `rl_user_tmp`, `rl_plain_path`, `rl_root_ok`,
   `rl_private_dir`, `rl_marker`, `rl_started`, `rl_bounded_remove`, `rl_stale_sweep`,
-  `rl_result_new`, `rl_result_get`, `rl_result_drop`, `rl_proofs_stage`, `rl_sandboxed`,
-  `rl_left_processes`.
+  `rl_result_new`, `rl_result_get`, `rl_result_drop`, `rl_proofs_stage`, `rl_proof_modules`,
+  `rl_sandboxed`, `rl_left_processes`.
 
 : `scripts/tree-export.py` (code)
 
@@ -1500,22 +1509,63 @@ file := "Build-bundle-and-gate-scripts"
   committed, staged-modified or worktree-modified.
 
   An attribute that would make a checkout differ from the blobs, on an exported path, is a fault.
-  The self-test plants a filter and `export-subst` through the configuration, `export-ignore`,
-  `assume-unchanged`, `skip-worktree`, a staged edit and a symbolic link.
+  So is a path with an empty, `.`, `..` or `.git` part, a NUL, a backslash or a control character,
+  and two paths that are one name on this file system; each file is written only under the
+  destination, with no link followed. The self-test plants a filter and `export-subst` through the
+  configuration, `export-ignore`, `assume-unchanged`, `skip-worktree`, a staged edit, a symbolic
+  link and crafted trees with `..` and such names.
 
   Why not Lean: Python, not Lean: it runs before any build, in the sealed build and the release,
   and reads the binary stream of git.
 
   License: Apache-2.0. The file defines `git`, `selected`, `entries`, `blob_id`, `cat_blobs`,
-  `attr_faults`, `write`, `export`, `selftest`, `main`.
+  `attr_faults`, `path_fault`, `fold`, `path_faults`, `write`, `export`, `selftest`, `main`.
+
+: `scripts/release-data.py` (code)
+
+  The trusted handling of untrusted bytes in the release. It copies the output of phase A into the
+  private folder of phase C: only files and folders, plain names, no link, no setuid bit, one hard
+  link, bounded counts and sizes; it writes a JSON manifest and checks a folder against it. It
+  compares the programs of a bundle with the seal and their signatures with a fixed policy (the
+  final check), rewrites only the pages that the manifest lists (the identity, the Source links),
+  checks the version, the toolchain name and the identity, writes Info.plist from a fixed key set
+  and checks that each script of phases B and C runs each system tool by an absolute path on the
+  list of the trusted base.
+
+  Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
+  of the release can run, as the system Python without site packages.
+
+  License: Apache-2.0. The file defines `_bm`, `Refused`, `name_fault`, `walk`, `read_file`,
+  `entry_of`, `scan`, `write_new`, `take`, `write_dir`, `load_manifest`, `compare`, `read_seal`,
+  `signing_policy`, `signature_problems`, `final`, `rewrite_listed`, `rewrite_file`,
+  `stamp_identity`, `source_url`, `srclinks`, `check_version`, `check_toolchain`, `check_identity`,
+  `plist_doc`, `make_plist`, `make_entitlements`, `trusted_tools`, `shell_commands`, `strip_text`,
+  `tool_problems`, `selftest`, `deep`, `raises_os`, `main`, `run`, `usage`.
+
+: `scripts/proved-pages.py` (code)
+
+  The Proved Properties chapter of the bundled manual against the verdict of the sealed build. It
+  parses each page with the HTML parser of Python and requires that the chapter shows exactly the
+  theorems of `proved.tsv`, each on the page of its group, and that no other page shows one; it
+  also requires each part of the manual that the sources include. It writes the first page of the
+  chapter from the verdict alone, with no script.
+
+  Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
+  reads the rendered pages as data.
+
+  License: Apache-2.0. The file defines `Refused`, `slug`, `Page`, `read_page`, `pages`,
+  `read_verdict`, `doc_title`, `page_path`, `expected_pages`, `check`, `inline`, `intro`,
+  `render_text`, `render`, `selftest`, `main`, `run`, `usage`.
 
 : `scripts/phase-a.sb` (code)
 
-  The sandbox profile of the untrusted steps of the release (`/usr/bin/sandbox-exec -f`): reads are
-  allowed; writes only in the folders that the release names (the tree of phase A, and for a bundle
-  the build folders of the checkout), the terminal devices and `/dev/null`; writes to the sealed
-  root, the toolchain, the folder of phase C and the trusted scripts are denied after those rules;
-  no network, no Apple events, no LaunchServices.
+  The sandbox profile of the untrusted steps of the release (`/usr/bin/sandbox-exec -f`): writes
+  only in the folders that the release names (the tree of phase A, and for a bundle the build
+  folders of the checkout), the terminal devices and `/dev/null`; writes to the sealed root, the
+  toolchain, the folder of phase C and the trusted scripts are denied after those rules. Reads of
+  the home are denied, except the Lean toolchains and the named folders. Each mach service is
+  denied except four that the honest steps need, each with its reason. No network, Apple events,
+  signals to other processes, launchd jobs, sysctl writes, system sockets or setuid programs.
 
   Why not Lean: A sandbox profile, not Lean: macOS reads it in its own language (SBPL) before the
   untrusted step starts.
@@ -2150,7 +2200,9 @@ file := "macOS-app-shell"
 : `mac/Info.plist` (code)
 
   The bundle description of IDEiL.app: the name, the bundle id, the version, the executable, the
-  icon and the `.lean` document type.
+  icon and the `.lean` document type. The release does not copy it: `scripts/release-data.py`
+  writes the bundle's Info.plist from a fixed key set and refuses a committed file that holds other
+  keys or values.
 
   Why not Lean: An XML property list, because macOS reads only this format from
   `Contents/Info.plist`. It holds no logic.

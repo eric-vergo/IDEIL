@@ -261,7 +261,10 @@ modules, the lakefiles, manifests and pins, `.gitattributes`, the toolchain, the
 generated files, is most of the tree, so a list of paths that trigger them was dropped as one more thing
 that could miss a change), always in a sealed build (`scripts/sealed-build.sh`: a new private directory with the branch's tracked files,
 the packages at their pins and a clean environment, so the checkout's `.lake`, where the tests and the
-manual build, is never what the check reads); with
+manual build, is never what the check reads). The gate's proofs stage is a development check: it runs
+in the developer's account beside the unsandboxed tests, which could write its sealed directory, so
+only the release (`scripts/release-build.sh`, which runs repository code only in its sandbox before
+the sealed build) carries the claim of `docs/design/proofs-package.md`, "The trusted base"; with
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
 the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its

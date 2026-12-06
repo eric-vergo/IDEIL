@@ -405,11 +405,25 @@ tag := "arch-testing-gates"
     builds the theorems and the product programs, and the checker reads the built modules.
   * The script writes a seal manifest with the SHA-256 of each built file.
   * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not
-    read in a sandbox first ({file}`scripts/phase-a.sb`). Then it runs the sealed build. Then
-    trusted scripts make the bundle. As its last step, the release script compares each program
-    of the bundle and of the disk image with its digest in the seal manifest.
+    read in a sandbox first ({file}`scripts/phase-a.sb`). The sandbox prevents writes outside the
+    folder of the step. It also prevents reads of the home folder, most system services and signals
+    to the release. A process of a step can continue after the step, and the sandbox continues to
+    limit it.
+  * Then the release script runs the sealed build. A trusted script
+    ({file}`scripts/release-data.py`) copies the output of the sandbox. It accepts only files and
+    folders with plain names. Then trusted scripts make the bundle. They use each system tool by its
+    full path.
+  * A trusted script ({file}`scripts/proved-pages.py`) compares the Proved Properties chapter of the
+    bundled manual with the verdict of the sealed build. Each theorem of the verdict must show one
+    time, on the page of its group. The script writes the first page of the chapter from the
+    verdict. That page has no script.
+  * As its last step, the release script compares each program of the bundle and of the disk image
+    with its digest in the seal manifest. It also compares the signature of each program with a
+    fixed policy.
   * The gate and the release run the same proofs stage on the sealed directory. The proofs stage
     compares the generated chapter with the committed one. It runs the self-test and con-leche.
+    Only the release gives the guarantee of the check. The gate runs its proofs stage near tests
+    that have no sandbox, so a PASS of the gate is a check for the developer.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and

@@ -544,9 +544,14 @@ same bytes.
 `scripts/release-build.sh` cuts a release from one commit, and with `--bundle` it is the assembly of
 `scripts/bundle-app.sh` on the checkout's tracked files. Its order is enforced by the script; the
 adversary is hostile repository content (product, tests, manual, tools, dependency working copies,
-build-time code), and the building account, its home, its toolchain installation and the operating
-system are trusted, with the condition that no other process of that account writes the sealed
-directory, the toolchain or the release's output while a release runs.
+build-time code, file names and strings in the tree), including what the release itself starts, and
+the building account, its home, its toolchain installation and the operating system are trusted, with
+the condition that no other process of that account writes the sealed directory, the toolchain or the
+release's output while a release runs. Every trusted script treats what comes from the repository or
+from phase A as hostile bytes: no file name, file content, string read from a source, count, size or
+path reaches a shell's word splitting, the program text of `sed`, `perl` or `awk`, an `xargs` without
+`-0`, a path join without a containment check, or an option position ("Hostile bytes in the trusted
+scripts", below).
 
 - **Phase A, untrusted, before any sealed build exists.** Every step that builds or runs repository code
   the check does not scan: the release check (`scripts/release-check.sh`, `release_check.py`), the art
@@ -554,53 +559,120 @@ directory, the toolchain or the release's output while a release runs.
   manual (`scripts/docs-build.sh` and its fingerprint), the Reference (`scripts/books-build.sh`), the
   generator (`scripts/generator-build.sh`: `libideil_vbp.dylib` and its fonts), and for the test flavour
   the test programs. Each runs under `/usr/bin/sandbox-exec -f scripts/phase-a.sb` with a clean
-  environment, a scratch HOME and TMPDIR, and the phase's random token in its environment. The profile
-  allows reads and denies every write except in phase A's own tree (a release works in an APFS copy of
-  the release checkout; `--bundle` also in the checkout's `.lake`, `manual/.lake`, `manual/_out`,
-  `generator/.lake` and the books folder), the terminal devices and `/dev/null`; writes to the sealed
-  root, the toolchain, phase C's folder and the trusted scripts are denied again after those rules (the
-  later rule wins), and so are the network, Apple events and the LaunchServices services. On macOS 26.6
-  this holds for Lake, `lean`, `clang`, the linker and Python; `launchctl submit` from inside the
-  sandbox fails (outside it, the same call starts a job), and a write outside the allowed folders fails
-  with "Operation not permitted" (the step's log shows it; the kernel logs the denial). `iconutil`
-  cannot run inside it (it needs the LaunchServices database), so the icon set is joined in phase C,
-  where `iconutil` and `tiffutil` are system tools reading data. When the steps have ended, no process
-  may be left that carries the token in its environment (`ps -E`, which reads the environment of every
-  program but Apple's own) or has its current folder or program under phase A's trees (`lsof -d
-  cwd,txt`). A daemon that runs an Apple program, drops the token and leaves the trees is not seen; it
-  is still confined by the sandbox to phase A's tree, whose files phase C copies and checks against
-  the manifest, and checks again at the end (the attack runs left such a daemon trying to overwrite the
-  bundle's programs for fifteen minutes; every write was refused). Then the release
-  writes the phase-A manifest (each output file's SHA-256, and a Mach-O file's normalised one) into
-  phase C's private folder and keeps its digest. Phase A's output is data: its files are copied into the
-  bundle by name, never as the bundle's programs.
+  environment, a scratch HOME and TMPDIR, and the phase's random token in its environment. The profile:
+  - denies every write except in phase A's own tree (a release works in an APFS copy of the release
+    checkout; `--bundle` also in the checkout's `.lake`, `manual/.lake`, `manual/_out`,
+    `generator/.lake` and the books folder), the terminal devices and `/dev/null`; writes to the sealed
+    root, the toolchain, phase C's folder and the trusted scripts are denied again after those rules
+    (the later rule wins);
+  - denies reads of the account's home (from the user database, not `HOME`) except its Lean toolchains
+    (`~/.elan`), phase A's trees and the folders the release names (the checkout whose packages it
+    takes, the generator's sources); a path's metadata stays readable, its contents and listings do not,
+    so a step cannot copy the account's files into the bundled manual;
+  - denies every mach service except four, each with its reason in the profile: user, group and
+    membership lookups (`com.apple.system.opendirectoryd.libinfo` and `.membership`, without which
+    `clang` refuses its temporary folder), the temporary folder's path (`com.apple.bsd.dirhelper`, which
+    the tool shims ask for), the system log and `notify(3)`. So no step reaches the preferences daemon
+    (`com.apple.cfprefsd.agent` and `.daemon`: with every service allowed, `defaults write` under the
+    sandbox wrote the real `~/Library/Preferences` through it, whatever `HOME` and
+    `CFFIXED_USER_HOME` said), launchd, LaunchServices, the quarantine resolver, the pasteboard, the
+    keychain (`securityd`, `secd`), TCC, login items, the window server or the distributed notification
+    centre;
+  - denies the network, Apple events, signals and process information outside the sandbox, launchd
+    jobs, sysctl and NVRAM writes, system sockets, IOKit, and the start of the system's setuid and
+    setgid programs and of the programs that reach the services above (`defaults`, `pbpaste`,
+    `security`, `launchctl`, `osascript`, `open`).
+
+  On macOS 26.6 the honest steps (Lake, `lean`, `clang`, the linker, Python, git, Verso, the generator,
+  `ideil-art`) run under it; each refusal shows "Operation not permitted" in the step's log, and the
+  kernel logs the denial (`log show --predicate 'sender == "Sandbox"'`). `release-build.sh --selftest`
+  asks the sandbox for each refused service and requires a refusal, and requires the refusal of a
+  signal to the release, of a listing of the home and of the start of each refused program.
+  `iconutil` cannot run inside it (it needs the LaunchServices database), so the icon set is joined in
+  phase C, where `iconutil` and `tiffutil` are system tools reading data. Processes of phase A may
+  outlive it: the sandbox, not their exit, confines them. When the steps have ended, the release
+  reports and refuses a process that it still sees (one that carries the token in its environment, by
+  `ps -E`, which reads the environment of every program but Apple's own, or has its current folder or
+  program under phase A's trees, by `lsof -d cwd,txt`); this exit check is a best-effort report, and a
+  daemon that runs an Apple program, drops the token and leaves the trees is not seen. Then
+  `scripts/release-data.py take` copies phase A's output into phase C's private folder (`c/data`,
+  which phase A cannot write): it walks the tree through folder descriptors (`openat` with
+  `O_NOFOLLOW`, so a link swapped in during the walk is not followed) and accepts only regular files
+  and folders (no link, FIFO, socket or device, no setuid, setgid or sticky bit, one hard link), names
+  of ASCII letters, digits, `.`, `_`, `-`, `@` and `,` (the honest manual, the Reference, the icon set
+  and the fonts use no other; a leading `-` is allowed because the manual's `-verso-data` has one, and
+  no path from this tree reaches an option position), no `.` or `..`, at most 200 bytes a name, 1024 a
+  path and 32 folders deep, at most 100 000 entries and 4 GiB; it hashes each file's bytes as it copies
+  them (no extended attribute is copied), writes the phase-A manifest (JSON: each folder, each file's
+  SHA-256, size, execute bit and a Mach-O file's normalised SHA-256) and keeps its digest, then walks
+  phase A's tree again and fails when it changed during the copy. Phase A's output is data, copied
+  into the bundle by name, except one library of code, the generator `libideil_vbp.dylib`, which only
+  the engine's launcher loads, in a process of its own ("What the release bundles").
 - **Phase B, the sealed build.** The toolchain against its pins, then the sealed build of the commit
   (above); its directory and digest come from the result file. Nothing else runs.
 - **Phase C, trusted scripts and system tools only.** No `lake` and no repository program runs but the
-  sealed product's own self-check. In order: the proofs stage on the sealed directory (`rl_proofs_stage`
-  of `scripts/release-lib.sh`, the function the gate runs too: the generated files of `out/` against the
-  committed ones, the self-test, con-leche's check), so a module the release never checked cannot be
-  listed in its manual; `verify`; a private copy of phase A's output, checked against the manifest; the
-  bundle assembled from the sealed programs by an explicit list (each copy's SHA-256 against `SEAL`) and
-  from that copy's data; the identity stamped (`scripts/identity.sh`); `scripts/product-check.sh static`
-  (the test objects' symbols from `scripts/c-symbols.txt`); the output manifest
-  (`scripts/build-manifest.py`, run as `/usr/bin/python3 -I -S`); the signature. Then `ideil
-  --verify-build` on a copy of the bundle in a scratch folder, in the same sandbox, so it cannot write
-  the artifacts. Then the **final verification**, the last step that touches the artifacts: `verify`
-  against the digest kept in memory; every Mach-O file of the bundle and the editor beside it against
-  `SEAL`'s normalised digest of its sealed file (the generator against the phase-A manifest's; any
-  other Mach-O file, such as a data file named like a program, is a fault); phase A's data against the
-  manifest (the files copied unchanged compared in the bundle too); the bundle against
-  `BUILD-OUTPUTS.json`; the disk image built (`scripts/dmg-build.sh --background` with the checked
-  picture), attached read-only and checked the same way; only then the image's SHA-256 is printed.
-  `--final-check` repeats this on a bundle or an image afterwards.
+  sealed product's own self-check; every system tool is named by its absolute path and listed in
+  `scripts/trusted-base.txt` (its `#tool` lines; the self-test fails on a script of phases B and C that
+  names a tool otherwise, `release-data.py tools`). In order: the private copy checked against the
+  manifest; the proofs stage on the sealed directory (`rl_proofs_stage` of `scripts/release-lib.sh`,
+  the function the gate runs too: the generated files of `out/` against the committed ones, the
+  self-test, con-leche's check), so a module the release never checked cannot be listed in its manual;
+  `verify`; the manual's Proved Properties chapter against the verdict (`scripts/proved-pages.py
+  check`: "The manual's proved pages and the verdict", below); the bundle assembled from the sealed
+  programs by an explicit list (each copy's SHA-256 against `SEAL`) and from the private copy's data;
+  the identity (`scripts/identity.sh`), checked for its form; `Info.plist` written by
+  `release-data.py plist` from a fixed key set, with the checked version and identity (the committed
+  `mac/Info.plist` must hold exactly that key set, so no launch setting such as `LSEnvironment`, no
+  URL scheme and no other document type can come from the commit); the chapter's first page written
+  from the verdict (`proved-pages.py render`); the identity and the manual's Source links put only into
+  the pages the phase-A manifest lists, addressed by their manifest path, by exact byte replacement
+  (`release-data.py identity-html`, `srclinks`); `scripts/product-check.sh static` (the test objects'
+  symbols from `scripts/c-symbols.txt`); the output manifest (`scripts/build-manifest.py`, run as
+  `/usr/bin/python3 -I -S`); the signature: the product's executables (`IDEiL`, `ideil-engine`,
+  `ideil-engine-rt`, `ideil`) with the hardened runtime, the libraries plainly, each with exactly the
+  entitlements `release-data.py` states (`SIGNING`, below). Then `ideil --verify-build` on a copy of
+  the bundle in a scratch folder, in the same sandbox, so it cannot write the artifacts. Then the
+  **final verification**, the last step that touches the artifacts: `verify` against the digest kept
+  in memory; the private copy and phase A's own tree against the manifest (a process of phase A that
+  still writes its tree fails the release here); `release-data.py final`: every Mach-O file of the
+  bundle and the editor beside it against `SEAL`'s normalised digest of its sealed file (the generator
+  against the phase-A manifest's; any other Mach-O file, such as a data file named like a program, is
+  a fault), each one's signature flags and entitlements against `SIGNING`, the files copied unchanged
+  from phase A against the manifest, no symbolic link in the bundle; the bundle against
+  `BUILD-OUTPUTS.json`; the chapter's first page against what the verdict gives
+  (`proved-pages.py same`); the disk image built (`scripts/dmg-build.sh --background` with the
+  checked picture), attached read-only and checked the same way; only then the image's SHA-256 is
+  printed. `--final-check` repeats this on a bundle or an image afterwards.
 - **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
   its sealed file is linker-signed. `scripts/build-manifest.py normal` hashes the bytes before the code
-  signature with the fields that describe the signature zeroed (`LC_CODE_SIGNATURE`'s offset and size,
-  `__LINKEDIT`'s sizes) and the identity slot reset; the seal records that hash for each product file
-  and the release compares it. A re-signature alone keeps it; a changed byte of code changes it
-  (`release-build.sh --selftest` checks both on a compiled program). The alternative, signing inside the
-  sealed build, was rejected: the identity is stamped after the build, so the signature must come last.
+  signature, the load commands included, with the fields that describe the signature zeroed
+  (`LC_CODE_SIGNATURE`'s offset and size, `__LINKEDIT`'s sizes) and the identity slot reset; the seal
+  records that hash for each product file and the release compares it. It refuses a universal (fat),
+  32-bit or big-endian Mach-O file, load commands that do not fill the header's `sizeofcmds` exactly,
+  two signature commands, and a signature that does not end exactly at the end of the file (so no
+  byte can follow the signature and no offset can point past the end). What the normalised hash leaves
+  out, the signature itself, is compared with a fixed policy: the code directory's flags and the
+  entitlements (`SIGNING` in `release-data.py`). A re-signature alone keeps the hash; a changed byte of
+  code changes it; a program re-signed with an extra entitlement, without the hardened runtime or with
+  bytes appended fails the final verification (`release-build.sh --selftest` checks each on a compiled
+  program). The alternative, signing inside the sealed build, was rejected: the identity is stamped
+  after the build, so the signature must come last.
+- **The signature policy (`SIGNING`).** The GUI: the hardened runtime, no entitlement. The engine
+  (`ideil-engine`), its shared-runtime launcher (`ideil-engine-rt`) and the terminal editor (`ideil`,
+  which holds the engine): the hardened runtime and `com.apple.security.cs.disable-library-validation`,
+  because they load the Lean toolchain's shared runtime, IDEiL's engine library, the generator library
+  and Lake's plugins, none signed by a team of IDEiL's: with library validation on, an ad hoc signed
+  process with the hardened runtime refuses every such library ("mapping process and mapped file
+  (non-platform) have different Team IDs", measured on macOS 26.6 with the toolchain's
+  `libleanshared.dylib`). The two libraries: an ad hoc signature without flags. An ad hoc signature
+  adds the `adhoc` flag; no program may carry `get-task-allow`, take `DYLD_*` variables
+  (`allow-dyld-environment-variables`) or map writable code (`allow-jit`,
+  `allow-unsigned-executable-memory`). With the hardened runtime the dynamic loader ignores every
+  `DYLD_*` variable of a program's environment, so an `LSEnvironment` entry could not inject a library
+  even if `Info.plist` had one; the launcher also refuses to run when one is set. The web view's
+  JavaScript compiler runs in WebKit's own processes, which Apple signs, so the GUI needs no JIT
+  entitlement. The test flavour is signed as before (no hardened runtime): its suites load the Apple
+  Event guard into a test instance through `DYLD_INSERT_LIBRARIES`.
 - **The test flavour** (`--bundle --flavour test`) takes its programs from the checkout's build folder,
   built in phase A: it is not covered by the claim, writes no disk image and is never written into
   `dist/` itself.
@@ -608,22 +680,77 @@ directory, the toolchain or the release's output while a release runs.
   the same sealed product files; the disk image is not byte-reproducible (`scripts/dmg-build.sh`: its
   HFS+ dates).
 
+### The manual's proved pages and the verdict
+
+The Proved Properties chapter of the bundled manual is tied to the verdict of the release's own
+sealed build (`out/proved.tsv`, `out/ProvedProperties.lean`) in two ways:
+
+- **The first page is the release's own.** `scripts/proved-pages.py render` writes
+  `Proved-Properties/index.html` from the verdict alone: the chapter's introduction as the verdict
+  generated it, then each group's title and each of its theorems' names, each linked to its block on
+  the group's page. The page holds no script, loads nothing, and declares the content security policy
+  `default-src 'none'; style-src 'unsafe-inline'`, so what it lists is the verdict whatever the rest
+  of the manual does in the web view. The final verification compares it again (`same`).
+- **The group pages are checked.** `proved-pages.py check` parses every page of phase A's manual with
+  the standard library's HTML parser. The chapter must have its first page and, for each module of the
+  verdict, exactly one page that carries the module's section anchor (`proved-<slug>`, the slug as
+  Verso makes it); the chapter holds no other page. Each docstring block (`<div class="namedocs">`) of
+  a chapter page names its declaration in its permalink; the set of these names must be exactly the
+  verdict's theorems, each once, on its module's page, labelled `theorem`, with the same name as the
+  first constant of its signature (the name a reader sees). No page outside the chapter may show a
+  docstring block of an `IdeilProofs.` declaration or carry a group's anchor. The manual must also
+  have the root page, a page for each part `manual/Manual.lean` includes and for each chapter those
+  parts include (at its `file :=` or the slug of its title), and at least that many pages: a manual of
+  three files fails.
+
+What is compared is the theorems' names and their grouping. The statements and docstrings the group
+pages show are rendered by Verso in phase A and compared with nothing: no trusted rendering of them
+exists (the theorems' subjects that `proved-subjects.tsv` lists differ from the constants a rendered
+signature shows, which hides instances and unfolds notation). The group pages' scripts and style
+sheets are phase-A data that run in the app's web view under the app's own link gate; they could
+change what a group page shows after the check, so the check covers the delivered HTML of the group
+pages, and the first page covers what the reader is shown as the list.
+
+### Hostile bytes in the trusted scripts
+
+Every place where a trusted script of phases B and C reads bytes from the repository or from phase A,
+and how it reads them:
+
+| Where | What | How it is read |
+|---|---|---|
+| phase A's output tree | names, types, modes, links, sizes, contents | `release-data.py take`: the walk and the copy above; every later step reads the private copy or the manifest, never a path a tool printed |
+| the identity and the Source links | pages of the manual | only the manifest's files, at their manifest path under the bundle, by exact byte replacement in Python (no `perl`, no `xargs`) |
+| `Ideil/Core/Version.lean` | the version | `release-data.py version`: exactly one `def version` line, `^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?$`, at most 40 bytes, before any use (the image's name, `Info.plist`, the identity, phase A's environment) |
+| `lean-toolchain` | the toolchain's name | `release-data.py toolchain`: `leanprover/lean4:v<x.y.z>[-rc<n>]` before it becomes a path or the identity's Lean version |
+| `mac/Info.plist` | the bundle's description | parsed by `plistlib` and required to equal the fixed key set; the bundle's file is written from that set, never copied |
+| the identity | the one line every program and page carries | `release-data.py identity`: the release's exact form, with the checked version |
+| `docs-fingerprint` (phase A) | the manual's fingerprint | 64 hexadecimal digits before it reaches `BUILD-INPUTS.json` |
+| the manual's `ideil-source-url` | the Source address | `https://github.com/<account>/<repository>/blob/main` exactly, else refused |
+| the shipped source (`identity.sh`) | tracked and untracked names | `git ls-files -z` into Python: a name with a blank, a control character, a backslash or a `.`, `..` or `.git` part is refused; files opened with `O_NOFOLLOW` |
+| `SEAL` | the sealed files' digests | a path listed twice for one kind is refused (`release-data.py final`) |
+| the proofs modules (`rl_proof_modules`) | file names under `proofs/IdeilProofs` | `find -print0` into a bash array: one element a name, no splitting or expansion |
+| the exported trees (`tree-export.py`) | git's tree entries | each path refused when a part is empty, `.`, `..` or `.git` in any letter case, holds a NUL, a backslash or a control character, or the path starts with `/`; two paths equal after case folding and NFD normalisation refused; files written only under the destination through checked folders, `O_EXCL \| O_NOFOLLOW` |
+| the manual's pages (`proved-pages.py`) | HTML | the standard library's parser, at most 64 MiB a page, no recursion (an unclosed or deeply nested page is read as a failed check) |
+| the catalogue, the licences, `Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
+
 ### What the release bundles
 
 The bundle's programs and libraries (`Contents/MacOS/IDEiL`, `ideil-engine`, `ideil-engine-rt`,
 `Contents/Frameworks/libideil_engine.dylib`, and `ideil` beside it) are the sealed build's, then stamped
 with the build identity (a fixed slot, `scripts/identity.sh stamp`) and signed; the final verification
 compares each, with the slot reset and the signature cut off, with the normalised digest the seal
-lists for its sealed file, in the bundle and inside the disk image. Everything else is phase A's output
-or a tracked file of the commit, added as files: data (the icon set, `logo.png` and `file-icons.bin`
-drawn by `ideil-art`, the manual's site, the Language Reference, the fonts; the catalogue, the
-licences, `Credits.html`, `src/` and the two build manifests from the commit and the trusted scripts)
-and one library of code, `Contents/Frameworks/libideil_vbp.dylib`, the blueprint site generator,
-built by `scripts/generator-build.sh` in phase A from its own pinned packages and run by
-`ideil-engine-rt` in a process of its own. The release checks that these are the bytes phase A wrote
-(the phase-A manifest), not what they say or do: none of them is covered by what the check
-establishes about the GUI's caches. The GUI reads `file-icons.bin` and the fonts as data, and the
-generator never shares the GUI's process.
+lists for its sealed file, and its signature with `SIGNING`, in the bundle and inside the disk image.
+Everything else is phase A's output or a tracked file of the commit, added as files: data (the icon
+set, `logo.png` and `file-icons.bin` drawn by `ideil-art`, the manual's site, the Language Reference,
+the fonts; the catalogue, the licences, `Credits.html`, `src/` and the two build manifests from the
+commit and the trusted scripts; `Info.plist` and the Proved Properties chapter's first page from the
+trusted scripts) and one library of code, `Contents/Frameworks/libideil_vbp.dylib`, the blueprint site
+generator, built by `scripts/generator-build.sh` in phase A from its own pinned packages. Only
+`ideil-engine-rt` loads it, in a process of its own; library validation is off there (above), and the
+engine keeps the ability to load it. The release checks that these are the bytes phase A wrote (the
+phase-A manifest), not what they say or do: none of them is covered by what the check establishes
+about the GUI's caches. The GUI reads `file-icons.bin` and the fonts as data, and the generator never
+shares the GUI's process.
 
 ### The source scan before the build
 
@@ -1102,23 +1229,43 @@ the building account writes the sealed directory, the toolchain or the release's
 release runs: the programs and the engine library that `IDEiL.app` ships, and the terminal editor
 beside it, are the sealed build's `ideil-gui-product`, `ideil-engine`, `ideil-engine-rt`,
 `libideil_engine.dylib` and `ideil-product`, byte for byte outside the code signature and the identity
-slot; the release's last step compares each with the seal's normalised digest, in the bundle and again
-inside the disk image, against a seal whose digest the release kept in memory from the sealed build.
-They were linked only from objects compiled in the sealed directory from the release commit's blobs
-and the pinned packages, by a toolchain each of whose files had its pinned digest; the check judged
-those sources and the `.olean` files of that same build, and the manual's generated pages equal its
-verdict; in it, the caches' state changes only by `run` or `runGet` of an operation of the closed
-types, each of which keeps the view or raises its generation, and compiled code computes what the
-theorems are about. Before the sealed build began, repository code the check does not scan ran only in
-phase A's sandbox, which cannot write the sealed root, the toolchain, phase C's folder or the trusted
-scripts, and no process of phase A was left; from its start to the image's digest only the scanned
-build and the trusted scripts ran. This rests on the trusted base below, and on nothing in the
-checkout's build folders.
+slot, each a thin 64-bit Mach-O file whose signature ends the file and carries exactly the flags and
+entitlements of the release's signature policy (the hardened runtime on each program; library
+validation off only for the engine, its launcher and the editor); the release's last step compares
+each with the seal's normalised digest and with that policy, in the bundle and again inside the disk
+image, against a seal whose digest the release kept in memory from the sealed build. They were linked
+only from objects compiled in the sealed directory from the release commit's blobs and the pinned
+packages, by a toolchain each of whose files had its pinned digest; the check judged those sources and
+the `.olean` files of that same build; in it, the caches' state changes only by `run` or `runGet` of
+an operation of the closed types, each of which keeps the view or raises its generation, and compiled
+code computes what the theorems are about. The bundled manual's Proved Properties chapter shows
+exactly the theorems of that build's verdict: the release wrote the chapter's first page from the
+verdict (no script, nothing loaded), and in the delivered group pages it found each of the verdict's
+theorems once, under its own name, on its module's page, and no other theorem there or elsewhere in
+the manual. The bundle's `Info.plist` holds only the release's fixed keys, with a checked version and
+identity. Repository code that the check does not scan ran only in phase A's sandbox, which began
+before the sealed build; processes of phase A may outlive it, and the sandbox confines them: they
+cannot write the sealed root, the toolchain, phase C's folder, the bundle, the trusted scripts, the
+account's home or its preferences, cannot read the account's home outside its toolchains and the
+folders the release names, and cannot signal the release; the release reports a process of phase A
+that it still sees, a best-effort check. Phase C took phase A's output only as a tree of regular files
+and folders with plain names, copied by the trusted script while it hashed them, and the final
+verification found phase A's tree unchanged since. From phase B to the image's digest the release
+started only the trusted scripts, the system tools they name by absolute path, the sealed build and
+the sealed product's own check in the sandbox. This rests on the trusted base below, and on nothing in
+the checkout's build folders.
 
-**What it does not cover.** The generator library and the bundled data (the pictures, the manual, the
+**What it does not cover.** The generator library, code from phase A that only the engine's launcher
+loads, in a process of its own, and the bundled data (the pictures, the rest of the manual, the
 Reference, the fonts): the release checks that they are the bytes its sandboxed phase wrote, not what
-they contain. The engine processes' behaviour on project code: they run the user's toolchain on the
-user's files. The tests the gate runs: they run on the developer's build, not on the sealed one.
+they contain. The manual is phase-A data shown as active content in the app's web view, under the
+app's own link gate: the statements and docstrings its group pages show are compared with nothing,
+and its scripts and style sheets could change what a group page shows after the check (the first
+page, which the release wrote, is not changed by them). The engine processes' behaviour on project
+code: they run the user's toolchain on the user's files. The gate: only the release carries this
+claim; the gate's proofs stage runs in the developer's account beside unsandboxed tests, so its PASS
+is a development check, and the tests the gate runs run on the developer's build, not on the sealed
+one.
 
 The guarantee rests on these, and on nothing else the check could read:
 
@@ -1131,10 +1278,13 @@ The guarantee rests on these, and on nothing else the check could read:
    its parser reads the options and the open namespaces only for quotations (Lean 4.36's `Lean.Parser`).
    With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the Command Line Tools'
    clang) and SDK (xcrun's), which compile `c/` and link the programs; `/usr/bin/git`, which exports the
-   sources and checks the packages' objects (`fsck`); `/usr/bin/shasum`, `/usr/bin/python3` (the
-   export, the response files, the manifests), `/usr/bin/sandbox-exec`, `/usr/bin/codesign`,
-   `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil`, `/usr/bin/otool` and `/usr/bin/nm`,
-   each named by its absolute path (the seal records the versions of git, shasum, Python and xcrun).
+   sources and checks the packages' objects (`fsck`); `/usr/bin/python3` (the export, the response
+   files, the manifests, the phase-A copy, the proved pages), `/usr/bin/sandbox-exec`,
+   `/usr/bin/codesign`, `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil` and every other
+   system tool that phases B and C run, each named by its absolute path: the `#tool` lines of
+   `scripts/trusted-base.txt` list them, and `release-build.sh --selftest` fails on a script of phases
+   B and C that names a tool otherwise or one not listed (the seal records the versions of git,
+   shasum, Python and xcrun).
 2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the
    closed lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
    `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`,
@@ -1142,7 +1292,11 @@ The guarantee rests on these, and on nothing else the check could read:
    export), the release scripts that take the sealed binaries (`scripts/release-build.sh`,
    `scripts/bundle-app.sh`, `scripts/identity.sh`, which stamps the identity slot, `scripts/build-manifest.py`,
    `scripts/product-check.sh` (its static mode), `scripts/release-tree.sh`, `scripts/dmg-build.sh` with
-   `scripts/dmg-layout.py` and `scripts/dmg-layout-read.py`), the sandbox profile `scripts/phase-a.sb`,
+   `scripts/dmg-layout.py` and `scripts/dmg-layout-read.py`, `scripts/release-data.py`, which takes
+   phase A's output, checks the strings the release reads from the repository, writes `Info.plist` and
+   holds the signature policy, and `scripts/proved-pages.py`, which ties the manual's Proved Properties
+   chapter to the verdict), `mac/Info.plist` (which must hold exactly the fixed key set of
+   `release-data.py`), the sandbox profile `scripts/phase-a.sb`,
    the pin files `scripts/toolchain-pins.txt` and `scripts/dependency-pins.txt`, `.gitattributes` (the
    export refuses the attributes that would change a file), the root `lakefile.lean` and `lake-manifest.json`
    (Lake runs them to build anything; the root lakefile's libraries decide which file Lake builds each
@@ -1155,7 +1309,10 @@ The guarantee rests on these, and on nothing else the check could read:
    stage, so it stays in the release's trusted base. Untrusted and confined: phase A's sources
    (`IdeilArt/`, `manual/`, `generator/`, `scripts/release-check.sh`, `scripts/release_check.py`,
    `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):
-   they produce data only and cannot write the sealed directory, the toolchain or the bundle's code.
+   they produce data and the generator library, and cannot write the sealed directory, the toolchain
+   or the bundle. Neither `scripts/crashpad-off.sh` nor `scripts/home-isolate.sh` runs in or around
+   phases B and C: `scripts/bundle-app.sh` sources them only after its assembly, and re-executes
+   under `crashpad-off.sh` only on its test paths.
 3. **The pinned dependency revisions**: LeAnTeX and PILean at the revisions of the root manifest, taken
    from their git objects (checked by hash), so their working copies, untracked files and build folders
    in the checkout are not read; their sources at those revisions are walked code like IDEiL's.

@@ -82,22 +82,32 @@ bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DA
    same values gives the same commit hash on any machine: `--commit-only` prints it and stops, so the
    hash is known before anything is built or pushed. The scripts it runs must be the commit's.
 2. **Phase A**, before any sealed build exists: the release check, the pictures (`ideil-art`), the
-   manual, the book and the generator, each in the sandbox of `scripts/phase-a.sb` (it writes only its
-   own folder; the sealed build's folder, the toolchain and the scripts are out of reach; no network).
-   Their outputs are data files, whose digests the release records once no process of the phase is left.
+   manual, the book and the generator, each in the sandbox of `scripts/phase-a.sb`. A step writes only
+   its own folder; the sealed build's folder, the toolchain, the scripts and the account's home and
+   preferences are out of reach, and so are reads of the home (but the Lean toolchains and the named
+   folders), the network, every system service but four, and signals to the release. The trusted
+   `scripts/release-data.py` then copies the phase's output into a private folder: only plain files and
+   folders with plain names, hashed as they are copied, with a manifest. A process of the phase that
+   stays is reported and refused when the release sees it, and is confined by the sandbox when it
+   does not.
 3. **Phase B**: the sealed build of the commit (`scripts/sealed-build.sh build --commit`): every file of
    the toolchain against `scripts/toolchain-pins.txt`, then the proofs check and the product's programs
    in one new private directory, which must end PASS. The pinned packages come from the git objects of
    an existing checkout's package folders (`--packages-from`): sources only, nothing fetched.
-4. **Phase C**, trusted scripts and system tools only: the proofs stage (the manual's generated pages
-   must be the verdict's, the self-test, con-leche's check), the bundle from the sealed programs and the
-   checked data, the identity, the product check, the signature, `ideil --verify-build` on a copy in the
-   sandbox, and last the **final verification**: every program of the bundle and the terminal editor
-   beside it is compared with the seal's normalised digest of its sealed file (the signature cut off and
-   the identity slot reset), the data with the phase-A manifest, the bundle with its
-   `BUILD-OUTPUTS.json`; then the disk image is built, attached read-only and checked the same way. Only
-   then it prints the commit hash, the sealed directory and its seal's digest, the identity, and the
-   size and SHA-256 of the executable and of the image.
+4. **Phase C**, trusted scripts and system tools only (each by its absolute path): the proofs stage (the
+   committed generated files must be the verdict's, the self-test, con-leche's check), the manual's
+   Proved Properties chapter against the verdict (each theorem of the verdict once, on its group's page,
+   and no other; `scripts/proved-pages.py`) and its first page written from the verdict, the bundle from
+   the sealed programs and the checked data, the identity, `Info.plist` from a fixed key set with the
+   checked version, the product check, the signature (the programs with the hardened runtime), `ideil
+   --verify-build` on a copy in the sandbox, and last the **final verification**: every program of the
+   bundle and the terminal editor beside it is compared with the seal's normalised digest of its sealed
+   file (the signature cut off and the identity slot reset) and its signature with the release's policy
+   (its flags and entitlements), the data with the phase-A manifest, phase A's own folder with the same
+   manifest, the bundle with its `BUILD-OUTPUTS.json`, the chapter's first page with the verdict; then
+   the disk image is built, attached read-only and checked the same way. Only then it prints the commit
+   hash, the sealed directory and its seal's digest, the identity, and the size and SHA-256 of the
+   executable and of the image.
 
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
 two steps by hand: push that one commit (the folder's `main`, a commit without a parent) to the
@@ -110,9 +120,19 @@ and inside the image, against a seal whose digest the release kept from the seal
 while no other process of the building account writes the sealed directory, the toolchain or the
 release's output during the release. The rest of the bundle is data (the pictures, the manual, the
 book, the fonts from phase A; the catalogue, the licences and the source from the commit), and the
-blueprint site generator, a library that the shared-runtime launcher runs in its own process, built in
-phase A from its own pinned packages: the release checks that these are the bytes phase A wrote, not
-what they contain, and the proofs check says nothing about them. `--no-books` leaves the book out
+blueprint site generator, a library that only the shared-runtime launcher loads, in its own process,
+built in phase A from its own pinned packages: the release checks that these are the bytes phase A
+wrote, not what they contain, and the proofs check says nothing about them, except the list of proved
+theorems that the manual shows. Only the release carries this claim: the gate's proofs stage runs in
+the developer's account beside unsandboxed tests, so its PASS is a development check.
+
+**Signing.** The release signs ad hoc, and each program with the hardened runtime (the dynamic loader
+then ignores every `DYLD_*` variable). The GUI has no entitlement. The engine, its shared-runtime
+launcher and the terminal editor have one, `com.apple.security.cs.disable-library-validation`: they load
+the Lean toolchain's libraries, the engine library, the generator and Lake's plugins, which no team of
+IDEiL's signs, and an ad hoc signed program with the hardened runtime refuses all of them otherwise.
+The test flavour keeps the plain ad hoc signature (its suites insert a guard library). A Developer ID
+signature must keep the same options and entitlements. `--no-books` leaves the book out
 (the release has no other way to the built Reference than `--books DIR`).
 
 ## What is inside

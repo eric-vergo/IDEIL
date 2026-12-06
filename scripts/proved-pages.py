@@ -83,6 +83,7 @@ class Page(html.parser.HTMLParser):
     permalink name, label and first signature constant."""
 
     def __init__(self):
+        """A parser with no page read yet."""
         super().__init__(convert_charrefs=True)
         self.ids, self.blocks = [], []
         self.cur, self.depth = None, 0
