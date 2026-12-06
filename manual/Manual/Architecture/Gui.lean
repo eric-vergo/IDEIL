@@ -489,8 +489,8 @@ The design note is {file}`docs/design/native-view.md`.
   the state of the window and the queue of events. The close button does not close the window: the
   view records the request, and Lean decides. A quit request of the system (the Quit Apple event
   of the Dock or a log-out, and `applicationShouldTerminate:`) is the same request: the delegate of
-  the window, which is also the delegate of the app, records it and cancels the quit of AppKit. Web views and the title bar are subviews: AppKit sends
-  a click in a subview to that subview.
+  the window, which is also the delegate of the app, records it and cancels the quit of AppKit.
+  Web views and the title bar are subviews: AppKit sends a click in a subview to that subview.
 
 : The events
 

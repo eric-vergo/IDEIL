@@ -659,3 +659,8 @@ command	blueprintMigrateComparator	blueprint-stats-headline
 behaviour	A generated site holds its verdicts to the sources	blueprint-stats-headline
 behaviour	Inline input method (GUI)	arch-gui-marked-text
 behaviour	Replace in Files accounts for every match of its confirmation	replace-in-files
+behaviour	A quit dialog names every unsaved item	quitting
+behaviour	No quit request answers a quit question	quitting
+behaviour	Before a quit keeps a copy it reads the copy again	quitting
+behaviour	Several instances on one settings folder	recovery
+behaviour	The instance's recovery folder is opened once	recovery

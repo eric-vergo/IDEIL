@@ -23,7 +23,7 @@ shortTitle := "Project.Recovery"
 {ref "arch-project"}[Project Services], {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]:
-`dirFrom_eq_some_iff`, `dir_some`, `fileName_one_component`
+`dirFrom_eq_some_iff`, `fileName_one_component`, `root_some`
 
 {apiModule Ideil.Project.Recovery}
 

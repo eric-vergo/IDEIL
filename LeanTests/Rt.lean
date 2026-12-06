@@ -65,9 +65,9 @@ def main : IO UInt32 := do
   -- of three seconds, started first, still runs when it returns (a state, not a measured time)
   let ref ← Rt.IO.spawnUngated { cmd := "sleep", args := #["3"] }
   let r4 ← Rt.IO.runUngated { cmd := "sleep", args := #["5"] } (timeoutMs? := some 200)
-  let refRuns := (← Rt.IO.tryWait ref).isNone
-  Rt.IO.kill ref
-  discard <| Rt.IO.wait ref
+  let refRuns := (← ref.tryWait).isNone
+  ref.kill
+  discard <| ref.wait
   cio "run timeout: ended before a 3 s reference child" (r4.isNone && refRuns) s!"{refRuns}"
   let r5 ← try discard <| Rt.IO.runUngated { cmd := "/nonexistent/prog" }; pure "" catch e =>
       pure (toString e)

@@ -109,7 +109,7 @@ Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	vali
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	Enter and Backspace in the editor	valid_insertNewline
 Ideil.Project.BlueprintAnchors	IdeilProofs.Project.BlueprintAnchors	Source links of blueprint pages	sourceRelOk_join
 Ideil.Project.ConfigDir	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
-Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
+Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	root_some
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Git	IdeilProofs.Project.Git	Git calls	guardedArgs_bad_filter
@@ -122,8 +122,8 @@ Ideil.Project.Ignore	IdeilProofs.Project.Ignore	Glob matching of `.gitignore` na
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	relOk_join
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dirFrom_eq_some_iff
-Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	fileName_one_component
+Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	root_some
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	encodeSegment_wellEncoded
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_no_dotdot
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
@@ -141,7 +141,7 @@ Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	w
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	parseToolchain_no_dot
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	toolchainDir_one_component
 Ideil.Rt.IO	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
-Ideil.Rt.IO	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
+Ideil.Rt.IO	IdeilProofs.Project.Recovery	Recovery copy places	root_some
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list

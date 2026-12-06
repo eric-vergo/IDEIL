@@ -567,10 +567,14 @@ def lean_clocks_outside_support(top=None, allow=None):
             if not fn.endswith(".lean") or rel == SUPPORT:
                 continue
             with open(path, encoding="utf-8") as f:
+                # (a term of a `#check_failure` command is a form the build must refuse, on purpose)
+                refused = False
                 for n, line in enumerate(f, 1):
+                    if line[:1] not in (" ", "\t", "\n", ""):
+                        refused = line.startswith("#check_failure")
                     if re.match(r"^\s*open private\b", line):
                         bad.append("%s:%d: open private: opens a value outside its module" % (rel, n))
-                    if TEXT_COMPARE.search(line):
+                    if TEXT_COMPARE.search(line) and not refused:
                         bad.append("%s:%d: a measured time's text made a string to compare or parse" % (rel, n))
     for k in sorted(set(allow) - used):
         bad.append("scripts/clock-allow.txt: %s %s reads no clock (a stale row)" % k)
