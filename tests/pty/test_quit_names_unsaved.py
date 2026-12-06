@@ -150,6 +150,9 @@ class QuitNamesUnsavedTest(unittest.TestCase):
         os.chmod(self.rdir, 0o700)
         a.send_keys("x")
         a.wait_until(lambda x: ("scratch", INPUT + " + 1") in self.copies(), "the input's copy", 10)
+        # (the copy is on disk before the shell's next tick takes its outcome and copies count as
+        # writable again; the screen shows nothing of that, so a tick's worth of time passes)
+        time.sleep(0.5)
         a.send_keys("<C-q>")
         a.wait_for(r"Unsaved changes in a\.lean\. ")
         a.send_keys("<C-q>")

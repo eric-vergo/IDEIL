@@ -3189,6 +3189,20 @@ file := "Test-suites-and-harness"
 
   License: Apache-2.0. The file defines `UnsavedWorkTest`.
 
+: `tests/pty/test_quit_names_unsaved.py` (code)
+
+  Terminal tests that each quit route names unsaved text before it is lost. A quit dialog acts on
+  what it named when it opens. With recovery copies off, the quit names the Scratchpad's input. A
+  copy that the editor cannot remove is named before the quit ends, and the next start does not
+  restore it. Each test starts the editor again on the same settings folder and checks what comes
+  back.
+
+  Why not Lean: Python because the tests control the real `ideil` binary through a pseudo-terminal
+  from outside the process under test. In this repository, Lean has no replacement for the
+  `pty/pexpect/pyte/unittest` stack of Python.
+
+  License: Apache-2.0. The file defines `QuitNamesUnsavedTest`.
+
 : `tests/pty/test_trust_restart.py` (code)
 
   Terminal tests that the editor asks again for workspace trust each time that the code of a
