@@ -37,7 +37,17 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.scratchUnkept}
 
+{apiDecl Ideil.UI.State.scratchUnkeptWhy}
+
 {apiDecl Ideil.UI.State.quitNames}
+
+{apiDecl Ideil.UI.State.quitKey}
+
+{apiDecl Ideil.UI.State.quitNamedNow}
+
+{apiDecl Ideil.UI.State.inputOnlyDialog}
+
+{apiDecl Ideil.UI.State.inputOnlyPrompt}
 
 {apiDecl Ideil.UI.State.quitPromptFor}
 

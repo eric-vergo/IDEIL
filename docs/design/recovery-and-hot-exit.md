@@ -336,8 +336,8 @@ diagnostics push always reaches the editor.
   folder writable.
 - **VS Code's second form** (an error dialog, OK / Quit Anyway, when the backup throws). One form,
   the quit dialog's, serves both cases.
-- **Acting on the state when a button is pressed** (what the dialog would name now) instead of the
-  record taken when it opened: a copy write that fails while the dialog is open then made the
+- **Acting on the state when a button is pressed** (what the dialog would name at that moment), not
+  on the record taken when it opened: a copy write that fails while the dialog is open then made the
   dialog's Discard drop the Scratchpad's newest input, which the dialog on screen had not named.
 - **Naming the Scratchpad's input in every asking dialog**: with copies writable the input keeps a
   current copy, so naming it would ask about text that is not at risk, and Save All could not save

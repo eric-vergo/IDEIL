@@ -424,18 +424,18 @@ def selftest():
                 bad.append("bash: sourcing with a background child failed: %r %r" % (p.stdout, p.stderr))
         # a planted start-up file in a fake real home's ZDOTDIR is not read by a shell a suite starts, through the
         # sourced script and through isolate()
-        owner = os.path.join(root, "owner")
-        os.mkdir(owner)
+        realhome = os.path.join(root, "realhome")
+        os.mkdir(realhome)
         mark = os.path.join(root, "rc-was-read")
         for rc in (".zshenv", ".zprofile", ".zshrc", ".bashrc", ".profile"):
-            with open(os.path.join(owner, rc), "w", encoding="utf-8") as f:
+            with open(os.path.join(realhome, rc), "w", encoding="utf-8") as f:
                 f.write("echo %s >> %s\n" % (rc, mark))
         base = {k: v for k, v in os.environ.items() if k not in ("IDEIL_REAL_HOME", "CFFIXED_USER_HOME", "IDEIL_TRUST")}
         elan = os.environ.get("ELAN_HOME") or os.path.join(os.environ.get("IDEIL_REAL_HOME") or
                                                            os.path.expanduser("~"), ".elan")
-        base.update(HOME=owner, ZDOTDIR=owner, ELAN_HOME=elan, XDG_CONFIG_HOME=os.path.join(owner, ".config"),
+        base.update(HOME=realhome, ZDOTDIR=realhome, ELAN_HOME=elan, XDG_CONFIG_HOME=os.path.join(realhome, ".config"),
                     PROMPT_COMMAND="echo prompt >> %s" % mark)
-        planted = {"BASH_ENV": os.path.join(owner, ".bashrc"), "ENV": os.path.join(owner, ".profile")}
+        planted = {"BASH_ENV": os.path.join(realhome, ".bashrc"), "ENV": os.path.join(realhome, ".profile")}
         if shutil.which("zsh"):
             # (BASH_ENV and ENV are set inside the shell that sources the script, so that only the shells it
             # starts could read them)
@@ -447,13 +447,13 @@ def selftest():
                     bad.append("a test shell read the real home's start-up files: %r" % f.read())
                 os.remove(mark)
             left = [ln.split("=", 1)[0] for ln in p.stdout.splitlines() if "=" in ln and
-                    names_home(ln.split("=", 1)[1], owner) and ln.split("=", 1)[0] not in KEEP and
+                    names_home(ln.split("=", 1)[1], realhome) and ln.split("=", 1)[0] not in KEEP and
                     not ln.startswith("IDEIL_")]
             if p.returncode != 0 or left:
                 bad.append("the sourced script left variables naming the real home: %r %r" % (left, p.stderr[-300:]))
             code = ("import sys, subprocess, os; sys.path.insert(0, %r); import home_isolate as h; h.isolate(); "
                     "subprocess.run(['zsh', '-i', '-c', 'true']); subprocess.run(['bash', '-c', 'true']); "
-                    "print(sorted(k for k, v in os.environ.items() if h.names_home(v, %r)))" % (here, owner))
+                    "print(sorted(k for k, v in os.environ.items() if h.names_home(v, %r)))" % (here, realhome))
             q = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
                                env=dict(base, **planted), check=False)
             if os.path.exists(mark):

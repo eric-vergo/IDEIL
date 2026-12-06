@@ -102,4 +102,16 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.orphan?}
 
+{apiDecl Ideil.Project.Recovery.markerOf}
+
+{apiDecl Ideil.Project.Recovery.markerMaxBytes}
+
+{apiDecl Ideil.Project.Recovery.markLine}
+
+{apiDecl Ideil.Project.Recovery.readMarker}
+
+{apiDecl Ideil.Project.Recovery.writeMarker}
+
+{apiDecl Ideil.Project.Recovery.markDiscarded}
+
 {apiDecl Ideil.Project.Recovery.loadFor}

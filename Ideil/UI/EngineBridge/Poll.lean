@@ -1734,10 +1734,10 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
   let sh := br.sh
   let epoch ← sh.opEpoch.get
   if ← sh.opBusy.get then return some "an op is in flight"
-  -- a round's answer not read yet that takes back what an engine said (no answer, or an input
-  -- that changed): the marks are not settled before the next poll reads it. An answer that
-  -- confirms takes nothing back (the periodic round goes on at rest; a confirmation still owed
-  -- is "the inputs are not confirmed" below)
+  -- an answer about the inputs not read yet that takes back what an engine said (no answer, or
+  -- an input that changed): the marks are not settled before the next poll reads it. An answer
+  -- that confirms takes nothing back (the periodic questions go on at rest; a confirmation still
+  -- owed is "the inputs are not confirmed" below)
   let takesBack (a : InputsAnswer) : Bool := match a.answer with
     | none | some (.changed _) => true
     | some _ => false
