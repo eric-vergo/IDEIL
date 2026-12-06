@@ -1187,13 +1187,13 @@ PY
     recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
       w="$(mktemp -d /tmp/ideil-app-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
         bash scripts/gui-drive.sh tests/gui/recover_edit.txt tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
         copy="$(rcopies "$w/home/recover" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
-      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
       inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
       modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$(dirname "$copy")")/$([ -n "$copy" ] && stat -f %Lp "$copy")"
@@ -1237,14 +1237,14 @@ PY
       w="$(mktemp -d /tmp/ideil-app-recover.XXXXXX)"; mkdir -p "$w/proj" "$w/T"; chmod 700 "$w/T"
       rdir="$(cd "$w/T" && pwd -P)/ideil-recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on TMPDIR=$w/T"; unset_=""
       if [ "$f" = recover-off ]; then renv="$renv IDEIL_HOME=off"; else unset_=HOME; fi
-      GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
         GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" bash scripts/gui-drive.sh tests/gui/recover_edit.txt tests/fixtures/ok.lean \
         >/dev/null 2>&1 &
       drive=$!; copy=""
       for _ in $(seq 1 300); do
         copy="$(rcopies "$rdir" | grep -e '-ok\.lean$' | head -1)"; [ -n "$copy" ] && break; sleep 0.1
       done
-      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"
       [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
       inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean)"
       inhome="$(find "$HOME" -name '*-ok.lean' 2>/dev/null)"; intmp="$(ls -d /tmp/ideil-recover* 2>/dev/null)"
@@ -1288,14 +1288,14 @@ PY
       # app ends); the next start restores all three with their notices, and the file on disk is untouched
       w="$(mktemp -d /tmp/ideil-app-hotexit.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
       edit=hotexit_edit; [ "$f" = hotexit-quit ] && edit=hotexit_quit
-      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+      GUI_DRIVE_PIDFILE="$w/app.pid" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
         bash scripts/gui-drive.sh "tests/gui/$edit.txt" tests/fixtures/ok.lean >/dev/null 2>&1 &
       drive=$!; n=0; pid="(quit)"
       # copies: the recovery folder's files but a write's temporary file and a refused copy
       copies() { rcopies "$w/home/recover" | grep -c .; }
       if [ "$f" = hotexit ]; then
         for _ in $(seq 1 300); do n="$(copies)"; [ "$n" -ge 3 ] && break; sleep 0.1; done
-        sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"; [ -n "$pid" ] && kill -9 "$pid"
+        sleep 0.5; pid="$(cat "$w/app.pid" 2>/dev/null)"; [ -n "$pid" ] && kill -9 "$pid"
       fi
       wait "$drive" 2>/dev/null; n="$(copies)"
       if [ "$n" != 3 ] || [ -z "$pid" ] || grep -q "kept by hot exit" "$w/proj/ok.lean"; then
