@@ -1180,6 +1180,108 @@ def python_problems(name, text, allowed, seen):
     return probs
 
 
+# The assignments of `here` and `root` that a `source` path may start from (the script's own folder
+# and the checkout above it), and the forms of `source` and of the runner of phase A that the form
+# rules accept (`form_problems`).
+ANCHORS = frozenset((
+    'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"',
+    'root="$(cd "$here/.." && pwd -P)"',
+    'root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"'))
+SOURCE_PATH = re.compile(r'"\$(here|root)/[A-Za-z0-9_./-]+"')
+SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
+
+
+def shell_option_words(args):
+    """The option words of a command's args before its first operand (`--` ends them)."""
+    out = []
+    for a in args:
+        if a == "--" or not a.startswith("-"):
+            break
+        out.append(a)
+    return out
+
+
+def form_problems(name, text, cvars_text, funcs):
+    """The problems of the forms that run a string as code or a file named at run time, in the bash
+    script text (its self-tests already blanked): a `trap` whose action is not a function of the
+    scripts, `-` or empty; a shell started with `-c` (outside the phase-A runner `pa_run`, whose every
+    call passes its script as one single-quoted literal, run in the sandbox); `python3` with `-c` or
+    `-m`, or without both `-I` and `-S` (other than `--version`); an `awk` program from a file (`-f`)
+    or one holding `system(`, `|&` or a `|` that is not `||` (a pipe from or to a command, `cmd |
+    getline`); a `.` or `source` of a path other than `"$here/<literal>"` or `"$root/<literal>"`, and
+    an assignment of `here` or `root` other than the forms of `ANCHORS`. A Python program in a quoted
+    here-document (`<<'PY'`) is held to `python_problems` by the caller. cvars_text is the text the
+    command variables are read from."""
+    probs = []
+    arrays = {m.group(1): m.group(2).split() for m in re.finditer(
+        r"(?:^|(?<=[;\s]))([A-Za-z_][A-Za-z0-9_]*)=\(([^()]*)\)", cvars_text, re.M)}
+    pa_body = re.search(r"^pa_run\(\) \{.*?^\}$", text, re.M | re.S)
+    pa_calls_literal = all(len(t) > 2 and t[2].startswith("'") and t[2].endswith("'")
+                           for t in (call_tokens(text, m.start()) for m in
+                                     re.finditer(r"^\s*pa_run [a-z-]+", text, re.M))
+                           for _ in [0] if len(t) > 2) if pa_body else False
+    used = set(re.findall(r'(?:source|\.)\s+"\$(here|root)/', text))
+    for m in re.finditer(r"(?:^|[;\s])(?:local\s+)?((here|root)=\S.*?)\s*(?:;|$)", text, re.M):
+        if m.group(2) in used and m.group(1).split("; ")[0] not in ANCHORS:
+            probs.append(f"{name}:{text.count(chr(10), 0, m.start(1)) + 1}: {m.group(1)[:60]} is not a "
+                         "fixed form of the script's own folder")
+    for no, w, off in shell_commands(text):
+        tok = orig_token(text, off) if w[:1] in ("$", '"', "'") else w
+        args = call_tokens(text, off)[1:]
+        cm = COMMAND_VAR.match(tok)
+        if cm and cm.group(1) in arrays:
+            words = [x.strip('"') for x in arrays[cm.group(1)]]
+            if words and COMMAND_VAR.match(words[0]) and COMMAND_VAR.match(words[0]).group(1) in arrays:
+                words = [x.strip('"') for x in arrays[COMMAND_VAR.match(words[0]).group(1)]] + words[1:]
+            tok, args = (words[0], words[1:] + args) if words else (tok, args)
+        base = os.path.basename(tok.strip('"'))
+        where = f"{name}:{no}"
+        if tok == "trap":
+            act = args[0] if args else ""
+            if not (act in funcs or act in ("-", "''", '""')):
+                probs.append(f"{where}: trap runs the string {act[:40]} as code")
+        elif base in SHELLS:
+            opts = shell_option_words(args)
+            if any(o == "-c" or (re.fullmatch(r"-[a-zA-Z]+", o) and "c" in o) for o in opts):
+                inside = pa_body and pa_body.start() <= off < pa_body.end()
+                if not (inside and pa_calls_literal and '"$script"' in args):
+                    probs.append(f"{where}: {base} -c runs a string as code")
+        elif base == "python3":
+            opts = shell_option_words(args)
+            if opts in (["--version"], ["-V"]):
+                continue
+            if "-c" in opts or "-m" in opts or any(o.startswith(("-c", "-m")) for o in opts):
+                probs.append(f"{where}: python3 -c or -m runs code named by a string")
+            if not ({"-I", "-S"} <= set(opts) or "-IS" in opts or "-SI" in opts):
+                probs.append(f"{where}: python3 without -I and -S (the script's folder, the site "
+                             "packages and the environment must not reach it)")
+        elif base == "awk":
+            i, prog = 0, None
+            while i < len(args):
+                a = args[i]
+                if a in ("-v", "-F"):
+                    i += 2
+                elif a.startswith(("-v", "-F")) and len(a) > 2:
+                    i += 1
+                elif a.startswith("-f"):
+                    probs.append(f"{where}: awk runs a program from a file")
+                    break
+                elif a == "--":
+                    i += 1
+                else:
+                    prog = a
+                    break
+            if prog is not None:
+                body = prog[1:-1] if prog[:1] in "'\"" and prog[-1:] == prog[:1] else prog
+                if "system(" in body or "|&" in body or re.search(r"(?<!\|)\|(?!\|)", body):
+                    probs.append(f"{where}: an awk program that runs a command (system(, a pipe)")
+        elif tok in ("source", "."):
+            if not (args and SOURCE_PATH.fullmatch(args[0])):
+                probs.append(f"{where}: {tok} of {(args[0] if args else '')[:50]}, not a literal path "
+                             "below the script's own folder")
+    return probs
+
+
 def tool_problems(base, scripts):
     """The `tools` command's problems, and the tools seen: in a bash script, every command word is
     a builtin, a function of the scripts, an absolute path on the tool list, a command variable of
@@ -1201,6 +1303,11 @@ def tool_problems(base, scripts):
             out += python_problems(base_name, full, allowed, seen)
             continue
         text = without_selftests(full, base_name)
+        out += form_problems(base_name, text, text, funcs)
+        # a Python program in a quoted here-document: held to the rules of a Python script
+        for m in re.finditer(r"<<-?\s*'PY'[^\n]*\n(.*?)\nPY$", text, re.M | re.S):
+            out += python_problems(f"{base_name}@{text.count(chr(10), 0, m.start(1)) + 1}", m.group(1),
+                                   allowed, seen)
         cvars = command_vars(text, allowed, seen)
         for v, probs in cvars.items():
             out += [f"{base_name}: {p}" for p in probs]
@@ -1481,6 +1588,53 @@ def selftest():
         lines = sorted({int(p.split(":")[1]) for p in probs})
         expect("Python: a computed program, shell=, os.system, a name and a wrapper's bare name are named",
                lines == [5, 6, 7, 9, 10, 13])
+        # the forms that run a string as code or a file named at run time (each line one plant), and
+        # the accepted forms beside them
+        forms = ["trap 'perl -e 1' EXIT", 'bash -c "perl -e 1"', "/bin/sh -ec 'x'",
+                 "/usr/bin/python3 -I -S -c \"import os; os.system('x')\"", "/usr/bin/python3 -m json.tool",
+                 "/usr/bin/python3 x.py", """/usr/bin/awk 'BEGIN{system("x")}'""",
+                 """/usr/bin/awk '{ print | "sh" }'""", """/usr/bin/awk 'BEGIN { "date" | getline d }'""",
+                 "/usr/bin/awk -f prog.awk x", ". /tmp/computed", 'source "$x/thing"',
+                 'here="$(/usr/bin/mktemp -d)"; source "$here/x.sh"', 'PY=(/usr/bin/python3 -c)',
+                 '"${PY[@]}" "print(1)"']
+        accepted = ["f() { :; }", "trap f EXIT", "trap - INT", "/usr/bin/python3 -I -S x.py", "/usr/bin/python3 --version",
+                    "/usr/bin/awk -v k=1 '$1 == k || $2 == k { print $2 }' x",
+                    'here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"', 'source "$here/lib.sh"']
+        with open(s, "w") as f:
+            f.write("\n".join(forms + accepted) + "\n")
+        with open(b, "w") as f:
+            f.write("#tool /usr/bin/python3\n#tool /usr/bin/awk\n#tool /bin/sh\n")
+        probs, _ = tool_problems(b, [s])
+        flines = {int(p.split(":")[1]) for p in probs if not p.endswith("tool list") and "without an absolute" not in p}
+        expect("every form that runs a string as code or a file named at run time is named on its line, "
+               "and only those", flines == (set(range(1, len(forms) + 1)) - {14}) | {15})
+        # a Python program in a quoted here-document is held to the Python rules
+        with open(s, "w") as f:
+            f.write("/usr/bin/python3 -I -S - <<'PY'\nimport subprocess\nsubprocess.run(['perl'])\nPY\n")
+        probs, _ = tool_problems(b, [s])
+        expect("a here-document's Python program that starts an unlisted program is named",
+               any("s.sh@2" in p and "perl" in p for p in probs))
+        # a trusted Python script run as the release runs it (`-I -S`) never imports a module of its
+        # own folder: stand-ins for the standard library beside a copy of this script write a marker
+        # when imported, and none may be written
+        import subprocess
+        shadow = os.path.join(t, "shadow")
+        os.makedirs(shadow)
+        mark = os.path.join(t, "shadow-imported")
+        for mod in ("json", "plistlib", "hashlib", "os", "re", "stat", "subprocess", "sitecustomize",
+                    "usercustomize", "importlib", "tempfile", "struct"):
+            with open(os.path.join(shadow, mod + ".py"), "w") as f:
+                f.write(f"open({mark!r}, 'a').write({mod!r})\n")
+        with open(os.path.join(shadow, "evil.pth"), "w") as f:
+            f.write(f"import os; open({mark!r}, 'a').write('pth')\n")
+        os.makedirs(os.path.join(shadow, "__pycache__"))
+        with open(os.path.abspath(__file__), "rb") as src, open(os.path.join(shadow, "release-data.py"), "wb") as dst:
+            dst.write(src.read())
+        subprocess.run(["/usr/bin/python3", "-I", "-S", os.path.join(shadow, "release-data.py"), "version",
+                        os.path.join(shadow, "missing.lean")], cwd=shadow, capture_output=True,
+                       env={"PYTHONPATH": shadow, "PYTHONSTARTUP": os.path.join(shadow, "os.py")})
+        expect("a trusted script run with -I -S imports no module beside it (stand-ins for json, plistlib, "
+               "hashlib, sitecustomize, a .pth file)", not os.path.exists(mark))
         # the version the sealed build compiled must be the form-checked literal
         vf = os.path.join(t, "version.txt")
         with open(vf, "w") as f:

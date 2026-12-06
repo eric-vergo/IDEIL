@@ -46,6 +46,12 @@
 # files; the checking itself is the Lean program proofs/ProofsCheck.lean.
 set -u
 
+# drop_sealed: the EXIT trap: the sealed directory removed by the bounded removal (removal_root,
+# removal_dir), or a line saying it was not.
+drop_sealed() {
+  rl_bounded_remove "$removal_root" "$removal_dir" || echo "proofs: the sealed directory was not removed"
+}
+
 # main ARGS...: the gate's steps in order (see the header); called on the last line together with
 # `exit`, so an edit of this file while it runs changes nothing.
 main() {
@@ -91,7 +97,7 @@ main() {
   fi
   if [ "$keep" = 0 ] && [ -n "$S" ]; then
     removal_root="$sealroot"; removal_dir="$S"
-    trap 'rl_bounded_remove "$removal_root" "$removal_dir" || echo "proofs: the sealed directory was not removed"' EXIT
+    trap drop_sealed EXIT
   fi
   if [ "$rc" != 0 ] || [ -z "$digest" ]; then
     echo "proofs: FAIL (the sealed build; its directory and logs: ${S:-none})"; exit 1

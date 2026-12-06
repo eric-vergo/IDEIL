@@ -45,9 +45,10 @@
 set -u
 # the launch mode starts the app: no crash dumps from it, HOME a scratch directory (the static and
 # names modes start nothing and source nothing)
+here="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 if [ "${1:-}" = launch ]; then
-  source "$(/usr/bin/dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"
-  source "$(/usr/bin/dirname "${BASH_SOURCE[0]}")/home-isolate.sh"
+  source "$here/crashpad-off.sh"
+  source "$here/home-isolate.sh"
 fi
 root="$(cd "$(/usr/bin/dirname "$0")/.." && pwd)"
 cd "$root" || exit 2

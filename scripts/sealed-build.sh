@@ -207,10 +207,13 @@ materialize() {
       || { echo "sealed-build: $dst is not clean at $rev"; return 1; }
     [ -z "$sub" ] || [ -d "$dst/$sub" ] || { echo "sealed-build: $name has no folder $sub at $rev"; return 1; }
     echo "  $name $rev"
-  done < <(/usr/bin/python3 -I -S -c 'import json, sys
+  done < <(/usr/bin/python3 -I -S - "$manifest" <<'PY'
+import json, sys
 for p in json.load(open(sys.argv[1]))["packages"]:
     if p.get("type") == "git":
-        print("\t".join([p["name"].strip("«»"), p["rev"], p["url"], p.get("subDir") or ""]))' "$manifest")
+        print("\t".join([p["name"].strip("«»"), p["rev"], p["url"], p.get("subDir") or ""]))
+PY
+)
 }
 
 # sealed_env <args...>: runs a program with the sealed build's clean environment (see the header).
@@ -420,12 +423,14 @@ resolve() {
     (cd "$S/src/proofs" && cd "$r" 2>/dev/null && pwd -P)
   done | /usr/bin/sort -u >"$S/scan/roots.txt"
   # the walked modules, then each one's file
-  /usr/bin/python3 -I -S -c 'import json, sys
+  /usr/bin/python3 -I -S - "$S/scan/trans.json" "${roots[@]}" >"$S/scan/modules.txt" <<'PY' || return 1
+import json, sys
 mods = set(sys.argv[2:])
 for line in open(sys.argv[1]):
     if line.strip():
         mods.update(json.loads(line))
-print("\n".join(sorted(mods)))' "$S/scan/trans.json" "${roots[@]}" >"$S/scan/modules.txt" || return 1
+print("\n".join(sorted(mods)))
+PY
   q=(); while read -r m; do q+=("+$m:lean"); done <"$S/scan/modules.txt"
   (cd "$S/src/proofs" && sealed_env "$lake" query "${q[@]}") >"$S/scan/files.txt" 2>>"$S/logs/query.log" \
     || { shown "$S/logs/query.log" 20; return 1; }

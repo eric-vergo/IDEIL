@@ -58,8 +58,10 @@ cleanup() {  # the EXIT trap: detach what is attached, then remove the scratch (
   fi
   if [ -n "$work" ] && [ -z "$mounted" ]; then /bin/rm -rf "$work"; fi
 }
+# interrupted: status 130 (the EXIT trap cleans up)
+interrupted() { exit 130; }
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+trap interrupted INT TERM HUP
 die() { echo "dmg-build: $*" >&2; exit 1; }  # a failed step: message, status 1 (the trap cleans up)
 # usage: the usage line on stderr, status 2
 usage() { echo "usage: $0 build APP IMG --background TIFF [--version V] [--arch A] | check IMG [--tiff FILE]" >&2; exit 2; }

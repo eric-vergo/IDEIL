@@ -124,7 +124,8 @@ source_url() {
 # backslash or a `.`, `..` or `.git` component is refused, and no link is followed.
 copy_source() {
   "${G[@]}" ls-files -z --cached --others --exclude-standard -- "${SPECS[@]}" >"$1/.files"
-  "${PY[@]}" -c 'import hashlib, os, stat, sys
+  "${PY[@]}" - "$1" <<'PY'
+import hashlib, os, stat, sys
 dest = sys.argv[1]
 names = sorted({n for n in open(os.path.join(dest, ".files"), "rb").read().decode("utf-8").split("\0") if n},
                key=str.encode)
@@ -146,18 +147,23 @@ for f in names:
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644), "wb") as w:
         w.write(data)
-    print(f"{hashlib.sha256(data).hexdigest()}  {len(data)}  {f}")' "$1"
+    print(f"{hashlib.sha256(data).hexdigest()}  {len(data)}  {f}")
+PY
   /bin/rm -f "$1/.files"
 }
 
 # entries DIR: the manifest's entry lines for the files under DIR named by stdin
 # (one python3 run for all the files: a shasum and a wc per file took seconds)
 entries() {
-  "${PY[@]}" -c 'import hashlib, os, sys
-for f in sys.stdin.read().splitlines():
+  # the names come on the caller's standard input, moved to descriptor 3: the program is the
+  # here-document on standard input
+  "${PY[@]}" - "$1" 3<&0 <<'PY'
+import hashlib, os, sys
+for f in os.fdopen(3, encoding="utf-8").read().splitlines():
     fd = os.open(os.path.join(sys.argv[1], f), os.O_RDONLY | os.O_NOFOLLOW)
     data = os.fdopen(fd, "rb").read()
-    print(f"{hashlib.sha256(data).hexdigest()}  {len(data)}  {f}")' "$1"
+    print(f"{hashlib.sha256(data).hexdigest()}  {len(data)}  {f}")
+PY
 }
 
 case "${1:-}" in

@@ -119,11 +119,11 @@ trusted_base() {
   "${PY[@]}" - "$@" <<'PY'
 import hashlib, os, subprocess, sys
 mode, repo, rev = sys.argv[1:4]
-git = ["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
-       "GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=1", "/usr/bin/git", "-C", repo, "-c", "core.hooksPath=/dev/null",
-       "-c", "core.fsmonitor=false"]
 def out(args, data=None):
-    r = subprocess.run(git + args, input=data, capture_output=True)
+    r = subprocess.run(["/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null",
+                        "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_LAZY_FETCH=1", "GIT_LITERAL_PATHSPECS=1", "/usr/bin/git",
+                        "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args],
+                       input=data, capture_output=True)
     if r.returncode != 0:
         sys.exit(f"trusted base: git {' '.join(args[:2])}: {r.stderr.decode(errors='replace').strip()}")
     return r.stdout
