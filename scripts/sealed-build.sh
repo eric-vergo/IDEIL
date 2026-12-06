@@ -252,12 +252,14 @@ product_files=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .
 # The program roots whose imports are walked (with every module of proofs/IdeilProofs).
 program_roots=(ProductMain Main EngineProductMain EngineTestMain IdeilGui.ProductMain IdeilGui.Main)
 
-# texport DEST ARGS...: scripts/tree-export.py export into DEST from this checkout (ARGS: --commit
-# REV or --worktree, then the paths), with the system's Python; its lines printed, the label (the
-# last word of its last line) kept in export_label.
+# texport DEST ARGS...: scripts/tree-export.py export --build-inputs into DEST from this checkout
+# (ARGS: --commit REV or --worktree, then the paths), with the system's Python: every exported path
+# must pass the build-input rule (no build folder, hidden name or compiled artefact; only Lean
+# sources, the sources directly in c/ and the listed files); its lines printed, the label (the last
+# word of its last line) kept in export_label.
 texport() {
   local dest="$1" out rc; shift
-  out="$(/usr/bin/python3 -I -S "$here/tree-export.py" export --repo "$checkout" --dest "$dest" "$@")"; rc=$?
+  out="$(/usr/bin/python3 -I -S "$here/tree-export.py" export --build-inputs --repo "$checkout" --dest "$dest" "$@")"; rc=$?
   printf '%s\n' "$out" | /usr/bin/sed 's/^/  /'
   [ $rc = 0 ] || return 1
   export_label="${out##* }"
@@ -286,9 +288,9 @@ export_tree() {
 }
 
 # tree_digest: the SHA-256 of the sorted lines `<sha256>  <path>` of every exported file (src/ and
-# plants/, before any build), printed.
+# plants/, before any package is put in place or anything is built: no file is left out), printed.
 tree_digest() {
-  (cd "$S" && /usr/bin/find src plants -type f -not -path '*/.lake/*' -print0 | /usr/bin/sort -z | /usr/bin/xargs -0 /usr/bin/shasum -a 256) \
+  (cd "$S" && /usr/bin/find src plants -type f -print0 | /usr/bin/sort -z | /usr/bin/xargs -0 /usr/bin/shasum -a 256) \
     | /usr/bin/shasum -a 256 | /usr/bin/cut -d' ' -f1
 }
 
@@ -307,6 +309,100 @@ pins_checked() {
     /usr/bin/grep -q "  $f\$" "$pins" || { echo "sealed-build: $f is not pinned in scripts/dependency-pins.txt"; bad=1; }
   done
   [ $bad = 0 ]
+}
+
+# build_folders_fresh: the build folders the sealed build starts from, made empty by this script:
+# no `.lake` (in any letter case) exists under src/ or plants/ but src/.lake/packages (made by
+# materialize) and the packages' own; each package checkout passes the refusals of the build-input
+# rule (`tree-export.py inputs-check`: no build folder, no compiled artefact); then src/.lake/build,
+# src/proofs/.lake/build and each package's .lake/build are made here, and each must be empty.
+build_folders_fresh() {
+  local p d bad=0 extra
+  extra="$(cd "$S" && /usr/bin/find src plants -iname .lake ! -path src/.lake -print)"
+  [ -z "$extra" ] || { echo "sealed-build: a build folder before the build: $extra"; return 1; }
+  [ "$(/bin/ls -A "$S/src/.lake")" = packages ] || { echo "sealed-build: src/.lake holds more than the packages"; return 1; }
+  for p in "$S"/src/.lake/packages/*/; do
+    /usr/bin/python3 -I -S "$here/tree-export.py" inputs-check "${p%/}" || bad=1
+  done
+  [ $bad = 0 ] || return 1
+  for d in "$S/src/.lake/build" "$S/src/proofs/.lake/build" "$S"/src/.lake/packages/*/.lake/build; do
+    [ ! -e "$d" ] || { echo "sealed-build: $d exists before the build"; return 1; }
+  done
+  for d in "$S/src/.lake/build" "$S/src/proofs/.lake/build" "$S"/src/.lake/packages/*/; do
+    case "$d" in */) d="$d.lake/build" ;; esac
+    /bin/mkdir -p "$d" && [ -z "$(/bin/ls -A "$d")" ] || { echo "sealed-build: $d is not a new, empty folder"; return 1; }
+  done
+}
+
+# toolchain_roots TC: the module roots the toolchain TC ships, one a line (`Init`, `Std`, `Lean`,
+# `Lake`, ...: each folder or `<root>.olean` of TC/lib/lean, the name before its first `.`).
+toolchain_roots() {
+  /usr/bin/python3 -I -S - "$1/lib/lean" <<'PY'
+import os, sys
+lib = sys.argv[1]
+roots = {n.split(".")[0] for n in os.listdir(lib)
+         if os.path.isdir(os.path.join(lib, n)) or n.endswith(".olean")}
+print("\n".join(sorted(roots)))
+PY
+}
+
+# searchpath_ok TC SRC PATH...: every entry of each search path PATH (colon-separated: the
+# LEAN_PATH Lake gives `lean` and the checker) is TC/lib/lean or a folder under SRC, and no entry
+# but TC/lib/lean holds an entry named like a root of the toolchain (toolchain_roots), in any
+# letter case (`Init`, `init.olean`, `Lean.olean.server`, ...). Lean takes a module from the first
+# entry that holds its root, and Lake puts the packages' build folders before the toolchain's, so
+# this is what ties `Init`, `Std`, `Lean` and `Lake` to the pinned toolchain. Prints each fault.
+searchpath_ok() {
+  local tc="$1" src="$2"; shift 2
+  /usr/bin/python3 -I -S - "$tc" "$src" "$(toolchain_roots "$tc")" "$@" <<'PY'
+import os, sys
+tc, src, roots = sys.argv[1], sys.argv[2].rstrip("/") + "/", sys.argv[3].split()
+folded = {r.casefold(): r for r in roots}
+lib = os.path.join(tc, "lib", "lean")
+bad = []
+if not {"Init", "Std", "Lean", "Lake"} <= set(roots):
+    bad.append(f"the toolchain's {lib} does not hold the roots Init, Std, Lean and Lake")
+for sp in sys.argv[4:]:
+    for e in sp.split(":"):
+        if not e or os.path.realpath(e) == os.path.realpath(lib):
+            continue
+        if not os.path.realpath(e).startswith(src):
+            bad.append(f"{e}: on the search path, outside the sealed sources and the toolchain")
+            continue
+        if not os.path.isdir(e):
+            continue
+        for n in os.listdir(e):
+            r = n.split(".")[0].casefold()
+            if r in folded:
+                bad.append(f"{e}/{n}: named like the toolchain's root {folded[r]}, on the search path "
+                           "before the toolchain")
+for b in sorted(set(bad)):
+    print("sealed-build: " + b)
+sys.exit(1 if bad else 0)
+PY
+}
+
+# root_named_sources TC ROOTS...: each Lean source or folder at the top of a source root ROOTS
+# (the folders Lake reads sources from) whose name is a root of the toolchain in any letter case
+# (`Init/`, `init.lean`, `Std.lean`): such a module would be looked up in place of the
+# toolchain's. Prints each fault; status 1 when there is one. No pinned package provides such a
+# module (LeAnTeX and PILean have none).
+root_named_sources() {
+  local tc="$1"; shift
+  /usr/bin/python3 -I -S - "$(toolchain_roots "$tc")" "$@" <<'PY'
+import os, sys
+roots = {r.casefold(): r for r in sys.argv[1].split()}
+bad = []
+for root in sys.argv[2:]:
+    for n in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        p = os.path.join(root, n)
+        stem = n[:-5] if n.endswith(".lean") else n if os.path.isdir(p) else None
+        if stem is not None and stem.casefold() in roots:
+            bad.append(f"{p}: a source named like the toolchain's root {roots[stem.casefold()]}")
+for b in bad:
+    print("sealed-build: " + b)
+sys.exit(1 if bad else 0)
+PY
 }
 
 # resolve: Lake's answer for which file each walked module is built from, into scan/map.tsv
@@ -370,6 +466,10 @@ PY
     fi
   fi
   /bin/cat "$S/scan/modules.txt" "$S/scan/more.txt" >"$S/scan/all.txt"
+  # a source named like a root of the toolchain, at the top of any source root (walked or not)
+  local sroots=() sr
+  while IFS= read -r sr; do sroots+=("$sr"); done <"$S/scan/roots.txt"
+  root_named_sources "$tc" "${sroots[@]}" || return 1
   # a tracked .lean file of the checkout under a walked top-level name (in any letter case) that the
   # sealed build does not copy (a root-level IdeilProofs/ beside proofs/IdeilProofs/): another
   # search path over the checkout would find it
@@ -566,14 +666,20 @@ build() {
     || die "the packages"
   pins_checked || die "dependencies"
   say "dependencies: their lakefiles and manifests as pinned"
+  build_folders_fresh || die "the build folders"
+  # the search paths Lake gives `lean` (both workspaces): the toolchain's roots only from it
+  lp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_PATH)" || die "LEAN_PATH"
+  lsp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_SRC_PATH)" || die "LEAN_SRC_PATH"
+  lpr="$(cd "$S/src" && sealed_env "$lake" env printenv LEAN_PATH)" || die "the root's LEAN_PATH"
+  searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path before the build"
+  say "build folders: made empty here; the toolchain's roots ($(toolchain_roots "$tc" | /usr/bin/tr '\n' ' '| /usr/bin/sed 's/ $//')) only from $tc/lib/lean"
   # 2. the checker, before anything of IDEiL is built
   run checker proofs "$lake" -R build --wfail ideil-proofs-check || die "checker"
+  searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path after the checker's build"
   /bin/cp "$S/src/proofs/.lake/build/bin/ideil-proofs-check" "$S/bin/ideil-proofs-check" && /bin/chmod 500 "$S/bin/ideil-proofs-check" \
     || die "checker copy"
   checker_sum="$(sha "$S/bin/ideil-proofs-check")"
   /usr/bin/nm -gjU "$tc/lib/lean/libleanshared.dylib" >"$S/scan/runtime-symbols.txt" || die "the runtime's symbols"
-  lp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_PATH)" || die "LEAN_PATH"
-  lsp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_SRC_PATH)" || die "LEAN_SRC_PATH"
   # 3. Lake's source files, and the scan, before anything of IDEiL is built
   echo "-- resolve"
   resolve || die "Lake's source files"
@@ -593,6 +699,7 @@ build() {
     +EngineProductMain +EngineTestMain || die "programs"
   run product . "$lake" build --wfail "${product_targets[@]}" || die "product"
   echo "   (build $(( $(/bin/date +%s) - t1 )) s)"
+  searchpath_ok "$tc" "$S/src" "$lp" "$lpr" || die "the search path after the build"
   link_check || die "link inputs"
   say "link inputs: every path under the sealed directory, the toolchain or the SDK"
   # 5. the verdict
@@ -678,8 +785,10 @@ selftest() {
   local S_sealed="$S"; S="$P"; checker_sum="$(/usr/bin/awk '$1 == "checker" { print $2 }' "$S_sealed/SEAL")"
   lp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_PATH)" || return 1
   lsp="$(cd "$S/src/proofs" && sealed_env "$lake" env printenv LEAN_SRC_PATH)" || return 1
+  searchpath_ok "$tc" "$S/src" "$lp" || { S="$S_sealed"; return 1; }
   # the planted faults carry a `sorry` on purpose: built without --wfail
   run planted proofs "$lake" build ProofsPlanted || { S="$S_sealed"; return 1; }
+  searchpath_ok "$tc" "$S/src" "$lp" || { S="$S_sealed"; return 1; }
   # the toolchain's compiler panics (and goes on: a panic does not stop `lean`) when it writes
   # ProofsPlanted.UnsafeRec and ProofsPlanted.UnsafeRecForms, whose metaprograms add a
   # `_unsafe_rec` past the elaborator, so the compiler's tables lack its entries (an assertion of
@@ -732,6 +841,7 @@ recheck_here() {
   rl_marker "$W" || return 9
   lp="$(cd "$S/src/proofs" && /usr/bin/env -i HOME="$W" PATH=/usr/bin:/bin "$lake" env printenv LEAN_PATH)" || return 9
   checker_ok || { echo "sealed-build: the checker's copy is not the sealed one"; return 9; }
+  searchpath_ok "$tc" "$S/src" "$lp" || { rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"; return 9; }
   (cd "$S/src/proofs" && /usr/bin/env -i HOME="$W" TMPDIR="$W/" PATH=/usr/bin:/bin LEAN_SYSROOT="$tc" \
     LEAN_PATH="$lp" "$S/bin/ideil-proofs-check" --names "$@") >"$W/names" 2>"$W/names.err" \
     || { /usr/bin/sed 's/^/   | /' "$W/names.err"; rl_bounded_remove "$(/usr/bin/dirname "$S")" "$W"; return 9; }
@@ -811,6 +921,33 @@ rules_selftest() {
   verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" >/dev/null && { echo "rules selftest: a staged-modified seal passed verify"; bad=1; }
   verify "$T/fake" --commit c0 --digest "$(sha "$T/fake/SEAL")" --allow-modified >/dev/null || { echo "rules selftest: --allow-modified refused a modified seal"; bad=1; }
   verify "$T/fake" --commit c0 --digest 0 --allow-modified >/dev/null && { echo "rules selftest: a seal of another digest passed"; bad=1; }
+  # the toolchain's roots on the search path: an honest path passes; a stand-in root in another
+  # letter case before the toolchain, a folder named like a root and an entry outside are refused
+  /bin/mkdir -p "$T/tcx/lib/lean/Init" "$T/tcx/lib/lean/Lean" "$T/src/a/lib/Ideil" "$T/src/b/Ideil"
+  : >"$T/tcx/lib/lean/Std.olean"; : >"$T/tcx/lib/lean/Lake.olean"
+  searchpath_ok "$T/tcx" "$T/src" "$T/src/a/lib:$T/tcx/lib/lean" >/dev/null || { echo "rules selftest: an honest search path was refused"; bad=1; }
+  : >"$T/src/a/lib/init.olean"
+  out="$(searchpath_ok "$T/tcx" "$T/src" "$T/src/a/lib:$T/tcx/lib/lean")" && bad=1
+  case "$out" in *"init.olean: named like the toolchain's root Init"*) ;; *) echo "rules selftest: a stand-in init.olean on the search path was not refused"; bad=1 ;; esac
+  /bin/rm "$T/src/a/lib/init.olean"; /bin/mkdir "$T/src/a/lib/LEAN"
+  searchpath_ok "$T/tcx" "$T/src" "$T/src/a/lib" >/dev/null && { echo "rules selftest: a folder LEAN on the search path was not refused"; bad=1; }
+  /bin/rmdir "$T/src/a/lib/LEAN"
+  searchpath_ok "$T/tcx" "$T/src" "$T/tcx:$T/src/a/lib" >/dev/null && { echo "rules selftest: a search path entry outside the sources was not refused"; bad=1; }
+  # a source named like a root of the toolchain at the top of a source root
+  root_named_sources "$T/tcx" "$T/src/b" >/dev/null || { echo "rules selftest: an honest source root was refused"; bad=1; }
+  : >"$T/src/b/std.lean"
+  root_named_sources "$T/tcx" "$T/src/b" >/dev/null && { echo "rules selftest: a source std.lean was not refused"; bad=1; }
+  /bin/rm "$T/src/b/std.lean"; /bin/mkdir "$T/src/b/Init"
+  root_named_sources "$T/tcx" "$T/src/b" >/dev/null && { echo "rules selftest: a source folder Init was not refused"; bad=1; }
+  # the build folders: made empty here; a .lake folder of the export or a package's compiled
+  # artefact is refused
+  (S="$T/sb"; /bin/mkdir -p "$S/src/.lake/packages/p/Src" "$S/src/proofs" "$S/plants"
+   build_folders_fresh >/dev/null && [ -d "$S/src/proofs/.lake/build" ] && [ -d "$S/src/.lake/packages/p/.lake/build" ]) \
+    || { echo "rules selftest: the build folders of an honest export were refused or not made"; bad=1; }
+  (S="$T/sb2"; /bin/mkdir -p "$S/src/.lake/packages/p" "$S/src/proofs/.lake" "$S/plants"
+   build_folders_fresh >/dev/null) && { echo "rules selftest: an exported proofs/.lake was not refused"; bad=1; }
+  (S="$T/sb3"; /bin/mkdir -p "$S/src/.lake/packages/p/x" "$S/src/proofs" "$S/plants"; : >"$S/src/.lake/packages/p/x/A.olean"
+   build_folders_fresh >/dev/null) && { echo "rules selftest: a package holding a compiled artefact was not refused"; bad=1; }
   /bin/chmod 700 "$T/openroot"; /bin/rm -rf "$T"
   if [ $bad = 0 ]; then echo "sealed-build rules selftest: PASS"; return 0; fi
   echo "sealed-build rules selftest: FAIL"; return 1

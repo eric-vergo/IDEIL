@@ -3,7 +3,9 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """The attribute-free export of tracked files: what the sealed build and the published tree read.
 
-    tree-export.py export --repo DIR --dest DIR (--commit REV | --worktree) [--attr-root DIR] PATH...
+    tree-export.py export --repo DIR --dest DIR (--commit REV | --worktree) [--attr-root DIR]
+                          [--build-inputs] PATH...
+    tree-export.py inputs-check DIR
     tree-export.py selftest
 
 `export` writes the tracked files that the PATHs select into DEST (which must be empty or absent):
@@ -37,6 +39,29 @@ copied into a new, empty repository, and `git check-attr` there (no global, syst
 `export-subst`, `filter`, `eol`, `text`, `working-tree-encoding`, `ident` specified on any
 exported path: such an attribute makes the developer's checkout differ from the blobs.
 
+With `--build-inputs` (the sealed build's export) every selected path must also pass the
+build-input rule (`input_fault`, strict), checked before anything is written, so that nothing
+compiled and no file that a build tool reads by itself can enter the sealed build by the commit:
+
+  * refused anywhere: a path component that is, in any letter case, `.lake`, `build` or
+    `lake-packages` (a build folder, or a `.lake` file), or that starts with `.` (a hidden
+    configuration file: `.clangd`, `.gitmodules`, a hidden folder); a name that ends, in any
+    letter case, in a suffix of a compiled artefact or a build record (`COMPILED`: `.olean`,
+    `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.ir.sig`, `.c.o`, `.o`, `.a`, `.dylib`,
+    `.so`, `.hash`, `.trace`, `.rsp`, `.pch`, `.gch`, `.hmap`, `.tbd`, `.exp`, `.pyc`), which
+    covers a `lakefile.olean`;
+  * accepted, and nothing else (`SEALED_FILES` and the two forms after it): a Lean source
+    (`*.lean`; a `lakefile.lean` only at the two package roots), a C, header or Objective-C
+    source directly in `c/` (`c/<name>.c`, `.h`, `.m`), and the listed files (the manifests,
+    the toolchain files, `LICENSE` and the three pin and symbol lists of `scripts/`), so no
+    `lakefile.toml`, no second manifest or toolchain file, no module map, header, library,
+    response file or Makefile anywhere else.
+
+`inputs-check DIR` applies the rule's refusals (not the allow-list) to every file and folder of
+DIR, a pinned package's checkout (its `.git` folder skipped), and the sealed build runs it on each
+package it puts in place: their sources are walked code, and no compiled artefact or build folder
+may come with them either.
+
 Git runs with no global or system configuration, no hooks, no `fsmonitor`, local transports only
 and no lazy fetch; the checkout's own configuration is read by git but nothing in it runs: only
 `ls-tree`, `ls-files -s`, `rev-parse` and `cat-file --batch` are called on it, none of which
@@ -48,6 +73,7 @@ binary stream.
 """
 import hashlib
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -55,6 +81,69 @@ import tempfile
 import unicodedata
 
 ATTRS = ["export-ignore", "export-subst", "filter", "eol", "text", "working-tree-encoding", "ident"]
+# The build-input rule (the module docstring; docs/design/proofs-package.md, "The build inputs").
+BUILD_DIRS = frozenset((".lake", "build", "lake-packages"))
+COMPILED = (".olean", ".olean.server", ".olean.private", ".ilean", ".ir", ".ir.sig", ".c.o", ".o",
+            ".a", ".dylib", ".so", ".hash", ".trace", ".rsp", ".pch", ".gch", ".hmap", ".tbd", ".exp",
+            ".pyc")
+SEALED_FILES = frozenset(("lake-manifest.json", "proofs/lake-manifest.json",
+                          "generator/lake-manifest.json", "lean-toolchain", "proofs/lean-toolchain",
+                          "LICENSE", "scripts/c-symbols.txt", "scripts/dependency-pins.txt",
+                          "scripts/toolchain-pins.txt"))
+LAKEFILES = frozenset(("lakefile.lean", "proofs/lakefile.lean"))
+C_SOURCE = re.compile(r"c/[A-Za-z0-9_]+\.(c|h|m)")
+
+
+def input_fault(path, strict=True):
+    """Why path may not be a build input of the sealed build (None when it may): a build folder's
+    name or a hidden name as a component, a compiled artefact's suffix; with strict (the exported
+    trees), also anything outside the allow-list (see the module docstring)."""
+    parts = path.split("/")
+    for part in parts:
+        if part.casefold() in BUILD_DIRS:
+            return f"the build folder name {part!r} in its path"
+        if strict and part.startswith("."):
+            return f"the hidden name {part!r} in its path"
+    name = parts[-1].casefold()
+    for suffix in COMPILED:
+        if name.endswith(suffix):
+            return f"the suffix {suffix} of a compiled artefact or a build record"
+    if not strict or path in SEALED_FILES or C_SOURCE.fullmatch(path):
+        return None
+    if name.endswith(".lean"):
+        if name == "lakefile.lean" and path not in LAKEFILES:
+            return "a lakefile outside the package roots"
+        return None
+    return "not a file the sealed build reads (a Lean source, a source directly in c/ or a listed file)"
+
+
+def input_faults(paths, strict=True):
+    """Fault lines for the paths that input_fault refuses."""
+    out = []
+    for p in paths:
+        why = input_fault(p, strict)
+        if why:
+            out.append(f"{p}: {why}; the sealed build takes no such input")
+    return out
+
+
+def inputs_check(root):
+    """The `inputs-check` command: input_fault's refusals (not strict) on every entry of the tree at
+    root, a package checkout (its top `.git` folder skipped), walked without following a link;
+    returns the exit status."""
+    faults = []
+    for d, dirs, files in os.walk(root):
+        rel = os.path.relpath(d, root)
+        rel = "" if rel == "." else rel + "/"
+        if not rel:
+            dirs[:] = [x for x in dirs if x != ".git"]
+        for n in dirs + files:
+            why = input_fault(rel + n, strict=False)
+            if why:
+                faults.append(f"{rel}{n}: {why}")
+    for f in faults:
+        print(f"tree-export: fault: {root}: {f}")
+    return 1 if faults else 0
 
 
 def git(repo, *args, data=None):
@@ -228,6 +317,8 @@ def export(args):
         ents = entries(git(repo, "ls-tree", "-r", "-z", "--full-tree", commit))
         faults += path_faults([e[3] for e in ents if selected(e[3], specs)
                                or e[3].endswith(".gitattributes")])
+        if args["build_inputs"]:
+            faults += input_faults([e[3] for e in ents if selected(e[3], specs)])
         if faults:
             for f in faults:
                 print("tree-export: fault: " + f)
@@ -248,6 +339,8 @@ def export(args):
         files, chosen, worktree, staged = {}, [], False, False
         faults += path_faults([e[3] for e in index if selected(e[3], specs)
                                or e[3].endswith(".gitattributes")])
+        if args["build_inputs"]:
+            faults += input_faults([e[3] for e in index if selected(e[3], specs)])
         if faults:
             for f in faults:
                 print("tree-export: fault: " + f)
@@ -354,7 +447,7 @@ def selftest():
                 os.remove(marker)
             with contextlib.redirect_stdout(buf):
                 rc = export({"repo": r, "dest": os.path.join(t, dest), "commit": a[0] if a else None,
-                             "attr_root": None, "paths": ["*.lean", "Lib/"]})
+                             "attr_root": None, "build_inputs": False, "paths": ["*.lean", "Lib/"]})
             if os.path.exists(marker):
                 bad.append(f"a filter of the repository's configuration ran during the export {dest}")
             return rc, buf.getvalue()
@@ -455,6 +548,60 @@ def selftest():
             pass
         if os.path.exists(os.path.join(t, "planted-through-link.txt")):
             bad.append("a write went through a symbolic link")
+        # the build-input rule: each refusal for its own reason, the honest kinds accepted
+        for p, word in (("proofs/.lake/build/lib/lean/Init.olean", "build folder"),
+                        ("Ideil/Build/Init.lean", "build folder"), ("lake-packages/p/A.lean", "build folder"),
+                        ("Ideil/.lake", "build folder"), ("c/.clangd", "hidden"), (".gitmodules", "hidden"),
+                        ("Ideil/.hidden/A.lean", "hidden"), ("Ideil/A.olean", ".olean"),
+                        ("Ideil/Init.OLEAN", ".olean"), ("lakefile.olean", ".olean"),
+                        ("Ideil/A.olean.private", ".olean.private"), ("Ideil/A.ilean", ".ilean"),
+                        ("Ideil/A.ir", ".ir"), ("c/x.o", ".o"), ("c/libx.a", ".a"), ("c/x.dylib", ".dylib"),
+                        ("c/x.so", ".so"), ("Ideil/A.olean.hash", ".hash"), ("Ideil/A.trace", ".trace"),
+                        ("c/x.rsp", ".rsp"), ("c/x.pch", ".pch"), ("c/x.h.gch", ".gch"), ("c/x.hmap", ".hmap"),
+                        ("c/libSystem.tbd", ".tbd"), ("c/x.exp", ".exp"), ("Ideil/x.pyc", ".pyc"),
+                        ("Ideil/lakefile.lean", "lakefile outside"), ("lakefile.toml", "not a file"),
+                        ("proofs/lakefile.toml", "not a file"), ("Ideil/lake-manifest.json", "not a file"),
+                        ("Ideil/lean-toolchain", "not a file"), ("c/module.modulemap", "not a file"),
+                        ("c/Foundation/Foundation.h", "not a file"), ("Ideil/stdio.h", "not a file"),
+                        ("Makefile", "not a file"), ("Ideil/A.c", "not a file"), ("leanpkg.path", "not a file"),
+                        ("compile_commands.json", "not a file"), ("scripts/plistlib.py", "not a file")):
+            why = input_fault(p) or ""
+            if word not in why:
+                bad.append(f"the build-input rule took {p!r} ({why or 'accepted'}; expected: {word})")
+        for p in ("Ideil/Core/A.lean", "Main.lean", "lakefile.lean", "proofs/lakefile.lean", "c/ideil_gui.h",
+                  "c/ideil_gui_bg.m", "c/ideil_io.c", "lake-manifest.json", "proofs/lean-toolchain", "LICENSE",
+                  "generator/lake-manifest.json", "scripts/toolchain-pins.txt",
+                  "tests/fixtures/proofs/ProofsPlanted/Clean.lean"):
+            if input_fault(p):
+                bad.append(f"the build-input rule refused the honest {p!r}: {input_fault(p)}")
+        if input_fault(".github/workflows/x.yml", strict=False) or input_fault("README.md", strict=False) \
+                or not input_fault("build/A.lean", strict=False) or not input_fault("x/A.olean", strict=False):
+            bad.append("the package rule (refusals without the allow-list) misjudged a path")
+        # end to end: a force-added build folder is refused before any write; inputs-check on a package
+        os.makedirs(os.path.join(r, "Lib", ".lake", "build"), exist_ok=True)
+        with open(os.path.join(r, "Lib", ".lake", "build", "Init.olean"), "wb") as f:
+            f.write(b"stand-in")
+        stage("Lib/.lake/build/Init.olean")
+        commit("w")
+        import io
+        import contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = export({"repo": r, "dest": os.path.join(t, "bi"), "commit": "HEAD", "attr_root": None,
+                         "build_inputs": True, "paths": ["*.lean", "Lib/"]})
+        if rc != 1 or "build folder" not in buf.getvalue() or os.listdir(os.path.join(t, "bi")):
+            bad.append(f"an export with --build-inputs took a tracked .lake folder: {buf.getvalue()!r}")
+        pkg = os.path.join(t, "pkg")
+        os.makedirs(os.path.join(pkg, ".git"))
+        os.makedirs(os.path.join(pkg, "Src"))
+        with open(os.path.join(pkg, "README.md"), "w") as f:
+            f.write("x\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            clean = inputs_check(pkg)
+            os.makedirs(os.path.join(pkg, "Src", ".lake", "build"))
+            dirty = inputs_check(pkg)
+        if clean != 0 or dirty != 1:
+            bad.append(f"inputs-check: a clean package {clean}, one with a .lake folder {dirty}")
         os.makedirs(os.path.join(t, "lnk2", "real"))
         os.symlink("real", os.path.join(t, "lnk2", "inner"))
         try:
@@ -472,18 +619,21 @@ def main(argv):
     """Parse argv and run the command; returns the exit status."""
     if argv[:1] == ["selftest"]:
         return selftest()
+    if argv[:1] == ["inputs-check"] and len(argv) == 2:
+        return inputs_check(argv[1])
     if argv[:1] != ["export"]:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    a = {"repo": None, "dest": None, "commit": None, "worktree": False, "attr_root": None, "paths": []}
+    a = {"repo": None, "dest": None, "commit": None, "worktree": False, "attr_root": None,
+         "build_inputs": False, "paths": []}
     i = 1
     while i < len(argv):
         k = argv[i]
         if k in ("--repo", "--dest", "--commit", "--attr-root") and i + 1 < len(argv):
             a[k[2:].replace("-", "_")] = argv[i + 1]
             i += 2
-        elif k == "--worktree":
-            a["worktree"] = True
+        elif k in ("--worktree", "--build-inputs"):
+            a[k[2:].replace("-", "_")] = True
             i += 1
         elif k.startswith("--"):
             return 2
