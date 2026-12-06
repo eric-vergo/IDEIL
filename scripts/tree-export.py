@@ -455,6 +455,13 @@ def selftest():
             pass
         if os.path.exists(os.path.join(t, "planted-through-link.txt")):
             bad.append("a write went through a symbolic link")
+        os.makedirs(os.path.join(t, "lnk2", "real"))
+        os.symlink("real", os.path.join(t, "lnk2", "inner"))
+        try:
+            write(os.path.join(t, "lnk2"), "inner/x.txt", b"x", "100644")
+            bad.append("write followed a symbolic link to a folder inside the destination")
+        except ValueError:
+            pass
     for b in bad:
         print("tree-export selftest: " + b)
     print("tree-export selftest: " + ("FAIL" if bad else "PASS"))

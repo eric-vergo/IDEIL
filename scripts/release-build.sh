@@ -365,15 +365,15 @@ selftest() {
   # each call)
   /bin/mkdir -p "$T/ba/scripts" && /bin/cp "$here/bundle-app.sh" "$here/crashpad-off.sh" "$here/crashpad_off.py" \
     "$here/home-isolate.sh" "$here/env.sh" "$T/ba/scripts/" && /bin/cp "$root/lean-toolchain" "$T/ba/"
-  printf '%s\n' 'echo "$*" >>calls' 'o="${5:?}"; /bin/mkdir -p "$o/IDEiL.app/Contents/MacOS"' \
+  printf '%s\n' 'echo "$* crashpad=${IDEIL_CRASHPAD_OFF:-}" >>calls' 'o="${5:?}"; /bin/mkdir -p "$o/IDEiL.app/Contents/MacOS"' \
     ': >"$o/IDEiL.app/Contents/MacOS/IDEiL"; /bin/chmod +x "$o/IDEiL.app/Contents/MacOS/IDEiL"' >"$T/ba/scripts/release-build.sh"
-  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" PATH=/usr/bin:/bin \
-    /bin/bash scripts/bundle-app.sh --no-docs --no-books --no-generator --out "$T/ba/dist" >"$T/ba/out.log" 2>&1)
-  [ "$(/bin/cat "$T/ba/calls" 2>/dev/null)" = "--bundle --flavour product --out $T/ba/dist --no-docs --no-books --no-generator" ] \
-    || { echo "selftest: bundle-app.sh did not run its assembly exactly once with its arguments: $(/bin/cat "$T/ba/calls" 2>/dev/null)"; bad=1; }
+  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" IDEIL_REAL_HOME="$T/ba/real" ELAN_HOME="$IDEIL_REAL_HOME/.elan" \
+    PATH=/usr/bin:/bin /bin/bash scripts/bundle-app.sh --no-docs --no-books --no-generator --out "$T/ba/dist" >"$T/ba/out.log" 2>&1)
+  [ "$(/bin/cat "$T/ba/calls" 2>/dev/null)" = "--bundle --flavour product --out $T/ba/dist --no-docs --no-books --no-generator crashpad=" ] \
+    || { echo "selftest: bundle-app.sh did not run its assembly exactly once, with its arguments, outside crashpad-off.sh: $(/bin/cat "$T/ba/calls" 2>/dev/null)"; bad=1; }
   /bin/rm -rf "$T/ba/dist" "$T/ba/calls"
-  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" PATH=/usr/bin:/bin \
-    /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out-test.log" 2>&1)
+  (cd "$T/ba" && /usr/bin/env -u IDEIL_CRASHPAD_OFF -u IDEIL_CRASHPAD_KEEP HOME="$T/ba" IDEIL_REAL_HOME="$T/ba/real" ELAN_HOME="$IDEIL_REAL_HOME/.elan" \
+    PATH=/usr/bin:/bin /bin/bash scripts/bundle-app.sh --test-only --out "$T/ba/dist" >"$T/ba/out-test.log" 2>&1)
   [ ! -e "$T/ba/calls" ] && /usr/bin/grep -q 'no .* to test' "$T/ba/out-test.log" \
     || { echo "selftest: bundle-app.sh --test-only lost its arguments when it re-executed"; bad=1; }
   # every untrusted step goes through pa_run (the sandbox): its commands appear nowhere else
