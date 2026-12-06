@@ -247,6 +247,16 @@ each read. Thus "nothing outside the root is read" is a checked property, and ca
 *Ranges.* `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when the
 range cannot be satisfied. Content types come from the file extension.
 
+*The release-written chapter.* Help: Documentation names the folder of the manual's Proved
+Properties chapter ({name}`Ideil.Project.Docs.provedDir`) as a release-written folder
+({name}`Ideil.Project.Serve.Site.strict`). A release writes each page of that folder from the
+verdict of its sealed build. Below this folder, the server serves only `index.html` and
+`<folder>/index.html`, each with the policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits
+no script and no load. It refuses each other file there with 403
+({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
+different letter case or through a link gets the same answer. Help: Proved Properties opens the
+first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`).
+
 *What a page can do.* Each response carries a content security policy
 ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`). It is defense
 in depth for the manual, the books, blueprint sites and generated sites. The policy permits these

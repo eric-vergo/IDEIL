@@ -542,7 +542,15 @@ same bytes.
 ### The release in three phases
 
 `scripts/release-build.sh` cuts a release from one commit, and with `--bundle` it is the assembly of
-`scripts/bundle-app.sh` on the checkout's tracked files. Its order is enforced by the script; the
+`scripts/bundle-app.sh` on the checkout's tracked files. Before any other trusted script runs, the
+entry script itself (inline code, no copy of another script) compares every file of
+`scripts/trusted-base.txt` in the invoking checkout with HEAD's blob (release mode: any difference
+stops it) and prints the **trusted-base digest**: the SHA-256 over the list (as HEAD has it) and,
+in its order, each listed file's path, size and bytes. It prints the digest again at the end,
+records it in `SEAL` (`sealed-build.sh build --trusted-digest`) and in `BUILD-INPUTS.json`
+(`trusted_base_sha256`), and checks after the commit that the release commit gives the same.
+`release-build.sh --trusted-digest <commit>` prints it for any commit without building; the operator
+compares the release's value with the reviewed commit's. Its order is enforced by the script; the
 adversary is hostile repository content (product, tests, manual, tools, dependency working copies,
 build-time code, file names and strings in the tree), including what the release itself starts, and
 the building account, its home, its toolchain installation and the operating system are trusted, with
@@ -565,14 +573,22 @@ scripts", below).
     `generator/.lake` and the books folder), the terminal devices and `/dev/null`; writes to the sealed
     root, the toolchain, phase C's folder and the trusted scripts are denied again after those rules
     (the later rule wins);
-  - denies reads of the account's home (from the user database, not `HOME`) except its Lean toolchains
-    (`~/.elan`), phase A's trees and the folders the release names (the checkout whose packages it
-    takes, the generator's sources); a path's metadata stays readable, its contents and listings do not,
-    so a step cannot copy the account's files into the bundled manual;
-  - denies every mach service except four, each with its reason in the profile: user, group and
+  - denies reads of the account's home (from the user database, not `HOME`), of `/private/tmp`, of
+    `/Volumes` and of the account's folder under `/private/var/folders` (its temporary and cache
+    folders, where the release's work folder and the sealed root are), except the Lean toolchains
+    (`~/.elan`), phase A's own tree, the build trees and the folders the caller names. A release names
+    none: phase A works in an APFS copy of the exported commit, the generator's package sources are
+    copied into its tree first, and the books too, so a step reads only that tree, the toolchains and
+    the system, and cannot read the operator's checkout (its ignored files included) or any other file
+    of the account. A bundle of a checkout (`--bundle`) builds in that checkout and names it, with the
+    generator's sources and the books' folder: its steps can read that checkout's files, ignored ones
+    included. A path's metadata stays readable, its contents and listings do not;
+  - denies every mach service except three kinds, each with its reason in the profile: user, group and
     membership lookups (`com.apple.system.opendirectoryd.libinfo` and `.membership`, without which
     `clang` refuses its temporary folder), the temporary folder's path (`com.apple.bsd.dirhelper`, which
-    the tool shims ask for), the system log and `notify(3)`. So no step reaches the preferences daemon
+    the tool shims ask for) and the system log. `notify(3)` (`com.apple.system.notification_center`) is
+    denied: the honest steps pass without it, and with it a step could post a Darwin notification that
+    processes outside see. So no step reaches the preferences daemon
     (`com.apple.cfprefsd.agent` and `.daemon`: with every service allowed, `defaults write` under the
     sandbox wrote the real `~/Library/Preferences` through it, whatever `HOME` and
     `CFFIXED_USER_HOME` said), launchd, LaunchServices, the quarantine resolver, the pasteboard, the
@@ -580,14 +596,19 @@ scripts", below).
     centre;
   - denies the network, Apple events, signals and process information outside the sandbox, launchd
     jobs, sysctl and NVRAM writes, system sockets, IOKit, and the start of the system's setuid and
-    setgid programs and of the programs that reach the services above (`defaults`, `pbpaste`,
-    `security`, `launchctl`, `osascript`, `open`).
+    setgid programs (the profile lists each by path; the self-test walks `/bin`, `/sbin`, `/usr/bin`,
+    `/usr/sbin`, `/usr/libexec` and `/System/Library` and fails on one the profile does not list, such
+    as `ARDAgent`) and of the programs that reach the services above (`defaults`, `pbpaste`,
+    `security`, `launchctl`, `osascript`, `open`). The profile language has no rule for "any setuid
+    program"; `(with no-sandbox)` is not one.
 
   On macOS 26.6 the honest steps (Lake, `lean`, `clang`, the linker, Python, git, Verso, the generator,
   `ideil-art`) run under it; each refusal shows "Operation not permitted" in the step's log, and the
   kernel logs the denial (`log show --predicate 'sender == "Sandbox"'`). `release-build.sh --selftest`
   asks the sandbox for each refused service and requires a refusal, and requires the refusal of a
-  signal to the release, of a listing of the home and of the start of each refused program.
+  signal to the release, of a listing of the home, of the invoking checkout's `docs/`, of
+  `/private/tmp`, of the account's temporary folder and of `/Volumes`, of a read of a private file
+  beside phase A's tree, and of the start of each refused program.
   `iconutil` cannot run inside it (it needs the LaunchServices database), so the icon set is joined in
   phase C, where `iconutil` and `tiffutil` are system tools reading data. Processes of phase A may
   outlive it: the sandbox, not their exit, confines them. When the steps have ended, the release
@@ -605,11 +626,25 @@ scripts", below).
   path and 32 folders deep, at most 100 000 entries and 4 GiB; it hashes each file's bytes as it copies
   them (no extended attribute is copied), writes the phase-A manifest (JSON: each folder, each file's
   SHA-256, size, execute bit and a Mach-O file's normalised SHA-256) and keeps its digest, then walks
-  phase A's tree again and fails when it changed during the copy. Phase A's output is data, copied
+  phase A's tree again and fails when it changed during the copy. `take` bounds what it copies (4
+  GiB); phase A's own disk use while it runs is not bounded: a step can fill the disk (a file that it
+  unlinks while it holds it open is not even seen), which makes the release fail, a denial of service
+  and no break. Phase A's tree, the private copy and the self-check's copy are removed at the end by
+  `release-data.py remove`, through folder descriptors only (`O_NOFOLLOW | O_DIRECTORY`, each folder
+  checked to be the entry looked at and on the tree's device, its user flags and mode changed by its
+  own descriptor with `fchflags` and `fchmod`, entries unlinked relative to their folder), so a
+  process of phase A that still runs and swaps a folder for a link cannot turn the clean-up into a
+  change outside the work folder; a tree that cannot be removed is named and left, never retried
+  with another tool. Phase A's output is data, copied
   into the bundle by name, except one library of code, the generator `libideil_vbp.dylib`, which only
   the engine's launcher loads, in a process of its own ("What the release bundles").
 - **Phase B, the sealed build.** The toolchain against its pins, then the sealed build of the commit
-  (above); its directory and digest come from the result file. Nothing else runs.
+  (above); its directory and digest come from the result file. Nothing else runs. The verdict
+  process also writes the version the sealed build compiled (`out/version.txt`: the value of
+  `Ideil.version`, read from the sealed `.olean` as a string literal, never run); the release
+  requires it to equal the literal it read from `Ideil/Core/Version.lean` before phase A
+  (`release-data.py sealed-version`) and uses it for `Info.plist`, the identity and the image's name,
+  so a decoy `def version` line elsewhere in the file is refused.
 - **Phase C, trusted scripts and system tools only.** No `lake` and no repository program runs but the
   sealed product's own self-check; every system tool is named by its absolute path and listed in
   `scripts/trusted-base.txt` (its `#tool` lines; the self-test fails on a script of phases B and C that
@@ -617,16 +652,17 @@ scripts", below).
   manifest; the proofs stage on the sealed directory (`rl_proofs_stage` of `scripts/release-lib.sh`,
   the function the gate runs too: the generated files of `out/` against the committed ones, the
   self-test, con-leche's check), so a module the release never checked cannot be listed in its manual;
-  `verify`; the manual's Proved Properties chapter against the verdict (`scripts/proved-pages.py
-  check`: "The manual's proved pages and the verdict", below); the bundle assembled from the sealed
-  programs by an explicit list (each copy's SHA-256 against `SEAL`) and from the private copy's data;
+  `verify`; the bundle assembled from the sealed programs by an explicit list (each copy's SHA-256
+  against `SEAL`) and from the private copy's data;
   the identity (`scripts/identity.sh`), checked for its form; `Info.plist` written by
   `release-data.py plist` from a fixed key set, with the checked version and identity (the committed
   `mac/Info.plist` must hold exactly that key set, so no launch setting such as `LSEnvironment`, no
-  URL scheme and no other document type can come from the commit); the chapter's first page written
-  from the verdict (`proved-pages.py render`); the identity and the manual's Source links put only into
-  the pages the phase-A manifest lists, addressed by their manifest path, by exact byte replacement
-  (`release-data.py identity-html`, `srclinks`); `scripts/product-check.sh static` (the test objects'
+  URL scheme and no other document type can come from the commit); the manual's Proved Properties
+  chapter: phase A's chapter folder removed from the bundle's copy and every page written from the
+  verdict (`proved-pages.py install`: "The manual's proved pages and the verdict", below); the identity
+  and the manual's Source links put only into the pages the phase-A manifest lists outside the
+  chapter, addressed by their manifest path, by exact byte replacement (`release-data.py
+  identity-html`, `srclinks`); `scripts/product-check.sh static` (the test objects'
   symbols from `scripts/c-symbols.txt`); the output manifest (`scripts/build-manifest.py`, run as
   `/usr/bin/python3 -I -S`); the signature: the product's executables (`IDEiL`, `ideil-engine`,
   `ideil-engine-rt`, `ideil`) with the hardened runtime, the libraries plainly, each with exactly the
@@ -639,8 +675,9 @@ scripts", below).
   against the phase-A manifest's; any other Mach-O file, such as a data file named like a program, is
   a fault), each one's signature flags and entitlements against `SIGNING`, the files copied unchanged
   from phase A against the manifest, no symbolic link in the bundle; the bundle against
-  `BUILD-OUTPUTS.json`; the chapter's first page against what the verdict gives
-  (`proved-pages.py same`); the disk image built (`scripts/dmg-build.sh --background` with the
+  `BUILD-OUTPUTS.json`; every file of the chapter against the pages the verdict gives
+  (`proved-pages.py same`: none missing, extra, different or a link, and no other entry with the
+  chapter's name in another letter case); the disk image built (`scripts/dmg-build.sh --background` with the
   checked picture), attached read-only and checked the same way; only then the image's SHA-256 is
   printed. `--final-check` repeats this on a bundle or an image afterwards.
 - **The comparison across signing.** A program in the bundle is stamped (the identity slot) and signed;
@@ -682,34 +719,70 @@ scripts", below).
 
 ### The manual's proved pages and the verdict
 
-The Proved Properties chapter of the bundled manual is tied to the verdict of the release's own
-sealed build (`out/proved.tsv`, `out/ProvedProperties.lean`) in two ways:
+The Proved Properties chapter of the bundled manual is written by the release's trusted phase from
+the verdict of its own sealed build; no byte of phase A is in it.
 
-- **The first page is the release's own.** `scripts/proved-pages.py render` writes
-  `Proved-Properties/index.html` from the verdict alone: the chapter's introduction as the verdict
-  generated it, then each group's title and each of its theorems' names, each linked to its block on
-  the group's page. The page holds no script, loads nothing, and declares the content security policy
-  `default-src 'none'; style-src 'unsafe-inline'`, so what it lists is the verdict whatever the rest
-  of the manual does in the web view. The final verification compares it again (`same`).
-- **The group pages are checked.** `proved-pages.py check` parses every page of phase A's manual with
-  the standard library's HTML parser. The chapter must have its first page and, for each module of the
-  verdict, exactly one page that carries the module's section anchor (`proved-<slug>`, the slug as
-  Verso makes it); the chapter holds no other page. Each docstring block (`<div class="namedocs">`) of
-  a chapter page names its declaration in its permalink; the set of these names must be exactly the
-  verdict's theorems, each once, on its module's page, labelled `theorem`, with the same name as the
-  first constant of its signature (the name a reader sees). No page outside the chapter may show a
-  docstring block of an `IdeilProofs.` declaration or carry a group's anchor. The manual must also
-  have the root page, a page for each part `manual/Manual.lean` includes and for each chapter those
-  parts include (at its `file :=` or the slug of its title), and at least that many pages: a manual of
-  three files fails.
-
-What is compared is the theorems' names and their grouping. The statements and docstrings the group
-pages show are rendered by Verso in phase A and compared with nothing: no trusted rendering of them
-exists (the theorems' subjects that `proved-subjects.tsv` lists differ from the constants a rendered
-signature shows, which hides instances and unfolds notation). The group pages' scripts and style
-sheets are phase-A data that run in the app's web view under the app's own link gate; they could
-change what a group page shows after the check, so the check covers the delivered HTML of the group
-pages, and the first page covers what the reader is shown as the list.
+- **What the verdict emits.** The verdict process (`ideil-proofs-check --out`, in the sealed build)
+  writes `out/proved-chapter.json` (JSON written by Lean, fully escaped): the chapter's title and
+  introduction (the same text the Verso chapter has), per module its name, title, source path and
+  the rest of its module docstring, and per theorem its full name, kind (`theorem`), source line,
+  **its signature as Lean printed it in that process** (`PrettyPrinter.ppSignature`, field notation
+  off, lines of 100 columns), its docstring (Markdown, as the source has it), the axioms its proof
+  rests on, the IDEiL modules it is about and the definitions its statement mentions. The statements
+  are printed in an environment of the theorems' modules as data, to which the checker adds only the
+  pretty printer's tables that the toolchain's `Init` fills (delaborators, unexpanders, formatters,
+  parenthesizers, parser tables and coercions; `Init` imported with its extensions, which needs
+  initializers enabled, so it is the last import of the process, after every check): no code of a
+  walked module runs while a statement is printed, and the walked modules' own notation (and a
+  `match`) is printed as the application it is. The same file is committed as
+  `manual/proved-chapter.json`, one of the generated files the proofs stage compares.
+- **What the pages show.** `scripts/proved-pages.py` (`/usr/bin/python3 -I -S`) writes the chapter's
+  first page (who wrote the pages and what they cover, the introduction, and per group its title and
+  each theorem linked to its block) and one page per group (its title, module and source path,
+  module docstring, and per theorem the label `theorem`, the signature, the docstring, its axioms,
+  what it is about, and its source path and line as text). Source paths and the modules a theorem is
+  about are text, not links: the pages link only to each other and to the manual's root page, never
+  into a page of phase A. A group's folder is the module's name with `-` between its parts, the name
+  the Verso chapter gives the section (`file :=`), and the anchors are Verso's (`proved-<module>`
+  and the theorem's name, slugged), so a link of the rest of the manual into a group page reaches the
+  release's page. Every value is HTML-escaped; control, format and private-use characters (bidi
+  controls among them) are shown as `⟨U+XXXX⟩`; a docstring's Markdown is rendered by a small subset
+  written in the script (paragraphs, headings, lists, code blocks, code spans, emphasis, strong text)
+  and every other character is text, so no markup of a docstring reaches the page. Each page holds no
+  script, loads nothing (a fixed inline style of the script's own, not phase A's style sheets or
+  fonts) and declares `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action
+  'none'`. The script refuses a chapter file of another form: a theorem twice, a kind other than
+  `theorem`, an axiom other than the three, an empty statement, a wrong count, two groups whose
+  folders differ only in letter case.
+- **How the bundle gets them.** Phase C removes from the bundle's copy of the manual every top-level
+  entry named `Proved-Properties` in any ASCII letter case (whatever phase A put there: a folder with
+  any files, a file, a read-only folder), through folder descriptors without following a link, and
+  writes the pages into a new folder (`proved-pages.py install`). The identity and the Source links
+  are never put into a page of the chapter. The final verification re-renders the pages and compares
+  every file of the chapter, in the bundle and inside the disk image (`proved-pages.py same`). The
+  test bundle writes the pages from the committed `manual/proved-chapter.json` (no sealed build; the
+  first page says so); a bundle of a checkout (`--bundle`, product) from its sealed build's verdict.
+- **How the app opens them.** Help ▸ Proved Properties (`Command.helpProved`) opens the chapter's
+  first page directly (`RunHelp.provedPage`), with no other page of the manual on the way. The
+  server of the manual (`Ideil.Project.Serve`, `Site.strict`) serves below the chapter's folder only
+  `index.html` and `<folder>/index.html`, each with the response header policy `default-src 'none';
+  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (no script
+  runs even in a page that was altered), and refuses every other file there; the folder is compared
+  by its real path, so another letter case or a link that reaches it gets the same answer.
+- **What it does not cover.** A page of phase A can still link the words "Proved Properties" to a
+  page of its own elsewhere in the manual (`Proved-Properties2/`), frame nothing (the server sends
+  `frame-ancestors 'none'` for the chapter) but surround a link to the chapter with misleading
+  text. The chapter's first page says so: only the pages under `Proved-Properties/` that Help ▸
+  Proved Properties opens come from the verdict. The web tab of IDEiL's own sites shows the page's
+  title, not its address, so the way to reach the release's chapter is the Help command.
+- **The published site.** `scripts/docs-publish.sh` (outside any release) replaces the built
+  manual's chapter with the pages the same script writes from the verdict of a sealed proofs run of
+  the published commit (`scripts/proofs-check.sh --render`); the published chapter holds nothing of
+  the manual's build, and the site carries no claim of a release (the first page says so).
+- **The development build.** The Verso chapter (`manual/Manual/ProvedProperties.lean`, generated
+  from the same verdict) stays in the sources, so `docs-build.sh`, `docs-coverage.sh`, the ratchet
+  and the gate's manual stage build and check it as before; only the bundled and the published
+  chapters are the written ones.
 
 ### Hostile bytes in the trusted scripts
 
@@ -720,7 +793,7 @@ and how it reads them:
 |---|---|---|
 | phase A's output tree | names, types, modes, links, sizes, contents | `release-data.py take`: the walk and the copy above; every later step reads the private copy or the manifest, never a path a tool printed |
 | the identity and the Source links | pages of the manual | only the manifest's files, at their manifest path under the bundle, by exact byte replacement in Python (no `perl`, no `xargs`) |
-| `Ideil/Core/Version.lean` | the version | `release-data.py version`: exactly one `def version` line, `^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?$`, at most 40 bytes, before any use (the image's name, `Info.plist`, the identity, phase A's environment) |
+| `Ideil/Core/Version.lean` | the version | `release-data.py version`: exactly one `def version` line, `^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?$`, at most 40 bytes, before any use (the commit's message, phase A's environment); after phase B, `sealed-version` requires the verdict's `version.txt` (the compiled `Ideil.version`) to equal it, and `Info.plist`, the identity and the image's name use that |
 | `lean-toolchain` | the toolchain's name | `release-data.py toolchain`: `leanprover/lean4:v<x.y.z>[-rc<n>]` before it becomes a path or the identity's Lean version |
 | `mac/Info.plist` | the bundle's description | parsed by `plistlib` and required to equal the fixed key set; the bundle's file is written from that set, never copied |
 | the identity | the one line every program and page carries | `release-data.py identity`: the release's exact form, with the checked version |
@@ -730,8 +803,9 @@ and how it reads them:
 | `SEAL` | the sealed files' digests | a path listed twice for one kind is refused (`release-data.py final`) |
 | the proofs modules (`rl_proof_modules`) | file names under `proofs/IdeilProofs` | `find -print0` into a bash array: one element a name, no splitting or expansion |
 | the exported trees (`tree-export.py`) | git's tree entries | each path refused when a part is empty, `.`, `..` or `.git` in any letter case, holds a NUL, a backslash or a control character, or the path starts with `/`; two paths equal after case folding and NFD normalisation refused; files written only under the destination through checked folders, `O_EXCL \| O_NOFOLLOW` |
-| the manual's pages (`proved-pages.py`) | HTML | the standard library's parser, at most 64 MiB a page, no recursion (an unclosed or deeply nested page is read as a failed check) |
-| the catalogue, the licences, `Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
+| the verdict's chapter data (`proved-pages.py`) | JSON from the sealed process | `json` of the standard library, at most 64 MiB, its form checked; every string HTML-escaped with invisible characters shown, a docstring through the script's own Markdown subset |
+| the manual's chapter folder (phase A) | any entry named `Proved-Properties` | never read: removed through folder descriptors, whatever it is |
+| `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`, `mac/library/catalogue.txt`, `mac/Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
 
 ### What the release bundles
 
@@ -743,7 +817,7 @@ lists for its sealed file, and its signature with `SIGNING`, in the bundle and i
 Everything else is phase A's output or a tracked file of the commit, added as files: data (the icon
 set, `logo.png` and `file-icons.bin` drawn by `ideil-art`, the manual's site, the Language Reference,
 the fonts; the catalogue, the licences, `Credits.html`, `src/` and the two build manifests from the
-commit and the trusted scripts; `Info.plist` and the Proved Properties chapter's first page from the
+commit and the trusted scripts; `Info.plist` and every page of the Proved Properties chapter from the
 trusted scripts) and one library of code, `Contents/Frameworks/libideil_vbp.dylib`, the blueprint site
 generator, built by `scripts/generator-build.sh` in phase A from its own pinned packages. Only
 `ideil-engine-rt` loads it, in a process of its own; library validation is off there (above), and the
@@ -939,10 +1013,14 @@ one.
 
 ### The chapter
 
-`ideil-proofs-check` writes the chapter's Verso source: one section per module (its title, its source location,
-the rest of its module docstring), then per theorem its source location, Verso's `{docstring}` block (the
-statement as the API reference shows declarations, with hovers and links, and the docstring rendered as
-Markdown) and *About* links to the API pages of the modules it is about. The manual requires `proofs/` by path
+`ideil-proofs-check` writes the chapter's Verso source: one section per module (its title, its page's folder
+`file := "<module with - between its parts>"`, its source location, the rest of its module docstring), then
+per theorem its source location, Verso's `{docstring}` block (the statement as the API reference shows
+declarations, with hovers and links, and the docstring rendered as Markdown) and *About* links to the API
+pages of the modules it is about. It also writes the same chapter as data (`proved-chapter.json`, with the
+statements as Lean printed them), from which a release, a bundle, a test bundle and the published site write
+the chapter's pages ("The manual's proved pages and the verdict"); the Verso chapter is what the manual's own
+build shows. The manual requires `proofs/` by path
 for that block. A hash of the statements and docstrings shown is written into the chapter's header, so a
 docstring edit changes a file under `manual/` and with it the docs build's fingerprint, which hashes
 `manual/**/*.lean` and not `proofs/`.
@@ -1238,34 +1316,48 @@ only from objects compiled in the sealed directory from the release commit's blo
 packages, by a toolchain each of whose files had its pinned digest; the check judged those sources and
 the `.olean` files of that same build; in it, the caches' state changes only by `run` or `runGet` of
 an operation of the closed types, each of which keeps the view or raises its generation, and compiled
-code computes what the theorems are about. The bundled manual's Proved Properties chapter shows
-exactly the theorems of that build's verdict: the release wrote the chapter's first page from the
-verdict (no script, nothing loaded), and in the delivered group pages it found each of the verdict's
-theorems once, under its own name, on its module's page, and no other theorem there or elsewhere in
-the manual. The bundle's `Info.plist` holds only the release's fixed keys, with a checked version and
-identity. Repository code that the check does not scan ran only in phase A's sandbox, which began
-before the sealed build; processes of phase A may outlive it, and the sandbox confines them: they
-cannot write the sealed root, the toolchain, phase C's folder, the bundle, the trusted scripts, the
-account's home or its preferences, cannot read the account's home outside its toolchains and the
-folders the release names, and cannot signal the release; the release reports a process of phase A
-that it still sees, a best-effort check. Phase C took phase A's output only as a tree of regular files
-and folders with plain names, copied by the trusted script while it hashed them, and the final
+code computes what the theorems are about. Every page under the bundled manual's
+`Proved-Properties/` was written by the release from that build's verdict: each theorem of the
+verdict, its statement as Lean printed it in the verdict's process, its docstring and its axioms,
+and nothing else (no byte of phase A; no script; nothing loaded); the final verification compared
+every file there with the pages the verdict gives, in the bundle and inside the image. Help ▸ Proved
+Properties opens that chapter directly, and the app's server runs no script in it. The bundle's
+`Info.plist` holds only the release's fixed keys, with the version the sealed build compiled and the
+checked identity. The release printed the digest of its trusted base (the files of
+`scripts/trusted-base.txt` at the release commit) before phase A and at the end, after it had checked
+that the scripts it runs are those files. Repository code that the check does not scan ran only in
+phase A's sandbox, which began before the sealed build; processes of phase A may outlive it, and the
+sandbox confines them: they cannot write the sealed root, the toolchain, phase C's folder, the bundle,
+the trusted scripts, the account's home or its preferences, cannot read the account's home, the shared
+temporary folder, other volumes or the account's temporary and cache folders outside phase A's own
+tree and the toolchains, cannot reach the notification centres and cannot signal the release; the
+release reports a process of phase A that it still sees, a best-effort check, and removes phase A's
+tree without following a link. Phase C took phase A's output only as a tree of regular files and
+folders with plain names, copied by the trusted script while it hashed them, and the final
 verification found phase A's tree unchanged since. From phase B to the image's digest the release
-started only the trusted scripts, the system tools they name by absolute path, the sealed build and
-the sealed product's own check in the sandbox. This rests on the trusted base below, and on nothing in
-the checkout's build folders.
+started only the trusted scripts, the system tools they name by absolute path, the pinned toolchain's
+programs (`lake`, `lean`, `leanexport` in the sealed build and the proofs stage; `lean`, `clang` and
+`ld64.lld --version` for `BUILD-INPUTS.json`), the sealed build's own checker and engine, and the
+sealed terminal editor's own check (`ideil --verify-build`) in the sandbox: the `#tool` lines of
+`scripts/trusted-base.txt`. This rests on the trusted base below, and on nothing in the checkout's
+build folders.
 
-**What it does not cover.** The generator library, code from phase A that only the engine's launcher
-loads, in a process of its own, and the bundled data (the pictures, the rest of the manual, the
-Reference, the fonts): the release checks that they are the bytes its sandboxed phase wrote, not what
-they contain. The manual is phase-A data shown as active content in the app's web view, under the
-app's own link gate: the statements and docstrings its group pages show are compared with nothing,
-and its scripts and style sheets could change what a group page shows after the check (the first
-page, which the release wrote, is not changed by them). The engine processes' behaviour on project
-code: they run the user's toolchain on the user's files. The gate: only the release carries this
-claim; the gate's proofs stage runs in the developer's account beside unsandboxed tests, so its PASS
-is a development check, and the tests the gate runs run on the developer's build, not on the sealed
-one.
+**What it does not cover.** The generator library: phase-A code that `ideil-engine-rt` loads when the
+user generates a site, running with the user's rights in a process of its own. The bundled data:
+the pictures, the rest of the manual, the Reference and the fonts from phase A, and from the commit,
+copied as bytes, `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`,
+`mac/library/catalogue.txt` (which names the download sources of the Library's books) and
+`mac/Credits.html`: the release checks that they are the bytes its sandboxed phase wrote or the commit
+holds, not what they contain. The manual outside `Proved-Properties/` is phase-A data shown as active
+content in the app's web view, under the app's own link gate: its pages are documentation, not
+checked claims, and one of them can show a link named "Proved Properties" that goes to a page of its
+own, or put misleading text around a link to the chapter; only the pages that Help ▸ Proved Properties
+opens come from the verdict. The engine processes' behaviour on project code: they run the user's
+toolchain on the user's files. Phase A's disk use: a step can fill the disk while it runs, a denial
+of service. The gate: only the release carries this claim; the gate's proofs stage runs in the
+developer's account beside unsandboxed tests, so its PASS is a development check, and the tests the
+gate runs run on the developer's build, not on the sealed one. The published site carries no claim
+of a release.
 
 The guarantee rests on these, and on nothing else the check could read:
 
@@ -1279,12 +1371,17 @@ The guarantee rests on these, and on nothing else the check could read:
    With it, outside the repository: the system's C compiler (`/usr/bin/cc`, the Command Line Tools'
    clang) and SDK (xcrun's), which compile `c/` and link the programs; `/usr/bin/git`, which exports the
    sources and checks the packages' objects (`fsck`); `/usr/bin/python3` (the export, the response
-   files, the manifests, the phase-A copy, the proved pages), `/usr/bin/sandbox-exec`,
+   files, the manifests, the phase-A copy and its removal, the chapter's pages), `/usr/bin/sandbox-exec`,
    `/usr/bin/codesign`, `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil` and every other
-   system tool that phases B and C run, each named by its absolute path: the `#tool` lines of
+   system tool that phases B and C run, each named by its absolute path, and the toolchain's programs,
+   the sealed checker and engine and the self-check by their place: the `#tool` lines of
    `scripts/trusted-base.txt` list them, and `release-build.sh --selftest` fails on a script of phases
-   B and C that names a tool otherwise or one not listed (the seal records the versions of git,
-   shasum, Python and xcrun).
+   B and C that starts a program otherwise or one not listed (`release-data.py tools`: no `eval`, no
+   program from a variable but a command array assigned once from absolute literals in the same file,
+   a toolchain or sealed place, or the program named at the listed argument of a wrapper function; a
+   Python script's process starts read from its syntax tree; the self-tests' bodies and the GUI launch
+   of `product-check.sh` are not release code and are not read). The seal records the versions of git,
+   shasum, Python and xcrun.
 2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the
    closed lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,
    `proofs/lake-manifest.json`, `proofs/lean-toolchain`, `scripts/proofs-check.sh`,
@@ -1294,8 +1391,8 @@ The guarantee rests on these, and on nothing else the check could read:
    `scripts/product-check.sh` (its static mode), `scripts/release-tree.sh`, `scripts/dmg-build.sh` with
    `scripts/dmg-layout.py` and `scripts/dmg-layout-read.py`, `scripts/release-data.py`, which takes
    phase A's output, checks the strings the release reads from the repository, writes `Info.plist` and
-   holds the signature policy, and `scripts/proved-pages.py`, which ties the manual's Proved Properties
-   chapter to the verdict), `mac/Info.plist` (which must hold exactly the fixed key set of
+   holds the signature policy, and `scripts/proved-pages.py`, which writes the manual's Proved
+   Properties chapter from the verdict), `mac/Info.plist` (which must hold exactly the fixed key set of
    `release-data.py`), the sandbox profile `scripts/phase-a.sb`,
    the pin files `scripts/toolchain-pins.txt` and `scripts/dependency-pins.txt`, `.gitattributes` (the
    export refuses the attributes that would change a file), the root `lakefile.lean` and `lake-manifest.json`
@@ -1304,8 +1401,10 @@ The guarantee rests on these, and on nothing else the check could read:
    manifests as pinned in `scripts/dependency-pins.txt` (Lake runs them too; the sealed build checks them
    before its first `lake` run), and the plants under `tests/fixtures/proofs/` (their metaprograms run
    when the plants are built, in a copy of the sealed directory). `scripts/trusted-base.txt` lists these
-   files; `scripts/release-check.sh` prints the ones a branch changed, and the release refuses to run
-   when one of its scripts differs from the release commit's. con-leche runs in the release's proofs
+   files and, in its header, the untrusted inputs that trusted checks read and what each can weaken;
+   `scripts/release-check.sh` prints the ones a branch changed; the release refuses to run when one of
+   them in the invoking checkout differs from HEAD's blob, and prints their digest for comparison
+   with the reviewed commit's. con-leche runs in the release's proofs
    stage, so it stays in the release's trusted base. Untrusted and confined: phase A's sources
    (`IdeilArt/`, `manual/`, `generator/`, `scripts/release-check.sh`, `scripts/release_check.py`,
    `scripts/docs-build.sh`, `scripts/books-build.sh`, `scripts/generator-build.sh` and what they run):

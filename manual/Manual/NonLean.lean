@@ -1367,9 +1367,9 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it runs git, the sandbox, the sealed build, codesign and hdiutil
   around a checkout that has no build yet.
 
-  License: Apache-2.0. The file defines `usage`, `fail`, `step`, `clean_git`, `size_hash`, `sha`,
-  `normal`, `seal_line`, `pa_run`, `take`, `final_check`, `finish`, `sign_one`, `selftest`,
-  `recheck_release`, `main`.
+  License: Apache-2.0. The file defines `trusted_base`, `usage`, `fail`, `step`, `clean_git`,
+  `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`, `finish`, `sign_one`,
+  `selftest`, `recheck_release`, `main`.
 
 : `scripts/release-check.sh` (code)
 
@@ -1527,10 +1527,13 @@ file := "Build-bundle-and-gate-scripts"
   private folder of phase C: only files and folders, plain names, no link, no setuid bit, one hard
   link, bounded counts and sizes; it writes a JSON manifest and checks a folder against it. It
   compares the programs of a bundle with the seal and their signatures with a fixed policy (the
-  final check), rewrites only the pages that the manifest lists (the identity, the Source links),
-  checks the version, the toolchain name and the identity, writes Info.plist from a fixed key set
-  and checks that each script of phases B and C runs each system tool by an absolute path on the
-  list of the trusted base.
+  final check), rewrites only the pages that the manifest lists outside the Proved Properties
+  chapter (the identity, the Source links), checks the version (and that the sealed build compiled
+  the same), the toolchain name and the identity, writes Info.plist from a fixed key set, removes
+  the release's trees through folder descriptors without following a link, and checks that each
+  script of phases B and C starts only programs on the list of the trusted base (no eval, no
+  program from a variable but checked command arrays; Python's process starts read from its syntax
+  tree).
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1540,22 +1543,27 @@ file := "Build-bundle-and-gate-scripts"
   `signing_policy`, `signature_problems`, `final`, `rewrite_listed`, `rewrite_file`,
   `stamp_identity`, `source_url`, `srclinks`, `check_version`, `check_toolchain`, `check_identity`,
   `plist_doc`, `make_plist`, `make_entitlements`, `trusted_tools`, `shell_commands`, `strip_text`,
-  `tool_problems`, `selftest`, `deep`, `raises_os`, `main`, `run`, `usage`.
+  `tool_problems`, `selftest`, `deep`, `raises_os`, `main`, `run`, `usage`, `clear_user_flags`,
+  `remove_entry`, `remove`, `sealed_version`, `segment_command`, `substitutions`, `orig_token`,
+  `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
+  `python_problems`.
 
 : `scripts/proved-pages.py` (code)
 
-  The Proved Properties chapter of the bundled manual against the verdict of the sealed build. It
-  parses each page with the HTML parser of Python and requires that the chapter shows exactly the
-  theorems of `proved.tsv`, each on the page of its group, and that no other page shows one; it
-  also requires each part of the manual that the sources include. It writes the first page of the
-  chapter from the verdict alone, with no script.
+  The Proved Properties chapter of the bundled and the published manual, written from the verdict
+  of a sealed build (`proved-chapter.json`: each theorem, its statement as Lean printed it, its
+  docstring and axioms). It removes the chapter folder that the manual's build made, in any letter
+  case and without following a link, and writes the first page and one page per group: static HTML,
+  every value escaped, invisible characters shown, a docstring through a small Markdown subset of
+  its own, no script, nothing loaded. It also compares every file of a chapter with the pages the
+  verdict gives.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
-  reads the rendered pages as data.
+  writes static pages from JSON with the standard library.
 
-  License: Apache-2.0. The file defines `Refused`, `slug`, `Page`, `read_page`, `pages`,
-  `read_verdict`, `doc_title`, `page_path`, `expected_pages`, `check`, `inline`, `intro`,
-  `render_text`, `render`, `selftest`, `main`, `run`, `usage`.
+  License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
+  `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
+  `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`.
 
 : `scripts/phase-a.sb` (code)
 
@@ -4109,6 +4117,20 @@ file := "Manual"
   against what the supplied programs run.
 
   Why not Lean: A table that a Lean gate reads from the output of another Lake package.
+
+  License: Apache-2.0.
+
+: `manual/proved-chapter.json` (data)
+
+  The Proved Properties chapter as data, written by `scripts/proofs-check.sh` --update from the
+  verdict: each theorem with its statement as Lean printed it, its docstring, its axioms and what
+  it is about; each group with its title and module docstring; the chapter's introduction.
+  `scripts/proved-pages.py` writes the chapter's pages of a test bundle from it; a release and the
+  published site write them from the same file of their own sealed run, which the proofs stage
+  compares with this one.
+
+  Why not Lean: JSON that Lean writes and the standard library of Python reads, with every string
+  escaped.
 
   License: Apache-2.0.
 

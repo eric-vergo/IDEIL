@@ -32,6 +32,8 @@ tag := "api-Ideil.UI.RunHelp-defs"
 
 {apiDecl Ideil.UI.RunHelp.manualPage}
 
+{apiDecl Ideil.UI.RunHelp.provedPage}
+
 {apiDecl Ideil.UI.RunHelp.marksPage}
 
 {apiDecl Ideil.UI.RunHelp.inManual}

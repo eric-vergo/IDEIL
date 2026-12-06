@@ -312,6 +312,18 @@ trusted folder); when none builds, the generator is told why and each band says 
 the reason; when some build, every challenge is compared and the generator reports an unbuilt one as not
 compared on its own band (`docs/design/blueprint.md`, "Several challenges and a challenge that does not build").
 
+**The release-written chapter.** The manual's `Proved-Properties/` is written by a release from
+the verdict of its sealed build (`docs/design/proofs-package.md`, "The manual's proved pages and the
+verdict"). Help: Documentation names that folder to the server (`Serve.Site.strict`, by its real
+path): below it only `index.html` and `<folder>/index.html` are served, each with `chapterPolicy`
+(`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+frame-ancestors 'none'`), and every other file there is refused (403), whatever put it there. The
+comparison is on real paths, so another letter case (the volume is case-insensitive) or a link that
+reaches the folder gets the same answer. Help: Proved Properties opens the chapter's first page
+directly, so a reader reaches it without passing through a page of the manual's build. Rejected: a
+check of the pages' content in the server (a page can be made to look like anything; the release
+already compares every file of the folder).
+
 ## Alternatives considered
 
 - **Carrying the token** in a query parameter (relative links and sub-resources do not carry it), a

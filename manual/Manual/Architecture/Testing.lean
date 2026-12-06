@@ -404,19 +404,30 @@ tag := "arch-testing-gates"
     checked module. The checker scans those files before Lake builds anything of IDEiL. Lake then
     builds the theorems and the product programs, and the checker reads the built modules.
   * The script writes a seal manifest with the SHA-256 of each built file.
+  * Before it runs another trusted script, the release script compares each file of
+    {file}`scripts/trusted-base.txt` in the checkout with the file of the commit. It prints the
+    digest of these files at the start and at the end. The operator compares this digest with the
+    digest of the commit that a person reviewed (`--trusted-digest`).
   * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not
-    read in a sandbox first ({file}`scripts/phase-a.sb`). The sandbox prevents writes outside the
-    folder of the step. It also prevents reads of the home folder, most system services and signals
+    read in a sandbox first ({file}`scripts/phase-a.sb`). These steps work in a copy of the commit.
+    The sandbox prevents writes outside the folder of the step. It also prevents reads of the home
+    folder, the shared temporary folder, other volumes and the temporary folder of the account,
+    outside the folder of the step and the toolchains. It prevents most system services and signals
     to the release. A process of a step can continue after the step, and the sandbox continues to
-    limit it.
+    limit it. A trusted script removes the folder of the step and follows no link.
   * Then the release script runs the sealed build. A trusted script
     ({file}`scripts/release-data.py`) copies the output of the sandbox. It accepts only files and
     folders with plain names. Then trusted scripts make the bundle. They use each system tool by its
     full path.
-  * A trusted script ({file}`scripts/proved-pages.py`) compares the Proved Properties chapter of the
-    bundled manual with the verdict of the sealed build. Each theorem of the verdict must show one
-    time, on the page of its group. The script writes the first page of the chapter from the
-    verdict. That page has no script.
+  * The process of the verdict writes the chapter as data: each theorem, its statement as Lean
+    printed it in that process, its docstring and its axioms. A trusted script
+    ({file}`scripts/proved-pages.py`) removes the Proved Properties chapter that the sandboxed
+    manual build made. It then writes each page of the chapter from that data. The pages have no
+    script and load nothing. The release script compares each page with the pages that the data
+    gives, in the bundle and in the disk image. The command Help ▸ Proved Properties opens the
+    first page directly, and the server of the manual runs no script in the chapter.
+  * The process of the verdict also writes the version that the sealed build compiled. The release
+    uses this version, and it must be the same as the version that the release read first.
   * As its last step, the release script compares each program of the bundle and of the disk image
     with its digest in the seal manifest. It also compares the signature of each program with a
     fixed policy.

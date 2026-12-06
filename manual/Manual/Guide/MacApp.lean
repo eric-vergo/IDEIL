@@ -127,6 +127,16 @@ tag := "help-menu"
   that the tab shows. The *Documentation* button of the activity bar does the same. In the
   terminal editor, the documentation opens in the viewer window or your browser.
 
+: {menu}[Help ▸ Proved Properties] — {cmd}[Help: Proved Properties]
+
+  This command opens the first page of the Proved Properties chapter directly. In a released app,
+  the release writes each page of this chapter from the verdict of the proofs check. The pages show
+  each theorem, its statement as Lean printed it, its docstring and its axioms. They hold no script,
+  and the app runs no script in them. The other pages of the manual are documentation, not checked
+  claims. Another page can show a link with the same name that goes to a different page. Thus use
+  this command to see the chapter that the release wrote. The tab shows the title of the page, not
+  its address.
+
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 
   This command gives access to Lean books and games to read or download
