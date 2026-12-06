@@ -254,8 +254,15 @@ verdict of its sealed build. Below this folder, the server serves only `index.ht
 `<folder>/index.html`, each with the policy {name}`Ideil.Project.Serve.chapterPolicy`, which permits
 no script and no load. It refuses each other file there with 403
 ({name}`Ideil.Project.Serve.chapterAnswer`). The server compares real paths, so a request in a
-different letter case or through a link gets the same answer. Help: Proved Properties opens the
-first page of the chapter directly ({name}`Ideil.UI.RunHelp.provedPage`).
+different letter case or through a link gets the same answer. The server sends these pages with
+`Cache-Control: no-store`. Help: Proved Properties opens the first page of the chapter directly
+({name}`Ideil.UI.RunHelp.provedPage`), at the chapter's own origin
+({name}`Ideil.Project.Serve.startChapter`). This second server has the same folders on a different
+port and token ({name}`Ideil.Project.Serve.Site.only`). It serves only the pages of the chapter, and
+it sends each other request to the same path on the server of the manual. A page of the manual can
+change its own address within its origin, but it cannot get an address of the chapter's origin.
+Thus the web tab shows its mark ({name}`Ideil.UI.chapterNote`) only when the last load of the tab
+ended at the chapter's origin ({name}`Ideil.UI.State.chapterShown`).
 
 *What a page can do.* Each response carries a content security policy
 ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`). It is defense

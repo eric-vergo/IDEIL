@@ -130,12 +130,15 @@ tag := "help-menu"
 : {menu}[Help ▸ Proved Properties] — {cmd}[Help: Proved Properties]
 
   This command opens the first page of the Proved Properties chapter directly. In a released app,
-  the release writes each page of this chapter from the verdict of the proofs check. The pages show
-  each theorem, its statement as Lean printed it, its docstring and its axioms. They hold no script,
-  and the app runs no script in them. The other pages of the manual are documentation, not checked
-  claims. Another page can show a link with the same name that goes to a different page. Thus use
-  this command to see the chapter that the release wrote. The tab shows the title of the page, not
-  its address.
+  the release writes each page of this chapter from the verdict of the proofs check. Each page shows
+  each theorem, its statement as Lean printed it, its docstring and its axioms. The statement is in
+  a box with the caption "Statement, as Lean printed it". The docstring is in a different box with
+  the caption "Description by the authors. Not checked." The pages hold no script, and the app runs
+  no script in them. The app opens the chapter at an address that serves only these pages. On these
+  pages, the toolbar of the tab shows a check mark and the words "Written by this build from its
+  proof check". The app draws this mark itself, and no other page gets it. The other pages of the
+  manual are documentation, not checked claims. Another page can show a link with the same name
+  that goes to a different page. Thus use this command, and look for the mark.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 

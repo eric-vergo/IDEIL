@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.RunHelp-defs"
 
 {apiDecl Ideil.UI.RunHelp.provedPage}
 
+{apiDecl Ideil.UI.RunHelp.chapterAsk}
+
 {apiDecl Ideil.UI.RunHelp.marksPage}
 
 {apiDecl Ideil.UI.RunHelp.inManual}
@@ -51,6 +53,10 @@ tag := "api-Ideil.UI.RunHelp-defs"
 {apiDecl Ideil.UI.State.helpDocsAt}
 
 {apiDecl Ideil.UI.State.helpManualAt}
+
+{apiDecl Ideil.UI.State.chapterFirst}
+
+{apiDecl Ideil.UI.State.helpProved}
 
 {apiDecl Ideil.UI.State.docsServedMsg}
 

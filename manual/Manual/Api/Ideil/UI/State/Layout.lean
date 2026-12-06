@@ -32,6 +32,12 @@ shortTitle := "UI.State.Layout"
 tag := "api-Ideil.UI.State.Layout-defs"
 %%%
 
+{apiDecl Ideil.UI.chapterNote}
+
+{apiDecl Ideil.UI.State.chapterShown}
+
+{apiDecl Ideil.UI.State.docsPair}
+
 {apiDecl Ideil.UI.State.webSlim}
 
 {apiDecl Ideil.UI.State.siteNote?}

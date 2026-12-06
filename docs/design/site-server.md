@@ -319,10 +319,19 @@ path): below it only `index.html` and `<folder>/index.html` are served, each wit
 (`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
 frame-ancestors 'none'`), and every other file there is refused (403), whatever put it there. The
 comparison is on real paths, so another letter case (the volume is case-insensitive) or a link that
-reaches the folder gets the same answer. Help: Proved Properties opens the chapter's first page
-directly, so a reader reaches it without passing through a page of the manual's build. Rejected: a
-check of the pages' content in the server (a page can be made to look like anything; the release
-already compares every file of the folder).
+reaches the folder gets the same answer, and the pages are sent with `Cache-Control: no-store`.
+Help: Proved Properties opens the chapter's first page directly, so a reader reaches it without
+passing through a page of the manual's build, and it opens it at the chapter's own origin: a second
+server beside the manual's (`Serve.startChapter`, `Site.only`: the same root, mounts and folders,
+another port and token) that answers only the chapter's pages and sends every other request to the
+same path on the manual's server (302, `no-store`). The web tab draws the app's mark ("Written by
+this build from its proof check") exactly when its last load ended at that origin
+(`State.chapterShown`). One origin would not do: a page of the manual can rewrite its own address
+into the chapter's (`history.replaceState`, during its load) and the tab follows the address it
+reports; no page can take another origin's address. A link from the chapter to the manual's root
+crosses the origins and stays in the tab (`State.docsPair`). Rejected: a check of the pages' content
+in the server (a page can be made to look like anything; the release already compares every file of
+the folder).
 
 ## Alternatives considered
 

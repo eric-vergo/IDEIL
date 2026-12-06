@@ -12,7 +12,9 @@
   the proofs check and the product's build in one fresh private directory, from the checkout's tracked
   files and the packages' pinned revisions, never from the checkout's `.lake`. The assembly is
   `scripts/release-build.sh --bundle`, the release's three phases ("The release in three phases" of the
-  same note): the untrusted steps in a sandbox first, then the sealed build (in `IDEIL_SEALED_ROOT`,
+  same note): the untrusted steps in a sandbox first, in phase A's own copy of the checkout (its
+  tracked files, a git index and clones of its build folders: the checkout itself is neither written
+  nor read, so its build folders are not updated by a bundle), then the sealed build (in `IDEIL_SEALED_ROOT`,
   default the account's own temporary folder; the path is kept in `dist/.sealed`), then the assembly by
   trusted scripts, which ends by comparing every program of the bundle with the seal.
 - the **test build** (`--flavour test`, `dist/test/IDEiL.app`): the same app with the hooks, for the
@@ -100,14 +102,19 @@ A different digest means the scripts that judged this release are not the review
    does not.
 3. **Phase B**: the sealed build of the commit (`scripts/sealed-build.sh build --commit`): every file of
    the toolchain against `scripts/toolchain-pins.txt`, then the proofs check and the product's programs
-   in one new private directory, which must end PASS. The pinned packages come from the git objects of
+   in one new private directory, which must end PASS. The export takes only Lean sources, the sources
+   in `c/` and a short list of files (no build folder, hidden file or compiled file), the build folders
+   start empty, and no folder of Lean's search path but the toolchain's holds a name of a toolchain
+   root (`Init`, `Std`, `Lean`, `Lake`), before and after the build. The pinned packages come from the git objects of
    an existing checkout's package folders (`--packages-from`): sources only, nothing fetched.
 4. **Phase C**, trusted scripts and system tools only (each by its absolute path): the proofs stage (the
    committed generated files must be the verdict's, the self-test, con-leche's check), the version the
    sealed build compiled (it must equal the one read from the commit), the bundle from the sealed
    programs and the checked data, the manual's Proved Properties chapter (phase A's chapter folder
    removed, every page written from the verdict by `scripts/proved-pages.py`: each theorem, its
-   statement as Lean printed it in the verdict's process, its docstring and axioms; no script), the
+   statement as Lean printed it in the verdict's process in a box under a caption only the script
+   writes, its docstring in a separate box marked as the authors' and not checked, and its axioms;
+   no script), the
    identity, `Info.plist` from a fixed key set with that version, the product check, the signature (the programs with the hardened runtime), `ideil
    --verify-build` on a copy in the sandbox, and last the **final verification**: every program of the
    bundle and the terminal editor beside it is compared with the seal's normalised digest of its sealed
@@ -133,9 +140,11 @@ book, the fonts from phase A; the catalogue, the licences and the source from th
 blueprint site generator, a library that only the shared-runtime launcher loads, in its own process,
 built in phase A from its own pinned packages: the release checks that these are the bytes phase A
 wrote, not what they contain, and the proofs check says nothing about them. The pages under the
-manual's `Proved-Properties/`, which Help ▸ Proved Properties opens, are the release's own, written
-from the verdict; every other page of the manual is documentation, not a checked claim (a page can
-show a link named "Proved Properties" that goes elsewhere). Only the release carries this claim: the
+manual's `Proved-Properties/`, which Help ▸ Proved Properties opens at an origin of its own that
+serves nothing else, are the release's own, written from the verdict, and only they carry the app's
+mark "Written by this build from its proof check" on the web tab; every other page of the manual is
+documentation, not a checked claim (a page can show a link named "Proved Properties" that goes
+elsewhere). Only the release carries this claim: the
 gate's proofs stage runs in the developer's account beside unsandboxed tests, so its PASS is a
 development check, and the published site carries none.
 

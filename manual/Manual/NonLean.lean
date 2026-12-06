@@ -748,7 +748,7 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `cleanup`, `die`, `usage`, `scratch`, `attach`, `detach`,
   `attached`, `detach_rw`, `hidden`, `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`,
-  `check_image`, `build_image`.
+  `check_image`, `build_image`, `interrupted`.
 
 : `scripts/accept.sh` (code)
 
@@ -1353,8 +1353,10 @@ file := "Build-bundle-and-gate-scripts"
   The script makes a release in three phases, or assembles a bundle for bundle-app.sh (--bundle).
   Before a release, it makes the published tree as one commit with a reproducible hash. Phase A
   runs each untrusted step (the release check, the art, the manual, the books, the generator) in
-  the sandbox of `scripts/phase-a.sb`. Then `scripts/release-data.py` copies the output of phase A
-  into the private folder of phase C, with its manifest. Phase B is the sealed build of the commit.
+  the sandbox of `scripts/phase-a.sb`, in a copy: of the exported commit for a release, of the
+  checkout's tracked files and build folders for a bundle. Then `scripts/release-data.py` copies
+  the output of phase A into the private folder of phase C, with its manifest. Phase B is the
+  sealed build of the commit.
 
   Phase C uses only trusted scripts and system tools: the proofs stage, the check of the Proved
   Properties chapter against the verdict and its first page written from the verdict
@@ -1369,7 +1371,7 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0. The file defines `trusted_base`, `usage`, `fail`, `step`, `clean_git`,
   `size_hash`, `sha`, `normal`, `seal_line`, `pa_run`, `take`, `final_check`, `finish`, `sign_one`,
-  `selftest`, `recheck_release`, `main`.
+  `selftest`, `recheck_release`, `main`, `pa_bundle_tree`, `pa_bundle_setup`.
 
 : `scripts/release-check.sh` (code)
 
@@ -1511,15 +1513,20 @@ file := "Build-bundle-and-gate-scripts"
   An attribute that would make a checkout differ from the blobs, on an exported path, is a fault.
   So is a path with an empty, `.`, `..` or `.git` part, a NUL, a backslash or a control character,
   and two paths that are one name on this file system; each file is written only under the
-  destination, with no link followed. The self-test plants a filter and `export-subst` through the
-  configuration, `export-ignore`, `assume-unchanged`, `skip-worktree`, a staged edit, a symbolic
-  link and crafted trees with `..` and such names.
+  destination, with no link followed. With `--build-inputs` (the sealed build) every exported path
+  must also pass the build-input rule: no build folder (`.lake`, `build`, `lake-packages` in any
+  letter case), hidden name or compiled file anywhere, and only Lean sources, the sources directly
+  in `c/` and a short list of files; `inputs-check` applies the refusals to a pinned package's
+  checkout. The self-test plants a filter and `export-subst` through the configuration,
+  `export-ignore`, `assume-unchanged`, `skip-worktree`, a staged edit, a symbolic link and crafted
+  trees with `..` and such names.
 
   Why not Lean: Python, not Lean: it runs before any build, in the sealed build and the release,
   and reads the binary stream of git.
 
   License: Apache-2.0. The file defines `git`, `selected`, `entries`, `blob_id`, `cat_blobs`,
-  `attr_faults`, `path_fault`, `fold`, `path_faults`, `write`, `export`, `selftest`, `main`.
+  `attr_faults`, `path_fault`, `fold`, `path_faults`, `write`, `export`, `selftest`, `main`,
+  `input_fault`, `input_faults`, `inputs_check`.
 
 : `scripts/release-data.py` (code)
 
@@ -1530,10 +1537,11 @@ file := "Build-bundle-and-gate-scripts"
   final check), rewrites only the pages that the manifest lists outside the Proved Properties
   chapter (the identity, the Source links), checks the version (and that the sealed build compiled
   the same), the toolchain name and the identity, writes Info.plist from a fixed key set, removes
-  the release's trees through folder descriptors without following a link, and checks that each
-  script of phases B and C starts only programs on the list of the trusted base (no eval, no
-  program from a variable but checked command arrays; Python's process starts read from its syntax
-  tree).
+  the release's trees through folder descriptors without following a link, and lints each script of
+  phases B and C: it starts only programs on the list of the trusted base (no eval, no program from
+  a variable but checked command arrays; Python's process starts read from its syntax tree, also in
+  a here-document), and runs no string as code (no trap string, no shell or python3 with -c,
+  python3 only with -I and -S, no awk program that runs a command, no source of a computed path).
 
   Why not Lean: Python, not Lean: it runs in the trusted phases of the release, before any program
   of the release can run, as the system Python without site packages.
@@ -1546,7 +1554,7 @@ file := "Build-bundle-and-gate-scripts"
   `tool_problems`, `selftest`, `deep`, `raises_os`, `main`, `run`, `usage`, `clear_user_flags`,
   `remove_entry`, `remove`, `sealed_version`, `segment_command`, `substitutions`, `orig_token`,
   `without_selftests`, `call_tokens`, `command_vars`, `in_case_pattern`, `toolchain_program`,
-  `python_problems`.
+  `python_problems`, `shell_option_words`, `form_problems`.
 
 : `scripts/proved-pages.py` (code)
 
@@ -1555,15 +1563,18 @@ file := "Build-bundle-and-gate-scripts"
   docstring and axioms). It removes the chapter folder that the manual's build made, in any letter
   case and without following a link, and writes the first page and one page per group: static HTML,
   every value escaped, invisible characters shown, a docstring through a small Markdown subset of
-  its own, no script, nothing loaded. It also compares every file of a chapter with the pages the
-  verdict gives.
+  its own, each statement in its own box under a caption only the script writes, the authors' texts
+  in a separate box marked as theirs and not checked (headings demoted, code tagged, the script's
+  captions prefixed), anchors made different, no script, nothing loaded. It also compares every
+  file of a chapter with the pages the verdict gives.
 
   Why not Lean: Python, not Lean: phase C of the release runs no program of the repository; it
   writes static pages from JSON with the standard library.
 
   License: Apache-2.0. The file defines `Refused`, `slug`, `page_of`, `shown`, `inline`,
   `markdown`, `need`, `load`, `page`, `first_page`, `group_page`, `pages_of`, `write_tree`, `_rd`,
-  `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`.
+  `install`, `tree_of`, `same`, `selftest`, `plant`, `read_all`, `main`, `run`, `usage`, `neutral`,
+  `authors_box`, `anchors_of`.
 
 : `scripts/phase-a.sb` (code)
 
@@ -1760,7 +1771,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it orders the sealed build, the self-test and the second check and
   compares files. The Lean program `proofs/ProofsCheck.lean` does the checks.
 
-  License: Apache-2.0. The file defines `main`.
+  License: Apache-2.0. The file defines `main`, `drop_sealed`.
 
 : `scripts/sealed-build.sh` (code)
 
@@ -1768,12 +1779,15 @@ file := "Build-bundle-and-gate-scripts"
   only the tracked sources of the checked libraries (each file from its blob,
   `scripts/tree-export.py`), each pinned package at its revision from its git objects (checked by
   `git fsck`), and the toolchain, whose files must have the digests of
-  `scripts/toolchain-pins.txt`. Every program there runs with a clean environment: the
-  dependencies' configuration against their pins, the checker built first, Lake's answer for the
-  source file of each checked module, the source scan, the build of the theorems, the program roots
-  and the product programs, the check of their link inputs, the verdict, and a seal manifest with
-  the SHA-256 of each built file and the normalized SHA-256 of each product file; then the
-  directory is read-only.
+  `scripts/toolchain-pins.txt`. The export takes no build folder, hidden file or compiled file, and
+  the script makes the build folders empty; no folder of Lean's search path but the toolchain's
+  holds a name of a toolchain root, before and after the build, and no source at a source root is
+  named like one. Every program there runs with a clean environment: the dependencies'
+  configuration against their pins, the checker built first, Lake's answer for the source file of
+  each checked module, the source scan, the build of the theorems, the program roots and the
+  product programs, the check of their link inputs, the verdict, and a seal manifest with the
+  SHA-256 of each built file and the normalized SHA-256 of each product file; then the directory is
+  read-only.
 
   It tells its caller the directory and the digest only in a result file that the caller made, and
   prefixes each line of a log that it shows. It also verifies a sealed directory for the release
@@ -1787,7 +1801,8 @@ file := "Build-bundle-and-gate-scripts"
   `toolchain_dir`, `toolchain_files`, `toolchain_check`, `toolchain_pins`, `materialize`,
   `sealed_env`, `shown`, `run`, `checker_ok`, `check`, `texport`, `export_tree`, `tree_digest`,
   `pins_checked`, `resolve`, `rsp_args`, `link_check`, `write_seal`, `build`, `sealed_ok`,
-  `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`, `main`.
+  `verify`, `adopt`, `selftest`, `recheck`, `recheck_here`, `rules_selftest`, `main`,
+  `build_folders_fresh`, `toolchain_roots`, `searchpath_ok`, `root_named_sources`.
 
 
 # GUI shims (C, CoreFoundation)

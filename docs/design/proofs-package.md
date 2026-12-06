@@ -494,6 +494,30 @@ same bytes.
   command runs in it. So a working-copy edit, an untracked file and a build product of a package folder
   cannot enter, and Lake finds each package at its revision without fetching (it needs a git repository
   at the revision). Every package checkout here held its pinned revision's objects locally.
+  Every exported path also passes the build-input rule ("The build inputs", below), and the seal's
+  tree digest covers every exported file.
+- **The build folders.** Before the first `lake` run (`build_folders_fresh`): no `.lake` in any
+  letter case exists under `src/` or `plants/` but `src/.lake/packages`, which holds only the
+  packages; each package checkout passes the build-input rule's refusals (`tree-export.py
+  inputs-check`); then the script makes `src/.lake/build`, `src/proofs/.lake/build` and each
+  package's `.lake/build` itself and requires each to be empty. So every compiled file the build
+  reads was compiled in this directory, and no saved Lake configuration (`.lake/lakefile.olean`)
+  exists before Lake elaborates the lakefiles.
+- **The toolchain's roots.** Lean takes a module from the first entry of its search path that holds
+  the module's root (a folder `Init` or a file `Init.olean`: `SearchPath.findWithExt`), and Lake
+  puts the packages' build folders before the toolchain's `lib/lean` (`Workspace.augmentedLeanPath`);
+  a stand-in `Init` in a package's build folder would therefore run its initializers in every `lean`
+  process of the build, before the scan. The order cannot be changed from outside Lake, so the
+  sealed build checks it instead (`searchpath_ok`), before the checker is built, after it is built,
+  after the product is built, and in the self-test's copy and the second check: every entry of the
+  `LEAN_PATH` that Lake gives (both workspaces, `lake env printenv LEAN_PATH`) is the toolchain's
+  `lib/lean` or a folder under `src/`, and no entry but the toolchain's holds an entry named like a
+  root the toolchain ships, in any letter case (the roots are read from the toolchain's `lib/lean`:
+  `Init`, `Lake`, `LakeMain`, `Lean`, `LeanChecker`, `LeanExport`, `LeanIR`, `Leanc`, `Std`). The
+  resolve step refuses a source at the top of any source root, walked or not, named like such a
+  root (`root_named_sources`: `Init/`, `init.lean`, `Std.lean`); no pinned package provides one
+  (LeAnTeX's and PILean's roots are `LeAnTeX` and `PILean`). The verdict process checks
+  the same for the modules it reads (`toolchainRootFaults`).
 - **The toolchain.** Before any of its programs runs, every file of the toolchain's folder is compared
   with `scripts/toolchain-pins.txt` (the exported copy): each listed file must have its SHA-256 and no
   other file may be there (18 224 files, about 3 s with eight `shasum` processes); a difference names
@@ -539,6 +563,51 @@ same bytes.
   `committed`, unless `--allow-modified`), and each `FILE` and every file its link response file names
   under `src/` has its sealed digest. The release's phases are below.
 
+### The build inputs
+
+A file of the commit that a build tool picks up by itself is a build input that the scan never
+reads. A force-added `proofs/.lake/build/lib/lean/Init.olean` with the toolchain's other `Init`
+files beside it, plus one module whose `meta initialize` writes a file, was exported, landed on the
+search path before the toolchain's `lib/lean`, and ran in every `lean` process of the sealed build:
+the file was written while the checker was built, before the scan (the scan then refused the
+commit, because Lake names no source for `Init`, but code of the commit had already run with the
+build's rights). The export now refuses such inputs by construction (`tree-export.py export
+--build-inputs`, `input_fault`):
+
+- refused anywhere in the exported trees (the root's files, `Ideil/`, `IdeilGui/`, `c/`,
+  `proofs/`, the plants): a path component that is, in any letter case, `.lake`, `build` or
+  `lake-packages` (a build folder, or a `.lake` file), or that starts with `.` (a hidden
+  configuration file such as `.clangd` or `.gitmodules`, a hidden folder); a name ending, in any
+  letter case, in `.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.ir.sig`, `.c.o`,
+  `.o`, `.a`, `.dylib`, `.so`, `.hash`, `.trace`, `.rsp`, `.pch`, `.gch`, `.hmap`, `.tbd`, `.exp` or
+  `.pyc` (a `lakefile.olean` included);
+- accepted, and nothing else: a Lean source (`*.lean`; `lakefile.lean` only at the root and in
+  `proofs/`), a source directly in `c/` (`c/<name>.c`, `.h`, `.m`), and the listed files
+  `lake-manifest.json`, `proofs/lake-manifest.json`, `generator/lake-manifest.json`,
+  `lean-toolchain`, `proofs/lean-toolchain`, `LICENSE`, `scripts/c-symbols.txt`,
+  `scripts/dependency-pins.txt` and `scripts/toolchain-pins.txt`.
+
+The honest export holds exactly these kinds: 529 Lean files (with the plants), 40 `.c`, 5 `.h` and 33
+`.m` files in `c/`, the three manifests, the two toolchain files, `LICENSE` and the three lists. So no
+`lakefile.toml`, second manifest, toolchain override, module map, header map, precompiled header,
+header named like a system header outside `c/`, linker stub, response file or Makefile can enter.
+Files at the top of the checkout other than the selected ones (a `lakefile.toml`, a `Makefile`, a
+`.gitmodules`) are not exported at all. The pinned packages, taken from their git objects, pass
+the refusals without the allow-list (`inputs-check`: they have READMEs, scripts and hidden git
+files, and no build folder or compiled file at their pins). The rule's self-test (`tree-export.py
+selftest`) plants each refused kind and each accepted one; the build folders, the toolchain's
+roots on the search path and the root-named sources have their plants in `sealed-build.sh
+rules-selftest`.
+
+The trusted Python scripts run as `/usr/bin/python3 -I -S` (Python 3.9.6 on macOS 26.6): `-I`
+leaves the script's folder, the current folder, the user's site folder and every `PYTHON*` variable
+off the search path, and `-S` skips `site`, so `.pth` files, `sitecustomize` and `usercustomize` are
+not read. A repository file beside a trusted script (`scripts/plistlib.py`, `scripts/json.py`) is
+therefore never imported; `release-data.py selftest` runs a copy of itself among stand-ins for
+`json`, `plistlib`, `hashlib`, `os`, `sitecustomize` and a `.pth` file, with `PYTHONPATH` set, and
+requires that none was imported, and the tool lint refuses a `python3` start in phases B and C
+without both flags.
+
 ### The release in three phases
 
 `scripts/release-build.sh` cuts a release from one commit, and with `--bundle` it is the assembly of
@@ -569,8 +638,8 @@ scripts", below).
   the test programs. Each runs under `/usr/bin/sandbox-exec -f scripts/phase-a.sb` with a clean
   environment, a scratch HOME and TMPDIR, and the phase's random token in its environment. The profile:
   - denies every write except in phase A's own tree (a release works in an APFS copy of the release
-    checkout; `--bundle` also in the checkout's `.lake`, `manual/.lake`, `manual/_out`,
-    `generator/.lake` and the books folder), the terminal devices and `/dev/null`; writes to the sealed
+    checkout, a bundle in its own copy of the checkout: below), the terminal devices and `/dev/null`;
+    writes to the sealed
     root, the toolchain, phase C's folder and the trusted scripts are denied again after those rules
     (the later rule wins);
   - denies reads of the account's home (from the user database, not `HOME`), of `/private/tmp`, of
@@ -580,9 +649,19 @@ scripts", below).
     none: phase A works in an APFS copy of the exported commit, the generator's package sources are
     copied into its tree first, and the books too, so a step reads only that tree, the toolchains and
     the system, and cannot read the operator's checkout (its ignored files included) or any other file
-    of the account. A bundle of a checkout (`--bundle`) builds in that checkout and names it, with the
-    generator's sources and the books' folder: its steps can read that checkout's files, ignored ones
-    included. A path's metadata stays readable, its contents and listings do not;
+    of the account. A bundle of a checkout (`--bundle`) names none either: phase A works in its own
+    copy (`pa_bundle_tree`: the checkout's tracked files as they are on disk, the files the bundle's
+    sealed build exports too, a git index of them, and APFS clones of the checkout's `.lake`,
+    `manual/.lake`, `manual/_out` and `generator/.lake`, so the steps build on what the checkout
+    built), with the generator's sources and the books copied in, so its steps neither write nor read
+    the checkout (its ignored files included), and the checkout's own build folders are not updated by
+    a bundle. A copy, not the checkout with writes for a here-document: bash 3.2 writes a
+    here-document into the first of `/var/tmp`, `/tmp` and `/usr/tmp` it can write and else into its
+    current folder, which under this profile is the current folder, and the steps change into their
+    tree's top folder themselves; opening `/var/tmp` or the checkout's top folder to writes would let
+    a step leave files outside its tree. In a git worktree the copy also has its own git index, where
+    the checkout's points outside the readable folders. A path's metadata stays readable, its contents
+    and listings do not;
   - denies every mach service except three kinds, each with its reason in the profile: user, group and
     membership lookups (`com.apple.system.opendirectoryd.libinfo` and `.membership`, without which
     `clang` refuses its temporary folder), the temporary folder's path (`com.apple.bsd.dirhelper`, which
@@ -731,16 +810,43 @@ the verdict of its own sealed build; no byte of phase A is in it.
   rests on, the IDEiL modules it is about and the definitions its statement mentions. The statements
   are printed in an environment of the theorems' modules as data, to which the checker adds only the
   pretty printer's tables that the toolchain's `Init` fills (delaborators, unexpanders, formatters,
-  parenthesizers, parser tables and coercions; `Init` imported with its extensions, which needs
-  initializers enabled, so it is the last import of the process, after every check): no code of a
-  walked module runs while a statement is printed, and the walked modules' own notation (and a
-  `match`) is printed as the application it is. The same file is committed as
-  `manual/proved-chapter.json`, one of the generated files the proofs stage compares.
+  parenthesizers, parser tables and coercions): no code of a walked module runs while a statement
+  is printed, and the walked modules' own notation (and a `match`) is printed as the application it
+  is. The order is explicit (`verdictOut`): first every check (with the version and where the
+  toolchain's modules were read from), then the decision, and only on PASS the printing: with any
+  fault the process prints the faults and the summary and does nothing else (no file written, no
+  initializer enabled, `printEnv` not called). The printing step sets the search path to the
+  toolchain's own `lib/lean` (of the sysroot the sealed build names) and nothing else, requires every
+  `Init` module that `scripts/toolchain-pins.txt` lists to be found there, imports `Init` once
+  without initializers and requires its modules to be exactly the pinned `Init` modules (668 in Lean
+  4.36.0, the closure of `import Init`), and only then enables initializers and imports `Init` with
+  its extensions (the last import of the process). So the initializers that run in the verdict
+  process are those of the toolchain's `Init`, which every `lean` process of the build runs too and
+  which the toolchain's pins fix: within the trusted base (item 1). The self-test plants a verdict
+  with faults (no file, no initializer) and prints a statement from an environment that holds
+  `ProofsPlanted.InitForms` (whose initializer writes a file) as data: no file is written. The
+  printed statements keep `pp.universes` off: with it on, Lean 4.36 prints every constant with its
+  levels and no notation (`Ne.{1} (HAnd.hAnd.{0, 0, 0} N …)`), which no reader can check; the
+  pages say instead that Lean can leave out implicit arguments and universe levels. The same file
+  is committed as `manual/proved-chapter.json`, one of the generated files the proofs stage
+  compares.
 - **What the pages show.** `scripts/proved-pages.py` (`/usr/bin/python3 -I -S`) writes the chapter's
-  first page (who wrote the pages and what they cover, the introduction, and per group its title and
-  each theorem linked to its block) and one page per group (its title, module and source path,
-  module docstring, and per theorem the label `theorem`, the signature, the docstring, its axioms,
-  what it is about, and its source path and line as text). Source paths and the modules a theorem is
+  first page (who wrote the pages and what they cover, the introduction, and per group its module
+  name, its title and each theorem linked to its block) and one page per group (its module name and
+  source path, its title and module docstring, and per theorem the label `theorem` and its name,
+  the statement, the docstring, its axioms, what it is about, and its source path and line as
+  text). What the verdict states and what the authors wrote are apart by construction: each
+  statement stands in its own box (solid border) under the fixed caption "Statement, as Lean
+  printed it", which only the script writes, with the fixed sentence "Lean can leave out implicit
+  arguments and universe levels when it prints a statement." and the source line under it; every
+  text of the authors (a theorem's docstring, a module's title and docstring) stands in a separate
+  box (dashed border) under the fixed caption "Description by the authors. Not checked.", where a
+  heading becomes bold run-in text (no heading element), a code block gets its own style and the
+  fixed tag "authors' text", and any of the script's captions is shown after the visible prefix
+  "[authors' text]". Headings, page titles and the links between groups name modules by their
+  names, never by the authors' titles. A docstring with a `# Statement` heading and a code fence (the
+  form that made a block in the statement's style on a release-written page) is a plant of the
+  self-test, which requires exactly one statement caption per theorem, all the script's. Source paths and the modules a theorem is
   about are text, not links: the pages link only to each other and to the manual's root page, never
   into a page of phase A. A group's folder is the module's name with `-` between its parts, the name
   the Verso chapter gives the section (`file :=`), and the anchors are Verso's (`proved-<module>`
@@ -753,7 +859,10 @@ the verdict of its own sealed build; no byte of phase A is in it.
   fonts) and declares `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action
   'none'`. The script refuses a chapter file of another form: a theorem twice, a kind other than
   `theorem`, an axiom other than the three, an empty statement, a wrong count, two groups whose
-  folders differ only in letter case.
+  folders differ only in letter case. The anchors are all different by construction (`anchors_of`):
+  Verso's slug, and when that is taken (`A.b` and `A___b` have one slug; the honest chapter has
+  `go₁_ascii` and `go₂_ascii`), the slug followed by `-2`, `-3`, ..., so each link reaches the block
+  it names; a refusal would have stopped the honest release.
 - **How the bundle gets them.** Phase C removes from the bundle's copy of the manual every top-level
   entry named `Proved-Properties` in any ASCII letter case (whatever phase A put there: a folder with
   any files, a file, a read-only folder), through folder descriptors without following a link, and
@@ -763,18 +872,34 @@ the verdict of its own sealed build; no byte of phase A is in it.
   test bundle writes the pages from the committed `manual/proved-chapter.json` (no sealed build; the
   first page says so); a bundle of a checkout (`--bundle`, product) from its sealed build's verdict.
 - **How the app opens them.** Help ▸ Proved Properties (`Command.helpProved`) opens the chapter's
-  first page directly (`RunHelp.provedPage`), with no other page of the manual on the way. The
-  server of the manual (`Ideil.Project.Serve`, `Site.strict`) serves below the chapter's folder only
-  `index.html` and `<folder>/index.html`, each with the response header policy `default-src 'none';
-  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (no script
-  runs even in a page that was altered), and refuses every other file there; the folder is compared
-  by its real path, so another letter case or a link that reaches it gets the same answer.
+  first page directly (`RunHelp.provedPage`), with no other page of the manual on the way, at the
+  chapter's own origin: a second server beside the manual's (`Serve.startChapter`, `Site.only`, on
+  another port under another token) that answers only the chapter's pages and sends every other
+  request to the same path on the manual's server (302, never stored). Both servers serve below the
+  chapter's folder only `index.html` and `<folder>/index.html`, each with the response header policy
+  `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'` (no script runs even in a page that was altered) and `Cache-Control:
+  no-store`, and refuse every other file there; the folder is compared by its real path, so another
+  letter case or a link that reaches it gets the same answer. The web tab draws a fixed mark of its
+  own, the codicon `verified-filled` and the words "Written by this build from its proof check", on
+  the slim row between the history buttons and `Lean` (`PxWeb`, target `web:chapter`), exactly when
+  its last load ended at a URL of the chapter's origin (`State.chapterShown`: not while a load or a
+  navigation of the page is pending, not after a failure). A URL is not enough on one origin: a page
+  of the manual can rewrite its own address into the chapter's (`history.replaceState`, which
+  changes the path within the page's own origin, during its load and so before the tab follows the
+  address), so the mark rests on the origin, which no other page can take. The chapter's link to the
+  manual's root goes from one origin to the other and stays in the tab (`State.docsPair`). The
+  hidden flow `proved` checks the mark on the first page and a group page, and its absence on a
+  look-alike that writes the chapter's address into the tab.
 - **What it does not cover.** A page of phase A can still link the words "Proved Properties" to a
   page of its own elsewhere in the manual (`Proved-Properties2/`), or put misleading text around a
   link to the chapter; it cannot show the chapter in a frame (the server's policy forbids frames on
-  every page, `frame-src 'none'`, and the chapter's adds `frame-ancestors 'none'`). The chapter's first page says so: only the pages under `Proved-Properties/` that Help ▸
-  Proved Properties opens come from the verdict. The web tab of IDEiL's own sites shows the page's
-  title, not its address, so the way to reach the release's chapter is the Help command.
+  every page, `frame-src 'none'`, and the chapter's adds `frame-ancestors 'none'`), and it never
+  gets the app's mark. The chapter's first page says so: only the pages under `Proved-Properties/`
+  that Help ▸ Proved Properties opens come from the verdict. The manual's own chapter of figures is
+  "Figures of Proved Statements" (`Figures-of-Proved-Statements/`), a name that cannot be taken for
+  it. The authors' texts are shown as theirs, not checked: a docstring can still say something the
+  statement does not.
 - **The published site.** `scripts/docs-publish.sh` (outside any release) replaces the built
   manual's chapter with the pages the same script writes from the verdict of a sealed proofs run of
   the published commit (`scripts/proofs-check.sh --render`); the published chapter holds nothing of
@@ -803,7 +928,10 @@ and how it reads them:
 | `SEAL` | the sealed files' digests | a path listed twice for one kind is refused (`release-data.py final`) |
 | the proofs modules (`rl_proof_modules`) | file names under `proofs/IdeilProofs` | `find -print0` into a bash array: one element a name, no splitting or expansion |
 | the exported trees (`tree-export.py`) | git's tree entries | each path refused when a part is empty, `.`, `..` or `.git` in any letter case, holds a NUL, a backslash or a control character, or the path starts with `/`; two paths equal after case folding and NFD normalisation refused; files written only under the destination through checked folders, `O_EXCL \| O_NOFOLLOW` |
-| the verdict's chapter data (`proved-pages.py`) | JSON from the sealed process | `json` of the standard library, at most 64 MiB, its form checked; every string HTML-escaped with invisible characters shown, a docstring through the script's own Markdown subset |
+| the exported trees (`tree-export.py --build-inputs`) | which kinds of files enter | the build-input rule: no build folder, hidden name or compiled file anywhere; only Lean sources, the sources directly in `c/` and the listed files ("The build inputs") |
+| the pinned packages' checkouts (`inputs-check`) | their files | no build folder or compiled file; the build folders made empty by the script |
+| the search path Lake gives (`searchpath_ok`) | folder names | every entry the toolchain's `lib/lean` or under `src/`; no entry but the toolchain's named like a toolchain root, in any letter case |
+| the verdict's chapter data (`proved-pages.py`) | JSON from the sealed process | `json` of the standard library, at most 64 MiB, its form checked; every string HTML-escaped with invisible characters shown, a docstring through the script's own Markdown subset; every text of the authors in its own box under the fixed caption, its headings demoted, its code tagged and the script's captions prefixed; anchors made different |
 | the manual's chapter folder (phase A) | any entry named `Proved-Properties` | never read: removed through folder descriptors, whatever it is |
 | `vendor/katex`, `vendor/licenses`, `vendor/codicons/codicon.ttf`, `mac/library/catalogue.txt`, `mac/Credits.html` | files of the commit | copied as bytes; nothing reads a value from them into a command |
 
@@ -1243,6 +1371,29 @@ installation with the committed pins.
   (`lake query +M:lean`), with the faults of `resolutionFaults` for what a search path could find
   besides.
 
+- **A deny-list of build artefacts alone**, instead of the build-input rule's allow-list. Rejected: a
+  build tool reads more kinds of files than any list of artefacts names (module maps, header maps,
+  `-include` files, a `lakefile.toml`, a toolchain override); the allow-list admits exactly the kinds
+  the honest export holds, and the deny-list stays for the pinned packages, whose trees hold other
+  files and are pinned by digest.
+- **Lake's search path reordered** so that the toolchain's `lib/lean` comes first. Not possible from
+  outside Lake (`Workspace.augmentedLeanPath` puts the packages' folders first and `lean` appends
+  the sysroot last); the sealed build checks the search path before and after the build instead,
+  and the verdict process sets its own path for the printing step.
+- **`pp.universes` on** for the printed statements. Rejected after a measurement: every constant
+  printed with its levels and no notation (`Ne.{1} (HAnd.hAnd.{0, 0, 0} N (HPow.hPow.{0, 0, 0} 2 i))
+  0`), which no reader checks; the pages state instead that Lean can leave out implicit arguments
+  and universe levels.
+- **Refusing two theorems whose anchors would be one.** Rejected: the honest chapter has two
+  (`go₁_ascii`, `go₂_ascii`), so the release would stop; the anchors are made different instead,
+  which is what a link needs.
+- **The mark from the URL of the manual's own origin.** Rejected: a page of the manual can rewrite
+  its address into the chapter's within its origin (`history.replaceState`, during its load); the
+  chapter has an origin of its own that serves nothing else.
+- **A bundle's phase A with writes allowed for a here-document** (`/var/tmp`, or the checkout's top
+  folder). Rejected: either lets a step leave files outside its tree; phase A works in a copy of
+  the checkout instead, as a release does.
+
 ## What is tested and what is proved
 
 - The scan's self-test (`scanSelftest`): 23 forms that run code at build time or define syntax (`#eval`,
@@ -1270,6 +1421,22 @@ installation with the committed pins.
   from have their own planted layouts and four mutations (`resolveSelftest`). The change that broke the
   textual scan (an `#eval` after `open Lean in` in `IdeilGui/Native.lean`) is applied to a copy of the file's
   text in memory and scanned with its real imports: it must be refused.
+- The build inputs: `tree-export.py selftest` plants each refused kind (a `.lake` folder and file, a
+  `build` folder in another letter case, `lake-packages`, hidden names, each compiled suffix, a
+  `lakefile.olean`, a lakefile outside the package roots, a `lakefile.toml`, a manifest and a
+  toolchain file in a subfolder, a module map, headers outside `c/`, a Makefile) and each accepted
+  one, and an export of a force-added `.lake` folder that writes nothing; `sealed-build.sh
+  rules-selftest` plants a stand-in `init.olean` and a folder `LEAN` on the search path, an entry
+  outside, a source `std.lean` and a folder `Init` at a source root, an exported `proofs/.lake` and a
+  package holding a compiled file. The verdict's order: the self-test runs a verdict with faults
+  (nothing written, no initializer enabled) and the printing step on a planted module with an
+  initializer that writes a file (none written). The pages: `proved-pages.py selftest` plants a
+  docstring with a `# Statement` heading, a code fence and the script's own captions, a module title
+  and docstring that try the same, and names with one slug. The tool lint: `release-data.py
+  selftest` plants each refused form and a Python here-document, and runs a copy of a trusted script
+  among stand-ins for the standard library. The mark: `LeanTests/HelpMenuDocsServer.lean` (the
+  chapter's origin, its redirects, `no-store`, `chapterShown` and the toolbar's target) and the
+  hidden flow `proved` (the mark on the chapter, none on a look-alike that writes its address).
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, `CompiledRewrite.lean`, the rules of
@@ -1316,12 +1483,20 @@ only from objects compiled in the sealed directory from the release commit's blo
 packages, by a toolchain each of whose files had its pinned digest; the check judged those sources and
 the `.olean` files of that same build; in it, the caches' state changes only by `run` or `runGet` of
 an operation of the closed types, each of which keeps the view or raises its generation, and compiled
-code computes what the theorems are about. Every page under the bundled manual's
-`Proved-Properties/` was written by the release from that build's verdict: each theorem of the
-verdict, its statement as Lean printed it in the verdict's process, its docstring and its axioms,
-and nothing else (no byte of phase A; no script; nothing loaded); the final verification compared
-every file there with the pages the verdict gives, in the bundle and inside the image. Help ▸ Proved
-Properties opens that chapter directly, and the app's server runs no script in it. The bundle's
+code computes what the theorems are about. The build read no build folder, compiled file or hidden
+file of the commit (the export refuses them, and the script made the build folders empty), and
+every module named like a root of the toolchain (`Init`, `Std`, `Lean`, `Lake`, ...) came from the
+pinned toolchain (no other folder of Lean's search path held such a name, before and after the
+build). The verdict process ran no code of a walked module, and ran the initializers of the
+toolchain's `Init` only after every check had passed, to print the statements. Every page under the
+bundled manual's `Proved-Properties/` was written by the release from that build's verdict: each
+theorem of the verdict, its statement as Lean printed it in the verdict's process, in a box under a
+caption only the release writes, its docstring and its module's text in a separate box marked as
+the authors' and not checked, and its axioms, and nothing else (no byte of phase A; no script;
+nothing loaded); the final verification compared every file there with the pages the verdict gives,
+in the bundle and inside the image. Help ▸ Proved Properties opens that chapter directly at an
+origin of its own that serves nothing else, the app's server runs no script in it, and the web tab
+draws the app's mark "Written by this build from its proof check" on those pages and on no other. The bundle's
 `Info.plist` holds only the release's fixed keys, with the version the sealed build compiled and the
 checked identity. The release printed the digest of its trusted base (the files of
 `scripts/trusted-base.txt` at the release commit) before phase A and at the end, after it had checked
@@ -1352,7 +1527,9 @@ holds, not what they contain. The manual outside `Proved-Properties/` is phase-A
 content in the app's web view, under the app's own link gate: its pages are documentation, not
 checked claims, and one of them can show a link named "Proved Properties" that goes to a page of its
 own, or put misleading text around a link to the chapter; only the pages that Help ▸ Proved Properties
-opens come from the verdict. The engine processes' behaviour on project code: they run the user's
+opens come from the verdict, and only those carry the app's mark. The authors' texts in the chapter
+(docstrings, module titles and docstrings) are shown as the authors', not checked: one can say more
+or less than its statement. The engine processes' behaviour on project code: they run the user's
 toolchain on the user's files. Phase A's disk use: a step can fill the disk while it runs, a denial
 of service. The gate: only the release carries this claim; the gate's proofs stage runs in the
 developer's account beside unsandboxed tests, so its PASS is a development check, and the tests the
@@ -1375,12 +1552,19 @@ The guarantee rests on these, and on nothing else the check could read:
    `/usr/bin/codesign`, `/usr/bin/hdiutil`, `/usr/bin/iconutil`, `/usr/bin/tiffutil` and every other
    system tool that phases B and C run, each named by its absolute path, and the toolchain's programs,
    the sealed checker and engine and the self-check by their place: the `#tool` lines of
-   `scripts/trusted-base.txt` list them, and `release-build.sh --selftest` fails on a script of phases
-   B and C that starts a program otherwise or one not listed (`release-data.py tools`: no `eval`, no
+   `scripts/trusted-base.txt` list them. `release-build.sh --selftest` runs a lint over the scripts
+   of phases B and C (`release-data.py tools`); the scripts it reads are trusted-base files, so what
+   the lint accepted is fixed by the trusted-base digest, and a reviewer reads the scripts, not only
+   the lint's result. It refuses a start of a program otherwise or of one not listed (no `eval`, no
    program from a variable but a command array assigned once from absolute literals in the same file,
-   a toolchain or sealed place, or the program named at the listed argument of a wrapper function; a
-   Python script's process starts read from its syntax tree; the self-tests' bodies and the GUI launch
-   of `product-check.sh` are not release code and are not read). The seal records the versions of git,
+   a toolchain or sealed place, or the program named at the listed argument of a wrapper function),
+   a `trap` whose action is a string, a shell started with `-c` (outside the phase-A runner, whose
+   every call passes one single-quoted literal to the sandbox), `python3` with `-c` or `-m` or without
+   both `-I` and `-S`, an `awk` program from a file or one with `system(`, `|&` or a pipe, and a `.`
+   or `source` of a path other than a literal below the script's own folder (`"$here/…"`,
+   `"$root/…"`, those two set only by fixed forms); a Python script's process starts, and those of a
+   Python program in a quoted here-document, are read from its syntax tree; the self-tests' bodies
+   and the GUI launch of `product-check.sh` are not release code and are not read. The seal records the versions of git,
    shasum, Python and xcrun.
 2. **The check's own sources and scripts**: `proofs/ProofsCheck.lean`, `proofs/ProofsCheck/` (with the
    closed lists of the scan in `Parse.lean` and the pins in `Pins.lean`), `proofs/lakefile.lean`,

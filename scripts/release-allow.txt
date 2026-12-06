@@ -240,3 +240,7 @@ tag docs/measurements/port-parity.md ^M\d{1,2}$
 # The toolchain's pins: a digest for each file of the pinned Lean toolchain, which the sealed build
 # checks before it runs any of them (one line a file, so the file is larger than the rule's limit).
 size scripts/toolchain-pins.txt ^scripts/toolchain-pins\.txt$
+# The build-input rule's self-test plants paths that the rule refuses or accepts; they name no file.
+dangling scripts/tree-export.py ^(proofs/\.lake/|Ideil/|IdeilGui/Build/|proofs/lakefile\.toml$|proofs/lean-toolchain$|c/|scripts/plistlib\.py$|tests/fixtures/proofs/ProofsPlanted/Clean\.lean$|proofs/lakefile\.lean$)
+# The note names repository files beside a trusted script that `python3 -I -S` never imports.
+dangling docs/design/proofs-package.md ^scripts/(plistlib|json)\.py$

@@ -403,6 +403,11 @@ tag := "arch-testing-gates"
   * In the sealed directory, Lake builds the checker first. Lake then names the source file of each
     checked module. The checker scans those files before Lake builds anything of IDEiL. Lake then
     builds the theorems and the product programs, and the checker reads the built modules.
+  * The export takes only Lean sources, the C sources of `c/` and a short list of files. It
+    refuses a build folder, a hidden file and a compiled file. The script makes the build folders
+    itself, and they are empty before the build. Before and after the build, no folder of the
+    search path of Lean other than the toolchain's has an entry with the name of a module root of
+    the toolchain, such as `Init`. Thus the commit cannot replace a module of the toolchain.
   * The script writes a seal manifest with the SHA-256 of each built file.
   * Before it runs another trusted script, the release script compares each file of
     {file}`scripts/trusted-base.txt` in the checkout with the file of the commit. It prints the
@@ -410,6 +415,7 @@ tag := "arch-testing-gates"
     digest of the commit that a person reviewed (`--trusted-digest`).
   * The release script ({file}`scripts/release-build.sh`) runs the steps that the check does not
     read in a sandbox first ({file}`scripts/phase-a.sb`). These steps work in a copy of the commit.
+    For a bundle of a checkout, they work in a copy of its tracked files and build folders.
     The sandbox prevents writes outside the folder of the step. It also prevents reads of the home
     folder, the shared temporary folder, other volumes and the temporary folder of the account,
     outside the folder of the step and the toolchains. It prevents most system services and signals
@@ -419,13 +425,17 @@ tag := "arch-testing-gates"
     ({file}`scripts/release-data.py`) copies the output of the sandbox. It accepts only files and
     folders with plain names. Then trusted scripts make the bundle. They use each system tool by its
     full path.
-  * The process of the verdict writes the chapter as data: each theorem, its statement as Lean
-    printed it in that process, its docstring and its axioms. A trusted script
-    ({file}`scripts/proved-pages.py`) removes the Proved Properties chapter that the sandboxed
-    manual build made. It then writes each page of the chapter from that data. The pages have no
-    script and load nothing. The release script compares each page with the pages that the data
+  * The process of the verdict makes all checks first. Only when no check failed, it writes the
+    chapter as data: each theorem, its statement as Lean printed it in that process, its docstring
+    and its axioms. To print the statements, it loads only the `Init` modules of the toolchain. A
+    trusted script ({file}`scripts/proved-pages.py`) removes the Proved Properties chapter that the
+    sandboxed manual build made. It then writes each page of the chapter from that data. Each
+    statement is in its own box under a caption that only the script writes. The docstrings are in
+    a different box, marked as text of the authors that the check did not examine. The pages have
+    no script and load nothing. The release script compares each page with the pages that the data
     gives, in the bundle and in the disk image. The command Help ▸ Proved Properties opens the
-    first page directly, and the server of the manual runs no script in the chapter.
+    first page directly at an address of its own, the server of the manual runs no script in the
+    chapter, and the web tab shows its mark only on these pages.
   * The process of the verdict also writes the version that the sealed build compiled. The release
     uses this version, and it must be the same as the version that the release read first.
   * As its last step, the release script compares each program of the bundle and of the disk image
@@ -435,6 +445,11 @@ tag := "arch-testing-gates"
     compares the generated chapter with the committed one. It runs the self-test and con-leche.
     Only the release gives the guarantee of the check. The gate runs its proofs stage near tests
     that have no sandbox, so a PASS of the gate is a check for the developer.
+  * The scripts of the trusted phases go through a lint (`release-data.py tools`). Each program
+    has its full path on the list of the trusted base. No script runs a string as code: no `trap`
+    with a string, no shell or Python with `-c`, no `awk` program that starts a command, and no
+    `source` of a computed path. Python always runs with `-I -S`, so a file beside a trusted
+    script cannot replace a module of the standard library.
   * The package builds with warnings as errors, with the pinned toolchain by full path. The stage
     fails when the toolchain is missing. The proxies of elan are never called.
   * Each constant that the package declares is exported with the `leanexport` of the toolchain, and
