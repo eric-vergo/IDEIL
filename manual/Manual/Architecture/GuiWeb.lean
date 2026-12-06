@@ -137,6 +137,13 @@ documentation server with the manual and the bundled books, and a blueprint or a
 in Browser and Detach are commands of the View menu, the palette and the menu of the tab. An
 external page, and an own page whose load failed, have the full toolbar.
 
+The Proved Properties chapter's own origin is also an own site
+({name Ideil.UI.State.chapterShown}`State.chapterShown`). On its pages, the slim row shows the mark
+`verified-filled` and the words of {name Ideil.UI.chapterNote}`chapterNote` between `⟳` and `Lean`.
+The app draws this mark, and its target is `web:chapter`. The mark shows only when the last load of
+the tab ended at that origin. It does not show while a load or a navigation is pending, or after a
+failed load.
+
 The full toolbar shows a page of the own sites of IDEiL by its path in the site
 ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`). The tab remembers the base of the site on
 which it was opened, `http://127.0.0.1:<port>/<token>/`. Thus the token of the server never shows
