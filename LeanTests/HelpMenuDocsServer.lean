@@ -150,8 +150,9 @@ private def chapter (check : Check) : IO Unit := do
     (g2.cur.kind.isWeb && g2.webTabs.any (·.url == url ++ "Proved-Properties/"))
     s!"{g2.webTabs.map (·.url)}"
   let (g3, _) := evs g1 [.app (.docsServed (some url) "" ["reference"])]
-  check "docsServed with the books: manual/Proved-Properties/"
-    (g3.webTabs.any (·.url == url ++ "manual/Proved-Properties/")) s!"{g3.webTabs.map (·.url)}"
+  check "docsServed with the books: the manual's mount, then the chapter"
+    (g3.webTabs.any (·.url == url ++ RunHelp.manualPage ++ RunHelp.provedPage))
+    s!"{g3.webTabs.map (·.url)}"
   let (g4, c4) := cmd g2 .helpProved
   check "Help: Proved Properties with the manual's tab open loads the chapter there"
     (!c4.contains (.io .serveDocs) && g4.webTabs.any (·.url == url ++ "Proved-Properties/")) ""

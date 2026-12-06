@@ -1334,6 +1334,7 @@ def selftest():
         plant("tab name", lambda r: open(os.path.join(r, "a\tb.html"), "w").close())
         plant("long name", lambda r: open(os.path.join(r, "x" * 250 + ".html"), "w").close())
         plant("10,000-character path", lambda r: deep(r, ["d" * 200] * 50))
+        plant("a path of 1,206 bytes in 6 folders", lambda r: deep(r, ["d" * 200] * 6))
         plant("blank, quote and $( name", lambda r: open(os.path.join(r, "a $(touch x)'.html"), "w").close())
         plant("non-ASCII name", lambda r: open(os.path.join(r, "é.html"), "w").close())
         plant("bidi name", lambda r: open(os.path.join(r, "a‮gnp.html"), "w").close())
@@ -1458,7 +1459,7 @@ def selftest():
         lines = {int(p.split(":")[1]) for p in probs}
         want = set(range(1, 16)) | {17, 18}  # line 15 continues on 16; 17 defines the wrapper
         expect("every hidden or computed command form is named on its line",
-               want - {17} <= lines and 17 not in lines)
+               want - {17} <= lines and 17 not in lines and "s.sh:3: eval is refused" in probs)
         with open(s, "w") as f:
             f.write('PY=(/usr/bin/true -x)\nRD=("${PY[@]}" "$here/x.py")\n"${RD[@]}" a\n"${PY[@]}" b\n'
                     'lake="$tc/bin/lake"\n"$lake" build\n"$tc/bin/lean" --version\n')
